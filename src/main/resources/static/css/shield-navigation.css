@@ -642,6 +642,10 @@ body.arena-desk.gameplay-active .sn-fab {
    so the panel's own box does the positioning whatever the phase does to the
    hand's height. */
 body.arena-desk .desktop-menu-inspect { position:relative; }
+/* The Card / Deck / Log tab row is redundant clutter on a desk screen: the
+   panel always shows the card, and the battle menu above reaches everything
+   else (including Deck, which game.js adds to the menu for this layout). */
+body.arena-desk .desktop-inspect-toolbar { display:none; }
 body.arena-desk.gameplay-active .arena-fab-options {
   position:absolute;
   /* Across the top of the panel, sized to its rows, so the card underneath

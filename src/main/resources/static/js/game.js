@@ -4569,8 +4569,50 @@ function syncArenaDeskFabOptions() {
         if (options.parentElement !== inspector) {
             inspector.appendChild(options);
         }
-    } else if (options.parentElement === inspector) {
-        document.body.appendChild(options);
+        ensureArenaDeskDeckOption(options);
+    } else {
+        document.getElementById('arenaFabDeckOption')?.remove();
+        if (options.parentElement === inspector) {
+            document.body.appendChild(options);
+        }
+    }
+}
+
+/* The desk layout hides the inspector's own tab row, and Deck is the one pane
+ * no drawer reaches, so the menu carries it. Phones keep the tab row and never
+ * see this button. */
+function ensureArenaDeskDeckOption(options) {
+    let button = document.getElementById('arenaFabDeckOption');
+    if (button) {
+        placeArenaDeskDeckOption(options, button);
+        return;
+    }
+    button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'arenaFabDeckOption';
+    button.className = 'ab-icon';
+    button.textContent = '\u25A4';
+    button.dataset.fabLabel = 'Deck';
+    button.title = 'Deck';
+    button.setAttribute('aria-label', 'Deck');
+    button.addEventListener('click', () => {
+        setDesktopInspectTab(desktopInspectTab === 'deck' ? 'card' : 'deck');
+        closeArenaFabMenu();
+    });
+    placeArenaDeskDeckOption(options, button);
+}
+
+/* The option is created on the first desk sync, which can run before
+ * ensureArenaFabHosts() has moved the aux icons in, so the seat is re-taken
+ * every sync rather than only at creation. */
+function placeArenaDeskDeckOption(options, button) {
+    const card = document.getElementById('btnSelectedPreview');
+    if (card && card.parentElement === options) {
+        if (button.previousElementSibling !== card) {
+            card.insertAdjacentElement('afterend', button);
+        }
+    } else if (button.parentElement !== options) {
+        options.appendChild(button);
     }
 }
 
