@@ -7406,6 +7406,25 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+
+## 2026-11-28 — 3D card viewer from the Card Preview; End Turn glows when setup is spent
+
+**3D viewer.** In the docked Card Preview, tapping the card, or the gold "3D" badge on its corner, opens `openCardViewer3d`, a full-screen 3D view built for the battle table.
+- **Front:** the printed card from `SieglingsCardBinderVisual.renderBinderCardTile` with `summaryMode: 'description'`, inside the same `.mulligan-card-slot` box the opening hand uses. The card's description sits in its description box.
+- **Back:** the type's card back.
+- **Motion:** it spins in from the back and lands face-on, then idles with a gentle sway. Dragging turns it on its vertical axis and tips it with the finger's height. Letting go settles it face-on or back-on, and a flick carries it round. A glare tracks the turn, and an element-tinted scrim sits behind it.
+- **Close:** ×, a tap on the scrim, or Escape. Escape is captured, so the tray underneath stays open. Arrow keys flip the card.
+- **Structure:** the layers are scaler (fit, never below printed size) > sway > card, so the transforms never fight.
+
+**End Turn nudge.** When the dock hint reads "… End Turn to continue." (setup spent, or nothing playable), `renderArenaDockHint` adds `.ab-end-turn-nudge` to `#btnDraw`. The End Turn flank then breathes a deep red glow from inside the button (`::after` radial, opacity 0.18↔0.95 over 2.8s), with a slow reflective sweep and a soft text glow. The older `ab-end-pulse` box-shadow never showed on the docked flank, because its clip-path/mask clip shadows away. Reduced motion gets a steady glow.
+
+Cache pins: `game.js?v=368`, `style.css?v=319`, `shield-navigation.css?v=24`.
+
+Verified on `play.html` in headless Chromium at 390x844, with a mock board Siegeling rendered through the real `updateSelectedInfo` / `openDrawer('selected')`. There were no page errors.
+- **Viewer opens:** the badge is visible, and tapping the card opens the viewer (`is-open`), which settles to `rotateX(0) rotateY(0)` scaled ×1.675 to a 335x470 card. The description element is `card-summary-description-list is-fitted`, holding the card's description text.
+- **Interaction:** a drag tilts the card, and a flick settles it at `rotateY(180deg)` showing the card back. Escape removes the viewer while `activeDrawer` stays `selected`.
+- **End Turn:** with `playerPlacementUsed` and an empty hand, the real `renderArenaDockHint` set the hint to "Setup actions spent. End Turn to continue." and gave the docked End Turn flank `ab-end-turn-nudge`, running `ab-end-nudge-glow, ab-end-nudge-sweep`. Screenshots at two points in the cycle show the dim and bright glow.
+
 ## 2026-11-28 — Docked Card Preview becomes a regal showcase (nameplate, medallions, move scrolls, matchups)
 
 With Cast / Cancel / Claim on the FAB flanks, the docked Card Preview tray uses the freed room to present the card as a showcase. `updateSelectedInfo` now also emits `.pv-*` markup from `renderTrayPreviewNameplate`, `renderTrayPreviewStats` and `renderTrayPreviewMoves`. `style.css` shows it only inside `#drawerSelected.is-fab-tray`: elsewhere `.pv-tray-only` is `display:none` and the art wrapper is `display:contents`, so other layouts are unchanged. The tray contains:

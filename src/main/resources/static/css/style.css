@@ -22789,3 +22789,166 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
 }
 /* The Card / Moves tabs say where you are; the swipe-back intro is redundant. */
 #drawerSelected.is-fab-tray [data-selected-preview-page="moves"] .battle-attacker { display: none; }
+
+/* ============================================================
+   3D card viewer (game.js openCardViewer3d), opened by tapping the card in
+   the docked Card Preview or its "3D" badge. Layers: .cv3d-scaler (fit to
+   the screen) > .cv3d-sway (idle drift) > .cv3d-card (drag rotation), each
+   owning one transform.
+   ============================================================ */
+#drawerSelected.is-fab-tray .selected-preview-card { cursor: zoom-in; }
+#drawerSelected.is-fab-tray .pv-view3d {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid #f5d994;
+    background: radial-gradient(circle at 35% 30%, #3a4686, #10113a 75%);
+    color: #ffe58a;
+    font: 800 0.66rem/1 ui-rounded, system-ui, sans-serif;
+    letter-spacing: 0.02em;
+    box-shadow: 0 0 0 2px #4a3418, 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 12px rgba(255, 210, 120, 0.35);
+    cursor: pointer;
+    animation: pv-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) 0.6s both, pv-view3d-glint 3.2s ease-in-out 1.2s infinite;
+}
+@keyframes pv-view3d-glint {
+    0%, 100% { box-shadow: 0 0 0 2px #4a3418, 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 210, 120, 0.25); }
+    50% { box-shadow: 0 0 0 2px #4a3418, 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 210, 120, 0.7); }
+}
+
+.cv3d {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding:
+        calc(env(safe-area-inset-top, 0px) + 54px)
+        16px
+        calc(env(safe-area-inset-bottom, 0px) + 18px);
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+.cv3d.is-open { opacity: 1; }
+.cv3d.is-closing { opacity: 0; pointer-events: none; }
+.cv3d-scrim {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    padding: 0;
+    background:
+        radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--cv3d-el, #ffd27a) 28%, transparent), transparent 55%),
+        radial-gradient(circle at 50% 50%, rgba(16, 20, 52, 0.9), rgba(3, 5, 16, 0.96));
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    cursor: zoom-out;
+}
+.cv3d-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    perspective: 1100px;
+    touch-action: none;
+    cursor: grab;
+}
+.cv3d.is-dragging .cv3d-stage { cursor: grabbing; }
+.cv3d-scaler { transform-style: preserve-3d; transition: transform 0.35s ease; }
+.cv3d-sway {
+    transform-style: preserve-3d;
+    animation: cv3d-sway 6s ease-in-out 1s infinite;
+}
+.cv3d.is-dragging .cv3d-sway { animation-play-state: paused; }
+.cv3d-card {
+    position: relative;
+    width: 200px;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+.cv3d-face {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+}
+.cv3d-front .cv3d-slot {
+    max-width: none;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.6))
+        drop-shadow(0 0 26px color-mix(in srgb, var(--cv3d-el, #ffd27a) 40%, transparent));
+}
+.cv3d-back {
+    position: absolute;
+    inset: 0;
+    transform: rotateY(180deg);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 22px 30px rgba(0, 0, 0, 0.6);
+}
+.cv3d-back img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A sheen that slides across as the card turns (game.js sets the position). */
+.cv3d-glare {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    pointer-events: none;
+    transform: translateZ(1px);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    background: radial-gradient(circle at var(--cv3d-glare-x, 50%) var(--cv3d-glare-y, 50%),
+        rgba(255, 246, 220, 0.32), rgba(255, 246, 220, 0.06) 32%, transparent 58%);
+    mix-blend-mode: screen;
+}
+.cv3d-foot {
+    position: relative;
+    flex: 0 0 auto;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding-top: 10px;
+    pointer-events: none;
+}
+.cv3d-name {
+    font: 700 1.5rem/1.1 Georgia, serif;
+    background: linear-gradient(180deg, #fff6d8 0%, #f0cf7a 60%, #c99a3e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.cv3d-hint {
+    margin: 0;
+    font: 700 0.62rem/1.2 system-ui, sans-serif;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(246, 231, 188, 0.6);
+}
+.cv3d-close {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: 14px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid #d9b45f;
+    background: radial-gradient(circle at 35% 30%, #2c3374, #10113a 75%);
+    color: #f6e7bc;
+    font: 400 26px/1 Georgia, serif;
+    box-shadow: 0 0 0 2px #4a3418, 0 6px 14px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+}
+@keyframes cv3d-sway {
+    0%, 100% { transform: rotateY(-5deg) rotateX(2deg) translateY(0); }
+    50% { transform: rotateY(5deg) rotateX(-2deg) translateY(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cv3d-sway, #drawerSelected.is-fab-tray .pv-view3d { animation: none; }
+}

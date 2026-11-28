@@ -755,3 +755,38 @@ body.gameplay-active .action-bar-aux.is-fab-hosted {
   .sn-beta { gap:6px; }
   .sn-beta-title small { display:none; }
 }
+/* Setup spent: End Turn breathes a deep red glow from inside the flank, with
+   a slow reflective sweep, to guide the player to it. Painted on ::after
+   because the flank's clip-path/mask hide any box-shadow (which is why the
+   older ab-end-pulse shadow never showed here). */
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    linear-gradient(105deg, transparent 38%, rgba(255,214,200,.22) 50%, transparent 62%) -160% 0 / 60% 100% no-repeat,
+    radial-gradient(ellipse 70% 90% at 50% 55%, rgba(255,70,52,.62), rgba(200,30,30,.22) 55%, transparent 80%);
+  animation:ab-end-nudge-glow 2.8s ease-in-out infinite, ab-end-nudge-sweep 5.6s ease-in-out 1s infinite;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge {
+  animation:ab-end-nudge-ink 2.8s ease-in-out infinite;
+}
+@keyframes ab-end-nudge-glow {
+  0%, 100% { opacity:.18; }
+  50% { opacity:.95; }
+}
+@keyframes ab-end-nudge-sweep {
+  0%, 30% { background-position:-160% 0, 0 0; }
+  75%, 100% { background-position:260% 0, 0 0; }
+}
+@keyframes ab-end-nudge-ink {
+  0%, 100% { text-shadow:0 0 0 rgba(255,90,70,0); }
+  50% { text-shadow:0 0 10px rgba(255,110,90,.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge,
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge::after { animation:none; }
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge::after { opacity:.6; }
+}
