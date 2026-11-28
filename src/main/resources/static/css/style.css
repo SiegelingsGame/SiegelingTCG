@@ -15961,7 +15961,7 @@ body.gameplay-active.arena-fab-docked.mulligan-active .sn-root {
 .desktop-effect-popover strong { color: var(--sb-color, #8bc2ff); font-size: 1.15em; }
 .desktop-effect-popover small { color: #afc7ee; text-transform: uppercase; letter-spacing: .08em; }
 .desktop-effect-popover em { color: #8bc2ff; font-size: .85em; font-style: normal; }
-.battle-cost-breakdown { display: block; margin-top: 2px; color: #a8c6fb; font-size: .75em; }
+.battle-cost-breakdown { display: block; margin-top: 2px; color: inherit; opacity: .8; font-size: .75em; font-weight: 600; }
 
 .mulligan-card-slot.is-interactive:focus-visible {
     outline: 2px solid rgba(120, 200, 255, 0.85);

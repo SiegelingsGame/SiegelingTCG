@@ -3510,11 +3510,15 @@ function renderBattleAbilityCostBreakdown(ability) {
     const extra = Math.max(0, total - base);
     const shock = Math.min(extra, Math.max(0, Number(ability?.shockEnergy || 0)));
     const other = extra - shock;
+    // Only explain the cost when a status/Shock raised it; otherwise the badge already says it all.
+    if (!extra) {
+        return '';
+    }
     const element = formatElementLabel(ability?.requiredElement || ability?.costElement || 'energy');
     return `<span class="battle-cost-breakdown">Base ${escapeHtml(String(base))} ${escapeHtml(element)}`
         + (other ? ` · Status +${other}` : '')
         + (shock ? ` · Shock +${shock}` : '')
-        + (extra ? ` · Spend ${total}` : '') + '</span>';
+        + ` · Spend ${total}` + '</span>';
 }
 
 function getSortedBattleAbilities(abilities) {
