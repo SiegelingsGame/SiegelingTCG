@@ -9646,7 +9646,19 @@ function getArenaDockHint() {
                 ? 'Tap the highlighted base to evolve.'
                 : `Tap a highlighted slot · ${count} available`;
         }
-        if (mobileSpellPreviewPending) return 'Confirm the card in its preview to play it.';
+        // The preview no longer prints its own targeting note; it reads here.
+        if (mobileSpellPreviewPending) return describeSpellTargetSide(getAbilityTargetSide(selectedCard.ability));
+    }
+
+    // A board Siegeling open in the Card Preview: its claim (or Curse) note
+    // reads here rather than as a banner inside the tray.
+    if (activeDrawer === 'selected' && selectedPreviewCard?.instanceId) {
+        const pos = getClaimablePreviewPosition(selectedPreviewCard);
+        if (pos?.cursed) return 'Cursed — it cannot be claimed until the Curse wears off.';
+        if (pos) {
+            const el = selectedPreviewCard.element ? formatElementLabel(selectedPreviewCard.element) : 'elemental';
+            return `Battle-tested · claim it for 1 temporary ${el} energy.`;
+        }
     }
 
     const playableCount = (gameState.player?.hand || []).filter(card => card && !getHandCardLockReason(card)).length;
@@ -10572,7 +10584,10 @@ function wireArenaBattleFab(nav) {
     if (selectedDrawer) {
         // The preview re-renders as the selection changes; re-read its action.
         new MutationObserver(() => {
-            if (document.body.classList.contains('arena-fab-tray-open')) syncArenaFabPlayFlanks();
+            if (document.body.classList.contains('arena-fab-tray-open')) {
+                syncArenaFabPlayFlanks();
+                renderArenaDockHint();
+            }
         }).observe(selectedDrawer, { childList: true, subtree: true });
     }
 
@@ -10718,6 +10733,7 @@ function syncArenaFabTrayFromDrawer() {
     }
     const trayOpen = Boolean(activeDrawer);
     syncArenaFabTrayDrawerClass(trayOpen);
+    renderArenaDockHint();
     const wasTrayOpen = document.body.classList.contains('arena-fab-tray-open');
     document.body.classList.toggle('arena-fab-tray-open', trayOpen);
     if (!trayOpen) {
