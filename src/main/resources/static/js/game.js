@@ -4555,6 +4555,25 @@ function syncArenaDeskTopBar() {
     }
 }
 
+/* On a desk screen the battle menu belongs in the card preview panel above the
+ * hand selector, not floating over the board: hosting it inside the inspector
+ * lets it fill that panel exactly, whatever the phase does to the hand's
+ * height. Everywhere else it stays a fixed fan over the FAB. */
+function syncArenaDeskFabOptions() {
+    const options = document.getElementById('arenaFabOptions');
+    const inspector = document.getElementById('desktopInspectSection');
+    if (!options || !inspector) {
+        return;
+    }
+    if (isArenaDeskLayout()) {
+        if (options.parentElement !== inspector) {
+            inspector.appendChild(options);
+        }
+    } else if (options.parentElement === inspector) {
+        document.body.appendChild(options);
+    }
+}
+
 function syncLandscapeAuxHud() {
     const aux = document.querySelector('.action-bar-aux');
     const bar = document.getElementById('actionBar');
@@ -4716,6 +4735,7 @@ function updateResponsiveLayoutVars(force = false) {
     const arenaDesk = isArenaDeskLayout();
     document.body.classList.toggle('arena-desk', arenaDesk);
     syncArenaDeskTopBar();
+    syncArenaDeskFabOptions();
     if (usesLandscapeInspectorMenuDock() && activeDrawer) {
         closeDrawer(true);
     }
@@ -10765,6 +10785,7 @@ function openArenaFabMenu() {
     ensureArenaFabHosts();
     arenaFabMenuOpen = true;
     document.body.classList.add('arena-fab-menu-open');
+    syncArenaDeskFabOptions();
     const options = document.getElementById('arenaFabOptions');
     if (options) options.hidden = false;
     syncArenaFabPlayFlanks();

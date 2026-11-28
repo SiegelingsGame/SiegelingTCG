@@ -631,14 +631,44 @@ body.arena-desk.gameplay-active {
 body.arena-desk.gameplay-active.mulligan-active {
   --sn-desk-center:50%;
 }
-body.arena-desk.gameplay-active .sn-fab,
-body.arena-desk.gameplay-active .arena-fab-options {
+body.arena-desk.gameplay-active .sn-fab {
   left:var(--sn-desk-center);
   transform:translateX(-50%);
 }
+/* The battle menu fills the card preview panel above the hand selector rather
+   than floating a small fan over the board — there is a whole panel of room
+   here, and the options are what the panel is for while the menu is open.
+   game.js hosts #arenaFabOptions inside #desktopInspectSection on this layout,
+   so the panel's own box does the positioning whatever the phase does to the
+   hand's height. */
+body.arena-desk .desktop-menu-inspect { position:relative; }
 body.arena-desk.gameplay-active .arena-fab-options {
-  max-width:min(420px, var(--desktop-sidebar-width, 420px));
+  position:absolute;
+  /* Across the top of the panel, sized to its rows, so the card underneath
+     still reads instead of a tall empty box. */
+  inset:0 0 auto 0;
+  z-index:3;
+  transform:none;
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(104px, 1fr));
+  align-content:start;
+  gap:10px;
+  max-width:none;
+  padding:14px;
+  border-radius:14px;
+  overflow:auto;
 }
+body.arena-desk.gameplay-active .arena-fab-options .ab-icon {
+  width:auto;
+  height:auto;
+  min-height:76px;
+  font-size:1.3em;
+  gap:6px;
+  padding:12px 8px 10px;
+  border-radius:14px;
+}
+body.arena-desk.gameplay-active .arena-fab-options .ab-icon::after { font-size:11px; }
+body.arena-desk.gameplay-active .arena-fab-options .ab-icon.ab-music svg { width:24px; height:24px; }
 body.arena-desk.gameplay-active .arena-fab-dock {
   left:auto;
   right:var(--arena-desk-gutter, 12px);
