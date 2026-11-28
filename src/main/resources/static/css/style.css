@@ -11430,86 +11430,132 @@ body.placement-active .board-cell.legal {
     min-height: 0;
 }
 
-.battle-targeting-move {
-    padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 188, 92, 0.28);
-    background: rgba(255, 138, 78, 0.1);
+/* Targeting tray: one accent colour per effect category, so the panel reads as
+   "what kind of move is mid-flight" before any of its words are read. */
+.battle-targeting-tray {
+    --tgt-accent: 255, 188, 92;
 }
 
-.battle-targeting-move-label {
-    font-size: 0.62em;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: rgba(255, 220, 160, 0.82);
-    margin-bottom: 4px;
+.battle-targeting-tray[data-targeting-category="damage"] { --tgt-accent: 255, 128, 96; }
+.battle-targeting-tray[data-targeting-category="heal"] { --tgt-accent: 118, 226, 158; }
+.battle-targeting-tray[data-targeting-category="buff"] { --tgt-accent: 139, 194, 255; }
+.battle-targeting-tray[data-targeting-category="control"] { --tgt-accent: 142, 226, 255; }
+.battle-targeting-tray[data-targeting-category="move"] { --tgt-accent: 190, 152, 255; }
+.battle-targeting-tray[data-targeting-category="player"] { --tgt-accent: 255, 150, 190; }
+
+.battle-targeting-move {
+    padding: 9px 12px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(var(--tgt-accent), 0.3);
+    border-left-width: 3px;
+    background: linear-gradient(90deg, rgba(var(--tgt-accent), 0.16), rgba(var(--tgt-accent), 0.05));
+}
+
+.battle-targeting-move-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.battle-targeting-move-icon {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    background: rgba(var(--tgt-accent), 0.22);
+    color: rgb(var(--tgt-accent));
+    font-size: 0.95em;
+    line-height: 1;
 }
 
 .battle-targeting-move-name {
-    font-size: 0.92em;
+    font-size: 1em;
     font-weight: 800;
+    letter-spacing: 0.01em;
     color: #fff8ea;
-    line-height: 1.25;
+    line-height: 1.2;
 }
 
 .battle-targeting-move-desc {
-    margin-top: 4px;
+    margin-top: 5px;
     font-size: 0.78em;
     line-height: 1.35;
     color: rgba(233, 240, 255, 0.88);
 }
 
-.battle-targeting-headline {
-    font-size: 0.95em;
-    font-weight: 800;
-    color: #ffd4d4;
-    line-height: 1.25;
-}
-
-.battle-targeting-arrow-callout {
+.battle-targeting-callout {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
-    padding: 10px 12px;
+    padding: 9px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 188, 92, 0.34);
-    background: rgba(255, 138, 78, 0.08);
+    border: 1px solid rgba(var(--tgt-accent), 0.34);
+    background: rgba(var(--tgt-accent), 0.09);
 }
 
-.battle-targeting-arrow-icon {
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
+.battle-targeting-callout-icon {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    background: rgba(255, 188, 92, 0.18);
-    color: #ffd77e;
-    font-size: 1.1em;
-    font-weight: 900;
+    border-radius: 9px;
+    background: rgba(var(--tgt-accent), 0.2);
+    color: rgb(var(--tgt-accent));
+    font-size: 1.05em;
     line-height: 1;
+    animation: battleTargetingPulse 1.6s ease-in-out infinite;
 }
 
-.battle-targeting-arrow-text {
-    font-size: 0.78em;
-    line-height: 1.35;
-    color: rgba(255, 236, 200, 0.95);
-}
-
-.battle-targeting-steps {
-    margin: 0;
-    padding-left: 1.1em;
+.battle-targeting-callout-copy {
     display: grid;
-    gap: 6px;
-    font-size: 0.76em;
-    line-height: 1.35;
-    color: rgba(233, 240, 255, 0.9);
+    gap: 2px;
+    min-width: 0;
 }
 
-.battle-targeting-steps li::marker {
-    color: rgba(255, 188, 92, 0.85);
+@keyframes battleTargetingPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(var(--tgt-accent), 0.35); }
+    50% { transform: scale(1.06); box-shadow: 0 0 0 5px rgba(var(--tgt-accent), 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .battle-targeting-callout-icon { animation: none; }
+}
+
+.battle-targeting-headline {
+    font-size: 0.95em;
+    font-weight: 800;
+    color: #fff1dd;
+    line-height: 1.2;
+}
+
+.battle-targeting-hint {
+    font-size: 0.75em;
+    line-height: 1.3;
+    color: rgba(233, 240, 255, 0.78);
+}
+
+/* Board-specific facts (who is in the row, who takes extra) ride as chips so
+   they never read as another instruction. */
+.battle-targeting-notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.battle-targeting-note {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--tgt-accent), 0.26);
+    background: rgba(var(--tgt-accent), 0.1);
+    font-size: 0.7em;
+    font-weight: 600;
+    line-height: 1.3;
+    color: rgba(255, 240, 220, 0.92);
 }
 
 .battle-targeting-tray .battle-row-confirm {
@@ -11527,26 +11573,21 @@ body.placement-active .board-cell.legal {
 
 .battle-targeting-cancel {
     width: 100%;
-    min-height: 42px;
-    padding: 10px 12px;
+    min-height: 40px;
+    padding: 9px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(139, 194, 255, 0.42);
-    background: rgba(139, 194, 255, 0.12);
-    color: #e8f2ff;
-    font-size: 0.78em;
+    border: 1px solid rgba(139, 194, 255, 0.36);
+    background: rgba(139, 194, 255, 0.1);
+    color: rgba(232, 242, 255, 0.9);
+    font-size: 0.76em;
     font-weight: 700;
+    letter-spacing: 0.02em;
     cursor: pointer;
 }
 
 .battle-targeting-cancel:hover {
     background: rgba(139, 194, 255, 0.2);
     border-color: rgba(139, 194, 255, 0.58);
-}
-
-.battle-targeting-footnote {
-    font-size: 0.68em;
-    color: rgba(233, 240, 255, 0.62);
-    text-align: center;
 }
 
 /* Mobile portrait: full-screen battle targeting camera */
