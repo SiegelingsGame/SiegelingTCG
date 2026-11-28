@@ -7401,6 +7401,13 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+
+## 2026-11-28 — Docked arena trays connect to the FAB flanks with a divot for the S
+
+The docked tray (Card Preview / Energy / Log / Battle / Hints) now uses the flank buttons' own geometry. It has the same 2px `#d9b45f` rim and the default flank's blue fill. Its foot rests on the flanks' top edge with the rims overlapping (`bottom: --sn-dock-h - 10px`). Its width runs from the left flank's top corner to the right one's, computed from the dock width, padding, `--sn-flank-tuck`, each flank's max-width (210px, or `clamp(210px, 20vw, 380px)` on wide screens) and the 16px pointed ends. A masked divot on the flanks' own cut circle (radius `--sn-flank-r`, centred half a flank height below the foot), outlined in a matching rim ring, clears the FAB, so tray, flanks and the gap around the S read as one ring. On the desk layout the tray centres on `--sn-desk-center` under the panel column, where that dock lives. While a tray is open, the dock fill starts at the flanks' top edge so it doesn't cover the tray rim. Cache pins: `style.css?v=315` and `shield-navigation.css?v=22`.
+
+Verified on `arena-fab-tray-preview.html` in battle mode with headless Chromium. The tray's left/right/bottom match the flanks' top corners and top edge (+2px rim overlap), and its centre matches the FAB centre: 390x844 at 26/364/774 against 26/364/772, 1920x1080 at 573/1347, and `arena-desk` at 1920 at 1516/1880 centred on FAB x 1698. Screenshots at 2x and 4x show the gold divot ring continuing into the flanks' cut rims around the S.
+
 ## 2026-11-28 — Arena trays grow out of the FAB dock; dock haze no longer covers the hand
 
 In arena battle the dock's `::before` fade and gold top rail began 18px above the dock (`inset:-18px 0 0`). Because the shell already reserves the full dock height, that band painted over the bottom of the hand cards. In `arena-fab-battle` it now starts at the dock's top edge. Docked utility trays (Card Preview / Energy / Log / Battle / Hints) are now the dock's upper half rather than a rounded card floating above it. They are full width, with a square foot tucked behind the flanks, the same dark fill as the dock, a gold top rail, and a serif-gold centred title. While a tray is open the dock paints a solid fill instead of its fade band, so the tray's last row isn't dimmed. On phones the Card Preview tray grows by the 12px it tucks behind the dock and pads that out, so its last move line no longer clips. Cache pins: `style.css?v=314` and `shield-navigation.css?v=21`.

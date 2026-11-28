@@ -401,7 +401,8 @@ body.arena-fab-battle .arena-fab-dock::before {
    rail painted across the tray's last row. */
 body.arena-fab-tray-open .arena-fab-dock::before,
 body.arena-fab-battle.arena-fab-tray-open .arena-fab-dock::before {
-  top:0;
+  /* Starts at the flanks' top edge so it never paints over the tray's rim. */
+  top:8px;
   background:var(--arena-tray-foot, #0c1228);
   border-top:0;
   box-shadow:none;
