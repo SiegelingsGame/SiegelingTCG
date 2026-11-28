@@ -60,6 +60,9 @@
     --device-safe-right: env(safe-area-inset-right, 0px);
     --device-safe-bottom: env(safe-area-inset-bottom, 0px);
     --device-safe-left: env(safe-area-inset-left, 0px);
+    --fab-size: 54px;
+    --landing-control-side: max(18px, var(--device-safe-left), var(--device-safe-right));
+    --landing-control-bottom: max(22px, var(--device-safe-bottom));
     /* Top clear for the PCG chip. Installed iOS draws an extra blur band under
        the status bar that CSS cannot paint into (same rule as --sn-sat). */
     --landing-sat: var(--device-safe-top);
@@ -1829,22 +1832,28 @@ img { display: block; }
 }
 .cta-explore:hover { background: rgba(39, 132, 194, 0.52); box-shadow: 0 14px 32px rgba(18, 152, 255, 0.33); }
 
-.landing-fab {
-    --fab-size: 54px;
-    --fab-inset: 8px;
+.landing-fab,
+.hm-landing-btn {
     position: fixed;
-    z-index: 150;
-    /* Same clearance as the arena FAB (--sn-fab-bottom): chrome above the home
-       indicator, wallpaper still painting the band behind it. */
-    right: max(18px, var(--device-safe-right));
-    bottom: max(22px, var(--device-safe-bottom));
+    bottom: var(--landing-control-bottom);
 }
-/* The Siegelings emblem in a gold rim, the same medallion the hub's shield
-   button wears, so the landing's navigation reads as the game's own. */
-.landing-fab-toggle {
-    position: relative;
-    z-index: 2;
-    display: block;
+.landing-fab {
+    --fab-inset: 8px;
+    z-index: 150;
+    right: var(--landing-control-side);
+}
+.hm-landing-btn {
+    left: var(--landing-control-side);
+    z-index: 10040;
+    display: none;
+    -webkit-tap-highlight-color: transparent;
+}
+/* The soundtrack control appears when the landing page resumes in-game music. */
+.hm-continuing .hm-landing-btn { display: block; }
+.hm-landing-btn.is-muted { opacity: .6; }
+
+.landing-fab-toggle,
+.hm-landing-btn {
     width: var(--fab-size);
     height: var(--fab-size);
     padding: 0;
@@ -1856,10 +1865,16 @@ img { display: block; }
     overflow: hidden;
     transition: transform .2s ease, box-shadow .2s ease;
 }
+.landing-fab-toggle {
+    position: relative;
+    z-index: 2;
+    display: block;
+}
 .landing-fab-toggle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.landing-fab-toggle:hover, .landing-fab-toggle:focus-visible { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 32px rgba(2, 9, 34, .62), 0 0 30px rgba(230, 188, 112, .5); }
-.landing-fab-toggle[aria-expanded="true"] { transform: none; box-shadow: 0 0 0 4px rgba(230, 188, 112, .22), 0 0 26px rgba(230, 188, 112, .55); }
-.landing-fab-toggle:focus-visible, .landing-fab-menu a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.hm-landing-btn svg { display: block; width: 100%; height: 100%; }
+:is(.landing-fab-toggle, .hm-landing-btn):is(:hover, :focus-visible) { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 32px rgba(2, 9, 34, .62), 0 0 30px rgba(230, 188, 112, .5); }
+:is(.landing-fab-toggle, .hm-landing-btn)[aria-expanded="true"] { transform: none; box-shadow: 0 0 0 4px rgba(230, 188, 112, .22), 0 0 26px rgba(230, 188, 112, .55); }
+:is(.landing-fab-toggle, .hm-landing-btn, .landing-fab-menu a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 /* The menu is a sheet the medallion sits inside: its bottom-right corner is
    rounded around the FAB and it grows out of the FAB's centre, so opening it
    reads as the button unfolding rather than a dropdown parked beside it. */
@@ -2604,7 +2619,11 @@ img { display: block; }
     .arena-section { grid-template-columns: 1fr; padding-left: 24px; padding-right: 24px; text-align: center; }
     .arena-visual { max-width: 276px; }
     .arena-actions { justify-content: center; }
-    .landing-fab { --fab-size: 48px; right: max(14px, var(--device-safe-right)); bottom: max(14px, var(--device-safe-bottom)); }
+    :root {
+        --fab-size: 48px;
+        --landing-control-side: max(14px, var(--device-safe-left), var(--device-safe-right));
+        --landing-control-bottom: max(14px, var(--device-safe-bottom));
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
