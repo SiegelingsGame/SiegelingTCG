@@ -12,6 +12,13 @@ Original prompt: This text, some is redundant, some over explains similar things
     - Row locked with occupants — a `Hits: Sprigling, Mosskin` chip renders above the confirm row.
     - Single enemy and heal-ally states pick up their own headline, hint and accent (green for heal), and the "Target enemy"/"Target ally" chips no longer appear.
     - Overflow assertion at 390x844: no tray element escapes its dock box.
+  - **Deploy.** Merged as #1290 (squash, `98b44c2`); `.github/workflows/deploy.yml` run 46173889303 succeeded (Cloud Run, then Hosting + Functions).
+  - **Live verification** (`https://siegelingstcgtesting.web.app`, post-deploy checklist):
+    - `/play` serves the new pins `game.js?v=359`, `style.css?v=311` (was 358/310 before the merge).
+    - `/api/cards/editor` via Hosting **and** direct to Cloud Run: `source=FIRESTORE`, `liveEditingEnabled=true`, `firestoreAvailable=true` — both halves shipped.
+    - `/js/config.js` keeps `apiBaseUrl: ''`; `/api/game/options` 200 in 0.21s with 7 decks, 25 trainers, 219 catalog cards, 12 live elements.
+    - The live `game.js` and `style.css` are byte-identical to the repo, contain `data-targeting-category` / `BATTLE_TARGETING_ICONS` / `--tgt-accent` / `battleTargetingPulse`, and no longer contain `battle-targeting-steps`, `Acting Siegeling:`, `Tap Cancel below` or `Preview arrows fan out` — so the published build is this one, not a stale bundle.
+    - Headless Chromium against the live `/play` at 1920x1080 and 390x844: `renderBattleTargetingTray` in the row-attack state resolves `--tgt-accent: 255, 128, 96` from the deployed CSS and renders exactly five visible parts — `Flameburst` / `Deal 2 damage to the selected enemy row` / `Pick a row to attack` / `Tap any enemy in a glowing row — the whole row is hit.` / `↺ Change move`.
 
 Original prompt: The bottom should show the cards with notches to guide your placement, enable drag and drop onto the board. Also when notches connect show a link connection or combo connection.
 
