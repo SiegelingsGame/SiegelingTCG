@@ -1,3 +1,9 @@
+Original prompt: On landing page the music button and fab should be the same size on opposite sides mirroring each other. Create a more thematic music icon as well for the player
+
+- November 28, 2026 **Landing music button mirrors the explore FAB; siege-notes icon.**
+  - **Change.** `.hm-landing-btn` was a 44px thin-rim control on the bottom-left while `.landing-fab-toggle` is a 54px (48px phone) gold medallion on the bottom-right. The music control now uses the same diameter, 2px `#e6bc70` rim, navy radial fill, inset glow, hover lift, and mirrored safe-area insets (`left`/`bottom` twin of the FAB's `right`/`bottom`, including the `max-width: 760px` shrink). The generic stroke note SVG is replaced with beamed "siege-notes": gold stems/beam, fire + water noteheads, earth gem on the beam. Pins: `hub-music.css?v=3` (index/play/home-next/adventure); SVG lives in `index.html`.
+  - **Verification.** Headless Chromium against static `index.html` with `html.hm-continuing` forced (the button only shows when music carries over). Mobile 390×844: both 48×48, left gap 14 = right gap 14, bottom 14 both sides, 2px borders. Desktop 1920×1080: both 54×54, gaps 18, bottom 22. No page errors. Screenshots + demo video under `/opt/cursor/artifacts/landing-*`.
+
 Original prompt: This text, some is redundant, some over explains similar things in separate lines, gamefy and make this easy to read with a glance
 
 - November 28, 2026 **Battle targeting panel rewritten: each thing said once, read at a glance.**
