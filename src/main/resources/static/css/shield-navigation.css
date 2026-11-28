@@ -544,7 +544,131 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
   --flank-rim:var(--danger, #e74c3c);
   --flank-bg:linear-gradient(180deg, rgba(231,76,60,.18), rgba(42,18,22,.96));
   --flank-ink:var(--danger, #e74c3c);
-  animation:ab-end-pulse 2s ease-in-out infinite;
+}
+/* Outer aura — fixed to the End Turn button's viewport box (see game.js).
+   Hosted inside the dock (above the fade, under the flank) so the mask on the
+   flank never clips the bloom and the dock fade never smothers it. */
+.ab-end-aura-halo {
+  position:fixed;
+  z-index:0;
+  pointer-events:none;
+  border-radius:16px;
+  background:
+    radial-gradient(ellipse 68% 78% at 50% 50%, rgba(255,140,110,1), rgba(255,70,50,.7) 40%, rgba(180,20,20,.25) 62%, transparent 76%);
+  filter:blur(16px);
+  opacity:.7;
+  transform:scale(1.25);
+  transform-origin:center center;
+  animation:ab-end-aura-halo 2.8s ease-in-out infinite;
+  will-change:transform, opacity, filter;
+}
+.ab-end-aura-halo.is-dock {
+  border-radius:26px;
+  background:
+    radial-gradient(ellipse 78% 92% at 50% 50%, rgba(255,160,130,1), rgba(255,75,55,.78) 42%, rgba(200,30,25,.35) 64%, transparent 78%);
+  filter:blur(20px);
+  transform:scale(1.4, 1.75);
+}
+@keyframes ab-end-aura-halo {
+  0%, 100% {
+    opacity:.48;
+    filter:blur(14px);
+    transform:scale(1.22, 1.45);
+  }
+  50% {
+    opacity:1;
+    filter:blur(26px);
+    transform:scale(1.55, 2.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ab-end-aura-halo { animation:none; opacity:.82; filter:blur(18px); transform:scale(1.35, 1.65); }
+}
+
+/* Setup-spent End Turn aura on the dock flank.
+   Outer halo is an unmasked sibling (.ab-end-aura-halo). Inner bloom is a soft
+   ::after wash behind the label (z-index:-1 inside isolation). */
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent {
+  --flank-rim:rgba(255, 120, 100, 0.92);
+  --flank-bg:
+    radial-gradient(ellipse 85% 110% at 48% 40%, rgba(255,140,110,.42), transparent 62%),
+    linear-gradient(180deg, rgba(160,40,36,.7), rgba(36,10,14,.98));
+  --flank-ink:#ffe8e2;
+  text-shadow:0 0 12px rgba(255,120,100,.4);
+  z-index:2;
+  animation:ab-end-aura-flank 2.8s ease-in-out infinite;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 72% 90% at 48% 38%, rgba(255,190,160,.7), transparent 58%),
+    radial-gradient(ellipse 100% 85% at 72% 70%, rgba(255,70,45,.4), transparent 70%);
+  mix-blend-mode:screen;
+  opacity:.55;
+  /* Match the fill clip so the bloom stays inside the flank shape. */
+  clip-path:polygon(0 2px, calc(100% - 17.2px) 2px, calc(100% - 2.3px) 50%, calc(100% - 17.2px) calc(100% - 2px), 0 calc(100% - 2px));
+  -webkit-mask:radial-gradient(circle at var(--flank-cut-x) 50%, transparent calc(var(--sn-flank-r) + 1.5px), #000 calc(var(--sn-flank-r) + 2px));
+  mask:radial-gradient(circle at var(--flank-cut-x) 50%, transparent calc(var(--sn-flank-r) + 1.5px), #000 calc(var(--sn-flank-r) + 2px));
+  animation:ab-end-aura-flank-inner 2.8s ease-in-out infinite;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent.is-left::after {
+  clip-path:polygon(17.2px 2px, 100% 2px, 100% calc(100% - 2px), 17.2px calc(100% - 2px), 2.3px 50%);
+}
+@keyframes ab-end-aura-flank {
+  0%, 100% {
+    --flank-rim:rgba(220, 90, 75, 0.78);
+    --flank-bg:
+      radial-gradient(ellipse 80% 100% at 48% 40%, rgba(255,120,95,.28), transparent 60%),
+      linear-gradient(180deg, rgba(130,34,30,.72), rgba(32,10,12,.98));
+    --flank-ink:#ffc4b8;
+    text-shadow:0 0 8px rgba(255,100,80,.28);
+    filter:
+      drop-shadow(0 0 3px rgba(255, 90, 70, .45))
+      drop-shadow(0 0 12px rgba(231, 60, 40, .38))
+      drop-shadow(0 0 26px rgba(255, 50, 30, .22))
+      saturate(1.06) brightness(1.03);
+  }
+  50% {
+    --flank-rim:#ff9a88;
+    --flank-bg:
+      radial-gradient(ellipse 95% 120% at 48% 36%, rgba(255,180,150,.58), transparent 58%),
+      linear-gradient(180deg, rgba(210,55,45,.88), rgba(60,12,16,.98));
+    --flank-ink:#fff7f4;
+    text-shadow:0 0 16px rgba(255,160,140,.7), 0 0 4px rgba(255,220,200,.5);
+    filter:
+      drop-shadow(0 0 6px rgba(255, 150, 120, .95))
+      drop-shadow(0 0 16px rgba(255, 80, 55, .75))
+      drop-shadow(0 0 32px rgba(255, 55, 35, .5))
+      drop-shadow(0 0 52px rgba(200, 30, 20, .28))
+      saturate(1.28) brightness(1.12);
+  }
+}
+@keyframes ab-end-aura-flank-inner {
+  0%, 100% { opacity:.28; transform:scale(.97); }
+  50% { opacity:.92; transform:scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent,
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent::after {
+    animation:none;
+  }
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent {
+    --flank-rim:#ff8a78;
+    --flank-bg:
+      radial-gradient(ellipse 90% 110% at 48% 40%, rgba(255,150,120,.48), transparent 60%),
+      linear-gradient(180deg, rgba(190,48,40,.82), rgba(48,12,16,.98));
+    --flank-ink:#fff0ec;
+    filter:
+      drop-shadow(0 0 8px rgba(255, 100, 80, .7))
+      drop-shadow(0 0 22px rgba(231, 60, 40, .45));
+  }
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent::after {
+    opacity:.6;
+  }
 }
 .arena-fab-dock .arena-fab-play-flank.ab-pass,
 .arena-fab-dock .arena-fab-play-flank.ab-cancel-move {
