@@ -24,8 +24,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="/css/landing.css?v=74">
-    <link rel="stylesheet" href="/css/hub-music.css?v=2">
+    <link rel="stylesheet" href="/css/landing.css?v=75">
+    <link rel="stylesheet" href="/css/hub-music.css?v=3">
     <link rel="stylesheet" href="/css/card-face.css?v=11">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
     <!-- Same --sg-vh corrector the arena / hub use: installed iOS can report a
@@ -38,7 +38,27 @@
 <body class="landing-body">
 <div class="landing-wallpaper" aria-hidden="true"></div>
 <div class="landing-slime" id="landingSlime" aria-hidden="true"></div>
-<button class="hm-landing-btn" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg></button>
+<button class="hm-landing-btn" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false">
+    <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+        <defs>
+            <linearGradient id="landing-lyre-gold" x2=".25" y2="1">
+                <stop stop-color="#fff2c4"/>
+                <stop offset=".55" stop-color="#f3cd76"/>
+                <stop offset="1" stop-color="#d79c43"/>
+            </linearGradient>
+            <linearGradient id="landing-lyre-crest" x2="1" y2="1">
+                <stop stop-color="#244967"/>
+                <stop offset="1" stop-color="#080e23"/>
+            </linearGradient>
+        </defs>
+        <circle cx="24" cy="24" r="21.5" fill="none" stroke="#e6bc70" stroke-opacity=".35"/>
+        <path d="M24 6 38 13v10c0 8-6 15-14 19-8-4-14-11-14-19V13Z" fill="url(#landing-lyre-crest)" stroke="#82c6ea" stroke-opacity=".52"/>
+        <path d="m24 9 2.5 3-2.5 3-2.5-3Z" fill="#b6ecff"/>
+        <path d="M19 20v9m5-9v13m5-13v9" fill="none" stroke="#fff2c4" stroke-width="1.1"/>
+        <path d="M15 19h18m-16-3c-5 0-4 6-1 10l5 6v3h6v-3l5-6c3-4 4-10-1-10m-12 20h10" fill="none" stroke="url(#landing-lyre-gold)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="m6.5 24 2 2.5-2 2.5-2-2.5Zm35 0 2 2.5-2 2.5-2-2.5Z" fill="#e6bc70"/>
+    </svg>
+</button>
 
 <!-- ── PartyChatGaming publisher watermark (top-left) ─────────────────────── -->
 <header class="pcg-watermark" aria-label="PartyChatGaming">
