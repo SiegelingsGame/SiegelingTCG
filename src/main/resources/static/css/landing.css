@@ -76,11 +76,25 @@
     --landing-sat: calc(var(--device-safe-top) + min(40px, var(--device-safe-top) * 4));
 }
 
+@property --landing-art-opacity {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+}
+
 /* Deep wallpaper base — matches the hero vignette so the iPhone home-indicator
    band and overscroll never flash a different flat navy. Height follows the
    arena rule (max(100dvh, --sg-vh)), not -webkit-fill-available alone — that
    still under-fills an installed web app when iOS launches short. */
 html {
+    --landing-art-fade: 1.5s ease;
+    --landing-wallpaper-fallback:
+        radial-gradient(circle at 12% 70%, rgba(255, 69, 0, 0.28), transparent 22%),
+        radial-gradient(circle at 88% 60%, rgba(0, 207, 255, 0.26), transparent 22%),
+        radial-gradient(circle at 50% 85%, rgba(245, 166, 35, 0.3), transparent 36%),
+        radial-gradient(circle at 28% 22%, rgba(168, 85, 247, 0.2), transparent 28%),
+        radial-gradient(ellipse at 50% 70%, rgba(245, 166, 35, 0.18), transparent 55%),
+        linear-gradient(180deg, #0a1530 0%, #0d1b3e 42%, #070d22 100%);
     height: 100%;
     height: var(--landing-vh);
     overflow: hidden;
@@ -90,6 +104,19 @@ html {
     background-repeat: no-repeat;
     /* Match arena: block stray pinch zoom that permanently clips the shell. */
     touch-action: pan-x pan-y;
+}
+html.has-landing-art {
+    /* The root background also paints the iOS canvas below the fixed layers. */
+    --landing-canvas-shade: rgb(7 13 34 / calc(1 - var(--landing-art-opacity, 0)));
+    background-image: linear-gradient(var(--landing-canvas-shade), var(--landing-canvas-shade)),
+                      var(--landing-art);
+}
+html.has-landing-art.is-css-art-fading {
+    animation: landing-art-reveal var(--landing-art-fade) both;
+}
+@keyframes landing-art-reveal {
+    from { --landing-art-opacity: 0; }
+    to { --landing-art-opacity: 1; }
 }
 .landing-body {
     margin: 0;
@@ -125,17 +152,23 @@ html {
     min-height: 100%;
     z-index: 0;
     pointer-events: none;
-    background:
-        radial-gradient(circle at 12% 70%, rgba(255, 69, 0, 0.28), transparent 22%),
-        radial-gradient(circle at 88% 60%, rgba(0, 207, 255, 0.26), transparent 22%),
-        radial-gradient(circle at 50% 85%, rgba(245, 166, 35, 0.3), transparent 36%),
-        radial-gradient(circle at 28% 22%, rgba(168, 85, 247, 0.2), transparent 28%),
-        radial-gradient(ellipse at 50% 70%, rgba(245, 166, 35, 0.18), transparent 55%),
-        linear-gradient(180deg, #0a1530 0%, #0d1b3e 42%, #070d22 100%);
+    background: var(--landing-wallpaper-fallback);
     background-size: cover;
     background-position: center;
     transform-origin: 50% 0%;
     will-change: transform;
+}
+.landing-wallpaper::before,
+.landing-slime::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image: var(--landing-art, none);
+    background-size: inherit;
+    background-position: inherit;
+    background-repeat: no-repeat;
+    opacity: var(--landing-art-opacity, 0);
 }
 
 /* Liquid slime rubber-band — the pulled gap keeps the wallpaper morphing
@@ -150,8 +183,8 @@ html {
     z-index: 2;
     pointer-events: none;
     opacity: 0;
-    /* Wallpaper image is copied on by landing.js; gradient is only a soft rim. */
     background-color: #0a1530;
+    background-image: var(--landing-wallpaper-fallback);
     background-size: cover;
     background-position: center top;
     background-repeat: no-repeat;
@@ -1980,6 +2013,10 @@ img { display: block; }
     transition: opacity 1.5s ease, transform 9s ease-out;
 }
 .hero-art-layer.is-visible { opacity: .92; transform: scale(1); }
+.hero-art-layer.is-initial-art.is-visible {
+    opacity: calc(.92 * var(--landing-art-opacity, 0));
+    transition: transform 9s ease-out;
+}
 .hero-art-stage::after {
     content: '';
     position: absolute;
@@ -2551,7 +2588,9 @@ img { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+    html { --landing-art-fade: .2s linear; }
     .hero-art-layer { transition: opacity .2s linear; transform: none; }
+    .hero-art-layer.is-initial-art.is-visible { transition: none; }
     .element-tile, .knight-card, .world-tile, .world-tile img { transition: none; }
     .element-tile-face, .element-tile-sub > *, .element-tile-sigil { transition: none; }
     .placement-board-slot.is-placing .mulligan-card-slot { animation: none; }
