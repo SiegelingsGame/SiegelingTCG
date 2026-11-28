@@ -9668,6 +9668,10 @@ function renderArenaDockHint() {
     const message = getArenaDockHint() || '';
     hint.hidden = !message;
     if (hint.textContent !== message) hint.textContent = message;
+    // Nothing left to do this setup: End Turn glows from within to guide the
+    // player to it (shield-navigation.css .ab-end-turn-nudge).
+    const nudge = /End Turn to continue\.$/.test(message);
+    document.getElementById('btnDraw')?.classList.toggle('ab-end-turn-nudge', nudge);
 }
 
 function renderInteractionBanner() {
@@ -18502,6 +18506,168 @@ function renderTrayPreviewMoves(card) {
     return html;
 }
 
+/* ---- 3D card viewer (battle table) ----
+   Tapping the card in the docked Card Preview lifts it into a full-screen 3D
+   view: the printed card (SieglingsCardBinderVisual, with its description in
+   the description box) on the front, the card back behind it. Drag turns it on
+   its vertical axis and tips it a little with the finger's height; letting go
+   settles it face-on or back-on, and a flick carries it round. The layers are
+   separate so their transforms never fight: scaler (fit) > sway (idle CSS
+   animation) > card (drag rotation). */
+var selectedPreviewCard = null;
+var cardViewer3d = null;
+
+function cardViewer3dFront(card) {
+    const bv = window.SieglingsCardBinderVisual;
+    const description = String(card.description || card.ability?.description
+        || getCardAbilities(card).map((a) => a.description || formatAbilitySummaryText(a)).filter(Boolean).join(' ')
+        || '').trim();
+    if (bv?.renderBinderCardTile && (bv.usesFullCardArt?.(card) || bv.usesFramedCardTemplate?.(card))) {
+        return bv.renderBinderCardTile(card, {
+            ...holographicFullArtOptions(),
+            cardClass: 'mulligan-showcase cv3d-showcase',
+            compactAbilityLimit: 3,
+            summaryMode: 'description',
+            descriptionText: description
+        });
+    }
+    return renderShowcaseCard(card, { artVariant: 'hand', cardClass: 'cv3d-showcase' });
+}
+
+function cardViewer3dBack(card) {
+    const type = String(card.type || 'SIEGLING').toUpperCase();
+    if (type === 'SPELL') return '/img/packs/spell-card-back.webp';
+    if (type === 'TRAP') return '/img/packs/trap-card-back.webp';
+    return '/img/packs/siegeling-back.webp';
+}
+
+function closeCardViewer3d() {
+    const v = cardViewer3d;
+    if (!v) return;
+    cardViewer3d = null;
+    document.removeEventListener('keydown', v.onKey, true);
+    v.root.classList.remove('is-open');
+    v.root.classList.add('is-closing');
+    setTimeout(() => v.root.remove(), 260);
+    if (v.opener?.isConnected) v.opener.focus({ preventScroll: true });
+}
+
+function openCardViewer3d(card, opener) {
+    if (!card) return;
+    closeCardViewer3d();
+    const root = document.createElement('div');
+    root.className = 'cv3d';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', `${card.name || 'Card'} in 3D`);
+    root.style.setProperty('--cv3d-el', getElementColorForCard(trayPreviewElementKey(card)));
+    root.innerHTML = `<button type="button" class="cv3d-scrim" aria-label="Close 3D card view"></button>`
+        + `<div class="cv3d-stage"><div class="cv3d-scaler"><div class="cv3d-sway"><div class="cv3d-card">`
+        // The opening-hand slot is the fixed-proportion box the printed card
+        // is laid out for, so the front matches the mulligan cards exactly.
+        + `<div class="cv3d-face cv3d-front"><div class="mulligan-card-slot cv3d-slot">${cardViewer3dFront(card)}</div></div>`
+        + `<div class="cv3d-face cv3d-back"><img src="${escapeHtmlAttribute(cardViewer3dBack(card))}" alt="" draggable="false"></div>`
+        + `<div class="cv3d-glare" aria-hidden="true"></div>`
+        + `</div></div></div></div>`
+        + `<div class="cv3d-foot"><div class="cv3d-name">${escapeHtml(card.name || 'Card')}</div>`
+        + `<p class="cv3d-hint">Drag to turn the card \u00b7 tap outside to close</p></div>`
+        + `<button type="button" class="cv3d-close" aria-label="Close 3D card view">\u00d7</button>`;
+    document.body.appendChild(root);
+
+    const stage = root.querySelector('.cv3d-stage');
+    const scaler = root.querySelector('.cv3d-scaler');
+    const obj = root.querySelector('.cv3d-card');
+    let ry = -200;
+    let rx = 10;
+    let drag = null;
+
+    const apply = (transition) => {
+        obj.style.transition = transition || 'none';
+        obj.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        // Glare tracks the turn so the surface reads as lit, not painted.
+        const facing = ((ry % 360) + 540) % 360 - 180;
+        obj.style.setProperty('--cv3d-glare-x', `${50 + facing * 0.9}%`);
+        obj.style.setProperty('--cv3d-glare-y', `${50 - rx * 3}%`);
+    };
+    const fit = () => {
+        scaler.style.transform = 'none';
+        const box = obj.getBoundingClientRect();
+        const room = stage.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        const scale = Math.max(1, Math.min(room.width / box.width, room.height / box.height) * 0.9);
+        scaler.style.transform = `scale(${scale.toFixed(3)})`;
+    };
+    const settle = (velocity = 0) => {
+        // Nearest face, or the next one round when the card was flicked.
+        let target = Math.round(ry / 180) * 180;
+        if (Math.abs(velocity) > 0.45) target = (velocity > 0 ? Math.ceil(ry / 180) : Math.floor(ry / 180)) * 180;
+        ry = target;
+        rx = 0;
+        apply('transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05)');
+        root.classList.remove('is-dragging');
+    };
+
+    stage.addEventListener('pointerdown', (event) => {
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ry0: ry, lastX: event.clientX, lastT: performance.now(), v: 0 };
+        stage.setPointerCapture?.(event.pointerId);
+        root.classList.add('is-dragging');
+        apply('none');
+    });
+    stage.addEventListener('pointermove', (event) => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const now = performance.now();
+        const dt = Math.max(1, now - drag.lastT);
+        drag.v = (event.clientX - drag.lastX) * 0.55 / dt;
+        drag.lastX = event.clientX;
+        drag.lastT = now;
+        ry = drag.ry0 + (event.clientX - drag.x) * 0.55;
+        rx = Math.max(-16, Math.min(16, -(event.clientY - drag.y) * 0.12));
+        apply('none');
+        if (event.cancelable) event.preventDefault();
+    });
+    const end = (event) => {
+        if (!drag || (event && event.pointerId !== drag.id)) return;
+        const velocity = drag.v;
+        drag = null;
+        settle(velocity);
+    };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+    root.querySelectorAll('.cv3d-scrim, .cv3d-close').forEach((btn) => btn.addEventListener('click', closeCardViewer3d));
+    const onKey = (event) => {
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            closeCardViewer3d();
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            ry += event.key === 'ArrowRight' ? 180 : -180;
+            apply('transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05)');
+        }
+    };
+    document.addEventListener('keydown', onKey, true);
+    cardViewer3d = { root, onKey, opener: opener || document.activeElement };
+
+    window.SieglingsCardBinderVisual?.scheduleDescriptionFit?.();
+    scheduleFramedSummaryFit();
+    apply('none');
+    requestAnimationFrame(() => {
+        fit();
+        root.classList.add('is-open');
+        // Spins in from its back and lands face-on.
+        ry = 0;
+        rx = 0;
+        apply('transform 0.9s cubic-bezier(0.18, 0.95, 0.3, 1.04)');
+        root.querySelector('.cv3d-close')?.focus({ preventScroll: true });
+    });
+}
+
+document.addEventListener('click', (event) => {
+    const trigger = event.target.closest?.('#drawerSelected.is-fab-tray .pv-art-stage .selected-preview-card, #drawerSelected.is-fab-tray .pv-view3d');
+    if (!trigger || !selectedPreviewCard) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openCardViewer3d(selectedPreviewCard, trigger);
+}, true);
+
 function updateSelectedInfo(card, msg) {
     const el = document.getElementById('selectedCardInfo');
     // game.js is also loaded by the hub, which has no battle table: the global
@@ -18521,6 +18687,7 @@ function updateSelectedInfo(card, msg) {
     if (msg) {
         html += `<div class="selected-preview-message">${escapeHtml(msg)}</div>`;
     }
+    selectedPreviewCard = card || null;
     if (card) {
         const lockReason = isBoardPreviewCard(card) ? '' : getHandCardLockReason(card);
         const spellConfirm = mobileSpellPreviewPending && isActionCard(card) && !lockReason
@@ -18536,6 +18703,7 @@ function updateSelectedInfo(card, msg) {
             artVariant: 'selected',
             omitStatusBadges: isBoardPreviewCard(card)
         });
+        summary += `<button type="button" class="pv-view3d pv-tray-only" aria-label="View ${escapeHtmlAttribute(card.name || 'card')} in 3D">3D</button>`;
         summary += renderTrayPreviewStats(card);
         summary += `</div>`;
         summary += `<div class="selected-preview-copy">`;
