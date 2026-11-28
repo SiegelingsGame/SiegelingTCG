@@ -22236,6 +22236,12 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray h3::after {
     transform: translateX(-50%);
     background: linear-gradient(90deg, transparent, rgba(255, 196, 90, 0.7), transparent);
 }
+/* The dock flanks carry the preview's action (game.js syncArenaFabTrayAction),
+   so the tray drops its own button row and keeps the hint above it. */
+body.arena-fab-tray-action #drawerSelected.is-fab-tray .selected-spell-confirm-actions,
+body.arena-fab-tray-action #drawerSelected.is-fab-tray .selected-claim-btn:not([disabled]) {
+    display: none;
+}
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray .drawer-handle {
     background: rgba(240, 212, 138, 0.35);
 }

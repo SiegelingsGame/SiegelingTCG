@@ -10546,12 +10546,31 @@ function wireArenaBattleFab(nav) {
     if (arenaFabWired || !nav?.fab) return;
     arenaFabWired = true;
 
+    // While a card preview offers an action, the flanks become Cancel / that
+    // action (syncArenaFabTrayAction); otherwise they are Quit / Close.
     document.getElementById('arenaFabQuit')?.addEventListener('click', () => {
+        const action = getArenaFabTrayAction();
+        if (action) {
+            action.cancel();
+            return;
+        }
         void confirmQuitMatch();
     });
     document.getElementById('arenaFabClose')?.addEventListener('click', () => {
+        const action = getArenaFabTrayAction();
+        if (action) {
+            action.confirm();
+            return;
+        }
         closeArenaFabMenu();
     });
+    const selectedDrawer = document.getElementById('drawerSelected');
+    if (selectedDrawer) {
+        // The preview re-renders as the selection changes; re-read its action.
+        new MutationObserver(() => {
+            if (document.body.classList.contains('arena-fab-tray-open')) syncArenaFabPlayFlanks();
+        }).observe(selectedDrawer, { childList: true, subtree: true });
+    }
 
     const options = document.getElementById('arenaFabOptions');
     // Tray-opening picks keep the FAB chrome (Quit/Close) and dock the drawer
@@ -10722,6 +10741,64 @@ function syncArenaFabTrayFromDrawer() {
     syncArenaBattleFabFace();
 }
 
+/** The action a docked Card Preview tray is offering (Cast / Set / Choose
+ *  Target, or Claim), proxied to the tray's own buttons so their handlers stay
+ *  the single source of truth. Null when the tray only shows a card. */
+function getArenaFabTrayAction() {
+    if (!document.body.classList.contains('arena-fab-tray-open') || activeDrawer !== 'selected') return null;
+    const drawer = document.getElementById('drawerSelected');
+    if (!drawer) return null;
+    const confirm = drawer.querySelector('.selected-spell-confirm .spell-confirm-btn');
+    if (confirm && !confirm.disabled) {
+        const cancel = drawer.querySelector('.selected-spell-confirm .spell-cancel-btn');
+        return {
+            title: confirm.textContent.trim(),
+            sub: '',
+            confirm: () => confirm.click(),
+            cancel: () => (cancel ? cancel.click() : closeArenaFabMenu())
+        };
+    }
+    const claim = drawer.querySelector('.selected-claim-btn:not([disabled])');
+    if (claim) {
+        const name = claim.textContent.trim().replace(/^Claim\s+/, '');
+        return {
+            title: 'Claim',
+            sub: name,
+            confirm: () => claim.click(),
+            cancel: () => closeArenaFabMenu()
+        };
+    }
+    return null;
+}
+
+/** Tray flanks: Cancel | FAB | <action> (gold) while the preview offers one,
+ *  hiding the tray's own buttons to give the preview their room; otherwise
+ *  Quit Battle | FAB | Close tray / Close menu. */
+function syncArenaFabTrayAction(trayOpen) {
+    const quit = document.getElementById('arenaFabQuit');
+    const closeBtn = document.getElementById('arenaFabClose');
+    const action = trayOpen ? getArenaFabTrayAction() : null;
+    document.body.classList.toggle('arena-fab-tray-action', Boolean(action));
+    if (!quit || !closeBtn) return;
+    if (action) {
+        quit.textContent = 'Cancel';
+        quit.classList.remove('is-danger');
+        quit.classList.add('is-tray-cancel');
+        closeBtn.classList.add('is-gold', 'is-tray-action');
+        closeBtn.innerHTML = action.sub
+            ? `<span class="arena-fab-action-title">${escapeHtml(action.title)}</span><span class="arena-fab-action-sub">${escapeHtml(action.sub)}</span>`
+            : `<span class="arena-fab-action-title">${escapeHtml(action.title)}</span>`;
+        closeBtn.setAttribute('aria-label', action.sub ? `${action.title} ${action.sub}` : action.title);
+        return;
+    }
+    quit.textContent = 'Quit Battle';
+    quit.classList.add('is-danger');
+    quit.classList.remove('is-tray-cancel');
+    closeBtn.classList.remove('is-gold', 'is-tray-action');
+    closeBtn.removeAttribute('aria-label');
+    closeBtn.textContent = trayOpen ? 'Close tray' : 'Close menu';
+}
+
 function syncArenaFabPlayFlanks() {
     const dock = document.getElementById('arenaFabDock');
     const quit = document.getElementById('arenaFabQuit');
@@ -10756,13 +10833,12 @@ function syncArenaFabPlayFlanks() {
         });
         parkArenaFabMulliganButtons();
         if (quit) quit.hidden = false;
-        if (closeBtn) {
-            closeBtn.hidden = false;
-            closeBtn.textContent = trayOpen ? 'Close tray' : 'Close menu';
-        }
+        if (closeBtn) closeBtn.hidden = false;
+        syncArenaFabTrayAction(trayOpen);
         return;
     }
 
+    syncArenaFabTrayAction(false);
     if (quit) quit.hidden = true;
     if (closeBtn) {
         closeBtn.hidden = true;
@@ -10941,9 +11017,10 @@ function closeArenaFabMenu() {
     const options = document.getElementById('arenaFabOptions');
     if (options) options.hidden = true;
     closeSetupActionsBreakdown();
-    // Dismiss any docked utility tray with the FAB chrome.
+    // Dismiss any docked utility tray with the FAB chrome, animated so it
+    // irises back into the FAB (style.css .is-fab-tray).
     if (activeDrawer && isArenaFabDockedGameplay()) {
-        closeDrawer(true);
+        closeDrawer();
     }
     syncArenaFabPlayFlanks();
     syncArenaBattleFabFace();
