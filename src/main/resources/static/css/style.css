@@ -22148,23 +22148,64 @@ body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer-backdrop {
     bottom: var(--sn-dock-h, 88px);
 }
 body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer {
+    /* The tray is the dock's upper half: full width, square foot tucked
+       behind the flanks, and the same fill as the dock so the FAB, flanks
+       and tray read as one control rather than a card floating above it. */
     z-index: calc(var(--arena-fab-tray-z) + 1);
-    left: 10px;
-    right: 10px;
+    left: 0;
+    right: 0;
     bottom: calc(var(--sn-dock-h, 88px) - 12px);
     max-height: min(58vh, calc(100dvh - var(--sn-dock-h, 88px) - 20px - env(safe-area-inset-top, 0px)));
-    border-radius: 18px;
-    border: 1px solid rgba(226, 183, 20, 0.42);
-    border-top: 2px solid var(--accent, #ffd700);
-    padding-bottom: 16px;
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+    padding-bottom: 22px;
+    border-radius: 22px 22px 0 0;
+    border: 0;
+    border-top: 1px solid rgba(226, 183, 20, 0.55);
     box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.55),
-        0 0 0 1px rgba(255, 215, 0, 0.06);
-    background: linear-gradient(180deg, #243456, #121a32 72%);
+        inset 0 1px 0 rgba(255, 232, 160, 0.12),
+        0 -14px 30px rgba(0, 0, 0, 0.45);
+    background:
+        linear-gradient(90deg, transparent 4%, rgba(255, 196, 90, 0.08) 18%, transparent 32%, transparent 68%, rgba(255, 196, 90, 0.08) 82%, transparent 96%) top / 100% 2px no-repeat,
+        linear-gradient(180deg, #1c2846 0%, #121a34 55%, var(--arena-tray-foot, #0c1228) 100%);
 }
 body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer.drawer-dragging {
-    /* Keep the dock gap while the user swipes the tray down. */
+    /* Keep the dock seam while the user swipes the tray down. */
     bottom: calc(var(--sn-dock-h, 88px) - 12px);
+}
+/* Tray title in the FAB menu's serif gold, with a short rail under it
+   instead of a full-width rule. */
+body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer h3 {
+    font-family: Georgia, serif;
+    font-weight: 700;
+    color: #f6e7bc;
+    letter-spacing: 0.14em;
+    text-align: center;
+    border-bottom: 0;
+    position: relative;
+    padding-bottom: 6px;
+}
+body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer h3::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 96px;
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(255, 196, 90, 0.7), transparent);
+}
+body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer-handle {
+    background: rgba(240, 212, 138, 0.35);
+}
+@media (max-width: 900px) {
+    /* The tray's foot tucks 12px behind the dock, so the Card Preview grows
+       by that much and pads it out rather than clipping its last move line. */
+    body.gameplay-active.arena-fab-docked.arena-fab-tray-open #drawerSelected {
+        height: calc(var(--mobile-action-bar-height) + 180px);
+        max-height: calc(var(--mobile-action-bar-height) + 180px);
+        padding-bottom: 22px;
+    }
 }
 
 body.arena-desk .hud-knight-ability-line span {

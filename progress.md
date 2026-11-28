@@ -7400,6 +7400,13 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 - Verification: full `./mvnw test` on the merged tree **536/536 green** (this branch's 7 new cases plus main's). `node --check` clean on `adventure.js`. `tests/siege-hand-sheet-check.cjs` was re-run against the merged build — a real expedition driven through main's rewritten resume/boot path into a battle — and passes all 12 assertions at **390x844, 844x390, 1024x768 and 1920x1080** with zero page errors, so main's resume-screen rework did not disturb the hand sheet or the uniform card sizing.
 
 
+
+## 2026-11-28 — Arena trays grow out of the FAB dock; dock haze no longer covers the hand
+
+In arena battle the dock's `::before` fade and gold top rail began 18px above the dock (`inset:-18px 0 0`). Because the shell already reserves the full dock height, that band painted over the bottom of the hand cards. In `arena-fab-battle` it now starts at the dock's top edge. Docked utility trays (Card Preview / Energy / Log / Battle / Hints) are now the dock's upper half rather than a rounded card floating above it. They are full width, with a square foot tucked behind the flanks, the same dark fill as the dock, a gold top rail, and a serif-gold centred title. While a tray is open the dock paints a solid fill instead of its fade band, so the tray's last row isn't dimmed. On phones the Card Preview tray grows by the 12px it tucks behind the dock and pads that out, so its last move line no longer clips. Cache pins: `style.css?v=314` and `shield-navigation.css?v=21`.
+
+Verified on `arena-fab-tray-preview.html` with `arena-fab-battle` in headless Chromium at 390x844 and 1920x1080. The Energy tray renders as one continuous surface with the Quit Battle / Close tray flanks. With the tray closed, a block ending exactly at the dock top is fully unobscured: the dock `::before` top is `0px`, against the old `-18px`.
+
 ## 2026-11-28 — Hide the "Base N energy" line on battle move buttons unless the cost was raised
 
 Battle-phase move buttons always printed a cost breakdown ("Base 0 energy") under each move, even for Free moves whose cost nothing had changed; on the yellow affordable buttons the pale-blue text was also unreadable and clipped. `renderBattleAbilityCostBreakdown` in `game.js` now returns nothing unless Shock/status raised the cost above base, in which case it reads e.g. "Base 2 Fire · Shock +1 · Spend 3". The CSS now inherits the button's text color at 80% opacity so it reads on yellow. Bumped `game.js` to v364 and `style.css` to v313.
