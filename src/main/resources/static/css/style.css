@@ -2418,42 +2418,102 @@ html.play-startup body > :not(#loadoutOverlay):not(#playBoot) {
     border-color: var(--danger);
     color: var(--danger);
 }
-/* Slow red pulse when Setup actions are spent and End Turn is the next move.
-   Animates fill/border (not only box-shadow) so the cue stays visible on the
-   masked arena FAB flanks as well as the classic action-bar button. */
+/* Setup-spent End Turn: soft red aura (inner bloom + outer halo), not a flat flash. */
 .ab-draw.ab-primary.ab-drawn.ab-end-urgent {
-    animation: ab-end-pulse 2.4s ease-in-out infinite;
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    color: #ffe8e2;
+    border-color: rgba(255, 130, 110, 0.9);
+    background:
+        radial-gradient(ellipse 90% 120% at 50% 40%, rgba(255, 120, 95, 0.38), transparent 62%),
+        linear-gradient(160deg, rgba(160, 36, 32, 0.72), rgba(48, 12, 16, 0.94));
+    text-shadow: 0 0 12px rgba(255, 120, 100, 0.45);
+    animation: ab-end-aura 2.8s ease-in-out infinite;
+}
+.ab-draw.ab-primary.ab-drawn.ab-end-urgent::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: inherit;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 50% 45%, rgba(255, 90, 70, 0.55), rgba(231, 60, 40, 0.22) 42%, transparent 72%);
+    filter: blur(12px);
+    animation: ab-end-aura-outer 2.8s ease-in-out infinite;
+}
+.ab-draw.ab-primary.ab-drawn.ab-end-urgent::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 70% 85% at 50% 35%, rgba(255, 190, 160, 0.55), transparent 60%),
+        radial-gradient(ellipse 100% 80% at 70% 80%, rgba(255, 60, 40, 0.28), transparent 68%);
+    mix-blend-mode: soft-light;
+    animation: ab-end-aura-inner 2.8s ease-in-out infinite;
 }
 @keyframes ab-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.7; }
 }
 
-@keyframes ab-end-pulse {
+@keyframes ab-end-aura {
     0%, 100% {
-        background: rgba(120, 28, 24, 0.55);
-        border-color: rgba(160, 40, 36, 0.85);
-        color: #c0392b;
-        box-shadow: 0 0 8px rgba(231, 76, 60, 0.12);
-        filter: brightness(0.9) saturate(0.95);
+        border-color: rgba(220, 90, 75, 0.78);
+        color: #ffc4b8;
+        text-shadow: 0 0 8px rgba(255, 100, 80, 0.28);
+        box-shadow:
+            0 0 0 1px rgba(255, 120, 100, 0.18),
+            0 0 14px rgba(231, 60, 40, 0.32),
+            0 0 28px rgba(255, 50, 30, 0.16),
+            inset 0 0 18px rgba(255, 80, 60, 0.12);
+        filter: saturate(1.05) brightness(1.02);
     }
     50% {
-        background: rgba(255, 80, 60, 0.72);
-        border-color: #ff7a6a;
-        color: #fff5f2;
-        box-shadow: 0 0 32px rgba(255, 80, 60, 0.85);
-        filter: brightness(1.3) saturate(1.45);
+        border-color: rgba(255, 170, 150, 1);
+        color: #fff7f4;
+        text-shadow: 0 0 16px rgba(255, 160, 140, 0.7), 0 0 4px rgba(255, 220, 200, 0.55);
+        box-shadow:
+            0 0 0 2px rgba(255, 150, 130, 0.35),
+            0 0 22px rgba(255, 80, 55, 0.62),
+            0 0 44px rgba(255, 50, 30, 0.38),
+            0 0 64px rgba(200, 30, 20, 0.2),
+            inset 0 0 28px rgba(255, 120, 90, 0.28);
+        filter: saturate(1.22) brightness(1.1);
     }
+}
+@keyframes ab-end-aura-outer {
+    0%, 100% { opacity: 0.45; transform: scale(0.94); }
+    50% { opacity: 0.95; transform: scale(1.08); }
+}
+@keyframes ab-end-aura-inner {
+    0%, 100% { opacity: 0.35; transform: scale(0.97); }
+    50% { opacity: 0.95; transform: scale(1.04); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ab-draw.ab-primary.ab-drawn.ab-end-urgent {
+    .ab-draw.ab-primary.ab-drawn.ab-end-urgent,
+    .ab-draw.ab-primary.ab-drawn.ab-end-urgent::before,
+    .ab-draw.ab-primary.ab-drawn.ab-end-urgent::after {
         animation: none;
-        background: rgba(255, 70, 55, 0.32);
-        border-color: #ff6b5a;
-        color: #ffe8e4;
-        box-shadow: 0 0 18px rgba(231, 76, 60, 0.45);
     }
+    .ab-draw.ab-primary.ab-drawn.ab-end-urgent {
+        background:
+            radial-gradient(ellipse 90% 120% at 50% 40%, rgba(255, 120, 95, 0.42), transparent 62%),
+            linear-gradient(160deg, rgba(180, 42, 36, 0.78), rgba(48, 12, 16, 0.94));
+        border-color: #ff8a78;
+        color: #fff0ec;
+        box-shadow:
+            0 0 0 1px rgba(255, 140, 120, 0.35),
+            0 0 22px rgba(231, 60, 40, 0.5),
+            inset 0 0 20px rgba(255, 100, 80, 0.22);
+    }
+    .ab-draw.ab-primary.ab-drawn.ab-end-urgent::before { opacity: 0.7; }
+    .ab-draw.ab-primary.ab-drawn.ab-end-urgent::after { opacity: 0.55; }
 }
 
 .action-bar-aux {

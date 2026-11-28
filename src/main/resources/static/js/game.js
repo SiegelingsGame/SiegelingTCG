@@ -14585,8 +14585,46 @@ function syncEndTurnUrgentPulse() {
     const urgent = isSetupEndTurnUrgent();
     const btnDraw = document.getElementById('btnDraw');
     const btnEndTurn = document.getElementById('btnEndTurn');
-    if (btnDraw) btnDraw.classList.toggle('ab-end-urgent', urgent && btnDraw.classList.contains('ab-drawn'));
+    const drawUrgent = Boolean(urgent && btnDraw?.classList.contains('ab-drawn'));
+    if (btnDraw) btnDraw.classList.toggle('ab-end-urgent', drawUrgent);
     if (btnEndTurn) btnEndTurn.classList.toggle('ab-end-urgent', urgent);
+    // Dock flanks mask away filter glow, so the outer aura lives on an unmasked sibling.
+    syncEndTurnAuraHalo(btnDraw, drawUrgent);
+}
+
+function syncEndTurnAuraHalo(btn, on) {
+    let halo = document.getElementById('abEndTurnAuraHalo');
+    if (!on || !btn) {
+        if (halo) halo.remove();
+        return;
+    }
+    const onDock = btn.classList.contains('arena-fab-play-flank')
+        || btn.classList.contains('sn-flank');
+    const host = onDock
+        ? (btn.closest('.arena-fab-dock, .sn-dock') || document.body)
+        : document.body;
+    if (!halo) {
+        halo = document.createElement('span');
+        halo.id = 'abEndTurnAuraHalo';
+        halo.className = 'ab-end-aura-halo';
+        halo.setAttribute('aria-hidden', 'true');
+        host.appendChild(halo);
+    } else if (halo.parentElement !== host) {
+        host.appendChild(halo);
+    }
+    halo.classList.toggle('is-dock', onDock);
+    halo.classList.toggle('is-right', btn.classList.contains('is-right'));
+    halo.classList.toggle('is-left', btn.classList.contains('is-left'));
+    const br = btn.getBoundingClientRect();
+    // Fixed to the viewport; hosted inside the dock so it paints above the dock
+    // fade but under the flank (flank z-index:2, halo z-index:0).
+    Object.assign(halo.style, {
+        position: 'fixed',
+        left: `${Math.round(br.left)}px`,
+        top: `${Math.round(br.top)}px`,
+        width: `${Math.max(1, Math.round(br.width))}px`,
+        height: `${Math.max(1, Math.round(br.height))}px`
+    });
 }
 
 function onDrawComplete() {
@@ -14604,6 +14642,7 @@ function resetDrawButton() {
     const btn = document.getElementById('btnDraw');
     if (!btn) return;
     btn.classList.remove('ab-drawn', 'ab-end-urgent');
+    syncEndTurnAuraHalo(btn, false);
     btn.innerHTML = '&#127183; Draw';
     btn.onclick = playerDraw;
 }

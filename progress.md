@@ -1,3 +1,9 @@
+Original prompt: Nah that’s too plain it should be more of an aura like effect internal and external a smooth high quality effect
+
+- November 28, 2026 **End Turn spent-state cue is a smooth red aura (inner + outer), not a flat flash.**
+  - **Change.** Replaced the brightness/rim swap with a 2.8s aura: internal soft-light bloom (`::after` on the flank / classic button), rim+fill breathing, text glow, and an unmasked outer halo (`#abEndTurnAuraHalo`) fixed to the button’s viewport box and hosted inside the dock so it paints above the dock fade but under the flank (dock mask cannot clip it). `syncEndTurnAuraHalo` creates/positions/removes the halo with `ab-end-urgent`. Pins: `style.css?v=320`, `shield-navigation.css?v=25`, `game.js?v=369`.
+  - **Verification.** `node --check`; Chromium at 390×844 and 1920×1080 on `arena-fab-color-preview.html`: halo hosted in the dock, centered on End Turn (dx≈0), larger than the flank, `ab-end-aura-flank` + `ab-end-aura-flank-inner` + `ab-end-aura-halo` running; dim/bright sync shots show soft outer red bloom; demo `/opt/cursor/artifacts/end-turn-aura-demo.mp4`.
+
 Original prompt: In this state the end turn button should be flashing red slowly like a pulse
 
 - November 28, 2026 **End Turn pulses red when Setup actions are spent.**
