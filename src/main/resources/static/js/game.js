@@ -9605,7 +9605,69 @@ function getInteractionBannerState() {
     return null;
 }
 
+function getArenaDockHint() {
+    const phase = gameState?.currentPhase;
+    if (!gameState || gameState.gameOver || gameState.mulligan?.active) return '';
+    if (isOpponentControlLocked()) return 'Waiting for your opponent.';
+
+    if (targetMode && targetContext) {
+        const ability = targetContext.ability;
+        if (targetContext.mode === 'trainer' && ability?.effectType === 'heal' && targetContext.side === 'ally') {
+            return `Tap a highlighted ally to heal ${ability.effectValue} HP.`;
+        }
+        const battleAbility = targetContext.mode === 'battle' ? getActiveBattleTargetAbility() : null;
+        return battleAbility
+            ? buildBattleTargetingInstruction(targetContext.side, battleAbility, getRowSelectSelectedRow()).headline
+            : targetContext.message;
+    }
+    if (phase === 'DRAW') return 'Draw to start your turn.';
+    if (phase === 'BATTLE') {
+        if (window.SieglingsActionQueue?.isPresentationBusy?.()) return 'Battle is starting…';
+        if (gameState.pendingBattle && gameState.battleWaitingOn === 'PLAYER') {
+            return gameState.pendingBattle.abilities?.some(ability => ability.affordable)
+                ? 'Choose a move or pass.'
+                : 'No moves available. You can pass.';
+        }
+        return canUseTrainerAbility() ? 'Knight ability ready.' : 'Resolving battle in speed order…';
+    }
+    if (phase !== 'SETUP') return '';
+    if (isSetupResolutionPending()) return 'Resolving setup effects…';
+
+    if (selectedHandIndex != null && selectedCard) {
+        const lockReason = getHandCardLockReason(selectedCard);
+        if (lockReason) return lockReason;
+        if (selectedCard.type === 'SIEGLING') {
+            const count = getLegalPlacementsForCard(selectedCard).length;
+            return selectedCard.evolvesFromId
+                ? 'Tap the highlighted base to evolve.'
+                : `Tap a highlighted slot · ${count} available`;
+        }
+        if (mobileSpellPreviewPending) return 'Confirm the card in its preview to play it.';
+    }
+
+    const playableCount = (gameState.player?.hand || []).filter(card => card && !getHandCardLockReason(card)).length;
+    const knightReady = canUseTrainerAbility();
+    if (playableCount) {
+        const cards = `${playableCount} card${playableCount === 1 ? '' : 's'} playable`;
+        return knightReady ? `Knight ready · ${cards}` : cards;
+    }
+    if (getClaimableSieglings().length) return 'Tap a battle-tested Siegeling to claim it.';
+    if (knightReady) return 'Knight ready · End Turn available';
+    return gameState.playerPlacementUsed
+        ? 'Setup actions spent. End Turn to continue.'
+        : 'No playable cards. End Turn to continue.';
+}
+
+function renderArenaDockHint() {
+    const hint = document.getElementById('arenaDockHint');
+    if (!hint) return;
+    const message = getArenaDockHint() || '';
+    hint.hidden = !message;
+    if (hint.textContent !== message) hint.textContent = message;
+}
+
 function renderInteractionBanner() {
+    renderArenaDockHint();
     const banner = document.getElementById('interactionBanner');
     if (!banner) {
         return;
