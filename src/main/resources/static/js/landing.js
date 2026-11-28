@@ -1611,7 +1611,7 @@
         if (!slime || !body.classList.contains('landing-body')) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-        let startY = 0;
+        let startY = null;
         let active = false;
         let edge = null; // 'top' | 'bottom'
         let amount = 0;
@@ -1659,9 +1659,14 @@
         }
 
         function release() {
-            if (!active && !edge) return;
+            // Always drop the pointer bookkeeping, even for a tap that never
+            // became a drag — a stale pointerId/startY would let a plain mouse
+            // move with no button held read as a pull on desktop.
+            const wasPulling = active || edge;
             active = false;
             pointerId = null;
+            startY = null;
+            if (!wasPulling) return;
             // Spring back.
             const from = amount;
             const t0 = performance.now();
@@ -1698,7 +1703,7 @@
         }, { passive: true });
 
         scroller.addEventListener('pointermove', (e) => {
-            if (pointerId != null && e.pointerId !== pointerId) return;
+            if (pointerId == null || e.pointerId !== pointerId) return;
             if (startY == null) return;
             const dy = e.clientY - startY;
             const heroLock = onHeroLockedSurface(e.target);
