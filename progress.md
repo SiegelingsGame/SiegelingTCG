@@ -7403,6 +7403,37 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+
+
+
+## 2026-11-28 — Docked Card Preview becomes a regal showcase (nameplate, medallions, move scrolls, matchups)
+
+With Cast / Cancel / Claim on the FAB flanks, the docked Card Preview tray uses the freed room to present the card as a showcase. `updateSelectedInfo` now also emits `.pv-*` markup from `renderTrayPreviewNameplate`, `renderTrayPreviewStats` and `renderTrayPreviewMoves`. `style.css` shows it only inside `#drawerSelected.is-fab-tray`: elsewhere `.pv-tray-only` is `display:none` and the art wrapper is `display:contents`, so other layouts are unchanged. The tray contains:
+- **Nameplate:** element sigil medallion, the card name in gold-gradient Georgia, and a Type ◆ Element ◆ Rarity (◆ Evo) ribbon.
+- **Card art:** a larger card (112x170) floating on a breathing element-coloured halo.
+- **Stat medallions:** HP (with an animated health bar for board cards, red when low), Speed, or play/trigger cost, each with a coloured gem.
+- **Move scrolls:** each ability as a parchment panel with an element accent bar, a serif name, and an energy-cost gem (Free in green).
+- **Requirement notes:** combo, reaction and evolves-from as dashed notes.
+- **Matchups:** Strong vs / Weak to chips with mini element sigils, from `ELEMENT_STRENGTHS`.
+- **Banners:** lock, placement and claim notes, plus the cast hint, which gets a recurring sheen pointing at the gold flank.
+- **Tabs:** the pager dots become gold Card / Moves tabs above the pages, which replace the "Card Preview" title and the swipe hint.
+
+Pieces rise in on a short stagger and the medallions pop. Reduced motion turns all of it off. The tray is content-sized up to `min(56vh, 470px)` instead of a fixed 266px. Cache pins: `game.js?v=367`, `style.css?v=318`.
+
+Verified on `play.html` in headless Chromium at 440x956 and 390x844. Mock cards were rendered through the real `updateSelectedInfo` and `openDrawer('selected')`: a cast-ready Fire spell, a locked spell, a hand evolution Siegeling with two costed moves, and a damaged, buffed board Siegeling that is claimable. There were no page errors. Screenshots show the nameplate, medallions, scrolls, matchups and banners, with the FAB flanks reading Cancel / Cast and Cancel / Claim Draco. The Moves tab switches pages. The flank-action harness still passes. With the tray undocked, the `.pv-*` blocks compute `display:none` and the plain stat and ability rows still show.
+
+## 2026-11-28 — Card Preview actions move onto the FAB flanks (Cancel | S | Cast / Choose Target / Claim)
+
+While a docked Card Preview tray offers an action, the dock flanks carry it. The right flank becomes the action in the gold flank style: Cast, Set or Choose Target for a spell or trap, or "Claim / <name>" for a battle-tested Siegeling. The left flank becomes Cancel, in a neutral slate. The tray's own Cast/Cancel row and Claim button are hidden (`body.arena-fab-tray-action`), so the preview gets their room back. `getArenaFabTrayAction` reads the action from the tray's own buttons and the flanks proxy-click them, so `confirmMobileSpellPreview`, `cancelMobileSpellPreview` and `openClaimPopup` stay the single source of truth. A MutationObserver on `#drawerSelected` re-syncs when the preview re-renders. Previews without an action, and the FAB options menu, keep Quit Battle / Close tray / Close menu. A bug from the previous entry is also fixed: `closeArenaFabMenu` (Close tray and FAB taps) closed the drawer with `immediate = true`, which skipped the iris close animation. It now closes animated. Cache pins: `game.js?v=366`, `style.css?v=317`, `shield-navigation.css?v=23`.
+
+Verified on `play.html` in headless Chromium at 440x956, with the real `renderSpellPreviewConfirmation` markup and a Claim control in `#drawerSelected` opened via `openDrawer('selected')`, and the action handlers stubbed to record calls. There were no page errors. For a spell the flanks read Cancel / Cast (gold), the tray's action row computes `display: none`, the right flank fires confirm and the left fires cancel, and after cancel the flanks reset. For a claim the flanks read Cancel / "Claim Draco" and the right flank calls `openClaimPopup(2, 0)`. A plain preview keeps Quit Battle / Close tray, and Close tray now leaves the drawer mid-iris (`circle(~98%)`) at 120ms before it is hidden. The FAB menu still shows Quit Battle / Close menu.
+
+## 2026-11-28 — Battle HUD moves up into the status-bar inset; the board gains 44pt on phones
+
+On phones (`max-width: 767px`) `play-next.css` had pushed the battle HUD past the installed app's iOS 26 status-bar blur using `--sn-sat`, which is the inset plus 40pt. That parked the split HP strip at about 103pt and started the board at about 164pt on a 440x956 iPhone, with a band of empty space under the Dynamic Island. The strip now runs through the middle of the status-bar inset (`top: max(0px, safe-top / 2 - 2px)`), behind the Dynamic Island or notch, and the name row starts 6px under the inset (`padding-top: safe-top + 6px`). Everything else in the HUD and arena follows. The trade-off is deliberate, at the player's request: in the installed app the name row now sits inside the soft blur iOS draws under the status bar. Cache pin: `play-next.css?v=27`.
+
+Verified on `play.html` in headless Chromium at 440x956, with a 62px inset driven through `--device-safe-top` and `--sn-sat` (Chromium cannot fake `env()`) in docked arena gameplay. Before the change the strip top was 103, the HUD 164 tall and the battlefield 164→729 (565). After it the strip top is 29, inside the 11–48pt Dynamic Island band, the HUD is 120 tall and the battlefield runs 120→729 (609), +44px. A side-by-side screenshot with a mock island overlay shows the strip behind the island.
+
 ## 2026-11-28 — Docked arena trays iris out of the SiegeKnight FAB on open and back into it on close
 
 Docked trays now animate. On open the tray irises out of the S: a `clip-path: circle()` centred on the FAB, the same point the divot is cut around, grows from the divot radius to 135% over 0.5s while the tray rises 14px with a slight overshoot. The title, then the content, fade up a beat later (0.12s and 0.2s), a gold glint sweeps across the tray once, and the S flares briefly. On close the iris collapses back into the S in 0.27s. The tray styling is now keyed to `.is-fab-tray` on the drawer instead of `body.arena-fab-tray-open`. That body class drops the moment a tray closes, which would have snapped the tray back to a plain sheet mid-exit. `syncArenaFabTrayDrawerClass` in `game.js` adds the class (with a style flush so the opening transition isn't coalesced away) and removes it 320ms after close. `prefers-reduced-motion` gets a plain fade. Cache pins: `game.js?v=365` and `style.css?v=316`.

@@ -575,6 +575,21 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
   --flank-bg:linear-gradient(180deg,#7a2a2a 0%,#4a1218 52%,#2a0a0e 100%);
   --flank-ink:#ffe8e0;
 }
+/* Card Preview actions on the flanks: the gold right flank is the action
+   (Cast / Set / Choose Target / Claim <name>), the left one backs out. */
+.arena-fab-dock .sn-flank.is-tray-cancel {
+  --flank-rim:#b9c3dc;
+  --flank-bg:linear-gradient(180deg,#3a4466 0%,#232a46 52%,#151a30 100%);
+  --flank-ink:#e8edf8;
+}
+.arena-fab-dock .sn-flank.is-tray-action { gap:1px; }
+.arena-fab-dock .sn-flank.is-tray-action .arena-fab-action-title,
+.arena-fab-dock .sn-flank.is-tray-action .arena-fab-action-sub {
+  display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+}
+.arena-fab-dock .sn-flank.is-tray-action .arena-fab-action-sub {
+  font-size:.72em; font-weight:700; opacity:.82;
+}
 @media (min-width:1024px) and (min-height:601px) {
   .arena-fab-dock .arena-fab-play-flank.ab-btn {
     max-width:clamp(210px, 20vw, 380px);
