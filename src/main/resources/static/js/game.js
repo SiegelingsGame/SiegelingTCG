@@ -3178,9 +3178,12 @@ function getRowSelectTargets(row, context = targetContext) {
     return (board[row] || []).filter(Boolean);
 }
 
-function formatRowSelectConfirmText(context = targetContext) {
+function formatRowSelectConfirmText(context = targetContext, compact = false) {
     const row = getRowSelectSelectedRow(context);
     const rowName = ROW_NAMES[row] || `Row ${row + 1}`;
+    if (compact) {
+        return `Confirm ${rowName} row`;
+    }
     const targetNames = getRowSelectTargets(row, context)
         .map((cell, index) => cell?.name || `Target ${index + 1}`);
     const targetText = targetNames.length > 0 ? targetNames.join(', ') : 'No targets';
@@ -3283,39 +3286,51 @@ function getBattleTargetingEffectCategory(ability) {
     return kind || 'default';
 }
 
+// U+FE0E (text presentation) keeps these monochrome and tintable on iOS,
+// which would otherwise swap the swords and the snowflake for colour emoji.
+const BATTLE_TARGETING_ICONS = {
+    damage: '⚔︎',
+    heal: '✚︎',
+    buff: '▲︎',
+    control: '❄︎',
+    move: '➤︎',
+    player: '✸︎',
+    default: '✦︎'
+};
+
+function getBattleTargetingIcon(category) {
+    return BATTLE_TARGETING_ICONS[category] || BATTLE_TARGETING_ICONS.default;
+}
+
+// One short line, never a paragraph: the board itself already shows the arrows
+// and the glow, so the tray only has to name the tap that commits them.
 function buildBattleTargetingArrowHint(ability, targetSide, selectedRow = -1) {
     const category = getBattleTargetingEffectCategory(ability);
-    const preview = getBattleTargetingPreviewCells(ability);
-    const hasArrowPreview = (preview.cells || []).length > 0 && Boolean(sourceCellCenter());
 
     if (targetSide === 'row-enemy' || targetSide === 'row-ally') {
-        if (selectedRow < 0) {
-            return hasArrowPreview
-                ? 'Preview arrows fan out from your ACTING Siegeling toward valid rows. Tap any highlighted card in the row you want.'
-                : 'Tap any highlighted Siegeling in the row you want to affect.';
+        if (selectedRow >= 0) {
+            return targetSide === 'row-ally'
+                ? 'Every ally in it is affected.'
+                : 'Every enemy in it is hit.';
         }
-        return hasArrowPreview
-            ? 'Arrows show which enemies in this row your move will hit. Confirm when ready.'
-            : 'Every Siegeling in the selected row will be affected.';
-    }
-
-    if (!hasArrowPreview) {
-        return 'Valid targets are highlighted on the board. Tap one to continue.';
+        return targetSide === 'row-ally'
+            ? 'Tap any ally in a glowing row — the whole row is affected.'
+            : 'Tap any enemy in a glowing row — the whole row is hit.';
     }
 
     switch (category) {
         case 'heal':
-            return 'Follow the green preview arrow from your ACTING Siegeling to the ally you want to heal, then tap that card.';
+            return 'Tap a glowing ally to heal.';
         case 'buff':
-            return 'Follow the blue preview arrow from your ACTING Siegeling to the ally you want to empower, then tap that card.';
+            return 'Tap a glowing ally to empower.';
         case 'control':
-            return 'Follow the icy preview arrow from your ACTING Siegeling to the enemy you want to slow or freeze, then tap that card.';
+            return 'Tap a glowing enemy to slow or freeze.';
         case 'move':
-            return 'Follow the purple preview arrow to see where the forced movement will pull an enemy, then tap the highlighted target.';
+            return 'Tap a glowing enemy to shove it.';
         case 'damage':
-            return 'Follow the orange attack arrow from your ACTING Siegeling to a highlighted enemy. Tap that card to strike. Red Weak badges mean +1 damage; gold Strong badges mean -1 damage. No badge means flat damage.';
+            return 'Tap a glowing enemy to strike.';
         default:
-            return 'Follow the glowing preview arrow from your ACTING Siegeling to a highlighted target on the board, then tap that card.';
+            return 'Tap a glowing target on the board.';
     }
 }
 
@@ -3323,131 +3338,81 @@ function buildBattleTargetMessage(targetSide, ability, selectedRow = -1) {
     return buildBattleTargetingInstruction(targetSide, ability, selectedRow).banner;
 }
 
+/**
+ * The tray says each thing once: the move block carries the move, the callout
+ * carries the single next tap, and anything board-specific (who gets hit, who
+ * takes extra) is a chip. Cancel is a button, so it is never also a bullet.
+ */
 function buildBattleTargetingInstruction(targetSide, ability, selectedRow = -1) {
     const weakness = formatBattleAbilityWeaknessPreview(ability, selectedRow);
-    const weaknessSuffix = weakness ? ` ${weakness}` : '';
     const moveName = getBattleAbilityDisplayName(ability);
     const effectLine = getBattleAbilityEffectLine(ability);
     const category = getBattleTargetingEffectCategory(ability);
     const arrowHint = buildBattleTargetingArrowHint(ability, targetSide, selectedRow);
-    const targetLabel = formatAbilityTargetLabel(ability);
     const base = {
         moveName,
         effectLine,
         arrowHint,
+        icon: getBattleTargetingIcon(category),
         banner: '',
         trayStateLabel: 'Pick Target',
         headline: 'Choose a target',
-        steps: []
+        notes: []
     };
 
-    if (targetSide === 'row-enemy') {
+    if (targetSide === 'row-enemy' || targetSide === 'row-ally') {
+        const allyRow = targetSide === 'row-ally';
         if (selectedRow >= 0) {
             const rowName = ROW_NAMES[selectedRow] || 'Selected';
             const targets = getRowSelectTargets(selectedRow).map((cell) => cell?.name).filter(Boolean);
-            const targetLine = targets.length > 0 ? ` Hits: ${targets.join(', ')}.` : '';
             return {
                 ...base,
                 trayStateLabel: 'Confirm Row',
-                banner: `${rowName} enemy row locked in.${weaknessSuffix}`,
-                headline: `Confirm ${rowName} row attack`,
-                steps: [
-                    `${moveName} will hit every enemy Siegeling in the ${rowName} row.`,
-                    arrowHint,
-                    'Tap the highlighted row again (or Confirm Row) to queue the attack, or Change Row to pick a different row.',
-                    'Tap Cancel below to return to the move list.'
-                ],
-                effectLine: `${effectLine}${targetLine}${weaknessSuffix}`
+                banner: `${rowName} row locked in.${weakness ? ` ${weakness}` : ''}`,
+                headline: `${rowName} row locked in`,
+                notes: [
+                    targets.length > 0 ? `${allyRow ? 'Helps' : 'Hits'}: ${targets.join(', ')}` : '',
+                    weakness
+                ].filter(Boolean)
             };
         }
         return {
             ...base,
             trayStateLabel: 'Choose Row',
-            banner: `Pick an enemy row for ${moveName}.${weaknessSuffix}`,
-            headline: category === 'damage' ? 'Pick a row to attack' : 'Pick an enemy row',
-            steps: [
-                `${moveName}: ${effectLine}`,
-                arrowHint,
-                'Tap any enemy Siegeling in the row you want — the whole row is included.',
-                'Tap Cancel below to pick a different move.'
-            ]
-        };
-    }
-
-    if (targetSide === 'row-ally') {
-        if (selectedRow >= 0) {
-            const rowName = ROW_NAMES[selectedRow] || 'Selected';
-            const targets = getRowSelectTargets(selectedRow).map((cell) => cell?.name).filter(Boolean);
-            const targetLine = targets.length > 0 ? ` Helps: ${targets.join(', ')}.` : '';
-            return {
-                ...base,
-                trayStateLabel: 'Confirm Row',
-                banner: `${rowName} friendly row locked in.`,
-                headline: `Confirm ${rowName} row support`,
-                steps: [
-                    `${moveName} will affect every ally Siegeling in the ${rowName} row.`,
-                    arrowHint,
-                    'Tap the highlighted row again (or Confirm Row) to queue the action, or Change Row to pick a different row.',
-                    'Tap Cancel below to return to the move list.'
-                ],
-                effectLine: `${effectLine}${targetLine}`
-            };
-        }
-        return {
-            ...base,
-            trayStateLabel: 'Choose Row',
-            banner: `Pick a friendly row for ${moveName}.`,
-            headline: category === 'heal' || category === 'buff' ? 'Pick a row to support' : 'Pick a friendly row',
-            steps: [
-                `${moveName}: ${effectLine}`,
-                arrowHint,
-                'Tap any of your Siegelings in the row you want — the whole row is included.',
-                'Tap Cancel below to pick a different move.'
-            ]
+            banner: `Pick a ${allyRow ? 'friendly' : 'enemy'} row for ${moveName}.`,
+            headline: allyRow
+                ? (category === 'heal' || category === 'buff' ? 'Pick a row to support' : 'Pick a friendly row')
+                : (category === 'damage' ? 'Pick a row to attack' : 'Pick an enemy row'),
+            notes: weakness ? [weakness] : []
         };
     }
 
     if (targetSide === 'ally') {
-        const allyHeadline = category === 'heal'
-            ? 'Pick an ally to heal'
-            : category === 'buff'
-                ? 'Pick an ally to empower'
-                : 'Pick a friendly Siegeling';
         return {
             ...base,
-            trayStateLabel: category === 'heal' ? 'Pick Ally' : 'Pick Ally',
+            trayStateLabel: 'Pick Ally',
             banner: `Select an ally for ${moveName}.`,
-            headline: allyHeadline,
-            steps: [
-                `${moveName}: ${effectLine}`,
-                targetLabel ? `Targeting: ${targetLabel}.` : '',
-                arrowHint,
-                'Only your highlighted Siegelings can be selected.',
-                'Tap Cancel below to pick a different move.'
-            ].filter(Boolean)
+            headline: category === 'heal'
+                ? 'Pick an ally to heal'
+                : category === 'buff'
+                    ? 'Pick an ally to empower'
+                    : 'Pick a friendly Siegeling',
+            notes: []
         };
     }
-
-    const enemyHeadline = category === 'control'
-        ? 'Pick an enemy to hinder'
-        : category === 'move'
-            ? 'Pick an enemy to move'
-            : category === 'damage'
-                ? 'Pick an enemy to hit'
-                : 'Pick an enemy Siegeling';
 
     return {
         ...base,
         trayStateLabel: 'Pick Target',
-        banner: `Select an enemy for ${moveName}.${weaknessSuffix}`,
-        headline: enemyHeadline,
-        steps: [
-            `${moveName}: ${effectLine}`,
-            targetLabel ? `Targeting: ${targetLabel}.` : '',
-            arrowHint,
-            weakness ? weakness : '',
-            'Tap Cancel below to pick a different move.'
-        ].filter(Boolean)
+        banner: `Select an enemy for ${moveName}.${weakness ? ` ${weakness}` : ''}`,
+        headline: category === 'control'
+            ? 'Pick an enemy to hinder'
+            : category === 'move'
+                ? 'Pick an enemy to move'
+                : category === 'damage'
+                    ? 'Pick an enemy to hit'
+                    : 'Pick an enemy Siegeling',
+        notes: weakness ? [weakness] : []
     };
 }
 
@@ -3455,48 +3420,51 @@ function renderBattleTargetingTray(pending, ability) {
     const targetSide = targetContext?.side;
     const selectedRow = getRowSelectSelectedRow();
     const instructions = buildBattleTargetingInstruction(targetSide, ability, selectedRow);
+    const category = getBattleTargetingEffectCategory(ability);
+
+    const moveBlock = '<div class="battle-targeting-move">'
+        + '<div class="battle-targeting-move-head">'
+        + `<span class="battle-targeting-move-icon" aria-hidden="true">${escapeHtml(instructions.icon)}</span>`
+        + `<span class="battle-targeting-move-name">${escapeHtml(instructions.moveName)}</span>`
+        + '</div>'
+        + `<div class="battle-targeting-move-desc">${escapeHtml(instructions.effectLine)}</div>`
+        + '</div>';
+    const cancelBtn = '<button class="battle-targeting-cancel" type="button" onclick="cancelBattleTargetSelection()" title="Cancel and pick a different move">'
+        + '<span aria-hidden="true">↺︎</span> Change move</button>';
 
     // The landscape board already shows highlighted rows and preview arrows.
     // Keep the dock brief and put row confirmation in the fixed board overlay.
     if (isCompactLandscapeLayout()) {
-        let compactHtml = '<div class="battle-targeting-tray battle-targeting-tray-compact-landscape">';
-        compactHtml += '<div class="battle-targeting-move">';
-        compactHtml += '<div class="battle-targeting-move-label">Selected move</div>';
-        compactHtml += `<div class="battle-targeting-move-name">${escapeHtml(instructions.moveName)}</div>`;
-        compactHtml += `<div class="battle-targeting-move-desc">${escapeHtml(instructions.effectLine)}</div>`;
-        compactHtml += '</div>';
-        compactHtml += '<div class="battle-targeting-actions">';
-        compactHtml += '<button class="battle-targeting-cancel" type="button" onclick="cancelBattleTargetSelection()">Cancel — choose a different move</button>';
-        compactHtml += '</div>';
-        compactHtml += '</div>';
-        return compactHtml;
+        return `<div class="battle-targeting-tray battle-targeting-tray-compact-landscape" data-targeting-category="${escapeHtmlAttribute(category)}">`
+            + moveBlock
+            + `<div class="battle-targeting-headline">${escapeHtml(instructions.headline)}</div>`
+            + `<div class="battle-targeting-actions">${cancelBtn}</div>`
+            + '</div>';
     }
 
-    let html = '<div class="battle-targeting-tray">';
-    html += '<div class="battle-targeting-move">';
-    html += '<div class="battle-targeting-move-label">Selected move</div>';
-    html += `<div class="battle-targeting-move-name">${escapeHtml(instructions.moveName)}</div>`;
-    html += `<div class="battle-targeting-move-desc">${escapeHtml(instructions.effectLine)}</div>`;
+    let html = `<div class="battle-targeting-tray" data-targeting-category="${escapeHtmlAttribute(category)}">`;
+    html += moveBlock;
+    html += '<div class="battle-targeting-callout" role="status">';
+    html += '<span class="battle-targeting-callout-icon" aria-hidden="true">\u2197\uFE0E</span>';
+    html += '<span class="battle-targeting-callout-copy">';
+    html += `<span class="battle-targeting-headline">${escapeHtml(instructions.headline)}</span>`;
+    html += `<span class="battle-targeting-hint">${escapeHtml(instructions.arrowHint)}</span>`;
+    html += '</span>';
     html += '</div>';
-    html += `<div class="battle-targeting-headline">${escapeHtml(instructions.headline)}</div>`;
-    html += '<div class="battle-targeting-arrow-callout" role="status">';
-    html += '<span class="battle-targeting-arrow-icon" aria-hidden="true">↗</span>';
-    html += `<span class="battle-targeting-arrow-text">${escapeHtml(instructions.arrowHint)}</span>`;
-    html += '</div>';
-    html += '<ul class="battle-targeting-steps">';
-    instructions.steps.forEach((step) => {
-        html += `<li>${escapeHtml(step)}</li>`;
-    });
-    html += '</ul>';
+
+    if (instructions.notes.length > 0) {
+        html += '<div class="battle-targeting-notes">';
+        instructions.notes.forEach((note) => {
+            html += `<span class="battle-targeting-note">${escapeHtml(note)}</span>`;
+        });
+        html += '</div>';
+    }
 
     if (isRowSelectBattleTargetContext()) {
-        html += renderRowSelectBattleConfirm();
+        html += renderRowSelectBattleConfirm(true);
     }
 
-    html += '<div class="battle-targeting-actions">';
-    html += '<button class="battle-targeting-cancel" type="button" onclick="cancelBattleTargetSelection()">Cancel — choose a different move</button>';
-    html += '</div>';
-    html += `<div class="battle-targeting-footnote">Acting Siegeling: ${escapeHtml(pending?.name || 'Siegeling')}</div>`;
+    html += `<div class="battle-targeting-actions">${cancelBtn}</div>`;
     html += '</div>';
     return html;
 }
@@ -17222,14 +17190,16 @@ function renderStandbyBattleAbilityPreview() {
     return html;
 }
 
-function renderRowSelectBattleConfirm() {
+function renderRowSelectBattleConfirm(compact = false) {
     if (!isRowSelectBattleTargetContext() || getRowSelectSelectedRow() < 0) {
         return '';
     }
     const confirmText = formatRowSelectConfirmText();
     const confirming = Boolean(targetContext?.confirming);
     const disabled = confirming ? 'disabled' : '';
-    const primaryText = confirming ? 'Confirming row...' : confirmText;
+    const primaryText = confirming
+        ? 'Confirming row...'
+        : (compact ? formatRowSelectConfirmText(targetContext, true) : confirmText);
     return `<div class="battle-row-confirm" role="status">
         <button class="battle-row-confirm-btn battle-row-confirm-primary" type="button" onclick="confirmRowSelectBattleTarget()" title="${escapeHtmlAttribute(confirmText)}" ${disabled}>${escapeHtml(primaryText)}</button>
         <button class="battle-row-confirm-btn battle-row-confirm-secondary" type="button" onclick="clearRowSelectBattleTarget()" ${disabled}>Change Row</button>
