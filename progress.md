@@ -7407,6 +7407,27 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+
+## 2026-11-28 — Card Preview guidance moves into the dock's message line
+
+The docked Card Preview no longer prints guidance banners. Hidden inside `#drawerSelected.is-fab-tray`:
+- placement and lock notes (`.selected-copy-note`), e.g. "Highlighted bubbles show where this card can expand next." or "Need 2 Fire energy…"
+- the claim / Curse note (`.selected-claim-note`)
+- the spell targeting note (`.selected-spell-target-hint`)
+
+That guidance now reads in the dock's one-line message under the flanks (`#arenaDockHint`), which `play-next.css` previously hid whenever the FAB menu or a tray was open. It now also shows with `.arena-fab-tray-open`. `getArenaDockHint` gained two cases:
+- **Pending spell or trap:** returns `describeSpellTargetSide(...)` (e.g. "No target needed — plays as soon as you confirm.") instead of "Confirm the card in its preview to play it.".
+- **Board Siegeling open in the preview:** returns "Battle-tested · claim it for 1 temporary <Element> energy." or the Curse message.
+
+Hand Siegelings already had "Tap a highlighted slot · N available" and the lock reasons. The hint re-renders when a tray opens or closes and when the preview re-renders. Cache pins: `game.js?v=369`, `style.css?v=320`, `play-next.css?v=28`.
+
+Verified on `play.html` in headless Chromium at 390x844 through the real `updateSelectedInfo` / `openDrawer('selected')` / `getArenaDockHint`, with no page errors.
+- **Hand Siegeling:** note hidden, hint shows the placement/lock line.
+- **Cast-ready spell:** target hint hidden, dock line reads "No target needed — plays as soon as you confirm.".
+- **Claimable board Siegeling:** claim note hidden, dock line reads "Battle-tested · claim it for 1 temporary Fire energy.".
+- **Tray closed:** the normal "Setup actions spent. End Turn to continue." returns.
+- **Display:** the hint computes `display: block` in every tray case, and screenshots show it under the flanks.
+
 ## 2026-11-28 — 3D card viewer from the Card Preview; End Turn glows when setup is spent
 
 **3D viewer.** In the docked Card Preview, tapping the card, or the gold "3D" badge on its corner, opens `openCardViewer3d`, a full-screen 3D view built for the battle table.

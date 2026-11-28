@@ -1605,7 +1605,9 @@
         --sn-fab-bottom: calc(20px + var(--device-safe-bottom));
     }
 
-    body.gameplay-active:not(.arena-fab-menu-open) .arena-dock-hint:not([hidden]) {
+    /* Shown with a docked tray too: the Card Preview's guidance reads here. */
+    body.gameplay-active:not(.arena-fab-menu-open) .arena-dock-hint:not([hidden]),
+    body.gameplay-active.arena-fab-tray-open .arena-dock-hint:not([hidden]) {
         display: block;
         position: absolute;
         inset-inline-start: max(12px, var(--device-safe-left));

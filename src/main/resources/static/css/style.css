@@ -22952,3 +22952,10 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
 @media (prefers-reduced-motion: reduce) {
     .cv3d-sway, #drawerSelected.is-fab-tray .pv-view3d { animation: none; }
 }
+
+/* Guidance (placement, lock, claim and targeting notes) reads in the dock's
+   message line under the flanks instead (game.js getArenaDockHint), so the
+   tray keeps to the card itself. */
+#drawerSelected.is-fab-tray .selected-copy-note,
+#drawerSelected.is-fab-tray .selected-claim-note,
+#drawerSelected.is-fab-tray .selected-spell-target-hint { display: none; }
