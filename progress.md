@@ -7403,6 +7403,13 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+
+## 2026-11-28 — Battle HUD moves up into the status-bar inset; the board gains 44pt on phones
+
+On phones (`max-width: 767px`) `play-next.css` had pushed the battle HUD past the installed app's iOS 26 status-bar blur using `--sn-sat`, which is the inset plus 40pt. That parked the split HP strip at about 103pt and started the board at about 164pt on a 440x956 iPhone, with a band of empty space under the Dynamic Island. The strip now runs through the middle of the status-bar inset (`top: max(0px, safe-top / 2 - 2px)`), behind the Dynamic Island or notch, and the name row starts 6px under the inset (`padding-top: safe-top + 6px`). Everything else in the HUD and arena follows. The trade-off is deliberate, at the player's request: in the installed app the name row now sits inside the soft blur iOS draws under the status bar. Cache pin: `play-next.css?v=27`.
+
+Verified on `play.html` in headless Chromium at 440x956, with a 62px inset driven through `--device-safe-top` and `--sn-sat` (Chromium cannot fake `env()`) in docked arena gameplay. Before the change the strip top was 103, the HUD 164 tall and the battlefield 164→729 (565). After it the strip top is 29, inside the 11–48pt Dynamic Island band, the HUD is 120 tall and the battlefield runs 120→729 (609), +44px. A side-by-side screenshot with a mock island overlay shows the strip behind the island.
+
 ## 2026-11-28 — Docked arena trays iris out of the SiegeKnight FAB on open and back into it on close
 
 Docked trays now animate. On open the tray irises out of the S: a `clip-path: circle()` centred on the FAB, the same point the divot is cut around, grows from the divot radius to 135% over 0.5s while the tray rises 14px with a slight overshoot. The title, then the content, fade up a beat later (0.12s and 0.2s), a gold glint sweeps across the tray once, and the S flares briefly. On close the iris collapses back into the S in 0.27s. The tray styling is now keyed to `.is-fab-tray` on the drawer instead of `body.arena-fab-tray-open`. That body class drops the moment a tray closes, which would have snapped the tray back to a plain sheet mid-exit. `syncArenaFabTrayDrawerClass` in `game.js` adds the class (with a style flush so the opening transition isn't coalesced away) and removes it 320ms after close. `prefers-reduced-motion` gets a plain fade. Cache pins: `game.js?v=365` and `style.css?v=316`.
