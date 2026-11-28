@@ -3510,11 +3510,15 @@ function renderBattleAbilityCostBreakdown(ability) {
     const extra = Math.max(0, total - base);
     const shock = Math.min(extra, Math.max(0, Number(ability?.shockEnergy || 0)));
     const other = extra - shock;
+    // Only explain the cost when a status/Shock raised it; otherwise the badge already says it all.
+    if (!extra) {
+        return '';
+    }
     const element = formatElementLabel(ability?.requiredElement || ability?.costElement || 'energy');
     return `<span class="battle-cost-breakdown">Base ${escapeHtml(String(base))} ${escapeHtml(element)}`
         + (other ? ` · Status +${other}` : '')
         + (shock ? ` · Shock +${shock}` : '')
-        + (extra ? ` · Spend ${total}` : '') + '</span>';
+        + ` · Spend ${total}` + '</span>';
 }
 
 function getSortedBattleAbilities(abilities) {
@@ -10652,14 +10656,45 @@ function isArenaFabDockedGameplay() {
 /** Slide-up utility trays (Card / Battle / Log / Energy / Hints) dock onto the
  *  SiegeKnight FAB: keep Quit/Close chrome, hide the options fan, and let CSS
  *  sit the drawer on top of the dock instead of covering it. */
+let arenaFabTrayReleaseTimer = null;
+
+/** Tray look + open/close animation are keyed to .is-fab-tray on the drawer
+ *  rather than the body class, so a closing tray keeps its docked shape until
+ *  it has irised back into the FAB (style.css). */
+function syncArenaFabTrayDrawerClass(trayOpen) {
+    clearTimeout(arenaFabTrayReleaseTimer);
+    arenaFabTrayReleaseTimer = null;
+    const drawers = document.querySelectorAll('.drawer');
+    if (trayOpen) {
+        const open = document.querySelector(`.drawer[data-drawer="${activeDrawer}"]`);
+        drawers.forEach((d) => {
+            if (d !== open) d.classList.remove('is-fab-tray');
+        });
+        if (open && !open.classList.contains('is-fab-tray')) {
+            open.classList.add('is-fab-tray');
+            // Flush the closed iris state before openDrawer's rAF adds .visible,
+            // or the browser coalesces both and the tray pops in unanimated.
+            void open.offsetWidth;
+        }
+        return;
+    }
+    arenaFabTrayReleaseTimer = setTimeout(() => {
+        arenaFabTrayReleaseTimer = null;
+        document.querySelectorAll('.drawer.is-fab-tray:not(.visible)').forEach((d) => d.classList.remove('is-fab-tray'));
+    }, 320);
+}
+
 function syncArenaFabTrayFromDrawer() {
     if (!isArenaFabDockedGameplay()) {
         if (document.body.classList.contains('arena-fab-tray-open')) {
             document.body.classList.remove('arena-fab-tray-open');
         }
+        clearTimeout(arenaFabTrayReleaseTimer);
+        document.querySelectorAll('.drawer.is-fab-tray').forEach((d) => d.classList.remove('is-fab-tray'));
         return;
     }
     const trayOpen = Boolean(activeDrawer);
+    syncArenaFabTrayDrawerClass(trayOpen);
     const wasTrayOpen = document.body.classList.contains('arena-fab-tray-open');
     document.body.classList.toggle('arena-fab-tray-open', trayOpen);
     if (!trayOpen) {

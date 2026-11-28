@@ -15961,7 +15961,7 @@ body.gameplay-active.arena-fab-docked.mulligan-active .sn-root {
 .desktop-effect-popover strong { color: var(--sb-color, #8bc2ff); font-size: 1.15em; }
 .desktop-effect-popover small { color: #afc7ee; text-transform: uppercase; letter-spacing: .08em; }
 .desktop-effect-popover em { color: #8bc2ff; font-size: .85em; font-style: normal; }
-.battle-cost-breakdown { display: block; margin-top: 2px; color: #a8c6fb; font-size: .75em; }
+.battle-cost-breakdown { display: block; margin-top: 2px; color: inherit; opacity: .8; font-size: .75em; font-weight: 600; }
 
 .mulligan-card-slot.is-interactive:focus-visible {
     outline: 2px solid rgba(120, 200, 255, 0.85);
@@ -22147,24 +22147,198 @@ body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer-backdrop {
     /* Leave the FAB dock clear so Quit / Close stay hittable. */
     bottom: var(--sn-dock-h, 88px);
 }
-body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer {
-    z-index: calc(var(--arena-fab-tray-z) + 1);
-    left: 10px;
-    right: 10px;
-    bottom: calc(var(--sn-dock-h, 88px) - 12px);
-    max-height: min(58vh, calc(100dvh - var(--sn-dock-h, 88px) - 20px - env(safe-area-inset-top, 0px)));
-    border-radius: 18px;
-    border: 1px solid rgba(226, 183, 20, 0.42);
-    border-top: 2px solid var(--accent, #ffd700);
-    padding-bottom: 16px;
-    box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.55),
-        0 0 0 1px rgba(255, 215, 0, 0.06);
-    background: linear-gradient(180deg, #243456, #121a32 72%);
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    /* Widest a flank gets (shield-navigation.css .sn-flank max-width). */
+    --arena-flank-max: 210px;
+    --arena-tray-rim: #d9b45f;
+    /* The FAB centre sits half a flank height below the tray's foot; the
+       divot is the same circle the flanks' concave cuts sit on, so the tray,
+       both flanks and the gap around the S form one ring. */
+    --arena-tray-divot-y: calc(100% + var(--sn-flank-h, 56px) / 2);
+    --arena-tray-divot-r: var(--sn-flank-r, 36px);
+    /* Left flank's top corner to the right flank's: each flank is its grid
+       column (dock width less padding and the FAB gap, halved) up to its
+       max-width, and its pointed end is 16px deep. */
+    --arena-dock-w: 100vw;
+    --arena-dock-pad: max(10px, env(safe-area-inset-left, 0px));
+    --arena-tray-w: calc(
+        2 * min((var(--arena-dock-w) - 2 * var(--arena-dock-pad) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--arena-flank-max))
+        + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
 }
-body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer.drawer-dragging {
-    /* Keep the dock gap while the user swipes the tray down. */
-    bottom: calc(var(--sn-dock-h, 88px) - 12px);
+/* Styling is keyed to .is-fab-tray on the drawer (game.js keeps it until the
+   close animation ends), not body.arena-fab-tray-open, which drops at once
+   when a tray closes and would snap the tray back to a plain sheet mid-exit. */
+/* Desk battle: the dock lives under the panel column (shield-navigation.css),
+   so the tray centres on that column instead of the viewport. */
+body.arena-desk.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    --arena-dock-w: var(--desktop-sidebar-width, 420px);
+    --arena-dock-pad: 12px;
+    left: var(--sn-desk-center);
+    right: auto;
+    margin: 0 0 0 calc(var(--arena-tray-w) / -2);
+}
+@media (min-width: 1024px) and (min-height: 601px) {
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+        --arena-flank-max: clamp(210px, 20vw, 380px);
+    }
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    /* The tray is the flanks' roof: its foot rests on their top edge (rims
+       overlapping), it spans from the left flank's top corner to the right
+       one's, and a divot clears the FAB, outlined in the flanks' gold rim. */
+    z-index: calc(var(--arena-fab-tray-z, 520) + 1);
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    width: var(--arena-tray-w);
+    bottom: calc(var(--sn-dock-h, 88px) - 8px - 2px);
+    max-height: min(58vh, calc(100dvh - var(--sn-dock-h, 88px) - 20px - env(safe-area-inset-top, 0px)));
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-bottom: 18px;
+    border: 2px solid var(--arena-tray-rim);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -14px 30px rgba(0, 0, 0, 0.45);
+    background-origin: border-box;
+    background:
+        radial-gradient(circle at 50% var(--arena-tray-divot-y),
+            transparent calc(var(--arena-tray-divot-r) + 0.5px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
+            transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
+        linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+    -webkit-mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
+    mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.drawer-dragging {
+    /* Keep the tray on the flanks while the user swipes it down. */
+    bottom: calc(var(--sn-dock-h, 88px) - 8px - 2px);
+}
+/* Tray title in the FAB menu's serif gold, with a short rail under it
+   instead of a full-width rule. */
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray h3 {
+    font-family: Georgia, serif;
+    font-weight: 700;
+    color: #f6e7bc;
+    letter-spacing: 0.14em;
+    text-align: center;
+    border-bottom: 0;
+    position: relative;
+    padding-bottom: 6px;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray h3::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 96px;
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(255, 196, 90, 0.7), transparent);
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray .drawer-handle {
+    background: rgba(240, 212, 138, 0.35);
+}
+@media (max-width: 900px) {
+    /* The tray's foot carries the FAB divot, so the Card Preview grows a
+       little and pads it out rather than clipping its last move line. */
+    body.gameplay-active.arena-fab-docked #drawerSelected.is-fab-tray {
+        height: calc(var(--mobile-action-bar-height) + 180px);
+        max-height: calc(var(--mobile-action-bar-height) + 180px);
+        padding-bottom: 18px;
+    }
+}
+
+
+/* Open: the tray irises out of the S (clip circle centred on the FAB, the same
+   point the divot is cut around), rising slightly as it grows; the title and
+   content follow a beat later and a gold glint runs along the rim. Close runs
+   the iris back into the S, quicker, so dismissing feels snappy. */
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    --arena-tray-iris-at: 50% calc(100% + var(--sn-flank-h, 56px) / 2);
+    transform: translateY(14px) scale(0.97);
+    transform-origin: 50% 100%;
+    clip-path: circle(var(--arena-tray-divot-r) at var(--arena-tray-iris-at));
+    opacity: 0.4;
+    transition:
+        clip-path 0.27s cubic-bezier(0.45, 0, 0.55, 1),
+        transform 0.27s cubic-bezier(0.45, 0, 0.55, 1),
+        opacity 0.16s ease-in 0.1s;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible {
+    transform: translateY(0) scale(1);
+    /* ~130% reaches the top corners of the tallest phone tray; any larger and
+       the close idles off-tray before it visibly shrinks. */
+    clip-path: circle(135% at var(--arena-tray-iris-at));
+    opacity: 1;
+    transition:
+        clip-path 0.5s cubic-bezier(0.22, 0.9, 0.24, 1),
+        transform 0.5s cubic-bezier(0.18, 1.25, 0.4, 1),
+        opacity 0.18s ease-out;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.drawer-dragging {
+    transition: none;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > * {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.12s ease-in, transform 0.12s ease-in;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.28s ease-out 0.16s, transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) 0.16s;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > h3 {
+    transition-delay: 0.12s;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > .drawer-content {
+    transition-delay: 0.2s;
+}
+/* Rim glint: a third background layer swept once across the tray as it lands. */
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible {
+    background:
+        linear-gradient(105deg, transparent 42%, rgba(255, 232, 160, 0.22) 50%, transparent 58%) border-box,
+        radial-gradient(circle at 50% var(--arena-tray-divot-y),
+            transparent calc(var(--arena-tray-divot-r) + 0.5px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
+            transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
+        linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+    background-size: 300% 100%, 100% 100%, 100% 100%;
+    background-repeat: no-repeat;
+    background-position: 100% 0, 0 0, 0 0;
+    animation: arena-tray-glint 0.9s ease-out 0.22s both;
+}
+@keyframes arena-tray-glint {
+    from { background-position: 100% 0, 0 0, 0 0; }
+    to { background-position: 0% 0, 0 0, 0 0; }
+}
+/* The S answers the tray: a short gold flare as it opens. */
+body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-fab .sn-emblem {
+    animation: arena-tray-fab-flare 0.55s ease-out;
+}
+@keyframes arena-tray-fab-flare {
+    0% { filter: brightness(1); }
+    35% { filter: brightness(1.45) drop-shadow(0 0 12px rgba(255, 214, 120, 0.85)); }
+    100% { filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible,
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > *,
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
+        transform: none;
+        clip-path: none;
+        transition: opacity 0.15s linear;
+        animation: none;
+    }
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray:not(.visible) {
+        opacity: 0;
+    }
+    body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-fab .sn-emblem {
+        animation: none;
+    }
 }
 
 body.arena-desk .hud-knight-ability-line span {
