@@ -608,17 +608,48 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
 .arena-fab-options .ab-icon.ab-music svg { width:18px; height:18px; }
 .arena-fab-options .play-hub-menu-flyout,
 .arena-fab-options .ab-action-counter { display:none !important; }
+/* ---- Arena desk (wide desktop) ----
+   The dock rides under the panel column, directly beneath the hand selector,
+   rather than squeezed into the knight rail: at the rail's ~260px the two
+   flanks fell to ~107px each and clipped their own labels. A desk screen also
+   gets a bigger FAB and taller flanks; the geometry stays consistent because
+   r = fab / 2 + 5 and tuck = sqrt(r^2 - (h/2)^2) (see the :root note). */
+body.arena-desk.gameplay-active {
+  --sn-fab-size:86px;
+  --sn-fab-bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+  --sn-flank-h:72px;
+  --sn-flank-r:48px;
+  --sn-flank-tuck:31.75px;
+  /* --sn-dock-h resolves its vars where it is declared, so the :root copy keeps
+     the phone's numbers — restate it here or the dock keeps the short height. */
+  --sn-dock-h:calc(var(--sn-fab-bottom) + var(--sn-fab-size) / 2 + var(--sn-flank-h) / 2 + 8px);
+  /* Centre of the panel column, measured from the viewport's right edge. */
+  --sn-desk-center:calc(100% - var(--arena-desk-gutter, 12px) - var(--desktop-sidebar-width, 420px) / 2);
+}
+/* The mulligan overlay spans every column, so its Keep / Redraw dock centres
+   on the viewport under the opening hand instead of hugging the panel. */
+body.arena-desk.gameplay-active.mulligan-active {
+  --sn-desk-center:50%;
+}
+body.arena-desk.gameplay-active .sn-fab,
 body.arena-desk.gameplay-active .arena-fab-options {
-  left:calc(var(--arena-desk-gutter, 12px) + var(--hud-rail-width) / 2);
+  left:var(--sn-desk-center);
   transform:translateX(-50%);
-  max-width:min(320px, calc(var(--hud-rail-width) + 80px));
+}
+body.arena-desk.gameplay-active .arena-fab-options {
+  max-width:min(420px, var(--desktop-sidebar-width, 420px));
 }
 body.arena-desk.gameplay-active .arena-fab-dock {
+  left:auto;
+  right:var(--arena-desk-gutter, 12px);
+  width:var(--desktop-sidebar-width, 420px);
+  padding-left:12px;
+  padding-right:12px;
+}
+body.arena-desk.gameplay-active.mulligan-active .arena-fab-dock {
   left:0;
-  right:auto;
-  width:calc(var(--arena-desk-gutter, 12px) * 2 + var(--hud-rail-width));
-  padding-left:var(--arena-desk-gutter, 12px);
-  padding-right:var(--arena-desk-gutter, 12px);
+  right:0;
+  width:auto;
 }
 body.gameplay-active .action-bar-aux.is-fab-hosted {
   position:fixed !important;

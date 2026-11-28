@@ -22060,11 +22060,8 @@ body.arena-desk .action-bar {
     padding: 0;
 }
 
-/* Shield FAB centred under the rail column instead of across the arena. */
-body.arena-desk.gameplay-active .sn-fab {
-    left: calc(var(--arena-desk-gutter, 12px) + var(--hud-rail-width) / 2);
-    bottom: calc(var(--arena-desk-gutter, 12px) + 8px);
-}
+/* Shield FAB placement on a desk screen lives in shield-navigation.css beside
+   the dock it has to stay centred on. */
 
 /* Arena battle: primary actions live in the FAB dock, so the old action bar
    drops out and the hand / battle-move tray keeps the height it frees. */
@@ -22083,8 +22080,13 @@ body.gameplay-active.arena-fab-docked .desktop-menu-hand {
     min-height: 0;
 }
 body.arena-desk.gameplay-active.arena-fab-docked .hud-rail-player {
-    /* Dock + FAB already clear the rail foot. */
-    padding-bottom: calc(var(--sn-dock-h, 72px) + 4px);
+    /* The dock sits under the panel column now, so the rail keeps only its
+       own foot rather than a FAB-sized reservation. */
+    padding-bottom: 12px;
+}
+body.arena-desk.gameplay-active.arena-fab-docked .desktop-menu {
+    /* Room under the hand selector for the dock that now sits below it. */
+    padding-bottom: calc(var(--sn-dock-h, 105px) + 4px);
 }
 
 /* Utility trays (Energy / Card / Log / Battle / Hints) dock onto the
