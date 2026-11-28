@@ -9,6 +9,11 @@
   const SKEW = .22;
   const projectX = (x, y) => x + (y - HEIGHT / 2) * SKEW;
   const projectY = (y, elevation = 0) => y * PITCH - elevation;
+  const BOB_FRAME_WIDTH = 96;
+  const BOB_FRAME_HEIGHT = 144;
+  const BOB_FOOT_Y = 136;
+  const BOB_SCALE = .46;
+  const BOB_COLUMNS = { down: 0, up: 1, left: 2, right: 3 };
   const cleanBobFrames = new WeakMap();
   const ART = '/img/campaign/sanctuary/';
   const ROADS = [
@@ -180,6 +185,9 @@
       this.elapsed = 0;
       this.clock = 0;
       this.images = new Map();
+      this.bobSheet = new Image();
+      this.bobSheet.onload = () => this.invalidate();
+      this.bobSheet.src = '/img/sprites/squire-bob/adventure-frames.png';
       this.observer = new ResizeObserver(() => this.invalidate());
       this.observer.observe(this.root);
       this.bindInput();
@@ -644,22 +652,33 @@
         ctx.font = 'bold 15px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(actor.x < 180 ? '←' : actor.x > 920 ? '→' : actor.y < 180 ? '↑' : actor.y > 650 ? '↓' : '◆', x, y - 25);
+      } else if (actor.person === 'squire-bob') {
+        this.paintBob(ctx, actor, x, y);
       } else if (actor.person) {
-        const direction = actor.facing || 'down';
-        const pose = actor.player && this.moving
-          ? 'walk-' + (Math.floor(this.elapsed * 8) % 2 ? 'a' : 'b') : 'idle';
-        const image = this.image('/img/sprites/' + actor.person + '/' + direction + '-' + pose + '.webp');
+        const image = this.image('/img/sprites/' + actor.person + '/' + (actor.facing || 'down') + '-idle.webp');
         if (image) {
-          ctx.filter = actor.act === 'road-rival' ? 'hue-rotate(145deg)' : 'none';
-          const sprite = actor.person === 'squire-bob' ? cleanBobFrame(image) : image;
           ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(sprite, x - 38, y - 90, 76, 92);
+          ctx.drawImage(image, x - 38, y - 90, 76, 92);
           ctx.imageSmoothingEnabled = false;
-          ctx.filter = 'none';
         }
       } else if (actor.card) {
         this.paintCreature(ctx, actor.card, x, y);
       }
+    }
+
+    paintBob(ctx, actor, x, y) {
+      if (!this.bobSheet.complete || !this.bobSheet.naturalWidth) return;
+      const column = BOB_COLUMNS[actor.facing || 'down'];
+      // Every pre-cleaned cell shares the same scale and foot position.
+      const row = actor.player && this.moving ? (Math.floor(this.elapsed * 8) % 2 ? 1 : 2) : 0;
+      const w = BOB_FRAME_WIDTH * BOB_SCALE;
+      const h = BOB_FRAME_HEIGHT * BOB_SCALE;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      if (actor.act === 'road-rival') ctx.filter = 'hue-rotate(145deg)';
+      ctx.drawImage(this.bobSheet, column * BOB_FRAME_WIDTH, row * BOB_FRAME_HEIGHT,
+        BOB_FRAME_WIDTH, BOB_FRAME_HEIGHT, x - w / 2, y - BOB_FOOT_Y * BOB_SCALE, w, h);
+      ctx.restore();
     }
 
     paintActorLabel(ctx, actor) {
