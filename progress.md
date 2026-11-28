@@ -7402,6 +7402,13 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+
+## 2026-11-28 — Docked arena trays iris out of the SiegeKnight FAB on open and back into it on close
+
+Docked trays now animate. On open the tray irises out of the S: a `clip-path: circle()` centred on the FAB, the same point the divot is cut around, grows from the divot radius to 135% over 0.5s while the tray rises 14px with a slight overshoot. The title, then the content, fade up a beat later (0.12s and 0.2s), a gold glint sweeps across the tray once, and the S flares briefly. On close the iris collapses back into the S in 0.27s. The tray styling is now keyed to `.is-fab-tray` on the drawer instead of `body.arena-fab-tray-open`. That body class drops the moment a tray closes, which would have snapped the tray back to a plain sheet mid-exit. `syncArenaFabTrayDrawerClass` in `game.js` adds the class (with a style flush so the opening transition isn't coalesced away) and removes it 320ms after close. `prefers-reduced-motion` gets a plain fade. Cache pins: `game.js?v=365` and `style.css?v=316`.
+
+Verified in headless Chromium on `play.html` at 390x844, driving the real `openDrawer('energy')` / `closeDrawer()` with the body in docked arena gameplay. There were no page errors. Sampled computed styles show the clip growing from `circle(36px)` to `circle(135%)` on open and shrinking to about 69% at 150ms on close, with `.is-fab-tray` kept until the drawer is hidden. Frames seeked via the Web Animations API (open at 40/110/200/500ms, close at 90/180/240ms) show the iris rising from the S, the staggered content, the glint, and the collapse back into the FAB.
+
 ## 2026-11-28 — Docked arena trays connect to the FAB flanks with a divot for the S
 
 The docked tray (Card Preview / Energy / Log / Battle / Hints) now uses the flank buttons' own geometry. It has the same 2px `#d9b45f` rim and the default flank's blue fill. Its foot rests on the flanks' top edge with the rims overlapping (`bottom: --sn-dock-h - 10px`). Its width runs from the left flank's top corner to the right one's, computed from the dock width, padding, `--sn-flank-tuck`, each flank's max-width (210px, or `clamp(210px, 20vw, 380px)` on wide screens) and the 16px pointed ends. A masked divot on the flanks' own cut circle (radius `--sn-flank-r`, centred half a flank height below the foot), outlined in a matching rim ring, clears the FAB, so tray, flanks and the gap around the S read as one ring. On the desk layout the tray centres on `--sn-desk-center` under the panel column, where that dock lives. While a tray is open, the dock fill starts at the flanks' top edge so it doesn't cover the tray rim. Cache pins: `style.css?v=315` and `shield-navigation.css?v=22`.
