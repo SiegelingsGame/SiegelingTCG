@@ -13673,7 +13673,7 @@ function renderDomLegacy() {
         btnDraw.innerHTML = 'Opponents Turn';
         btnDraw.disabled = true;
         btnDraw.onclick = null;
-        btnDraw.classList.remove('ab-drawn');
+        btnDraw.classList.remove('ab-drawn', 'ab-end-urgent');
     } else {
         resetDrawButton();
     }
@@ -13683,6 +13683,7 @@ function renderDomLegacy() {
         btnEndTurn.textContent = playerActive ? 'End Turn' : 'Opponents Turn';
     }
     btnEndTurn.disabled = over || !playerActive || phase !== 'SETUP';
+    syncEndTurnUrgentPulse();
     btnDraw.classList.toggle('hidden', battlePhaseActive);
     btnBattle.classList.toggle('hidden', !battlePhaseActive);
 
@@ -14567,6 +14568,27 @@ function setTextIfExists(id, val) {
     if (el) el.textContent = val ?? '';
 }
 
+function isSetupEndTurnUrgent() {
+    if (!gameState || gameState.gameOver || gameState.currentPhase !== 'SETUP'
+        || gameState.activeSide !== 'PLAYER' || gameState.mulligan?.active) {
+        return false;
+    }
+    const budget = gameState.setupSieglingActionBudget;
+    const used = gameState.setupSieglingActionsUsed;
+    if (budget != null && used != null) {
+        return used >= budget;
+    }
+    return Boolean(gameState.playerPlacementUsed);
+}
+
+function syncEndTurnUrgentPulse() {
+    const urgent = isSetupEndTurnUrgent();
+    const btnDraw = document.getElementById('btnDraw');
+    const btnEndTurn = document.getElementById('btnEndTurn');
+    if (btnDraw) btnDraw.classList.toggle('ab-end-urgent', urgent && btnDraw.classList.contains('ab-drawn'));
+    if (btnEndTurn) btnEndTurn.classList.toggle('ab-end-urgent', urgent);
+}
+
 function onDrawComplete() {
     const btn = document.getElementById('btnDraw');
     if (!btn) return;
@@ -14575,12 +14597,13 @@ function onDrawComplete() {
     btn.innerHTML = playerActive ? '&#9197; End Turn' : 'Opponents Turn';
     btn.onclick = playerActive ? endTurn : null;
     btn.disabled = !playerActive;
+    syncEndTurnUrgentPulse();
 }
 
 function resetDrawButton() {
     const btn = document.getElementById('btnDraw');
     if (!btn) return;
-    btn.classList.remove('ab-drawn');
+    btn.classList.remove('ab-drawn', 'ab-end-urgent');
     btn.innerHTML = '&#127183; Draw';
     btn.onclick = playerDraw;
 }

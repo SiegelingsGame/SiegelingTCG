@@ -2417,7 +2417,12 @@ html.play-startup body > :not(#loadoutOverlay):not(#playBoot) {
     background: rgba(231, 76, 60, 0.12);
     border-color: var(--danger);
     color: var(--danger);
-    animation: ab-end-pulse 2s ease-in-out infinite;
+}
+/* Slow red pulse when Setup actions are spent and End Turn is the next move.
+   Animates fill/border (not only box-shadow) so the cue stays visible on the
+   masked arena FAB flanks as well as the classic action-bar button. */
+.ab-draw.ab-primary.ab-drawn.ab-end-urgent {
+    animation: ab-end-pulse 2.4s ease-in-out infinite;
 }
 @keyframes ab-pulse {
     0%, 100% { opacity: 1; }
@@ -2425,8 +2430,30 @@ html.play-startup body > :not(#loadoutOverlay):not(#playBoot) {
 }
 
 @keyframes ab-end-pulse {
-    0%, 100% { box-shadow: 0 0 10px rgba(231, 76, 60, 0.18); }
-    50% { box-shadow: 0 0 22px rgba(231, 76, 60, 0.42); }
+    0%, 100% {
+        background: rgba(120, 28, 24, 0.55);
+        border-color: rgba(160, 40, 36, 0.85);
+        color: #c0392b;
+        box-shadow: 0 0 8px rgba(231, 76, 60, 0.12);
+        filter: brightness(0.9) saturate(0.95);
+    }
+    50% {
+        background: rgba(255, 80, 60, 0.72);
+        border-color: #ff7a6a;
+        color: #fff5f2;
+        box-shadow: 0 0 32px rgba(255, 80, 60, 0.85);
+        filter: brightness(1.3) saturate(1.45);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ab-draw.ab-primary.ab-drawn.ab-end-urgent {
+        animation: none;
+        background: rgba(255, 70, 55, 0.32);
+        border-color: #ff6b5a;
+        color: #ffe8e4;
+        box-shadow: 0 0 18px rgba(231, 76, 60, 0.45);
+    }
 }
 
 .action-bar-aux {

@@ -1,3 +1,9 @@
+Original prompt: In this state the end turn button should be flashing red slowly like a pulse
+
+- November 28, 2026 **End Turn pulses red when Setup actions are spent.**
+  - **Change.** The arena FAB End Turn flank already turned red in Setup (`ab-drawn`), but its "pulse" only animated `box-shadow`, which the dock's clip-path/mask clips away — so the button looked static even when the dock hint said "Setup actions spent. End Turn to continue." `game.js` now toggles `ab-end-urgent` when the player's Siegeling setup budget is used up (`setupSieglingActionsUsed >= setupSieglingActionBudget`, with `playerPlacementUsed` as fallback). `style.css` and `shield-navigation.css` drive a 2.4s red fill/rim/brightness pulse on that class (classic action-bar + masked dock flank), with a solid bright-red fallback under `prefers-reduced-motion`. Pins: `style.css?v=319`, `shield-navigation.css?v=24`, `game.js?v=368`.
+  - **Verification.** `node --check` on `game.js`. Headless Chromium against `arena-fab-color-preview.html` at 390×844 and 1920×1080: without `ab-end-urgent` animation is `none` and rim stays `#e74c3c`; with it, animation is `ab-end-pulse-flank`, rim alternates `rgba(180…)`/`#ff6b5a` (then the stronger dim/bright pair), filter brightness sweeps ~0.88→1.35, and removing the class stops the animation. Classic `.ab-draw.ab-primary.ab-drawn.ab-end-urgent` resolves to `ab-end-pulse`. Sync-offset screenshots show a dark maroon End Turn at 0% and a bright red/white End Turn at 50%. Demo clip: `/opt/cursor/artifacts/end-turn-pulse-demo.mp4`.
+
 Original prompt: This text, some is redundant, some over explains similar things in separate lines, gamefy and make this easy to read with a glance
 
 - November 28, 2026 **Battle targeting panel rewritten: each thing said once, read at a glance.**

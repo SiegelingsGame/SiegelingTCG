@@ -544,7 +544,34 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
   --flank-rim:var(--danger, #e74c3c);
   --flank-bg:linear-gradient(180deg, rgba(231,76,60,.18), rgba(42,18,22,.96));
   --flank-ink:var(--danger, #e74c3c);
-  animation:ab-end-pulse 2s ease-in-out infinite;
+}
+/* Dock flanks are clip-path + mask, so box-shadow pulses never show. Drive the
+   visible rim/fill vars (and a brightness beat) when Setup actions are spent. */
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent {
+  animation:ab-end-pulse-flank 2.4s ease-in-out infinite;
+}
+@keyframes ab-end-pulse-flank {
+  0%, 100% {
+    --flank-rim:rgba(140, 36, 32, 0.9);
+    --flank-bg:linear-gradient(180deg, rgba(120,28,24,.55), rgba(28,10,12,.98));
+    --flank-ink:#c0392b;
+    filter:brightness(0.88) saturate(0.95);
+  }
+  50% {
+    --flank-rim:#ff7a6a;
+    --flank-bg:linear-gradient(180deg, rgba(255,96,78,.92), rgba(140,28,32,.98));
+    --flank-ink:#fff5f2;
+    filter:brightness(1.35) saturate(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-urgent {
+    animation:none;
+    --flank-rim:#ff6b5a;
+    --flank-bg:linear-gradient(180deg, rgba(255,90,70,.45), rgba(70,16,22,.96));
+    --flank-ink:#fff0ee;
+    filter:none;
+  }
 }
 .arena-fab-dock .arena-fab-play-flank.ab-pass,
 .arena-fab-dock .arena-fab-play-flank.ab-cancel-move {
