@@ -14,6 +14,11 @@
   'use strict';
 
   var KEY = 'sgHubMusicOn';
+  // The Arena speaker (sounds.js) is a master mute. While it is on, music is
+  // held off without forgetting that the player had wanted it; unmuting the
+  // speaker puts the song back only if this flag says it was playing.
+  var EFFECTS_MUTE_KEY = 'sieglingsSoundMuted';
+  var HELD_BY_SPEAKER_KEY = 'sgHubMusicHeldBySpeakerMute';
   var VOLUME = 0.32;
   // ?v= because Hosting serves mp3 as immutable for a year.
   var TRACKS = [
@@ -137,6 +142,18 @@
   }
   function writePref() {
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* private mode */ }
+  }
+  function effectsMuted() {
+    try { return localStorage.getItem(EFFECTS_MUTE_KEY) === '1'; } catch (e) { return false; }
+  }
+  function readHeld() {
+    try { return localStorage.getItem(HELD_BY_SPEAKER_KEY) === '1'; } catch (e) { return false; }
+  }
+  function writeHeld(held) {
+    try {
+      if (held) localStorage.setItem(HELD_BY_SPEAKER_KEY, '1');
+      else localStorage.removeItem(HELD_BY_SPEAKER_KEY);
+    } catch (e) { /* private mode */ }
   }
 
   // Every visit opens on the Loading Theme then the Siegelings Theme; the rest is
@@ -264,11 +281,30 @@
     if (on) play(); else paint();
   }
 
-  function setOn(next) {
-    on = next;
+  function setOn(next, fromSpeaker) {
+    on = Boolean(next);
     writePref();
+    // Choosing a song, or the music control itself, is not the speaker's hold.
+    if (!fromSpeaker) writeHeld(false);
     if (on) play(); else if (audio) audio.pause();
     paint();
+  }
+
+  // Speaker mute silences the song and remembers to bring it back. Turning the
+  // speaker off again resumes only a song the speaker itself held.
+  function applySpeakerMute(muted) {
+    if (muted) {
+      if (on) {
+        writeHeld(true);
+        setOn(false, true);
+      } else if (audio && !audio.paused) {
+        audio.pause();
+        paint();
+      }
+    } else if (readHeld()) {
+      writeHeld(false);
+      setOn(true, true);
+    }
   }
 
   function playing() { return Boolean(audio && !audio.paused); }
@@ -382,6 +418,7 @@
     var wasScene = Boolean(ctx);
     if (ctx) { dismissed = ctx.id; ctx = null; }
     if (!on) { on = true; writePref(); }
+    writeHeld(false);
     if (at === pos && playing() && !wasScene) return;
     ensureAudio();
     pos = at;
@@ -489,18 +526,19 @@
     }
     // Skipping a track is asking to hear one, so it also unmutes.
     if (!on) { on = true; writePref(); }
+    writeHeld(false);
     step(el.hasAttribute('data-music-next') ? 1 : -1);
   }
 
   function armGestureStart() {
     var events = ['pointerdown', 'touchend', 'keydown'];
     function starter(e) {
-      // A tap on a music control handles itself; starting here too would
-      // immediately undo a mute.
+      // A tap on a music control, or the Arena speaker, handles itself.
+      // Starting here too would blip the song on before that tap mutes it.
       // Opening the panel is not a playback choice, so it still counts as the
       // first gesture.
       if (e && e.target && e.target.closest &&
-          e.target.closest('[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick]')) return;
+          e.target.closest('[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],#btnMuteSound')) return;
       if (started) { off(); return; }
       play();
       if (started || !on) off();
@@ -541,12 +579,22 @@
     });
     if (on) { play(); armGestureStart(); }
     paint();
+    // Autoinit runs from <head>, before the note button exists, so a muted
+    // reload would otherwise leave that button looking live until the next event.
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
   }
 
   // Settled at load, not in init(): the shell paints its controls (sync) before
   // init() runs, and they should already show the right state and song.
   on = readPref();
   if (!restoreResume()) shuffle();
+  // A reload while the speaker is muted must not start the song the player
+  // just silenced. Hold the preference so the next unmute can restore it.
+  if (on && effectsMuted()) {
+    writeHeld(true);
+    on = false;
+    writePref();
+  }
 
   window.SiegelingsHubMusic = {
     init: init,
@@ -555,11 +603,12 @@
     clearContext: clearContext,
     battleTrackFor: battleTrackFor,
     setOn: setOn,
+    applySpeakerMute: applySpeakerMute,
     tracks: function () { return TRACKS.slice(); },
     element: function () { return audio; },
     state: function () {
       return { on: on, playing: playing(), track: current().id, title: current().title, started: started,
-        scene: ctx ? ctx.id : null };
+        scene: ctx ? ctx.id : null, heldBySpeaker: readHeld() };
     }
   };
 

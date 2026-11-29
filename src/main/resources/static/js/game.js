@@ -19611,14 +19611,30 @@ function hideTooltip() {
     document.getElementById('cardTooltip').classList.remove('visible');
 }
 
+function syncMuteSoundButton() {
+    const btn = document.getElementById('btnMuteSound');
+    if (!btn || !window.SieglingsSounds) return;
+    const muted = window.SieglingsSounds.isMuted();
+    btn.textContent = muted ? '🔇' : '🔊';
+    btn.classList.toggle('is-muted', muted);
+    btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    btn.setAttribute('aria-label', muted ? 'Unmute sound and music' : 'Mute sound and music');
+}
+
 function toggleSieglingsMute() {
     if (!window.SieglingsSounds) return;
     const nowMuted = window.SieglingsSounds.toggleMute();
-    const btn = document.getElementById('btnMuteSound');
-    if (btn) {
-        btn.textContent = nowMuted ? '🔇' : '🔊';
-        btn.title = nowMuted ? 'Unmute Sound' : 'Mute Sound';
-    }
+    // The speaker is the master mute: effects and the soundtrack together.
+    // Music remembers whether it was on, so unmuting brings the song back
+    // only when the player had not already turned it off.
+    window.SiegelingsHubMusic?.applySpeakerMute?.(nowMuted);
+    syncMuteSoundButton();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncMuteSoundButton);
+} else {
+    syncMuteSoundButton();
 }
 
 function getLiftedHandIndex() {
