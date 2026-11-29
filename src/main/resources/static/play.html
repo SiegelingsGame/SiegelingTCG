@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>document.documentElement.classList.add('play-startup');</script>
-    <link rel="stylesheet" href="/css/style.css?v=324">
+    <link rel="stylesheet" href="/css/style.css?v=326">
     <style>
         html.gauntlet-navigation-pending::after {
             content: "";
@@ -30,7 +30,7 @@
     </style>
     <!-- Art-first re-skin of the loadout overlay. After style.css on purpose:
          equal-specificity rules in it are meant to win. -->
-    <link rel="stylesheet" href="/css/shield-navigation.css?v=26">
+    <link rel="stylesheet" href="/css/shield-navigation.css?v=28">
     <link rel="stylesheet" href="/css/hub-music.css?v=2">
     <link rel="stylesheet" href="/css/play-next.css?v=28">
     <link rel="stylesheet" href="/css/coach.css?v=7">
@@ -770,7 +770,7 @@
     <div class="game-over-box" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
         <div class="game-over-hero">
             <div class="game-over-crest" aria-hidden="true"><img src="/img/siegelings-icon-256.webp" alt="" width="256" height="256" decoding="async"></div>
-            <h2 id="gameOverTitle">GAME OVER</h2>
+            <h2 id="gameOverTitle" tabindex="-1">GAME OVER</h2>
             <p id="gameOverMsg"></p>
             <p class="game-over-subtext" id="gameOverSubtext"></p>
         </div>
@@ -779,7 +779,7 @@
         <div class="game-over-rewards" id="gameOverRewards"></div>
         <div class="game-over-record" id="gameOverRecord"></div>
         <p class="game-over-rematch-status" id="gameOverRematchStatus"></p>
-        <div class="game-over-actions">
+        <div class="game-over-actions" id="gameOverActions">
             <button class="btn btn-primary" type="button" id="btnGameOverRematch" onclick="requestRematch()" hidden>Rematch</button>
             <button class="btn btn-primary" type="button" id="btnGameOverAdvanced" onclick="startAdvancedTutorialMatch()" hidden>Advanced Tutorial &#9654;</button>
             <button class="btn" type="button" id="btnGameOverPlayAgain" onclick="openLoadoutSelector()" hidden>Play Again</button>
@@ -1036,7 +1036,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/game.js?v=372"></script>
+<script src="/js/game.js?v=373"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,

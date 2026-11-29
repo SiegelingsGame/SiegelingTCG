@@ -4868,7 +4868,7 @@ function usesLandscapeSpellPreviewDock() {
  * Live battle move buttons stay in the right hand dock.
  */
 function usesLandscapeInspectorMenuDock() {
-    return usesLandscapeSpellPreviewDock();
+    return !document.body.classList.contains('arena-fab-results') && usesLandscapeSpellPreviewDock();
 }
 
 const DESKTOP_INSPECT_TABS = Object.freeze(['card', 'deck', 'log', 'hint', 'energy', 'battle', 'key']);
@@ -4965,7 +4965,7 @@ function syncArenaDeskFabOptions() {
     if (!options || !inspector) {
         return;
     }
-    if (isArenaDeskLayout()) {
+    if (isArenaDeskLayout() && !document.body.classList.contains('arena-fab-results')) {
         if (options.parentElement !== inspector) {
             inspector.appendChild(options);
         }
@@ -8508,12 +8508,34 @@ function handleMatchStatusExtras(data) {
     }
 }
 
-function resetGameOverOverlayState() {
+function setGameOverOverlayVisible(visible) {
     const overlay = document.getElementById('gameOverOverlay');
-    if (overlay) {
-        overlay.classList.remove('visible');
-        delete overlay.dataset.soundPlayed;
+    if (!overlay) return;
+    const docked = visible && isArenaFabDockedGameplay();
+    const wasDocked = document.body.classList.contains('arena-fab-results');
+    if (docked !== wasDocked) {
+        closeArenaFabMenu();
+        document.body.classList.toggle('arena-fab-results', docked);
+        syncArenaDeskFabOptions();
+        const dialog = overlay.querySelector('.game-over-box');
+        if (docked) {
+            dialog?.setAttribute('aria-owns', 'arenaFabDock arenaShieldNavigation arenaFabOptions');
+        } else {
+            dialog?.removeAttribute('aria-owns');
+            syncArenaResultFlanks(false);
+        }
     }
+    overlay.classList.toggle('visible', visible);
+    if (docked) {
+        syncArenaFabPlayFlanks();
+        if (!wasDocked) document.getElementById('gameOverTitle')?.focus({ preventScroll: true });
+    }
+}
+
+function resetGameOverOverlayState() {
+    setGameOverOverlayVisible(false);
+    const overlay = document.getElementById('gameOverOverlay');
+    if (overlay) delete overlay.dataset.soundPlayed;
     lastEndGameNoticeSeq = 0;
 }
 
@@ -8525,7 +8547,7 @@ let gameOverAwaitingPlayback = false;
 function renderGameOverOverlay() {
     const overlay = document.getElementById('gameOverOverlay');
     if (!overlay || !gameState?.gameOver) {
-        overlay?.classList.remove('visible');
+        setGameOverOverlayVisible(false);
         gameOverAwaitingPlayback = false;
         return;
     }
@@ -8549,7 +8571,6 @@ function renderGameOverOverlay() {
     }
     gameOverAwaitingPlayback = false;
 
-    overlay.classList.add('visible');
     const endScreen = gameState.endScreen || {};
     const isOnline = Boolean(gameState.multiplayer && multiplayerSession?.roomId);
     const result = endScreen.result
@@ -8736,7 +8757,7 @@ function renderGameOverOverlay() {
     // playing (Rematch, Advanced Tutorial, Play Again, Return to the Gauntlet / Campaign).
     const leadButton = [btnRematch, btnAdvanced, btnPlayAgain, btnGauntlet, btnCampaign]
         .find((btn) => btn && !btn.hidden && !btn.disabled) || null;
-    document.querySelectorAll('.game-over-actions .btn').forEach((btn) => {
+    [btnRematch, btnAdvanced, btnPlayAgain, btnGauntlet, btnCampaign, btnMainMenu].filter(Boolean).forEach((btn) => {
         btn.classList.toggle('is-lead', btn === leadButton);
     });
     if (rematchStatus) {
@@ -8756,6 +8777,7 @@ function renderGameOverOverlay() {
             rematchStatus.textContent = 'Choose rematch or return to the main menu.';
         }
     }
+    setGameOverOverlayVisible(true);
 }
 
 async function requestRematch() {
@@ -10843,7 +10865,7 @@ async function newGame() {
     selectedHandIndex = null;
     clearTargetMode();
     const _gov = document.getElementById('gameOverOverlay');
-    _gov.classList.remove('visible');
+    setGameOverOverlayVisible(false);
     delete _gov.dataset.soundPlayed;
     // Loading gate covers the request + first render. Opponent info is a
     // placeholder here because the server picks the AI knight; we'll let
@@ -10905,7 +10927,7 @@ async function newGame() {
         // screen back and drop the pending flag so the next match is normal.
         try { sessionStorage.removeItem(ADVANCED_TUTORIAL_KEY); } catch (e) { /* storage unavailable */ }
         if (gameState?.gameOver) {
-            document.getElementById('gameOverOverlay')?.classList.add('visible');
+            setGameOverOverlayVisible(true);
         }
         return;
     }
@@ -10937,7 +10959,7 @@ const ADVANCED_TUTORIAL_KEY = 'sieglingsAdvancedTutorialPending';
  */
 async function startAdvancedTutorialMatch() {
     try { sessionStorage.setItem(ADVANCED_TUTORIAL_KEY, '1'); } catch (e) { /* private mode */ }
-    document.getElementById('gameOverOverlay')?.classList.remove('visible');
+    setGameOverOverlayVisible(false);
     window.ArenaTutorial?.stop();
     setMatchMode('tutorial');
     await newGame();
@@ -10999,6 +11021,7 @@ const ARENA_FAB_OPTION_IDS = [
 function mountLoadoutShieldNavigation(overlay) {
     if (!window.SiegelingsShieldNavigation) return;
     const nav = window.SiegelingsShieldNavigation.mountLinks();
+    if (nav.element) nav.element.id = 'arenaShieldNavigation';
     arenaShieldNav = nav;
     wireArenaBattleFab(nav);
     // Guard against re-entrant MutationObserver callbacks: syncArenaBattleFab
@@ -11055,6 +11078,10 @@ function wireArenaBattleFab(nav) {
             }
         }).observe(selectedDrawer, { childList: true, subtree: true });
     }
+
+    document.getElementById('gameOverOverlay')?.addEventListener('click', (event) => {
+        if (!event.target.closest('button, a, summary')) closeArenaFabMenu();
+    });
 
     const options = document.getElementById('arenaFabOptions');
     // Tray-opening picks keep the FAB chrome (Quit/Close) and dock the drawer
@@ -11314,6 +11341,31 @@ function syncArenaFabTrayAction(trayOpen) {
     closeBtn.textContent = trayOpen ? 'Close tray' : 'Close menu';
 }
 
+function syncArenaResultFlanks(active) {
+    const dock = document.getElementById('arenaFabDock');
+    const actions = document.getElementById('gameOverActions');
+    if (!dock || !actions) return;
+
+    const entries = [
+        'btnGameOverRematch', 'btnGameOverAdvanced', 'btnGameOverPlayAgain',
+        'btnGameOverGauntlet', 'btnGameOverCampaign', 'btnGameOverMainMenu'
+    ].map(id => document.getElementById(id)).filter(Boolean);
+    const mainMenu = document.getElementById('btnGameOverMainMenu');
+    const left = active ? entries.find(btn => btn !== mainMenu && !btn.hidden) : null;
+    const right = active && mainMenu && !mainMenu.hidden ? mainMenu : null;
+    entries.forEach(btn => {
+        if (btn === left || btn === right) {
+            if (btn.parentElement !== dock) {
+                hostArenaFabFlank(btn, btn === left ? 'left' : 'right', 'arena-fab-result-flank');
+            }
+        } else if (btn.parentElement === dock) {
+            clearArenaFabFlankClasses(btn);
+            btn.classList.remove('arena-fab-result-flank');
+            actions.appendChild(btn);
+        }
+    });
+}
+
 function syncArenaFabPlayFlanks() {
     const dock = document.getElementById('arenaFabDock');
     const quit = document.getElementById('arenaFabQuit');
@@ -11340,6 +11392,19 @@ function syncArenaFabPlayFlanks() {
         && keepBtn
         && redrawBtn
     );
+
+    if (document.body.classList.contains('arena-fab-results')) {
+        playButtons.forEach(btn => {
+            clearArenaFabFlankClasses(btn);
+            if (bar && btn.parentElement !== bar) bar.appendChild(btn);
+        });
+        parkArenaFabMulliganButtons();
+        syncArenaFabTrayAction(false);
+        if (quit) quit.hidden = true;
+        if (closeBtn) closeBtn.hidden = true;
+        syncArenaResultFlanks(true);
+        return;
+    }
 
     if (arenaFabMenuOpen || trayOpen) {
         // Options / tray mode: Siegelings flanks replace Knight / End Turn.

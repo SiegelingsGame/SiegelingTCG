@@ -8063,3 +8063,11 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - November 29, 2026 **Arena battle options use the utility tray frame.** The phone menu shares the tray's gold rim, blue gradient, dock width, and cutout around the medallion. Eight actions fit in two rows. Wide desktop uses the same finish in the Card Preview panel. Live asset pins are style.css v324 and shield-navigation.css v26.
 
   Verified tray alignment, tap targets, label fit, speed, mute, log, and dismissal in Playwright at 320x568, 390x844, 844x390, and 1920x1080. Chromium passed against the release checkout.
+
+- November 29, 2026 **Gold traces the Arena medallion as the menu opens.** The options and utility tray reveal from the medallion while keeping the cutout aligned. Two gold arcs meet beneath the medallion, stay connected when options hand off to a utility tray, and retract on close. Desktop options fade in place. Reduced motion shows the settled ring immediately. Pins are style.css v325 and shield-navigation.css v27.
+
+  Chromium and WebKit sampled intermediate frames in a 390x844 fixture match and verified opening, closing, quick reopen, and the menu-to-log handoff. Reduced-motion layout and controls passed at 320x568, 390x844, 844x390, and 1920x1080. Reviewed opening and settled frames in Chromium.
+
+- November 29, 2026 **Arena results share the SiegeKnight dock.** The result panel meets the dock rim. Play Again and Main Menu use the flanks in solo play, and the medallion still opens match options and shield navigation. Online Rematch, Advanced Tutorial, and Gauntlet or Campaign return keep their existing handlers. Pins are style.css v326, shield-navigation.css v28, and game.js v373.
+
+  Playwright passed the solo result flow at 320x568, 390x844, 844x390, and 1920x1080 in Chromium and WebKit. Checked replay, the Main Menu handler, Battle Log, shield navigation, and the mid-match menu. Chromium also checked online rematch and the tutorial, Gauntlet, and Campaign result actions.

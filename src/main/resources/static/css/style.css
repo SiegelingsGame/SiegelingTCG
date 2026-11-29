@@ -12379,10 +12379,54 @@ body.placement-active .board-cell.legal {
     color: #fff;
 }
 
-/* The shield menu sits above every overlay (z 2050); the end screen carries
-   its own Main Menu, and the FAB would float over the result. */
-body:has(#gameOverOverlay.visible) .sn-root {
+body:has(#gameOverOverlay.visible):not(.arena-fab-results) .sn-root {
     display: none;
+}
+
+#gameOverActions:not(:has(button:not([hidden]))) {
+    display: none;
+}
+
+body.arena-fab-results {
+    --arena-result-flank-max: clamp(210px, 22vw, 360px);
+}
+
+body.arena-fab-results .game-over-overlay {
+    align-items: flex-end;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 0 calc(var(--sn-dock-h) - 10px);
+}
+
+body.arena-fab-results .game-over-box {
+    border-radius: 20px 20px 0 0;
+    padding-inline: clamp(8px, 2.5vw, 20px);
+    padding-bottom: 16px;
+    animation-name: go-docked-box-in;
+}
+
+body.arena-fab-results .game-over-crest {
+    display: none;
+}
+
+#gameOverTitle:focus {
+    outline: none;
+}
+
+@media (max-height: 600px) and (orientation: landscape) {
+    body.arena-fab-results .game-over-tiles {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    body.arena-fab-results .game-over-duel-name {
+        font-size: .55rem;
+        letter-spacing: .04em;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
+@keyframes go-docked-box-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes go-rays-spin {
@@ -18012,8 +18056,8 @@ body.gameplay-active.arena-fab-docked.mulligan-active .sn-root {
 
     /* Utility menu content lives in the left inspector — suppress the
        redundant slide-up drawers (especially the second card preview tray). */
-    body.gameplay-active .drawer,
-    body.gameplay-active .drawer-backdrop {
+    body.gameplay-active:not(.arena-fab-results) .drawer,
+    body.gameplay-active:not(.arena-fab-results) .drawer-backdrop {
         display: none !important;
     }
 
@@ -22139,8 +22183,8 @@ body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-root,
 body.gameplay-active.arena-fab-docked.arena-fab-tray-open .arena-fab-dock {
     z-index: calc(var(--arena-fab-tray-z) + 2);
 }
-body.gameplay-active.arena-fab-docked.arena-fab-tray-open .arena-fab-options {
-    display: none !important;
+body.gameplay-active.arena-fab-docked.arena-fab-results {
+    --arena-fab-tray-z: 2048;
 }
 body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer-backdrop {
     z-index: var(--arena-fab-tray-z);
@@ -22152,7 +22196,8 @@ body.gameplay-active.arena-fab-docked {
     --arena-tray-surface: linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
-body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
+body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options,
+body.arena-fab-results .game-over-box {
     /* Widest a flank gets (shield-navigation.css .sn-flank max-width). */
     --arena-flank-max: 210px;
     /* The FAB centre sits half a flank height below the tray's foot; the
@@ -22169,12 +22214,37 @@ body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
         2 * min((var(--arena-dock-w) - 2 * var(--arena-dock-pad) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--arena-flank-max))
         + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
 }
+
+body.gameplay-active.arena-fab-docked.arena-fab-results .drawer.is-fab-tray,
+body.gameplay-active.arena-fab-docked.arena-fab-results .arena-fab-options,
+body.arena-fab-results .game-over-box {
+    --arena-flank-max: var(--arena-result-flank-max);
+    --arena-dock-w: 100vw;
+    --arena-dock-pad: max(10px, env(safe-area-inset-left, 0px));
+    max-width: none;
+}
+
+body.arena-fab-results .game-over-box {
+    width: var(--arena-tray-w);
+    border: 2px solid var(--arena-tray-rim);
+    -webkit-mask: radial-gradient(circle at 50% var(--arena-tray-divot-y),
+        transparent calc(var(--arena-tray-divot-r) - .5px), #000 var(--arena-tray-divot-r));
+    mask: radial-gradient(circle at 50% var(--arena-tray-divot-y),
+        transparent calc(var(--arena-tray-divot-r) - .5px), #000 var(--arena-tray-divot-r));
+    background:
+        radial-gradient(circle at 50% var(--arena-tray-divot-y),
+            transparent calc(var(--arena-tray-divot-r) + .5px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px) calc(var(--arena-tray-divot-r) + 2px),
+            transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
+        radial-gradient(ellipse 120% 55% at 50% 0%, color-mix(in srgb, var(--go-main) 26%, transparent), transparent 70%),
+        linear-gradient(180deg, #1b2547 0%, #121a35 55%, #0c1228 100%) border-box;
+}
 /* Styling is keyed to .is-fab-tray on the drawer (game.js keeps it until the
    close animation ends), not body.arena-fab-tray-open, which drops at once
    when a tray closes and would snap the tray back to a plain sheet mid-exit. */
 /* Desk battle: the dock lives under the panel column (shield-navigation.css),
    so the tray centres on that column instead of the viewport. */
-body.arena-desk.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+body.arena-desk.gameplay-active.arena-fab-docked:not(.arena-fab-results) .drawer.is-fab-tray {
     --arena-dock-w: var(--desktop-sidebar-width, 420px);
     --arena-dock-pad: 12px;
     left: var(--sn-desk-center);
@@ -22183,7 +22253,7 @@ body.arena-desk.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
 }
 @media (min-width: 1024px) and (min-height: 601px) {
     body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
-    body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
+    body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options {
         --arena-flank-max: clamp(210px, 20vw, 380px);
     }
 }
@@ -22191,7 +22261,7 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
     z-index: calc(var(--arena-fab-tray-z, 520) + 1);
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
-body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
+body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options {
     /* The tray is the flanks' roof: its foot rests on their top edge (rims
        overlapping), it spans from the left flank's top corner to the right
        one's, and a divot clears the FAB, outlined in the flanks' gold rim. */
@@ -22219,7 +22289,7 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
     padding-right: 14px;
     padding-bottom: 18px;
 }
-body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
+body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options {
     /* Four columns keep the menu short enough to leave the board readable. */
     grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 10px 10px 16px;
@@ -22272,94 +22342,85 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray .drawer-handle {
 }
 
 
-/* Open: the tray irises out of the S (clip circle centred on the FAB, the same
-   point the divot is cut around), rising slightly as it grows; the title and
-   content follow a beat later and a gold glint runs along the rim. Close runs
-   the iris back into the S, quicker, so dismissing feels snappy. */
-body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+/* Keep the foot still while revealing the tray so its gold cutout stays
+   on the same circle as the flank rims throughout the transition. */
+body.gameplay-active.arena-fab-docked {
     --arena-tray-iris-at: 50% calc(100% + var(--sn-flank-h, 56px) / 2);
-    transform: translateY(14px) scale(0.97);
-    transform-origin: 50% 100%;
+    --arena-tray-opening: 420ms cubic-bezier(.24, .72, .28, 1);
+    --arena-tray-closing: 260ms cubic-bezier(.45, 0, .65, 1);
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    transform: none;
     clip-path: circle(var(--arena-tray-divot-r) at var(--arena-tray-iris-at));
-    opacity: 0.4;
-    transition:
-        clip-path 0.27s cubic-bezier(0.45, 0, 0.55, 1),
-        transform 0.27s cubic-bezier(0.45, 0, 0.55, 1),
-        opacity 0.16s ease-in 0.1s;
+    opacity: 0;
+    transition: clip-path var(--arena-tray-closing), transform var(--arena-tray-closing), opacity var(--arena-tray-closing);
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible {
-    transform: translateY(0) scale(1);
-    /* ~130% reaches the top corners of the tallest phone tray; any larger and
-       the close idles off-tray before it visibly shrinks. */
     clip-path: circle(135% at var(--arena-tray-iris-at));
     opacity: 1;
-    transition:
-        clip-path 0.5s cubic-bezier(0.22, 0.9, 0.24, 1),
-        transform 0.5s cubic-bezier(0.18, 1.25, 0.4, 1),
-        opacity 0.18s ease-out;
+    transition: clip-path var(--arena-tray-opening), transform var(--arena-tray-closing), opacity 200ms ease-out;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray:not(.visible) {
+    pointer-events: none;
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.drawer-dragging {
     transition: none;
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > * {
     opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 0.12s ease-in, transform 0.12s ease-in;
+    transition: opacity 140ms ease-in;
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
     opacity: 1;
-    transform: none;
-    transition: opacity 0.28s ease-out 0.16s, transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) 0.16s;
+    transition: opacity 230ms ease-out 90ms;
 }
-body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > h3 {
-    transition-delay: 0.12s;
+
+/* A discrete display transition keeps the hidden attribute authoritative
+   while letting the menu finish closing on browsers that support it. */
+@supports (transition-behavior: allow-discrete) {
+    body.gameplay-active.arena-fab-docked .arena-fab-options {
+        opacity: 1;
+        transition: opacity 200ms ease-out, display var(--arena-tray-opening) allow-discrete;
+    }
+    body.gameplay-active.arena-fab-docked .arena-fab-options[hidden] {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms ease-in, display var(--arena-tray-closing) allow-discrete;
+    }
+    body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options {
+        clip-path: circle(135% at var(--arena-tray-iris-at));
+        transition: clip-path var(--arena-tray-opening), opacity 200ms ease-out,
+            display var(--arena-tray-opening) allow-discrete;
+    }
+    body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options[hidden] {
+        clip-path: circle(var(--arena-tray-divot-r) at var(--arena-tray-iris-at));
+        transition: clip-path var(--arena-tray-closing), opacity var(--arena-tray-closing),
+            display var(--arena-tray-closing) allow-discrete;
+    }
+    @starting-style {
+        body.gameplay-active.arena-fab-docked .arena-fab-options:not([hidden]) {
+            opacity: 0;
+        }
+        body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options:not([hidden]) {
+            clip-path: circle(var(--arena-tray-divot-r) at var(--arena-tray-iris-at));
+        }
+    }
 }
-body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > .drawer-content {
-    transition-delay: 0.2s;
-}
-/* Rim glint: a third background layer swept once across the tray as it lands. */
-body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible {
-    background:
-        linear-gradient(105deg, transparent 42%, rgba(255, 232, 160, 0.22) 50%, transparent 58%) border-box,
-        radial-gradient(circle at 50% var(--arena-tray-divot-y),
-            transparent calc(var(--arena-tray-divot-r) + 0.5px),
-            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
-            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
-            transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
-        var(--arena-tray-surface) border-box;
-    background-size: 300% 100%, 100% 100%, 100% 100%;
-    background-repeat: no-repeat;
-    background-position: 100% 0, 0 0, 0 0;
-    animation: arena-tray-glint 0.9s ease-out 0.22s both;
-}
-@keyframes arena-tray-glint {
-    from { background-position: 100% 0, 0 0, 0 0; }
-    to { background-position: 0% 0, 0 0, 0 0; }
-}
-/* The S answers the tray: a short gold flare as it opens. */
-body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-fab .sn-emblem {
-    animation: arena-tray-fab-flare 0.55s ease-out;
-}
-@keyframes arena-tray-fab-flare {
-    0% { filter: brightness(1); }
-    35% { filter: brightness(1.45) drop-shadow(0 0 12px rgba(255, 214, 120, 0.85)); }
-    100% { filter: brightness(1); }
-}
+
 @media (prefers-reduced-motion: reduce) {
     body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
     body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible,
     body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > *,
     body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
-        transform: none;
         clip-path: none;
-        transition: opacity 0.15s linear;
-        animation: none;
+        transition: opacity 150ms linear;
     }
-    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray:not(.visible) {
-        opacity: 0;
-    }
-    body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-fab .sn-emblem {
-        animation: none;
+    body.gameplay-active.arena-fab-docked .arena-fab-options,
+    body.gameplay-active.arena-fab-docked .arena-fab-options[hidden],
+    body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options,
+    body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options[hidden] {
+        clip-path: none;
+        transition: none;
     }
 }
 
