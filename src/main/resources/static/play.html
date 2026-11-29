@@ -41,7 +41,7 @@
     <!-- Sets --sg-vh before first paint; every fixed shell measures off it. -->
     <script src="/js/viewport-unit.js?v=3"></script>
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
-<script src="/js/hub-music.js?v=10" data-autoinit></script>
+<script src="/js/hub-music.js?v=12" data-autoinit></script>
 </head>
 <body>
 <!-- Arriving from Home, the elemental page transition plays first. If the
@@ -520,7 +520,7 @@
                     <button class="ab-icon" id="btnGameLog" onclick="openMenuPanel('log')" title="Game Log" aria-label="Game Log">&#9776;</button>
                     <button class="ab-icon" id="btnEnergyDetail" onclick="openMenuPanel('energy')" title="Energy Detail" aria-label="Energy Detail">&#9672;</button>
                     <button class="ab-icon ab-targeting-keep ab-speed-toggle" id="sglSpeedToggle" type="button" title="Playback speed: Normal - click to toggle" aria-label="Animation speed: Normal">&#9654;</button>
-                    <button class="ab-icon" id="btnMuteSound" onclick="toggleSieglingsMute()" title="Toggle Sound" aria-label="Toggle Sound">&#128266;</button>
+                    <button class="ab-icon" id="btnMuteSound" onclick="toggleSieglingsMute()" title="Mute sound and music" aria-label="Mute sound and music" aria-pressed="false">&#128266;</button>
                     <button class="ab-icon" id="btnQuitOrNewGame" onclick="handleQuitOrNewGame()" title="New Game" type="button">&#9654;</button>
                 </div>
             </div>
@@ -1036,7 +1036,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/game.js?v=373"></script>
+<script src="/js/game.js?v=374"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,

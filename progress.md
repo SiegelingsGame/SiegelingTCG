@@ -1,3 +1,18 @@
+Original prompt: The mute speaker should mute effects and music
+
+- November 29, 2026 **The speaker's music hold survives a storage failure.**
+  - **Why.** Codex on #1305: `writeHeld` only wrote `localStorage`, and the catch swallowed a throw. Unmute then called `readHeld()`, got false, and left the song off. Effects and the music preference already live in memory, so the hold has to as well.
+  - **Change.** `heldBySpeaker` is the session flag. `localStorage` is written after it, and a throw no longer forgets the hold. A later page still restores the flag when storage can be read. `hub-music.js?v=12` on the seven pages that load it.
+  - **Verification.** `node --check`. A Node `vm` with `localStorage` throwing on every call: music on, `applySpeakerMute(true)` turns it off and `heldBySpeaker` stays true, `applySpeakerMute(false)` turns it back on. The same sequence with working storage still persists the key and restores playback. A stored hold is read back into memory on the next load.
+
+Original prompt: The mute speaker should mute effects and music
+
+- November 29, 2026 **The Arena speaker mutes effects and the soundtrack together.**
+  - **Why.** Mute on the battle menu only flipped `SieglingsSounds`. The hub player kept the song going, so the speaker read as broken whenever music was on.
+  - **The hold.** `toggleSieglingsMute()` still mutes effects (`sieglingsSoundMuted`) and now calls `SiegelingsHubMusic.applySpeakerMute()`. That pauses the song and remembers it in `sgHubMusicHeldBySpeakerMute` without treating a song the player had already turned off as something to restore. Unmuting brings that held song back from the same position. A reload while the speaker is muted does not start the song; the next unmute still restores it. The player starts in `<head>`, before the note button exists, so it paints again on `DOMContentLoaded` and the note shows muted after that reload. Picking a track, skipping, or the music control itself is an explicit listen, so it clears the hold. The first-gesture starter ignores `#btnMuteSound`, so that tap cannot blip the song on before the mute lands. The button icon and `aria-pressed` follow the stored mute on load.
+  - **Pins.** `hub-music.js?v=11` (play, home, landing, adventure, gauntlet, dominion, campaign). `game.js?v=374` (play, home, home-next, gauntlet, campaign, card-dashboard).
+  - **Verification.** `node --check` on both scripts. Headless Chromium on `play.html` (autoplay allowed) at 390x844 and 1920x1080, clicking the real Mute button in the open battle menu: with music playing, the press stops effects (`AudioBufferSourceNode.start` does not advance) and pauses the song (`sgHubMusicOn=0`, held flag set, a battle `setContext` does not resume it); the second press restores both and the audio element reaches `paused=false`. With music already off, mute/unmute leaves it off. A reload while muted stays silent, the note button paints muted, and unmute restores the song. An explicit `setOn(true)` while the speaker stays muted clears the hold, plays, and leaves effects muted. Menu shots at both sizes show the slashed speaker, then the live one. API 404s are the static server; the only page errors are `collectLinkConnectorElements` on the stub board used to open the menu.
+
 Original prompt: When an ability targets your side of the board, a heal or something, zoom in and fill the space above the tray with the user's board and target list of friendlies; when zoomed the area that is now revealed behind the tray should turn into magical colorful particles on a black void.
 
 - November 29, 2026 **Ally aims close the camera on your own half, over a sparked black void.**
