@@ -8059,3 +8059,7 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - Bob's Adventure frames correct the pale matte around translucent pixels and cache the cleaned result. The prologue uses the same correction.
 - Off-road walking in the Wildlands can start a Siege battle with a random local Siegeling. Standing still, walking in a city, and following roads do not advance an encounter. Battle return preserves position and starts a fresh encounter distance.
 - Playwright verified an off-road encounter without pressing Interact, safe roads and city walking, a single battle request, and return to the same spot. JavaScript syntax and the diff check passed.
+
+- November 29, 2026 **Arena battle options use the utility tray frame.** The phone menu shares the tray's gold rim, blue gradient, dock width, and cutout around the medallion. Eight actions fit in two rows. Wide desktop uses the same finish in the Card Preview panel. Live asset pins are style.css v324 and shield-navigation.css v26.
+
+  Verified tray alignment, tap targets, label fit, speed, mute, log, and dismissal in Playwright at 320x568, 390x844, 844x390, and 1920x1080. Chromium passed against the release checkout.

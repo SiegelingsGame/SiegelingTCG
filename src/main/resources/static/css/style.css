@@ -22147,10 +22147,14 @@ body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer-backdrop {
     /* Leave the FAB dock clear so Quit / Close stay hittable. */
     bottom: var(--sn-dock-h, 88px);
 }
-body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+body.gameplay-active.arena-fab-docked {
+    --arena-tray-rim: #d9b45f;
+    --arena-tray-surface: linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
+body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
     /* Widest a flank gets (shield-navigation.css .sn-flank max-width). */
     --arena-flank-max: 210px;
-    --arena-tray-rim: #d9b45f;
     /* The FAB centre sits half a flank height below the tray's foot; the
        divot is the same circle the flanks' concave cuts sit on, so the tray,
        both flanks and the gap around the S form one ring. */
@@ -22178,37 +22182,47 @@ body.arena-desk.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
     margin: 0 0 0 calc(var(--arena-tray-w) / -2);
 }
 @media (min-width: 1024px) and (min-height: 601px) {
-    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
+    body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
         --arena-flank-max: clamp(210px, 20vw, 380px);
     }
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    z-index: calc(var(--arena-fab-tray-z, 520) + 1);
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
+body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
     /* The tray is the flanks' roof: its foot rests on their top edge (rims
        overlapping), it spans from the left flank's top corner to the right
        one's, and a divot clears the FAB, outlined in the flanks' gold rim. */
-    z-index: calc(var(--arena-fab-tray-z, 520) + 1);
     left: 0;
     right: 0;
     margin: 0 auto;
     width: var(--arena-tray-w);
     bottom: calc(var(--sn-dock-h, 88px) - 8px - 2px);
     max-height: min(58vh, calc(100dvh - var(--sn-dock-h, 88px) - 20px - env(safe-area-inset-top, 0px)));
-    padding-left: 14px;
-    padding-right: 14px;
-    padding-bottom: 18px;
     border: 2px solid var(--arena-tray-rim);
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -14px 30px rgba(0, 0, 0, 0.45);
-    background-origin: border-box;
     background:
         radial-gradient(circle at 50% var(--arena-tray-divot-y),
             transparent calc(var(--arena-tray-divot-r) + 0.5px),
             var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
             var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
             transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
-        linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+        var(--arena-tray-surface) border-box;
     -webkit-mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
     mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-bottom: 18px;
+}
+body.gameplay-active.arena-fab-docked:not(.arena-desk) .arena-fab-options {
+    /* Four columns keep the menu short enough to leave the board readable. */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 10px 10px 16px;
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.drawer-dragging {
     /* Keep the tray on the flanks while the user swipes it down. */
@@ -22312,7 +22326,7 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible {
             var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
             var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
             transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
-        linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+        var(--arena-tray-surface) border-box;
     background-size: 300% 100%, 100% 100%, 100% 100%;
     background-repeat: no-repeat;
     background-position: 100% 0, 0 0, 0 0;

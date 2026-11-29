@@ -400,7 +400,8 @@ body.arena-fab-battle .arena-fab-dock::before {
 /* A docked tray grows out of the dock: one solid surface, no fade band or
    rail painted across the tray's last row. */
 body.arena-fab-tray-open .arena-fab-dock::before,
-body.arena-fab-battle.arena-fab-tray-open .arena-fab-dock::before {
+body.arena-fab-battle.arena-fab-tray-open .arena-fab-dock::before,
+body.arena-fab-battle.arena-fab-menu-open:not(.arena-desk) .arena-fab-dock::before {
   /* Starts at the flanks' top edge so it never paints over the tray's rim. */
   top:8px;
   background:var(--arena-tray-foot, #0c1228);
@@ -619,40 +620,50 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
 }
 .arena-fab-options {
   position:fixed;
-  z-index:calc(var(--sn-z, 75) - 1);
-  left:50%;
-  bottom:calc(var(--sn-fab-bottom) + var(--sn-fab-size) + 14px);
-  transform:translateX(-50%);
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:center;
-  gap:8px;
-  max-width:min(360px, calc(100vw - 24px));
-  padding:10px 12px;
-  border-radius:18px;
-  border:1px solid rgba(226,183,20,.35);
-  background:linear-gradient(180deg, rgba(24,34,60,.96), rgba(10,14,28,.98));
-  box-shadow:0 14px 36px rgba(0,0,0,.5);
+  z-index:calc(var(--sn-z, 75) - 2);
+  display:grid;
+  gap:6px;
+  overflow:auto;
+  overscroll-behavior:contain;
   pointer-events:auto;
 }
 .arena-fab-options[hidden] { display:none !important; }
 .arena-fab-options .ab-icon {
-  position:relative;
-  flex:0 0 auto;
-  width:58px;
-  height:54px;
-  border-radius:14px;
-  font-size:1.05em;
+  width:100%;
+  height:auto;
+  min-height:54px;
+  min-width:0;
   flex-direction:column;
-  gap:2px;
-  padding:6px 4px 4px;
+  gap:4px;
+  padding:5px 2px;
+  border-radius:9px;
+  border-color:rgba(208,201,245,.25);
+  background:linear-gradient(180deg, rgba(213,207,255,.12), rgba(11,12,47,.55));
+  color:#f8efd7;
+  font-size:1.05rem;
+  line-height:1;
+}
+.arena-fab-options .ab-icon:is(.ab-icon-active, .ab-icon-live, .ab-icon-preview-live, .fast) {
+  border-color:rgba(255,221,137,.74);
+  background:linear-gradient(180deg, rgba(255,219,128,.24), rgba(118,71,26,.38));
+  color:#fff1bd;
+}
+.arena-fab-options .ab-icon:focus-visible {
+  outline:2px solid #ffe6a3;
+  outline-offset:-3px;
+}
+@media (hover:hover) {
+  .arena-fab-options .ab-icon:hover {
+    border-color:#ffe6a3;
+    color:#fff5dc;
+  }
 }
 .arena-fab-options .ab-icon::after {
   content:attr(data-fab-label);
-  font:700 9px/1.1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
-  letter-spacing:.04em;
+  font:700 10px/1.1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   text-transform:uppercase;
-  color:rgba(246,231,188,.82);
+  text-align:center;
+  color:#f6e7bc;
 }
 .arena-fab-options .ab-icon.ab-music svg { width:18px; height:18px; }
 .arena-fab-options .play-hub-menu-flyout,
@@ -702,23 +713,22 @@ body.arena-desk.gameplay-active .arena-fab-options {
   inset:0 0 auto 0;
   z-index:3;
   transform:none;
-  display:grid;
   grid-template-columns:repeat(auto-fit, minmax(104px, 1fr));
   align-content:start;
   gap:10px;
-  max-width:none;
   padding:14px;
+  border:2px solid var(--arena-tray-rim);
   border-radius:14px;
-  overflow:auto;
+  background:var(--arena-tray-surface);
+  box-shadow:0 10px 24px rgba(0,0,0,.35);
 }
 body.arena-desk.gameplay-active .arena-fab-options .ab-icon {
   width:auto;
   height:auto;
   min-height:76px;
-  font-size:1.3em;
+  font-size:1.3rem;
   gap:6px;
   padding:12px 8px 10px;
-  border-radius:14px;
 }
 body.arena-desk.gameplay-active .arena-fab-options .ab-icon::after { font-size:11px; }
 body.arena-desk.gameplay-active .arena-fab-options .ab-icon.ab-music svg { width:24px; height:24px; }
