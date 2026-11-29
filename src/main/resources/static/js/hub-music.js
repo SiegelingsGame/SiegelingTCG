@@ -146,12 +146,18 @@
   function effectsMuted() {
     try { return localStorage.getItem(EFFECTS_MUTE_KEY) === '1'; } catch (e) { return false; }
   }
-  function readHeld() {
+  // The hold has to live in memory. Private mode and a full storage quota throw
+  // on write, and a hold that existed only in localStorage then read back as
+  // false, so unmute never restored the song. Storage is just how the hold
+  // survives a navigation.
+  var heldBySpeaker = (function () {
     try { return localStorage.getItem(HELD_BY_SPEAKER_KEY) === '1'; } catch (e) { return false; }
-  }
+  })();
+  function readHeld() { return heldBySpeaker; }
   function writeHeld(held) {
+    heldBySpeaker = Boolean(held);
     try {
-      if (held) localStorage.setItem(HELD_BY_SPEAKER_KEY, '1');
+      if (heldBySpeaker) localStorage.setItem(HELD_BY_SPEAKER_KEY, '1');
       else localStorage.removeItem(HELD_BY_SPEAKER_KEY);
     } catch (e) { /* private mode */ }
   }
