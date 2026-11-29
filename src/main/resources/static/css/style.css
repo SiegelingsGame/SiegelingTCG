@@ -11700,7 +11700,7 @@ body.placement-active .board-cell.legal {
     body.mobile-battle-targeting-camera .hud-rail,
     body.mobile-battle-targeting-camera .phase-transition-banner,
     body.mobile-battle-targeting-camera .interaction-banner,
-    body.mobile-battle-targeting-camera .drawer,
+    body.mobile-battle-targeting-camera .drawer:not(#drawerTargets),
     body.mobile-battle-targeting-camera .drawer-backdrop,
     body.mobile-battle-targeting-camera .desktop-menu-header,
     body.mobile-battle-targeting-camera .desktop-menu-inspect,
@@ -22595,6 +22595,193 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     animation: pv-fill 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) 0.5s both;
 }
 .drawer.is-fab-tray .pv-hp-bar.is-low > span { background: linear-gradient(90deg, #e8424f, #ff8a7a); }
+
+/* --- Ally aim camera: your half zoomed, the rest a sparked void ----------
+   A heal or buff never reaches the enemy half, so that half folds away and
+   your board scales into the room above the tray (game.js measures and sets
+   --ally-zoom-scale / --ally-zoom-shift). What the fold reveals is black with
+   drifting coloured sparks, drawn on #arenaVoid behind the halves. */
+.arena-void {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+}
+body.ally-target-zoom .arena-void { opacity: 1; }
+body.ally-target-zoom .battlefield {
+    background: #04050d;
+    transition: background 0.35s ease;
+}
+/* The enemy half folds out of the way rather than merely fading, so the room
+   it frees is real and your board has somewhere to grow into. */
+body.ally-target-zoom .bf-enemy {
+    flex: 0 0 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, height 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+body.ally-target-zoom .bf-player {
+    /* The half stretches into the freed room; the grid inside it is what
+       scales, so the half must stop clipping it. */
+    overflow: visible;
+    z-index: 1;
+}
+body.ally-target-zoom #playerGrid {
+    transform: translateY(var(--ally-zoom-shift, 0px)) scale(var(--ally-zoom-scale, 1));
+    transform-origin: center center;
+    transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+/* The half stretches to fill the battlefield, so its skin would paint over
+   the whole void. Drop it: what is left is the board floating on the void,
+   which is the point. */
+body.ally-target-zoom .bf-player .bf-skin-layer { opacity: 0; }
+body.ally-target-zoom .board-label { opacity: 0.4; }
+/* Empty cells become windows onto the void rather than lit stone. */
+body.ally-target-zoom #playerGrid .board-cell:not(.has-card) {
+    background: rgba(8, 10, 26, 0.34);
+    border-color: rgba(190, 160, 255, 0.3);
+    box-shadow: inset 0 0 18px rgba(140, 110, 255, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+    body.ally-target-zoom #playerGrid,
+    body.ally-target-zoom .bf-enemy,
+    body.ally-target-zoom .battlefield,
+    .arena-void { transition: none; }
+}
+
+/* --- Target picker tray --------------------------------------------------
+   The list behind the aiming flank. Capped by --target-tray-max (game.js
+   measures your own grid) so it never rises above your half of the board and
+   the enemy side plus the preview arrow stay in view. */
+#drawerTargets.is-fab-tray > h3 { display: none; }
+#drawerTargets.is-fab-tray,
+#drawerTargets {
+    height: auto;
+    max-height: min(var(--target-tray-max, 44vh), 44vh);
+    display: flex;
+    flex-direction: column;
+}
+body.gameplay-active.arena-fab-docked .drawer#drawerTargets.is-fab-tray {
+    max-height: min(var(--target-tray-max, 44vh), 44vh);
+}
+/* The targeting camera hides every drawer so the board is unobstructed; this
+   one is the aiming surface itself, so it stays and keeps the dock's shape. */
+body.mobile-battle-targeting-camera #drawerTargets {
+    display: flex;
+    z-index: 620;
+}
+#drawerTargets .drawer-content {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    font-size: 0.86em;
+}
+.tp-list { display: flex; flex-direction: column; gap: 6px; }
+.tp-empty {
+    padding: 14px 6px;
+    text-align: center;
+    color: rgba(233, 240, 255, 0.7);
+}
+.tp-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(217, 180, 95, 0.32);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--tp-el, #d9b45f) 16%, transparent), rgba(10, 15, 40, 0.5) 72%);
+    color: #f6e7bc;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    animation: pv-rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) calc(var(--i, 0) * 0.04s) both;
+}
+.tp-row:hover { border-color: rgba(255, 201, 90, 0.6); }
+.tp-row.is-picked {
+    border-color: #ffc95a;
+    box-shadow: 0 0 0 1px rgba(255, 201, 90, 0.55), 0 0 14px rgba(255, 201, 90, 0.28);
+    background: linear-gradient(90deg, rgba(255, 201, 90, 0.26), rgba(10, 15, 40, 0.5) 72%);
+}
+/* The board as one golden glyph, the target's own square lit. */
+.tp-marker-wrap {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(217, 180, 95, 0.4);
+    background: rgba(6, 10, 28, 0.55);
+}
+.tp-marker { width: 22px; height: 22px; display: block; }
+.tp-marker-cell {
+    fill: none;
+    stroke: rgba(217, 180, 95, 0.55);
+    stroke-width: 1;
+}
+.tp-marker-cell.is-on {
+    fill: #ffc95a;
+    stroke: #fff0b8;
+    stroke-width: 1.2;
+    filter: drop-shadow(0 0 3px rgba(255, 201, 90, 0.85));
+}
+.tp-copy { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.tp-name {
+    font: 700 0.95em/1.15 Georgia, serif;
+    color: #fff6dc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tp-stats { display: flex; flex-wrap: wrap; gap: 5px; }
+.tp-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px 1px 5px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(4, 8, 24, 0.5);
+    font: 700 0.68em/1.5 system-ui, sans-serif;
+    color: rgba(246, 231, 188, 0.9);
+}
+.tp-stat i { font-style: normal; opacity: 0.6; font-weight: 600; }
+.tp-stat::before {
+    font-size: 0.95em;
+    line-height: 1;
+}
+.tp-stat.is-hp { color: #ffb3bb; }
+.tp-stat.is-hp::before { content: '\2665\FE0E'; }
+.tp-stat.is-spd { color: #9fdcff; }
+.tp-stat.is-spd::before { content: '\26A1\FE0E'; }
+.tp-stat.is-badge { color: #d8c7ff; }
+.tp-stat.is-badge::before { content: '\25C6\FE0E'; }
+.tp-stat.is-notch { color: #9ef0c0; }
+.tp-stat.is-notch::before { content: '\2B22\FE0E'; }
+.tp-matchup {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font: 800 0.72em/1.4 system-ui, sans-serif;
+}
+.tp-matchup.is-weak { color: #ffd9d9; border: 1px solid rgba(232, 66, 79, 0.6); background: rgba(232, 66, 79, 0.2); }
+.tp-matchup.is-strong { color: #ffeab0; border: 1px solid rgba(217, 180, 95, 0.6); background: rgba(217, 180, 95, 0.18); }
+
+@media (prefers-reduced-motion: reduce) {
+    .tp-row { animation: none; }
+}
 
 /* --- SiegeKnight tray -----------------------------------------------------
    Same docked shell and pv-* parts as the Card Preview, so the Knight reads as

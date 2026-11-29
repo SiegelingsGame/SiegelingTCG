@@ -546,6 +546,27 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
   --flank-ink:var(--danger, #e74c3c);
   animation:ab-end-pulse 2s ease-in-out infinite;
 }
+/* Target picker: plain while it only opens the list, gold once a target is
+   chosen and the flank has become the strike. Themed through the same
+   --flank-* vars as its siblings so the dock stays one surface. */
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick {
+  --flank-rim:rgba(180,200,255,.42);
+  --flank-bg:linear-gradient(180deg, rgba(40,52,88,.96), rgba(16,22,40,.98));
+  --flank-ink:var(--text, #e0e0e0);
+  text-transform:none;
+  letter-spacing:.02em;
+  font-size:13px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick.is-armed {
+  --flank-rim:#ffdf93;
+  --flank-bg:linear-gradient(180deg, #fff0b8 0%, #ffc95a 55%, #e89a2a 100%);
+  --flank-ink:#3b2306;
+  font-weight:800;
+}
+
 .arena-fab-dock .arena-fab-play-flank.ab-pass,
 .arena-fab-dock .arena-fab-play-flank.ab-cancel-move {
   --flank-rim:rgba(180,200,255,.42);
