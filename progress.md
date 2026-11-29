@@ -16,6 +16,12 @@ Original prompt: When an ability targets your side of the board, a heal or somet
     - Cancelling unwinds everything: class gone, inline scale cleared, enemy half back to 283px, void opacity 0.
     - Armed flank paints gold (`--flank-ink` #3b2306) instead of the dock's default ink.
     - No page errors in any run.
+  - **Deploy.** Merged as #1301 (squash, `158fb2f`); `.github/workflows/deploy.yml` run 46283341518 succeeded (Cloud Run, then Hosting + Functions).
+  - **Live verification** (`https://siegelingstcgtesting.web.app`):
+    - `/play` serves `game.js?v=372`, `style.css?v=323`, `shield-navigation.css?v=25` (370/321/24 immediately before the merge).
+    - `/api/cards/editor` via Hosting **and** direct to Cloud Run: `source=FIRESTORE`, `liveEditingEnabled=true`, `firestoreAvailable=true`. `/js/config.js` keeps `apiBaseUrl: ''`; `/api/game/options` 200 in 0.28s with 7 decks, 25 trainers, 219 catalog cards, 12 live elements.
+    - All three live assets are byte-identical to the repo and carry `getBattleTargetCandidates` / `renderBoardPositionMarkerSvg` / `arenaVoidField` / `syncAllyTargetZoomGeometry` / `scheduleAllyTargetZoomSettle`, plus `arena-void`, `ally-target-zoom`, `tp-marker-cell`, `target-tray-max` and `ab-target-pick.is-armed`.
+    - Headless Chromium driving the live `/play` at 390x844, no page errors: the enemy aim opens the picker with 4 rows whose markers light squares 0, 1, 4 and 8, the tray clear of the enemy board, and picking Draco turns the dock gold `Target Draco` with the arrow on `{isPlayer:false,row:0,col:1}` and no zoom. The ally aim zooms to scale 1.390 with the enemy half at 0, the board fitted above the tray, the battlefield `rgb(4, 5, 13)`, the void canvas at opacity 1 with 553 lit samples, and the tray listing only friendlies. Cancelling unwinds all of it (enemy half back to 283px, void opacity 0).
 
 Original prompt: QoL — add a fab button wing that says "Target Pylme", otherwise a button that says "Select"; tapping it opens a tray with a small list of targets, each with a marker showing its position on the opponent board plus small stat, badge and notch count indicators; tapping one changes the fab button to "Target X" and moves the target arrow. The tray should only cover your side of the field at most. Golden position-marker icon.
 
