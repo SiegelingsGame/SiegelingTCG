@@ -22596,6 +22596,67 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
 }
 .drawer.is-fab-tray .pv-hp-bar.is-low > span { background: linear-gradient(90deg, #e8424f, #ff8a7a); }
 
+/* --- Ally aim camera: your half zoomed, the rest a sparked void ----------
+   A heal or buff never reaches the enemy half, so that half folds away and
+   your board scales into the room above the tray (game.js measures and sets
+   --ally-zoom-scale / --ally-zoom-shift). What the fold reveals is black with
+   drifting coloured sparks, drawn on #arenaVoid behind the halves. */
+.arena-void {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+}
+body.ally-target-zoom .arena-void { opacity: 1; }
+body.ally-target-zoom .battlefield {
+    background: #04050d;
+    transition: background 0.35s ease;
+}
+/* The enemy half folds out of the way rather than merely fading, so the room
+   it frees is real and your board has somewhere to grow into. */
+body.ally-target-zoom .bf-enemy {
+    flex: 0 0 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, height 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+body.ally-target-zoom .bf-player {
+    /* The half stretches into the freed room; the grid inside it is what
+       scales, so the half must stop clipping it. */
+    overflow: visible;
+    z-index: 1;
+}
+body.ally-target-zoom #playerGrid {
+    transform: translateY(var(--ally-zoom-shift, 0px)) scale(var(--ally-zoom-scale, 1));
+    transform-origin: center center;
+    transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+/* The half stretches to fill the battlefield, so its skin would paint over
+   the whole void. Drop it: what is left is the board floating on the void,
+   which is the point. */
+body.ally-target-zoom .bf-player .bf-skin-layer { opacity: 0; }
+body.ally-target-zoom .board-label { opacity: 0.4; }
+/* Empty cells become windows onto the void rather than lit stone. */
+body.ally-target-zoom #playerGrid .board-cell:not(.has-card) {
+    background: rgba(8, 10, 26, 0.34);
+    border-color: rgba(190, 160, 255, 0.3);
+    box-shadow: inset 0 0 18px rgba(140, 110, 255, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+    body.ally-target-zoom #playerGrid,
+    body.ally-target-zoom .bf-enemy,
+    body.ally-target-zoom .battlefield,
+    .arena-void { transition: none; }
+}
+
 /* --- Target picker tray --------------------------------------------------
    The list behind the aiming flank. Capped by --target-tray-max (game.js
    measures your own grid) so it never rises above your half of the board and
@@ -22717,13 +22778,6 @@ body.mobile-battle-targeting-camera #drawerTargets {
 }
 .tp-matchup.is-weak { color: #ffd9d9; border: 1px solid rgba(232, 66, 79, 0.6); background: rgba(232, 66, 79, 0.2); }
 .tp-matchup.is-strong { color: #ffeab0; border: 1px solid rgba(217, 180, 95, 0.6); background: rgba(217, 180, 95, 0.18); }
-
-/* The aiming flank: grey while it only opens the list, gold once armed. */
-#btnBattleTargetPick.sn-flank.is-armed {
-    background: linear-gradient(180deg, #fff0b8 0%, #ffc95a 55%, #e89a2a 100%);
-    color: #3b2306;
-    border-color: #ffdf93;
-}
 
 @media (prefers-reduced-motion: reduce) {
     .tp-row { animation: none; }

@@ -1,3 +1,22 @@
+Original prompt: When an ability targets your side of the board, a heal or something, zoom in and fill the space above the tray with the user's board and target list of friendlies; when zoomed the area that is now revealed behind the tray should turn into magical colorful particles on a black void.
+
+- November 29, 2026 **Ally aims close the camera on your own half, over a sparked black void.**
+  - **Why.** A heal or buff never reaches the enemy half, so half the arena is dead weight while you aim one. The camera now spends that space on the board you are actually choosing from.
+  - **The camera.** `body.ally-target-zoom` goes on whenever a battle aim's side is `ally` or `row-ally` (and the target tray exists to zoom around — not landscape, which has no room). The enemy half folds to zero height rather than merely fading, so the room it frees is real; `#playerGrid` then scales into it, with `--ally-zoom-scale` / `--ally-zoom-shift` measured by `syncAllyTargetZoomGeometry()` to centre the board between the top of the battlefield and the top of the tray. Typical scale is ~1.4.
+  - **Measuring through a transition.** The grid's transform is animated, so resetting it and measuring in the same frame reads the *animating* box and the scale collapses to 1. The geometry pass drops to identity with `transition: none`, flushes a reflow, measures, restores the previous values, and only then lets the new ones animate. The tray also slides, so `scheduleAllyTargetZoomSettle()` re-measures once it has landed (rAF + 360ms).
+  - **The void.** `#arenaVoid`, a canvas behind the halves inside `.battlefield`. The player half's skin layer is dropped while zoomed — it stretches to fill the freed room and would otherwise paint over everything — so what is left is the board floating on `#04050d` with 60–150 drifting sparks in the element palette, drawn with `lighter` compositing and a soft radial glow each. Empty cells become windows onto it. Under `prefers-reduced-motion` the field is painted once and never animates.
+  - **The flank.** The armed target flank is themed through the dock's own `--flank-rim/bg/ink` vars (`shield-navigation.css`) rather than a direct `background`, which the dock's higher-specificity rules were overriding — it now reads gold with dark ink.
+  - **Pins.** `style.css?v=323`, `game.js?v=372`, `shield-navigation.css?v=25`.
+  - **Verification.** `node --check`; no Java touched. Headless Chromium against the real `play.html`, Battle phase, aiming a `SINGLE_ALLY` heal with allies at (0,0), (1,1) and (2,2):
+    - 390x844, 320x568 and 1920x1080: zoom engages, enemy half height 0, `--ally-zoom-scale` 1.390 / 1.397 / 1.418, and the scaled grid sits inside the room — `gridTop >= areaTop` and `gridBottom <= trayTop` at every size.
+    - Void: canvas opacity 1, battlefield `rgb(4, 5, 13)`, and sampling the canvas's alpha channel found 282–771 lit pixels, so sparks are really drawn and not just declared.
+    - Tray lists the friendlies (`Backliner`, `Pylme`, `Frontliner`); picking one turns the dock gold `Target Backliner` and moves the arrow to `{isPlayer:true,row:0,col:0}`; committing called `submitBattleAction(0, 0, 0)`.
+    - Enemy-side aim is untouched: no zoom class, enemy half still 283px, void opacity 0, grid transform `none`.
+    - `prefers-reduced-motion: reduce`: still zoomed at 1.390 with 604 lit samples — a static field, no rAF.
+    - Cancelling unwinds everything: class gone, inline scale cleared, enemy half back to 283px, void opacity 0.
+    - Armed flank paints gold (`--flank-ink` #3b2306) instead of the dock's default ink.
+    - No page errors in any run.
+
 Original prompt: QoL — add a fab button wing that says "Target Pylme", otherwise a button that says "Select"; tapping it opens a tray with a small list of targets, each with a marker showing its position on the opponent board plus small stat, badge and notch count indicators; tapping one changes the fab button to "Target X" and moves the target arrow. The tray should only cover your side of the field at most. Golden position-marker icon.
 
 - November 29, 2026 **Battle targeting gains a target picker on the FAB: Select -> list -> Target X.**

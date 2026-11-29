@@ -3469,6 +3469,212 @@ function renderBattleTargetingTray(pending, ability) {
     return html;
 }
 
+/* ---- Ally aim: zoom your half, void the rest ----------------------------
+   Healing and buffing never involve the enemy half, so while an ally aim is
+   live the board camera closes on your own side: the enemy half folds away,
+   your board scales up into the room above the target tray, and the space it
+   left behind becomes a black void with drifting coloured sparks. Pure
+   presentation — the targeting model underneath is untouched. */
+
+const arenaVoidField = {
+    raf: null,
+    sparks: [],
+    /* Element colours, so the void reads as the game's own magic. */
+    hues: ['#ff6b4a', '#7fd1ff', '#9ef0c0', '#ffc95a', '#c89bff', '#ff8ec4', '#8bc2ff'],
+    start() {
+        const canvas = document.getElementById('arenaVoid');
+        if (!canvas || this.raf) return;
+        this.resize();
+        if (this.sparks.length === 0) this.seed();
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) {
+            this.draw(0);
+            return;
+        }
+        let last = performance.now();
+        const step = (now) => {
+            if (!document.body.classList.contains('ally-target-zoom')) {
+                this.raf = null;
+                return;
+            }
+            const dt = Math.min(64, now - last);
+            last = now;
+            this.draw(dt);
+            this.raf = window.requestAnimationFrame(step);
+        };
+        this.raf = window.requestAnimationFrame(step);
+    },
+    stop() {
+        if (this.raf) window.cancelAnimationFrame(this.raf);
+        this.raf = null;
+        const canvas = document.getElementById('arenaVoid');
+        const ctx = canvas?.getContext('2d');
+        if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+        this.sparks = [];
+    },
+    resize() {
+        const canvas = document.getElementById('arenaVoid');
+        if (!canvas) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const box = canvas.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.round(box.width * dpr));
+        canvas.height = Math.max(1, Math.round(box.height * dpr));
+        this.dpr = dpr;
+    },
+    seed() {
+        const canvas = document.getElementById('arenaVoid');
+        if (!canvas) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        const count = Math.round(Math.min(150, Math.max(60, (w * h) / 14000)));
+        this.sparks = Array.from({ length: count }, () => ({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: (0.8 + Math.random() * 2.1) * (this.dpr || 1),
+            vx: (Math.random() - 0.5) * 0.016,
+            vy: -(0.008 + Math.random() * 0.03),
+            hue: this.hues[Math.floor(Math.random() * this.hues.length)],
+            phase: Math.random() * Math.PI * 2,
+            pulse: 0.0012 + Math.random() * 0.0022
+        }));
+    },
+    draw(dt) {
+        const canvas = document.getElementById('arenaVoid');
+        const ctx = canvas?.getContext('2d');
+        if (!canvas || !ctx) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'lighter';
+        for (const p of this.sparks) {
+            p.x += p.vx * dt * (this.dpr || 1);
+            p.y += p.vy * dt * (this.dpr || 1);
+            p.phase += p.pulse * dt;
+            if (p.y < -8) { p.y = h + 8; p.x = Math.random() * w; }
+            if (p.x < -8) p.x = w + 8;
+            if (p.x > w + 8) p.x = -8;
+            const alpha = 0.42 + 0.5 * (0.5 + 0.5 * Math.sin(p.phase));
+            const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);
+            glow.addColorStop(0, p.hue);
+            glow.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalAlpha = alpha * 0.62;
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = p.hue;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+    }
+};
+
+/** Only for aims that live entirely on your own half, and only where the
+ *  target tray exists to zoom around (not landscape's inspector rail). */
+function isAllyTargetZoomActive() {
+    if (!isBattleTargetSelectionActive()) return false;
+    if (usesLandscapeInspectorMenuDock()) return false;
+    const side = targetContext?.side;
+    return side === 'ally' || side === 'row-ally';
+}
+
+/** Scale and lift your half so it fills the room between the top of the
+ *  battlefield and the top of the tray (or the dock, with the tray shut). */
+function syncAllyTargetZoomGeometry() {
+    const area = document.getElementById('boardArea');
+    const grid = document.getElementById('playerGrid');
+    if (!area || !grid) return;
+    // Measure untransformed. The half stretches to fill the battlefield once
+    // the enemy folds, so the grid — not the half — is what has to be fitted.
+    // The scale transition means a plain reset would be measured mid-flight and
+    // read the animating box, so drop to identity with the transition off,
+    // measure, then restore the old values before letting it animate again.
+    const prevScale = grid.style.getPropertyValue('--ally-zoom-scale');
+    const prevShift = grid.style.getPropertyValue('--ally-zoom-shift');
+    grid.style.transition = 'none';
+    grid.style.setProperty('--ally-zoom-scale', '1');
+    grid.style.setProperty('--ally-zoom-shift', '0px');
+    void grid.offsetWidth;
+    const areaBox = area.getBoundingClientRect();
+    const gridBox = grid.getBoundingClientRect();
+    if (prevScale) grid.style.setProperty('--ally-zoom-scale', prevScale);
+    if (prevShift) grid.style.setProperty('--ally-zoom-shift', prevShift);
+    void grid.offsetWidth;
+    grid.style.transition = '';
+    if (!gridBox.width || !gridBox.height) return;
+    const tray = document.getElementById('drawerTargets');
+    const trayBox = tray && tray.classList.contains('visible') ? tray.getBoundingClientRect() : null;
+    const floor = trayBox && trayBox.top > areaBox.top ? Math.min(trayBox.top, areaBox.bottom) : areaBox.bottom;
+    const roomTop = areaBox.top + 8;
+    const roomH = Math.max(80, floor - roomTop - 8);
+    const roomW = Math.max(80, areaBox.width - 16);
+    const scale = Math.max(1, Math.min(roomW / gridBox.width, roomH / gridBox.height, 2.4));
+    // Centre the scaled grid in that room, in pre-transform pixels.
+    const gridCentre = gridBox.top + gridBox.height / 2;
+    const roomCentre = roomTop + roomH / 2;
+    grid.style.setProperty('--ally-zoom-scale', scale.toFixed(3));
+    grid.style.setProperty('--ally-zoom-shift', `${Math.round(roomCentre - gridCentre)}px`);
+}
+
+let allyTargetZoomSettleTimer = null;
+
+/** The tray animates in and out, so the room the board is fitted into is not
+ *  final on the frame it opens. Re-measure once the slide has landed. */
+function scheduleAllyTargetZoomSettle() {
+    if (!isAllyTargetZoomActive()) return;
+    window.requestAnimationFrame(() => {
+        if (isAllyTargetZoomActive()) syncAllyTargetZoomGeometry();
+    });
+    clearTimeout(allyTargetZoomSettleTimer);
+    allyTargetZoomSettleTimer = setTimeout(() => {
+        allyTargetZoomSettleTimer = null;
+        if (!isAllyTargetZoomActive()) return;
+        syncAllyTargetZoomGeometry();
+        refreshTargetingPreviewOnLayoutChange();
+    }, 360);
+}
+
+function syncAllyTargetZoom() {
+    const on = isAllyTargetZoomActive();
+    const was = document.body.classList.contains('ally-target-zoom');
+    document.body.classList.toggle('ally-target-zoom', on);
+    const grid = document.getElementById('playerGrid');
+    if (!on) {
+        if (was) {
+            arenaVoidField.stop();
+            if (grid) {
+                grid.style.removeProperty('--ally-zoom-scale');
+                grid.style.removeProperty('--ally-zoom-shift');
+            }
+            scheduleBoardLinkConnectorRefresh();
+            refreshTargetingPreviewOnLayoutChange();
+        }
+        return;
+    }
+    syncAllyTargetZoomGeometry();
+    scheduleAllyTargetZoomSettle();
+    arenaVoidField.resize();
+    if (!was) arenaVoidField.seed();
+    arenaVoidField.start();
+    // Links and the aiming arrow read cell centres, which the transform moved.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+        scheduleBoardLinkConnectorRefresh();
+        refreshTargetingPreviewOnLayoutChange();
+    }));
+}
+
+window.addEventListener('resize', () => {
+    if (document.body.classList.contains('ally-target-zoom')) {
+        syncAllyTargetZoomGeometry();
+        arenaVoidField.resize();
+        arenaVoidField.seed();
+    }
+});
+
 /* ---- Target picker (battle targeting QoL) --------------------------------
    Aiming by tapping a 48px card on a board that is half off-screen is fiddly,
    so the targeting flank offers the same choice as a list: Select opens a tray
@@ -3600,6 +3806,7 @@ function openBattleTargetPicker() {
     if (activeDrawer !== 'targets') openDrawer('targets');
     syncTargetPickerTrayHeight();
     syncArenaFabPlayFlanks();
+    scheduleAllyTargetZoomSettle();
 }
 
 /** Picking only aims: it swings the arrow and arms the flank, it does not strike. */
@@ -11124,6 +11331,7 @@ function syncArenaFabPlayFlanks() {
     const keepBtn = document.getElementById('btnMulliganKeep');
     const redrawBtn = document.getElementById('btnMulliganRedraw');
     syncBattleTargetPickFlank();
+    syncAllyTargetZoom();
     const playButtons = [knight, draw, pass, cancel, battle, endTurn, targetPick].filter(Boolean);
     const trayOpen = document.body.classList.contains('arena-fab-tray-open');
     const mulliganDecide = Boolean(
@@ -19602,9 +19810,10 @@ function clearTargetMode() {
     targetMode = false;
     targetContext = null;
     clearTargetingPreview();
-    // The picker tray only exists while something is being aimed.
+    // The picker tray and the ally camera only exist while something is aimed.
     if (activeDrawer === 'targets') closeDrawer(true);
     syncBattleTargetPickFlank();
+    syncAllyTargetZoom();
 }
 
 document.addEventListener('keydown', (e) => {
