@@ -5875,7 +5875,7 @@ function buildTrainerAbilityHint(trainer) {
     const targetSide = getAbilityTargetSide(trainer.active);
     if (targetSide) {
         const article = /^[aeiou]/i.test(targetSide) ? 'an' : 'a';
-        return `Using this will close the popup and let you pick ${article} ${targetSide} target on the board.`;
+        return `Using this closes the SiegeKnight panel and lets you pick ${article} ${targetSide} target on the board.`;
     }
     if (trainer.oncePerGame) {
         return 'This ultimate resolves immediately and can only be used once this match.';
@@ -5945,9 +5945,75 @@ function renderTrainerAbilityPopup() {
                 : 'Unavailable');
     }
 }
+/** The SiegeKnight ability as a docked tray, built from the same pv-* parts as
+ *  the Card Preview so the two read as one surface. Its Use Ability button is
+ *  rendered here but hidden in tray mode: syncArenaFabTrayAction proxies it
+ *  onto the FAB's gold flank, exactly as it does the preview's Cast / Claim. */
+function renderKnightTray() {
+    const panel = document.getElementById('knightTrayPanel');
+    const trainer = gameState?.player?.trainer;
+    if (!panel) return;
+    if (!trainer) {
+        panel.innerHTML = '';
+        return;
+    }
+    const element = String(trainer.element || 'NEUTRAL').toUpperCase();
+    const accent = getElementColorForCard(element);
+    const ribbon = [formatTrainerTier(trainer.tier), formatElementLabel(trainer.element), trainer.rarity]
+        .filter(Boolean)
+        .map((value) => `<span>${escapeHtml(value)}</span>`)
+        .join('');
+    const lockReason = getTrainerAbilityLockReason(trainer);
+    const canUse = Boolean(trainer.active) && !lockReason;
+    const status = trainer.active
+        ? buildTrainerAbilityHint(trainer)
+        : 'No active SiegeKnight ability is available right now.';
+    const useLabel = !trainer.active
+        ? 'No Active Ability'
+        : (canUse ? (abilityNeedsTarget(trainer.active) ? 'Choose Target' : 'Use Ability') : 'Unavailable');
+
+    let html = `<div class="knight-tray" style="--pv-el:${accent}">`;
+    html += `<div class="pv-nameplate">`;
+    html += `<span class="pv-sigil knight-tray-sigil" aria-hidden="true">${elementEmoji(trainer.element)}</span>`;
+    html += `<div class="pv-nameplate-text"><div class="pv-name">${escapeHtml(trainer.name || 'SiegeKnight')}</div>`;
+    html += `<div class="pv-ribbon">${ribbon}</div></div></div>`;
+
+    html += `<div class="knight-tray-body">`;
+    html += `<div class="knight-tray-art" role="img" aria-label="${escapeHtmlAttribute(`${trainer.name || 'Player SiegeKnight'} card`)}">`
+        + knightHudCardInnerHtml(trainer) + `</div>`;
+    html += `<div class="knight-tray-copy">`;
+    html += `<div class="pv-move is-passive"><div class="pv-move-head"><span class="pv-move-name">Passive</span></div>`
+        + `<div class="pv-move-desc">${escapeHtml(trainer.passive?.description || 'No passive effect listed.')}</div></div>`;
+    html += `<div class="pv-move"><div class="pv-move-head"><span class="pv-move-name">`
+        + escapeHtml(trainer.active?.name || (trainer.oncePerGame ? 'Ultimate' : 'Active'))
+        + `</span>${trainer.oncePerGame ? '<span class="pv-move-tag">Ultimate</span>' : ''}</div>`
+        + `<div class="pv-move-desc">${escapeHtml(trainer.active?.description || 'No active ability listed.')}</div></div>`;
+    html += `</div></div>`;
+    if (status) {
+        html += `<div class="knight-tray-status${canUse ? '' : ' is-locked'}" role="status">${escapeHtml(status)}</div>`;
+    }
+    html += `<div class="knight-tray-actions">`
+        + `<button class="btn btn-primary knight-tray-use" type="button" id="btnKnightTrayUse"`
+        + `${canUse ? '' : ' disabled'} onclick="activateTrainerAbilityFromPopup()">${escapeHtml(useLabel)}</button>`
+        + `</div>`;
+    html += `</div>`;
+    panel.innerHTML = html;
+}
+
 function openTrainerAbilityPopup() {
     const trainer = gameState?.player?.trainer;
     if (!trainer || isOpponentControlLocked()) {
+        return;
+    }
+    // Docked gameplay gets the FAB tray; desktop keeps the centred modal.
+    if (isArenaFabDockedGameplay() && document.getElementById('drawerKnight')) {
+        renderKnightTray();
+        if (activeDrawer === 'knight') {
+            syncArenaFabPlayFlanks();
+        } else {
+            openDrawer('knight');
+        }
+        if (tutorialMatchActive || gameState?.tutorialMode) window.KnightTutorial?.start();
         return;
     }
     const overlay = document.getElementById('trainerAbilityOverlay');
@@ -5967,6 +6033,9 @@ function closeTrainerAbilityPopup(event) {
     const overlay = document.getElementById('trainerAbilityOverlay');
     if (overlay) {
         overlay.classList.add('hidden');
+    }
+    if (activeDrawer === 'knight') {
+        closeDrawer(true);
     }
 }
 
@@ -10765,7 +10834,21 @@ function syncArenaFabTrayFromDrawer() {
  *  Target, or Claim), proxied to the tray's own buttons so their handlers stay
  *  the single source of truth. Null when the tray only shows a card. */
 function getArenaFabTrayAction() {
-    if (!document.body.classList.contains('arena-fab-tray-open') || activeDrawer !== 'selected') return null;
+    if (!document.body.classList.contains('arena-fab-tray-open')) return null;
+    if (activeDrawer === 'knight') {
+        const use = document.getElementById('btnKnightTrayUse');
+        if (!use) return null;
+        // Shown even when it cannot be used: the flank is where the player
+        // looks for the action, and the tray above it says why it is barred.
+        return {
+            title: use.textContent.trim(),
+            sub: '',
+            disabled: use.disabled,
+            confirm: () => { if (!use.disabled) use.click(); },
+            cancel: () => closeArenaFabMenu()
+        };
+    }
+    if (activeDrawer !== 'selected') return null;
     const drawer = document.getElementById('drawerSelected');
     if (!drawer) return null;
     const confirm = drawer.querySelector('.selected-spell-confirm .spell-confirm-btn');
@@ -10805,6 +10888,8 @@ function syncArenaFabTrayAction(trayOpen) {
         quit.classList.remove('is-danger');
         quit.classList.add('is-tray-cancel');
         closeBtn.classList.add('is-gold', 'is-tray-action');
+        closeBtn.classList.toggle('is-tray-action-off', Boolean(action.disabled));
+        closeBtn.setAttribute('aria-disabled', action.disabled ? 'true' : 'false');
         closeBtn.innerHTML = action.sub
             ? `<span class="arena-fab-action-title">${escapeHtml(action.title)}</span><span class="arena-fab-action-sub">${escapeHtml(action.sub)}</span>`
             : `<span class="arena-fab-action-title">${escapeHtml(action.title)}</span>`;
@@ -10814,7 +10899,8 @@ function syncArenaFabTrayAction(trayOpen) {
     quit.textContent = 'Quit Battle';
     quit.classList.add('is-danger');
     quit.classList.remove('is-tray-cancel');
-    closeBtn.classList.remove('is-gold', 'is-tray-action');
+    closeBtn.classList.remove('is-gold', 'is-tray-action', 'is-tray-action-off');
+    closeBtn.removeAttribute('aria-disabled');
     closeBtn.removeAttribute('aria-label');
     closeBtn.textContent = trayOpen ? 'Close tray' : 'Close menu';
 }
@@ -13789,6 +13875,11 @@ function renderDomLegacy() {
         syncArenaFabPlayFlanks();
     }
     renderTrainerAbilityPopup();
+    // The docked tray mirrors the modal, and the FAB flank reads its button.
+    if (activeDrawer === 'knight') {
+        renderKnightTray();
+        syncArenaFabPlayFlanks();
+    }
     renderClaimPopup();
 
     renderBoard('enemyGrid', gameState.enemyBoard, false);
@@ -18339,7 +18430,7 @@ function onTrainerUse() {
     }
 }
 
-function renderBoardCardBuffsList(card) {
+function renderBoardCardBuffsList(card, wrapperClass = 'selected-copy-buffs') {
     if (!card) return '';
     const statuses = Array.isArray(card.statuses) ? card.statuses : [];
     const has = (s) => statuses.includes(s);
@@ -18407,7 +18498,7 @@ function renderBoardCardBuffsList(card) {
             + `<span class="buff-pill-icon" aria-hidden="true">${STATUS_BADGE_SVG[e.kind] || STATUS_BADGE_SVG_GENERIC}</span>`
             + `<span class="buff-pill-label">${escapeHtml(e.label)}</span>${amount}</button>`;
     }).join('');
-    return `<div class="selected-copy-buffs" aria-label="Active buffs and debuffs">${items}`
+    return `<div class="${escapeHtmlAttribute(wrapperClass)}" aria-label="Active buffs and debuffs">${items}`
         + `<button type="button" class="buff-pill buff-pill-all" title="Open the full status effect key"`
         + ` onclick="openAllEffectsKey(event)"><span class="buff-pill-label">All Effects</span></button>`
         + `</div>`;
@@ -18507,19 +18598,29 @@ function renderTrayPreviewMoves(card) {
         .forEach((entry) => {
             html += `<div class="pv-req" style="--i:${i++}">${escapeHtml(entry.text)}</div>`;
         });
-    const { strong, weak } = trayPreviewMatchups(element);
-    if (strong.length || weak.length) {
-        html += `<div class="pv-matchups" style="--i:${i++}">`;
-        if (strong.length) {
-            html += `<span class="pv-matchup is-strong"><b>Strong vs</b>${strong.map((el) => trayPreviewElementSigil(el, 'is-mini')).join('')}</span>`;
-        }
-        if (weak.length) {
-            html += `<span class="pv-matchup is-weak"><b>Weak to</b>${weak.map((el) => trayPreviewElementSigil(el, 'is-mini')).join('')}</span>`;
-        }
-        html += `</div>`;
-    }
     html += `</div>`;
     return html;
+}
+
+/** Matchups and status badges as one wrapping strip across the foot of the
+ *  tray. They used to sit in the right-hand copy column, which is barely half
+ *  the tray wide: four short chips took four rows there and the last one fell
+ *  past the tray's bottom edge, while the space under the card art sat empty.
+ *  Across the full width they fit in a row or two, and only wrap when the row
+ *  really is full. */
+function renderTrayPreviewBadges(card) {
+    const element = trayPreviewElementKey(card);
+    const { strong, weak } = trayPreviewMatchups(element);
+    let chips = '';
+    if (strong.length) {
+        chips += `<span class="pv-matchup is-strong"><b>Strong vs</b>${strong.map((el) => trayPreviewElementSigil(el, 'is-mini')).join('')}</span>`;
+    }
+    if (weak.length) {
+        chips += `<span class="pv-matchup is-weak"><b>Weak to</b>${weak.map((el) => trayPreviewElementSigil(el, 'is-mini')).join('')}</span>`;
+    }
+    const buffs = isBoardPreviewCard(card) ? renderBoardCardBuffsList(card, 'pv-badge-buffs') : '';
+    if (!chips && !buffs) return '';
+    return `<div class="pv-badges pv-tray-only" aria-label="Matchups, buffs and afflictions">${chips}${buffs}</div>`;
 }
 
 /* ---- 3D card viewer (battle table) ----
@@ -18554,7 +18655,12 @@ function cardViewer3dBack(card) {
     const type = String(card.type || 'SIEGLING').toUpperCase();
     if (type === 'SPELL') return '/img/packs/spell-card-back.webp';
     if (type === 'TRAP') return '/img/packs/trap-card-back.webp';
-    return '/img/packs/siegeling-back.webp';
+    // A Siegeling turns over onto the back its own deck is sleeved in
+    // (DECK_ART_ASSETS, the same art the deck picker shows), not the generic
+    // house back. The literals stay .png, so resolve the WebP twin here.
+    const element = String(trayPreviewElementKey(card) || '').toUpperCase();
+    const back = DECK_ART_ASSETS[element]?.back;
+    return back ? sgPreferWebp(back) : '/img/packs/siegeling-back.webp';
 }
 
 function closeCardViewer3d() {
@@ -18562,6 +18668,10 @@ function closeCardViewer3d() {
     if (!v) return;
     cardViewer3d = null;
     document.removeEventListener('keydown', v.onKey, true);
+    if (v.onViewport) {
+        window.removeEventListener('resize', v.onViewport);
+        window.removeEventListener('orientationchange', v.onViewport);
+    }
     v.root.classList.remove('is-open');
     v.root.classList.add('is-closing');
     setTimeout(() => v.root.remove(), 260);
@@ -18610,8 +18720,11 @@ function openCardViewer3d(card, opener) {
         const box = obj.getBoundingClientRect();
         const room = stage.getBoundingClientRect();
         if (!box.width || !box.height) return;
-        const scale = Math.max(1, Math.min(room.width / box.width, room.height / box.height) * 0.9);
-        scaler.style.transform = `scale(${scale.toFixed(3)})`;
+        // No floor of 1: a card taller than the stage has to be allowed to
+        // shrink, or it spills past the footer on short screens. 0.96 leaves a
+        // hair of margin instead of the old tenth of the stage.
+        const scale = Math.min(room.width / box.width, room.height / box.height) * 0.96;
+        scaler.style.transform = `scale(${Math.max(0.2, scale).toFixed(3)})`;
     };
     const settle = (velocity = 0) => {
         // Nearest face, or the next one round when the card was flicked.
@@ -18660,7 +18773,14 @@ function openCardViewer3d(card, opener) {
         }
     };
     document.addEventListener('keydown', onKey, true);
-    cardViewer3d = { root, onKey, opener: opener || document.activeElement };
+    const onViewport = () => fit();
+    window.addEventListener('resize', onViewport);
+    window.addEventListener('orientationchange', onViewport);
+    root.querySelectorAll('img').forEach((img) => {
+        if (img.complete) return;
+        img.addEventListener('load', onViewport, { once: true });
+    });
+    cardViewer3d = { root, onKey, onViewport, opener: opener || document.activeElement };
 
     window.SieglingsCardBinderVisual?.scheduleDescriptionFit?.();
     scheduleFramedSummaryFit();
@@ -18753,6 +18873,7 @@ function updateSelectedInfo(card, msg) {
         });
         summary += spellConfirm;
         summary += `</div></div>`;
+        summary += renderTrayPreviewBadges(card);
 
         html += `<div class="selected-preview-pager" data-selected-preview-pager data-active-page="0">`;
         html += `<div class="selected-preview-pages" data-selected-preview-pages role="region" aria-label="Card preview pages">`;
