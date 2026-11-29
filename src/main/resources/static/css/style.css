@@ -22424,7 +22424,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
 }
 
 /* --- Nameplate --- */
-#drawerSelected.is-fab-tray .pv-nameplate {
+.drawer.is-fab-tray .pv-nameplate {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -22437,7 +22437,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
         rgba(8, 12, 32, 0.45);
     animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both;
 }
-#drawerSelected.is-fab-tray .pv-sigil {
+.drawer.is-fab-tray .pv-sigil {
     position: relative;
     flex: 0 0 auto;
     display: grid;
@@ -22449,9 +22449,9 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--pv-el, #d9b45f) 55%, #1a1c52), #0a0f28 78%);
     box-shadow: 0 0 0 2px #4a3418, 0 0 14px color-mix(in srgb, var(--pv-el, #d9b45f) 60%, transparent);
 }
-#drawerSelected.is-fab-tray .pv-sigil img { width: 70%; height: 70%; object-fit: contain; }
-#drawerSelected.is-fab-tray .pv-nameplate-text { min-width: 0; display: grid; gap: 3px; }
-#drawerSelected.is-fab-tray .pv-name {
+.drawer.is-fab-tray .pv-sigil img { width: 70%; height: 70%; object-fit: contain; }
+.drawer.is-fab-tray .pv-nameplate-text { min-width: 0; display: grid; gap: 3px; }
+.drawer.is-fab-tray .pv-name {
     font: 700 1.32rem/1.05 Georgia, serif;
     letter-spacing: 0.02em;
     color: #f6e7bc;
@@ -22464,7 +22464,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-#drawerSelected.is-fab-tray .pv-ribbon {
+.drawer.is-fab-tray .pv-ribbon {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -22474,28 +22474,28 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     text-transform: uppercase;
     color: rgba(246, 231, 188, 0.72);
 }
-#drawerSelected.is-fab-tray .pv-ribbon > span + span::before {
+.drawer.is-fab-tray .pv-ribbon > span + span::before {
     content: '\25C6';
     margin: 0 7px;
     font-size: 0.7em;
     color: #d9b45f;
     vertical-align: 1px;
 }
-#drawerSelected.is-fab-tray .pv-rarity {
+.drawer.is-fab-tray .pv-rarity {
     /* Global .rarity-* chips paint a pill; here it is just coloured type. */
     padding: 0;
     border: 0;
     background: none;
     box-shadow: none;
 }
-#drawerSelected.is-fab-tray .pv-rarity.rarity-rare { color: #8bc2ff; }
-#drawerSelected.is-fab-tray .pv-rarity.rarity-epic { color: #d59bff; }
-#drawerSelected.is-fab-tray .pv-rarity.rarity-legendary { color: #ffcf5a; text-shadow: 0 0 8px rgba(255, 196, 90, 0.6); }
-#drawerSelected.is-fab-tray .pv-evo { color: #9ef0c0; }
+.drawer.is-fab-tray .pv-rarity.rarity-rare { color: #8bc2ff; }
+.drawer.is-fab-tray .pv-rarity.rarity-epic { color: #d59bff; }
+.drawer.is-fab-tray .pv-rarity.rarity-legendary { color: #ffcf5a; text-shadow: 0 0 8px rgba(255, 196, 90, 0.6); }
+.drawer.is-fab-tray .pv-evo { color: #9ef0c0; }
 
 /* --- Art stage: bigger card on a breathing element halo, medals under it --- */
 #drawerSelected.is-fab-tray .selected-card-panel { gap: 12px; align-items: flex-start; }
-#drawerSelected.is-fab-tray .pv-art-stage {
+.drawer.is-fab-tray .pv-art-stage {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -22505,7 +22505,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     width: 112px;
     animation: pv-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) 0.16s both;
 }
-#drawerSelected.is-fab-tray .pv-art-stage::before {
+.drawer.is-fab-tray .pv-art-stage::before {
     content: '';
     position: absolute;
     left: 50%;
@@ -22530,25 +22530,26 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
 }
 #drawerSelected.is-fab-tray .selected-preview-card .card-title { font-size: 0.82em; }
 
-#drawerSelected.is-fab-tray .pv-medallions {
+.drawer.is-fab-tray .pv-medallions {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
     gap: 6px;
     width: 100%;
 }
-#drawerSelected.is-fab-tray .pv-medal {
+.drawer.is-fab-tray .pv-medal {
     position: relative;
     display: grid;
     justify-items: center;
+    align-content: center;
     gap: 1px;
-    padding: 6px 4px 5px;
+    padding: 7px 7px 8px;
     border-radius: 10px;
     border: 1px solid rgba(217, 180, 95, 0.45);
     background: linear-gradient(180deg, rgba(44, 51, 116, 0.95), rgba(16, 17, 58, 0.95));
     box-shadow: inset 0 1px 0 rgba(255, 232, 160, 0.1);
     animation: pv-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) calc(0.32s + var(--i, 0) * 0.07s) both;
 }
-#drawerSelected.is-fab-tray .pv-medal-gem {
+.drawer.is-fab-tray .pv-medal-gem {
     position: absolute;
     top: -6px;
     width: 12px;
@@ -22558,31 +22559,34 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     background: var(--pv-gem, #d9b45f);
     box-shadow: 0 0 8px var(--pv-gem, #d9b45f);
 }
-#drawerSelected.is-fab-tray .pv-medal.is-hp { --pv-gem: #ff6b7a; }
-#drawerSelected.is-fab-tray .pv-medal.is-spd { --pv-gem: #7fd1ff; }
-#drawerSelected.is-fab-tray .pv-medal.is-cost { --pv-gem: var(--pv-el, #ffc95a); grid-column: 1 / -1; }
-#drawerSelected.is-fab-tray .pv-medal-value {
+.drawer.is-fab-tray .pv-medal.is-hp { --pv-gem: #ff6b7a; }
+.drawer.is-fab-tray .pv-medal.is-spd { --pv-gem: #7fd1ff; }
+.drawer.is-fab-tray .pv-medal.is-cost { --pv-gem: var(--pv-el, #ffc95a); grid-column: 1 / -1; }
+.drawer.is-fab-tray .pv-medal-value {
     margin-top: 2px;
     font: 800 1.08rem/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
     color: #fff6dc;
     text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
 }
-#drawerSelected.is-fab-tray .pv-medal-label {
+.drawer.is-fab-tray .pv-medal-label {
     font: 700 0.52rem/1.1 system-ui, sans-serif;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: rgba(246, 231, 188, 0.62);
     text-align: center;
 }
-#drawerSelected.is-fab-tray .pv-hp-bar {
+/* The bar belongs to the Health medal: inset to its padding box, clear of the
+   rounded rim, and tall enough to read as a gauge rather than a hairline. */
+.drawer.is-fab-tray .pv-hp-bar {
     width: 100%;
-    height: 4px;
-    margin-top: 3px;
-    border-radius: 3px;
-    background: rgba(0, 0, 0, 0.45);
+    height: 6px;
+    margin-top: 5px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.5);
+    box-shadow: inset 0 0 0 1px rgba(255, 232, 160, 0.16);
     overflow: hidden;
 }
-#drawerSelected.is-fab-tray .pv-hp-bar > span {
+.drawer.is-fab-tray .pv-hp-bar > span {
     display: block;
     height: 100%;
     width: var(--pv-fill, 100%);
@@ -22590,7 +22594,108 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     background: linear-gradient(90deg, #3fd18b, #9ef0c0);
     animation: pv-fill 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) 0.5s both;
 }
-#drawerSelected.is-fab-tray .pv-hp-bar.is-low > span { background: linear-gradient(90deg, #e8424f, #ff8a7a); }
+.drawer.is-fab-tray .pv-hp-bar.is-low > span { background: linear-gradient(90deg, #e8424f, #ff8a7a); }
+
+/* --- SiegeKnight tray -----------------------------------------------------
+   Same docked shell and pv-* parts as the Card Preview, so the Knight reads as
+   one more page of the same tray rather than a modal thrown over the board.
+   Its Use Ability button lives on the FAB's gold flank, so it is hidden here. */
+#drawerKnight.is-fab-tray > h3 { display: none; }
+#drawerKnight.is-fab-tray {
+    height: auto;
+    max-height: min(56vh, 470px);
+    display: flex;
+    flex-direction: column;
+}
+#drawerKnight.is-fab-tray .drawer-content {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 0.86em;
+}
+#drawerKnight.is-fab-tray .knight-tray {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+#drawerKnight.is-fab-tray .knight-tray-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+#drawerKnight.is-fab-tray .knight-tray-art {
+    position: relative;
+    flex: 0 0 auto;
+    width: 112px;
+    aspect-ratio: 5 / 7;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(217, 180, 95, 0.5);
+    animation: pv-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) 0.16s both;
+}
+#drawerKnight.is-fab-tray .knight-tray-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+#drawerKnight.is-fab-tray .knight-tray-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+#drawerKnight.is-fab-tray .knight-tray-sigil { font-size: 1.1rem; }
+#drawerKnight.is-fab-tray .knight-tray-status {
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(217, 180, 95, 0.3);
+    background: rgba(8, 12, 32, 0.45);
+    font-size: 0.78em;
+    line-height: 1.35;
+    color: rgba(246, 231, 188, 0.82);
+    text-align: center;
+}
+#drawerKnight.is-fab-tray .knight-tray-status.is-locked { color: #ffbcb6; border-color: rgba(232, 66, 79, 0.45); }
+/* The FAB's gold flank carries this action (game.js syncArenaFabTrayAction). */
+#drawerKnight.is-fab-tray .knight-tray-actions { display: none; }
+
+/* A proxied action the tray says is barred still shows on the flank, greyed,
+   so the button never vanishes from where the player reaches for it. */
+.sn-flank.is-tray-action.is-tray-action-off {
+    filter: grayscale(0.75) brightness(0.72);
+    cursor: default;
+}
+
+/* --- Badge strip: matchups + statuses across the tray's full width ------
+   The copy column is half the tray wide, so these chips stacked one per row
+   and overran the tray's foot. Here they flow and wrap only when full, and
+   the strip keeps clear of the FAB divot cut into the bottom rim. */
+.drawer.is-fab-tray .pv-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin-top: 10px;
+    padding-top: 9px;
+    padding-bottom: 2px;
+    border-top: 1px solid rgba(217, 180, 95, 0.26);
+    animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.3s both;
+}
+.drawer.is-fab-tray .pv-badges .pv-badge-buffs {
+    display: contents;
+}
+/* Tight enough that a typical Siegeling's matchups and badges land in two
+   rows rather than three; more than that still wraps on its own. */
+.drawer.is-fab-tray .pv-badges .buff-pill {
+    padding: 2px 6px 2px 4px;
+    font-size: 0.8em;
+}
+.drawer.is-fab-tray .pv-badges .buff-pill-all { font-size: 0.68em; }
+/* The copy column's own badge row restates the strip, so it steps aside. */
+#drawerSelected.is-fab-tray .selected-copy-buffs { display: none; }
 
 /* --- Right column: notes as banners, moves as scrolls --- */
 #drawerSelected.is-fab-tray .selected-preview-copy {
@@ -22604,9 +22709,9 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
 #drawerSelected.is-fab-tray .selected-copy-stats,
 #drawerSelected.is-fab-tray .selected-copy-detail,
 #drawerSelected.is-fab-tray .selected-copy-board-line { display: none; }
-#drawerSelected.is-fab-tray .pv-moves { display: flex; flex-direction: column; gap: 7px; }
+.drawer.is-fab-tray .pv-moves { display: flex; flex-direction: column; gap: 7px; }
 
-#drawerSelected.is-fab-tray .pv-move {
+.drawer.is-fab-tray .pv-move {
     position: relative;
     padding: 7px 10px 8px 12px;
     border-radius: 10px;
@@ -22617,28 +22722,28 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     overflow: hidden;
     animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) calc(0.26s + var(--i, 0) * 0.08s) both;
 }
-#drawerSelected.is-fab-tray .pv-move::before {
+.drawer.is-fab-tray .pv-move::before {
     content: '';
     position: absolute;
     inset: 0 auto 0 0;
     width: 3px;
     background: linear-gradient(180deg, var(--pv-el, #d9b45f), color-mix(in srgb, var(--pv-el, #d9b45f) 30%, transparent));
 }
-#drawerSelected.is-fab-tray .pv-move.is-passive { border-style: dashed; }
-#drawerSelected.is-fab-tray .pv-move-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
-#drawerSelected.is-fab-tray .pv-move-name {
+.drawer.is-fab-tray .pv-move.is-passive { border-style: dashed; }
+.drawer.is-fab-tray .pv-move-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.drawer.is-fab-tray .pv-move-name {
     flex: 1 1 auto;
     min-width: 0;
     font: 700 0.98rem/1.15 Georgia, serif;
     color: #f6e7bc;
 }
-#drawerSelected.is-fab-tray .pv-move-tag {
+.drawer.is-fab-tray .pv-move-tag {
     font: 700 0.56rem/1 system-ui, sans-serif;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: rgba(246, 231, 188, 0.6);
 }
-#drawerSelected.is-fab-tray .pv-move-cost {
+.drawer.is-fab-tray .pv-move-cost {
     flex: 0 0 auto;
     display: grid;
     place-items: center;
@@ -22653,7 +22758,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
     box-shadow: 0 0 10px color-mix(in srgb, var(--pv-gem, var(--pv-el, #ffc95a)) 55%, transparent);
 }
-#drawerSelected.is-fab-tray .pv-move-cost.is-free {
+.drawer.is-fab-tray .pv-move-cost.is-free {
     border-color: rgba(158, 240, 192, 0.8);
     background: rgba(63, 209, 139, 0.18);
     color: #9ef0c0;
@@ -22663,9 +22768,9 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     text-shadow: none;
     box-shadow: none;
 }
-#drawerSelected.is-fab-tray .pv-move-desc { color: rgba(232, 236, 250, 0.88); font-size: 0.9em; }
+.drawer.is-fab-tray .pv-move-desc { color: rgba(232, 236, 250, 0.88); font-size: 0.9em; }
 
-#drawerSelected.is-fab-tray .pv-req {
+.drawer.is-fab-tray .pv-req {
     padding: 4px 10px;
     border-radius: 8px;
     border: 1px dashed rgba(158, 240, 192, 0.45);
@@ -22673,13 +22778,13 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     font-size: 0.82em;
     animation: pv-rise 0.45s ease-out calc(0.26s + var(--i, 0) * 0.08s) both;
 }
-#drawerSelected.is-fab-tray .pv-matchups {
+.drawer.is-fab-tray .pv-matchups {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     animation: pv-rise 0.45s ease-out calc(0.26s + var(--i, 0) * 0.08s) both;
 }
-#drawerSelected.is-fab-tray .pv-matchup {
+.drawer.is-fab-tray .pv-matchup {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -22688,15 +22793,15 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     font-size: 0.7em;
     color: #f6e7bc;
 }
-#drawerSelected.is-fab-tray .pv-matchup b {
+.drawer.is-fab-tray .pv-matchup b {
     margin-right: 2px;
     font: 700 0.95em/1 system-ui, sans-serif;
     letter-spacing: 0.1em;
     text-transform: uppercase;
 }
-#drawerSelected.is-fab-tray .pv-matchup.is-strong { border: 1px solid rgba(63, 209, 139, 0.55); background: rgba(63, 209, 139, 0.12); }
-#drawerSelected.is-fab-tray .pv-matchup.is-weak { border: 1px solid rgba(232, 66, 79, 0.55); background: rgba(232, 66, 79, 0.12); }
-#drawerSelected.is-fab-tray .pv-sigil.is-mini {
+.drawer.is-fab-tray .pv-matchup.is-strong { border: 1px solid rgba(63, 209, 139, 0.55); background: rgba(63, 209, 139, 0.12); }
+.drawer.is-fab-tray .pv-matchup.is-weak { border: 1px solid rgba(232, 66, 79, 0.55); background: rgba(232, 66, 79, 0.12); }
+.drawer.is-fab-tray .pv-sigil.is-mini {
     width: 18px;
     height: 18px;
     border-width: 1px;
@@ -22773,15 +22878,15 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     60%, 100% { background-position: 250% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    #drawerSelected.is-fab-tray .pv-nameplate,
-    #drawerSelected.is-fab-tray .pv-art-stage,
-    #drawerSelected.is-fab-tray .pv-art-stage::before,
+    .drawer.is-fab-tray .pv-nameplate,
+    .drawer.is-fab-tray .pv-art-stage,
+    .drawer.is-fab-tray .pv-art-stage::before,
     #drawerSelected.is-fab-tray .selected-preview-card,
-    #drawerSelected.is-fab-tray .pv-medal,
-    #drawerSelected.is-fab-tray .pv-move,
-    #drawerSelected.is-fab-tray .pv-req,
-    #drawerSelected.is-fab-tray .pv-matchups,
-    #drawerSelected.is-fab-tray .pv-hp-bar > span,
+    .drawer.is-fab-tray .pv-medal,
+    .drawer.is-fab-tray .pv-move,
+    .drawer.is-fab-tray .pv-req,
+    .drawer.is-fab-tray .pv-matchups,
+    .drawer.is-fab-tray .pv-hp-bar > span,
     #drawerSelected.is-fab-tray .selected-copy-note,
     #drawerSelected.is-fab-tray .selected-claim-note,
     #drawerSelected.is-fab-tray .selected-spell-target-hint,
@@ -22797,7 +22902,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
    owning one transform.
    ============================================================ */
 #drawerSelected.is-fab-tray .selected-preview-card { cursor: zoom-in; }
-#drawerSelected.is-fab-tray .pv-view3d {
+.drawer.is-fab-tray .pv-view3d {
     position: absolute;
     top: -6px;
     right: -6px;
@@ -22886,15 +22991,26 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.6))
         drop-shadow(0 0 26px color-mix(in srgb, var(--cv3d-el, #ffd27a) 40%, transparent));
 }
+/* The backs are drawn at their own proportions (the elemental deck backs are
+   520x760, the house back 2:3), all narrower than the printed card box. Fitting
+   them with `cover` cropped the ornate border off the top and bottom, so the
+   art sets its own width and only matches the card's height. */
 .cv3d-back {
     position: absolute;
     inset: 0;
     transform: rotateY(180deg);
+    display: grid;
+    place-items: center;
+}
+.cv3d-back img {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
     border-radius: 12px;
-    overflow: hidden;
     box-shadow: 0 22px 30px rgba(0, 0, 0, 0.6);
 }
-.cv3d-back img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* A sheen that slides across as the card turns (game.js sets the position). */
 .cv3d-glare {
     position: absolute;
@@ -22950,7 +23066,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     50% { transform: rotateY(5deg) rotateX(-2deg) translateY(-6px); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .cv3d-sway, #drawerSelected.is-fab-tray .pv-view3d { animation: none; }
+    .cv3d-sway, .drawer.is-fab-tray .pv-view3d { animation: none; }
 }
 
 /* Guidance (placement, lock, claim and targeting notes) reads in the dock's

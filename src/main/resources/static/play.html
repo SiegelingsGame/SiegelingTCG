@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>document.documentElement.classList.add('play-startup');</script>
-    <link rel="stylesheet" href="/css/style.css?v=320">
+    <link rel="stylesheet" href="/css/style.css?v=321">
     <style>
         html.gauntlet-navigation-pending::after {
             content: "";
@@ -613,6 +613,15 @@
     </div>
 </div>
 
+<!-- SiegeKnight ability: the same docked tray the Card Preview uses, with its
+     Use Ability button proxied onto the FAB's gold flank (game.js). The older
+     centred modal below still serves desktop, where there is no docked FAB. -->
+<div class="drawer hidden" id="drawerKnight" data-drawer="knight">
+    <div class="drawer-handle" onclick="closeDrawer()"></div>
+    <h3>SiegeKnight</h3>
+    <div id="knightTrayPanel" class="drawer-content"></div>
+</div>
+
 <div class="drawer hidden" id="drawerHint" data-drawer="hint">
     <div class="drawer-handle" onclick="closeDrawer()"></div>
     <h3>Hints</h3>
@@ -1014,7 +1023,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/game.js?v=369"></script>
+<script src="/js/game.js?v=370"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,
