@@ -618,6 +618,48 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
     font-size:clamp(15px, 1.05vw, 19px);
   }
 }
+@property --arena-fab-rim-sweep {
+  syntax:"<angle>";
+  inherits:false;
+  initial-value:0deg;
+}
+
+/* The tray's cutout and the flanks use this same radius. The two bright
+   tips travel from the tray's edge around the FAB and meet underneath it. */
+body.gameplay-active.arena-fab-docked .sn-fab::after {
+  content:'';
+  position:absolute;
+  inset:calc(var(--sn-fab-size) / 2 - var(--sn-flank-r) - 3px);
+  pointer-events:none;
+  opacity:0;
+  --arena-fab-rim-sweep:0deg;
+  --arena-fab-rim-trail:#d9b45f;
+  --arena-fab-rim-tip:#fff0b5;
+  background:conic-gradient(
+    var(--arena-fab-rim-trail) 0deg,
+    var(--arena-fab-rim-trail) clamp(0deg, var(--arena-fab-rim-sweep) - 23deg, 180deg),
+    var(--arena-fab-rim-tip) clamp(0deg, var(--arena-fab-rim-sweep) - 7deg, 180deg),
+    transparent min(180deg, var(--arena-fab-rim-sweep)),
+    transparent max(180deg, 360deg - var(--arena-fab-rim-sweep)),
+    var(--arena-fab-rim-tip) clamp(180deg, 367deg - var(--arena-fab-rim-sweep), 360deg),
+    var(--arena-fab-rim-trail) clamp(180deg, 383deg - var(--arena-fab-rim-sweep), 360deg)
+  );
+  -webkit-mask:radial-gradient(circle closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px) calc(100% - 1.25px), transparent 100%);
+  mask:radial-gradient(circle closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 2.5px) calc(100% - 1.25px), transparent 100%);
+  transition:--arena-fab-rim-sweep var(--arena-tray-closing), opacity var(--arena-tray-closing);
+}
+body.gameplay-active.arena-fab-docked.arena-fab-menu-open .sn-fab::after {
+  --arena-fab-rim-sweep:203deg;
+  opacity:1;
+  transition:--arena-fab-rim-sweep var(--arena-tray-opening), opacity 140ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.gameplay-active.arena-fab-docked .sn-fab::after,
+  body.gameplay-active.arena-fab-docked.arena-fab-menu-open .sn-fab::after {
+    transition:none;
+  }
+}
+
 .arena-fab-options {
   position:fixed;
   z-index:calc(var(--sn-z, 75) - 2);
@@ -706,7 +748,7 @@ body.arena-desk .desktop-menu-inspect { position:relative; }
    panel always shows the card, and the battle menu above reaches everything
    else (including Deck, which game.js adds to the menu for this layout). */
 body.arena-desk .desktop-inspect-toolbar { display:none; }
-body.arena-desk.gameplay-active .arena-fab-options {
+body.arena-desk.gameplay-active:not(.arena-fab-results) .arena-fab-options {
   position:absolute;
   /* Across the top of the panel, sized to its rows, so the card underneath
      still reads instead of a tall empty box. */
@@ -722,7 +764,7 @@ body.arena-desk.gameplay-active .arena-fab-options {
   background:var(--arena-tray-surface);
   box-shadow:0 10px 24px rgba(0,0,0,.35);
 }
-body.arena-desk.gameplay-active .arena-fab-options .ab-icon {
+body.arena-desk.gameplay-active:not(.arena-fab-results) .arena-fab-options .ab-icon {
   width:auto;
   height:auto;
   min-height:76px;
@@ -730,8 +772,8 @@ body.arena-desk.gameplay-active .arena-fab-options .ab-icon {
   gap:6px;
   padding:12px 8px 10px;
 }
-body.arena-desk.gameplay-active .arena-fab-options .ab-icon::after { font-size:11px; }
-body.arena-desk.gameplay-active .arena-fab-options .ab-icon.ab-music svg { width:24px; height:24px; }
+body.arena-desk.gameplay-active:not(.arena-fab-results) .arena-fab-options .ab-icon::after { font-size:11px; }
+body.arena-desk.gameplay-active:not(.arena-fab-results) .arena-fab-options .ab-icon.ab-music svg { width:24px; height:24px; }
 body.arena-desk.gameplay-active .arena-fab-dock {
   left:auto;
   right:var(--arena-desk-gutter, 12px);
@@ -739,10 +781,32 @@ body.arena-desk.gameplay-active .arena-fab-dock {
   padding-left:12px;
   padding-right:12px;
 }
+body.arena-desk.gameplay-active.arena-fab-results {
+  --sn-desk-center:50%;
+}
+body.arena-desk.gameplay-active.arena-fab-results .arena-fab-dock,
 body.arena-desk.gameplay-active.mulligan-active .arena-fab-dock {
   left:0;
   right:0;
   width:auto;
+}
+body.arena-fab-results .arena-fab-dock::before {
+  top:8px;
+  background:#0c1228;
+  border:0;
+  box-shadow:none;
+}
+.arena-fab-dock .arena-fab-result-flank {
+  max-width:var(--arena-result-flank-max);
+  white-space:normal;
+  font-size:clamp(12px, 3.2vw, 18px);
+}
+.arena-fab-dock .arena-fab-result-flank.is-lead {
+  --flank-bg:linear-gradient(180deg,#fff0b8 0%,#ffc95a 48%,#e89a2a 100%);
+  --flank-ink:#3b2306;
+}
+body.arena-fab-results #arenaFabOptions #btnBattlePanel {
+  display:none;
 }
 body.gameplay-active .action-bar-aux.is-fab-hosted {
   position:fixed !important;
