@@ -3510,11 +3510,15 @@ function renderBattleAbilityCostBreakdown(ability) {
     const extra = Math.max(0, total - base);
     const shock = Math.min(extra, Math.max(0, Number(ability?.shockEnergy || 0)));
     const other = extra - shock;
+    // Only explain the cost when a status/Shock raised it; otherwise the badge already says it all.
+    if (!extra) {
+        return '';
+    }
     const element = formatElementLabel(ability?.requiredElement || ability?.costElement || 'energy');
     return `<span class="battle-cost-breakdown">Base ${escapeHtml(String(base))} ${escapeHtml(element)}`
         + (other ? ` · Status +${other}` : '')
         + (shock ? ` · Shock +${shock}` : '')
-        + (extra ? ` · Spend ${total}` : '') + '</span>';
+        + ` · Spend ${total}` + '</span>';
 }
 
 function getSortedBattleAbilities(abilities) {
@@ -4555,6 +4559,67 @@ function syncArenaDeskTopBar() {
     }
 }
 
+/* On a desk screen the battle menu belongs in the card preview panel above the
+ * hand selector, not floating over the board: hosting it inside the inspector
+ * lets it fill that panel exactly, whatever the phase does to the hand's
+ * height. Everywhere else it stays a fixed fan over the FAB. */
+function syncArenaDeskFabOptions() {
+    const options = document.getElementById('arenaFabOptions');
+    const inspector = document.getElementById('desktopInspectSection');
+    if (!options || !inspector) {
+        return;
+    }
+    if (isArenaDeskLayout()) {
+        if (options.parentElement !== inspector) {
+            inspector.appendChild(options);
+        }
+        ensureArenaDeskDeckOption(options);
+    } else {
+        document.getElementById('arenaFabDeckOption')?.remove();
+        if (options.parentElement === inspector) {
+            document.body.appendChild(options);
+        }
+    }
+}
+
+/* The desk layout hides the inspector's own tab row, and Deck is the one pane
+ * no drawer reaches, so the menu carries it. Phones keep the tab row and never
+ * see this button. */
+function ensureArenaDeskDeckOption(options) {
+    let button = document.getElementById('arenaFabDeckOption');
+    if (button) {
+        placeArenaDeskDeckOption(options, button);
+        return;
+    }
+    button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'arenaFabDeckOption';
+    button.className = 'ab-icon';
+    button.textContent = '\u25A4';
+    button.dataset.fabLabel = 'Deck';
+    button.title = 'Deck';
+    button.setAttribute('aria-label', 'Deck');
+    button.addEventListener('click', () => {
+        setDesktopInspectTab(desktopInspectTab === 'deck' ? 'card' : 'deck');
+        closeArenaFabMenu();
+    });
+    placeArenaDeskDeckOption(options, button);
+}
+
+/* The option is created on the first desk sync, which can run before
+ * ensureArenaFabHosts() has moved the aux icons in, so the seat is re-taken
+ * every sync rather than only at creation. */
+function placeArenaDeskDeckOption(options, button) {
+    const card = document.getElementById('btnSelectedPreview');
+    if (card && card.parentElement === options) {
+        if (button.previousElementSibling !== card) {
+            card.insertAdjacentElement('afterend', button);
+        }
+    } else if (button.parentElement !== options) {
+        options.appendChild(button);
+    }
+}
+
 function syncLandscapeAuxHud() {
     const aux = document.querySelector('.action-bar-aux');
     const bar = document.getElementById('actionBar');
@@ -4716,6 +4781,7 @@ function updateResponsiveLayoutVars(force = false) {
     const arenaDesk = isArenaDeskLayout();
     document.body.classList.toggle('arena-desk', arenaDesk);
     syncArenaDeskTopBar();
+    syncArenaDeskFabOptions();
     if (usesLandscapeInspectorMenuDock() && activeDrawer) {
         closeDrawer(true);
     }
@@ -9543,7 +9609,85 @@ function getInteractionBannerState() {
     return null;
 }
 
+function getArenaDockHint() {
+    const phase = gameState?.currentPhase;
+    if (!gameState || gameState.gameOver || gameState.mulligan?.active) return '';
+    if (isOpponentControlLocked()) return 'Waiting for your opponent.';
+
+    if (targetMode && targetContext) {
+        const ability = targetContext.ability;
+        if (targetContext.mode === 'trainer' && ability?.effectType === 'heal' && targetContext.side === 'ally') {
+            return `Tap a highlighted ally to heal ${ability.effectValue} HP.`;
+        }
+        const battleAbility = targetContext.mode === 'battle' ? getActiveBattleTargetAbility() : null;
+        return battleAbility
+            ? buildBattleTargetingInstruction(targetContext.side, battleAbility, getRowSelectSelectedRow()).headline
+            : targetContext.message;
+    }
+    if (phase === 'DRAW') return 'Draw to start your turn.';
+    if (phase === 'BATTLE') {
+        if (window.SieglingsActionQueue?.isPresentationBusy?.()) return 'Battle is starting…';
+        if (gameState.pendingBattle && gameState.battleWaitingOn === 'PLAYER') {
+            return gameState.pendingBattle.abilities?.some(ability => ability.affordable)
+                ? 'Choose a move or pass.'
+                : 'No moves available. You can pass.';
+        }
+        return canUseTrainerAbility() ? 'Knight ability ready.' : 'Resolving battle in speed order…';
+    }
+    if (phase !== 'SETUP') return '';
+    if (isSetupResolutionPending()) return 'Resolving setup effects…';
+
+    if (selectedHandIndex != null && selectedCard) {
+        const lockReason = getHandCardLockReason(selectedCard);
+        if (lockReason) return lockReason;
+        if (selectedCard.type === 'SIEGLING') {
+            const count = getLegalPlacementsForCard(selectedCard).length;
+            return selectedCard.evolvesFromId
+                ? 'Tap the highlighted base to evolve.'
+                : `Tap a highlighted slot · ${count} available`;
+        }
+        // The preview no longer prints its own targeting note; it reads here.
+        if (mobileSpellPreviewPending) return describeSpellTargetSide(getAbilityTargetSide(selectedCard.ability));
+    }
+
+    // A board Siegeling open in the Card Preview: its claim (or Curse) note
+    // reads here rather than as a banner inside the tray.
+    if (activeDrawer === 'selected' && selectedPreviewCard?.instanceId) {
+        const pos = getClaimablePreviewPosition(selectedPreviewCard);
+        if (pos?.cursed) return 'Cursed — it cannot be claimed until the Curse wears off.';
+        if (pos) {
+            const el = selectedPreviewCard.element ? formatElementLabel(selectedPreviewCard.element) : 'elemental';
+            return `Battle-tested · claim it for 1 temporary ${el} energy.`;
+        }
+    }
+
+    const playableCount = (gameState.player?.hand || []).filter(card => card && !getHandCardLockReason(card)).length;
+    const knightReady = canUseTrainerAbility();
+    if (playableCount) {
+        const cards = `${playableCount} card${playableCount === 1 ? '' : 's'} playable`;
+        return knightReady ? `Knight ready · ${cards}` : cards;
+    }
+    if (getClaimableSieglings().length) return 'Tap a battle-tested Siegeling to claim it.';
+    if (knightReady) return 'Knight ready · End Turn available';
+    return gameState.playerPlacementUsed
+        ? 'Setup actions spent. End Turn to continue.'
+        : 'No playable cards. End Turn to continue.';
+}
+
+function renderArenaDockHint() {
+    const hint = document.getElementById('arenaDockHint');
+    if (!hint) return;
+    const message = getArenaDockHint() || '';
+    hint.hidden = !message;
+    if (hint.textContent !== message) hint.textContent = message;
+    // Nothing left to do this setup: End Turn glows from within to guide the
+    // player to it (shield-navigation.css .ab-end-turn-nudge).
+    const nudge = /End Turn to continue\.$/.test(message);
+    document.getElementById('btnDraw')?.classList.toggle('ab-end-turn-nudge', nudge);
+}
+
 function renderInteractionBanner() {
+    renderArenaDockHint();
     const banner = document.getElementById('interactionBanner');
     if (!banner) {
         return;
@@ -10418,12 +10562,34 @@ function wireArenaBattleFab(nav) {
     if (arenaFabWired || !nav?.fab) return;
     arenaFabWired = true;
 
+    // While a card preview offers an action, the flanks become Cancel / that
+    // action (syncArenaFabTrayAction); otherwise they are Quit / Close.
     document.getElementById('arenaFabQuit')?.addEventListener('click', () => {
+        const action = getArenaFabTrayAction();
+        if (action) {
+            action.cancel();
+            return;
+        }
         void confirmQuitMatch();
     });
     document.getElementById('arenaFabClose')?.addEventListener('click', () => {
+        const action = getArenaFabTrayAction();
+        if (action) {
+            action.confirm();
+            return;
+        }
         closeArenaFabMenu();
     });
+    const selectedDrawer = document.getElementById('drawerSelected');
+    if (selectedDrawer) {
+        // The preview re-renders as the selection changes; re-read its action.
+        new MutationObserver(() => {
+            if (document.body.classList.contains('arena-fab-tray-open')) {
+                syncArenaFabPlayFlanks();
+                renderArenaDockHint();
+            }
+        }).observe(selectedDrawer, { childList: true, subtree: true });
+    }
 
     const options = document.getElementById('arenaFabOptions');
     // Tray-opening picks keep the FAB chrome (Quit/Close) and dock the drawer
@@ -10528,14 +10694,46 @@ function isArenaFabDockedGameplay() {
 /** Slide-up utility trays (Card / Battle / Log / Energy / Hints) dock onto the
  *  SiegeKnight FAB: keep Quit/Close chrome, hide the options fan, and let CSS
  *  sit the drawer on top of the dock instead of covering it. */
+let arenaFabTrayReleaseTimer = null;
+
+/** Tray look + open/close animation are keyed to .is-fab-tray on the drawer
+ *  rather than the body class, so a closing tray keeps its docked shape until
+ *  it has irised back into the FAB (style.css). */
+function syncArenaFabTrayDrawerClass(trayOpen) {
+    clearTimeout(arenaFabTrayReleaseTimer);
+    arenaFabTrayReleaseTimer = null;
+    const drawers = document.querySelectorAll('.drawer');
+    if (trayOpen) {
+        const open = document.querySelector(`.drawer[data-drawer="${activeDrawer}"]`);
+        drawers.forEach((d) => {
+            if (d !== open) d.classList.remove('is-fab-tray');
+        });
+        if (open && !open.classList.contains('is-fab-tray')) {
+            open.classList.add('is-fab-tray');
+            // Flush the closed iris state before openDrawer's rAF adds .visible,
+            // or the browser coalesces both and the tray pops in unanimated.
+            void open.offsetWidth;
+        }
+        return;
+    }
+    arenaFabTrayReleaseTimer = setTimeout(() => {
+        arenaFabTrayReleaseTimer = null;
+        document.querySelectorAll('.drawer.is-fab-tray:not(.visible)').forEach((d) => d.classList.remove('is-fab-tray'));
+    }, 320);
+}
+
 function syncArenaFabTrayFromDrawer() {
     if (!isArenaFabDockedGameplay()) {
         if (document.body.classList.contains('arena-fab-tray-open')) {
             document.body.classList.remove('arena-fab-tray-open');
         }
+        clearTimeout(arenaFabTrayReleaseTimer);
+        document.querySelectorAll('.drawer.is-fab-tray').forEach((d) => d.classList.remove('is-fab-tray'));
         return;
     }
     const trayOpen = Boolean(activeDrawer);
+    syncArenaFabTrayDrawerClass(trayOpen);
+    renderArenaDockHint();
     const wasTrayOpen = document.body.classList.contains('arena-fab-tray-open');
     document.body.classList.toggle('arena-fab-tray-open', trayOpen);
     if (!trayOpen) {
@@ -10561,6 +10759,64 @@ function syncArenaFabTrayFromDrawer() {
     if (options && !options.hidden) options.hidden = true;
     syncArenaFabPlayFlanks();
     syncArenaBattleFabFace();
+}
+
+/** The action a docked Card Preview tray is offering (Cast / Set / Choose
+ *  Target, or Claim), proxied to the tray's own buttons so their handlers stay
+ *  the single source of truth. Null when the tray only shows a card. */
+function getArenaFabTrayAction() {
+    if (!document.body.classList.contains('arena-fab-tray-open') || activeDrawer !== 'selected') return null;
+    const drawer = document.getElementById('drawerSelected');
+    if (!drawer) return null;
+    const confirm = drawer.querySelector('.selected-spell-confirm .spell-confirm-btn');
+    if (confirm && !confirm.disabled) {
+        const cancel = drawer.querySelector('.selected-spell-confirm .spell-cancel-btn');
+        return {
+            title: confirm.textContent.trim(),
+            sub: '',
+            confirm: () => confirm.click(),
+            cancel: () => (cancel ? cancel.click() : closeArenaFabMenu())
+        };
+    }
+    const claim = drawer.querySelector('.selected-claim-btn:not([disabled])');
+    if (claim) {
+        const name = claim.textContent.trim().replace(/^Claim\s+/, '');
+        return {
+            title: 'Claim',
+            sub: name,
+            confirm: () => claim.click(),
+            cancel: () => closeArenaFabMenu()
+        };
+    }
+    return null;
+}
+
+/** Tray flanks: Cancel | FAB | <action> (gold) while the preview offers one,
+ *  hiding the tray's own buttons to give the preview their room; otherwise
+ *  Quit Battle | FAB | Close tray / Close menu. */
+function syncArenaFabTrayAction(trayOpen) {
+    const quit = document.getElementById('arenaFabQuit');
+    const closeBtn = document.getElementById('arenaFabClose');
+    const action = trayOpen ? getArenaFabTrayAction() : null;
+    document.body.classList.toggle('arena-fab-tray-action', Boolean(action));
+    if (!quit || !closeBtn) return;
+    if (action) {
+        quit.textContent = 'Cancel';
+        quit.classList.remove('is-danger');
+        quit.classList.add('is-tray-cancel');
+        closeBtn.classList.add('is-gold', 'is-tray-action');
+        closeBtn.innerHTML = action.sub
+            ? `<span class="arena-fab-action-title">${escapeHtml(action.title)}</span><span class="arena-fab-action-sub">${escapeHtml(action.sub)}</span>`
+            : `<span class="arena-fab-action-title">${escapeHtml(action.title)}</span>`;
+        closeBtn.setAttribute('aria-label', action.sub ? `${action.title} ${action.sub}` : action.title);
+        return;
+    }
+    quit.textContent = 'Quit Battle';
+    quit.classList.add('is-danger');
+    quit.classList.remove('is-tray-cancel');
+    closeBtn.classList.remove('is-gold', 'is-tray-action');
+    closeBtn.removeAttribute('aria-label');
+    closeBtn.textContent = trayOpen ? 'Close tray' : 'Close menu';
 }
 
 function syncArenaFabPlayFlanks() {
@@ -10597,13 +10853,12 @@ function syncArenaFabPlayFlanks() {
         });
         parkArenaFabMulliganButtons();
         if (quit) quit.hidden = false;
-        if (closeBtn) {
-            closeBtn.hidden = false;
-            closeBtn.textContent = trayOpen ? 'Close tray' : 'Close menu';
-        }
+        if (closeBtn) closeBtn.hidden = false;
+        syncArenaFabTrayAction(trayOpen);
         return;
     }
 
+    syncArenaFabTrayAction(false);
     if (quit) quit.hidden = true;
     if (closeBtn) {
         closeBtn.hidden = true;
@@ -10765,6 +11020,7 @@ function openArenaFabMenu() {
     ensureArenaFabHosts();
     arenaFabMenuOpen = true;
     document.body.classList.add('arena-fab-menu-open');
+    syncArenaDeskFabOptions();
     const options = document.getElementById('arenaFabOptions');
     if (options) options.hidden = false;
     syncArenaFabPlayFlanks();
@@ -10781,9 +11037,10 @@ function closeArenaFabMenu() {
     const options = document.getElementById('arenaFabOptions');
     if (options) options.hidden = true;
     closeSetupActionsBreakdown();
-    // Dismiss any docked utility tray with the FAB chrome.
+    // Dismiss any docked utility tray with the FAB chrome, animated so it
+    // irises back into the FAB (style.css .is-fab-tray).
     if (activeDrawer && isArenaFabDockedGameplay()) {
-        closeDrawer(true);
+        closeDrawer();
     }
     syncArenaFabPlayFlanks();
     syncArenaBattleFabFace();
@@ -18156,6 +18413,277 @@ function renderBoardCardBuffsList(card) {
         + `</div>`;
 }
 
+/* ---- Docked Card Preview tray (phones) ----
+   The tray gained the room the Cast / Cancel row used to take (those moved
+   onto the FAB flanks), so it shows the card as a little showcase: a
+   nameplate, stat medallions under the art, move scrolls with their energy
+   gems, and the elemental matchups. All of it is .pv-* markup that style.css
+   shows only inside #drawerSelected.is-fab-tray; other layouts keep the plain
+   stat line and ability rows rendered beside it. */
+function trayPreviewElementKey(card) {
+    return String(card?.element || 'NEUTRAL').toUpperCase();
+}
+
+function trayPreviewElementSigil(element, extraClass = '') {
+    const path = ELEMENT_KEY_ICON_PATHS[element];
+    const cls = `pv-sigil${extraClass ? ` ${extraClass}` : ''}`;
+    return path
+        ? `<span class="${cls}" aria-hidden="true"><img src="${escapeHtmlAttribute(path)}" alt="" loading="lazy" decoding="async"></span>`
+        : `<span class="${cls}" aria-hidden="true"></span>`;
+}
+
+function renderTrayPreviewNameplate(card) {
+    const element = trayPreviewElementKey(card);
+    const typeLabel = card.type === 'SIEGLING' ? 'Siegeling' : (card.type === 'TRAP' ? 'Trap' : 'Spell');
+    const rarity = String(card.rarity || '').trim();
+    const rarityCls = rarity ? ` rarity-${escapeHtmlAttribute(rarity.toLowerCase())}` : '';
+    let html = `<div class="pv-nameplate pv-tray-only" style="--pv-el:${getElementColorForCard(element)}">`;
+    html += trayPreviewElementSigil(element);
+    html += `<div class="pv-nameplate-text">`;
+    html += `<div class="pv-name">${escapeHtml(card.name || 'Card')}</div>`;
+    html += `<div class="pv-ribbon"><span>${escapeHtml(typeLabel)}</span><span>${escapeHtml(formatElementLabel(element))}</span>`;
+    if (rarity) html += `<span class="pv-rarity${rarityCls}">${escapeHtml(rarity)}</span>`;
+    if (card.evolvesFromName) html += `<span class="pv-evo">Evo</span>`;
+    html += `</div></div></div>`;
+    return html;
+}
+
+function renderTrayPreviewStats(card) {
+    const element = trayPreviewElementKey(card);
+    let html = `<div class="pv-medallions pv-tray-only" style="--pv-el:${getElementColorForCard(element)}">`;
+    let i = 0;
+    const medal = (kind, value, label, extra = '') => `<div class="pv-medal is-${kind}" style="--i:${i++}">`
+        + `<span class="pv-medal-gem" aria-hidden="true"></span><span class="pv-medal-value">${escapeHtml(String(value))}</span>`
+        + `<span class="pv-medal-label">${escapeHtml(label)}</span>${extra}</div>`;
+    if (card.type === 'SIEGLING') {
+        const maxHp = Number(card.maxHp ?? card.health ?? card.hp);
+        const hp = Number(card.hp ?? card.health ?? maxHp);
+        const spd = card.spd ?? card.speed;
+        if (Number.isFinite(maxHp) && maxHp > 0) {
+            const pct = Math.max(0, Math.min(100, Math.round((hp / maxHp) * 100)));
+            const bar = isBoardPreviewCard(card)
+                ? `<span class="pv-hp-bar${pct <= 34 ? ' is-low' : ''}"><span style="--pv-fill:${pct}%"></span></span>`
+                : '';
+            html += medal('hp', isBoardPreviewCard(card) ? `${hp}/${maxHp}` : maxHp, 'Health', bar);
+        }
+        if (spd != null) html += medal('spd', spd, 'Speed');
+    } else if (card.type === 'TRAP' && card.trapBucketElement) {
+        html += medal('cost', card.trapBucketAmount, `${formatElementLabel(card.trapBucketElement)} trigger`);
+    } else if (card.costAmount > 0) {
+        html += medal('cost', card.costAmount, `${formatElementLabel(card.costElement || element)} cost`);
+    } else if (card.type !== 'SIEGLING') {
+        html += medal('cost', 0, 'Free to play');
+    }
+    html += `</div>`;
+    return html;
+}
+
+function trayPreviewMatchups(element) {
+    const strong = (ELEMENT_STRENGTHS.find(([attacker]) => attacker === element) || [null, []])[1];
+    const weak = ELEMENT_STRENGTHS.filter(([, defenders]) => defenders.includes(element)).map(([attacker]) => attacker);
+    return { strong, weak };
+}
+
+function renderTrayPreviewMoves(card) {
+    const element = trayPreviewElementKey(card);
+    let html = `<div class="pv-moves pv-tray-only" style="--pv-el:${getElementColorForCard(element)}">`;
+    let i = 0;
+    getCardAbilities(card).forEach((ability) => {
+        const name = String(ability.name || '').trim();
+        const body = String(ability.description || '').trim() || formatAbilitySummaryText(ability);
+        if (!name && !body) return;
+        const cost = Number(ability.requiredEnergy ?? ability.energyCost ?? 0);
+        const costEl = String(ability.requiredElement || ability.costElement || '').toUpperCase();
+        const gem = card.type === 'SIEGLING'
+            ? `<span class="pv-move-cost${cost > 0 ? '' : ' is-free'}"${costEl ? ` style="--pv-gem:${getElementColorForCard(costEl)}"` : ''}>${cost > 0 ? escapeHtml(String(cost)) : 'Free'}</span>`
+            : '';
+        html += `<div class="pv-move${ability.passive ? ' is-passive' : ''}" style="--i:${i++}">`
+            + `<div class="pv-move-head"><span class="pv-move-name">${escapeHtml(name || (card.type === 'SIEGLING' ? 'Move' : 'Effect'))}</span>`
+            + `${ability.passive ? '<span class="pv-move-tag">Passive</span>' : ''}${gem}</div>`
+            + `<div class="pv-move-desc">${renderAbilityFlavorBodyInnerHtml(body, element)}</div></div>`;
+    });
+    getCardPreviewEntries(card)
+        .filter((entry) => entry.text && !/^Play Cost:|^Can Trigger when/.test(entry.text))
+        .forEach((entry) => {
+            html += `<div class="pv-req" style="--i:${i++}">${escapeHtml(entry.text)}</div>`;
+        });
+    const { strong, weak } = trayPreviewMatchups(element);
+    if (strong.length || weak.length) {
+        html += `<div class="pv-matchups" style="--i:${i++}">`;
+        if (strong.length) {
+            html += `<span class="pv-matchup is-strong"><b>Strong vs</b>${strong.map((el) => trayPreviewElementSigil(el, 'is-mini')).join('')}</span>`;
+        }
+        if (weak.length) {
+            html += `<span class="pv-matchup is-weak"><b>Weak to</b>${weak.map((el) => trayPreviewElementSigil(el, 'is-mini')).join('')}</span>`;
+        }
+        html += `</div>`;
+    }
+    html += `</div>`;
+    return html;
+}
+
+/* ---- 3D card viewer (battle table) ----
+   Tapping the card in the docked Card Preview lifts it into a full-screen 3D
+   view: the printed card (SieglingsCardBinderVisual, with its description in
+   the description box) on the front, the card back behind it. Drag turns it on
+   its vertical axis and tips it a little with the finger's height; letting go
+   settles it face-on or back-on, and a flick carries it round. The layers are
+   separate so their transforms never fight: scaler (fit) > sway (idle CSS
+   animation) > card (drag rotation). */
+var selectedPreviewCard = null;
+var cardViewer3d = null;
+
+function cardViewer3dFront(card) {
+    const bv = window.SieglingsCardBinderVisual;
+    const description = String(card.description || card.ability?.description
+        || getCardAbilities(card).map((a) => a.description || formatAbilitySummaryText(a)).filter(Boolean).join(' ')
+        || '').trim();
+    if (bv?.renderBinderCardTile && (bv.usesFullCardArt?.(card) || bv.usesFramedCardTemplate?.(card))) {
+        return bv.renderBinderCardTile(card, {
+            ...holographicFullArtOptions(),
+            cardClass: 'mulligan-showcase cv3d-showcase',
+            compactAbilityLimit: 3,
+            summaryMode: 'description',
+            descriptionText: description
+        });
+    }
+    return renderShowcaseCard(card, { artVariant: 'hand', cardClass: 'cv3d-showcase' });
+}
+
+function cardViewer3dBack(card) {
+    const type = String(card.type || 'SIEGLING').toUpperCase();
+    if (type === 'SPELL') return '/img/packs/spell-card-back.webp';
+    if (type === 'TRAP') return '/img/packs/trap-card-back.webp';
+    return '/img/packs/siegeling-back.webp';
+}
+
+function closeCardViewer3d() {
+    const v = cardViewer3d;
+    if (!v) return;
+    cardViewer3d = null;
+    document.removeEventListener('keydown', v.onKey, true);
+    v.root.classList.remove('is-open');
+    v.root.classList.add('is-closing');
+    setTimeout(() => v.root.remove(), 260);
+    if (v.opener?.isConnected) v.opener.focus({ preventScroll: true });
+}
+
+function openCardViewer3d(card, opener) {
+    if (!card) return;
+    closeCardViewer3d();
+    const root = document.createElement('div');
+    root.className = 'cv3d';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', `${card.name || 'Card'} in 3D`);
+    root.style.setProperty('--cv3d-el', getElementColorForCard(trayPreviewElementKey(card)));
+    root.innerHTML = `<button type="button" class="cv3d-scrim" aria-label="Close 3D card view"></button>`
+        + `<div class="cv3d-stage"><div class="cv3d-scaler"><div class="cv3d-sway"><div class="cv3d-card">`
+        // The opening-hand slot is the fixed-proportion box the printed card
+        // is laid out for, so the front matches the mulligan cards exactly.
+        + `<div class="cv3d-face cv3d-front"><div class="mulligan-card-slot cv3d-slot">${cardViewer3dFront(card)}</div></div>`
+        + `<div class="cv3d-face cv3d-back"><img src="${escapeHtmlAttribute(cardViewer3dBack(card))}" alt="" draggable="false"></div>`
+        + `<div class="cv3d-glare" aria-hidden="true"></div>`
+        + `</div></div></div></div>`
+        + `<div class="cv3d-foot"><div class="cv3d-name">${escapeHtml(card.name || 'Card')}</div>`
+        + `<p class="cv3d-hint">Drag to turn the card \u00b7 tap outside to close</p></div>`
+        + `<button type="button" class="cv3d-close" aria-label="Close 3D card view">\u00d7</button>`;
+    document.body.appendChild(root);
+
+    const stage = root.querySelector('.cv3d-stage');
+    const scaler = root.querySelector('.cv3d-scaler');
+    const obj = root.querySelector('.cv3d-card');
+    let ry = -200;
+    let rx = 10;
+    let drag = null;
+
+    const apply = (transition) => {
+        obj.style.transition = transition || 'none';
+        obj.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        // Glare tracks the turn so the surface reads as lit, not painted.
+        const facing = ((ry % 360) + 540) % 360 - 180;
+        obj.style.setProperty('--cv3d-glare-x', `${50 + facing * 0.9}%`);
+        obj.style.setProperty('--cv3d-glare-y', `${50 - rx * 3}%`);
+    };
+    const fit = () => {
+        scaler.style.transform = 'none';
+        const box = obj.getBoundingClientRect();
+        const room = stage.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        const scale = Math.max(1, Math.min(room.width / box.width, room.height / box.height) * 0.9);
+        scaler.style.transform = `scale(${scale.toFixed(3)})`;
+    };
+    const settle = (velocity = 0) => {
+        // Nearest face, or the next one round when the card was flicked.
+        let target = Math.round(ry / 180) * 180;
+        if (Math.abs(velocity) > 0.45) target = (velocity > 0 ? Math.ceil(ry / 180) : Math.floor(ry / 180)) * 180;
+        ry = target;
+        rx = 0;
+        apply('transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05)');
+        root.classList.remove('is-dragging');
+    };
+
+    stage.addEventListener('pointerdown', (event) => {
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ry0: ry, lastX: event.clientX, lastT: performance.now(), v: 0 };
+        stage.setPointerCapture?.(event.pointerId);
+        root.classList.add('is-dragging');
+        apply('none');
+    });
+    stage.addEventListener('pointermove', (event) => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const now = performance.now();
+        const dt = Math.max(1, now - drag.lastT);
+        drag.v = (event.clientX - drag.lastX) * 0.55 / dt;
+        drag.lastX = event.clientX;
+        drag.lastT = now;
+        ry = drag.ry0 + (event.clientX - drag.x) * 0.55;
+        rx = Math.max(-16, Math.min(16, -(event.clientY - drag.y) * 0.12));
+        apply('none');
+        if (event.cancelable) event.preventDefault();
+    });
+    const end = (event) => {
+        if (!drag || (event && event.pointerId !== drag.id)) return;
+        const velocity = drag.v;
+        drag = null;
+        settle(velocity);
+    };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+    root.querySelectorAll('.cv3d-scrim, .cv3d-close').forEach((btn) => btn.addEventListener('click', closeCardViewer3d));
+    const onKey = (event) => {
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            closeCardViewer3d();
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            ry += event.key === 'ArrowRight' ? 180 : -180;
+            apply('transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05)');
+        }
+    };
+    document.addEventListener('keydown', onKey, true);
+    cardViewer3d = { root, onKey, opener: opener || document.activeElement };
+
+    window.SieglingsCardBinderVisual?.scheduleDescriptionFit?.();
+    scheduleFramedSummaryFit();
+    apply('none');
+    requestAnimationFrame(() => {
+        fit();
+        root.classList.add('is-open');
+        // Spins in from its back and lands face-on.
+        ry = 0;
+        rx = 0;
+        apply('transform 0.9s cubic-bezier(0.18, 0.95, 0.3, 1.04)');
+        root.querySelector('.cv3d-close')?.focus({ preventScroll: true });
+    });
+}
+
+document.addEventListener('click', (event) => {
+    const trigger = event.target.closest?.('#drawerSelected.is-fab-tray .pv-art-stage .selected-preview-card, #drawerSelected.is-fab-tray .pv-view3d');
+    if (!trigger || !selectedPreviewCard) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openCardViewer3d(selectedPreviewCard, trigger);
+}, true);
+
 function updateSelectedInfo(card, msg) {
     const el = document.getElementById('selectedCardInfo');
     // game.js is also loaded by the hub, which has no battle table: the global
@@ -18175,6 +18703,7 @@ function updateSelectedInfo(card, msg) {
     if (msg) {
         html += `<div class="selected-preview-message">${escapeHtml(msg)}</div>`;
     }
+    selectedPreviewCard = card || null;
     if (card) {
         const lockReason = isBoardPreviewCard(card) ? '' : getHandCardLockReason(card);
         const spellConfirm = mobileSpellPreviewPending && isActionCard(card) && !lockReason
@@ -18182,27 +18711,33 @@ function updateSelectedInfo(card, msg) {
             : '';
         // Two swipe pages: summary (card art + copy) and battle-action moves.
         // Spell confirm stays on page 1 so the cast buttons never hide behind a swipe.
-        let summary = `<div class="selected-card-panel">`;
+        let summary = renderTrayPreviewNameplate(card);
+        summary += `<div class="selected-card-panel">`;
+        summary += `<div class="pv-art-stage">`;
         summary += renderShowcaseCard(card, {
             cardClass: 'selected-preview-card',
             artVariant: 'selected',
             omitStatusBadges: isBoardPreviewCard(card)
         });
+        summary += `<button type="button" class="pv-view3d pv-tray-only" aria-label="View ${escapeHtmlAttribute(card.name || 'card')} in 3D">3D</button>`;
+        summary += renderTrayPreviewStats(card);
+        summary += `</div>`;
         summary += `<div class="selected-preview-copy">`;
+        summary += renderTrayPreviewMoves(card);
         if (lockReason) {
-            summary += `<span style="color:var(--accent)">${escapeHtml(lockReason)}</span>`;
+            summary += `<span class="selected-copy-note is-lock" style="color:var(--accent)">${escapeHtml(lockReason)}</span>`;
         } else if (isBoardPreviewCard(card)) {
             const own = boardCardOwnershipLabel(card);
             const phases = Number(card.battlePhasesSeen || 0);
-            summary += `<span style="color:var(--accent)">${escapeHtml(own)} Siegeling — ${card.hp}/${card.maxHp} HP · Speed ${card.spd ?? card.speed ?? '?'} · ${phases} battle phase(s).</span>`;
+            summary += `<span class="selected-copy-board-line" style="color:var(--accent)">${escapeHtml(own)} Siegeling — ${card.hp}/${card.maxHp} HP · Speed ${card.spd ?? card.speed ?? '?'} · ${phases} battle phase(s).</span>`;
             summary += renderBoardCardBuffsList(card);
             summary += renderPreviewClaimControl(card);
         } else if (card.type === 'SIEGLING') {
             summary += card.evolvesFromName
-                ? `<span style="color:var(--accent)">After ${card.evolvesFromName} completes a full battle phase in that form, place this on it to evolve.</span>`
+                ? `<span class="selected-copy-note" style="color:var(--accent)">After ${card.evolvesFromName} completes a full battle phase in that form, place this on it to evolve.</span>`
                 : gameState.playerPlacementUsed
-                ? `<span style="color:var(--accent)">${escapeHtml(sieglingPlacementLockMessage())}</span>`
-                : '<span style="color:var(--accent)">Highlighted bubbles show where this card can expand next.</span>';
+                ? `<span class="selected-copy-note is-lock" style="color:var(--accent)">${escapeHtml(sieglingPlacementLockMessage())}</span>`
+                : '<span class="selected-copy-note" style="color:var(--accent)">Highlighted bubbles show where this card can expand next.</span>';
         }
         // Stat line and ability/move details in the right panel (body hidden inside compact card).
         const statLine = getCardSummaryStatLine(card);

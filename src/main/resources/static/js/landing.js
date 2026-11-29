@@ -1207,14 +1207,16 @@
     }
 
     // ── Hero art stage ────────────────────────────────────────────────────
-    // Two stacked layers cross-fade so a slide never shows an undecoded image;
-    // the incoming layer is only revealed once its own <img> has loaded.
+    // The first decoded slide fades in with the wallpaper behind the stage.
+    // Subsequent slides cross-fade on the two stage layers.
     function bindHeroArtStage() {
         const stage = document.getElementById('heroArtStage');
         if (!stage || !HERO_ART.length) return;
         const caption = document.getElementById('heroArtCaption');
+        const root = document.documentElement;
         const portrait = window.matchMedia('(max-aspect-ratio: 9/10)');
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const cssArtFade = typeof window.CSS?.registerProperty === 'function';
 
         const layers = [document.createElement('div'), document.createElement('div')];
         layers.forEach((layer) => {
@@ -1223,51 +1225,65 @@
         });
         let front = 0;
         let index = -1;
+        let pendingImage;
+        let rotation;
 
         function show(next) {
+            window.clearTimeout(rotation);
             index = (next + HERO_ART.length) % HERO_ART.length;
             const art = HERO_ART[index];
             const back = layers[1 - front];
             const url = artUrl(art.id, portrait.matches ? 'portrait' : 'landscape');
             const image = new Image();
-            image.onload = () => {
+            pendingImage = image;
+            function scheduleRotation() {
+                if (!reducedMotion && HERO_ART.length > 1) {
+                    rotation = window.setTimeout(() => show(index + 1), 7200);
+                }
+            }
+            image.onload = async () => {
+                try {
+                    await image.decode?.();
+                } catch {
+                    if (pendingImage === image) scheduleRotation();
+                    return;
+                }
+                if (pendingImage !== image) return;
+                const initial = !root.classList.contains('has-landing-art');
                 back.style.backgroundImage = `url('${url}')`;
+                back.classList.toggle('is-initial-art', initial);
                 back.classList.add('is-visible');
                 layers[front].classList.remove('is-visible');
                 front = 1 - front;
                 const tint = `var(--element-${art.element}, var(--siegelings-blue))`;
                 stage.style.setProperty('--hero-art-color', tint);
                 document.body.style.setProperty('--hero-art-color', tint);
-                // Keep the fixed bleed plate + slime drip + html fallback in sync
-                // so the home-indicator band never falls back to flat navy.
-                // Bottom stop stays light on purpose — a heavy navy wash here
-                // looked like the old safe-area bar even when the art was present.
-                const wallPaint =
-                    `linear-gradient(180deg, rgba(7,13,34,.28) 0%, rgba(7,13,34,.08) 42%, rgba(7,13,34,.16) 100%), url('${url}')`;
-                const wall = document.querySelector('.landing-wallpaper');
-                if (wall) {
-                    wall.style.backgroundImage = wallPaint;
-                    wall.style.backgroundSize = 'cover';
-                    wall.style.backgroundPosition = 'center';
-                }
-                // html paints the strip iOS leaves below 100dvh when fixed layers
-                // are still settling; same art, cover crop.
-                document.documentElement.style.backgroundImage = wallPaint;
-                document.documentElement.style.backgroundSize = 'cover';
-                document.documentElement.style.backgroundPosition = 'center';
-                const slime = document.getElementById('landingSlime');
-                if (slime) {
-                    slime.style.backgroundImage = wallPaint;
+                root.style.setProperty('--landing-art',
+                    `linear-gradient(180deg, rgba(7,13,34,.28) 0%, rgba(7,13,34,.08) 42%, rgba(7,13,34,.16) 100%), url('${url}')`);
+                root.classList.add('has-landing-art');
+                if (cssArtFade) root.classList.add('is-css-art-fading');
+                if (initial && !cssArtFade) {
+                    // Older browsers animate unregistered custom properties in discrete steps.
+                    const duration = reducedMotion ? 200 : 1500;
+                    let start;
+                    function fade(now) {
+                        start ??= now;
+                        const opacity = Math.min(1, (now - start) / duration);
+                        root.style.setProperty('--landing-art-opacity', opacity);
+                        if (opacity < 1) requestAnimationFrame(fade);
+                    }
+                    requestAnimationFrame(fade);
                 }
                 if (caption) caption.textContent = art.title;
+                scheduleRotation();
+            };
+            image.onerror = () => {
+                if (pendingImage === image) scheduleRotation();
             };
             image.src = url;
         }
 
         show(0);
-        if (!reducedMotion && HERO_ART.length > 1) {
-            window.setInterval(() => show(index + 1), 7200);
-        }
         // An orientation flip mid-rotation would otherwise keep serving the crop
         // built for the other aspect until the next tick.
         const onOrientation = () => show(index);
@@ -1611,7 +1627,7 @@
         if (!slime || !body.classList.contains('landing-body')) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-        let startY = 0;
+        let startY = null;
         let active = false;
         let edge = null; // 'top' | 'bottom'
         let amount = 0;
@@ -1645,23 +1661,19 @@
             slime.style.setProperty('--slime', Math.max(0, mag * 1.05).toFixed(1) + 'px');
             slime.style.setProperty('--slime-bulge', Math.min(78, 32 + mag * 0.55).toFixed(1) + '%');
             slime.style.setProperty('--slime-scale', (mag / 700).toFixed(4));
-            // If art has not loaded yet, still morph the CSS gradient plate.
-            if (!slime.style.backgroundImage) {
-                const wall = document.querySelector('.landing-wallpaper');
-                if (wall && wall.style.backgroundImage) {
-                    slime.style.backgroundImage = wall.style.backgroundImage;
-                } else if (wall) {
-                    slime.style.backgroundImage = getComputedStyle(wall).backgroundImage;
-                }
-            }
             body.classList.toggle('is-slime-top', edge === 'top' && mag > 0.5);
             body.classList.toggle('is-slime-bottom', edge === 'bottom' && mag > 0.5);
         }
 
         function release() {
-            if (!active && !edge) return;
+            // Always drop the pointer bookkeeping, even for a tap that never
+            // became a drag — a stale pointerId/startY would let a plain mouse
+            // move with no button held read as a pull on desktop.
+            const wasPulling = active || edge;
             active = false;
             pointerId = null;
+            startY = null;
+            if (!wasPulling) return;
             // Spring back.
             const from = amount;
             const t0 = performance.now();
@@ -1698,7 +1710,7 @@
         }, { passive: true });
 
         scroller.addEventListener('pointermove', (e) => {
-            if (pointerId != null && e.pointerId !== pointerId) return;
+            if (pointerId == null || e.pointerId !== pointerId) return;
             if (startY == null) return;
             const dy = e.clientY - startY;
             const heroLock = onHeroLockedSurface(e.target);

@@ -15961,7 +15961,7 @@ body.gameplay-active.arena-fab-docked.mulligan-active .sn-root {
 .desktop-effect-popover strong { color: var(--sb-color, #8bc2ff); font-size: 1.15em; }
 .desktop-effect-popover small { color: #afc7ee; text-transform: uppercase; letter-spacing: .08em; }
 .desktop-effect-popover em { color: #8bc2ff; font-size: .85em; font-style: normal; }
-.battle-cost-breakdown { display: block; margin-top: 2px; color: #a8c6fb; font-size: .75em; }
+.battle-cost-breakdown { display: block; margin-top: 2px; color: inherit; opacity: .8; font-size: .75em; font-weight: 600; }
 
 .mulligan-card-slot.is-interactive:focus-visible {
     outline: 2px solid rgba(120, 200, 255, 0.85);
@@ -22101,11 +22101,8 @@ body.arena-desk .action-bar {
     padding: 0;
 }
 
-/* Shield FAB centred under the rail column instead of across the arena. */
-body.arena-desk.gameplay-active .sn-fab {
-    left: calc(var(--arena-desk-gutter, 12px) + var(--hud-rail-width) / 2);
-    bottom: calc(var(--arena-desk-gutter, 12px) + 8px);
-}
+/* Shield FAB placement on a desk screen lives in shield-navigation.css beside
+   the dock it has to stay centred on. */
 
 /* Arena battle: primary actions live in the FAB dock, so the old action bar
    drops out and the hand / battle-move tray keeps the height it frees. */
@@ -22124,8 +22121,13 @@ body.gameplay-active.arena-fab-docked .desktop-menu-hand {
     min-height: 0;
 }
 body.arena-desk.gameplay-active.arena-fab-docked .hud-rail-player {
-    /* Dock + FAB already clear the rail foot. */
-    padding-bottom: calc(var(--sn-dock-h, 72px) + 4px);
+    /* The dock sits under the panel column now, so the rail keeps only its
+       own foot rather than a FAB-sized reservation. */
+    padding-bottom: 12px;
+}
+body.arena-desk.gameplay-active.arena-fab-docked .desktop-menu {
+    /* Room under the hand selector for the dock that now sits below it. */
+    padding-bottom: calc(var(--sn-dock-h, 105px) + 4px);
 }
 
 /* Utility trays (Energy / Card / Log / Battle / Hints) dock onto the
@@ -22145,24 +22147,206 @@ body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer-backdrop {
     /* Leave the FAB dock clear so Quit / Close stay hittable. */
     bottom: var(--sn-dock-h, 88px);
 }
-body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer {
-    z-index: calc(var(--arena-fab-tray-z) + 1);
-    left: 10px;
-    right: 10px;
-    bottom: calc(var(--sn-dock-h, 88px) - 12px);
-    max-height: min(58vh, calc(100dvh - var(--sn-dock-h, 88px) - 20px - env(safe-area-inset-top, 0px)));
-    border-radius: 18px;
-    border: 1px solid rgba(226, 183, 20, 0.42);
-    border-top: 2px solid var(--accent, #ffd700);
-    padding-bottom: 16px;
-    box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.55),
-        0 0 0 1px rgba(255, 215, 0, 0.06);
-    background: linear-gradient(180deg, #243456, #121a32 72%);
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    /* Widest a flank gets (shield-navigation.css .sn-flank max-width). */
+    --arena-flank-max: 210px;
+    --arena-tray-rim: #d9b45f;
+    /* The FAB centre sits half a flank height below the tray's foot; the
+       divot is the same circle the flanks' concave cuts sit on, so the tray,
+       both flanks and the gap around the S form one ring. */
+    --arena-tray-divot-y: calc(100% + var(--sn-flank-h, 56px) / 2);
+    --arena-tray-divot-r: var(--sn-flank-r, 36px);
+    /* Left flank's top corner to the right flank's: each flank is its grid
+       column (dock width less padding and the FAB gap, halved) up to its
+       max-width, and its pointed end is 16px deep. */
+    --arena-dock-w: 100vw;
+    --arena-dock-pad: max(10px, env(safe-area-inset-left, 0px));
+    --arena-tray-w: calc(
+        2 * min((var(--arena-dock-w) - 2 * var(--arena-dock-pad) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--arena-flank-max))
+        + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
 }
-body.gameplay-active.arena-fab-docked.arena-fab-tray-open .drawer.drawer-dragging {
-    /* Keep the dock gap while the user swipes the tray down. */
-    bottom: calc(var(--sn-dock-h, 88px) - 12px);
+/* Styling is keyed to .is-fab-tray on the drawer (game.js keeps it until the
+   close animation ends), not body.arena-fab-tray-open, which drops at once
+   when a tray closes and would snap the tray back to a plain sheet mid-exit. */
+/* Desk battle: the dock lives under the panel column (shield-navigation.css),
+   so the tray centres on that column instead of the viewport. */
+body.arena-desk.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    --arena-dock-w: var(--desktop-sidebar-width, 420px);
+    --arena-dock-pad: 12px;
+    left: var(--sn-desk-center);
+    right: auto;
+    margin: 0 0 0 calc(var(--arena-tray-w) / -2);
+}
+@media (min-width: 1024px) and (min-height: 601px) {
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+        --arena-flank-max: clamp(210px, 20vw, 380px);
+    }
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    /* The tray is the flanks' roof: its foot rests on their top edge (rims
+       overlapping), it spans from the left flank's top corner to the right
+       one's, and a divot clears the FAB, outlined in the flanks' gold rim. */
+    z-index: calc(var(--arena-fab-tray-z, 520) + 1);
+    left: 0;
+    right: 0;
+    margin: 0 auto;
+    width: var(--arena-tray-w);
+    bottom: calc(var(--sn-dock-h, 88px) - 8px - 2px);
+    max-height: min(58vh, calc(100dvh - var(--sn-dock-h, 88px) - 20px - env(safe-area-inset-top, 0px)));
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-bottom: 18px;
+    border: 2px solid var(--arena-tray-rim);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -14px 30px rgba(0, 0, 0, 0.45);
+    background-origin: border-box;
+    background:
+        radial-gradient(circle at 50% var(--arena-tray-divot-y),
+            transparent calc(var(--arena-tray-divot-r) + 0.5px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
+            transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
+        linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+    -webkit-mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
+    mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.drawer-dragging {
+    /* Keep the tray on the flanks while the user swipes it down. */
+    bottom: calc(var(--sn-dock-h, 88px) - 8px - 2px);
+}
+/* Tray title in the FAB menu's serif gold, with a short rail under it
+   instead of a full-width rule. */
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray h3 {
+    font-family: Georgia, serif;
+    font-weight: 700;
+    color: #f6e7bc;
+    letter-spacing: 0.14em;
+    text-align: center;
+    border-bottom: 0;
+    position: relative;
+    padding-bottom: 6px;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray h3::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 96px;
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(255, 196, 90, 0.7), transparent);
+}
+/* The dock flanks carry the preview's action (game.js syncArenaFabTrayAction),
+   so the tray drops its own button row and keeps the hint above it. */
+body.arena-fab-tray-action #drawerSelected.is-fab-tray .selected-spell-confirm-actions,
+body.arena-fab-tray-action #drawerSelected.is-fab-tray .selected-claim-btn:not([disabled]) {
+    display: none;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray .drawer-handle {
+    background: rgba(240, 212, 138, 0.35);
+}
+@media (max-width: 900px) {
+    /* The tray's foot carries the FAB divot, so the Card Preview pads it
+       out rather than clipping its last line. */
+    body.gameplay-active.arena-fab-docked #drawerSelected.is-fab-tray {
+        /* Content-sized showcase (see the .pv-* block at the end), capped so
+           the board above stays in view for placement. */
+        height: auto;
+        max-height: min(56vh, 470px);
+        padding-bottom: 18px;
+    }
+}
+
+
+/* Open: the tray irises out of the S (clip circle centred on the FAB, the same
+   point the divot is cut around), rising slightly as it grows; the title and
+   content follow a beat later and a gold glint runs along the rim. Close runs
+   the iris back into the S, quicker, so dismissing feels snappy. */
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
+    --arena-tray-iris-at: 50% calc(100% + var(--sn-flank-h, 56px) / 2);
+    transform: translateY(14px) scale(0.97);
+    transform-origin: 50% 100%;
+    clip-path: circle(var(--arena-tray-divot-r) at var(--arena-tray-iris-at));
+    opacity: 0.4;
+    transition:
+        clip-path 0.27s cubic-bezier(0.45, 0, 0.55, 1),
+        transform 0.27s cubic-bezier(0.45, 0, 0.55, 1),
+        opacity 0.16s ease-in 0.1s;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible {
+    transform: translateY(0) scale(1);
+    /* ~130% reaches the top corners of the tallest phone tray; any larger and
+       the close idles off-tray before it visibly shrinks. */
+    clip-path: circle(135% at var(--arena-tray-iris-at));
+    opacity: 1;
+    transition:
+        clip-path 0.5s cubic-bezier(0.22, 0.9, 0.24, 1),
+        transform 0.5s cubic-bezier(0.18, 1.25, 0.4, 1),
+        opacity 0.18s ease-out;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.drawer-dragging {
+    transition: none;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > * {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.12s ease-in, transform 0.12s ease-in;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.28s ease-out 0.16s, transform 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) 0.16s;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > h3 {
+    transition-delay: 0.12s;
+}
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > .drawer-content {
+    transition-delay: 0.2s;
+}
+/* Rim glint: a third background layer swept once across the tray as it lands. */
+body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible {
+    background:
+        linear-gradient(105deg, transparent 42%, rgba(255, 232, 160, 0.22) 50%, transparent 58%) border-box,
+        radial-gradient(circle at 50% var(--arena-tray-divot-y),
+            transparent calc(var(--arena-tray-divot-r) + 0.5px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
+            transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
+        linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+    background-size: 300% 100%, 100% 100%, 100% 100%;
+    background-repeat: no-repeat;
+    background-position: 100% 0, 0 0, 0 0;
+    animation: arena-tray-glint 0.9s ease-out 0.22s both;
+}
+@keyframes arena-tray-glint {
+    from { background-position: 100% 0, 0 0, 0 0; }
+    to { background-position: 0% 0, 0 0, 0 0; }
+}
+/* The S answers the tray: a short gold flare as it opens. */
+body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-fab .sn-emblem {
+    animation: arena-tray-fab-flare 0.55s ease-out;
+}
+@keyframes arena-tray-fab-flare {
+    0% { filter: brightness(1); }
+    35% { filter: brightness(1.45) drop-shadow(0 0 12px rgba(255, 214, 120, 0.85)); }
+    100% { filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible,
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > *,
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
+        transform: none;
+        clip-path: none;
+        transition: opacity 0.15s linear;
+        animation: none;
+    }
+    body.gameplay-active.arena-fab-docked .drawer.is-fab-tray:not(.visible) {
+        opacity: 0;
+    }
+    body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-fab .sn-emblem {
+        animation: none;
+    }
 }
 
 body.arena-desk .hud-knight-ability-line span {
@@ -22176,3 +22360,602 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     transform: none;
     z-index: 30;
 }
+
+/* ============================================================
+   Docked Card Preview showcase (#drawerSelected.is-fab-tray)
+   game.js renderTrayPreview* adds .pv-* markup to every preview; it only
+   shows here, where the tray has the room the Cast / Cancel row gave back
+   (those now live on the FAB flanks). Regal palette: navy fill, gold
+   #d9b45f rims, Georgia serif titles; the card's element colour (--pv-el)
+   is the accent. Everything rises in on a short stagger (--i).
+   ============================================================ */
+.pv-tray-only { display: none; }
+.pv-art-stage { display: contents; }
+
+#drawerSelected.is-fab-tray {
+    /* Content-sized up to a cap, so a one-line spell stays short and a
+       two-move Siegeling gets its scrolls without a scrollbar. */
+    height: auto;
+    max-height: min(56vh, 470px);
+    display: flex;
+    flex-direction: column;
+}
+#drawerSelected.is-fab-tray > h3 { display: none; }
+#drawerSelected.is-fab-tray .drawer-content {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 0.86em;
+}
+#drawerSelected.is-fab-tray .selected-preview-pager { gap: 8px; height: auto; flex: 1 1 auto; min-height: 0; }
+#drawerSelected.is-fab-tray .selected-preview-pages { flex: 1 1 auto; }
+#drawerSelected.is-fab-tray .selected-preview-page { padding: 2px 2px 4px; }
+
+/* Card / Moves tabs replace the dots and the swipe hint, above the pages. */
+#drawerSelected.is-fab-tray .selected-preview-pager-chrome { order: -1; justify-content: center; }
+#drawerSelected.is-fab-tray .selected-preview-swipe-hint { display: none; }
+#drawerSelected.is-fab-tray .selected-preview-dots {
+    gap: 0;
+    padding: 3px;
+    border: 1px solid rgba(217, 180, 95, 0.45);
+    border-radius: 999px;
+    background: rgba(6, 10, 28, 0.55);
+    box-shadow: inset 0 1px 0 rgba(255, 232, 160, 0.08);
+}
+#drawerSelected.is-fab-tray .selected-preview-dot {
+    width: auto;
+    height: auto;
+    min-width: 84px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(246, 231, 188, 0.6);
+    font: 700 0.74rem/1 Georgia, serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+#drawerSelected.is-fab-tray .selected-preview-dot[data-page-dot="0"]::after { content: '\2726  Card'; white-space: pre; }
+#drawerSelected.is-fab-tray .selected-preview-dot[data-page-dot="1"]::after { content: '\2694  Moves'; white-space: pre; }
+#drawerSelected.is-fab-tray .selected-preview-dot.is-active {
+    color: #3b2306;
+    background: linear-gradient(180deg, #fff0b8 0%, #ffc95a 55%, #e89a2a 100%);
+    box-shadow: 0 0 12px rgba(255, 196, 90, 0.35);
+}
+
+/* --- Nameplate --- */
+#drawerSelected.is-fab-tray .pv-nameplate {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(217, 180, 95, 0.4);
+    background:
+        linear-gradient(90deg, color-mix(in srgb, var(--pv-el, #d9b45f) 26%, transparent), transparent 70%),
+        rgba(8, 12, 32, 0.45);
+    animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both;
+}
+#drawerSelected.is-fab-tray .pv-sigil {
+    position: relative;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid #d9b45f;
+    background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--pv-el, #d9b45f) 55%, #1a1c52), #0a0f28 78%);
+    box-shadow: 0 0 0 2px #4a3418, 0 0 14px color-mix(in srgb, var(--pv-el, #d9b45f) 60%, transparent);
+}
+#drawerSelected.is-fab-tray .pv-sigil img { width: 70%; height: 70%; object-fit: contain; }
+#drawerSelected.is-fab-tray .pv-nameplate-text { min-width: 0; display: grid; gap: 3px; }
+#drawerSelected.is-fab-tray .pv-name {
+    font: 700 1.32rem/1.05 Georgia, serif;
+    letter-spacing: 0.02em;
+    color: #f6e7bc;
+    background: linear-gradient(180deg, #fff6d8 0%, #f0cf7a 60%, #c99a3e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#drawerSelected.is-fab-tray .pv-ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 0;
+    font: 700 0.62rem/1 system-ui, sans-serif;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(246, 231, 188, 0.72);
+}
+#drawerSelected.is-fab-tray .pv-ribbon > span + span::before {
+    content: '\25C6';
+    margin: 0 7px;
+    font-size: 0.7em;
+    color: #d9b45f;
+    vertical-align: 1px;
+}
+#drawerSelected.is-fab-tray .pv-rarity {
+    /* Global .rarity-* chips paint a pill; here it is just coloured type. */
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+#drawerSelected.is-fab-tray .pv-rarity.rarity-rare { color: #8bc2ff; }
+#drawerSelected.is-fab-tray .pv-rarity.rarity-epic { color: #d59bff; }
+#drawerSelected.is-fab-tray .pv-rarity.rarity-legendary { color: #ffcf5a; text-shadow: 0 0 8px rgba(255, 196, 90, 0.6); }
+#drawerSelected.is-fab-tray .pv-evo { color: #9ef0c0; }
+
+/* --- Art stage: bigger card on a breathing element halo, medals under it --- */
+#drawerSelected.is-fab-tray .selected-card-panel { gap: 12px; align-items: flex-start; }
+#drawerSelected.is-fab-tray .pv-art-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    width: 112px;
+    animation: pv-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) 0.16s both;
+}
+#drawerSelected.is-fab-tray .pv-art-stage::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 84px;
+    width: 150px;
+    height: 150px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--pv-el, #ffd27a) 45%, transparent) 0%, transparent 68%);
+    filter: blur(6px);
+    pointer-events: none;
+    animation: pv-halo 3.6s ease-in-out infinite;
+}
+#drawerSelected.is-fab-tray .selected-preview-card {
+    position: relative;
+    width: 112px;
+    max-width: 112px;
+    height: 170px;
+    border-radius: 10px;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(217, 180, 95, 0.5);
+    animation: pv-float 5.5s ease-in-out 0.7s infinite;
+}
+#drawerSelected.is-fab-tray .selected-preview-card .card-title { font-size: 0.82em; }
+
+#drawerSelected.is-fab-tray .pv-medallions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+    gap: 6px;
+    width: 100%;
+}
+#drawerSelected.is-fab-tray .pv-medal {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 1px;
+    padding: 6px 4px 5px;
+    border-radius: 10px;
+    border: 1px solid rgba(217, 180, 95, 0.45);
+    background: linear-gradient(180deg, rgba(44, 51, 116, 0.95), rgba(16, 17, 58, 0.95));
+    box-shadow: inset 0 1px 0 rgba(255, 232, 160, 0.1);
+    animation: pv-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) calc(0.32s + var(--i, 0) * 0.07s) both;
+}
+#drawerSelected.is-fab-tray .pv-medal-gem {
+    position: absolute;
+    top: -6px;
+    width: 12px;
+    height: 12px;
+    transform: rotate(45deg);
+    border: 1.5px solid #f5d994;
+    background: var(--pv-gem, #d9b45f);
+    box-shadow: 0 0 8px var(--pv-gem, #d9b45f);
+}
+#drawerSelected.is-fab-tray .pv-medal.is-hp { --pv-gem: #ff6b7a; }
+#drawerSelected.is-fab-tray .pv-medal.is-spd { --pv-gem: #7fd1ff; }
+#drawerSelected.is-fab-tray .pv-medal.is-cost { --pv-gem: var(--pv-el, #ffc95a); grid-column: 1 / -1; }
+#drawerSelected.is-fab-tray .pv-medal-value {
+    margin-top: 2px;
+    font: 800 1.08rem/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    color: #fff6dc;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+#drawerSelected.is-fab-tray .pv-medal-label {
+    font: 700 0.52rem/1.1 system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(246, 231, 188, 0.62);
+    text-align: center;
+}
+#drawerSelected.is-fab-tray .pv-hp-bar {
+    width: 100%;
+    height: 4px;
+    margin-top: 3px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+}
+#drawerSelected.is-fab-tray .pv-hp-bar > span {
+    display: block;
+    height: 100%;
+    width: var(--pv-fill, 100%);
+    border-radius: inherit;
+    background: linear-gradient(90deg, #3fd18b, #9ef0c0);
+    animation: pv-fill 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) 0.5s both;
+}
+#drawerSelected.is-fab-tray .pv-hp-bar.is-low > span { background: linear-gradient(90deg, #e8424f, #ff8a7a); }
+
+/* --- Right column: notes as banners, moves as scrolls --- */
+#drawerSelected.is-fab-tray .selected-preview-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 1em;
+    line-height: 1.32;
+}
+/* The medallions and scrolls restate these, so the plain rows step aside. */
+#drawerSelected.is-fab-tray .selected-copy-stats,
+#drawerSelected.is-fab-tray .selected-copy-detail,
+#drawerSelected.is-fab-tray .selected-copy-board-line { display: none; }
+#drawerSelected.is-fab-tray .pv-moves { display: flex; flex-direction: column; gap: 7px; }
+
+#drawerSelected.is-fab-tray .pv-move {
+    position: relative;
+    padding: 7px 10px 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(217, 180, 95, 0.32);
+    background:
+        linear-gradient(180deg, rgba(255, 240, 200, 0.07), rgba(255, 240, 200, 0.02)),
+        rgba(8, 12, 32, 0.4);
+    overflow: hidden;
+    animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) calc(0.26s + var(--i, 0) * 0.08s) both;
+}
+#drawerSelected.is-fab-tray .pv-move::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: linear-gradient(180deg, var(--pv-el, #d9b45f), color-mix(in srgb, var(--pv-el, #d9b45f) 30%, transparent));
+}
+#drawerSelected.is-fab-tray .pv-move.is-passive { border-style: dashed; }
+#drawerSelected.is-fab-tray .pv-move-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+#drawerSelected.is-fab-tray .pv-move-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font: 700 0.98rem/1.15 Georgia, serif;
+    color: #f6e7bc;
+}
+#drawerSelected.is-fab-tray .pv-move-tag {
+    font: 700 0.56rem/1 system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(246, 231, 188, 0.6);
+}
+#drawerSelected.is-fab-tray .pv-move-cost {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 1.5px solid #f5d994;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pv-gem, var(--pv-el, #ffc95a)) 85%, #fff), var(--pv-gem, var(--pv-el, #ffc95a)) 60%, color-mix(in srgb, var(--pv-gem, var(--pv-el, #ffc95a)) 60%, #000));
+    color: #fff;
+    font: 800 0.8rem/1 ui-rounded, system-ui, sans-serif;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--pv-gem, var(--pv-el, #ffc95a)) 55%, transparent);
+}
+#drawerSelected.is-fab-tray .pv-move-cost.is-free {
+    border-color: rgba(158, 240, 192, 0.8);
+    background: rgba(63, 209, 139, 0.18);
+    color: #9ef0c0;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-shadow: none;
+    box-shadow: none;
+}
+#drawerSelected.is-fab-tray .pv-move-desc { color: rgba(232, 236, 250, 0.88); font-size: 0.9em; }
+
+#drawerSelected.is-fab-tray .pv-req {
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px dashed rgba(158, 240, 192, 0.45);
+    color: #c8f5dc;
+    font-size: 0.82em;
+    animation: pv-rise 0.45s ease-out calc(0.26s + var(--i, 0) * 0.08s) both;
+}
+#drawerSelected.is-fab-tray .pv-matchups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    animation: pv-rise 0.45s ease-out calc(0.26s + var(--i, 0) * 0.08s) both;
+}
+#drawerSelected.is-fab-tray .pv-matchup {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px 3px 9px;
+    border-radius: 999px;
+    font-size: 0.7em;
+    color: #f6e7bc;
+}
+#drawerSelected.is-fab-tray .pv-matchup b {
+    margin-right: 2px;
+    font: 700 0.95em/1 system-ui, sans-serif;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+#drawerSelected.is-fab-tray .pv-matchup.is-strong { border: 1px solid rgba(63, 209, 139, 0.55); background: rgba(63, 209, 139, 0.12); }
+#drawerSelected.is-fab-tray .pv-matchup.is-weak { border: 1px solid rgba(232, 66, 79, 0.55); background: rgba(232, 66, 79, 0.12); }
+#drawerSelected.is-fab-tray .pv-sigil.is-mini {
+    width: 18px;
+    height: 18px;
+    border-width: 1px;
+    box-shadow: none;
+}
+
+/* Notes, claim and cast hints as banners. */
+#drawerSelected.is-fab-tray .selected-copy-note,
+#drawerSelected.is-fab-tray .selected-claim-note,
+#drawerSelected.is-fab-tray .selected-spell-target-hint {
+    position: relative;
+    display: block;
+    padding: 6px 10px 6px 26px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 215, 0, 0.35);
+    background: linear-gradient(90deg, rgba(255, 215, 0, 0.14), rgba(255, 215, 0, 0.03));
+    color: #ffe58a !important;
+    font-size: 0.86em;
+    line-height: 1.3;
+    overflow: hidden;
+    animation: pv-rise 0.45s ease-out 0.2s both;
+}
+#drawerSelected.is-fab-tray .selected-copy-note::before,
+#drawerSelected.is-fab-tray .selected-claim-note::before,
+#drawerSelected.is-fab-tray .selected-spell-target-hint::before {
+    content: '\2726';
+    position: absolute;
+    left: 9px;
+    top: 6px;
+    color: #ffd700;
+}
+#drawerSelected.is-fab-tray .selected-copy-note.is-lock {
+    border-color: rgba(232, 66, 79, 0.5);
+    background: linear-gradient(90deg, rgba(232, 66, 79, 0.18), rgba(232, 66, 79, 0.04));
+    color: #ffb3b3 !important;
+}
+#drawerSelected.is-fab-tray .selected-copy-note.is-lock::before { content: '\25C6'; color: #ff8a7a; }
+#drawerSelected.is-fab-tray .selected-claim-note {
+    border-color: rgba(63, 209, 139, 0.5);
+    background: linear-gradient(90deg, rgba(63, 209, 139, 0.18), rgba(63, 209, 139, 0.04));
+    color: #c8f5dc !important;
+}
+#drawerSelected.is-fab-tray .selected-claim-note::before { content: '\2691'; color: #9ef0c0; }
+/* The cast hint points at the gold flank that now carries the action. */
+#drawerSelected.is-fab-tray .selected-spell-target-hint::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 240, 190, 0.28) 50%, transparent 70%) -150% 0 / 60% 100% no-repeat;
+    animation: pv-sheen 2.8s ease-in-out 0.9s infinite;
+    pointer-events: none;
+}
+#drawerSelected.is-fab-tray .selected-spell-confirm { margin: 0; }
+
+@keyframes pv-rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes pv-pop {
+    from { opacity: 0; transform: scale(0.6); }
+    to { opacity: 1; transform: none; }
+}
+@keyframes pv-float {
+    0%, 100% { transform: translateY(0) rotate(-0.6deg); }
+    50% { transform: translateY(-4px) rotate(0.6deg); }
+}
+@keyframes pv-halo {
+    0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.92); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
+@keyframes pv-fill { from { width: 0; } }
+@keyframes pv-sheen {
+    0% { background-position: -150% 0; }
+    60%, 100% { background-position: 250% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #drawerSelected.is-fab-tray .pv-nameplate,
+    #drawerSelected.is-fab-tray .pv-art-stage,
+    #drawerSelected.is-fab-tray .pv-art-stage::before,
+    #drawerSelected.is-fab-tray .selected-preview-card,
+    #drawerSelected.is-fab-tray .pv-medal,
+    #drawerSelected.is-fab-tray .pv-move,
+    #drawerSelected.is-fab-tray .pv-req,
+    #drawerSelected.is-fab-tray .pv-matchups,
+    #drawerSelected.is-fab-tray .pv-hp-bar > span,
+    #drawerSelected.is-fab-tray .selected-copy-note,
+    #drawerSelected.is-fab-tray .selected-claim-note,
+    #drawerSelected.is-fab-tray .selected-spell-target-hint,
+    #drawerSelected.is-fab-tray .selected-spell-target-hint::after { animation: none; }
+}
+/* The Card / Moves tabs say where you are; the swipe-back intro is redundant. */
+#drawerSelected.is-fab-tray [data-selected-preview-page="moves"] .battle-attacker { display: none; }
+
+/* ============================================================
+   3D card viewer (game.js openCardViewer3d), opened by tapping the card in
+   the docked Card Preview or its "3D" badge. Layers: .cv3d-scaler (fit to
+   the screen) > .cv3d-sway (idle drift) > .cv3d-card (drag rotation), each
+   owning one transform.
+   ============================================================ */
+#drawerSelected.is-fab-tray .selected-preview-card { cursor: zoom-in; }
+#drawerSelected.is-fab-tray .pv-view3d {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid #f5d994;
+    background: radial-gradient(circle at 35% 30%, #3a4686, #10113a 75%);
+    color: #ffe58a;
+    font: 800 0.66rem/1 ui-rounded, system-ui, sans-serif;
+    letter-spacing: 0.02em;
+    box-shadow: 0 0 0 2px #4a3418, 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 12px rgba(255, 210, 120, 0.35);
+    cursor: pointer;
+    animation: pv-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) 0.6s both, pv-view3d-glint 3.2s ease-in-out 1.2s infinite;
+}
+@keyframes pv-view3d-glint {
+    0%, 100% { box-shadow: 0 0 0 2px #4a3418, 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 210, 120, 0.25); }
+    50% { box-shadow: 0 0 0 2px #4a3418, 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 210, 120, 0.7); }
+}
+
+.cv3d {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding:
+        calc(env(safe-area-inset-top, 0px) + 54px)
+        16px
+        calc(env(safe-area-inset-bottom, 0px) + 18px);
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+.cv3d.is-open { opacity: 1; }
+.cv3d.is-closing { opacity: 0; pointer-events: none; }
+.cv3d-scrim {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    padding: 0;
+    background:
+        radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--cv3d-el, #ffd27a) 28%, transparent), transparent 55%),
+        radial-gradient(circle at 50% 50%, rgba(16, 20, 52, 0.9), rgba(3, 5, 16, 0.96));
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    cursor: zoom-out;
+}
+.cv3d-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    perspective: 1100px;
+    touch-action: none;
+    cursor: grab;
+}
+.cv3d.is-dragging .cv3d-stage { cursor: grabbing; }
+.cv3d-scaler { transform-style: preserve-3d; transition: transform 0.35s ease; }
+.cv3d-sway {
+    transform-style: preserve-3d;
+    animation: cv3d-sway 6s ease-in-out 1s infinite;
+}
+.cv3d.is-dragging .cv3d-sway { animation-play-state: paused; }
+.cv3d-card {
+    position: relative;
+    width: 200px;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+.cv3d-face {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+}
+.cv3d-front .cv3d-slot {
+    max-width: none;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.6))
+        drop-shadow(0 0 26px color-mix(in srgb, var(--cv3d-el, #ffd27a) 40%, transparent));
+}
+.cv3d-back {
+    position: absolute;
+    inset: 0;
+    transform: rotateY(180deg);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 22px 30px rgba(0, 0, 0, 0.6);
+}
+.cv3d-back img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A sheen that slides across as the card turns (game.js sets the position). */
+.cv3d-glare {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    pointer-events: none;
+    transform: translateZ(1px);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    background: radial-gradient(circle at var(--cv3d-glare-x, 50%) var(--cv3d-glare-y, 50%),
+        rgba(255, 246, 220, 0.32), rgba(255, 246, 220, 0.06) 32%, transparent 58%);
+    mix-blend-mode: screen;
+}
+.cv3d-foot {
+    position: relative;
+    flex: 0 0 auto;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding-top: 10px;
+    pointer-events: none;
+}
+.cv3d-name {
+    font: 700 1.5rem/1.1 Georgia, serif;
+    background: linear-gradient(180deg, #fff6d8 0%, #f0cf7a 60%, #c99a3e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.cv3d-hint {
+    margin: 0;
+    font: 700 0.62rem/1.2 system-ui, sans-serif;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(246, 231, 188, 0.6);
+}
+.cv3d-close {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: 14px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2px solid #d9b45f;
+    background: radial-gradient(circle at 35% 30%, #2c3374, #10113a 75%);
+    color: #f6e7bc;
+    font: 400 26px/1 Georgia, serif;
+    box-shadow: 0 0 0 2px #4a3418, 0 6px 14px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+}
+@keyframes cv3d-sway {
+    0%, 100% { transform: rotateY(-5deg) rotateX(2deg) translateY(0); }
+    50% { transform: rotateY(5deg) rotateX(-2deg) translateY(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cv3d-sway, #drawerSelected.is-fab-tray .pv-view3d { animation: none; }
+}
+
+/* Guidance (placement, lock, claim and targeting notes) reads in the dock's
+   message line under the flanks instead (game.js getArenaDockHint), so the
+   tray keeps to the card itself. */
+#drawerSelected.is-fab-tray .selected-copy-note,
+#drawerSelected.is-fab-tray .selected-claim-note,
+#drawerSelected.is-fab-tray .selected-spell-target-hint { display: none; }
