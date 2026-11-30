@@ -638,3 +638,12 @@ body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .pinfo { display
 .sfab-wmore { color: var(--sfab-rim); font-size: 22px; line-height: 1; }
 .sfab-wrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .plvl { display: none; }
+
+/* War Deck: one section per creature, its moves as rows. */
+.sfab-deck-group { display: grid; gap: 6px; }
+.sfab-deck-group + .sfab-deck-group { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(217, 180, 95, .25); }
+.sfab-deck-head { display: flex; align-items: center; gap: 8px; }
+.sfab-deck-head .sfab-sigil { width: 30px; height: 30px; }
+.sfab-deck-head b { color: #fff3d2; font: 700 16px/1.1 Georgia, serif; }
+.sfab-deck-count { margin-left: auto; color: rgba(214, 216, 240, .7); font: 800 10px/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+#mapMenu > * { flex-shrink: 0; }

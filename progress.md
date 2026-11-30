@@ -1,3 +1,18 @@
+Original prompt: On the map the FAB should be your SiegeKnight icon and transition to the S when its menu opens; when it's the S, tapping opens the S (Siegelings) menu. Change the "Siegelings menu" option to "War Deck", showing all moves and abilities for each creature.
+
+- November 30, 2026 **Siege phone map: knight FAB → S, and the War Deck.**
+  - **Change.**
+    - **Face.** `syncSiegeFabFace` now gives the map the knight face too (from `run.knight.artUrl`), shown whenever no tray or shield is open. It flips to the S when a tray opens. `renderSiegeFabMap` syncs it on arrival.
+    - **Taps.** On the map, `onSiegeFabPrimary` reads: the knight face opens the Expedition tray (and flips to S); the S, with the tray open, closes the tray and opens the shield navigation; with the shield up it lets the shield close.
+    - **Face restore.** A MutationObserver on the FAB's `aria-expanded` brings the knight face back after the shield closes by any route (FAB, ×, scrim).
+    - **War Deck.** It replaces "Siegelings menu" in the Expedition tray (Map key · Land details · War Deck) and renders in the same tray via `openWarDeck`. There is one section per creature: the SiegeKnight (Knight tag, Passive panel, then its active), each Siegeling, and any mercenary (Mercenary tag), each with a move count. Moves are rows sorted by AP: sigil, name, Ultimate/Evolve tag, the Siege effect (`effectLabel`, never the board's printed text) and a cost gem. A row opens `showCardDetails`.
+  - **Pins.** `adventure.js?v=172`, `siege-fab.css?v=10`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The map FAB face is the knight. A tap opens the tray, the face becomes the S, and the links read Map key, Land details, War Deck.
+    - War Deck lists Squire Bob (Knight, 1 move, plus Marshal), Emberfox (2 moves) and Pylme (2 moves). A move row opens its sheet.
+    - Tapping the S closed the tray and opened the shield navigation (state open). Closing it restored the knight face.
+    - No page errors.
+
 Original prompt: Bottom HUD's horizontal list should only show your three Siegelings (no scrolling). Change Items to Bag. Move Key into the FAB menu and make the right flank "Warband", which opens a menu of your warband and any mercenary; selecting one shows details like the map page.
 
 - November 30, 2026 **Siege phone map: Siegelings-only strip, Bag | Warband wings, Key in the FAB tray.**
