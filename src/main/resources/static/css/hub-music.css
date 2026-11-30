@@ -343,3 +343,6 @@ body > .hm-panel { position:fixed; z-index:10050; }
 }
 .hm-panel:is(.hm-docked, .hm-tray) .hm-list .hm-pick { min-height:36px; padding:4px 8px 4px 4px; font-size:13px; }
 .hm-panel:is(.hm-docked, .hm-tray) .hm-notch { width:24px; height:24px; }
+/* Docked beside a single wing: the open side's foot corner is rounded. */
+.hm-panel.hm-tray.hm-on-fab.hm-open-left { border-bottom-left-radius:20px; }
+.hm-panel.hm-tray.hm-on-fab.hm-open-right { border-bottom-right-radius:20px; }

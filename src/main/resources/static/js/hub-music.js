@@ -663,6 +663,7 @@
     var found = visibleFab();
     var fab = found && found.rect;
     var bottom, cx, cyUp, rad, dy, docked = false, trayLeft = null;
+    var hasLeftWing = false, hasRightWing = false;
     if (fab) {
       cx = fab.left + fab.width / 2;
       cyUp = vh - (fab.top + fab.height / 2);
@@ -670,11 +671,12 @@
       var flanks = fabFlanks(fab);
       var hasLeft = flanks.some(function (f) { return f.rect.right <= cx; });
       var hasRight = flanks.some(function (f) { return f.rect.left >= cx; });
+      hasLeftWing = hasLeft; hasRightWing = hasRight;
       // The Arena's docked look only holds with a wing on each side: they
       // hide the tray's foot and their cuts close the ring round the S. One
       // wing or none would leave the foot hanging in the open, so the tray
       // then floats just clear of the FAB row instead.
-      docked = hasLeft && hasRight;
+      docked = hasLeft || hasRight;
       // Docked, the foot follows the wings' top edge; floating, it clears the
       // whole row, S included.
       var wingTop = Infinity;
@@ -700,9 +702,18 @@
         // tip, as the Arena's --arena-tray-w does for its own flanks.
         var lo = Infinity, hi = -Infinity;
         flanks.forEach(function (f) { lo = Math.min(lo, f.rect.left); hi = Math.max(hi, f.rect.right); });
-        w = Math.round(hi - lo - 32);
-        p.style.width = w + 'px';
-        trayLeft = Math.round(lo + 16);
+        if (hasLeft && hasRight) {
+          w = Math.round(hi - lo - 32);
+          p.style.width = w + 'px';
+          trayLeft = Math.round(lo + 16);
+        } else {
+          // One wing (the landing's Music): that side lands on the wing's
+          // corner, the open side mirrors it about the S and ends rounded.
+          var reach = hasLeft ? cx - (lo + 16) : (hi - 16) - cx;
+          w = Math.round(reach * 2);
+          p.style.width = w + 'px';
+          trayLeft = Math.round(cx - reach);
+        }
       } else {
         bottom = Math.round(vh - top + 10);
         p.style.zIndex = '';
@@ -724,6 +735,10 @@
       : Math.max(8, Math.min(vw - w - 8, Math.round(fab ? cx - w / 2 : (vw - w) / 2)));
     // hm-on-fab: docked foot and divot. The iris grows from the S either way.
     p.classList.toggle('hm-on-fab', docked);
+    // A side with no wing under it gets a rounded foot corner instead of
+    // a square one hanging in the open.
+    p.classList.toggle('hm-open-left', docked && !hasLeftWing);
+    p.classList.toggle('hm-open-right', docked && !hasRightWing);
     p.style.left = left + 'px';
     p.style.bottom = bottom + 'px';
     p.style.setProperty('--hm-bottom', bottom + 'px');

@@ -31,7 +31,8 @@ Original prompt: Wherever the music player is shown it should be the new tray fo
     - Arena landscape: 330/328
     - Landing (float): 758, 10px over the wing
     - Siege (float): 759, 10px over the FAB
-  - **Pins.** `hub-music.js?v=17`, `hub-music.css?v=7`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
+  - **Landing (follow-up).** Floating 10px over the Music wing read as a near-miss: the tray's rounded corner sat just above the wing's square one. A tray beside a single wing now docks on it as in the Arena (foot 2px under the wing's top, ring round the S). The wing's side lands on its corner and the open side mirrors it about the S with a rounded foot corner (`hm-open-left/right`). With no wing (Siege) it still floats. The landing measures 26–364, foot 770 against the wing top 768, and the hub, Siege and Arena are unchanged.
+  - **Pins.** `hub-music.js?v=18`, `hub-music.css?v=8`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
   - **Verification.** `node --check`. Headless Chromium against the merged tree, with a song resumed:
     - Pages and sizes: landing at 390x844, hub at 390x844, 320x568 and 1920x1080, Siege at 390x844, and the Arena's landscape fallback at 844x390.
     - Each time the panel is `hm-tray hm-on-fab`, on screen, with its foot above the FAB's centre and nothing overflowing the tray.
