@@ -18304,25 +18304,42 @@ function renderBattleCenterTargeting(ability, options = {}) {
     const confirming = isRowSelectBattleTargetContext() && selectedRow >= 0;
     const instructions = buildBattleTargetingInstruction(targetSide, ability, selectedRow);
     const category = getBattleTargetingEffectCategory(ability);
-    let html = `<div class="bc-target" data-targeting-category="${escapeHtmlAttribute(category)}" style="--slot-el:${battleCenterSlotColor(ability)}">`;
+    // Built from the Card View tray's own pieces (.pv-nameplate / .pv-move,
+    // shared in style.css), so aiming reads with the same finish as the card.
+    const pending = gameState?.pendingBattle;
+    const actingCell = pending ? findBoardCellByInstanceId(pending.instanceId) : null;
+    const actingElement = trayPreviewElementKey(actingCell);
+    const costElement = String(ability?.requiredElement || ability?.costElement || '').toUpperCase();
+    const cost = getAbilityRequiredEnergy(ability);
+    const gem = `<span class="pv-move-cost${cost > 0 ? '' : ' is-free'}"`
+        + `${costElement ? ` style="--pv-gem:${getElementColorForCard(costElement)}"` : ''}`
+        + ` aria-label="${escapeHtmlAttribute(cost > 0 ? `${cost} ${formatElementLabel(costElement || 'energy')}` : 'Free')}">`
+        + `${cost > 0 ? escapeHtml(String(cost)) : 'Free'}</span>`;
+    let html = `<div class="bc-target" data-targeting-category="${escapeHtmlAttribute(category)}"`
+        + ` style="--slot-el:${battleCenterSlotColor(ability)};--pv-el:${getElementColorForCard(actingElement)}">`;
     html += '<span class="bc-target-arrows" aria-hidden="true"><i></i><i></i><i></i></span>';
-    html += '<span class="bc-hub-ring" aria-hidden="true"></span>';
-    html += '<div class="bc-target-head">'
-        + `<span class="bc-target-icon" aria-hidden="true">${escapeHtml(instructions.icon)}</span>`
-        + `<span class="bc-target-name">${escapeHtml(instructions.moveName)}</span>`
-        + renderBattleCenterEnergy(ability)
+    html += '<div class="pv-nameplate bc-target-plate">'
+        + trayPreviewElementSigil(actingElement)
+        + '<div class="pv-nameplate-text">'
+        + `<div class="pv-name">${escapeHtml(instructions.moveName)}</div>`
+        + '<div class="pv-ribbon">'
+        + `<span>${escapeHtml(pending?.name || 'Acting')}</span>`
+        + `<span>${escapeHtml(instructions.trayStateLabel)}</span>`
+        + '</div></div>'
+        + gem
         + '</div>';
-    html += `<div class="bc-target-desc">${escapeHtml(instructions.effectLine)}</div>`;
     const breakdown = renderBattleAbilityCostBreakdown(ability);
-    if (breakdown) html += `<div class="bc-target-breakdown">${breakdown}</div>`;
-    html += '<div class="bc-target-prompt" role="status">'
-        + `<strong>${escapeHtml(instructions.headline)}</strong>`
-        + (confirming ? '' : `<span>${escapeHtml(instructions.arrowHint)}</span>`)
+    const notes = confirming ? [] : instructions.notes;
+    html += `<div class="pv-move bc-target-move" style="--pv-el:${battleCenterSlotColor(ability)}">`
+        + `<div class="pv-move-desc">${renderAbilityFlavorBodyInnerHtml(instructions.effectLine, actingElement)}</div>`
+        + (breakdown ? `<div class="bc-target-breakdown">${breakdown}</div>` : '')
+        + (notes.length ? `<div class="bc-target-notes">${notes.map((note) => `<span>${escapeHtml(note)}</span>`).join('')}</div>` : '')
         + '</div>';
-    if (instructions.notes.length > 0 && !confirming) {
-        html += '<div class="bc-target-notes">'
-            + instructions.notes.map((note) => `<span>${escapeHtml(note)}</span>`).join('')
-            + '</div>';
+    // The dock line under the FAB already carries the headline ("Pick an
+    // enemy to hit"), so the panel gives the how: one line, in the move's colour.
+    if (!confirming) {
+        html += `<div class="bc-target-prompt" role="status" aria-label="${escapeHtmlAttribute(`${instructions.headline}. ${instructions.arrowHint}`)}">`
+            + `<span>${escapeHtml(instructions.arrowHint)}</span></div>`;
     }
     if (isRowSelectBattleTargetContext()) {
         html += options.inHud ? renderRowSelectBattleConfirm() : renderRowSelectBattleConfirm(true);

@@ -22197,7 +22197,8 @@ body.gameplay-active.arena-fab-docked {
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray,
 body.gameplay-active.arena-fab-docked:is(:not(.arena-desk), .arena-fab-results) .arena-fab-options,
-body.arena-fab-results .game-over-box {
+body.arena-fab-results .game-over-box,
+body.gameplay-active.arena-fab-docked .bc-target {
     /* Widest a flank gets (shield-navigation.css .sn-flank max-width). */
     --arena-flank-max: 210px;
     /* The FAB centre sits half a flank height below the tray's foot; the
@@ -22499,7 +22500,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
 }
 
 /* --- Nameplate --- */
-.drawer.is-fab-tray .pv-nameplate {
+:is(.drawer.is-fab-tray, .bc-target) .pv-nameplate {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -22512,7 +22513,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
         rgba(8, 12, 32, 0.45);
     animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both;
 }
-.drawer.is-fab-tray .pv-sigil {
+:is(.drawer.is-fab-tray, .bc-target) .pv-sigil {
     position: relative;
     flex: 0 0 auto;
     display: grid;
@@ -22524,9 +22525,9 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--pv-el, #d9b45f) 55%, #1a1c52), #0a0f28 78%);
     box-shadow: 0 0 0 2px #4a3418, 0 0 14px color-mix(in srgb, var(--pv-el, #d9b45f) 60%, transparent);
 }
-.drawer.is-fab-tray .pv-sigil img { width: 70%; height: 70%; object-fit: contain; }
-.drawer.is-fab-tray .pv-nameplate-text { min-width: 0; display: grid; gap: 3px; }
-.drawer.is-fab-tray .pv-name {
+:is(.drawer.is-fab-tray, .bc-target) .pv-sigil img { width: 70%; height: 70%; object-fit: contain; }
+:is(.drawer.is-fab-tray, .bc-target) .pv-nameplate-text { min-width: 0; display: grid; gap: 3px; }
+:is(.drawer.is-fab-tray, .bc-target) .pv-name {
     font: 700 1.32rem/1.05 Georgia, serif;
     letter-spacing: 0.02em;
     color: #f6e7bc;
@@ -22539,7 +22540,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.drawer.is-fab-tray .pv-ribbon {
+:is(.drawer.is-fab-tray, .bc-target) .pv-ribbon {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -22549,7 +22550,7 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     text-transform: uppercase;
     color: rgba(246, 231, 188, 0.72);
 }
-.drawer.is-fab-tray .pv-ribbon > span + span::before {
+:is(.drawer.is-fab-tray, .bc-target) .pv-ribbon > span + span::before {
     content: '\25C6';
     margin: 0 7px;
     font-size: 0.7em;
@@ -22973,7 +22974,7 @@ body.mobile-battle-targeting-camera #drawerTargets {
 #drawerSelected.is-fab-tray .selected-copy-board-line { display: none; }
 .drawer.is-fab-tray .pv-moves { display: flex; flex-direction: column; gap: 7px; }
 
-.drawer.is-fab-tray .pv-move {
+:is(.drawer.is-fab-tray, .bc-target) .pv-move {
     position: relative;
     padding: 7px 10px 8px 12px;
     border-radius: 10px;
@@ -22984,16 +22985,16 @@ body.mobile-battle-targeting-camera #drawerTargets {
     overflow: hidden;
     animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) calc(0.26s + var(--i, 0) * 0.08s) both;
 }
-.drawer.is-fab-tray .pv-move::before {
+:is(.drawer.is-fab-tray, .bc-target) .pv-move::before {
     content: '';
     position: absolute;
     inset: 0 auto 0 0;
     width: 3px;
     background: linear-gradient(180deg, var(--pv-el, #d9b45f), color-mix(in srgb, var(--pv-el, #d9b45f) 30%, transparent));
 }
-.drawer.is-fab-tray .pv-move.is-passive { border-style: dashed; }
-.drawer.is-fab-tray .pv-move-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
-.drawer.is-fab-tray .pv-move-name {
+:is(.drawer.is-fab-tray, .bc-target) .pv-move.is-passive { border-style: dashed; }
+:is(.drawer.is-fab-tray, .bc-target) .pv-move-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+:is(.drawer.is-fab-tray, .bc-target) .pv-move-name {
     flex: 1 1 auto;
     min-width: 0;
     font: 700 0.98rem/1.15 Georgia, serif;
@@ -23005,7 +23006,7 @@ body.mobile-battle-targeting-camera #drawerTargets {
     text-transform: uppercase;
     color: rgba(246, 231, 188, 0.6);
 }
-.drawer.is-fab-tray .pv-move-cost {
+:is(.drawer.is-fab-tray, .bc-target) .pv-move-cost {
     flex: 0 0 auto;
     display: grid;
     place-items: center;
@@ -23020,7 +23021,7 @@ body.mobile-battle-targeting-camera #drawerTargets {
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
     box-shadow: 0 0 10px color-mix(in srgb, var(--pv-gem, var(--pv-el, #ffc95a)) 55%, transparent);
 }
-.drawer.is-fab-tray .pv-move-cost.is-free {
+:is(.drawer.is-fab-tray, .bc-target) .pv-move-cost.is-free {
     border-color: rgba(158, 240, 192, 0.8);
     background: rgba(63, 209, 139, 0.18);
     color: #9ef0c0;
@@ -23030,7 +23031,7 @@ body.mobile-battle-targeting-camera #drawerTargets {
     text-shadow: none;
     box-shadow: none;
 }
-.drawer.is-fab-tray .pv-move-desc { color: rgba(232, 236, 250, 0.88); font-size: 0.9em; }
+:is(.drawer.is-fab-tray, .bc-target) .pv-move-desc { color: rgba(232, 236, 250, 0.88); font-size: 0.9em; }
 
 .drawer.is-fab-tray .pv-req {
     padding: 4px 10px;
@@ -23063,7 +23064,7 @@ body.mobile-battle-targeting-camera #drawerTargets {
 }
 .drawer.is-fab-tray .pv-matchup.is-strong { border: 1px solid rgba(63, 209, 139, 0.55); background: rgba(63, 209, 139, 0.12); }
 .drawer.is-fab-tray .pv-matchup.is-weak { border: 1px solid rgba(232, 66, 79, 0.55); background: rgba(232, 66, 79, 0.12); }
-.drawer.is-fab-tray .pv-sigil.is-mini {
+:is(.drawer.is-fab-tray, .bc-target) .pv-sigil.is-mini {
     width: 18px;
     height: 18px;
     border-width: 1px;
@@ -23140,12 +23141,12 @@ body.mobile-battle-targeting-camera #drawerTargets {
     60%, 100% { background-position: 250% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .drawer.is-fab-tray .pv-nameplate,
+    :is(.drawer.is-fab-tray, .bc-target) .pv-nameplate,
     .drawer.is-fab-tray .pv-art-stage,
     .drawer.is-fab-tray .pv-art-stage::before,
     #drawerSelected.is-fab-tray .selected-preview-card,
     .drawer.is-fab-tray .pv-medal,
-    .drawer.is-fab-tray .pv-move,
+    :is(.drawer.is-fab-tray, .bc-target) .pv-move,
     .drawer.is-fab-tray .pv-req,
     .drawer.is-fab-tray .pv-matchups,
     .drawer.is-fab-tray .pv-hp-bar > span,
@@ -23356,8 +23357,7 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
 }
 .mobile-targeting-hud.is-battle-center > * { pointer-events: auto; }
 
-.bc-fan,
-.bc-target {
+.bc-fan {
     position: relative;
     box-sizing: border-box;
     width: 100%;
@@ -23565,26 +23565,48 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
 .bc-energy.is-free .bc-energy-label { color: #9ff0b5; letter-spacing: .08em; text-transform: uppercase; }
 .bc-cost-more { margin-left: 2px; }
 
-/* ---- Battle center: targeting ---- */
-.bc-target {
+/* ---- Battle center: targeting ----
+   The Card View tray's frame and pieces: the same surface, gold rim and FAB
+   divot, resting on the wings (--arena-tray-* come from the tray's rule), with
+   its .pv-nameplate and .pv-move (selectors shared in the .pv-* block). */
+.mobile-targeting-hud.is-battle-center .bc-target {
     --slot-el: #e6bc70;
+    position: relative;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    padding: 12px 16px 14px;
+    gap: 6px;
+    width: var(--arena-tray-w, calc(100% - 20px));
+    height: calc(100% + 2px);
+    margin: 0 auto;
+    padding: 9px 11px 0;
     overflow: hidden;
+    border: 2px solid var(--arena-tray-rim, #d9b45f);
+    border-radius: 20px 20px 0 0;
     background:
-        radial-gradient(70% 90% at var(--bc-hub-x, 50%) 100%, color-mix(in srgb, var(--slot-el) 32%, transparent), transparent 70%),
-        linear-gradient(180deg, #1b2750 0%, #0a1029 100%);
+        radial-gradient(circle at 50% var(--arena-tray-divot-y),
+            transparent calc(var(--arena-tray-divot-r) + 0.5px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 1px),
+            var(--arena-tray-rim) calc(var(--arena-tray-divot-r) + 2px),
+            transparent calc(var(--arena-tray-divot-r) + 2.5px)) border-box,
+        var(--arena-tray-surface) border-box;
+    box-shadow: 0 -10px 26px rgba(0, 0, 0, .45);
+    -webkit-mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
+    mask: radial-gradient(circle at 50% var(--arena-tray-divot-y), transparent calc(var(--arena-tray-divot-r) - 0.5px), #000 var(--arena-tray-divot-r));
     color: #f6ecd2;
-    text-align: center;
+    font-size: 13px;
 }
-/* Chevrons climb off the top edge toward the board. */
+.bc-target .bc-target-plate { margin: 0; padding: 4px 6px 4px 4px; gap: 9px; }
+.bc-target .bc-target-plate .pv-sigil { width: 32px; height: 32px; }
+.bc-target .bc-target-plate .pv-nameplate-text { flex: 1 1 auto; gap: 2px; }
+.bc-target .bc-target-plate .pv-name { font-size: 1.14rem; }
+.bc-target .bc-target-plate .pv-move-cost { margin-left: auto; }
+.bc-target .bc-target-move { padding: 5px 10px 6px 12px; }
+.bc-target .bc-target-move .pv-move-desc { font-size: 0.95em; line-height: 1.25; }
+/* Chevrons climb off the rim toward the board. */
 .bc-target-arrows {
     position: absolute;
-    top: 3px;
+    top: 1px;
     left: 50%;
     display: flex;
     gap: 34px;
@@ -23592,8 +23614,8 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
     pointer-events: none;
 }
 .bc-target-arrows i {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-top: 2px solid var(--slot-el);
     border-left: 2px solid var(--slot-el);
     transform: rotate(45deg);
@@ -23603,43 +23625,29 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
 .bc-target-arrows i:nth-child(2) { animation-delay: .18s; }
 .bc-target-arrows i:nth-child(3) { animation-delay: .36s; }
 @keyframes bc-arrow-climb {
-    0% { opacity: 0; translate: 0 6px; }
+    0% { opacity: 0; translate: 0 5px; }
     45% { opacity: .95; }
-    100% { opacity: 0; translate: 0 -5px; }
+    100% { opacity: 0; translate: 0 -4px; }
 }
-.bc-target-head { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
-.bc-target-icon { font-size: 15px; line-height: 1; }
-.bc-target-name {
+.bc-target-breakdown { margin-top: 2px; color: #ffd38a; font: 600 10.5px/1.2 system-ui, sans-serif; }
+.bc-target-notes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.bc-target-notes span { padding: 2px 8px; border-radius: 99px; background: rgba(255, 214, 120, .14); color: #ffd98c; font: 700 10px/1.3 system-ui, sans-serif; }
+/* How to answer the aim, in the move's colour; ends clear of the FAB ring. */
+.bc-target-prompt {
+    padding: 0 4px;
     overflow: hidden;
-    color: #fff7df;
-    font: 800 17px/1.1 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    color: color-mix(in srgb, var(--slot-el) 75%, #fff);
+    font: 800 11px/1.2 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    letter-spacing: .1em;
+    text-align: center;
     text-overflow: ellipsis;
+    text-transform: uppercase;
     white-space: nowrap;
 }
-.bc-target .bc-energy { padding: 3px 8px; border: 1px solid rgba(217, 180, 95, .45); border-radius: 99px; background: rgba(0, 0, 0, .3); }
-/* Committed energy: the pips pulse while the move is aimed. */
-.bc-target .bc-pip.is-lit { animation: bc-pip-armed 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 120ms); }
-@keyframes bc-pip-armed { 0%, 100% { box-shadow: 0 0 3px var(--slot-el); } 50% { box-shadow: 0 0 9px 2px var(--slot-el); } }
-.bc-target-desc { color: rgba(236, 240, 255, .9); font: 600 12.5px/1.25 system-ui, sans-serif; }
-.bc-target-breakdown { color: #ffd38a; font: 600 10.5px/1.2 system-ui, sans-serif; }
-.bc-target-prompt {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    margin-top: 2px;
-    padding: 5px 12px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, .28);
-    color: rgba(230, 236, 255, .78);
-    font: 600 11px/1.2 system-ui, sans-serif;
-}
-.bc-target-prompt strong { color: var(--slot-el); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; }
-.bc-target-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.bc-target-notes span { padding: 2px 8px; border-radius: 99px; background: rgba(255, 214, 120, .14); color: #ffd98c; font: 700 10px/1.3 system-ui, sans-serif; }
 
 @media (prefers-reduced-motion: reduce) {
     .bc-slot.is-ready::after { animation: none; }
-    .bc-slot .bc-pip, .bc-target .bc-pip.is-lit, .bc-target-arrows i { animation: none !important; }
+    .bc-slot .bc-pip, .bc-target-arrows i { animation: none !important; }
     .bc-target-arrows i { opacity: .7; }
 }
 /* With the battle center down, the dock's fade and gold rail start at the
