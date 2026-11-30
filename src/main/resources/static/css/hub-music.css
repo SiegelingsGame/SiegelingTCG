@@ -268,9 +268,18 @@ body > .hm-panel { position:fixed; z-index:10050; }
     linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--el) 14%, transparent) 100%),
     linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
   box-shadow:0 -14px 30px rgba(0,0,0,.45), 0 0 44px -16px color-mix(in srgb, var(--el) 55%, transparent);
-  animation:hmIris .42s cubic-bezier(.24,.72,.28,1) both;
+  /* The iris grows from the S to just past the tray's farthest corner
+     (--hm-reach, placeTray) on an even ease, so the whole duration is
+     visible motion rather than a pop followed by dead time. */
+  animation:hmIris .46s cubic-bezier(.3,.1,.2,1) both;
 }
-.hm-panel.hm-tray.is-closing { animation:hmIrisOut .26s cubic-bezier(.45,0,.65,1) both; }
+.hm-panel.hm-tray.is-closing { animation:hmIrisOut .3s cubic-bezier(.5,0,.75,.35) both; }
+/* The tray's contents settle in just behind the iris instead of arriving
+   with it, and leave first on the way out. */
+.hm-panel.hm-tray > * { animation:hmTrayContent .34s cubic-bezier(.2,.7,.2,1) .1s both; }
+.hm-panel.hm-tray.is-closing > * { animation:hmTrayContentOut .14s ease-in both; }
+@keyframes hmTrayContent { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes hmTrayContentOut { to { opacity:0; transform:translateY(6px); } }
 /* Docked on the S medallion: square foot, and a gold-rimmed divot round it. */
 .hm-panel.hm-tray.hm-on-fab {
   border-radius:20px 20px 0 0;
@@ -285,12 +294,14 @@ body > .hm-panel { position:fixed; z-index:10050; }
   padding-bottom:12px;
 }
 @keyframes hmIris {
-  from { clip-path:circle(var(--hm-dr, 30px) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:.3; }
-  to { clip-path:circle(150% at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:1; }
+  0% { clip-path:circle(var(--hm-dr, 30px) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:0; }
+  18% { opacity:1; }
+  100% { clip-path:circle(var(--hm-reach, 150%) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:1; }
 }
 @keyframes hmIrisOut {
-  from { clip-path:circle(150% at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:1; }
-  to { clip-path:circle(var(--hm-dr, 30px) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:0; }
+  0% { clip-path:circle(var(--hm-reach, 150%) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:1; }
+  75% { opacity:1; }
+  100% { clip-path:circle(var(--hm-dr, 30px) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:0; }
 }
 @media (min-width:1024px) and (min-height:601px) {
   .hm-panel.hm-tray { --hm-flank-max:clamp(210px, 20vw, 380px); }
@@ -310,7 +321,7 @@ body > .hm-panel { position:fixed; z-index:10050; }
   .hm-panel.hm-tray .hm-list .hm-pick { gap:8px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .hm-panel.hm-tray, .hm-panel.hm-tray.is-closing { animation:none; }
+  .hm-panel.hm-tray, .hm-panel.hm-tray.is-closing, .hm-panel.hm-tray > *, .hm-panel.hm-tray.is-closing > * { animation:none; }
 }
 
 /* The player is the tray: no inner card. The song's land bleeds to the rim

@@ -1,3 +1,19 @@
+Original prompt: Smooth out the music tray transition, then deploy.
+
+- November 30, 2026 **Music tray: an even iris in and out.**
+  - **Cause.** Slowed 10x and filmed, the docked tray's `hmIris` went to `circle(150%)`, ~700px against a 560px-tall tray, on a front-loaded curve. So within ~80ms it was a big half-transparent disc (opacity starting at .3), and the rest of the .42s changed nothing visible. Closing was removed by a fixed 260ms timer rather than the animation, so a busy frame could cut the shrink off.
+  - **Change.**
+    - **Open.** `placeTray` sets `--hm-reach`, the distance from the iris centre (the S) to the tray's farther top corner plus 8px. `hmIris` grows from `--hm-dr` to that on `cubic-bezier(.3,.1,.2,1)` over .46s, and opacity reaches 1 by 18%.
+    - **Close.** `hmIrisOut` shrinks back over .3s and only fades in its last quarter.
+    - **Contents.** The tray's children rise and fade in .1s behind the iris, and leave first on close.
+    - **Removal.** `closePanel` removes the tray on the iris's own `animationend`, with a 600ms fallback.
+    - **Reduced motion.** Still turns all of it off.
+  - **Pins.** `hub-music.css?v=9` and `hub-music.js?v=19` on every page that loads them.
+  - **Verification.** `node --check`. A per-frame sampler in headless Chromium at 390x844:
+    - **Landing.** The open radius climbed evenly 36 → 618px over ~500ms (reach 618 for a 338x560 tray). The close went 618 → 117px over ~330ms, then the tray was removed.
+    - **Siege.** The `/siege` top-bar note gave the same close curve, ending at removal.
+    - **Filmstrip at 0.2x.** A solid dome rises from the S, with the contents fading in behind it.
+
 Original prompt: The flanks moved out of flush with the circle FAB again (Cursor fixed this previously).
 
 - November 30, 2026 **Merged main; landing wings seated flush again, Scroll wing kept.**
