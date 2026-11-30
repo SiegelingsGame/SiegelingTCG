@@ -872,48 +872,67 @@ body.siege-fab.sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; 
 
 /* ---- Battle top: no Play Menu bar --------------------------------------- */
 /* Play Menu, Music and the save Menu all live in the FAB's battle tray, so the
-   battle drops the top bar. The page starts right under the blur-and-darken
-   band an installed iOS 26 web app draws below the status bar (--sn-sat); the
-   tracker sits there, sharp, and takes the freed height. */
+   battle drops the top bar and the tracker takes its place. It never takes
+   height from the battle: the stage starts where it did under the old bar and
+   tracker (82px under the top inset), and the tracker owns what is left of that
+   once the blur-and-darken band an installed iOS 26 web app draws below the
+   status bar is cleared (--sn-sat): ~34px in the installed app, ~74px in a
+   Safari tab. A size container picks the layout for whichever it gets. */
 body.siege-fab[data-screen="battleScreen"] .siege-topbar { display: none; }
-body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: calc(var(--sn-sat) + 4px); }
+body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: var(--sn-sat); }
+body.siege-fab[data-screen="battleScreen"] #battleScreen { padding-top: 2px; }
+body.siege-fab[data-screen="battleScreen"] .battle-top {
+  container-type: size;
+  height: max(34px, calc(env(safe-area-inset-top, 0px) + 76px - var(--sn-sat)));
+  margin-bottom: 4px;
+}
 body.siege-fab[data-screen="battleScreen"] .speed-track {
+  box-sizing: border-box;
+  height: 100%;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 9px 10px;
-  padding: 9px 12px 8px;
-  border-radius: 14px;
+  gap: 0 8px;
+  padding: 3px 9px;
+  border-radius: 12px;
 }
-body.siege-fab[data-screen="battleScreen"] .track-round { font-size: 13px; padding: 4px 9px; align-self: center; }
-body.siege-fab[data-screen="battleScreen"] .track-lanes { gap: 13px; padding: 3px 0; }
-body.siege-fab[data-screen="battleScreen"] .track-lane { gap: 10px; }
-body.siege-fab[data-screen="battleScreen"] .lane-label { font-size: 11px; width: 56px; flex-basis: 56px; }
-body.siege-fab[data-screen="battleScreen"] .lane-label b { font-size: 13px; }
-body.siege-fab[data-screen="battleScreen"] .lane-bar { --runner-r: 14px; height: 14px; border-radius: 7px; }
-body.siege-fab[data-screen="battleScreen"] .lane-fill { border-radius: 7px; }
-body.siege-fab[data-screen="battleScreen"] .lane-runner.img { width: 28px; height: 28px; border-width: 2px; }
-body.siege-fab[data-screen="battleScreen"] .lane-runner:not(.img) { font-size: 15px; }
-body.siege-fab[data-screen="battleScreen"] .lane-flag { font-size: 13px; }
-/* Advantage gets its own full-width row under the race. */
-body.siege-fab[data-screen="battleScreen"] .advantage-lane {
-  grid-column: 1 / -1;
-  max-width: none;
-  margin: 0;
-  padding: 8px 0 0;
-  border-left: 0;
-  border-top: 1px solid rgba(255, 208, 102, .2);
-  gap: 10px;
-}
-body.siege-fab[data-screen="battleScreen"] .advantage-label { font-size: 10px; }
-body.siege-fab[data-screen="battleScreen"] .advantage-queue {
-  flex: 1 1 auto;
-  justify-content: space-between;
-  padding: 3px 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
+body.siege-fab[data-screen="battleScreen"] .track-round { font-size: 11px; padding: 2px 7px; }
+body.siege-fab[data-screen="battleScreen"] .track-lanes { gap: 5px; }
+body.siege-fab[data-screen="battleScreen"] .track-lane { gap: 7px; }
+body.siege-fab[data-screen="battleScreen"] .lane-label { font-size: 9px; line-height: 11px; width: 42px; flex-basis: 42px; }
+body.siege-fab[data-screen="battleScreen"] .lane-bar { --runner-r: 8px; height: 7px; border-radius: 4px; }
+body.siege-fab[data-screen="battleScreen"] .lane-fill { border-radius: 4px; }
+body.siege-fab[data-screen="battleScreen"] .lane-runner.img { width: 16px; height: 16px; border-width: 1.5px; }
+body.siege-fab[data-screen="battleScreen"] .lane-runner:not(.img) { font-size: 11px; }
+body.siege-fab[data-screen="battleScreen"] .lane-flag { font-size: 10px; }
+body.siege-fab[data-screen="battleScreen"] .advantage-lane { max-width: 48vw; margin: 0; padding-left: 8px; gap: 5px; }
+body.siege-fab[data-screen="battleScreen"] .advantage-queue { overflow-x: auto; scrollbar-width: none; }
 body.siege-fab[data-screen="battleScreen"] .advantage-queue::-webkit-scrollbar { display: none; }
-body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 34px; height: 34px; flex: 0 0 34px; font-size: 14px; }
-body.siege-fab[data-screen="battleScreen"] .advantage-arrow { font-size: 15px; margin: 0 2px; }
+body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 24px; height: 24px; flex: 0 0 24px; font-size: 10px; }
+body.siege-fab[data-screen="battleScreen"] .advantage-arrow { font-size: 11px; margin: 0; }
 body.siege-fab[data-screen="battleScreen"] .track-first { display: none; }
+
+/* A Safari tab has no blur band, so the whole old bar is free: the race gets
+   the full width and Advantage its own row underneath. */
+@container (min-height: 66px) {
+  body.siege-fab[data-screen="battleScreen"] .speed-track {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: 4px 10px;
+    padding: 5px 10px;
+  }
+  body.siege-fab[data-screen="battleScreen"] .track-lanes { gap: 8px; }
+  body.siege-fab[data-screen="battleScreen"] .lane-label { font-size: 10px; line-height: 12px; width: 50px; flex-basis: 50px; }
+  body.siege-fab[data-screen="battleScreen"] .lane-bar { --runner-r: 10px; height: 9px; }
+  body.siege-fab[data-screen="battleScreen"] .lane-runner.img { width: 20px; height: 20px; }
+  body.siege-fab[data-screen="battleScreen"] .advantage-lane {
+    grid-column: 1 / -1;
+    max-width: none;
+    padding: 4px 0 0;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 208, 102, .2);
+    gap: 8px;
+  }
+  body.siege-fab[data-screen="battleScreen"] .advantage-queue { flex: 1 1 auto; justify-content: space-between; }
+  body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 22px; height: 22px; flex-basis: 22px; }
+}
