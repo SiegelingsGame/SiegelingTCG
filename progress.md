@@ -1,3 +1,17 @@
+Original prompt: The flanks moved out of flush with the circle FAB again (Cursor fixed this previously).
+
+- November 30, 2026 **Merged main; landing wings seated flush again, Scroll wing kept.**
+  - **Cause.** This branch still had `align-self: center` on the landing dock's wings. The dock is 8px taller than a flank, so the wings sat 4px above the circle their concave cut is drawn for. `main` (98622255) seats them on the dock's end edge.
+  - **Resolution.**
+    - Merged `main`, keeping its seat rule, and laid the Scroll right wing (`.landing-scroll-wing`) over it.
+    - The Siege files (adventure.js, siege-fab.css, adventure.html) take `main`'s #1316 versions. Its docked detail sheets and expedition tray supersede this branch's parallel `#sfabSheet` / tray-wings work.
+    - Pins: `landing.css?v=79` (index and play), `landing.js?v=74`; main's `shield-navigation` pins (31 and 11) kept.
+  - **Verification.** `node --check` on landing.js and adventure.js. Headless Chromium on the static server:
+    - At 390x844 the vertical centres of the FAB, Music and Scroll are all 800px; with the menu open, Log In and Explore are also 800.
+    - At 1440x900 all of them are at 856.
+    - The wings meet the FAB's ring with no gap or overlap (DPR 2 screenshot).
+    - The scroll cue still steps chapters and reads Top / Back to start at the end. Login and the shelf still work.
+
 Original prompt: Landing page — turn "Scroll" into a flank FAB button while still allowing the standard scroll; use the full FAB and flanks.
 
 - November 30, 2026 **Landing: Scroll becomes the FAB's right wing.**
@@ -27,6 +41,56 @@ Original prompt: When music or a menu button opens, update the FAB flanks to "Cl
     - **Detail sheets.** A party chip opened Emberfox in the tray (no modal; Close menu | Done). A Warband row gave "‹ Warband", which reopened the Warband tray.
     - **Battle.** An enemy sprite opened Glacier Maw's sheet, and closing restored AP | End Turn. The battle menu's Music tile gave Close menu | Play, and closing restored AP | End Turn.
     - No page errors.
+
+Original prompt: Deploy
+
+- November 30, 2026 **Shipped the Siege phone detail trays and the expedition menu.**
+  - **Release.** Squash-merged #1316 onto main as `5df85f8` at 12:12 PM ET. [Deploy run 46470664458](https://github.com/SiegelingsGame/SiegelingTCG/actions/runs/46470664458) finished at 12:19 PM ET: Cloud Run Deploy and Firebase Deploy both succeeded.
+  - **Live check** of https://siegelingstcgtesting.web.app, cache bypassed:
+    - `/siege` serves `adventure.js?v=175` and `siege-fab.css?v=12` (`cache-control: no-cache`, `x-cache: MISS`).
+    - `/api/cards/editor` is `source: FIRESTORE`, `liveEditingEnabled: true`, `firestoreAvailable: true`. The Cloud Run service URL returns the same three values.
+    - `/js/config.js` has `apiBaseUrl: ''`. `/api/game/options` returned 200.
+
+Original prompt: To this expedition menu, move the top HUD options for Music (with mute) and Return to menu into this menu. Add a help button as well with the siege help guide for how this mode works.
+
+- November 30, 2026 **Siege phone map: Music, mute, Return to menu, and the Siege guide live in the expedition tray.**
+  - **Change.** The expedition tray keeps Map key, Land details and War Deck, and adds three rows under them. Music opens the soundtrack player and shows On or Muted; the speaker beside it mutes without leaving the tray. Help replaces the tray with how an expedition works: the road, fights, stops, the warband, the Land and leaving, plus Map key and a way back. Return to menu goes to Play (`/home?screen=play`). On a portrait phone those two controls leave the map's top bar; the mode badge and the save Menu stay. A wide window still has Play Menu and Music in the top bar, because that layout has no expedition tray.
+  - **Pins.** `adventure.js?v=175`, `siege-fab.css?v=12`.
+  - **Verification.** `node --check`. Headless Chrome, mocked active run:
+    - 390×844: Play Menu and the music button are hidden; Menu stays. The tray lists Music, Help and Return to menu. Mute flips On/Muted and leaves Map key up. Help scrolls through the guide and ‹ Expedition returns. Music opens the player and closes the tray. Return to menu navigates to `/home?screen=play`.
+    - 1400×900: Play Menu and Music stay in the top bar.
+    - No page errors.
+
+Original prompt: Bag, land details, key, siegeling details all need integrated into the fab tray system.
+
+- November 30, 2026 **Siege phone: bag, map key, land, and Siegeling sheets dock on the FAB.**
+  - **Change.** On a portrait phone, while the map or battle dock is up, those four sheets wear the same gold tray as the expedition and battle menus (`presentSiegeDetail`). The panel keeps its existing ids, so inventory, the legend, land copy, and card sheets still render the way they did. Back returns to the menu that opened the sheet (Expedition, Warband, or War Deck) and reads ‹ Menu; opened from a wing, a party chip, or a battle sprite it reads Back. Close, Escape, a tap on the map, and one FAB tap dismiss it. The battle ledger ticker hides while a sheet is up so it does not stick out beside the tray. Turning the phone keeps the sheet and drops the tray frame; turning back docks it again. Desktop and every other screen still use the centered modal.
+  - **Pins.** `adventure.js?v=174`, `siege-fab.css?v=11`.
+  - **Verification.** `node --check` on adventure.js. Headless Chrome, mocked active run, `adventure.html?resume=`:
+    - 390×844: Bag wing opens a fixed tray (~330px) whose bottom meets the dock; the FAB center hit-tests as the shield. Selecting a knight item keeps the tray. Close restores Bag | Warband. Map key from the expedition menu lists Skirmish and the node states, scrolls to Not connected, and Back reopens Expedition. Land details names Stormspire. Warband → Sundile lists Embers and Back returns to Warband. A party chip says Back; Escape clears it. A map tap dismisses the bag.
+    - Battle: a sprite opens the same tray, Back | Close replace AP and End Turn, the ledger ticker is hidden, and the FAB still receives the tap.
+    - 1400×900: Items opens the centered inventory, no `.sfab-tray`.
+    - Rotate 390×844 → 900×700: the bag stays open as a modal. Back to 390×844 it docks again.
+    - No page errors.
+
+Original prompt: Deploy
+
+- November 30, 2026 **Shipped the Music wing seat and the shield Settings/Home swap (#1313, #1315).**
+  - **Release.** Both branches merged to `main` as `670c0c58`. Deploy run 46443407377 succeeded: Cloud Run in 5m39s, Firebase Hosting and Functions in 2m21s.
+  - **Live check** (`https://siegelingstcgtesting.web.app`). `/`, `/play` and `/home` serve `shield-navigation.css?v=31` and `shield-navigation.js?v=11`; `/` and `/play` also serve `landing.css?v=78`. The shield script's corner is Settings and its wide row is Home. `config.js` keeps `apiBaseUrl: ''`. `/api/cards/editor` on Hosting and on Cloud Run both return `source: FIRESTORE`, `liveEditingEnabled: true`, `firestoreAvailable: true`. `/api/game/options` is 200 with 7 decks. Headless Chromium on the live landing page: the top-left control is Settings, the row is Home, and the Music wing's centre matches the shield (dCy 0, `align-self: end`). No page errors.
+
+Original prompt: Swap Settings and Home in the S FAB. A gear in the top left; Home is easier to reach down in the menu.
+
+- November 30, 2026 **Shield: Settings is the top-left gear, Home takes its wide row.**
+  - **Change.** Home was the house glyph in the shield's top-left corner, and Settings was the short centered row under Shop and Profile. Those swapped. The corner is now the existing settings gear (`sn-corner-settings`, still the left-hand seat beside the title), and Home is the wide row (`sn-home`, same 74% bar and the same last animation group). Messages and Close stay in the top right. Landscape still folds that row into the 3×2 grid. Pins `shield-navigation.js?v=11` and `shield-navigation.css?v=31` on the live pages (play, index, home-next, adventure, gauntlet, dominion, campaign).
+  - **Verification.** `node --check`. Headless Chromium on the static server, shield opened on the landing page. At 390×844, 1920×1080 and 844×390 the top-left control is Settings and the former Settings row reads Home; no home corner and no settings row remain. The gear sits left of the title, above Home. Tapping the gear goes to `/settings` and tapping Home goes to `/home`. No page errors.
+
+Original prompt: Fix this music button placement so it’s flush with the circle like all other flanks. What is causing this to be out of line?
+
+- November 30, 2026 **Landing Music wing sits on the shield's circle.**
+  - **Cause.** The wing is an `.sn-flank`, and that cut is drawn for one circle: centre on the FAB, radius `--sn-flank-r`. Every other dock seats its flanks with `align-items: end`, which is the line that circle was measured from. The landing dock is 8px taller than a flank (the fade above the row), and `.landing-dock-side` / `.landing-wing` set `align-self: center`, so the Music wing — and the Log In / Explore wings — sat 4px above the FAB. The curve was a different circle from the ring, high at the top of the join and overlapping at the bottom. On a phone screenshot the button centre was 12 device pixels (4 CSS pixels) above the emblem.
+  - **Change.** Those flanks use `align-self: end`, the same seat as Items, Key and the Arena wings. The scroll cue is not a cut shape; it takes `--sn-flank-h` and centres its label in that band, so "Scroll" stays on the circle's line. Pin `landing.css?v=78` (index, play).
+  - **Verification.** Headless Chromium on the static server. At 390×844, 1920×1080 and 844×390 landscape the Music wing's centre matches the FAB (dCy 0) and its inner edge is the tuck line (dEdge ≤ 0.01). Open menu: Log In and Explore match the same way. The scroll cue's centre matches the FAB. Opening Music docks the tray with its foot 2px under the wing and the divot on the ring. No page errors.
 
 Original prompt: Deploy
 
