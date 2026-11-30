@@ -1,3 +1,25 @@
+Original prompt: Fix the view of these buttons, make them more thematic; the A button and Explore text is bad. Also integrate the SiegelinQ into the FAB tray, breaking up the full-page menu into a single tray menu with buttons that open different trays. Taking inspiration from the recent Arena mode redesigns.
+
+- November 30, 2026 **Campaign: SiegelinQ becomes a FAB tray; themed walking flanks.**
+  - **Change.**
+    - **Walking dock.** Now reads `❖ Quests | FAB | action`. Each flank carries a glyph in a small gilt medallion and a serif label, replacing the pink "A" badge and "Explore". The action flank names what is in reach, with a matching glyph: ⚔ battles, ♛ knights, ✦ Legendary, ⇢ gates/travel, ❝ talk, ▦ ArenaTeam. It turns gold with a soft glow when something is near and reads as a dimmed "◈ Look around" otherwise. Long actions wrap to two lines. Quests opens the Journal tray.
+    - **SiegelinQ fan and trays.**
+      - The FAB opens a fan docked on it (the full-page sheet is gone): a 4-column tray of icon buttons with count badges (Follower, ArenaTeam, SiegeSquad, Box, Bag, CoDex, Squire, Journal, Sigils, Music, Settings, Hub, plus Akhar once unlocked).
+      - Each button swaps the fan for its own docked tray. The tray uses the same geometry as the Arena's `.drawer.is-fab-tray`: its foot rests on the flank tops, it spans corner to corner, and a gold-rimmed divot clears the FAB with an iris reveal. It lives under campaign classes (`.cm-tray`) so `game.js` battle state never sees it.
+      - The flanks carry the tray's chrome: `✕ Close | ⌂ Main Menu` on the fan, `‹ Back | action` in a tray. The actions are Save Squad (gold), Play/Pause in Music (the hub player mounted in the tray), ArenaTeam from a Siegeling, and Close elsewhere.
+      - Long pages are split into gold pill tabs: Box | Bag, Quests | Log.
+      - CoDex opens on the starter's element; Sigils use a compact three-up grid; Box/Squad tiles show two per row with the role badge under the text.
+      - Hub (or Main Menu) opens the site shield.
+    - **Cleanup.** Removed dead code: the old menu home's team cards and status strip, the combined Box & Bag page, and `minis`.
+    - **Pins.** `campaign.css?v=22`, `campaign.js?v=24`.
+  - **Verification.** `node --check`. Headless Chromium against the local app (`spring-boot:run`, real run) at 390×844 and 1920×1080:
+    - **Walking.** The dock reads `❖Quests | ◈Look around[idle]`, with no `.cm-act-a`. Walking up to the ArenaTeam sign turns it gold `▦ Manage ArenaTeam` (wrapping to two lines on phones).
+    - **Fan.** The FAB opens 12 buttons. The tray foot sits on the flank tops (774 vs 772 at 390; 1010 vs 1008 at 1920) and spans the flank corners. The flanks read `Close | Main Menu`.
+    - **Every tray.** Follower, SiegeSquad, Box, Bag, CoDex, Squire, Journal, Sigils, Music and Settings all open with no horizontal overflow, and the left flank goes back. The tabs switch Box↔Bag and Quests↔Log.
+    - **Scroll.** Follower, Squad, Box, Bag and Squire don't scroll. CoDex scroll went from 4964px to 245px and Sigils from 1119px to 187px.
+    - **Actions.** Save Squad → "SiegeSquad saved." and back to the fan. Main Menu closes the tray and opens the shield.
+    - No page errors.
+
 Original prompt: Add a favorites, moving songs to the top a repeat and shuffle buttons as they traditional work. Add a queue button as well
 
 - November 30, 2026 **The soundtrack player gains favourites, shuffle, repeat and a queue.**

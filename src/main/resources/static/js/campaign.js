@@ -332,21 +332,93 @@
     }
   }
 
+  // The action flank names what is in reach with a matching glyph; idle, it reads as a
+  // quiet "Look around" rather than a bare A.
+  var ACT_ICONS = {
+    'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
+    legendary: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
+    talk: '\u275D', preset: '\u25A6'
+  };
   function syncActButton(near, text) {
-    var visible = !near ? 'Explore' : text.indexOf('Challenge ') === 0 ? 'Challenge' : text;
-    document.querySelectorAll('[data-act-btn]').forEach(function (btn) {
-      var label = btn.querySelector('[data-act-label]');
-      label.textContent = visible;
-      btn.classList.toggle('is-live', !!near);
-      btn.setAttribute('aria-label', near ? text : 'Interact');
+    state.actNear = near || null;
+    state.actText = near ? String(text || '') : '';
+    if (!menuOpen()) syncDock();
+  }
+
+  function setFlank(btn, icon, label, opts) {
+    if (!btn) return;
+    opts = opts || {};
+    var ico = btn.querySelector('.cm-flank-ico');
+    var lab = btn.querySelector('[data-act-label], [data-dock-left-label]');
+    if (ico) ico.textContent = icon;
+    if (lab) lab.textContent = label;
+    btn.classList.toggle('is-gold', !!opts.gold);
+    btn.classList.toggle('is-live', !!opts.live);
+    btn.classList.toggle('is-idle', !!opts.idle);
+    btn.setAttribute('aria-label', opts.aria || label);
+  }
+
+  /** One place decides both walking flanks: walking, the SiegelinQ fan, or an open tray. */
+  function syncDock() {
+    var open = menuOpen();
+    var panel = state.menuPanel || 'home';
+    document.querySelectorAll('.cm-walk-dock').forEach(function (dock) {
+      var left = dock.querySelector('[data-dock-left]');
+      var right = dock.querySelector('[data-act-btn]');
+      if (!open) {
+        setFlank(left, '\u2756', 'Quests', { aria: 'Open quests' });
+        var near = state.actNear;
+        if (near) {
+          setFlank(right, ACT_ICONS[near.act] || '\u25C8', state.actText || 'Interact',
+            { gold: !near.disabled, live: true, aria: state.actText });
+        } else {
+          setFlank(right, '\u25C8', 'Look around', { idle: true, aria: 'Nothing in reach' });
+        }
+        return;
+      }
+      setFlank(left, panel === 'home' ? '\u2715' : '\u2039', panel === 'home' ? 'Close' : 'Back');
+      var action = trayAction(panel);
+      setFlank(right, action.icon, action.label, { gold: !!action.gold });
     });
+  }
+
+  /** The right flank's job while a tray is open. */
+  function trayAction(panel) {
+    if (panel === 'home') return { icon: '\u2302', label: 'Main Menu' };
+    if (panel === 'squad') return { icon: '\u2713', label: 'Save Squad', gold: true };
+    if (panel === 'music' && window.SiegelingsHubMusic && window.SiegelingsHubMusic.state) {
+      var on = !!(window.SiegelingsHubMusic.state() || {}).playing;
+      return { icon: on ? '\u275A\u275A' : '\u25B6', label: on ? 'Pause' : 'Play', gold: true };
+    }
+    if (panel.indexOf('mon:') === 0) return { icon: '\u25A6', label: 'ArenaTeam' };
+    return { icon: '\u2715', label: 'Close' };
+  }
+
+  function dockLeft() {
+    if (!menuOpen()) { openMenu('journal'); return; }
+    if ((state.menuPanel || 'home') === 'home') closeMenu();
+    else menuBack();
+  }
+
+  function dockRight() {
+    if (!menuOpen()) { pressAct(); return; }
+    var panel = state.menuPanel || 'home';
+    if (panel === 'home') { closeMenu(); if (state.nav) state.nav.openShield(); return; }
+    if (panel === 'squad') { saveSquad(); return; }
+    if (panel === 'music' && window.SiegelingsHubMusic && window.SiegelingsHubMusic.toggle) {
+      window.SiegelingsHubMusic.toggle();
+      setTimeout(syncDock, 60);
+      return;
+    }
+    if (panel.indexOf('mon:') === 0) { openPresetFrom(); return; }
+    closeMenu();
   }
 
   function pressAct() {
     var ow = state.overworld;
     if (!ow) return;
     if (ow.near) ow.tryInteract();
-    else ow.setBanner('Walk up to a sign, trainer, or wild Siegeling, then press A.');
+    else ow.setBanner('Walk up to a sign, trainer, or wild Siegeling, then tap the action button.');
   }
 
   function renderWalking(run) {
@@ -810,15 +882,41 @@
 
   // ---- Rally menu (opened from the shield FAB) ------------------------------
 
-  var MENU_ITEMS = [
-    { id: 'siegelings', title: 'Box & Bag', sub: 'Siegelings, items', icon: '◈' },
-    { id: 'codex', title: 'CoDex', sub: 'Every Siegeling', icon: '❖' },
-    { id: 'squire', title: 'Squire', sub: 'Knight level', icon: '⚔' },
-    { id: 'journal', title: 'Journal', sub: 'Quests & log', icon: '✎' },
-    { id: 'sigils', title: 'Sigils', sub: 'Legendary trials', icon: '✦' },
-    { id: 'settings', title: 'Settings', sub: 'Colour & filters', icon: '⚙' },
-    { id: 'site', title: 'Main menu', sub: 'Leave to the hub', icon: '⌂' }
+  // The SiegelinQ fan: one docked tray of buttons, each opening its own tray.
+  var FAN_ITEMS = [
+    { id: 'follower', title: 'Follower', icon: '\u2767' },
+    { id: 'formation', title: 'ArenaTeam', icon: '\u25A6' },
+    { id: 'squad', title: 'SiegeSquad', icon: '\u2694' },
+    { id: 'box', title: 'Box', icon: '\u25C8' },
+    { id: 'bag', title: 'Bag', icon: '\u2756' },
+    { id: 'codex', title: 'CoDex', icon: '\u2766' },
+    { id: 'squire', title: 'Squire', icon: '\u265B' },
+    { id: 'journal', title: 'Journal', icon: '\u270E' },
+    { id: 'sigils', title: 'Sigils', icon: '\u2726' },
+    { id: 'music', title: 'Music', icon: '\u266A' },
+    { id: 'settings', title: 'Settings', icon: '\u2699' },
+    { id: 'site', title: 'Hub', icon: '\u2302' }
   ];
+
+  function fanBadge(id, run) {
+    if (id === 'formation') return (run.arenaPreset || []).length + '/' + (run.arenaPartyMax || 5);
+    if (id === 'squad') return (run.siegeSquad || []).filter(Boolean).length + '/' + (run.siegeSquadMax || 3);
+    if (id === 'box') return String((run.roster || []).length);
+    if (id === 'bag') return String((run.items || []).length);
+    if (id === 'sigils') return (run.sigils || []).filter(function (x) { return x.earned; }).length + '/' + (run.sigils || []).length;
+    return '';
+  }
+
+  function fanHtml(run) {
+    var items = FAN_ITEMS.slice();
+    if (run.akharUnlocked && run.phase !== 'VICTORY') items.splice(0, 0, { id: 'akhar', title: 'Akhar', icon: '\u2620' });
+    return '<div class="cm-fan">' + items.map(function (it) {
+      var badge = fanBadge(it.id, run);
+      return '<button type="button" class="cm-fan-btn is-' + it.id + '" ' + (it.id === 'akhar' ? 'data-akhar' : 'data-panel="' + it.id + '"') + '>' +
+        '<span class="cm-fan-ico" aria-hidden="true">' + it.icon + '</span><b>' + it.title + '</b>' +
+        (badge ? '<em>' + esc(badge) + '</em>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
 
   function menuOpen() { var m = $('cmMenu'); return !!(m && !m.hidden); }
 
@@ -837,34 +935,43 @@
     if (!m || m.hidden) return;
     m.hidden = true;
     document.body.classList.remove('cm-menu-open');
+    state.menuPanel = 'home';
+    state.squadDraft = null;
+    state.squadSlot = null;
     var screen = document.body.dataset.screen;
     if (screen === 'world' || screen === 'land') setOverworldActive(true);
+    syncDock();
   }
 
   function menuPanel(id) {
     state.menuPanel = id;
     var body = $('cmMenuBody');
     var title = $('cmMenuTitle'), eyebrow = $('cmMenuEyebrow');
+    if (id === 'siegelings') id = state.menuPanel = 'box';
     $('cmMenuBack').hidden = id === 'home';
+    var tray = document.querySelector('#cmMenu .cm-tray');
+    if (tray) tray.dataset.panel = id.split(':')[0];
     var run = state.run || {};
     var html = '';
+    var tabs = '';
     if (id === 'home') {
       title.textContent = 'SiegelinQ';
-      eyebrow.textContent = squireName(run) + ' · Lv ' + (run.level || 1);
-      html = teamsHtml(run) + akharCta(run) + '<div class="cm-menu-grid">' + MENU_ITEMS.map(function (it) {
-        return '<button type="button" class="cm-menu-tile is-' + it.id + '" data-panel="' + it.id + '">' +
-          '<span class="cm-menu-ico" aria-hidden="true">' + it.icon + '</span>' +
-          '<b>' + it.title + '</b><small>' + it.sub + '</small></button>';
-      }).join('') + '</div>' + menuStatus(run);
+      eyebrow.textContent = squireName(run) + ' · Lv ' + (run.level || 1) + ' · ' + (run.gold || 0) + ' gold';
+      html = fanHtml(run);
+    } else if (id === 'box' || id === 'bag') {
+      title.textContent = id === 'box' ? 'Box' : 'Bag';
+      eyebrow.textContent = id === 'box' ? (run.roster || []).length + ' Siegelings' : (run.items || []).length + ' items';
+      tabs = tabsHtml([['box', 'Box'], ['bag', 'Bag']], id);
+      html = id === 'box' ? boxPanel(run) : bagPanel(run);
+    } else if (id === 'music') {
+      title.textContent = 'Music'; eyebrow.textContent = 'Soundtrack';
+      html = '<div class="cm-music-host" id="cmMusicHost"></div>';
     } else if (id === 'follower') {
       title.textContent = 'Follower'; eyebrow.textContent = 'SiegelinQ';
       html = followerPanel(run);
     } else if (id === 'squad') {
       title.textContent = 'SiegeSquad'; eyebrow.textContent = 'SiegelinQ · Siege battles';
       html = squadPanel(run);
-    } else if (id === 'siegelings') {
-      title.textContent = 'Box & Bag'; eyebrow.textContent = 'Siegelings & items';
-      html = siegelingsPanel(run);
     } else if (id.indexOf('mon:') === 0) {
       var c = rosterCard(id.slice(4));
       title.textContent = c ? c.name : 'Siegeling'; eyebrow.textContent = 'Siegeling';
@@ -879,9 +986,10 @@
     } else if (id === 'squire') {
       title.textContent = 'Squire Bob'; eyebrow.textContent = 'SiegeKnight';
       html = squirePanel(run);
-    } else if (id === 'journal') {
-      title.textContent = 'Journal'; eyebrow.textContent = 'Quests & log';
-      html = journalPanel(run);
+    } else if (id === 'journal' || id === 'log') {
+      title.textContent = 'Journal'; eyebrow.textContent = id === 'log' ? 'Your story so far' : 'Quests';
+      tabs = tabsHtml([['journal', 'Quests'], ['log', 'Log']], id);
+      html = journalPanel(run, id === 'log' ? 'log' : 'quests');
     } else if (id === 'sigils') {
       title.textContent = 'Sigils'; eyebrow.textContent = 'Council of Realms';
       html = sigilsPanel(run);
@@ -889,44 +997,47 @@
       title.textContent = 'Settings'; eyebrow.textContent = 'Look & feel';
       html = settingsPanel();
     }
+    var tabHost = $('cmMenuTabs');
+    tabHost.hidden = !tabs;
+    tabHost.innerHTML = tabs;
     body.innerHTML = html;
     body.scrollTop = 0;
     fitCutouts(body);
+    if (id === 'music' && window.SiegelingsHubMusic && window.SiegelingsHubMusic.mountPanel) {
+      try { window.SiegelingsHubMusic.mountPanel($('cmMusicHost')); } catch (e) { $('cmMusicHost').textContent = 'Music is unavailable.'; }
+    }
+    syncDock();
+  }
+
+  function tabsHtml(list, active) {
+    return list.map(function (t) {
+      return '<button type="button" class="cm-tab' + (t[0] === active ? ' is-on' : '') + '" data-panel="' + t[0] + '">' + t[1] + '</button>';
+    }).join('');
+  }
+
+  function boxPanel(run) {
+    var list = run.rosterCards || [];
+    if (!list.length) return '<p class="cm-muted">Catch wild Siegelings to fill your box.</p>';
+    return '<div class="cm-mon-grid">' + list.map(function (c) {
+      var tags = [];
+      if ((run.arenaPreset || []).indexOf(c.id) >= 0) tags.push('Arena');
+      if ((run.siegeSquad || []).indexOf(c.id) >= 0) tags.push('Squad');
+      return monTile(c, run, tags.length ? ' is-party' : '').replace('</button>',
+        (tags.length ? '<em class="cm-mon-badge">' + tags.join(' · ') + '</em>' : '') + '</button>');
+    }).join('') + '</div>';
+  }
+
+  function bagPanel(run) {
+    var held = Object.keys(run.equipped || {}).map(function (cid) {
+      var c = rosterCard(cid), d = itemDef(run.equipped[cid]);
+      return c && d ? '<div class="cm-item"><span class="cm-item-ico">' + esc(d.icon) + '</span><span><b>' + esc(d.name) +
+        '</b><small>Held by ' + esc(c.name) + ' · ' + esc(d.effect) + '</small></span></div>' : '';
+    }).join('');
+    return bagHtml(run.items || [], null) + (held ? '<h3 class="cm-menu-h">Held</h3><div class="cm-bag">' + held + '</div>' : '') +
+      '<p class="cm-muted">Open a Siegeling in the Box to give it an item.</p>';
   }
 
   // ---- SiegelinQ teams: Follower, ArenaTeam (Battle Table), SiegeSquad (Siege mode) ----
-
-  function minis(ids, slots) {
-    var out = [];
-    for (var i = 0; i < slots; i++) {
-      var c = ids[i] ? rosterCard(ids[i]) : null;
-      out.push('<span class="cm-mini' + (c ? '' : ' is-empty') + '">' + (c ? '<span class="cm-fig">' + figureHtml(c, 240, true) + '</span>' : '') + '</span>');
-    }
-    return out.join('');
-  }
-
-  function teamsHtml(run) {
-    var follower = rosterCard(run.followerId) || rosterCard(run.starterId);
-    var arena = run.arenaPreset || [];
-    var squad = run.siegeSquad || [null, null, null];
-    var placed = squad.filter(Boolean).length;
-    return '<h3 class="cm-menu-h">Teams</h3><div class="cm-teams">' +
-      '<button type="button" class="cm-team is-follower" data-panel="follower">' +
-        '<span class="cm-team-art">' + (follower ? '<span class="cm-fig">' + figureHtml(follower, 240) + '</span>' : '') + '</span>' +
-        '<span class="cm-team-txt"><b>Follower</b><small>' + esc(follower ? follower.name : 'None') + ' walks with Bob</small></span></button>' +
-      '<button type="button" class="cm-team is-arena" data-panel="formation">' +
-        '<span class="cm-team-row">' + minis(arena, run.arenaPartyMax || 5) + '</span>' +
-        '<span class="cm-team-txt"><b>ArenaTeam</b><small>' + arena.length + '/' + (run.arenaPartyMax || 5) + ' placed · Battle Table</small></span></button>' +
-      '<button type="button" class="cm-team is-squad" data-panel="squad">' +
-        '<span class="cm-team-row is-3">' + minis(squad, run.siegeSquadMax || 3) + '</span>' +
-        '<span class="cm-team-txt"><b>SiegeSquad</b><small>' + placed + '/' + (run.siegeSquadMax || 3) + ' · Left · Center · Right</small></span></button>' +
-      '</div>';
-  }
-
-  function akharCta(run) {
-    if (!run.akharUnlocked || run.phase === 'VICTORY') return '';
-    return '<button type="button" class="cm-menu-cta cm-akhar-cta" data-akhar>Challenge Raidlord Akhar</button>';
-  }
 
   function followerPanel(run) {
     var list = run.rosterCards || [];
@@ -962,8 +1073,7 @@
         var at = draft.indexOf(c.id);
         return monTile(c, run, at >= 0 ? ' is-party' : '').replace('data-panel="mon:' + esc(c.id) + '"', 'data-squad-pick="' + esc(c.id) + '"')
           .replace('</button>', (at >= 0 ? '<em class="cm-mon-badge">' + SQUAD_SLOTS[at] + '</em>' : '') + '</button>');
-      }).join('') + '</div>' +
-      '<button type="button" class="cm-menu-cta" data-squad-save>Save SiegeSquad</button>';
+      }).join('') + '</div>';
   }
 
   function squadTap(t) {
@@ -996,33 +1106,25 @@
       menuPanel('squad');
       return true;
     }
-    if (t.closest('[data-squad-save]')) {
-      var slots = state.squadDraft.slice(0, 3);
-      busy(function () {
-        return api('/api/campaign/squad', { method: 'POST', body: { slots: slots } }).then(function (run) {
-          state.run = run;
-          state.squadDraft = null;
-          toast('SiegeSquad saved.');
-          menuPanel('home');
-        });
-      });
-      return true;
-    }
     return false;
+  }
+
+  function saveSquad() {
+    var slots = (state.squadDraft || (state.run && state.run.siegeSquad) || []).slice(0, 3);
+    busy(function () {
+      return api('/api/campaign/squad', { method: 'POST', body: { slots: slots } }).then(function (run) {
+        state.run = run;
+        state.squadDraft = null;
+        state.squadSlot = null;
+        toast('SiegeSquad saved.');
+        menuPanel('home');
+      });
+    });
   }
 
   function squireName(run) {
     var n = String((run && run.playerName) || '').trim();
     return !n || /^squire$/i.test(n) ? 'Squire Bob' : n;
-  }
-
-  function menuStatus(run) {
-    var sig = (run.sigils || []).filter(function (x) { return x.earned; }).length;
-    return '<div class="cm-menu-status">' +
-      '<span><b>' + (run.gold || 0) + '</b> gold</span>' +
-      '<span><b>' + (run.roster || []).length + '</b> Siegelings</span>' +
-      '<span><b>' + (run.ralliedLandIds || []).length + '/' + (run.ralliesToUnlockAkhar || 4) + '</b> realms</span>' +
-      '<span><b>' + sig + '/' + (run.sigils || []).length + '</b> sigils</span></div>';
   }
 
   function monTile(c, run, extra) {
@@ -1034,22 +1136,6 @@
       ' · ' + esc(String(c.rarity || '').toLowerCase()) + '</small>' +
       '<small>HP ' + esc(c.health != null ? c.health : '?') + ' · SPD ' + esc(c.speed != null ? c.speed : '?') + '</small></span>' +
       (item ? '<span class="cm-mon-item" title="' + esc(item.name) + '">' + esc(item.icon) + '</span>' : '') + '</button>';
-  }
-
-  function siegelingsPanel(run) {
-    var party = (run.arenaPreset || []).map(rosterCard).filter(Boolean);
-    var bench = (run.rosterCards || []).filter(function (c) { return (run.arenaPreset || []).indexOf(c.id) < 0; });
-    var slots = [];
-    for (var i = 0; i < (run.arenaPartyMax || 3); i++) {
-      slots.push(party[i] ? monTile(party[i], run, ' is-party') :
-        '<button type="button" class="cm-mon is-empty" data-panel="formation"><span class="cm-fig"></span><span class="cm-mon-txt"><b>Empty slot</b><small>Add one in Formation</small></span></button>');
-    }
-    var bag = (run.items || []);
-    return '<h3 class="cm-menu-h">ArenaTeam</h3><div class="cm-mon-list">' + slots.join('') + '</div>' +
-      '<h3 class="cm-menu-h">Box <span>' + bench.length + '</span></h3>' +
-      (bench.length ? '<div class="cm-mon-grid">' + bench.map(function (c) { return monTile(c, run); }).join('') + '</div>'
-        : '<p class="cm-muted">Catch wild Siegelings in the Wildlands and the Lands to fill your box.</p>') +
-      '<h3 class="cm-menu-h">Bag <span>' + bag.length + '</span></h3>' + bagHtml(bag, null);
   }
 
   function bagHtml(bag, forCard) {
@@ -1116,7 +1202,8 @@
   }
 
   function codexPanel(dex) {
-    var filter = state.codexFilter || 'all';
+    // Open on the starter's element (a short page) rather than all ~130 entries.
+    var filter = state.codexFilter || String((state.run && state.run.starterElement) || 'all').toLowerCase();
     var entries = (dex.entries || []).slice();
     var elements = [];
     entries.forEach(function (e) { var k = String(e.element || '').toLowerCase(); if (k && elements.indexOf(k) < 0) elements.push(k); });
@@ -1184,7 +1271,7 @@
       '<span><b>' + (run.ralliedLandIds || []).length + '</b>Realms</span><span><b>' + sig + '</b>Sigils</span></div></div>';
   }
 
-  function journalPanel(run) {
+  function journalPanel(run, tab) {
     var lands = run.lands || [];
     var quests = [];
     var rallies = (run.ralliedLandIds || []).length, need = run.ralliesToUnlockAkhar || 4;
@@ -1199,15 +1286,18 @@
       quests.push({ done: step >= 3, title: l.name, text: next, pct: step / 3, el: (l.elements || [])[0] });
     });
     var log = (run.journal || []).slice().reverse();
-    return '<h3 class="cm-menu-h">Quests</h3><div class="cm-quests">' + quests.map(function (q) {
+    if (tab === 'log') {
+      var entries = (run.journal || []).slice().reverse();
+      return entries.length ? '<ol class="cm-log">' + entries.map(function (e) {
+        var d = new Date(e.at || 0);
+        return '<li class="is-' + esc(e.kind || 'story') + '"><time>' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '</time>' + esc(e.text) + '</li>';
+      }).join('') + '</ol>' : '<p class="cm-muted">Your story starts here.</p>';
+    }
+    return '<div class="cm-quests">' + quests.map(function (q) {
       return '<div class="cm-quest' + (q.main ? ' is-main' : '') + (q.done ? ' is-done' : '') + '"' + (q.el ? ' style="--cm-el-c:' + elColor(q.el) + '"' : '') + '>' +
         '<b>' + (q.done ? '✓ ' : '') + esc(q.title) + '</b><p>' + esc(q.text) + '</p>' +
         '<span class="cm-qbar"><i style="width:' + Math.round((q.pct || 0) * 100) + '%"></i></span></div>';
-    }).join('') + '</div>' +
-      '<h3 class="cm-menu-h">Log</h3>' + (log.length ? '<ol class="cm-log">' + log.map(function (e) {
-        var d = new Date(e.at || 0);
-        return '<li class="is-' + esc(e.kind || 'story') + '"><time>' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '</time>' + esc(e.text) + '</li>';
-      }).join('') + '</ol>' : '<p class="cm-muted">Your story starts here.</p>');
+    }).join('') + '</div>';
   }
 
   function sigilsPanel(run) {
@@ -1337,7 +1427,7 @@
     var id = state.menuPanel || 'home';
     state.squadDraft = null;
     state.squadSlot = null;
-    if (id.indexOf('mon:') === 0) menuPanel('siegelings');
+    if (id.indexOf('mon:') === 0) menuPanel('box');
     else if (id.indexOf('dex:') === 0) { menuPanel('codex'); }
     else menuPanel('home');
   }
@@ -1377,12 +1467,17 @@
 
   function mountShieldNavigation() {
     if (!window.SiegelingsShieldNavigation) return;
-    // The FAB is the site's own shield; SiegelinQ has its own dock button.
+    // While walking, the FAB opens the SiegelinQ fan (and closes it again); its Hub
+    // button, or the fan's Main Menu flank, opens the site shield.
     var nav = state.nav = window.SiegelingsShieldNavigation.mountLinks();
     nav.setPrimaryClickHandler(function (info) {
-      if (menuOpen() && !(info && info.shieldOpen)) closeMenu();
+      if (info && info.shieldOpen) return false;
+      if (menuOpen()) { closeMenu(); return true; }
+      var screen = document.body.dataset.screen;
+      if (state.run && (screen === 'world' || screen === 'land')) return openMenu('home');
       return false;
     });
+    document.addEventListener('sg-hub-music-change', function () { if (menuOpen() && state.menuPanel === 'music') syncDock(); });
   }
 
   function boot() {
@@ -1481,8 +1576,8 @@
     });
     // Walking dock: SiegelinQ menu on the left, A on the right (the FAB is the site shield).
     document.addEventListener('click', function (ev) {
-      if (ev.target.closest('[data-open-q]')) { openMenu('home'); return; }
-      if (ev.target.closest('[data-act-btn]')) pressAct();
+      if (ev.target.closest('[data-dock-left]')) { dockLeft(); return; }
+      if (ev.target.closest('[data-act-btn]')) dockRight();
     });
     $('cmArenaResume').addEventListener('click', function () {
       if (state.run && state.run.phase === 'WILD_BATTLE') {
