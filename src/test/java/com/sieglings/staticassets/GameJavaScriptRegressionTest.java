@@ -2438,14 +2438,16 @@ class GameJavaScriptRegressionTest {
         String playMarkup = Files.readString(PLAY_HTML);
 
         String panel = extractFunction(gameScript, "function renderEnergyDetailPanel()");
+        String side = extractFunction(gameScript, "function renderEnergySide(playerData, board, isPlayer, name, health)");
         assertTrue(
-                panel.contains("energyDetailOverchargeBlock(p)")
-                        && panel.contains("energyDetailOverchargeBlock(e)")
+                panel.contains("renderEnergySide(e, gameState.enemyBoard, false")
+                        && panel.contains("renderEnergySide(p, gameState.playerBoard, true")
+                        && side.contains("energyDetailOverchargeBlock(playerData)")
                         && panel.contains("classList.toggle('is-overcharged', anyOvercharged)"),
                 "The energy view must render the overcharge banner for both sides and flag the panel."
         );
 
-        String rows = extractFunction(gameScript, "function energyDetailElementRows(playerData)");
+        String rows = extractFunction(gameScript, "function renderEnergyElementRows(playerData)");
         assertTrue(
                 rows.contains("getOverchargeEnergyAmount(playerData, key)")
                         && rows.contains("is-overcharged"),
@@ -2460,7 +2462,7 @@ class GameJavaScriptRegressionTest {
 
         assertTrue(
                 styleCss.contains(".energy-overcharge-banner")
-                        && styleCss.contains(".energy-detail-row.is-overcharged")
+                        && styleCss.contains(".edx-el.is-overcharged")
                         && styleCss.contains(".m-counts strong.is-overcharged")
                         && styleCss.contains("@keyframes overcharge-pulse"),
                 "The energy view and portrait HUD both need the overcharge styling."

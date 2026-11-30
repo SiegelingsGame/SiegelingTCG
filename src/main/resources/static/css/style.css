@@ -23661,3 +23661,223 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
    haze the plates' lower rim. Chained on .arena-fab-battle to outrank
    shield-navigation.css, which loads after this file. */
 body.arena-fab-battle.battle-center-hud .arena-fab-dock::before { top: 8px; border-top: 0; box-shadow: none; }
+/* --- Music tray -------------------------------------------------------------
+   The hub soundtrack player (hub-music.js) built into the FAB's docked tray.
+   The player *is* the tray: no inner card, the song's land bleeds to the gold
+   rim and fades into the tray's own navy, and the element tint washes the
+   whole surface. Play/Pause is the gold flank, so the tray drops its own main
+   button; the track list is the one region that scrolls. */
+#drawerMusic.is-fab-tray > h3 { display: none; }
+body.gameplay-active.arena-fab-docked #drawerMusic.is-fab-tray {
+    height: auto;
+    max-height: min(46vh, 400px);
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 16px;
+    overflow: hidden;
+}
+#drawerMusic.is-fab-tray .drawer-handle {
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    z-index: 3;
+    margin: 0 0 0 -18px;
+    background: rgba(255, 240, 200, 0.45);
+}
+#drawerMusic.is-fab-tray .drawer-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    font-size: inherit;
+    color: inherit;
+}
+#drawerMusic .hm-panel.hm-docked {
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--el) 14%, transparent) 100%);
+}
+/* The land fades into the tray surface, not into a darker card. */
+#drawerMusic .hm-docked .hm-hero-art::after {
+    background:
+        linear-gradient(180deg, rgba(26, 28, 82, 0.15) 0%, rgba(26, 28, 82, 0.35) 45%, #21265f 100%),
+        linear-gradient(90deg, color-mix(in srgb, var(--el) 28%, transparent), transparent 70%);
+}
+#drawerMusic .hm-docked .hm-hero { padding-bottom: 6px; }
+#drawerMusic .hm-docked .hm-head { padding: 16px 16px 0; }
+#drawerMusic .hm-docked .hm-now { gap: 10px; padding: 6px 16px 0; }
+#drawerMusic .hm-docked .hm-now-notch { width: 36px; height: 36px; }
+#drawerMusic .hm-docked .hm-now-title { font-size: clamp(15px, 4.6vw, 19px); }
+#drawerMusic .hm-docked .hm-progress { padding: 6px 16px 0; }
+#drawerMusic .hm-docked .hm-controls { padding-top: 0; gap: 18px; }
+#drawerMusic .hm-docked .hm-controls button:not(.hm-main) { width: 36px; height: 36px; }
+#drawerMusic .hm-docked .hm-controls svg { width: 16px; height: 16px; }
+body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-main { display: none; }
+body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 48px; }
+/* The list sits on the tray itself: a gold hairline instead of a card edge,
+   and group headers in the tray's navy so they don't read as a second panel. */
+#drawerMusic .hm-docked .hm-list {
+    padding: 0 10px 12px;
+    border-top: 1px solid rgba(217, 180, 95, 0.28);
+}
+#drawerMusic .hm-docked .hm-group h4 {
+    top: 0;
+    padding: 8px 8px 4px;
+    background: linear-gradient(180deg, #1d2058 72%, rgba(29, 32, 88, 0));
+}
+#drawerMusic .hm-docked .hm-list button { min-height: 36px; padding: 4px 8px 4px 4px; font-size: 13px; }
+#drawerMusic .hm-docked .hm-notch { width: 24px; height: 24px; }
+
+/* ---- Energy dossier (game.js renderEnergyDetailPanel) ----------------------
+   One card per side: name / HP / total up top, a golden mini-board on the left
+   that shows where the energy comes from, element rows of pips on the right.
+   Pips and map marks share shapes: round = link, diamond = well. */
+.edx {
+    display: grid;
+    gap: 10px;
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+    color: #eef2ff;
+}
+.edx-side {
+    padding: 10px 10px 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(217, 180, 95, 0.3);
+    background: linear-gradient(160deg, rgba(44, 52, 120, 0.55), rgba(12, 16, 44, 0.7));
+    box-shadow: inset 3px 0 0 var(--edx-side, #61bff4);
+}
+.edx-side.is-player { --edx-side: #61bff4; }
+.edx-side.is-enemy { --edx-side: #ff685d; }
+.edx-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.edx-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: Georgia, serif;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    color: #f6e7bc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.edx-hp, .edx-total {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    background: rgba(6, 10, 28, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.edx-hp i { color: #ff6b7a; font-style: normal; }
+.edx-total { border-color: rgba(255, 201, 90, 0.55); color: #ffe39a; }
+.edx-total i { font-style: normal; }
+.edx-main {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+.edx-map-wrap {
+    border-radius: 10px;
+    border: 1px solid rgba(217, 180, 95, 0.4);
+    background: rgba(6, 10, 28, 0.6);
+    padding: 3px;
+}
+.edx-map { display: block; width: 100%; height: auto; overflow: visible; }
+.edx-cell { fill: none; stroke: rgba(217, 180, 95, 0.4); stroke-width: 1; }
+.edx-cell.is-filled {
+    fill: color-mix(in srgb, var(--c) 38%, transparent);
+    stroke: var(--c);
+    stroke-width: 1.4;
+}
+.edx-link {
+    stroke: var(--c);
+    stroke-width: 3.2;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 2px var(--c));
+}
+.edx-link.is-dead { stroke: rgba(200, 210, 240, 0.35); stroke-width: 1.4; stroke-dasharray: 2 2.4; filter: none; }
+.edx-link-orb { fill: #fff8e0; stroke: var(--c); stroke-width: 1.6; filter: drop-shadow(0 0 2.5px var(--c)); }
+.edx-well { fill: var(--c); stroke: #fff0c8; stroke-width: 1; filter: drop-shadow(0 0 2.5px var(--c)); }
+.edx-els { display: grid; gap: 6px; min-width: 0; }
+.edx-el {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px 5px 5px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, transparent), transparent 85%);
+    border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+}
+.edx-el-orb { width: 26px; height: 26px; border-radius: 50%; }
+.edx-el-body { min-width: 0; display: grid; gap: 3px; }
+.edx-el-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.edx-el-name { font-weight: 800; font-size: 13px; letter-spacing: 0.04em; }
+.edx-pips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+.edx-more { font-size: 11px; font-weight: 800; color: #ffe39a; }
+.edx-el-src { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: rgba(230, 236, 255, 0.78); }
+.edx-src { display: inline-flex; align-items: center; gap: 4px; }
+.edx-el-total {
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 10px var(--c);
+    font-variant-numeric: tabular-nums;
+}
+/* Pip shapes match the map: link = orb, well = diamond. */
+.edx-pip {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--c, #ffc95a);
+    box-shadow: 0 0 4px var(--c, #ffc95a), inset 0 0 0 1.5px rgba(255, 248, 224, 0.75);
+}
+.edx-pip.is-well { border-radius: 1.5px; transform: rotate(45deg) scale(0.85); }
+.edx-pip.is-passive { background: transparent; box-shadow: inset 0 0 0 2px var(--c, #ffc95a); }
+.edx-pip.is-surge { background: #ffe66f; box-shadow: 0 0 5px #ffe66f; }
+.edx-el.is-overcharged { border-color: rgba(255, 230, 111, 0.7); animation: overcharge-pulse 1.8s ease-in-out infinite; }
+.edx-empty { font-size: 12px; line-height: 1.35; color: rgba(230, 236, 255, 0.7); padding: 4px 2px; }
+.edx-combos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.edx-combo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px 3px 5px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #ffe39a;
+    background: rgba(255, 201, 90, 0.12);
+    border: 1px solid rgba(255, 201, 90, 0.45);
+}
+.edx-combo-dots { display: inline-flex; }
+.edx-combo-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); border: 1px solid rgba(6, 10, 28, 0.9); }
+.edx-combo-dots i + i { margin-left: -3px; }
+.edx-key {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+    font-size: 11px;
+    color: rgba(230, 236, 255, 0.72);
+}
+.edx-key span { display: inline-flex; align-items: center; gap: 5px; }
+.edx-key .edx-pip { --c: #ffc95a; }
+@media (prefers-reduced-motion: reduce) {
+    .edx-el.is-overcharged { animation: none; }
+}
