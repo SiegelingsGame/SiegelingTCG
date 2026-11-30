@@ -1,3 +1,9 @@
+Original prompt: For the ult, add the sun-like aura from the main page menu to the button as well.
+
+- November 30, 2026 **Siege phone battle: the ready Ultimate wears the shield's sun corona.**
+  - **Change.** While `.sfab-ult-ready` is on the knight FAB, `siege-fab.css` shows the shield navigation's `.sn-corona`: the warm glow, the two counter-rotating ray rings and the rim. shield-navigation.css keeps it hidden and paused while the shield is closed; this rule lights it and runs its animations, on top of the gold pulse. It goes away once the Ultimate is spent or the menu opens. Pin `siege-fab.css?v=5`.
+  - **Verification.** Real run, local Spring Boot, headless Chromium at 390x844 (DPR 2). After banking AP to a ready Ultimate the corona computed `visible`/opacity 1, and the screenshot shows the sun rays round the knight. Unleash still evolved Pylme and reset charge to 5/20. No page errors.
+
 Original prompt: Add a help button to that list before the quit button.
 
 - November 30, 2026 **Siege phone battle menu: Help tile.**
