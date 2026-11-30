@@ -617,22 +617,75 @@
     for (var i = 0; i < fabs.length; i++) {
       if (fabs[i].closest('[hidden]')) continue;
       var r = fabs[i].getBoundingClientRect();
-      if (r.width && r.bottom > 0 && Math.abs(r.left + r.width / 2 - vw / 2) < vw * 0.15) return r;
+      if (r.width && r.bottom > 0 && Math.abs(r.left + r.width / 2 - vw / 2) < vw * 0.15) {
+        return { rect: r, el: fabs[i] };
+      }
     }
     return null;
+  }
+
+  // The FAB row's layer: the tray goes one below it, so the flanks' gold rims
+  // lap over its foot as they do over the Arena's trays.
+  function fabLayer(el) {
+    for (var n = el; n && n !== document.body; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.position === 'fixed' && cs.zIndex !== 'auto') return Number(cs.zIndex) || 0;
+    }
+    return 0;
+  }
+
+  // The buttons that flank the FAB on its row (the Arena's and landing's
+  // .sn-flank wings, the hub's Siege / Dominion plates).
+  function fabFlanks(fab) {
+    var out = [];
+    var cy = fab.top + fab.height / 2;
+    var nodes = document.querySelectorAll('.sn-flank, .sg-stage-mode');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].closest('[hidden]')) continue;
+      var r = nodes[i].getBoundingClientRect();
+      if (r.width && Math.abs(r.top + r.height / 2 - cy) < fab.height / 2) out.push({ el: nodes[i], rect: r });
+    }
+    return out;
+  }
+
+  function cssPx(name, fallback) {
+    var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+    return isFinite(v) && v > 0 ? v : fallback;
   }
 
   function placeTray(p) {
     if (!p) return;
     var vw = window.innerWidth, vh = window.innerHeight;
     var w = p.offsetWidth;
-    var fab = visibleFab();
-    var bottom, cx, cyUp, rad;
+    var found = visibleFab();
+    var fab = found && found.rect;
+    var bottom, cx, cyUp, rad, dy;
     if (fab) {
+      // The Arena's geometry (style.css .drawer.is-fab-tray): the foot sits
+      // 2px below the flanks' top edge so the rims overlap, and the divot is
+      // the flanks' own cut circle, centred half a flank height below the foot.
+      var flankH = cssPx('--sn-flank-h', 56);
       cx = fab.left + fab.width / 2;
       cyUp = vh - (fab.top + fab.height / 2);
-      rad = fab.width / 2 + 5;                // the flanks' cut: the FAB's radius plus a 5px gap
-      bottom = Math.round(cyUp + rad * 0.62); // the foot crosses the medallion's upper half
+      rad = cssPx('--sn-flank-r', fab.width / 2 + 5);
+      // Rest on the flanks actually there (a page's wings can be taller than
+      // the shield's); with none, where the shield's flanks would stand.
+      var flanks = fabFlanks(fab);
+      var top = fab.top + fab.height / 2 - flankH / 2;
+      var layers = [fabLayer(found.el)];
+      var inPage = false;
+      flanks.forEach(function (f) {
+        top = Math.min(top, f.rect.top);
+        var layer = fabLayer(f.el);
+        if (layer) layers.push(layer); else inPage = true;
+      });
+      // Wings drawn in the page itself (the hub's) can't be layered over the
+      // tray, so the foot meets their top edge instead of lapping under it.
+      bottom = Math.round(vh - top - (inPage ? 0 : 2));
+      dy = flankH / 2 + (bottom - Math.round(cyUp + flankH / 2 - 2));
+      // Under the lowest of the FAB row's layers, so every rim laps the foot.
+      var z = Math.min.apply(null, layers.filter(function (n) { return n > 1; }).concat([100000]));
+      p.style.zIndex = z < 100000 ? String(z - 1) : '';
     } else {
       var r = trayOpener && trayOpener.getBoundingClientRect();
       var low = r && r.width && r.top > vh / 2;
@@ -640,6 +693,8 @@
       cx = r && r.width ? r.left + r.width / 2 : vw / 2;
       cyUp = r && r.width ? vh - (r.top + r.height / 2) : 0;
       rad = r && r.width ? Math.max(r.width, r.height) / 2 : 24;
+      dy = bottom - cyUp;
+      p.style.zIndex = '';
     }
     var left = Math.max(8, Math.min(vw - w - 8, Math.round(fab ? cx - w / 2 : (vw - w) / 2)));
     p.classList.toggle('hm-on-fab', Boolean(fab));
@@ -647,7 +702,7 @@
     p.style.bottom = bottom + 'px';
     p.style.setProperty('--hm-bottom', bottom + 'px');
     p.style.setProperty('--hm-dx', Math.round(cx - left) + 'px');
-    p.style.setProperty('--hm-dy', Math.round(bottom - cyUp) + 'px');
+    p.style.setProperty('--hm-dy', Math.round(dy) + 'px');
     p.style.setProperty('--hm-dr', Math.round(rad) + 'px');
   }
 

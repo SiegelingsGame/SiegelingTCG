@@ -8,7 +8,14 @@ Original prompt: Wherever the music player is shown it should be the new tray fo
   - **Width (follow-up).** The tray is never wider than the FAB HUD's top. It uses the Arena's own `--arena-tray-w` rule: the left flank's top corner to the right one's, 210px flank max (`clamp(210px, 20vw, 380px)` on ≥1024x601), less the flank tuck.
     - Measured: 338px at 390 and 268px at 320, the same as the Arena's options tray at each size, and 430px on an 844x390 landscape phone, again matching the Arena.
     - Short-landscape changes that come with the narrower tray: a 42% hero, slimmer row buttons and no "Now Playing" label, so song names in the list read in full. Transport buttons are `flex: 0 0 auto`, so the play button stays a 48px circle.
-  - **Pins.** `hub-music.js?v=15`, `hub-music.css?v=7`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
+  - **Flush (follow-up).** Measured against the Arena's docked tray, the floating tray was not flush. Its foot sat 6-10px into the flanks, and its layer (10050) put it over their rims. `placeTray()` now copies the Arena's geometry:
+    - **Foot.** 2px below the top of the flanks actually on the FAB row: `.sn-flank` or the hub's `.sg-stage-mode`, whose top wins when it is taller. With no flanks, the foot goes where the shield's flanks would stand.
+    - **Divot.** `--sn-flank-r`, centred half a flank height below the foot.
+    - **Layer.** The tray goes one below the lowest fixed layer among the FAB and its flanks, so their gold rims lap over its foot.
+    - **Hub exception.** The hub's wings are drawn in the page and can't be layered over the tray, so there the foot meets their top edge with no overlap.
+    - **Measured** (foot / flank top / divot centre / FAB centre): Arena 767/765/795/793; landing 770/768/802/800 with the flank rim on top; hub 772/772/802/800; Arena landscape 330/328/353/351 with the flank rim on top; Siege 774/none/802/800.
+    - **Animation.** The iris was sampled mid-open: `clip-path` grows from `circle(36px)` at the FAB through `circle(70%+19px)` and `circle(127%+5px)` to `circle(150%)` with opacity 0.3 → 1 over ~350ms, and the reverse runs on close before removal. The Arena tray keeps its own clip-path iris.
+  - **Pins.** `hub-music.js?v=16`, `hub-music.css?v=7`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
   - **Verification.** `node --check`. Headless Chromium against the merged tree, with a song resumed:
     - Pages and sizes: landing at 390x844, hub at 390x844, 320x568 and 1920x1080, Siege at 390x844, and the Arena's landscape fallback at 844x390.
     - Each time the panel is `hm-tray hm-on-fab`, on screen, with its foot above the FAB's centre and nothing overflowing the tray.
