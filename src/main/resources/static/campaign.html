@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/style.css?v=332">
 <link rel="stylesheet" href="/css/shield-navigation.css?v=30">
-<link rel="stylesheet" href="/css/campaign.css?v=21">
+<link rel="stylesheet" href="/css/campaign.css?v=22">
 <link rel="preload" as="image" href="/img/sprites/squire-bob/adventure-frames.png">
 <script src="/js/hub-music.js?v=14" data-autoinit></script>
 </head>
@@ -72,18 +72,19 @@
         <div class="cm-world" id="cmWorld"></div>
         <button type="button" class="cm-world-close" id="cmWorldClose">Back to the Wildlands</button>
       </div>
-      <!-- Walking HUD: SiegelinQ menu | site FAB | A (interact, labelled with what A will do). -->
+      <!-- Walking HUD: Quests | FAB (SiegelinQ fan) | action (icon + verb for whatever is in reach).
+           While a SiegelinQ tray is open the same flanks become Back/Close and the tray's action. -->
       <div class="cm-cta sn-dock cm-walk-dock">
-        <button class="sn-flank is-left" data-open-q type="button">SiegelinQ</button>
-        <button class="sn-flank is-right cm-act-btn" data-act-btn type="button" aria-label="Interact"><b class="cm-act-a" aria-hidden="true">A</b><span data-act-label>Explore</span></button>
+        <button class="sn-flank is-left cm-dock-flank" data-dock-left type="button"><i class="cm-flank-ico" data-dock-left-ico aria-hidden="true">&#x2756;</i><span data-dock-left-label>Quests</span></button>
+        <button class="sn-flank is-right cm-dock-flank cm-act-btn" data-act-btn type="button" aria-label="Interact"><i class="cm-flank-ico" data-act-ico aria-hidden="true">&#x25C8;</i><span data-act-label>Look around</span></button>
       </div>
     </section>
 
     <section class="cm-screen" id="screenLand">
       <div class="cm-stage cm-stage-ow" id="cmStage"></div>
       <div class="cm-cta sn-dock cm-walk-dock">
-        <button class="sn-flank is-left" data-open-q type="button">SiegelinQ</button>
-        <button class="sn-flank is-right cm-act-btn" data-act-btn type="button" aria-label="Interact"><b class="cm-act-a" aria-hidden="true">A</b><span data-act-label>Explore</span></button>
+        <button class="sn-flank is-left cm-dock-flank" data-dock-left type="button"><i class="cm-flank-ico" data-dock-left-ico aria-hidden="true">&#x2756;</i><span data-dock-left-label>Quests</span></button>
+        <button class="sn-flank is-right cm-dock-flank cm-act-btn" data-act-btn type="button" aria-label="Interact"><i class="cm-flank-ico" data-act-ico aria-hidden="true">&#x25C8;</i><span data-act-label>Look around</span></button>
       </div>
     </section>
 
@@ -127,18 +128,20 @@
   </main>
 </div>
 
-<!-- Rally menu: the campaign's own pause menu, opened from the shield FAB. -->
+<!-- SiegelinQ: the FAB opens a fan of buttons docked on the FAB (as the Arena's
+     options do); each button swaps the fan for its own docked tray. The dock's
+     flanks carry Back/Close and the tray's action, so the tray needs no buttons row. -->
 <div class="cm-menu" id="cmMenu" hidden>
   <div class="cm-menu-scrim" data-menu-close></div>
-  <section class="cm-menu-sheet" role="dialog" aria-modal="true" aria-labelledby="cmMenuTitle">
-    <header class="cm-menu-head">
+  <section class="cm-tray" role="dialog" aria-modal="true" aria-labelledby="cmMenuTitle">
+    <header class="cm-tray-head">
       <button type="button" class="cm-menu-back" id="cmMenuBack" aria-label="Back" hidden>&lsaquo;</button>
       <div class="cm-menu-titles">
-        <span class="cm-eyebrow" id="cmMenuEyebrow">Rally of the Realms</span>
-        <h2 id="cmMenuTitle">Rally Menu</h2>
+        <h2 id="cmMenuTitle">SiegelinQ</h2>
+        <span class="cm-eyebrow" id="cmMenuEyebrow"></span>
       </div>
-      <button type="button" class="cm-menu-x" data-menu-close aria-label="Close menu">&times;</button>
     </header>
+    <div class="cm-menu-tabs" id="cmMenuTabs" hidden></div>
     <div class="cm-menu-body" id="cmMenuBody"></div>
   </section>
 </div>
@@ -155,6 +158,6 @@
 <script src="/js/card-binder-visual.js?v=37"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
 <script src="/js/campaign-adventure-map.js?v=3"></script>
-<script src="/js/campaign.js?v=23"></script>
+<script src="/js/campaign.js?v=24"></script>
 </body>
 </html>

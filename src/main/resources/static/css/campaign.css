@@ -1227,9 +1227,6 @@ button.cm-item { cursor: pointer; }
 /* The bottom notch sits on the cell edge; lift the name clear of it. */
 .cm-cell-unit { padding-bottom: 12%; }
 /* The menu sheet hugs its content (up to the screen) instead of stretching empty. */
-.cm-menu { align-items: center; }
-.cm-menu-sheet { max-height: calc(100% - var(--sn-dock-h, 80px) - 12px - var(--sn-sat, env(safe-area-inset-top))); }
-@media (max-width: 639px) { .cm-menu { align-items: stretch; } .cm-menu-sheet { max-height: none; } }
 
 /* ---- Walking dock: SiegelinQ | FAB | A ----
    The overworld's own A button and prompt pill give way to the dock's right flank,
@@ -1237,16 +1234,7 @@ button.cm-item { cursor: pointer; }
 #screenWorld .cm-ow-btn-a, #screenLand .cm-ow-btn-a,
 #screenWorld .cm-ow-prompt, #screenLand .cm-ow-prompt { display: none !important; }
 #screenWorld .cm-ow-stick, #screenLand .cm-ow-stick { bottom: calc(var(--sn-dock-h, 80px) + 8px); }
-.cm-act-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.cm-act-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cm-act-a {
-  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 14px; font-weight: 800; color: #fff;
-  background: radial-gradient(circle at 35% 30%, #ff8a9a, #e74c5c 60%, #b83240);
-  box-shadow: 0 2px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35);
-}
-.cm-act-btn:not(.is-live) span { opacity: .7; }
-.cm-act-btn.is-live { filter: drop-shadow(0 0 10px rgba(255,120,140,.45)); }
+
 
 /* ---- ArenaTeam board with real card faces (5:7 cells) ---- */
 .cm-board {
@@ -1505,4 +1493,157 @@ html[data-cm-filter="noir"] .cm-road-view { filter: grayscale(1) contrast(1.18);
 }
 @media (prefers-reduced-motion: reduce) {
   .cm-prologue .cm-prologue-actors * { animation: none !important; }
+}
+
+/* ---- Walking dock flanks: Quests | FAB | action ----
+   Each flank carries a glyph in a small gilt medallion and a serif label, like the
+   Arena's dock; the action flank turns gold when something is in reach and reads
+   as a quiet "Look around" otherwise. */
+.sn-flank.cm-dock-flank { flex-direction: row; align-items: center; justify-content: center; gap: 9px; }
+.cm-dock-flank > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: Georgia, "Iowan Old Style", serif; font-weight: 700; letter-spacing: .02em;
+}
+.cm-flank-ico {
+  flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+  font-style: normal; font-size: 13px; line-height: 1; color: #fff3c9;
+  background: radial-gradient(circle at 35% 30%, rgba(255,243,201,.28), rgba(10,12,40,.55) 70%);
+  box-shadow: inset 0 0 0 1.5px rgba(230,201,117,.85), 0 1px 2px rgba(0,0,0,.4);
+}
+.sn-flank.is-gold .cm-flank-ico {
+  color: #3b2306;
+  background: radial-gradient(circle at 35% 30%, #fffbe6, #ffd77a 70%);
+  box-shadow: inset 0 0 0 1.5px rgba(122,76,18,.75);
+}
+.cm-act-btn.is-idle > span, .cm-act-btn.is-idle .cm-flank-ico { opacity: .62; }
+.cm-act-btn.is-live.is-gold { animation: cm-act-glow 1.8s ease-in-out infinite; }
+@keyframes cm-act-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255,201,90,0)); }
+  50% { filter: drop-shadow(0 0 10px rgba(255,201,90,.55)); }
+}
+@media (prefers-reduced-motion: reduce) { .cm-act-btn.is-live.is-gold { animation: none; } }
+
+/* ---- SiegelinQ tray: docked on the FAB like the Arena's trays ----
+   The tray is the flanks' roof: its foot rests on their top edge, it spans from the
+   left flank's top corner to the right one's, and a gold-rimmed divot clears the FAB.
+   Same geometry as style.css's .drawer.is-fab-tray (kept under campaign classes so
+   game.js's battle state never sees it). */
+body.cm-menu-open { overflow: hidden; }
+.cm-menu { position: fixed; inset: 0; z-index: 70; display: block; }
+.cm-menu-scrim {
+  position: absolute; left: 0; right: 0; top: 0; bottom: var(--sn-dock-h, 88px);
+  background: linear-gradient(180deg, rgba(4,6,14,.12), rgba(4,6,14,.5)); backdrop-filter: none;
+}
+.cm-tray {
+  --tray-rim: #d9b45f;
+  --tray-flank-max: 210px;
+  --tray-divot-y: calc(100% + var(--sn-flank-h, 56px) / 2);
+  --tray-divot-r: var(--sn-flank-r, 36px);
+  --tray-pad: max(10px, env(safe-area-inset-left, 0px));
+  --tray-w: calc(2 * min((100vw - 2 * var(--tray-pad) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--tray-flank-max))
+    + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+  position: absolute; left: 0; right: 0; margin: 0 auto; width: var(--tray-w);
+  bottom: calc(var(--sn-dock-h, 88px) - 10px);
+  max-height: min(64dvh, calc(100dvh - var(--sn-dock-h, 88px) - 28px - var(--sn-sat, env(safe-area-inset-top, 0px))));
+  display: flex; flex-direction: column;
+  padding: 10px 12px 20px;
+  border: 2px solid var(--tray-rim); border-radius: 20px 20px 0 0;
+  box-shadow: 0 -14px 30px rgba(0,0,0,.45);
+  background:
+    radial-gradient(circle at 50% var(--tray-divot-y),
+      transparent calc(var(--tray-divot-r) + .5px),
+      var(--tray-rim) calc(var(--tray-divot-r) + 1px), var(--tray-rim) calc(var(--tray-divot-r) + 2px),
+      transparent calc(var(--tray-divot-r) + 2.5px)) border-box,
+    radial-gradient(120% 50% at 50% 0%, color-mix(in srgb, var(--cm-gold) 14%, transparent), transparent 70%),
+    linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+  -webkit-mask: radial-gradient(circle at 50% var(--tray-divot-y), transparent calc(var(--tray-divot-r) - .5px), #000 var(--tray-divot-r));
+  mask: radial-gradient(circle at 50% var(--tray-divot-y), transparent calc(var(--tray-divot-r) - .5px), #000 var(--tray-divot-r));
+  animation: cm-tray-iris 420ms cubic-bezier(.24,.72,.28,1) both;
+}
+@media (min-width: 1024px) and (min-height: 601px) { .cm-tray { --tray-flank-max: clamp(210px, 20vw, 380px); } }
+@keyframes cm-tray-iris {
+  from { clip-path: circle(var(--tray-divot-r) at 50% calc(100% + var(--sn-flank-h, 56px) / 2)); opacity: 0; }
+  to { clip-path: circle(140% at 50% calc(100% + var(--sn-flank-h, 56px) / 2)); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .cm-tray { animation: none; } }
+.cm-tray-head { flex: 0 0 auto; position: relative; text-align: center; padding: 0 0 7px; }
+.cm-tray-head::after {
+  content: ""; position: absolute; left: 50%; bottom: 0; width: 96px; height: 1px; transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, rgba(255,196,90,.7), transparent);
+}
+.cm-tray-head h2 { margin: 0; font: 700 17px/1.15 Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: #f6e7bc; }
+.cm-tray-head .cm-eyebrow { display: block; margin-top: 2px; font-size: 10px; letter-spacing: .14em; color: rgba(246,231,188,.6); }
+.cm-tray .cm-menu-back { display: none; }
+.cm-tray .cm-menu-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 10px 2px 2px; }
+.cm-tray .cm-menu-body > * { animation: cm-tray-fade .24s ease-out both; }
+@keyframes cm-tray-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Tabs: the Arena preview's gold segmented pill. */
+.cm-menu-tabs { flex: 0 0 auto; display: flex; justify-content: center; gap: 0; margin: 9px auto 0; padding: 3px;
+  border: 1px solid rgba(217,180,95,.45); border-radius: 999px; background: rgba(6,10,28,.55); }
+.cm-menu-tabs[hidden] { display: none; }
+.cm-tab {
+  appearance: none; border: 0; cursor: pointer; min-width: 84px; padding: 6px 14px; border-radius: 999px;
+  background: transparent; color: rgba(246,231,188,.6); font: 700 11.5px/1 Georgia, serif; letter-spacing: .14em; text-transform: uppercase;
+}
+.cm-tab.is-on { color: #3b2306; background: linear-gradient(180deg, #fff0b8 0%, #ffc95a 55%, #e89a2a 100%); box-shadow: 0 0 12px rgba(255,196,90,.35); }
+
+/* The fan: four columns of icon buttons, as the Arena's options tray. */
+.cm-fan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cm-fan-btn {
+  position: relative; appearance: none; cursor: pointer; min-width: 0; min-height: 62px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 7px 2px;
+  border-radius: 10px; border: 1px solid rgba(208,201,245,.25);
+  background: linear-gradient(180deg, rgba(213,207,255,.12), rgba(11,12,47,.55)); color: #f8efd7;
+  animation: cm-tray-fade .3s ease-out both;
+}
+.cm-fan-btn:nth-child(4n+2) { animation-delay: .03s; } .cm-fan-btn:nth-child(4n+3) { animation-delay: .06s; } .cm-fan-btn:nth-child(4n) { animation-delay: .09s; }
+.cm-fan-ico { font-size: 19px; line-height: 1; color: #ffe6a3; text-shadow: 0 0 10px rgba(255,201,90,.35); }
+.cm-fan-btn b { font: 700 9.5px/1.1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #f6e7bc; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-fan-btn em {
+  position: absolute; top: 3px; right: 4px; font-style: normal; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 999px;
+  background: rgba(255,201,90,.2); color: #ffe6a3; border: 1px solid rgba(255,201,90,.35);
+}
+.cm-fan-btn:focus-visible { outline: 2px solid #ffe6a3; outline-offset: -3px; }
+@media (hover: hover) { .cm-fan-btn:hover { border-color: #ffe6a3; color: #fff5dc; } }
+.cm-fan-btn.is-akhar { border-color: rgba(255,120,120,.6); background: linear-gradient(180deg, rgba(255,110,110,.22), rgba(60,8,20,.6)); }
+.cm-fan-btn.is-site .cm-fan-ico { color: #b9cbff; }
+
+/* Panels inside the narrower tray. */
+.cm-tray .cm-mon-grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
+.cm-tray .cm-dex-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.cm-tray .cm-sigils { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.cm-tray .cm-sigil { min-height: 170px; }
+.cm-tray .cm-detail-art { height: 150px; }
+.cm-tray .cm-squad-slot { min-height: 128px; }
+.cm-music-host { min-height: 120px; }
+.cm-music-host > * { max-width: 100%; }
+
+/* The FAB wears a lit rim while its fan or a tray is open. */
+body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
+
+/* Tray-sized panels: two Siegeling tiles a row with the role badge under the text,
+   a compact three-up Sigil grid, so the common trays fit without scrolling. */
+.cm-tray .cm-mon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cm-tray .cm-mon { padding: 6px 8px; gap: 8px; }
+.cm-tray .cm-mon .cm-fig { width: 48px; height: 40px; }
+.cm-tray .cm-mon-txt b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-tray .cm-mon-badge { position: static; align-self: flex-end; margin-left: auto; flex: 0 0 auto; }
+.cm-tray .cm-mon:has(.cm-mon-badge) { flex-wrap: wrap; }
+.cm-tray .cm-sigil-top { margin-bottom: 8px; font-size: 11.5px; }
+.cm-tray .cm-sigils { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cm-tray .cm-sigil { min-height: 0; padding: 7px 6px 8px; gap: 1px; border-radius: 12px; text-align: center; align-items: center; }
+.cm-tray .cm-sigil .cm-fig { height: 46px; margin: 0 0 3px; }
+.cm-tray .cm-sigil-el { position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; }
+.cm-tray .cm-sigil-lock { top: 5px; right: 6px; font-size: 11px; }
+.cm-tray .cm-sigil b { font-size: 11.5px; }
+.cm-tray .cm-sigil small { font-size: 9.5px; line-height: 1.2; }
+.cm-tray .cm-sigil em { margin-top: 5px; padding: 3px 4px; font-size: 8.5px; border-radius: 7px; width: 100%; }
+.cm-tray .cm-squad-slot { min-height: 116px; padding-top: 20px; }
+.cm-tray .cm-squad-slot .cm-fig { height: 56px; }
+.cm-tray .cm-squad + .cm-menu-h, .cm-tray .cm-squad ~ .cm-menu-h { margin-top: 10px; }
+/* Long actions ("Manage ArenaTeam", "Challenge Lady Pyla") wrap to two lines rather than clip. */
+.cm-dock-flank > span {
+  white-space: normal; text-align: left; line-height: 1.08; font-size: 14px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }

@@ -1,3 +1,25 @@
+Original prompt: Fix the view of these buttons, make them more thematic; the A button and Explore text is bad. Also integrate the SiegelinQ into the FAB tray, breaking up the full-page menu into a single tray menu with buttons that open different trays. Taking inspiration from the recent Arena mode redesigns.
+
+- November 30, 2026 **Campaign: SiegelinQ becomes a FAB tray; themed walking flanks.**
+  - **Change.**
+    - **Walking dock.** Now reads `❖ Quests | FAB | action`. Each flank carries a glyph in a small gilt medallion and a serif label, replacing the pink "A" badge and "Explore". The action flank names what is in reach, with a matching glyph: ⚔ battles, ♛ knights, ✦ Legendary, ⇢ gates/travel, ❝ talk, ▦ ArenaTeam. It turns gold with a soft glow when something is near and reads as a dimmed "◈ Look around" otherwise. Long actions wrap to two lines. Quests opens the Journal tray.
+    - **SiegelinQ fan and trays.**
+      - The FAB opens a fan docked on it (the full-page sheet is gone): a 4-column tray of icon buttons with count badges (Follower, ArenaTeam, SiegeSquad, Box, Bag, CoDex, Squire, Journal, Sigils, Music, Settings, Hub, plus Akhar once unlocked).
+      - Each button swaps the fan for its own docked tray. The tray uses the same geometry as the Arena's `.drawer.is-fab-tray`: its foot rests on the flank tops, it spans corner to corner, and a gold-rimmed divot clears the FAB with an iris reveal. It lives under campaign classes (`.cm-tray`) so `game.js` battle state never sees it.
+      - The flanks carry the tray's chrome: `✕ Close | ⌂ Main Menu` on the fan, `‹ Back | action` in a tray. The actions are Save Squad (gold), Play/Pause in Music (the hub player mounted in the tray), ArenaTeam from a Siegeling, and Close elsewhere.
+      - Long pages are split into gold pill tabs: Box | Bag, Quests | Log.
+      - CoDex opens on the starter's element; Sigils use a compact three-up grid; Box/Squad tiles show two per row with the role badge under the text.
+      - Hub (or Main Menu) opens the site shield.
+    - **Cleanup.** Removed dead code: the old menu home's team cards and status strip, the combined Box & Bag page, and `minis`.
+    - **Pins.** `campaign.css?v=22`, `campaign.js?v=24`.
+  - **Verification.** `node --check`. Headless Chromium against the local app (`spring-boot:run`, real run) at 390×844 and 1920×1080:
+    - **Walking.** The dock reads `❖Quests | ◈Look around[idle]`, with no `.cm-act-a`. Walking up to the ArenaTeam sign turns it gold `▦ Manage ArenaTeam` (wrapping to two lines on phones).
+    - **Fan.** The FAB opens 12 buttons. The tray foot sits on the flank tops (774 vs 772 at 390; 1010 vs 1008 at 1920) and spans the flank corners. The flanks read `Close | Main Menu`.
+    - **Every tray.** Follower, SiegeSquad, Box, Bag, CoDex, Squire, Journal, Sigils, Music and Settings all open with no horizontal overflow, and the left flank goes back. The tabs switch Box↔Bag and Quests↔Log.
+    - **Scroll.** Follower, Squad, Box, Bag and Squire don't scroll. CoDex scroll went from 4964px to 245px and Sigils from 1119px to 187px.
+    - **Actions.** Save Squad → "SiegeSquad saved." and back to the fan. Main Menu closes the tray and opens the shield.
+    - No page errors.
+
 Original prompt: Deploy
 
 - November 30, 2026 **Merged main (#1307: music tray, Energy Dossier, Hand / Return to Battle) into the battle-center branch for release.**
@@ -197,6 +219,14 @@ Original prompt: This text, some is redundant, some over explains similar things
     - `/js/config.js` keeps `apiBaseUrl: ''`; `/api/game/options` 200 in 0.21s with 7 decks, 25 trainers, 219 catalog cards, 12 live elements.
     - The live `game.js` and `style.css` are byte-identical to the repo, contain `data-targeting-category` / `BATTLE_TARGETING_ICONS` / `--tgt-accent` / `battleTargetingPulse`, and no longer contain `battle-targeting-steps`, `Acting Siegeling:`, `Tap Cancel below` or `Preview arrows fan out` — so the published build is this one, not a stale bundle.
     - Headless Chromium against the live `/play` at 1920x1080 and 390x844: `renderBattleTargetingTray` in the row-attack state resolves `--tgt-accent: 255, 128, 96` from the deployed CSS and renders exactly five visible parts — `Flameburst` / `Deal 2 damage to the selected enemy row` / `Pick a row to attack` / `Tap any enemy in a glowing row — the whole row is hit.` / `↺ Change move`.
+Original prompt: Deploy
+
+- November 26, 2026 **ArenaTeam formation drag-and-drop / links (#1285) merged and live.**
+  - **Change.** Merged #1285 to `main` (`b6561911`); Deploy run `45902254563` succeeded.
+  - **Verification.**
+    - **Assets and health.** Live `/campaign` serves `campaign.css?v=18`, `campaign.js?v=20`. `/api/cards/editor` (Hosting + Cloud Run direct) → `FIRESTORE`, `liveEditingEnabled=true`, `firestoreAvailable=true`. `config.js` `apiBaseUrl: ''`. `/api/game/options` 200.
+    - **Live API.** A new run seeds its starter on cell 7 (front center).
+    - **Headless 390×844 on live `/campaign`.** Rows read Front/Middle/Back with the starter in the top (front) row; the bench shows its card face. Dragging it from cell 7 to cell 6 then Save → "ArenaTeam saved.", and the server stored `{breezee: 6}`. No page errors. The test run was abandoned.
 
 Original prompt: The bottom should show the cards with notches to guide your placement, enable drag and drop onto the board. Also when notches connect show a link connection or combo connection.
 
