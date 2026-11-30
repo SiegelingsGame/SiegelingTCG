@@ -5548,10 +5548,67 @@ function isMobileBattleTargetingCameraActive() {
     return isBattleTargetSelectionActive() && isPortraitMobileHudLayout();
 }
 
+// Which battle-center face the docked overlay shows: the move fan while the
+// player's Siegeling waits on orders, the targeting panel once a move is
+// aimed, or nothing (playback, enemy turn, other layouts).
+function getBattleCenterHudMode() {
+    if (!usesBattleCenterLayout() || gameState?.currentPhase !== 'BATTLE') {
+        return null;
+    }
+    const pending = gameState?.pendingBattle;
+    if (!pending) {
+        return null;
+    }
+    if (isBattleTargetSelectionActive()) {
+        return isMobileBattleTargetingCameraActive() && getActiveBattleTargetAbility() ? 'target' : null;
+    }
+    if (window.SieglingsActionQueue?.isPresentationBusy?.()) {
+        return null;
+    }
+    const count = (pending.abilities || []).filter((a) => !a.fromPrintedPassive).length;
+    return count > 0 && count <= 5 ? 'moves' : null;
+}
+
+function renderBattleCenterHud(hud, mode) {
+    const pending = gameState.pendingBattle;
+    const html = mode === 'target'
+        ? renderBattleCenterTargeting(getActiveBattleTargetAbility(), { inHud: true })
+        : renderBattleCenterFan(getSortedBattleAbilities(pending.abilities).filter((a) => !a.fromPrintedPassive));
+    hud.classList.add('is-battle-center');
+    hud.dataset.bcMode = mode;
+    // render() runs on every state tick; rebuilding the plates mid-press would
+    // drop a long-press, so only touch the DOM when the content changed.
+    if (hud.dataset.bcHtml !== html) {
+        hud.dataset.bcHtml = html;
+        hud.innerHTML = html;
+        if (mode === 'moves') bindBattleAbilityHovers(hud);
+    }
+    hud.classList.remove('hidden');
+    document.body.classList.add('battle-center-hud');
+    placeMobileTargetingHudOverDock(hud);
+}
+
+function clearBattleCenterHud(hud) {
+    document.body.classList.remove('battle-center-hud');
+    if (!hud) return;
+    hud.classList.remove('is-battle-center');
+    delete hud.dataset.bcMode;
+    delete hud.dataset.bcHtml;
+}
+
 function renderMobileTargetingHud() {
     const hud = document.getElementById('mobileTargetingHud');
     if (!hud) {
         return;
+    }
+    const battleCenterMode = getBattleCenterHudMode();
+    if (battleCenterMode) {
+        renderBattleCenterHud(hud, battleCenterMode);
+        return;
+    }
+    if (hud.classList.contains('is-battle-center')) {
+        clearBattleCenterHud(hud);
+        hud.innerHTML = '';
     }
     if (!isMobileBattleTargetingCameraActive()) {
         hud.classList.add('hidden');
@@ -5564,17 +5621,6 @@ function renderMobileTargetingHud() {
     if (!ability || !pending) {
         hud.classList.add('hidden');
         hud.innerHTML = '';
-        return;
-    }
-
-    // Phone with the knight FAB docked: the targeting panel takes the move
-    // fan's frame, so picking a move reads as the fan turning over.
-    const battleCenter = usesBattleCenterLayout();
-    hud.classList.toggle('is-battle-center', battleCenter);
-    if (battleCenter) {
-        hud.innerHTML = renderBattleCenterTargeting(ability, { inHud: true });
-        hud.classList.remove('hidden');
-        placeMobileTargetingHudOverDock(hud);
         return;
     }
 
@@ -5612,10 +5658,44 @@ function placeMobileTargetingHudOverDock(hud = document.getElementById('mobileTa
     if (!rect.height) {
         return;
     }
+    if (hud.classList.contains('is-battle-center')) {
+        placeBattleCenterHud(hud, rect);
+        return;
+    }
     hud.style.top = `${Math.round(rect.top)}px`;
     hud.style.left = `${Math.round(rect.left)}px`;
     hud.style.width = `${Math.round(rect.width)}px`;
     hud.style.height = `${Math.round(rect.height)}px`;
+}
+
+// The battle center runs edge to edge from the arena's bottom line down to
+// the wings' top edge, with its hub notch cut on the FAB at the wings' own
+// radius (--sn-flank-r), so the plates, the wings and the FAB read as one
+// control. Geometry comes from the live FAB so a landscape or resized FAB
+// still lines up.
+function placeBattleCenterHud(hud, dockRect) {
+    const fab = arenaShieldNav?.fab || document.querySelector('.sn-fab');
+    const fabRect = fab?.getBoundingClientRect();
+    const rootStyle = getComputedStyle(document.documentElement);
+    const flankH = parseFloat(rootStyle.getPropertyValue('--sn-flank-h')) || 56;
+    const flankR = parseFloat(rootStyle.getPropertyValue('--sn-flank-r')) || 36;
+    const top = Math.round(dockRect.top);
+    let bottom = Math.round(dockRect.bottom);
+    let hubX = window.innerWidth / 2;
+    let hubY = bottom - top + flankH / 2;
+    if (fabRect && fabRect.height) {
+        const cy = fabRect.top + fabRect.height / 2;
+        bottom = Math.round(cy - flankH / 2);
+        hubX = fabRect.left + fabRect.width / 2;
+        hubY = cy - top;
+    }
+    hud.style.top = `${top}px`;
+    hud.style.left = '0px';
+    hud.style.width = `${window.innerWidth}px`;
+    hud.style.height = `${Math.max(0, bottom - top)}px`;
+    hud.style.setProperty('--bc-hub-x', `${Math.round(hubX)}px`);
+    hud.style.setProperty('--bc-hub-y', `${Math.round(hubY)}px`);
+    hud.style.setProperty('--bc-hub-r', `${flankR}px`);
 }
 
 if (typeof window !== 'undefined') {
@@ -18133,22 +18213,43 @@ function usesBattleCenterLayout() {
         && window.matchMedia('(max-width: 767px) and (orientation: portrait)').matches;
 }
 
-function renderBattleCenterCost(ability) {
-    const energy = getAbilityRequiredEnergy(ability);
-    if (energy <= 0) {
-        return '<span class="bc-cost bc-cost-free">Free</span>';
+// How much of a move's cost the player holds right now. Neutral costs draw
+// on any element, matching EnergyService.canAfford.
+function getBattleCenterEnergy(ability) {
+    const need = getAbilityRequiredEnergy(ability);
+    const element = String(ability?.requiredElement || ability?.costElement || '').toUpperCase();
+    const have = !element || element === 'NEUTRAL'
+        ? getPlayerTotalSpendableEnergy()
+        : getPlayerEnergyAmount(element);
+    return { need, have, element: element.toLowerCase(), charge: need > 0 ? Math.min(1, have / need) : 1 };
+}
+
+// Pips: lit for energy you hold, hollow for what is missing, plus a readout.
+function renderBattleCenterEnergy(ability) {
+    const { need, have, element } = getBattleCenterEnergy(ability);
+    if (need <= 0) {
+        return '<span class="bc-energy is-free"><span class="bc-energy-label">Free</span></span>';
     }
-    const element = String(ability?.requiredElement || ability?.costElement || '').toLowerCase();
-    if (!element) {
-        return `<span class="bc-cost">${energy} energy</span>`;
-    }
-    const shown = Math.min(energy, 5);
-    let tokens = '';
+    const shown = Math.min(need, 5);
+    let pips = '';
     for (let i = 0; i < shown; i += 1) {
-        tokens += `<span class="energy-token solid-token token-${element}"></span>`;
+        const lit = i < have;
+        pips += `<span class="bc-pip${lit ? ' is-lit' : ''}" style="--i:${i}"></span>`;
     }
-    const more = energy > shown ? `<span class="bc-cost-more">x${energy}</span>` : '';
-    return `<span class="bc-cost" aria-label="${escapeHtmlAttribute(`${energy} ${formatElementLabel(element)}`)}">${tokens}${more}</span>`;
+    const short = Math.max(0, need - have);
+    let label;
+    if (ability.affordable) {
+        // Ready: the pips are the cost; name the element it is paid in.
+        label = `<span class="bc-energy-label">${escapeHtml(formatElementLabel(element ? element.toUpperCase() : 'energy'))}</span>`;
+    } else if (short > 0) {
+        label = `<span class="bc-energy-label is-short">Need ${short} more</span>`;
+    } else {
+        label = '<span class="bc-energy-label is-short">Unavailable</span>';
+    }
+    const more = need > shown ? `<span class="bc-cost-more">x${need}</span>` : '';
+    const aria = `${need} ${formatElementLabel(element ? element.toUpperCase() : 'energy')} needed, ${have} held`;
+    return `<span class="bc-energy token-tint-${element || 'neutral'}" aria-label="${escapeHtmlAttribute(aria)}">`
+        + `<span class="bc-pips">${pips}${more}</span>${label}</span>`;
 }
 
 function battleCenterSlotColor(ability) {
@@ -18166,6 +18267,7 @@ function renderBattleCenterFan(abilities) {
     // from one shield face.
     html += '<svg class="bc-fan-seams" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
         + '<path d="M32 0 46 100M68 0 54 100M0 54H39.6M60.4 54H100"/></svg>';
+    html += '<span class="bc-hub-ring" aria-hidden="true"></span>';
     for (let slot = 1; slot <= 5; slot += 1) {
         const ability = bySlot[slot];
         if (!ability) {
@@ -18177,13 +18279,17 @@ function renderBattleCenterFan(abilities) {
         const weakness = formatBattleAbilityWeaknessPreview(ability);
         const tip = `${moveName}: ${effectLine}${weakness ? ` ${weakness}` : ''}`;
         const disabled = ability.affordable ? '' : 'disabled';
-        html += `<button class="battle-ability-btn bc-slot bc-slot-${slot}${ability.affordable ? '' : ' is-locked'}" type="button"`
+        const energy = getBattleCenterEnergy(ability);
+        // The plate fills from the hub with the cost's element as far as the
+        // energy held covers it; a ready move is full and shimmers.
+        html += `<button class="battle-ability-btn bc-slot bc-slot-${slot}${ability.affordable ? ' is-ready' : ' is-locked'}" type="button"`
             + ` data-ability-index="${ability.index}" ${disabled} title="${escapeHtmlAttribute(tip)}"`
-            + ` style="--slot-el:${battleCenterSlotColor(ability)}">`
+            + ` style="--slot-el:${battleCenterSlotColor(ability)};--charge:${energy.charge.toFixed(3)};--slot-i:${slot}">`
+            + '<span class="bc-slot-charge" aria-hidden="true"></span>'
             + '<span class="bc-slot-body">'
             + `<span class="bc-slot-name">${escapeHtml(moveName)}</span>`
             + `<span class="bc-slot-effect">${escapeHtml(effectLine)}</span>`
-            + renderBattleCenterCost(ability)
+            + renderBattleCenterEnergy(ability)
             + '</span></button>';
     }
     html += '</div>';
@@ -18200,10 +18306,11 @@ function renderBattleCenterTargeting(ability, options = {}) {
     const category = getBattleTargetingEffectCategory(ability);
     let html = `<div class="bc-target" data-targeting-category="${escapeHtmlAttribute(category)}" style="--slot-el:${battleCenterSlotColor(ability)}">`;
     html += '<span class="bc-target-arrows" aria-hidden="true"><i></i><i></i><i></i></span>';
+    html += '<span class="bc-hub-ring" aria-hidden="true"></span>';
     html += '<div class="bc-target-head">'
         + `<span class="bc-target-icon" aria-hidden="true">${escapeHtml(instructions.icon)}</span>`
         + `<span class="bc-target-name">${escapeHtml(instructions.moveName)}</span>`
-        + renderBattleCenterCost(ability)
+        + renderBattleCenterEnergy(ability)
         + '</div>';
     html += `<div class="bc-target-desc">${escapeHtml(instructions.effectLine)}</div>`;
     const breakdown = renderBattleAbilityCostBreakdown(ability);
@@ -18353,7 +18460,7 @@ function renderBattlePanel() {
             ? renderBattleCenterTargeting(activeTargetAbility)
             : renderBattleTargetingTray(pending, activeTargetAbility);
     } else if (battleCenter && centerAbilities.length <= 5) {
-        bodyHtml += renderBattleCenterFan(centerAbilities);
+        // Drawn by renderBattleCenterHud over this box, flush to the wings.
     } else {
         let actionsHtml = '';
         const sortedAbilities = getSortedBattleAbilities(pending.abilities).filter((a) => !a.fromPrintedPassive);

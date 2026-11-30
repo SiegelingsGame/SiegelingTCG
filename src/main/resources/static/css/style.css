@@ -23339,58 +23339,68 @@ body.mobile-battle-targeting-camera #drawerTargets {
 #drawerSelected.is-fab-tray .selected-spell-target-hint { display: none; }
 
 /* ---- Battle center (portrait phone, docked knight FAB) ------------------
-   game.js renderBattleCenterFan / renderBattleCenterTargeting. Five slots fan
-   out around the knight FAB so every move is on screen with no scrolling;
-   after a pick, the same frame becomes the targeting panel. The fan's bottom
-   centre is notched for the FAB, which sits just below in the dock. Prefix
-   .bc- (game.js). Specificity is raised on .battle-ability-btn because the
-   generic move-button rules above set padding, colours and heights. */
-/* The portrait dock box (--sg-dock-h) is fixed so the arena keeps one size
-   all match, so the fan fills that box rather than growing it. The acting
-   Siegeling's name and stats move off the panel: it is tagged ACTING on the
-   board and the Card View wing opens its full card. */
-.battle-queue-shell.battle-center {
-    --bc-notch: radial-gradient(circle 50px at 50% calc(100% + 36px), transparent 98%, #000 100%);
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    padding: 0;
-    gap: 0;
-}
-.battle-center .battle-queue-topbar,
-.battle-center .battle-queue-header { display: none; }
+   game.js renderBattleCenterFan / renderBattleCenterTargeting, drawn in the
+   body-level #mobileTargetingHud and placed by placeBattleCenterHud: edge to
+   edge from the arena's bottom line to the wings' top edge, with a hub notch
+   cut on the FAB at the wings' own radius (--bc-hub-*), so plates, wings and
+   FAB read as one control. Five plates fan around the hub (2·3·4 over 1·◯·5);
+   picking a move turns the same frame into the targeting panel. Prefix .bc-.
+   Specificity is raised on .battle-ability-btn because the generic move
+   button rules set padding, colours and heights. */
+body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
 
-.bc-fan {
+.mobile-targeting-hud.is-battle-center {
+    --bc-notch: radial-gradient(circle var(--bc-hub-r, 36px) at var(--bc-hub-x, 50%) var(--bc-hub-y, calc(100% + 28px)), transparent calc(100% - .5px), #000 100%);
+    padding: 0;
+    z-index: 70; /* under the FAB (--sn-z 75) so its corona and badge ride on top */
+}
+.mobile-targeting-hud.is-battle-center > * { pointer-events: auto; }
+
+.bc-fan,
+.bc-target {
     position: relative;
-    flex: 1 1 auto;
-    min-height: 0;
-    margin: 0;
-    border-radius: 16px 16px 0 0;
-    background: #070b1c;
-    box-shadow: inset 0 0 0 1px rgba(217, 180, 95, .55);
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    background: #060a19;
+    /* Gold rule along the arena line; the sides run off the screen edge. */
+    box-shadow: inset 0 1px 0 rgba(255, 220, 140, .55), inset 0 2px 0 rgba(0, 0, 0, .6);
     -webkit-mask: var(--bc-notch);
     mask: var(--bc-notch);
 }
+/* Seams between plates, plus the hub ring that meets the wings' cut. */
 .bc-fan-seams {
     position: absolute;
     inset: 0;
-    z-index: 2;
+    z-index: 3;
     width: 100%;
     height: 100%;
     pointer-events: none;
 }
 .bc-fan-seams path {
     fill: none;
-    stroke: #070b1c;
+    stroke: #060a19;
     stroke-width: 3px;
     vector-effect: non-scaling-stroke;
-    filter: drop-shadow(0 0 1px rgba(217, 180, 95, .7));
+    filter: drop-shadow(0 0 1px rgba(217, 180, 95, .75));
+}
+.bc-hub-ring {
+    position: absolute;
+    z-index: 4;
+    left: calc(var(--bc-hub-x) - var(--bc-hub-r) - 2px);
+    top: calc(var(--bc-hub-y) - var(--bc-hub-r) - 2px);
+    width: calc(var(--bc-hub-r) * 2 + 4px);
+    height: calc(var(--bc-hub-r) * 2 + 4px);
+    border: 2px solid #d9b45f;
+    border-radius: 50%;
+    box-shadow: 0 0 10px rgba(255, 206, 110, .45);
+    pointer-events: none;
 }
 
 .bc-fan .bc-slot,
 .bc-fan .bc-slot.battle-ability-btn {
     --slot-el: #e6bc70;
+    --charge: 1;
     position: absolute;
     inset: 0;
     display: block;
@@ -23400,6 +23410,7 @@ body.mobile-battle-targeting-camera #drawerTargets {
     max-height: none;
     margin: 0;
     padding: 0;
+    overflow: hidden;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -23409,21 +23420,65 @@ body.mobile-battle-targeting-camera #drawerTargets {
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition: filter .15s ease;
+    transition: filter .15s ease, transform .12s ease;
 }
-/* Each plate glows with its cost element from the hub outward. */
 .bc-fan .bc-slot.battle-ability-btn {
-    background:
-        radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--slot-el) 34%, transparent), transparent 70%),
-        linear-gradient(180deg, #1d2a52 0%, #111836 60%, #0b1027 100%);
+    background: linear-gradient(180deg, #1b2750 0%, #10173a 60%, #0a1029 100%);
 }
-.bc-fan .bc-slot.battle-ability-btn:not(:disabled):active { filter: brightness(1.3); }
-.bc-fan .bc-slot.battle-ability-btn.long-pressing { filter: brightness(1.2) saturate(1.2); }
+/* Energy fill: rises from the hub side as far as the held energy covers the cost. */
+.bc-slot-charge {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(0deg,
+            color-mix(in srgb, var(--slot-el) 46%, transparent) 0%,
+            color-mix(in srgb, var(--slot-el) 18%, transparent) calc(var(--charge) * 100%),
+            transparent calc(var(--charge) * 100% + .5%));
+    transition: opacity .2s ease;
+}
+/* Partly charged: the fill line glows where it stops. */
+.bc-slot.is-locked .bc-slot-charge {
+    background:
+        linear-gradient(0deg,
+            color-mix(in srgb, var(--slot-el) 30%, transparent) 0%,
+            color-mix(in srgb, var(--slot-el) 12%, transparent) calc(var(--charge) * 100% - 1.5%),
+            color-mix(in srgb, var(--slot-el) 85%, transparent) calc(var(--charge) * 100% - .5%),
+            transparent calc(var(--charge) * 100% + .5%));
+}
+/* Ready: an energy sheen sweeps the plate now and then, staggered per slot. */
+.bc-slot.is-ready::after {
+    content: "";
+    position: absolute;
+    inset: -20% -60%;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 40%, color-mix(in srgb, var(--slot-el) 45%, #fff 20%) 50%, transparent 60%);
+    opacity: 0;
+    transform: translateX(-60%);
+    animation: bc-sheen 4.2s ease-in-out infinite;
+    animation-delay: calc(var(--slot-i, 1) * .5s);
+}
+@keyframes bc-sheen {
+    0%, 62% { opacity: 0; transform: translateX(-60%); }
+    70% { opacity: .55; }
+    86%, 100% { opacity: 0; transform: translateX(60%); }
+}
+.bc-fan .bc-slot.is-ready:not(:disabled):active,
+.bc-fan .bc-slot.is-ready.long-pressing { filter: brightness(1.3) saturate(1.15); }
+.bc-slot.is-ready:active .bc-pip.is-lit,
+.bc-slot.is-ready.long-pressing .bc-pip.is-lit { animation: bc-pip-fire .45s ease-out both; animation-delay: calc(var(--i) * 55ms); }
+@keyframes bc-pip-fire {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.55); box-shadow: 0 0 10px 3px var(--slot-el); }
+    100% { transform: scale(1); }
+}
 .bc-fan .bc-slot.battle-ability-btn:focus-visible { outline: none; filter: brightness(1.35); }
-.bc-fan .bc-slot.is-locked { cursor: default; filter: saturate(.25) brightness(.6); }
+.bc-fan .bc-slot.is-locked { cursor: default; }
+.bc-fan .bc-slot.is-locked .bc-slot-name,
+.bc-fan .bc-slot.is-locked .bc-slot-effect { opacity: .55; }
 .bc-fan .bc-slot.is-empty {
     cursor: default;
-    background: repeating-linear-gradient(135deg, #0b1129 0 6px, #0e1531 6px 12px);
+    background: repeating-linear-gradient(135deg, #0a0f26 0 6px, #0d1430 6px 12px);
 }
 
 .bc-slot-1 { clip-path: polygon(0 54%, 39.6% 54%, 46% 100%, 0 100%); }
@@ -23435,6 +23490,7 @@ body.mobile-battle-targeting-camera #drawerTargets {
 /* Copy sits in the widest part of each plate. */
 .bc-slot-body {
     position: absolute;
+    z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -23443,11 +23499,11 @@ body.mobile-battle-targeting-camera #drawerTargets {
     min-width: 0;
     overflow: hidden;
 }
-.bc-slot-1 .bc-slot-body { left: 2%; top: 56%; width: 37%; height: 42%; }
-.bc-slot-2 .bc-slot-body { left: 2%; top: 3%; width: 30%; height: 49%; }
-.bc-slot-3 .bc-slot-body { left: 36%; top: 3%; width: 28%; height: 46%; }
-.bc-slot-4 .bc-slot-body { left: 68%; top: 3%; width: 30%; height: 49%; }
-.bc-slot-5 .bc-slot-body { left: 61%; top: 56%; width: 37%; height: 42%; }
+.bc-slot-1 .bc-slot-body { left: 3%; top: 57%; width: 36%; height: 41%; }
+.bc-slot-2 .bc-slot-body { left: 3%; top: 4%; width: 29%; height: 48%; }
+.bc-slot-3 .bc-slot-body { left: 36%; top: 4%; width: 28%; height: 46%; }
+.bc-slot-4 .bc-slot-body { left: 68%; top: 4%; width: 29%; height: 48%; }
+.bc-slot-5 .bc-slot-body { left: 61%; top: 57%; width: 36%; height: 41%; }
 
 .bc-slot-name {
     max-width: 100%;
@@ -23456,68 +23512,79 @@ body.mobile-battle-targeting-camera #drawerTargets {
     font: 800 12.5px/1.1 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
     text-overflow: ellipsis;
     white-space: nowrap;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
 }
 .bc-slot-effect {
     display: -webkit-box;
     max-width: 100%;
     overflow: hidden;
-    color: rgba(230, 236, 255, .78);
+    color: rgba(230, 236, 255, .8);
     font: 600 10px/1.15 system-ui, sans-serif;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
-}
-.bc-cost {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    color: #f6e7bc;
-    font: 800 10px/1 system-ui, sans-serif;
-    letter-spacing: .04em;
-}
-.bc-cost .energy-token { width: 9px; height: 9px; }
-.bc-cost-free { color: #9ff0b5; text-transform: uppercase; }
-.bc-cost-more { margin-left: 2px; }
-.bc-slot-empty {
-    width: 16px;
-    height: 16px;
-    border: 1.5px dashed rgba(217, 180, 95, .3);
-    border-radius: 50%;
 }
 .bc-slot-1 .bc-slot-effect,
 .bc-slot-5 .bc-slot-effect { -webkit-line-clamp: 1; }
 @media (max-height: 700px) {
     .bc-slot-effect { -webkit-line-clamp: 1; }
 }
+.bc-slot-empty {
+    width: 16px;
+    height: 16px;
+    border: 1.5px dashed rgba(217, 180, 95, .3);
+    border-radius: 50%;
+}
+
+/* Energy readout: lit pips for energy held, hollow for what is missing. */
+.bc-energy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 1px;
+    font: 800 10px/1 system-ui, sans-serif;
+    color: #f6e7bc;
+}
+.bc-pips { display: inline-flex; align-items: center; gap: 3px; }
+.bc-pip {
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--slot-el);
+    border-radius: 50%;
+    background: transparent;
+    opacity: .7;
+}
+.bc-pip.is-lit {
+    border-color: color-mix(in srgb, var(--slot-el) 70%, #fff);
+    background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--slot-el) 55%);
+    box-shadow: 0 0 5px var(--slot-el);
+    opacity: 1;
+}
+.bc-energy-label small { opacity: .65; font-size: 9px; }
+.bc-energy-label.is-short { color: #ff9f8a; letter-spacing: .02em; }
+.bc-energy.is-free .bc-energy-label { color: #9ff0b5; letter-spacing: .08em; text-transform: uppercase; }
+.bc-cost-more { margin-left: 2px; }
 
 /* ---- Battle center: targeting ---- */
 .bc-target {
     --slot-el: #e6bc70;
-    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    flex: 1 1 auto;
-    min-height: 0;
     justify-content: center;
-    margin: 0;
-    padding: 12px 16px 16px;
+    gap: 3px;
+    padding: 12px 16px 14px;
     overflow: hidden;
-    border-radius: 16px 16px 0 0;
     background:
-        radial-gradient(90% 80% at 50% 100%, color-mix(in srgb, var(--slot-el) 30%, transparent), transparent 70%),
-        linear-gradient(180deg, #1d2a52 0%, #0b1027 100%);
-    box-shadow: inset 0 0 0 1px rgba(217, 180, 95, .55);
+        radial-gradient(70% 90% at var(--bc-hub-x, 50%) 100%, color-mix(in srgb, var(--slot-el) 32%, transparent), transparent 70%),
+        linear-gradient(180deg, #1b2750 0%, #0a1029 100%);
     color: #f6ecd2;
     text-align: center;
-    -webkit-mask: var(--bc-notch);
-    mask: var(--bc-notch);
 }
 /* Chevrons climb off the top edge toward the board. */
 .bc-target-arrows {
     position: absolute;
-    top: 2px;
+    top: 3px;
     left: 50%;
     display: flex;
     gap: 34px;
@@ -23540,13 +23607,6 @@ body.mobile-battle-targeting-camera #drawerTargets {
     45% { opacity: .95; }
     100% { opacity: 0; translate: 0 -5px; }
 }
-/* Over the dock as the mobile targeting HUD: the frame is the panel. */
-.mobile-targeting-hud.is-battle-center { padding: 7px 0 0; }
-.mobile-targeting-hud.is-battle-center .bc-target {
-    height: 100%;
-    box-sizing: border-box;
-    pointer-events: auto;
-}
 .bc-target-head { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
 .bc-target-icon { font-size: 15px; line-height: 1; }
 .bc-target-name {
@@ -23556,7 +23616,10 @@ body.mobile-battle-targeting-camera #drawerTargets {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.bc-target .bc-cost { padding: 3px 7px; border: 1px solid rgba(217, 180, 95, .45); border-radius: 99px; background: rgba(0, 0, 0, .3); }
+.bc-target .bc-energy { padding: 3px 8px; border: 1px solid rgba(217, 180, 95, .45); border-radius: 99px; background: rgba(0, 0, 0, .3); }
+/* Committed energy: the pips pulse while the move is aimed. */
+.bc-target .bc-pip.is-lit { animation: bc-pip-armed 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 120ms); }
+@keyframes bc-pip-armed { 0%, 100% { box-shadow: 0 0 3px var(--slot-el); } 50% { box-shadow: 0 0 9px 2px var(--slot-el); } }
 .bc-target-desc { color: rgba(236, 240, 255, .9); font: 600 12.5px/1.25 system-ui, sans-serif; }
 .bc-target-breakdown { color: #ffd38a; font: 600 10.5px/1.2 system-ui, sans-serif; }
 .bc-target-prompt {
@@ -23567,12 +23630,20 @@ body.mobile-battle-targeting-camera #drawerTargets {
     padding: 5px 12px;
     border-radius: 10px;
     background: rgba(0, 0, 0, .28);
-    font: 600 11px/1.2 system-ui, sans-serif;
     color: rgba(230, 236, 255, .78);
+    font: 600 11px/1.2 system-ui, sans-serif;
 }
-.bc-target-prompt strong { color: var(--slot-el); font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; }
+.bc-target-prompt strong { color: var(--slot-el); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; }
 .bc-target-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .bc-target-notes span { padding: 2px 8px; border-radius: 99px; background: rgba(255, 214, 120, .14); color: #ffd98c; font: 700 10px/1.3 system-ui, sans-serif; }
+
 @media (prefers-reduced-motion: reduce) {
-    .bc-target-arrows i { animation: none; opacity: .7; }
+    .bc-slot.is-ready::after { animation: none; }
+    .bc-slot .bc-pip, .bc-target .bc-pip.is-lit, .bc-target-arrows i { animation: none !important; }
+    .bc-target-arrows i { opacity: .7; }
 }
+/* With the battle center down, the dock's fade and gold rail start at the
+   wings' top edge (8px into the dock, as for a docked tray), so they never
+   haze the plates' lower rim. Chained on .arena-fab-battle to outrank
+   shield-navigation.css, which loads after this file. */
+body.arena-fab-battle.battle-center-hud .arena-fab-dock::before { top: 8px; border-top: 0; box-shadow: none; }
