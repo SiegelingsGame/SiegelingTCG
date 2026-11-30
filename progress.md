@@ -1,3 +1,12 @@
+Original prompt: Deploy
+
+- November 30, 2026 **Shipped the Siege phone detail trays and the expedition menu.**
+  - **Release.** Squash-merged #1316 onto main as `5df85f8` at 12:12 PM ET. [Deploy run 46470664458](https://github.com/SiegelingsGame/SiegelingTCG/actions/runs/46470664458) finished at 12:19 PM ET: Cloud Run Deploy and Firebase Deploy both succeeded.
+  - **Live check** of https://siegelingstcgtesting.web.app, cache bypassed:
+    - `/siege` serves `adventure.js?v=175` and `siege-fab.css?v=12` (`cache-control: no-cache`, `x-cache: MISS`).
+    - `/api/cards/editor` is `source: FIRESTORE`, `liveEditingEnabled: true`, `firestoreAvailable: true`. The Cloud Run service URL returns the same three values.
+    - `/js/config.js` has `apiBaseUrl: ''`. `/api/game/options` returned 200.
+
 Original prompt: To this expedition menu, move the top HUD options for Music (with mute) and Return to menu into this menu. Add a help button as well with the siege help guide for how this mode works.
 
 - November 30, 2026 **Siege phone map: Music, mute, Return to menu, and the Siege guide live in the expedition tray.**
