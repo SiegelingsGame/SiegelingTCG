@@ -1,3 +1,22 @@
+Original prompt: Wherever the music player is shown it should be the new tray format
+
+- November 30, 2026 **Every music player is a FAB tray.**
+  - **Change.** The panel hub-music.js opens from the hub's top bar, Siege's music button, the landing's Music wing and the Arena on a landscape phone used to be a glass card pinned under the top bar. It is now `.hm-tray`, one of the FAB's trays, like the Arena's docked `#drawerMusic`:
+    - **Docking.** `placeTray()` measures the S medallion (`.sn-fab`, or `.landing-fab-toggle`, whichever sits near the bottom centre). It rests the tray's foot across the medallion's upper half, cuts a gold-rimmed divot round it (`--hm-dx/--hm-dy/--hm-dr`) and irises it open out of the FAB's centre (`hmIris`/`hmIrisOut`). A page with no centred FAB rests the tray just above the button that opened it.
+    - **Placement.** The tray is appended to `<body>` and viewport-fixed, and it re-places on resize.
+    - **Shared look.** The integrated design (land art bleeding to the rim, compact transport, list on the tray under a gold hairline) moved out of `style.css`'s `#drawerMusic` block into `hub-music.css` as `.hm-panel:is(.hm-docked, .hm-tray)`, so both forms share one set of rules. The floating tray keeps its Close button and a 48px play button, because those pages have no flank to carry them.
+  - **Pins.** `hub-music.js?v=15`, `hub-music.css?v=6`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
+  - **Verification.** `node --check`. Headless Chromium against the merged tree, with a song resumed:
+    - Pages and sizes: landing at 390x844, hub at 390x844, 320x568 and 1920x1080, Siege at 390x844, and the Arena's landscape fallback at 844x390.
+    - Each time the panel is `hm-tray hm-on-fab`, on screen, with its foot above the FAB's centre and nothing overflowing the tray.
+    - A tap inside (Repeat) keeps it open.
+    - The landing docks on the shield FAB #1306 put at bottom centre, beside the Music wing.
+    - No page errors.
+  - **#1308 live check (owed from the previous deploy).**
+    - Deploy finished about 6 min after the merge. Live `hub-music.js`, `hub-music.css` and `style.css` are byte-identical to main.
+    - `/api/cards/editor` returns FIRESTORE, both through Hosting and direct to Cloud Run. `apiBaseUrl` is `''` and `/api/game/options` returns 200.
+    - The favourites/shuffle/repeat/queue run repeated on the live `/play` with the same results and no errors.
+
 Original prompt: Fix the view of these buttons, make them more thematic; the A button and Explore text is bad. Also integrate the SiegelinQ into the FAB tray, breaking up the full-page menu into a single tray menu with buttons that open different trays. Taking inspiration from the recent Arena mode redesigns.
 
 - November 30, 2026 **Campaign: SiegelinQ becomes a FAB tray; themed walking flanks.**
