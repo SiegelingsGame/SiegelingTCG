@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>document.documentElement.classList.add('play-startup');</script>
-    <link rel="stylesheet" href="/css/style.css?v=326">
+    <link rel="stylesheet" href="/css/style.css?v=327">
     <style>
         html.gauntlet-navigation-pending::after {
             content: "";
@@ -30,8 +30,8 @@
     </style>
     <!-- Art-first re-skin of the loadout overlay. After style.css on purpose:
          equal-specificity rules in it are meant to win. -->
-    <link rel="stylesheet" href="/css/shield-navigation.css?v=28">
-    <link rel="stylesheet" href="/css/hub-music.css?v=2">
+    <link rel="stylesheet" href="/css/shield-navigation.css?v=29">
+    <link rel="stylesheet" href="/css/hub-music.css?v=4">
     <link rel="stylesheet" href="/css/play-next.css?v=28">
     <link rel="stylesheet" href="/css/coach.css?v=7">
     <!-- Pre-load loading-gate styles so the splash covers the loadout
@@ -41,7 +41,7 @@
     <!-- Sets --sg-vh before first paint; every fixed shell measures off it. -->
     <script src="/js/viewport-unit.js?v=3"></script>
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
-<script src="/js/hub-music.js?v=12" data-autoinit></script>
+<script src="/js/hub-music.js?v=13" data-autoinit></script>
 </head>
 <body>
 <!-- Arriving from Home, the elemental page transition plays first. If the
@@ -490,6 +490,7 @@
                     </button>
                     <button class="ab-btn ab-cancel-move ab-primary hidden" id="btnCancelBattleMove" type="button" onclick="cancelBattleTargetSelection()" hidden>Cancel Move</button>
                     <button class="ab-btn ab-target-pick hidden" id="btnBattleTargetPick" type="button" onclick="onBattleTargetPickFlank()" hidden>Select</button>
+                    <button class="ab-btn ab-return-battle hidden" id="btnReturnToBattle" type="button" onclick="openBattlePanel(true)" hidden>Return to Battle</button>
                     <button class="ab-btn ab-draw ab-primary" id="btnDraw" onclick="playerDraw()">&#127183; Draw</button>
                     <button class="ab-btn ab-battle" id="btnBattle" onclick="executeBattle()" title="Battle starts automatically after both players finish Setup.">Auto Battle</button>
                     <button class="ab-btn ab-end" id="btnEndTurn" onclick="endTurn()">End Turn</button>
@@ -648,6 +649,13 @@
     <h3>Battle Chronicle</h3>
     <div class="game-log-toolbar" id="gameLogToolbar" aria-label="Log filters"></div>
     <div class="game-log drawer-content" id="gameLog"></div>
+</div>
+
+<!-- The hub soundtrack player, docked on the FAB (hub-music.js mountPanel). -->
+<div class="drawer hidden" id="drawerMusic" data-drawer="music">
+    <div class="drawer-handle" onclick="closeDrawer()"></div>
+    <h3>Soundtrack</h3>
+    <div id="musicTrayPanel" class="drawer-content"></div>
 </div>
 
 <div class="drawer hidden" id="drawerKey" data-drawer="energy">
@@ -1036,7 +1044,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/game.js?v=374"></script>
+<script src="/js/game.js?v=375"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,
