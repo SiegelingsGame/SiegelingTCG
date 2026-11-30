@@ -1,0 +1,595 @@
+/* Siege on a portrait phone: the map's and battle's bottom halves built around
+   the shield FAB (adventure.js "phone FAB dock"). Everything here is keyed off
+   body.siege-fab, which syncSiegeFab() sets only for (max-width:767px) and
+   (orientation:portrait); every other layout keeps adventure.css / siege-next.css.
+   Geometry comes from shield-navigation.css (--sn-fab-*, --sn-flank-*,
+   --sn-dock-h), so wings, trays and the FAB share one ring. Stacking: tray
+   (--sn-z - 2) under the dock's wings (- 1) under the FAB (--sn-z, 58 here),
+   all under Siege's modals (60+). */
+
+body.siege-fab {
+  /* Tray width: left wing's pointed tip to the right one's, as in the Arena. */
+  --sfab-tray-w: calc(
+    2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, 210px)
+    + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+  --sfab-rim: #d9b45f;
+  --sfab-surface: linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
+}
+body.siege-fab .siege-toast { bottom: calc(var(--sn-dock-h) + 12px); }
+
+/* ---- Dock ---------------------------------------------------------------- */
+.sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .94); }
+body:not(.siege-fab) .sfab-dock,
+body:not(.siege-fab) .sfab-tray { display: none !important; }
+.sfab-wing { font-size: 15px; gap: 8px; }
+.sfab-wing.sn-flank { flex-direction: row; }
+.sfab-wing-ico { font-size: 17px; line-height: 1; }
+.sfab-back { --flank-rim: rgba(180, 200, 255, .5); --flank-bg: linear-gradient(180deg, #283458, #101628); --flank-ink: #e6ecff; }
+.sfab-wing[aria-disabled="true"] { filter: saturate(.4) brightness(.8); }
+
+/* Counts ride the FAB's rim, one each side of the crown. */
+.sfab-rim {
+  position: absolute;
+  bottom: calc(var(--sn-fab-bottom) + var(--sn-fab-size) - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--sfab-rim);
+  border-radius: 99px;
+  background: #14163f;
+  color: #f4ecd6;
+  font: 900 11px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+  pointer-events: auto;
+}
+.sfab-rim > span { font-size: 11px; }
+.sfab-rim.is-l { right: calc(50% + var(--sn-fab-size) / 2 - 8px); }
+.sfab-rim.is-r { left: calc(50% + var(--sn-fab-size) / 2 - 8px); }
+button.sfab-rim { cursor: pointer; touch-action: manipulation; }
+
+/* One line under the FAB says what to do next. */
+.sfab-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(1px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+  width: min(86vw, 360px);
+  margin: 0;
+  overflow: hidden;
+  transform: translateX(-50%);
+  color: #d6d8f0;
+  font: 700 11px/1.2 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- Trays (aim, knight menu, map menu, node preview) --------------------
+   The Arena's Card View tray frame: gold rim, rounded top, resting on the
+   wings with a divot on the FAB's ring. */
+.sfab-tray {
+  --sfab-el: #e6bc70;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sn-dock-h) - 10px);
+  z-index: calc(var(--sn-z, 58) - 2);
+  box-sizing: border-box;
+  width: var(--sfab-tray-w);
+  max-height: min(62dvh, 460px);
+  margin: 0 auto;
+  padding: 12px 12px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  border: 2px solid var(--sfab-rim);
+  border-radius: 20px 20px 0 0;
+  background:
+    radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2),
+      transparent calc(var(--sn-flank-r, 36px) + .5px),
+      var(--sfab-rim) calc(var(--sn-flank-r, 36px) + 1px),
+      var(--sfab-rim) calc(var(--sn-flank-r, 36px) + 2px),
+      transparent calc(var(--sn-flank-r, 36px) + 2.5px)) border-box,
+    var(--sfab-surface) border-box;
+  -webkit-mask: radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  mask: radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, .5);
+  color: #f4ecd6;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  animation: sfab-tray-in .32s cubic-bezier(.2, .9, .3, 1) both;
+}
+@keyframes sfab-tray-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* Nameplate: sigil, gold serif name, ribbon, and a gem or risk box at the end. */
+.sfab-plate {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px 5px 5px;
+  border: 1px solid rgba(217, 180, 95, .4);
+  border-radius: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sfab-el) 26%, transparent), transparent 70%), rgba(8, 12, 32, .45);
+}
+.sfab-sigil {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--sfab-rim);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--sfab-el) 55%, #1a1c52), #0a0f28 78%);
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 2px #4a3418, 0 0 12px color-mix(in srgb, var(--sfab-el) 60%, transparent);
+  font-size: 17px;
+  line-height: 1;
+}
+.sfab-sigil img { width: 70%; height: 70%; object-fit: contain; image-rendering: pixelated; }
+.sfab-plate-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.sfab-name {
+  overflow: hidden;
+  font: 700 18px/1.08 Georgia, serif;
+  letter-spacing: .02em;
+  background: linear-gradient(180deg, #fff6d8 0%, #f0cf7a 60%, #c99a3e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sfab-ribbon { display: flex; flex-wrap: wrap; gap: 2px 0; color: rgba(246, 231, 188, .74); font: 800 9.5px/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.sfab-ribbon > span + span::before { content: '◆'; margin: 0 6px; color: var(--sfab-rim); font-size: .8em; }
+.sfab-gem {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1.5px solid #f5d994;
+  border-radius: 99px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sfab-el) 75%, #fff), var(--sfab-el) 60%, color-mix(in srgb, var(--sfab-el) 55%, #000));
+  color: #fff;
+  font: 900 13px/1 ui-rounded, system-ui, sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--sfab-el) 55%, transparent);
+}
+.sfab-gem.free { border-color: rgba(158, 240, 192, .8); background: rgba(63, 209, 139, .18); color: #9ef0c0; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; text-shadow: none; box-shadow: none; }
+
+/* Move panel: element accent bar, rules text with boxed numbers, cost pips. */
+.sfab-move {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px 8px 14px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 180, 95, .32);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 240, 200, .07), rgba(255, 240, 200, .02)), rgba(8, 12, 32, .4);
+}
+.sfab-move::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: linear-gradient(180deg, var(--sfab-el), color-mix(in srgb, var(--sfab-el) 30%, transparent)); }
+.sfab-move-eff { color: #fff3d2; font: 800 14px/1.2 system-ui, sans-serif; }
+.sfab-move-desc { color: rgba(232, 236, 250, .9); font: 600 12.5px/1.35 system-ui, sans-serif; }
+.sfab-move-adv { color: #ffd98c; font: 700 11px/1.3 system-ui, sans-serif; }
+.sfab-num { padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--sfab-el) 28%, transparent); color: color-mix(in srgb, var(--sfab-el) 55%, #fff); font-weight: 900; }
+.sfab-move-cost { display: flex; align-items: center; gap: 4px; color: #d6d8f0; font: 800 10.5px/1 system-ui, sans-serif; }
+.sfab-move-cost span { margin-left: 4px; }
+.sfab-pip, .pc-pips i {
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid #ffd27a;
+  border-radius: 50%;
+  opacity: .75;
+}
+.sfab-pip.lit, .pc-pips i.lit { border-color: #fff1c4; background: radial-gradient(circle at 35% 30%, #fff 0 18%, #ffc95a 60%); box-shadow: 0 0 6px #ffb84a; opacity: 1; }
+
+/* Chevrons climb off the rim toward the battlefield while a card is aimed. */
+.sfab-climb { position: absolute; top: 2px; left: 50%; display: flex; gap: 32px; transform: translateX(-50%); pointer-events: none; }
+.sfab-climb i { width: 8px; height: 8px; border-top: 2px solid var(--sfab-el); border-left: 2px solid var(--sfab-el); transform: rotate(45deg); opacity: .2; animation: sfab-climb 1.4s ease-in-out infinite; }
+.sfab-climb i:nth-child(2) { animation-delay: .18s; }
+.sfab-climb i:nth-child(3) { animation-delay: .36s; }
+@keyframes sfab-climb { 0% { opacity: 0; translate: 0 5px; } 45% { opacity: .95; } 100% { opacity: 0; translate: 0 -4px; } }
+
+/* ---- Battle ----------------------------------------------------------------- */
+body.siege-fab[data-screen="battleScreen"] .battle-hud,
+body.siege-fab[data-screen="battleScreen"] #battleHint { display: none !important; }
+body.siege-fab[data-screen="battleScreen"] #battleScreen { padding-bottom: calc(var(--sn-dock-h) - 4px); }
+/* Items live in the knight's menu now, so the plate keeps to vitals. */
+body.siege-fab .knight-plate .knight-bag-row { display: none; }
+
+/* The knight's vitals moved onto the FAB (the half-rings below), so the top
+   plate steps aside and its height goes back to the battlefield. */
+body.siege-fab[data-screen="battleScreen"] #knightPlate { display: none !important; }
+
+/* Knight vitals as two hemispheres on the FAB: HP left, Ultimate charge right,
+   each filling bottom to top inside the gap the wings' cut leaves round it. */
+.sfab-gauge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sn-fab-bottom) - 5px);
+  width: calc(var(--sn-fab-size) + 10px);
+  height: calc(var(--sn-fab-size) + 10px);
+  transform: translateX(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.sfab-gauge path { fill: none; stroke-width: 4.5; stroke-linecap: round; }
+.sfab-gauge-track { stroke: rgba(8, 10, 30, .85); }
+.sfab-gauge-hp { stroke: #4fd47a; filter: drop-shadow(0 0 3px rgba(79, 212, 122, .8)); transition: stroke-dasharray .35s ease; }
+.sfab-gauge-charge { stroke: #ffc95a; filter: drop-shadow(0 0 3px rgba(255, 201, 90, .8)); transition: stroke-dasharray .35s ease; }
+.sfab-gauge.is-low .sfab-gauge-hp { stroke: #ff6a5c; filter: drop-shadow(0 0 4px rgba(255, 106, 92, .9)); }
+.sfab-gauge.is-ready .sfab-gauge-charge { stroke: #fff1c4; animation: sfab-ready 1.4s ease-in-out infinite; }
+@keyframes sfab-ready { 0%, 100% { filter: drop-shadow(0 0 3px #ffc95a); } 50% { filter: drop-shadow(0 0 9px #ffd27a) drop-shadow(0 0 2px #fff); } }
+/* The emblem's own brown ring would sit over the gauges, so it goes. */
+body.siege-fab[data-screen="battleScreen"] .sn-fab .sn-emblem { box-shadow: 0 4px 14px rgba(0, 0, 0, .6); }
+
+/* Crown chips: helmet + HP on the left hemisphere, bolt + charge on the right. */
+.sfab-hp-chip, .sfab-charge-chip { gap: 4px; padding: 0 8px; cursor: pointer; touch-action: manipulation; }
+.sfab-hp-chip svg, .sfab-charge-chip svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-hp-chip { border-color: #4fd47a; color: #c8f5d6; }
+.sfab-hp-chip.is-low { border-color: #ff6a5c; color: #ffd0c8; }
+.sfab-hp-chip.targetable { box-shadow: 0 0 0 3px rgba(79, 212, 122, .45), 0 0 14px rgba(79, 212, 122, .8); animation: sfab-heal 1.2s ease-in-out infinite; }
+@keyframes sfab-heal { 50% { transform: scale(1.08); } }
+.sfab-charge-chip { border-color: #ffc95a; color: #ffe2a0; }
+.sfab-charge-chip svg { fill: #ffc95a; stroke: none; }
+.sfab-charge-chip.is-ready { border-color: #fff1c4; background: linear-gradient(180deg, #ffe08a, #e89a2a); color: #3b2306; box-shadow: 0 0 12px rgba(255, 201, 90, .85); }
+.sfab-charge-chip.is-ready svg { fill: #3b2306; }
+.sfab-rim.kp-pulse { animation: sfab-hit .5s ease; }
+.sfab-rim.kp-charge-pop { transform: scale(1.18); transition: transform .12s ease; }
+@keyframes sfab-hit { 30% { transform: translateX(-3px); background: #5a1a1a; } 60% { transform: translateX(3px); } }
+.sfab-rim .sp-float { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); }
+
+/* AP wing: the real #apDisplay as a pip row, with the draw/discard piles under it. */
+.sfab-ap-wing {
+  --flank-rim: #8fd6ff;
+  --flank-bg: linear-gradient(180deg, #1d3a6a 0%, #13234a 55%, #0b1430 100%);
+  --flank-ink: #e8f6ff;
+  cursor: default;
+}
+.sfab-ap-wing.sn-flank { flex-direction: column; gap: 4px; }
+.sfab-piles { display: flex; gap: 6px; }
+.sfab-pile {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 18px;
+  padding: 0 7px;
+  border: 1px solid rgba(143, 214, 255, .45);
+  border-radius: 99px;
+  background: rgba(5, 12, 30, .55);
+  color: #cfe9ff;
+  font: 900 10px/1 ui-rounded, system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-pile svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+body.siege-fab .sfab-ap-wing .ap-display {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+body.siege-fab .sfab-ap-wing .ap-label { margin: 0 4px 0 0; color: #8fd6ff; font-size: 11px; font-weight: 900; letter-spacing: .14em; }
+body.siege-fab .sfab-ap-wing .ap-pip { width: 10px; height: 10px; }
+body.siege-fab .sfab-ap-wing .ap-count { display: none; }
+body.siege-fab .sfab-ap-wing .ap-display.ap-many .ap-pip { display: none; }
+body.siege-fab .sfab-ap-wing .ap-display.ap-many .ap-count { display: inline-flex; }
+
+/* End Turn wing: the real #endTurnBtn as an amber "tempo" plate with chevrons. */
+body.siege-fab #battleDock #endTurnBtn.sfab-end {
+  --flank-rim: #f2bd5c;
+  --flank-bg: linear-gradient(180deg, #6b4614 0%, #3b250a 55%, #1f1405 100%);
+  --flank-ink: #fff3d2;
+  min-height: 0;
+  height: var(--sn-flank-h);
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--flank-ink);
+  font: 900 14px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(255, 190, 90, .55);
+  background: var(--flank-rim);
+  overflow: hidden;
+}
+body.siege-fab #battleDock #endTurnBtn.sfab-end::after {
+  content: '›››';
+  margin-left: 6px;
+  color: #ffd27a;
+  font-size: 17px;
+  letter-spacing: -.08em;
+  animation: sfab-stream 1.5s ease-in-out infinite;
+}
+@keyframes sfab-stream { 0%, 100% { opacity: .35; translate: -2px 0; } 45% { opacity: 1; translate: 2px 0; } }
+body.siege-fab #battleDock #endTurnBtn.sfab-end.is-waiting { filter: saturate(.35) brightness(.75); }
+body.siege-fab #battleDock #endTurnBtn.sfab-end.is-queued { filter: brightness(1.2); }
+body.siege-fab #battleDock #endTurnBtn.sfab-gone { display: none; }
+
+/* The hand fans over the FAB: room under it for the dipping edge cards, and
+   it steps aside while a card is aimed in the tray. */
+body.siege-fab[data-screen="battleScreen"] .hand-fan { padding-bottom: 30px; }
+body.siege-fab.sfab-aiming .hand-fan,
+body.siege-fab.sfab-menu-open[data-screen="battleScreen"] .hand-fan { visibility: hidden; }
+body.siege-fab .playcard .pc-cost { display: none; }
+.pc-pips { display: none; }
+body.siege-fab .playcard .pc-pips { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; min-height: 11px; margin-bottom: 3px; }
+body.siege-fab .playcard .pc-pips.free { color: #9ef0c0; font: 900 9px/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+body.siege-fab .playcard .pc-pips em { flex-basis: 100%; color: #ff9f8a; font: 900 9px/1.1 system-ui, sans-serif; font-style: normal; }
+
+/* Short phones (SE class): the dock costs more height than the old HUD row,
+   so the fan and its cards give some back to the battlefield. */
+@media (max-height: 700px) {
+  body.siege-fab[data-screen="battleScreen"] { --playcard-w: 100px; --playcard-h: 132px; }
+  body.siege-fab[data-screen="battleScreen"] .hand-fan { min-height: 0; padding-top: 6px; padding-bottom: 18px; }
+}
+/* Narrow phones: End Turn keeps its whole label inside the wing. */
+@media (max-width: 360px) {
+  body.siege-fab #battleDock #endTurnBtn.sfab-end { font-size: 12px; letter-spacing: .04em; }
+  body.siege-fab #battleDock #endTurnBtn.sfab-end::after { margin-left: 3px; font-size: 14px; }
+  body.siege-fab .sfab-ap-wing .ap-label { display: none; }
+}
+
+/* A picked target holds a gold lock ring while Play waits. */
+body.siege-fab .sprite.sfab-picked { filter: drop-shadow(0 0 10px #ffd27a) drop-shadow(0 0 3px #fff1c4); }
+
+/* Knight menu: vitals, the real Ultimate button, items, reference links. */
+.sfab-bars { display: grid; gap: 5px; }
+.sfab-bar { position: relative; display: block; height: 8px; overflow: hidden; border-radius: 99px; background: #23264d; }
+.sfab-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4fd47a, #8ff0a8); }
+.sfab-bar.charge { height: 16px; }
+.sfab-bar.charge i { background: linear-gradient(90deg, #b88a1c, #ffd27a); }
+.sfab-bar.charge em { position: absolute; inset: 0; display: grid; place-items: center; color: #fff3d2; font: 900 10px/1 system-ui, sans-serif; font-style: normal; text-shadow: 0 1px 2px #000; }
+body.siege-fab .sfab-ult-slot #knightUltBtn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  border: 1.5px solid #fff3c9;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff0b8 0%, #ffc95a 48%, #e89a2a 100%);
+  color: #3b2306;
+  font: 900 14px/1.1 ui-rounded, system-ui, sans-serif;
+}
+body.siege-fab .sfab-ult-slot #knightUltBtn:disabled { border-color: rgba(217, 180, 95, .45); background: rgba(8, 12, 32, .5); color: rgba(246, 231, 188, .7); }
+/* Knight tray blocks: passive and Ultimate as the tray's move panels. */
+.sfab-sigil svg { width: 20px; height: 20px; fill: none; stroke: #f2d48a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-sigil-art { background-size: cover; background-position: center top; }
+.sfab-bar.hp.low i { background: linear-gradient(90deg, #d9483b, #ff8a7a); }
+.sfab-kblock { gap: 6px; }
+.sfab-kblock-head { display: flex; align-items: center; gap: 8px; }
+.sfab-kblock-head b { color: #fff3d2; font: 700 15px/1.15 Georgia, serif; }
+.sfab-ktag { padding: 2px 7px; border: 1px solid rgba(217, 180, 95, .5); border-radius: 99px; color: var(--sfab-rim); font: 900 8.5px/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.sfab-kblock.is-ult::before { background: linear-gradient(180deg, #ffc95a, rgba(255, 201, 90, .3)); }
+.sfab-kblock.is-ult.ready { border-color: rgba(255, 210, 122, .8); box-shadow: 0 0 16px rgba(255, 201, 90, .35) inset; }
+.sfab-menu-label { color: var(--sfab-rim); font: 900 10px/1 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+.sfab-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sfab-item, .sfab-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid rgba(217, 180, 95, .38);
+  border-radius: 12px;
+  background: rgba(8, 12, 32, .45);
+  color: #f4ecd6;
+  font: 800 13px/1.15 ui-rounded, system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-item.sel { border-color: #ffd27a; box-shadow: 0 0 0 2px rgba(255, 210, 122, .35); }
+.sfab-item img { width: 20px; height: 20px; image-rendering: pixelated; }
+.sfab-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sfab-link { font-size: 12px; text-align: center; }
+.sfab-link.is-danger { border-color: rgba(240, 160, 144, .6); color: #ffd2c8; }
+:is(.sfab-item, .sfab-link):focus-visible, .sfab-rim:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---- Map ------------------------------------------------------------------- */
+body.siege-fab[data-screen="mapScreen"] .map-meta { display: none !important; }
+body.siege-fab[data-screen="mapScreen"] #mapScreen { padding-bottom: calc(var(--sn-dock-h) - 8px); }
+/* The party rests flush on the wings: one strip, gold rule on top. */
+body.siege-fab[data-screen="mapScreen"] .map-bottom {
+  margin: 0 calc(-1 * max(10px, env(safe-area-inset-left, 0px)));
+  padding: 8px max(10px, env(safe-area-inset-left, 0px)) 6px;
+  border-top: 2px solid var(--sfab-rim);
+  background: linear-gradient(180deg, #1d2050, #10113a);
+}
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-strip { margin: 0; }
+body.siege-fab.sfab-previewing[data-screen="mapScreen"] .map-bottom,
+body.siege-fab.sfab-menu-open[data-screen="mapScreen"] .map-bottom { visibility: hidden; }
+#mapSvg .sfab-node-picked { filter: drop-shadow(0 0 8px #ffe63c) drop-shadow(0 0 2px #fff3a0); }
+
+.sfab-riskbox { flex: 0 0 auto; display: grid; justify-items: end; gap: 4px; }
+.sfab-riskbox em { color: #ffb07a; font: 900 9px/1 system-ui, sans-serif; font-style: normal; letter-spacing: .14em; text-transform: uppercase; }
+.sfab-riskbox > span { display: flex; gap: 3px; }
+.sfab-risk { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #ff8a52; border-radius: 50%; }
+.sfab-risk.on { background: #ff8a52; box-shadow: 0 0 5px rgba(255, 138, 82, .7); }
+.sfab-leads { margin: 0; color: #aeb3d8; font: 800 10px/1.3 system-ui, sans-serif; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sfab-tray { animation: none; }
+  .sfab-climb i, body.siege-fab #battleDock #endTurnBtn.sfab-end::after { animation: none; opacity: .8; }
+}
+
+/* ---- Battle menu (knight button) -------------------------------------------
+   The knight turns over to the Siegelings mark as the menu opens (and back);
+   a ready Ultimate makes the knight button glow until it is tapped. */
+.sn-fab.sfab-flip .sn-emblem { animation: sfab-flip .34s ease-in-out; }
+@keyframes sfab-flip { 0% { transform: rotateY(0); } 45% { transform: rotateY(90deg) scale(.94); } 55% { transform: rotateY(90deg) scale(.94); } 100% { transform: rotateY(0); } }
+body.siege-fab[data-screen="battleScreen"] .sn-fab.sfab-ult-ready .sn-emblem { animation: sfab-ult-glow 1.3s ease-in-out infinite; }
+@keyframes sfab-ult-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #ffd27a, 0 0 12px 2px rgba(255, 201, 90, .6); }
+  50% { box-shadow: 0 0 0 3px #fff1c4, 0 0 26px 8px rgba(255, 201, 90, .95); }
+}
+
+/* The tray's top meets the battlefield's lower edge (fitBattleMenuTray sets
+   the height), so the arena stays in view behind it. */
+#knightMenu { max-height: none; }
+#knightMenu[data-page="root"] { justify-content: flex-start; }
+.sfab-menu-title { color: var(--sfab-rim); font: 900 11px/1 system-ui, sans-serif; letter-spacing: .18em; text-align: center; text-transform: uppercase; }
+.sfab-tiles { flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(74px, 1fr); gap: 8px; min-height: 0; }
+.sfab-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 74px;
+  padding: 8px 6px;
+  border: 1px solid rgba(217, 180, 95, .45);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 240, 200, .08), rgba(255, 240, 200, .02)), rgba(8, 12, 32, .5);
+  color: #f4ecd6;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-tile b { font: 800 13px/1.1 ui-rounded, system-ui, sans-serif; }
+.sfab-tile small { color: rgba(214, 216, 240, .75); font: 700 10px/1.1 system-ui, sans-serif; text-align: center; }
+.sfab-tile-ico { display: grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid var(--sfab-rim); border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2c3374, #0a0f28 78%); }
+.sfab-tile-ico svg { width: 18px; height: 18px; fill: none; stroke: #f2d48a; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-tile-art { width: 34px; height: 34px; border: 1.5px solid var(--sfab-rim); border-radius: 50%; background-size: cover; background-position: center top; }
+.sfab-tile.is-ready { border-color: #ffd27a; box-shadow: 0 0 14px rgba(255, 201, 90, .45); }
+.sfab-tile.is-ready small { color: #ffd27a; }
+.sfab-tile.is-danger { border-color: rgba(240, 160, 144, .55); }
+.sfab-tile.is-danger .sfab-tile-ico { border-color: #f0a090; }
+.sfab-tile.is-danger .sfab-tile-ico svg { stroke: #ffc3b6; }
+.sfab-tile:active { transform: scale(.97); }
+.sfab-tile:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.sfab-bag { display: grid; gap: 8px; }
+.sfab-bag .sfab-item { justify-content: flex-start; gap: 10px; padding: 8px 12px; text-align: left; }
+.sfab-item-ico img { width: 26px; height: 26px; }
+.sfab-item-text { display: grid; gap: 2px; }
+.sfab-item-text small { color: rgba(214, 216, 240, .78); font: 600 11px/1.25 system-ui, sans-serif; }
+.sfab-empty { margin: 8px 0; color: #aeb3d8; font: 700 12px/1.4 system-ui, sans-serif; text-align: center; }
+.sfab-link.is-gold { border-color: #ffd27a; background: linear-gradient(180deg, #fff0b8, #ffc95a 48%, #e89a2a); color: #3b2306; }
+.sfab-kblock .sfab-link { margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .sn-fab.sfab-flip .sn-emblem, body.siege-fab[data-screen="battleScreen"] .sn-fab.sfab-ult-ready .sn-emblem { animation: none; }
+  body.siege-fab[data-screen="battleScreen"] .sn-fab.sfab-ult-ready .sn-emblem { box-shadow: 0 0 0 3px #ffd27a, 0 0 18px rgba(255, 201, 90, .8); }
+}
+/* The tray is height-capped to the battlefield's edge, so its panels keep
+   their natural height and the tray scrolls rather than squashing them. */
+#knightMenu > * { flex-shrink: 0; }
+/* Help page: statuses as a compact list. */
+.sfab-help-statuses { display: grid; gap: 4px; }
+.sfab-help-status { padding: 5px 9px; border: 1px solid rgba(217, 180, 95, .25); border-radius: 9px; background: rgba(8, 12, 32, .4); color: rgba(232, 236, 250, .85); font: 600 11.5px/1.3 system-ui, sans-serif; }
+.sfab-help-status b { color: #fff3d2; font-weight: 800; }
+
+/* Ultimate ready: the knight button wears the same sun corona the shield
+   navigation lights when it opens (shield-navigation.css .sn-corona), which
+   is otherwise hidden and paused while the shield is closed. */
+body.siege-fab[data-screen="battleScreen"] .sn-root .sn-fab.sfab-ult-ready .sn-corona {
+  visibility: visible;
+  opacity: 1;
+  transform: scale(1);
+}
+body.siege-fab[data-screen="battleScreen"] .sn-root .sn-fab.sfab-ult-ready .sn-corona > i { animation-play-state: running; }
+
+/* Menu head: title centred, a small mute toggle in the corner (the music
+   player keeps the full controls). */
+.sfab-menu-head { position: relative; display: flex; align-items: center; justify-content: center; min-height: 32px; }
+.sfab-mini {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  transform: translateY(-50%);
+  border: 1.5px solid rgba(217, 180, 95, .6);
+  border-radius: 50%;
+  background: rgba(8, 12, 32, .55);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-mini svg { width: 17px; height: 17px; fill: none; stroke: #f2d48a; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-mini[aria-pressed="true"] { border-color: rgba(240, 160, 144, .7); }
+.sfab-mini[aria-pressed="true"] svg { stroke: #ffc3b6; }
+.sfab-mini:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Quick Move: a vertical list, one horizontal cell per move, cheapest first. */
+.sfab-qlist { display: grid; gap: 7px; }
+.sfab-qrow {
+  --sfab-el: #e6bc70;
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px 8px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 180, 95, .32);
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sfab-el) 16%, transparent), transparent 55%), rgba(8, 12, 32, .5);
+  color: #f4ecd6;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-qrow::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--sfab-el); }
+.sfab-qrow:active { transform: scale(.985); }
+.sfab-qrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sfab-qrow .sfab-sigil { width: 34px; height: 34px; font-size: 15px; }
+.sfab-qbody { display: grid; gap: 2px; min-width: 0; }
+.sfab-qhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.sfab-qhead b { color: #fff3d2; font: 700 15px/1.15 Georgia, serif; }
+.sfab-qowner { color: rgba(246, 231, 188, .66); font: 800 9.5px/1.2 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.sfab-qeff { color: #fff3d2; font: 800 12.5px/1.25 system-ui, sans-serif; }
+.sfab-qdesc { color: rgba(232, 236, 250, .82); font: 600 11.5px/1.3 system-ui, sans-serif; }
+.sfab-qadv { color: #ffd98c; font: 700 11px/1.3 system-ui, sans-serif; }
+.sfab-qgauge { position: relative; display: block; height: 14px; margin-top: 3px; overflow: hidden; border-radius: 99px; background: #23264d; }
+.sfab-qgauge i { display: block; height: 100%; background: linear-gradient(90deg, #7a5a18, #ffd066); }
+.sfab-qgauge em { position: absolute; inset: 0; display: grid; place-items: center; color: #fff3d2; font: 900 9px/1 system-ui, sans-serif; font-style: normal; text-shadow: 0 1px 2px #000; }
+.sfab-qcost { display: grid; justify-items: center; gap: 4px; }
+.sfab-qpips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 42px; }
+.sfab-qpips .sfab-pip { width: 7px; height: 7px; }
+.sfab-qcost em { color: #ff9f8a; font: 900 9px/1 system-ui, sans-serif; font-style: normal; }
+/* Evolve and Ultimate rows are tinted; Advantage rows wear a gold trim. */
+.sfab-qrow.is-evo { background: linear-gradient(90deg, rgba(255, 208, 102, .2), transparent 60%), rgba(8, 12, 32, .5); }
+.sfab-qrow.is-evo::before { background: #ffd066; }
+.sfab-qrow.is-ult { background: linear-gradient(90deg, rgba(255, 106, 213, .22), transparent 60%), rgba(8, 12, 32, .5); }
+.sfab-qrow.is-ult::before { background: #ff6ad5; }
+.sfab-qrow.is-adv { border: 2px solid #ffd066; box-shadow: 0 0 0 1px #8a6418, 0 0 14px rgba(255, 208, 102, .45); }
+.sfab-qrow.is-off { opacity: .55; }
+.sfab-qtags { display: contents; }
+.sfab-qtag { padding: 2px 6px; border-radius: 99px; font: 900 8.5px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.sfab-qtag.evo { background: #ffd066; color: #3b2306; }
+.sfab-qtag.ult { background: #ff6ad5; color: #2b0622; }
+.sfab-qtag.adv { background: #2a1d08; border: 1px solid #ffd066; color: #ffd066; }
+
+/* Quick Move rows are compact now: name over caster + effect, cost at the end. */
+.sfab-qline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sfab-qcost { display: flex; align-items: center; gap: 6px; }
+.sfab-qadvtok {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #ffd066;
+  border-radius: 50%;
+  background: #2a1d08;
+  color: #ffd066;
+  font-size: 11px;
+  box-shadow: 0 0 8px rgba(255, 208, 102, .55);
+}
