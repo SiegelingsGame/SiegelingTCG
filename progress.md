@@ -43,6 +43,132 @@ Original prompt: Wherever the music player is shown it should be the new tray fo
     - Deploy finished about 6 min after the merge. Live `hub-music.js`, `hub-music.css` and `style.css` are byte-identical to main.
     - `/api/cards/editor` returns FIRESTORE, both through Hosting and direct to Cloud Run. `apiBaseUrl` is `''` and `/api/game/options` returns 200.
     - The favourites/shuffle/repeat/queue run repeated on the live `/play` with the same results and no errors.
+Original prompt: Quick Move options should show name, caster, damage and cost with an Advantage token. Selecting a move opens the move preview tray (the existing aim/targeting system). The moves are showing the arena values; don't show those.
+
+- November 30, 2026 **Siege Quick Move rows trimmed; no board-game rules text in the aim tray.**
+  - **Why.** Ordinary Siege moves carry the TCG board's printed `move.description()` (`SiegeContentService` ~L738) while their value and cost are rescaled for Siege. So "Deal 1 damage to 1 enemy" sat under "3 dmg", and Pep Talk read "Heal 1 ally for 2" under "Heal 4". Only Ultimate and Evolve descriptions are written for Siege.
+  - **Change.**
+    - **Quick Move rows.** Each row now holds only: element sigil, name (with an Ultimate/Evolve tag), caster, the Siege effect (`effectLabel`), and at the end an Advantage token (a gold ◆ disc, plus the gold row trim) and the cost gem. Tapping a row opens the move in the aim tray, as before.
+    - **Aim tray (`renderAimPanel`).** It shows the description only for Ultimate/Evolve cards. Other moves get a target line from the Siege spec (`SFAB_TARGET_TEXT`: "Targets one enemy.", "Hits every enemy.", …).
+    - **Wider layouts.** The hand cards' `.pc-desc`, shown outside the phone dock, is unchanged.
+  - **Pins.** `adventure.js?v=170`, `siege-fab.css?v=8`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The rows read e.g. "Emberfox Poke · EMBERFOX · ⚔ 3 dmg · FREE", ordered Free, Free, 1, 2, 2, 2. The Advantage token and trim render (applied in the browser, since no hand drew one).
+    - Tapping a row opened the aim tray with "3 dmg · 20% Burn / Targets one enemy." and no "Deal 1 damage…" text. The wings read Cancel | Pick a target.
+    - No page errors.
+
+Original prompt: Instead of cards, Quick Move should be a detailed vertical list with horizontal cells for moves.
+
+- November 30, 2026 **Siege Quick Move becomes a detailed move list.**
+  - **Change.**
+    - **Layout.** The Quick Move page is now a vertical list of `.sfab-qrow` buttons, cheapest first. Each row is a horizontal cell: element sigil | name, tags, owner, effect line (`effectLabel` plus the status chance), rules text with boxed numbers, the Advantage text, and the unlock gauge for locked Evolve/Ultimate moves | cost gem (or green Free), cost pips against the AP held, and "Need N".
+    - **Highlights.** Evolve rows are tinted gold and Ultimate rows pink, each with an accent bar and a tag. Advantage rows get a full gold trim and a "◆ Advantage" tag. Unplayable rows are dimmed.
+    - **Picking a move.** Tapping a row still aims it.
+  - **Pins.** `adventure.js?v=169`, `siege-fab.css?v=7`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The rows are ordered Free, 1, 1, 2, 2, 2. Inferno Crown is tagged Ultimate with "0/5 AP to unlock" and dimmed; Bonoblade is tagged Evolve.
+    - A row with Advantage set in the browser shows the gold trim.
+    - Tapping Emberfox Poke closed the menu and started aiming (Cancel | Pick a target).
+    - No page errors.
+
+Original prompt: Replace the large Mute tile with a small mute button in the corner. Add a "Quick Move" tile before Music (top row; Music moves to the bottom) that lists every card sorted by energy cost in a horizontal list, with evolutions and ultimates highlighted and Advantage attacks given a gold trim.
+
+- November 30, 2026 **Siege phone battle menu: corner mute and Quick Move.**
+  - **Change.**
+    - **Tiles.** They now read SiegeKnight, Bag, Quick Move / Music, Help, Quit. Mute is a 34px speaker toggle (`.sfab-mini`, `aria-pressed`) in the tray head's corner and still drives `setSiegeMusicOn`. The music player keeps its own full controls.
+    - **Quick Move.** It opens a `quick` page: the hand sorted by `actionCost`, then playable first, then name, in one horizontal snap-scrolling row. Each card is the hand's own `playCardClass` / `playCardMarkup` face (cost pips included).
+    - **Highlights.** Tags ride the top edge: gold "Evolve", pink "Ultimate" and "◆ Advantage". Advantage cards also get a full gold trim. Unplayable cards are dimmed.
+    - **Picking a card.** Tapping a playable card closes the menu and aims it (`openSiegeAim`: Cancel | Pick a target). An unplayable card shows a toast instead.
+  - **Pins.** `adventure.js?v=168`, `siege-fab.css?v=6`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The tiles are `[SiegeKnight, Bag, Quick Move, Music, Help, Quit]`, and the corner mute toggles aria-pressed false → true → false.
+    - Quick Move lists the hand by cost (0, 1, 1, 2, 2, 2), with Inferno Crown tagged Ultimate and Bonoblade tagged Evolve. Its wings read ‹ Menu | Close.
+    - Tapping a card left the menu, started aiming, and set the wings to Cancel | Pick a target.
+    - No hand in the run held an Advantage card, so the trim was checked by adding the class in the browser: gold border and glow with the "◆ Advantage" tag.
+    - No page errors.
+
+Original prompt: For the ult, add the sun-like aura from the main page menu to the button as well.
+
+- November 30, 2026 **Siege phone battle: the ready Ultimate wears the shield's sun corona.**
+  - **Change.** While `.sfab-ult-ready` is on the knight FAB, `siege-fab.css` shows the shield navigation's `.sn-corona`: the warm glow, the two counter-rotating ray rings and the rim. shield-navigation.css keeps it hidden and paused while the shield is closed; this rule lights it and runs its animations, on top of the gold pulse. It goes away once the Ultimate is spent or the menu opens. Pin `siege-fab.css?v=5`.
+  - **Verification.** Real run, local Spring Boot, headless Chromium at 390x844 (DPR 2). After banking AP to a ready Ultimate the corona computed `visible`/opacity 1, and the screenshot shows the sun rays round the knight. Unleash still evolved Pylme and reset charge to 5/20. No page errors.
+
+Original prompt: Add a help button to that list before the quit button.
+
+- November 30, 2026 **Siege phone battle menu: Help tile.**
+  - **Change.** The battle menu's tile grid now reads SiegeKnight, Bag, Mute, Music, Help, Quit (a 3x2 grid). Help opens a `help` page with five short rules panels: Your turn, End Turn, Speed, Advantage and Knight HP. Under them is a Statuses list built from `STATUS_META`, so it matches the engine, and links to Map key (`openLegend`) and Turn ledger. The wings read ‹ Menu | Close. Pins `adventure.js?v=167`, `siege-fab.css?v=4`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844: the tiles are `[SiegeKnight, Bag, Mute, Music, Help, Quit]`. Help opens with 13 statuses and the wings ‹ Menu | Close, and ‹ Menu returns to the tiles. No page errors.
+
+Original prompt: When the knight FAB opens, rotate it to the Siegelings FAB like Arena. Shrink the tray to the bottom of the battle space. First menu: SiegeKnight, Bag, Mute, Music, Quit. SiegeKnight opens passive/ultimate, Bag opens the bag. When the Ultimate is ready the knight button glows; tapping it goes straight to the Ultimate screen, Knight menu on the left flank, Unleash on the right.
+
+- November 30, 2026 **Siege phone battle menu: paged tray, FAB flip, Ultimate shortcut.**
+  - **Change (`adventure.js`, `siege-fab.css`, `adventure.html`).**
+    - **FAB flip.** Opening the menu turns the knight button over to the Siegelings mark (rotateY flip, `syncSiegeFabFace` tracks `sfab.face`). Closing turns it back.
+    - **Tray height.** `fitBattleMenuTray` sizes the tray so its top meets the battlefield's lower edge, and its panels never shrink, so a long page scrolls.
+    - **Pages.** `renderBattleMenu` replaces `renderKnightMenu`:
+      - **root:** five tiles, SiegeKnight (art; "Ultimate ready" when charged), Bag (item count), Mute/Unmute (the Siege soundtrack toggle, `setSiegeMusicOn`), Music (opens the music panel), and Quit (`quitRun`, which saves first).
+      - **knight:** plate, Passive, the Ultimate with its charge bar (and "Use Ultimate ›" when ready), Knight cards, Turn ledger.
+      - **bag:** items listed with their effects; tapping one arms it as before.
+      - **ult:** plate and Ultimate panel.
+    - **Wings.** New `#menuLeftBtn` / `#menuRightBtn`, set by `syncBattleMenuWings`: root reads All cards | Close; sub-pages read ‹ Menu | Close; ult reads Knight menu | Unleash (gold, calls `useUltimate`), or a greyed "Charging · n/20".
+    - **Ultimate ready.** The knight button glows gold (`.sfab-ult-ready`), and tapping it opens the ult page directly.
+    - **Ultimate button.** `#knightUltBtn` stays in the HUD in this mode; the Unleash wing replaces it.
+    - **Taps inside the tray.** Ones that re-render it no longer read as outside taps and close it.
+  - **Pins.** `adventure.js?v=166`, `siege-fab.css?v=3`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The menu opens with the tray top = battlefield bottom (518 = 518). The face flips to the Siegelings mark, and the wings read All cards | Close.
+    - The SiegeKnight tile shows Marshal and Muster the Line in full, with wings ‹ Menu | Close. The Bag tile lists 2 items with effects.
+    - Close restores the knight face and AP | End Turn.
+    - After ending turns with AP banked, the charge chip read ULT and the button glowed. Tapping it opened the ult page with Knight menu | Unleash. Unleash evolved Pylme into Bonoblade and charge reset to 5/20.
+    - No page errors.
+
+Original prompt: Incorporate the SiegeKnight's helmet (HP) and charge bar into two hemispheres around the FAB; tapping the FAB opens the menu the top HUD used to open, in the tray redesign.
+
+- November 30, 2026 **Siege phone dock: the knight's vitals become two hemispheres on the FAB.**
+  - **Change.**
+    - In `body.siege-fab` battle, the top `#knightPlate` is hidden and its height goes back to the battlefield.
+    - The knight's vitals ride the FAB as an SVG ring (`#sfabGauge`) in the gap between the emblem and the wings' cut (r ≈ 33.5). HP fills the left hemisphere bottom to top and turns red at ≤34%. Ultimate charge fills the right in gold and pulses when ready. The emblem's brown ring is dropped so it doesn't cover them.
+    - The numbers sit on crown chips: helmet + HP on the left (`#sfabHpChip`), bolt + charge, or "ULT" in gold when ready, on the right (`#sfabChargeChip`). Inline SVG icons, because pixel-icons.js turns emoji into block sprites. Tapping either chip opens the knight tray, the same as the FAB. While a healing item is aimed at the knight, the HP chip glows and takes the heal (it stands in for the old plate target).
+    - The draw and discard counts move into the AP wing under the pips.
+    - `repaintVitals`, `floatKnight`, `updateChargeDisplay` and `apChargeAnimation` (AP orbs now fly into the charge chip) all target the hemispheres in this mode.
+    - The knight tray is rebuilt as the top plate's sheet in the Card View tray finish:
+      - nameplate (art, name, Lv, HP) and HP bar
+      - a Passive panel (name + description with boxed numbers)
+      - an Ultimate panel (name, description, charge bar, and the real `#knightUltBtn` reading "Unleash …" or "Charging · n/20")
+      - the knight's bag
+      - links to the knight's cards, All cards and the Turn ledger
+  - **Pins.** `adventure.js?v=165`, `siege-fab.css?v=2`.
+  - **Verification.** `node --check`. Local Spring Boot, real run, headless Chromium at 390x844 (DPR 2):
+    - The top plate is gone. The HP hemisphere is full at 40/40 and the charge hemisphere shows 1/20.
+    - After End Turn the charge chip read 7/20, and the right hemisphere filled about a third from the bottom.
+    - The FAB opens the tray with Marshal (passive), Muster the Line (Ultimate, Charge 1/20, "Charging · 1/20"), the bag, and the links.
+    - Aiming and playing a card still work.
+    - At 320x568 the two-row AP wing and the chips fit.
+    - No page errors.
+
+Original prompt: Do a true implementation of the Siege FAB redesign mockup (battle: AP | knight FAB | End Turn, fanned hand with cost pips, pile counts on the rim, tap-to-target tray; map: Items | FAB | Key, party strip on the wings, node preview with Back | Travel) and send screenshots.
+
+- November 30, 2026 **Siege on phones: the map and battle bottom halves dock on the shield FAB.**
+  - **Scope.** Portrait phones only. `syncSiegeFab()` sets `body.siege-fab` for `(max-width:767px) and (orientation:portrait)`; the new `css/siege-fab.css` keys everything off it. Landscape and desktop keep the old HUD, checked at 1440x900. The shield FAB, until now only on launch screens, also shows on the map and in battle in this mode.
+  - **Battle.**
+    - The dock reads AP | knight FAB | End Turn. The real `#apDisplay` and `#endTurnBtn` move into the wings rather than being copied, so the AP-to-charge flight, the waiting and queued End Turn states and every handler stay as they were. They move back to `#battleHud` when the layout leaves portrait.
+    - Draw and discard counts ride the FAB rim and open the card sheet on that pile. One line under the FAB says what to do next.
+    - The FAB wears the knight's art. Tapping it opens a tray with the knight's vitals and charge, the real `#knightUltBtn`, the knight's bag items (moved off the top plate), and links to Passive & Ultimate, All cards and the Turn ledger.
+    - The hand fan now arcs over the FAB: `layoutHandFan` dips the edges instead of lifting them. Cards show their cost as pips against the AP held, with "Need N more".
+    - Tapping a card aims it: the hand steps aside for a Card View-style tray (element sigil, gold name, a ribbon with owner and step, a cost gem, the effect with boxed numbers, cost pips). The wings become Cancel | Play. Tapping a glowing sprite picks the target, and Play confirms through the existing `playCard`. Dragging still plays a card directly.
+  - **Map.**
+    - The dock reads Items | FAB | Key, with gold and deck size on the rim and the hint under the FAB.
+    - The party strip rests flush on the wings with a gold rule.
+    - Tapping a reachable node opens a preview tray instead of travelling at once: icon, name, type, the legend's description, a 0–3 risk rating (`NODE_RISK`), and where the node leads (from `n.next`). The wings become Back | Travel, and the picked node glows.
+    - The FAB opens an Expedition tray: Land details, the Siegelings menu (the standard shield navigation) and, in Endless, End run.
+  - **Small phones.** At max-height 700 the cards shrink to 100x132 and the fan's padding tightens. At max-width 360 the End Turn label tightens and the AP label drops.
+  - **Pins.** `adventure.js?v=164`, new `siege-fab.css?v=1`.
+  - **Verification.** `node --check`. Local Spring Boot, headless Chromium, a real run created through `/api/siege/run/new` (Squire Bob, Emberfox, Pylme):
+    - Map at 390x844 (DPR 2): tapping a node opens the preview with the wings Back | Travel. The FAB opens the Expedition tray. Travel enters the skirmish.
+    - Battle: the FAB opens the knight tray with `#knightUltBtn` inside it. Tapping Emberfox Poke opens the aim tray (Cancel | Pick a target). Tapping an enemy turns the right wing to "Play", and Play resolves it: Static Wisp 17 → 14 and discard 0 → 1.
+    - 320x568: the battlefield keeps room and End Turn fits its wing.
+    - 1440x900: the old desktop HUD is unchanged.
+    - No page errors in any run.
 
 Original prompt: Fix the view of these buttons, make them more thematic; the A button and Explore text is bad. Also integrate the SiegelinQ into the FAB tray, breaking up the full-page menu into a single tray menu with buttons that open different trays. Taking inspiration from the recent Arena mode redesigns.
 
