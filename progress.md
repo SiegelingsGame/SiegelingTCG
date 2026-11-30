@@ -1,3 +1,10 @@
+Original prompt: Fix this music button placement so it’s flush with the circle like all other flanks. What is causing this to be out of line?
+
+- November 30, 2026 **Landing Music wing sits on the shield's circle.**
+  - **Cause.** The wing is an `.sn-flank`, and that cut is drawn for one circle: centre on the FAB, radius `--sn-flank-r`. Every other dock seats its flanks with `align-items: end`, which is the line that circle was measured from. The landing dock is 8px taller than a flank (the fade above the row), and `.landing-dock-side` / `.landing-wing` set `align-self: center`, so the Music wing — and the Log In / Explore wings — sat 4px above the FAB. The curve was a different circle from the ring, high at the top of the join and overlapping at the bottom. On a phone screenshot the button centre was 12 device pixels (4 CSS pixels) above the emblem.
+  - **Change.** Those flanks use `align-self: end`, the same seat as Items, Key and the Arena wings. The scroll cue is not a cut shape; it takes `--sn-flank-h` and centres its label in that band, so "Scroll" stays on the circle's line. Pin `landing.css?v=78` (index, play).
+  - **Verification.** Headless Chromium on the static server. At 390×844, 1920×1080 and 844×390 landscape the Music wing's centre matches the FAB (dCy 0) and its inner edge is the tuck line (dEdge ≤ 0.01). Open menu: Log In and Explore match the same way. The scroll cue's centre matches the FAB. Opening Music docks the tray with its foot 2px under the wing and the divot on the ring. No page errors.
+
 Original prompt: Deploy
 
 - November 30, 2026 **Merged main (#1311 music FAB tray) and fixed the Siege battle menu's Music tile.**

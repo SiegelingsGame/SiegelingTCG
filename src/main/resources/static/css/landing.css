@@ -1806,9 +1806,14 @@ img { display: block; }
    open, with the chapter shelf and a close tip above. */
 .landing-body { --sn-z: 150; }
 .landing-dock { --sn-dock-fill: rgba(5, 10, 28, .5); }
-/* Music and scroll cue share the wings' grid cells, centred in their half. */
+/* Music and the scroll cue share the wings' grid cells. Shaped flanks stay on
+   the dock's end edge: the concave cut is drawn for that line (its centre is
+   the FAB, its radius --sn-flank-r). The dock box is 8px taller than a flank,
+   so align-self:center lifts the cut 4px off the circle and the wing no longer
+   sits flush. The scroll cue is not a cut shape; it takes the flank's height
+   and centres its label in that band, on the same line as the circle. */
 .landing-dock > .landing-dock-side,
-.landing-dock > .landing-wing { grid-row: 1; align-self: center; }
+.landing-dock > .landing-wing { grid-row: 1; align-self: end; }
 .landing-dock > .landing-dock-side.is-left { grid-column: 1; }
 .landing-dock > .landing-dock-side.is-right { grid-column: 3; justify-self: center; }
 .landing-dock-side {
@@ -1847,7 +1852,8 @@ img { display: block; }
     align-items: center;
     gap: 5px;
     min-width: 64px;
-    min-height: 46px;
+    height: var(--sn-flank-h);
+    justify-content: center;
     padding: 4px 8px;
     border: 0;
     background: none;
