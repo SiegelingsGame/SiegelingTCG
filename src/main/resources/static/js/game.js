@@ -11604,7 +11604,7 @@ function syncArenaFabPlayFlanks() {
     // Left: Cancel Move > Pass > Knight. Right: Draw/End Turn (btnDraw morphs
     // during Setup). During Battle the right flank stays empty unless Pass did
     // not already take the left slot.
-    const leftBtn = arenaFabButtonVisible(cancel) ? cancel
+    let leftBtn = arenaFabButtonVisible(cancel) ? cancel
         : arenaFabButtonVisible(pass) ? pass
             : knight;
     const phase = gameState?.currentPhase;
@@ -11614,8 +11614,13 @@ function syncArenaFabPlayFlanks() {
         rightBtn = targetPick;
     } else if (phase === 'BATTLE') {
         if (arenaFabButtonVisible(pass) && leftBtn !== pass) rightBtn = pass;
-        // Choosing a move: Pass | FAB | Card View (the acting Siegeling's card).
-        else if (leftBtn === pass && cardView && usesBattleCenterLayout()) rightBtn = cardView;
+        // Battle center, choosing a move: Card View | FAB | Pass. Pass takes
+        // the right, where End Turn sits in Setup, so "move on" is always the
+        // right thumb; the left names the acting Siegeling and opens its card.
+        else if (leftBtn === pass && cardView && usesBattleCenterLayout()) {
+            leftBtn = cardView;
+            rightBtn = pass;
+        }
     } else {
         rightBtn = draw;
     }
@@ -18773,8 +18778,14 @@ function renderBattlePassButton() {
         ? `Next: ${next.siegeling} · ${next.player}`
         : 'Skip this action';
     if (nextLabel) {
-        nextLabel.textContent = nextLine;
+        // The owner rides as colour (yours green, theirs red, as on the speed
+        // track); the dock drops the spelled-out owner to keep one line.
+        nextLabel.innerHTML = next
+            ? `Next: <b class="ab-pass-next-name ${next.player === 'You' ? 'is-mine' : 'is-theirs'}">${escapeHtml(next.siegeling)}</b>`
+                + `<span class="ab-pass-owner"> · ${escapeHtml(next.player)}</span>`
+            : escapeHtml(nextLine);
     }
+    renderBattleCardViewButton();
     btn.title = next
         ? `Pass. ${nextLine}`
         : 'Pass: Skip this action without spending energy.';
@@ -18782,6 +18793,32 @@ function renderBattlePassButton() {
     if (document.body.classList.contains('arena-fab-docked')) {
         syncArenaFabPlayFlanks();
     }
+}
+
+// The battle center's left wing: the acting Siegeling's name in its element's
+// colours; tapping it opens that card in the Card View tray.
+function renderBattleCardViewButton() {
+    const btn = document.getElementById('btnBattleCardView');
+    const pending = gameState?.pendingBattle;
+    if (!btn || !pending) {
+        return;
+    }
+    const cell = findBoardCellByInstanceId(pending.instanceId);
+    const element = trayPreviewElementKey(cell);
+    const name = pending.name || cell?.name || 'Siegeling';
+    const sig = `${name}|${element}`;
+    if (btn.dataset.cvSig === sig) {
+        return;
+    }
+    btn.dataset.cvSig = sig;
+    btn.style.setProperty('--cv-el', getElementColorForCard(element));
+    btn.innerHTML = trayPreviewElementSigil(element, 'ab-cv-sigil')
+        + '<span class="ab-cv-text">'
+        + `<span class="ab-cv-name">${escapeHtml(name)}</span>`
+        + '<span class="ab-cv-sub">View card</span>'
+        + '</span>';
+    btn.setAttribute('aria-label', `View ${name}'s card`);
+    btn.title = `View ${name}'s card`;
 }
 
 function passBattleAction() {

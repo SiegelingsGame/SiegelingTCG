@@ -592,6 +592,153 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
   font-weight:600;
   color:rgba(214,223,255,.82);
 }
+
+/* ---- Pass wing (battle) ----
+   Right flank, where End Turn sits in Setup: an amber "tempo" plate with
+   chevrons streaming outward, so passing reads as moving the clock on. The
+   next actor is named in their side's colour (yours green, theirs red). */
+.arena-fab-dock .arena-fab-play-flank.ab-pass {
+  --flank-rim:#f2bd5c;
+  --flank-bg:linear-gradient(180deg,#6b4614 0%,#3b250a 55%,#1f1405 100%);
+  --flank-ink:#ffe9b8;
+  flex-direction:row;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  overflow:hidden;
+  text-align:left;
+  box-shadow:0 0 14px rgba(242,189,92,.18);
+}
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-title {
+  font:900 16px/1 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  letter-spacing:.16em;
+  color:#fff3d2;
+  text-shadow:0 0 10px rgba(255,190,90,.55), 0 1px 2px rgba(0,0,0,.7);
+}
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-next {
+  max-width:100%;
+  overflow:hidden;
+  color:rgba(255,233,184,.72);
+  font-size:10px;
+  font-weight:700;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-owner { display:none; }
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-next-name { font-weight:800; }
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-next-name.is-mine { color:#8ff0a8; }
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-next-name.is-theirs { color:#ff9c8c; }
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-chevrons { display:inline-flex; flex:0 0 auto; gap:1px; }
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-chevrons i {
+  width:8px;
+  height:8px;
+  border-top:2.5px solid #ffd27a;
+  border-right:2.5px solid #ffd27a;
+  transform:rotate(45deg);
+  opacity:.25;
+  filter:drop-shadow(0 0 3px rgba(255,190,90,.8));
+  animation:ab-pass-stream 1.5s ease-in-out infinite;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-chevrons i:nth-child(2) { animation-delay:.16s; }
+.arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-chevrons i:nth-child(3) { animation-delay:.32s; }
+@keyframes ab-pass-stream {
+  0%, 100% { opacity:.2; translate:-2px 0; }
+  40% { opacity:1; translate:2px 0; }
+}
+/* A warm sheen crosses the plate now and then. */
+.arena-fab-dock .arena-fab-play-flank.ab-pass::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(105deg, transparent 38%, rgba(255,214,140,.28) 50%, transparent 62%);
+  background-size:250% 100%;
+  animation:ab-wing-sheen 5s ease-in-out infinite;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-pass:active:not(:disabled) .ab-pass-chevrons i { animation-duration:.4s; opacity:1; }
+
+/* ---- Card View wing (battle center) ----
+   Left flank: the acting Siegeling's name in its element's colours, with its
+   sigil at the outer end; tapping it opens the card in the Card View tray. */
+.arena-fab-dock .arena-fab-play-flank.ab-card-view {
+  --cv-el:#d9b45f;
+  --flank-rim:color-mix(in srgb, var(--cv-el) 55%, #e6c271);
+  --flank-bg:
+    radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--cv-el) 42%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cv-el) 22%, #262b6a) 0%, #171a4c 55%, #0e1036 100%);
+  --flank-ink:#fff;
+  flex-direction:row;
+  align-items:center;
+  justify-content:flex-start;
+  gap:9px;
+  text-transform:none;
+  padding-left:20px;
+  overflow:hidden;
+  text-align:left;
+  box-shadow:0 0 14px color-mix(in srgb, var(--cv-el) 30%, transparent);
+}
+.arena-fab-dock .arena-fab-play-flank.ab-card-view::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--cv-el) 45%, rgba(255,255,255,.35)) 50%, transparent 62%);
+  background-size:250% 100%;
+  animation:ab-wing-sheen 5s ease-in-out 2.5s infinite;
+}
+@keyframes ab-wing-sheen {
+  0%, 55% { background-position:150% 0; opacity:0; }
+  60% { opacity:1; }
+  85%, 100% { background-position:-60% 0; opacity:0; }
+}
+.arena-fab-dock .ab-card-view .ab-cv-sigil {
+  position:relative;
+  flex:0 0 auto;
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  border:2px solid #d9b45f;
+  border-radius:50%;
+  background:radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--cv-el) 60%, #1a1c52), #0a0f28 78%);
+  box-shadow:0 0 0 2px #4a3418, 0 0 12px color-mix(in srgb, var(--cv-el) 70%, transparent);
+  animation:ab-cv-glow 2.6s ease-in-out infinite;
+}
+.arena-fab-dock .ab-card-view .ab-cv-sigil img { width:70%; height:70%; object-fit:contain; }
+@keyframes ab-cv-glow {
+  0%, 100% { box-shadow:0 0 0 2px #4a3418, 0 0 8px color-mix(in srgb, var(--cv-el) 50%, transparent); }
+  50% { box-shadow:0 0 0 2px #4a3418, 0 0 16px 2px color-mix(in srgb, var(--cv-el) 85%, transparent); }
+}
+.arena-fab-dock .ab-card-view .ab-cv-text { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.arena-fab-dock .ab-card-view .ab-cv-name {
+  overflow:hidden;
+  font:700 16px/1.05 Georgia, serif;
+  letter-spacing:.02em;
+  text-transform:none;
+  color:#fff;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  text-shadow:0 0 10px color-mix(in srgb, var(--cv-el) 80%, transparent), 0 1px 2px rgba(0,0,0,.8);
+}
+.arena-fab-dock .ab-card-view .ab-cv-sub {
+  overflow:hidden;
+  color:color-mix(in srgb, var(--cv-el) 55%, #fff);
+  font:800 9px/1 system-ui, sans-serif;
+  letter-spacing:.14em;
+  text-overflow:ellipsis;
+  text-transform:uppercase;
+  white-space:nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-chevrons i,
+  .arena-fab-dock .arena-fab-play-flank.ab-pass::after,
+  .arena-fab-dock .arena-fab-play-flank.ab-card-view::after,
+  .arena-fab-dock .ab-card-view .ab-cv-sigil { animation:none; }
+  .arena-fab-dock .arena-fab-play-flank.ab-pass .ab-pass-chevrons i { opacity:.8; }
+}
 .arena-fab-dock .sn-flank.is-danger {
   --flank-rim:#f0a090;
   --flank-bg:linear-gradient(180deg,#7a2a2a 0%,#4a1218 52%,#2a0a0e 100%);

@@ -1,3 +1,12 @@
+Original prompt: Swap the Pass and Card View buttons. Change Card View to just the Siegeling name with some elemental flare and highlights. Pass goes on the right because that's where End Turn is. Gamify Pass a bit.
+
+- November 30, 2026 **Battle center wings: Siegeling card on the left, Pass on the right.**
+  - **Change.** In the battle center (phone portrait, choosing a move), `syncArenaFabPlayFlanks` now puts Card View left and Pass right, so "move on" is always the right thumb, as End Turn is in Setup. Other layouts keep their old flanks.
+  - **Card View wing.** `renderBattleCardViewButton` (called with the Pass label refresh, and only rewritten when the Siegeling changes) renders the acting Siegeling's element sigil at the outer end and its name in Georgia with a glow in the element colour, over "View card". The plate is tinted by the element (`--cv-el`) with a matching rim, the sigil's glow breathes, and an element-coloured sheen crosses the plate.
+  - **Pass wing.** An amber "tempo" plate with "PASS" in heavy rounded caps and three chevrons streaming outward. The press quickens the chevrons, and a warm sheen alternates with the Card View sheen. "Next:" names the next actor in their side's colour (green yours, red theirs); the spelled-out owner (`.ab-pass-owner`) stays only in the plain action bar. `play.html` wraps the Pass copy in `.ab-pass-copy` and adds `.ab-pass-chevrons`, which are hidden outside the dock. Reduced motion stops the sheens, glow and chevrons.
+  - **Pins.** `shield-navigation.css?v=29` (all non-fixture pages), `style.css?v=330`, `game.js?v=379`.
+  - **Verification.** `node --check`. Local Spring Boot at 390x844 in headless Chromium, real solo matches. The flanks read `btnBattleCardView` (Pylme/Sundile + View card) then `btnBattlePass` ("Pass · Next: Spoutyl"). Sundile's wing took the fire tint and sigil, and Pass shows its chevrons, both vertically centred. Card View opened the tray, tapping the move plate entered targeting (flanks Cancel Move | Select), Cancel restored Card View | Pass, and Pass resolved the action. No page errors.
+
 Original prompt: The targeting screen's display and info should match the quality of the Card View tray.
 
 - November 30, 2026 **Battle center targeting uses the Card View tray's finish.**

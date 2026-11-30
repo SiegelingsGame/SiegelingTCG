@@ -2375,6 +2375,12 @@ html.play-startup body > :not(#loadoutOverlay):not(#playBoot) {
     display: inline-flex;
 }
 
+.ab-pass-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* The chevrons and the bold next-name are the docked Pass wing's dressing
+   (shield-navigation.css); the plain action bar keeps its text row. */
+.ab-pass-chevrons { display: none; }
+.ab-pass-next-name { font-weight: inherit; }
+
 .ab-pass-title {
     font-size: 0.76em;
     font-weight: 800;
