@@ -1,3 +1,9 @@
+Original prompt: Swap Settings and Home in the S FAB. A gear in the top left; Home is easier to reach down in the menu.
+
+- November 30, 2026 **Shield: Settings is the top-left gear, Home takes its wide row.**
+  - **Change.** Home was the house glyph in the shield's top-left corner, and Settings was the short centered row under Shop and Profile. Those swapped. The corner is now the existing settings gear (`sn-corner-settings`, still the left-hand seat beside the title), and Home is the wide row (`sn-home`, same 74% bar and the same last animation group). Messages and Close stay in the top right. Landscape still folds that row into the 3×2 grid. Pins `shield-navigation.js?v=11` and `shield-navigation.css?v=31` on the live pages (play, index, home-next, adventure, gauntlet, dominion, campaign).
+  - **Verification.** `node --check`. Headless Chromium on the static server, shield opened on the landing page. At 390×844, 1920×1080 and 844×390 the top-left control is Settings and the former Settings row reads Home; no home corner and no settings row remain. The gear sits left of the title, above Home. Tapping the gear goes to `/settings` and tapping Home goes to `/home`. No page errors.
+
 Original prompt: Deploy
 
 - November 30, 2026 **Merged main (#1311 music FAB tray) and fixed the Siege battle menu's Music tile.**
