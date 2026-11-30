@@ -828,6 +828,11 @@
     var nav = window.SiegelingsShieldNavigation.mountLinks();
     siegeNav = nav;
     if (nav.setPrimaryClickHandler) nav.setPrimaryClickHandler(onSiegeFabPrimary);
+    // The shield can also close from its own × or scrim; the knight face comes
+    // back once its closing animation has finished.
+    if (nav.fab) new MutationObserver(function () {
+      if (nav.fab.getAttribute('aria-expanded') === 'false') setTimeout(syncSiegeFabFace, 380);
+    }).observe(nav.fab, { attributes: true, attributeFilter: ['aria-expanded'] });
     // On a portrait phone the map and battle dock on the FAB too (syncSiegeFab).
     function sync() {
       var screen = document.body.dataset.screen || 'loadingScreen';
@@ -6889,22 +6894,24 @@
   function syncSiegeFabFace() {
     if (!siegeNav || !siegeNav.setFabFace) return;
     var b = state.run && state.run.battle;
-    var k = b && b.knight;
     var battle = siegeFabActive() && siegeFabScreen() === 'battleScreen';
-    // The knight wears the button in battle until its menu opens; then it
-    // turns over to the Siegelings mark, as the Arena's battle FAB does.
-    var face = battle && k && k.artUrl && sfab.menu !== 'knight' ? 'knight' : 'siegelings';
+    var onMap = siegeFabActive() && siegeFabScreen() === 'mapScreen';
+    var k = battle ? (b && b.knight) : (onMap ? state.run && state.run.knight : null);
+    var shieldOpen = Boolean(siegeNav && siegeNav.isShieldOpen && siegeNav.isShieldOpen());
+    // The knight wears the button on the map and in battle until a menu opens;
+    // then it turns over to the Siegelings mark, as the Arena's battle FAB does.
+    var face = (battle || onMap) && k && k.artUrl && !sfab.menu && !shieldOpen ? 'knight' : 'siegelings';
     var apply = function () {
       if (face === 'knight') {
-        siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + ': knight menu' });
+        siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
       } else {
-        siegeNav.setFabFace({ mode: 'siegelings', label: battle && sfab.menu ? 'Close menu' : (siegeFabScreen() === 'mapScreen' ? 'Expedition menu' : 'Summon navigation') });
+        siegeNav.setFabFace({ mode: 'siegelings', label: battle && sfab.menu ? 'Close menu' : (onMap && sfab.menu ? 'Siegelings menu' : 'Summon navigation') });
       }
     };
     var fab = siegeNav.fab;
     var ready = Boolean(battle && k && k.ultReady && !sfab.menu && b.phase === 'PLAYER_INPUT');
     if (fab) fab.classList.toggle('sfab-ult-ready', ready);
-    if (sfab.face && sfab.face !== face && fab && battle && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    if (sfab.face && sfab.face !== face && fab && (battle || onMap) && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       fab.classList.remove('sfab-flip');
       void fab.offsetWidth;
       fab.classList.add('sfab-flip');
@@ -6917,10 +6924,24 @@
   }
 
   /** FAB taps on the map and in battle open this page's own menu; elsewhere the shield. */
-  function onSiegeFabPrimary() {
+  function onSiegeFabPrimary(info) {
     if (!siegeFabActive()) return false;
     var screen = siegeFabScreen();
     if (!screen) return false;
+    if (screen === 'mapScreen') {
+      // Shield up: let it close, then the knight returns to the button.
+      if (info && info.shieldOpen) { setTimeout(syncSiegeFabFace, 420); return false; }
+      // Knight → Expedition tray (button turns to the S); S → the Siegelings menu.
+      if (sfab.menu === 'map') {
+        sfab.menu = null;
+        $('mapMenu').classList.add('hidden');
+        document.body.classList.remove('sfab-menu-open');
+        if (siegeNav && siegeNav.openShield) siegeNav.openShield();
+        return true;
+      }
+      toggleSiegeFabMenu('map');
+      return true;
+    }
     toggleSiegeFabMenu(screen === 'battleScreen' ? 'knight' : 'map');
     return true;
   }
@@ -6932,10 +6953,8 @@
     ['knightMenu', 'mapMenu'].forEach(function (id) { var n = $(id); if (n) n.classList.add('hidden'); });
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('sfab-menu-open');
-    if (wasBattleMenu) {
-      syncBattleMenuWings();
-      syncSiegeFabFace();
-    }
+    if (wasBattleMenu) syncBattleMenuWings();
+    syncSiegeFabFace();
   }
 
   /** Wings follow the menu page; with the menu shut they go back to AP | End Turn. */
@@ -6996,7 +7015,7 @@
       renderBattleMenu();
     } else {
       closeNodePreview(true);
-      renderMapMenu();
+      if (which === 'warband') renderWarbandMenu(); else renderMapMenu();
     }
     sfab.menu = which;
     $(which === 'knight' ? 'knightMenu' : 'mapMenu').classList.remove('hidden');
@@ -7005,8 +7024,8 @@
     if (which === 'knight') {
       fitBattleMenuTray();
       syncBattleMenuWings();
-      syncSiegeFabFace();
     }
+    syncSiegeFabFace();
   }
 
   var SFAB_TILE_ICON = {
@@ -7169,9 +7188,117 @@
         closeSiegeFabPanels();
         if (act === 'sheet') showKnightSheet();
         else if (act === 'ledger') toggleLedger(true);
-        else if (act === 'music') { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }
+        // Deferred: this tap is still bubbling, and hub-music closes its tray
+        // on any document tap outside it, so opening now would shut at once.
+        else if (act === 'music') setTimeout(function () { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }, 0);
         else if (act === 'quit') quitRun();
         else if (act === 'key') openLegend();
+      });
+    });
+  }
+
+  /** Same detail sheet a map party chip opens (renderPartyStrip). */
+  function showWarbandMember(p, isKnight) {
+    if (isKnight) {
+      showUnitModal({
+        name: p.name, element: p.element, artUrl: p.artUrl,
+        subtitle: 'SiegeKnight · HP ' + p.hp + '/' + p.maxHp + ' · ' + (p.passive || ''),
+        cards: p.activeSpec ? [p.activeSpec] : []
+      });
+      return;
+    }
+    showUnitModal({
+      name: partyDisplayName(p), element: p.element, artUrl: p.artUrl,
+      subtitle: (p.merc ? 'Mercenary — leaves after the next battle · ' : '') +
+        'HP ' + p.hp + '/' + p.maxHp + ' · ⚡ ' + p.speed,
+      cards: p.cards || []
+    });
+  }
+
+  /** The Warband tray (map right wing): knight, Siegelings and any mercenary; a row opens its details. */
+  function renderWarbandMenu() {
+    var host = $('mapMenu');
+    var run = state.run;
+    if (!host || !run) return;
+    var rows = [];
+    if (run.knight && run.knight.hp != null) rows.push({ u: run.knight, knight: true });
+    (run.party || []).forEach(function (p) { rows.push({ u: p }); });
+    if (run.mercenary) rows.push({ u: run.mercenary });
+    var row = function (r, i) {
+      var u = r.u;
+      var pct = Math.max(0, Math.round(100 * u.hp / Math.max(1, u.maxHp)));
+      var tag = r.knight ? '<span class="sfab-qtag evo">Knight</span>'
+        : u.merc ? '<span class="sfab-qtag adv">Mercenary</span>' : '';
+      var art = u.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(u.artUrl, 120) + '></span>'
+        : '<span class="sfab-sigil">' + (r.knight ? SFAB_ICON.helm : icon(u.element)) + '</span>';
+      return '<button type="button" class="sfab-wrow ' + elClass(u.element) + (u.alive === false ? ' is-off' : '') + '" data-i="' + i + '"' +
+        ' style="--sfab-el:' + (EL_COLOR[u.element] || EL_COLOR.NEUTRAL) + '">' + art +
+        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(r.knight ? u.name : partyDisplayName(u)) + '</b>' + tag + '</span>' +
+          '<span class="sfab-qline"><span class="sfab-qowner">' + (u.level && !u.merc ? 'Lv' + u.level + ' · ' : '') + esc(String(u.element || 'Neutral').charAt(0) + String(u.element || 'neutral').slice(1).toLowerCase()) + '</span>' +
+          '<span class="sfab-qeff">' + u.hp + '/' + u.maxHp + ' HP' + (r.knight ? '' : ' · ⚡ ' + (u.speed || 0)) + '</span></span>' +
+          '<span class="sfab-bar hp' + (pct <= 34 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></span></span>' +
+        '<span class="sfab-wmore" aria-hidden="true">›</span></button>';
+    };
+    host.innerHTML = '<div class="sfab-menu-title">Warband</div><div class="sfab-qlist">' + rows.map(row).join('') + '</div>' +
+      (run.mercenary ? '' : '<p class="sfab-empty">No mercenary under contract. Brokers hire them out.</p>');
+    Array.prototype.forEach.call(host.querySelectorAll('.sfab-wrow'), function (btn) {
+      btn.addEventListener('click', function () {
+        var r = rows[Number(btn.getAttribute('data-i'))];
+        closeSiegeFabPanels();
+        showWarbandMember(r.u, r.knight);
+      });
+    });
+  }
+
+  /**
+   * War Deck (Expedition tray): every move and ability the warband carries,
+   * grouped by creature — the knight's passive and active, then each
+   * Siegeling's and the mercenary's cards, cheapest first. A move opens its
+   * detail sheet. Siege values only (effectLabel), never the board's text.
+   */
+  function openWarDeck() {
+    var host = $('mapMenu');
+    var run = state.run;
+    if (!host || !run) return;
+    var groups = [];
+    var k = run.knight;
+    if (k) {
+      groups.push({ name: k.name, element: k.element, artUrl: k.artUrl, tag: 'Knight',
+        passive: k.passiveName || k.passive ? { name: k.passiveName || 'Passive', text: k.passive || '' } : null,
+        cards: k.activeSpec ? [k.activeSpec] : [] });
+    }
+    (run.party || []).forEach(function (p) { groups.push({ name: p.name, element: p.element, artUrl: p.artUrl, cards: p.cards || [] }); });
+    if (run.mercenary) {
+      var m = run.mercenary;
+      groups.push({ name: partyDisplayName(m), element: m.element, artUrl: m.artUrl, tag: 'Mercenary', cards: m.cards || [] });
+    }
+    var specs = [];
+    var moveRow = function (c, owner) {
+      var i = specs.push({ spec: c, owner: owner }) - 1;
+      var cost = c.actionCost || 0;
+      return '<button type="button" class="sfab-qrow ' + elClass(c.element) + (c.signature ? ' is-ult' : c.effect === 'EVOLVE' ? ' is-evo' : '') + '" data-spec="' + i + '"' +
+        ' style="--sfab-el:' + (EL_COLOR[c.element] || EL_COLOR.NEUTRAL) + '">' +
+        '<span class="sfab-sigil">' + icon(c.element) + '</span>' +
+        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(c.name) + '</b>' +
+          (c.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : c.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') + '</span>' +
+          '<span class="sfab-qline"><span class="sfab-qeff">' + effectLabel(c) + '</span></span></span>' +
+        '<span class="sfab-qcost"><span class="sfab-gem' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : cost) + '</span></span></button>';
+    };
+    host.innerHTML = '<div class="sfab-menu-title">War Deck</div>' + groups.map(function (g) {
+      var cards = g.cards.slice().sort(function (a, b) { return (a.actionCost || 0) - (b.actionCost || 0); });
+      return '<section class="sfab-deck-group" style="--sfab-el:' + (EL_COLOR[g.element] || EL_COLOR.NEUTRAL) + '">' +
+        '<div class="sfab-deck-head">' + (g.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(g.artUrl, 120) + '></span>' : '<span class="sfab-sigil">' + icon(g.element) + '</span>') +
+          '<b>' + esc(g.name) + '</b>' + (g.tag ? '<span class="sfab-qtag ' + (g.tag === 'Knight' ? 'evo' : 'adv') + '">' + g.tag + '</span>' : '') +
+          '<span class="sfab-deck-count">' + cards.length + ' move' + (cards.length === 1 ? '' : 's') + '</span></div>' +
+        (g.passive ? '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><span class="sfab-ktag">Passive</span><b>' + esc(g.passive.name) + '</b></div>' +
+          (g.passive.text ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(g.passive.text) + '</div>' : '') + '</div>' : '') +
+        '<div class="sfab-qlist">' + cards.map(function (c) { return moveRow(c, g.name); }).join('') + '</div></section>';
+    }).join('');
+    host.scrollTop = 0;
+    Array.prototype.forEach.call(host.querySelectorAll('[data-spec]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var hit = specs[Number(btn.getAttribute('data-spec'))];
+        showCardDetails(hit.spec, hit.owner);
       });
     });
   }
@@ -7186,15 +7313,18 @@
         '<span class="sfab-plate-text"><b class="sfab-name">Expedition</b>' +
         '<span class="sfab-ribbon"><span>🪙 ' + (run.gold || 0) + '</span><span>🃏 ' + (run.deckSize || 0) + ' cards</span></span></span></div>' +
       '<div class="sfab-links">' +
+        '<button type="button" class="sfab-link" data-act="key">Map key</button>' +
         '<button type="button" class="sfab-link" data-act="land">Land details</button>' +
-        '<button type="button" class="sfab-link" data-act="nav">Siegelings menu</button>' +
+        '<button type="button" class="sfab-link" data-act="deck">War Deck</button>' +
         (canExtract ? '<button type="button" class="sfab-link is-danger" data-act="extract">⚑ End run</button>' : '') +
       '</div>';
     Array.prototype.forEach.call(host.querySelectorAll('.sfab-link'), function (btn) {
       btn.addEventListener('click', function () {
         var act = btn.getAttribute('data-act');
+        if (act === 'deck') { openWarDeck(); return; }
         closeSiegeFabPanels();
         if (act === 'land') openLandDetails();
+        else if (act === 'key') openLegend();
         else if (act === 'nav' && siegeNav && siegeNav.openShield) siegeNav.openShield();
         else if (act === 'extract') $('extractBtn').click();
       });
@@ -7393,6 +7523,7 @@
     $('sfabDeck').setAttribute('aria-label', (run.deckSize || 0) + ' cards in your deck');
     var node = sfab.previewNodeId != null ? (run.map || []).find(function (n) { return n.id === sfab.previewNodeId && n.reachable; }) : null;
     if (sfab.previewNodeId != null && !node) closeNodePreview(true);
+    syncSiegeFabFace();
     $('sfabMapHint').textContent = node ? 'Travel to ' + node.label + '?' : ($('mapHint').textContent || 'Choose your path') + (run.checkpoint ? ' · saved' : '');
   }
 
@@ -7474,7 +7605,8 @@
     $('sfabChargeChip').addEventListener('click', onVitalsChip);
     $('sfabDiscardBadge').addEventListener('click', function () { handSheetPile = 'discard'; toggleHandSheet(true); });
     $('sfabItemsBtn').addEventListener('click', openInventory);
-    $('sfabKeyBtn').addEventListener('click', openLegend);
+    // The right wing is the Warband; the map Key moved into the FAB's Expedition tray.
+    $('sfabKeyBtn').addEventListener('click', function (e) { e.stopPropagation(); toggleSiegeFabMenu('warband'); });
     $('nodeBackBtn').addEventListener('click', function () { closeNodePreview(); });
     $('nodeTravelBtn').addEventListener('click', function () {
       var id = sfab.previewNodeId;
