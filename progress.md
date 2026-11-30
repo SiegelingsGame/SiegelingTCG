@@ -1,3 +1,25 @@
+Original prompt: To this expedition menu, move the top HUD options for Music (with mute) and Return to menu into this menu. Add a help button as well with the siege help guide for how this mode works.
+
+- November 30, 2026 **Siege phone map: Music, mute, Return to menu, and the Siege guide live in the expedition tray.**
+  - **Change.** The expedition tray keeps Map key, Land details and War Deck, and adds three rows under them. Music opens the soundtrack player and shows On or Muted; the speaker beside it mutes without leaving the tray. Help replaces the tray with how an expedition works: the road, fights, stops, the warband, the Land and leaving, plus Map key and a way back. Return to menu goes to Play (`/home?screen=play`). On a portrait phone those two controls leave the map's top bar; the mode badge and the save Menu stay. A wide window still has Play Menu and Music in the top bar, because that layout has no expedition tray.
+  - **Pins.** `adventure.js?v=175`, `siege-fab.css?v=12`.
+  - **Verification.** `node --check`. Headless Chrome, mocked active run:
+    - 390×844: Play Menu and the music button are hidden; Menu stays. The tray lists Music, Help and Return to menu. Mute flips On/Muted and leaves Map key up. Help scrolls through the guide and ‹ Expedition returns. Music opens the player and closes the tray. Return to menu navigates to `/home?screen=play`.
+    - 1400×900: Play Menu and Music stay in the top bar.
+    - No page errors.
+
+Original prompt: Bag, land details, key, siegeling details all need integrated into the fab tray system.
+
+- November 30, 2026 **Siege phone: bag, map key, land, and Siegeling sheets dock on the FAB.**
+  - **Change.** On a portrait phone, while the map or battle dock is up, those four sheets wear the same gold tray as the expedition and battle menus (`presentSiegeDetail`). The panel keeps its existing ids, so inventory, the legend, land copy, and card sheets still render the way they did. Back returns to the menu that opened the sheet (Expedition, Warband, or War Deck) and reads ‹ Menu; opened from a wing, a party chip, or a battle sprite it reads Back. Close, Escape, a tap on the map, and one FAB tap dismiss it. The battle ledger ticker hides while a sheet is up so it does not stick out beside the tray. Turning the phone keeps the sheet and drops the tray frame; turning back docks it again. Desktop and every other screen still use the centered modal.
+  - **Pins.** `adventure.js?v=174`, `siege-fab.css?v=11`.
+  - **Verification.** `node --check` on adventure.js. Headless Chrome, mocked active run, `adventure.html?resume=`:
+    - 390×844: Bag wing opens a fixed tray (~330px) whose bottom meets the dock; the FAB center hit-tests as the shield. Selecting a knight item keeps the tray. Close restores Bag | Warband. Map key from the expedition menu lists Skirmish and the node states, scrolls to Not connected, and Back reopens Expedition. Land details names Stormspire. Warband → Sundile lists Embers and Back returns to Warband. A party chip says Back; Escape clears it. A map tap dismisses the bag.
+    - Battle: a sprite opens the same tray, Back | Close replace AP and End Turn, the ledger ticker is hidden, and the FAB still receives the tap.
+    - 1400×900: Items opens the centered inventory, no `.sfab-tray`.
+    - Rotate 390×844 → 900×700: the bag stays open as a modal. Back to 390×844 it docks again.
+    - No page errors.
+
 Original prompt: Deploy
 
 - November 30, 2026 **Shipped the Music wing seat and the shield Settings/Home swap (#1313, #1315).**
