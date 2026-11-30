@@ -60,9 +60,6 @@
     --device-safe-right: env(safe-area-inset-right, 0px);
     --device-safe-bottom: env(safe-area-inset-bottom, 0px);
     --device-safe-left: env(safe-area-inset-left, 0px);
-    --fab-size: 54px;
-    --landing-control-side: max(18px, var(--device-safe-left), var(--device-safe-right));
-    --landing-control-bottom: max(22px, var(--device-safe-bottom));
     /* Top clear for the PCG chip. Installed iOS draws an extra blur band under
        the status bar that CSS cannot paint into (same rule as --sn-sat). */
     --landing-sat: var(--device-safe-top);
@@ -230,7 +227,6 @@ html.has-landing-art.is-css-art-fading {
     transform-origin: 50% 0%;
 }
 .landing-body.is-slime-top .hero-content,
-.landing-body.is-slime-top .hero-scroll-hint,
 .landing-body.is-slime-top .hero-art-caption,
 .landing-body.is-slime-top .pcg-watermark {
     transform: translate3d(0, var(--slime-shift, 0px), 0);
@@ -245,8 +241,7 @@ html.has-landing-art.is-css-art-fading {
     .landing-body.is-slime-top .landing-wallpaper,
     .landing-body.is-slime-top .hero-bg,
     .landing-body.is-slime-top .hero-content,
-    .landing-body.is-slime-top .hero-scroll-hint,
-    .landing-body.is-slime-top .hero-art-caption,
+        .landing-body.is-slime-top .hero-art-caption,
     .landing-body.is-slime-top .pcg-watermark,
     .landing-body.is-slime-bottom .landing-wallpaper { transform: none; }
 }
@@ -858,33 +853,6 @@ img { display: block; }
 .cta-ghost:hover {
     background: rgba(30, 144, 255, 0.22);
     border-color: rgba(255, 255, 255, 0.6);
-}
-
-.hero-scroll-hint {
-    position: absolute;
-    bottom: calc(22px + var(--device-safe-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 3;
-    color: rgba(245, 246, 251, 0.5);
-    font-size: 0.7rem;
-    letter-spacing: 0.32em;
-    text-transform: uppercase;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    animation: scroll-hint-bounce 2.2s ease-in-out infinite;
-}
-.scroll-hint-arrow {
-    width: 14px; height: 14px;
-    border-right: 2px solid rgba(245, 246, 251, 0.5);
-    border-bottom: 2px solid rgba(245, 246, 251, 0.5);
-    transform: rotate(45deg);
-}
-@keyframes scroll-hint-bounce {
-    0%, 100% { transform: translate(-50%, 0); opacity: 0.55; }
-    50%      { transform: translate(-50%, 6px); opacity: 1; }
 }
 
 /* ── Creature showcase ──────────────────────────────────────────────────── */
@@ -1753,7 +1721,6 @@ img { display: block; }
     .sgl-vs-emblem,
     .sgl-progress-walker,
     .pcg-controller-dot,
-    .hero-scroll-hint,
     .sgl-gate-pcg,
     .sgl-game-logo-img,
     .sgl-logo-ring-inner,
@@ -1832,113 +1799,241 @@ img { display: block; }
 }
 .cta-explore:hover { background: rgba(39, 132, 194, 0.52); box-shadow: 0 14px 32px rgba(18, 152, 255, 0.33); }
 
-.landing-fab,
-.hm-landing-btn {
-    position: fixed;
-    bottom: var(--landing-control-bottom);
+/* ── Bottom dock ─────────────────────────────────────────────────────────
+   The shield FAB itself (size, centring, corona) comes from
+   shield-navigation.css so it matches every other screen. Around it:
+   [music]  (FAB)  [scroll cue] when closed; the Log In / Explore wings when
+   open, with the chapter shelf and a close tip above. */
+.landing-body { --sn-z: 150; }
+.landing-dock { --sn-dock-fill: rgba(5, 10, 28, .5); }
+/* Music and scroll cue share the wings' grid cells, centred in their half. */
+.landing-dock > .landing-dock-side,
+.landing-dock > .landing-wing { grid-row: 1; align-self: center; }
+.landing-dock > .landing-dock-side.is-left { grid-column: 1; justify-self: center; }
+.landing-dock > .landing-dock-side.is-right { grid-column: 3; justify-self: center; }
+.landing-dock-side {
+    transition: opacity .22s ease, transform .3s cubic-bezier(.2, .8, .2, 1), visibility 0s;
 }
-.landing-fab {
-    --fab-inset: 8px;
-    z-index: 150;
-    right: var(--landing-control-side);
+.landing-menu-open .landing-dock-side {
+    opacity: 0;
+    transform: scale(.7);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .16s ease, transform .2s ease, visibility 0s linear .2s;
 }
-.hm-landing-btn {
-    left: var(--landing-control-side);
-    z-index: 10040;
-    display: none;
-    -webkit-tap-highlight-color: transparent;
-}
-/* The soundtrack control appears when the landing page resumes in-game music. */
-.hm-continuing .hm-landing-btn { display: block; }
-.hm-landing-btn.is-muted { opacity: .6; }
 
-.landing-fab-toggle,
 .hm-landing-btn {
-    width: var(--fab-size);
-    height: var(--fab-size);
+    display: block;
+    width: 46px;
+    height: 46px;
     padding: 0;
     border: 2px solid #e6bc70;
     border-radius: 50%;
     background: radial-gradient(circle at 50% 35%, #142b43, #050d1b);
-    box-shadow: 0 12px 28px rgba(2, 9, 34, 0.56), 0 0 22px rgba(230, 188, 112, 0.3), inset 0 0 0 1px rgba(255, 241, 189, .35);
+    box-shadow: 0 8px 20px rgba(2, 9, 34, .5), 0 0 16px rgba(230, 188, 112, .28), inset 0 0 0 1px rgba(255, 241, 189, .35);
     cursor: pointer;
     overflow: hidden;
-    transition: transform .2s ease, box-shadow .2s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
-.landing-fab-toggle {
-    position: relative;
-    z-index: 2;
-    display: block;
-}
-.landing-fab-toggle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .hm-landing-btn svg { display: block; width: 100%; height: 100%; }
-:is(.landing-fab-toggle, .hm-landing-btn):is(:hover, :focus-visible) { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 32px rgba(2, 9, 34, .62), 0 0 30px rgba(230, 188, 112, .5); }
-:is(.landing-fab-toggle, .hm-landing-btn)[aria-expanded="true"] { transform: none; box-shadow: 0 0 0 4px rgba(230, 188, 112, .22), 0 0 26px rgba(230, 188, 112, .55); }
-:is(.landing-fab-toggle, .hm-landing-btn, .landing-fab-menu a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-/* The menu is a sheet the medallion sits inside: its bottom-right corner is
-   rounded around the FAB and it grows out of the FAB's centre, so opening it
-   reads as the button unfolding rather than a dropdown parked beside it. */
-.landing-fab-menu {
-    --fab-corner: calc(var(--fab-size) / 2 + var(--fab-inset));
-    position: absolute;
-    z-index: 1;
-    right: calc(var(--fab-inset) * -1);
-    bottom: calc(var(--fab-inset) * -1);
-    display: grid;
-    gap: 2px;
-    width: max-content;
-    min-width: 206px;
-    max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    overflow-y: auto;
-    padding: 10px 10px calc(var(--fab-size) + var(--fab-inset) * 2 + 4px);
-    border: 1px solid rgba(230, 188, 112, .42);
-    border-radius: 20px 20px var(--fab-corner) 20px;
-    background: linear-gradient(180deg, rgba(14, 26, 58, .97), rgba(6, 12, 32, .98));
-    box-shadow: 0 22px 48px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 241, 189, .12);
-    transform-origin: calc(100% - var(--fab-corner)) calc(100% - var(--fab-corner));
-    animation: landingFabOpen .26s cubic-bezier(.2, .9, .3, 1.15) both;
+.hm-landing-btn.is-muted { opacity: .6; }
+.hm-landing-btn:active { transform: scale(.94); }
+.hm-landing-btn[aria-expanded="true"] { box-shadow: 0 0 0 4px rgba(230, 188, 112, .22), 0 0 22px rgba(230, 188, 112, .55); }
+
+.landing-scroll-cue {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 64px;
+    min-height: 46px;
+    padding: 4px 8px;
+    border: 0;
+    background: none;
+    color: rgba(245, 246, 251, .72);
+    font: 700 .68rem/1 inherit;
+    letter-spacing: .32em;
+    text-indent: .32em; /* balances the trailing letter-spacing */
+    text-transform: uppercase;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
-.landing-fab-menu.is-closing { animation: landingFabClose .16s ease-in both; pointer-events: none; }
-.landing-fab-menu[hidden] { display: none; }
-/* Caption on the FAB's row so the bottom strip of the sheet is not dead space. */
-.landing-fab-menu::after {
-    content: "Explore";
-    position: absolute;
-    left: 20px;
-    bottom: calc(var(--fab-corner) - .5em);
+.landing-scroll-cue-arrow {
+    width: 12px;
+    height: 12px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    animation: landingCueBounce 2.2s ease-in-out infinite;
+}
+.landing-scroll-cue.is-end .landing-scroll-cue-arrow { transform: rotate(-135deg); margin-top: 5px; animation: none; }
+.landing-scroll-cue:hover { color: #fff; }
+@keyframes landingCueBounce {
+    0%, 100% { transform: translateY(-2px) rotate(45deg); opacity: .6; }
+    50% { transform: translateY(3px) rotate(45deg); opacity: 1; }
+}
+:is(.hm-landing-btn, .landing-scroll-cue, .landing-shelf a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* Wings unfurl outward from the FAB's edge. */
+.landing-wing { transform-origin: 100% 50%; }
+.landing-wing.is-right { transform-origin: 0 50%; }
+.landing-wing small {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    opacity: .78;
+}
+.landing-dock > .landing-wing {
+    opacity: 0;
+    transform: scaleX(.12);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .14s ease, transform .2s ease-in, visibility 0s linear .2s;
+}
+.landing-wing > *, .landing-wing.is-right { transition: opacity .1s ease; }
+.landing-menu-open .landing-dock > .landing-wing {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity .18s ease .06s, transform .46s cubic-bezier(.2, .9, .25, 1.12) .06s, visibility 0s;
+}
+
+/* The corona is the shield's "open" glow; shield-navigation.css only lights
+   it while its own overlay is open, so the landing menu lights it here. */
+.landing-menu-open .sn-root .sn-corona { visibility: visible; }
+
+.landing-menu-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--sn-z) - 3);
+    background: linear-gradient(180deg, rgba(3, 7, 20, .35), rgba(3, 7, 20, .72));
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .3s ease, visibility 0s linear .3s;
+}
+.landing-menu-open .landing-menu-scrim { opacity: 1; visibility: visible; transition: opacity .3s ease, visibility 0s; }
+
+/* The shelf rises out from behind the FAB and stays clear of the tip. */
+.landing-shelf {
+    position: fixed;
+    z-index: calc(var(--sn-z) - 1);
+    left: 50%;
+    bottom: calc(var(--sn-fab-bottom) + var(--sn-fab-size) + 52px);
+    width: min(460px, calc(100vw - 24px - var(--device-safe-left) - var(--device-safe-right)));
+    max-height: calc(100dvh - var(--sn-fab-bottom) - var(--sn-fab-size) - 64px - var(--device-safe-top));
+    overflow-y: auto;
+    padding: 14px 12px 12px;
+    border: 1px solid rgba(230, 188, 112, .5);
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(20, 43, 67, .97), rgba(5, 13, 27, .98));
+    box-shadow: 0 24px 50px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 241, 189, .16), 0 0 0 3px rgba(114, 80, 44, .5);
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 40px) scale(.94);
+    transform-origin: 50% 100%;
+    clip-path: inset(100% 0 0 0 round 22px);
+    transition: opacity .18s ease, transform .24s ease-in, clip-path .24s ease-in, visibility 0s linear .24s;
+}
+.landing-menu-open .landing-shelf {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    clip-path: inset(-4px round 22px);
+    transition: opacity .22s ease .08s, transform .5s cubic-bezier(.2, .9, .25, 1.06) .08s, clip-path .5s cubic-bezier(.2, .8, .2, 1) .08s, visibility 0s;
+}
+.landing-shelf-title {
+    margin: 0 0 10px;
     color: var(--siegelings-gold, #e6bc70);
     font-size: .68rem;
     font-weight: 800;
-    letter-spacing: .2em;
-    line-height: 1;
+    letter-spacing: .22em;
+    text-align: center;
     text-transform: uppercase;
 }
-.landing-fab-menu a {
-    padding: 10px 12px;
-    border-radius: 11px;
-    color: rgba(247,249,255,.9);
-    font-size: .75rem;
+.landing-shelf-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.landing-shelf a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 6px;
+    border: 1px solid rgba(230, 188, 112, .26);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .04);
+    color: rgba(247, 249, 255, .92);
+    font-size: .7rem;
     font-weight: 800;
-    letter-spacing: .09em;
+    letter-spacing: .06em;
+    line-height: 1.15;
+    text-align: center;
     text-transform: uppercase;
-    animation: landingFabItem .24s ease-out both;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity .12s ease, transform .12s ease, background .15s ease;
 }
-.landing-fab-menu a:nth-child(1) { animation-delay: .02s; }
-.landing-fab-menu a:nth-child(2) { animation-delay: .04s; }
-.landing-fab-menu a:nth-child(3) { animation-delay: .06s; }
-.landing-fab-menu a:nth-child(4) { animation-delay: .08s; }
-.landing-fab-menu a:nth-child(5) { animation-delay: .10s; }
-.landing-fab-menu a:nth-child(6) { animation-delay: .12s; }
-.landing-fab-menu a:nth-child(7) { animation-delay: .14s; }
-.landing-fab-menu a:nth-child(8) { animation-delay: .16s; }
-.landing-fab-menu a:nth-child(9) { animation-delay: .18s; }
-.landing-fab-menu a:hover { background: rgba(80, 196, 255, .16); color: #fff; }
-@keyframes landingFabOpen { from { opacity: 0; transform: scale(.25); border-radius: 50%; } to { opacity: 1; transform: none; } }
-@keyframes landingFabClose { to { opacity: 0; transform: scale(.3); } }
-@keyframes landingFabItem { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-/* Landscape phones: nine rows would overrun the height, so split in two. */
+.landing-menu-open .landing-shelf a {
+    opacity: 1;
+    transform: none;
+    transition: opacity .24s ease calc(.22s + var(--i, 0) * .03s), transform .3s cubic-bezier(.2, .8, .2, 1) calc(.22s + var(--i, 0) * .03s), background .15s ease;
+}
+.landing-shelf a:hover { background: rgba(80, 196, 255, .16); border-color: rgba(121, 220, 255, .5); color: #fff; }
+
+/* Tooltip just above the FAB, pointing down at it. */
+.landing-menu-tip {
+    position: fixed;
+    z-index: calc(var(--sn-z) - 1);
+    left: 50%;
+    bottom: calc(var(--sn-fab-bottom) + var(--sn-fab-size) + 12px);
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid rgba(230, 188, 112, .55);
+    border-radius: 999px;
+    background: rgba(8, 14, 34, .94);
+    color: #f6e7bc;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 6px);
+    transition: opacity .12s ease, transform .12s ease, visibility 0s linear .12s;
+}
+.landing-menu-tip::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 8px;
+    height: 8px;
+    border-right: 1px solid rgba(230, 188, 112, .55);
+    border-bottom: 1px solid rgba(230, 188, 112, .55);
+    background: rgba(8, 14, 34, .94);
+    transform: translate(-50%, -4px) rotate(45deg);
+}
+.landing-menu-open .landing-menu-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition: opacity .25s ease .42s, transform .3s ease .42s, visibility 0s;
+}
+
+/* Short landscape phones: chapters in more columns so the shelf stays short. */
 @media (max-height: 520px) {
-    .landing-fab-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 300px; }
+    .landing-shelf { width: min(640px, calc(100vw - 24px)); }
+    .landing-shelf-links { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .landing-scroll-cue-arrow { animation: none; }
+    .landing-dock-side, .landing-dock > .landing-wing, .landing-shelf, .landing-shelf a,
+    .landing-menu-tip, .landing-menu-scrim,
+    .landing-menu-open :is(.landing-dock-side, .landing-shelf, .landing-shelf a, .landing-menu-tip, .landing-menu-scrim),
+    .landing-menu-open .landing-dock > .landing-wing { transition-duration: .01s; transition-delay: 0s; }
 }
 
 .landing-section-heading { width: min(720px, 100%); margin: 0 auto 38px; text-align: center; }
@@ -2048,7 +2143,7 @@ img { display: block; }
     position: absolute;
     z-index: 5;
     left: max(22px, var(--device-safe-left));
-    bottom: calc(20px + var(--device-safe-bottom));
+    bottom: calc(var(--sn-dock-h, 80px) + 10px);
     margin: 0;
     padding: 6px 13px;
     border: 1px solid color-mix(in srgb, var(--hero-art-color, var(--siegelings-blue)), transparent 55%);
@@ -2586,8 +2681,8 @@ img { display: block; }
     .element-tile-blurb { font-size: .7rem; }
     .knight-rail { grid-auto-columns: minmax(168px, 72vw); }
     .world-tile { width: min(78vw, 320px); }
-    /* Sits above the scroll hint on phones, where the hero is tallest. */
-    .hero-art-caption { left: 50%; transform: translateX(-50%); bottom: calc(66px + var(--device-safe-bottom)); font-size: .58rem; }
+    /* Centred over the FAB on phones, where the hero is tallest. */
+    .hero-art-caption { left: 50%; transform: translateX(-50%); font-size: .58rem; }
     .mode-extra-links a { padding: 8px 13px; font-size: .68rem; }
 }
 
@@ -2619,16 +2714,10 @@ img { display: block; }
     .arena-section { grid-template-columns: 1fr; padding-left: 24px; padding-right: 24px; text-align: center; }
     .arena-visual { max-width: 276px; }
     .arena-actions { justify-content: center; }
-    :root {
-        --fab-size: 48px;
-        --landing-control-side: max(14px, var(--device-safe-left), var(--device-safe-right));
-        --landing-control-bottom: max(14px, var(--device-safe-bottom));
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .ring-one, .ring-two { animation: none; }
-    .landing-fab-menu, .landing-fab-menu a { animation: none; }
 }
 
 /* iOS Safari zooms focused inputs under 16px. Touch-primary devices only. */
