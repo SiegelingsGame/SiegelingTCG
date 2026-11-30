@@ -6848,7 +6848,7 @@
      layout leaves portrait. */
   var SIEGE_FAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
   var siegeNav = null;
-  var sfab = { menu: null, aimCardId: null, aimTargetId: null, previewNodeId: null };
+  var sfab = { menu: null, page: 'root', aimCardId: null, aimTargetId: null, previewNodeId: null, face: null };
 
   function siegeFabActive() {
     return Boolean(SIEGE_FAB_QUERY && SIEGE_FAB_QUERY.matches);
@@ -6867,6 +6867,7 @@
     var ap = $('apDisplay'), endBtn = $('endTurnBtn'), ult = $('knightUltBtn');
     if (!hud || !wing || !dock || !ap || !endBtn || !ult) return;
     if (on) {
+      if (ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
       if (ap.parentNode !== wing) wing.insertBefore(ap, wing.firstChild);
       if (endBtn.parentNode !== dock) dock.insertBefore(endBtn, $('aimCancelBtn'));
       endBtn.classList.add('sn-flank', 'is-right', 'sfab-wing', 'sfab-end');
@@ -6889,11 +6890,30 @@
     if (!siegeNav || !siegeNav.setFabFace) return;
     var b = state.run && state.run.battle;
     var k = b && b.knight;
-    if (siegeFabActive() && siegeFabScreen() === 'battleScreen' && k && k.artUrl) {
-      siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + ': knight menu' });
+    var battle = siegeFabActive() && siegeFabScreen() === 'battleScreen';
+    // The knight wears the button in battle until its menu opens; then it
+    // turns over to the Siegelings mark, as the Arena's battle FAB does.
+    var face = battle && k && k.artUrl && sfab.menu !== 'knight' ? 'knight' : 'siegelings';
+    var apply = function () {
+      if (face === 'knight') {
+        siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + ': knight menu' });
+      } else {
+        siegeNav.setFabFace({ mode: 'siegelings', label: battle && sfab.menu ? 'Close menu' : (siegeFabScreen() === 'mapScreen' ? 'Expedition menu' : 'Summon navigation') });
+      }
+    };
+    var fab = siegeNav.fab;
+    var ready = Boolean(battle && k && k.ultReady && !sfab.menu && b.phase === 'PLAYER_INPUT');
+    if (fab) fab.classList.toggle('sfab-ult-ready', ready);
+    if (sfab.face && sfab.face !== face && fab && battle && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      fab.classList.remove('sfab-flip');
+      void fab.offsetWidth;
+      fab.classList.add('sfab-flip');
+      setTimeout(apply, 150);
+      setTimeout(function () { fab.classList.remove('sfab-flip'); }, 340);
     } else {
-      siegeNav.setFabFace({ mode: 'siegelings', label: siegeFabScreen() === 'mapScreen' ? 'Expedition menu' : 'Summon navigation' });
+      apply();
     }
+    sfab.face = face;
   }
 
   /** FAB taps on the map and in battle open this page's own menu; elsewhere the shield. */
@@ -6907,10 +6927,60 @@
 
   function closeSiegeFabPanels() {
     if (!sfab) return;
+    var wasBattleMenu = sfab.menu === 'knight';
     sfab.menu = null;
     ['knightMenu', 'mapMenu'].forEach(function (id) { var n = $(id); if (n) n.classList.add('hidden'); });
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('sfab-menu-open');
+    if (wasBattleMenu) {
+      syncBattleMenuWings();
+      syncSiegeFabFace();
+    }
+  }
+
+  /** Wings follow the menu page; with the menu shut they go back to AP | End Turn. */
+  function syncBattleMenuWings() {
+    var left = $('menuLeftBtn'), right = $('menuRightBtn');
+    if (!left || !right) return;
+    var open = sfab.menu === 'knight';
+    var b = state.run && state.run.battle;
+    var aiming = Boolean(sfab.aimCardId);
+    left.classList.toggle('hidden', !open);
+    right.classList.toggle('hidden', !open);
+    $('sfabApWing').classList.toggle('hidden', open || aiming || Boolean(b && (b.phase === 'WON' || b.phase === 'LOST')));
+    $('endTurnBtn').classList.toggle('sfab-gone', open || aiming);
+    if (!open) return;
+    var k = b && b.knight;
+    right.classList.remove('is-gold');
+    right.removeAttribute('aria-disabled');
+    if (sfab.page === 'ult') {
+      left.textContent = 'Knight menu';
+      var ready = Boolean(k && k.ultReady && b.phase === 'PLAYER_INPUT' && !state.busy);
+      right.textContent = ready ? 'Unleash' : 'Charging · ' + ((k && k.charge) || 0) + '/' + ((k && k.ultCost) || 20);
+      right.classList.toggle('is-gold', ready);
+      right.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    } else if (sfab.page === 'root') {
+      left.textContent = 'All cards';
+      right.textContent = 'Close';
+    } else {
+      left.textContent = '‹ Menu';
+      right.textContent = 'Close';
+    }
+  }
+
+  /** The battle menu's tray tops out at the battlefield's lower edge, so the arena stays in view. */
+  function fitBattleMenuTray() {
+    var tray = $('knightMenu'), stage = $('battleStage'), dock = $('battleDock');
+    if (!tray || !stage || !dock) return;
+    var trayBottom = window.innerHeight - (dock.offsetHeight - 10);
+    var room = Math.round(trayBottom - stage.getBoundingClientRect().bottom);
+    tray.style.height = Math.max(180, room) + 'px';
+  }
+
+  function openBattleMenuPage(page) {
+    sfab.page = page;
+    renderBattleMenu();
+    syncBattleMenuWings();
   }
 
   function toggleSiegeFabMenu(which) {
@@ -6920,7 +6990,10 @@
       var b = state.run && state.run.battle;
       if (!b || b.phase === 'WON' || b.phase === 'LOST') return;
       cancelSiegeAim(true);
-      renderKnightMenu();
+      // A glowing (ready) knight button goes straight to the Ultimate.
+      sfab.page = b.knight && b.knight.ultReady && b.phase === 'PLAYER_INPUT' ? 'ult' : 'root';
+      sfab.menu = 'knight';
+      renderBattleMenu();
     } else {
       closeNodePreview(true);
       renderMapMenu();
@@ -6929,50 +7002,90 @@
     $(which === 'knight' ? 'knightMenu' : 'mapMenu').classList.remove('hidden');
     document.body.classList.add('sfab-menu-open');
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'true');
+    if (which === 'knight') {
+      fitBattleMenuTray();
+      syncBattleMenuWings();
+      syncSiegeFabFace();
+    }
   }
 
-  /** The knight's tray: what the top plate and its sheet used to hold — vitals,
-   *  passive, the Ultimate (the real #knightUltBtn), the bag, and the knight's
-   *  cards — in the Card View tray's finish. */
-  function renderKnightMenu() {
+  var SFAB_TILE_ICON = {
+    bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 4 6m0-6-4 6"/></svg>',
+    sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+    music: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    quit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>'
+  };
+
+  /** Knight plate shared by the tray's pages. */
+  function battleMenuPlate(k) {
+    return '<div class="sfab-plate ' + elClass(k.element) + '">' +
+      (k.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(k.artUrl, 120) + '></span>'
+        : '<span class="sfab-sigil">' + SFAB_ICON.helm + '</span>') +
+      '<span class="sfab-plate-text"><b class="sfab-name">' + esc(k.name) + '</b>' +
+      '<span class="sfab-ribbon"><span>SiegeKnight' + (k.level ? ' · Lv' + k.level : '') + '</span><span>' + k.hp + '/' + k.maxHp + ' HP</span></span></span>' +
+    '</div>';
+  }
+
+  function battleMenuUltBlock(k, withLink) {
+    var charge = Math.min(100, Math.round(100 * k.charge / Math.max(1, k.ultCost)));
+    return '<div class="sfab-move sfab-kblock is-ult' + (k.ultReady ? ' ready' : '') + '"><div class="sfab-kblock-head"><span class="sfab-ktag">Ultimate</span><b>' + esc(k.ultimateName || 'Knight Ultimate') + '</b></div>' +
+      (k.ultimateDesc ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(k.ultimateDesc) + '</div>' : '') +
+      '<span class="sfab-bar charge"><i style="width:' + charge + '%"></i><em>' + (k.ultReady ? 'Ready to unleash' : 'Charge ' + k.charge + '/' + k.ultCost) + '</em></span>' +
+      (withLink && k.ultReady ? '<button type="button" class="sfab-link is-gold" data-act="ult">Use Ultimate ›</button>' : '') +
+      '</div>';
+  }
+
+  /**
+   * The knight button's tray, in pages: the first is a tile menu (SiegeKnight,
+   * Bag, Mute, Music, Quit); SiegeKnight opens the knight's passive and
+   * Ultimate, Bag the knight's items, and a ready Ultimate gets a page of its
+   * own whose right wing unleashes it.
+   */
+  function renderBattleMenu() {
     var host = $('knightMenu');
     var b = state.run && state.run.battle;
     var k = b && heldVitals(b.knight);
     if (!host || !k) return;
-    var ult = $('knightUltBtn');
-    if (ult && ult.parentNode === host.querySelector('.sfab-ult-slot')) ult.parentNode.removeChild(ult);
-    var pct = Math.max(0, Math.round(100 * k.hp / Math.max(1, k.maxHp)));
-    var charge = Math.min(100, Math.round(100 * k.charge / Math.max(1, k.ultCost)));
     var items = knightBagItems(state.run);
     var kit = knightKit(b);
+    var page = sfab.page || 'root';
+    host.dataset.page = page;
     host.style.setProperty('--sfab-el', EL_COLOR[k.element] || EL_COLOR.NEUTRAL);
-    host.innerHTML =
-      '<div class="sfab-plate ' + elClass(k.element) + '">' +
-        (k.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(k.artUrl, 120) + '></span>'
-          : '<span class="sfab-sigil">' + SFAB_ICON.helm + '</span>') +
-        '<span class="sfab-plate-text"><b class="sfab-name">' + esc(k.name) + '</b>' +
-        '<span class="sfab-ribbon"><span>SiegeKnight' + (k.level ? ' · Lv' + k.level : '') + '</span><span>' + k.hp + '/' + k.maxHp + ' HP</span></span></span>' +
-      '</div>' +
-      '<div class="sfab-bars"><span class="sfab-bar hp' + (pct <= 34 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></span></div>' +
-      (k.passiveName || k.passive ? '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><span class="sfab-ktag">Passive</span><b>' + esc(k.passiveName || 'Passive') + '</b></div>' +
-        (k.passive ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(k.passive) + '</div>' : '') + '</div>' : '') +
-      '<div class="sfab-move sfab-kblock is-ult' + (k.ultReady ? ' ready' : '') + '"><div class="sfab-kblock-head"><span class="sfab-ktag">Ultimate</span><b>' + esc(k.ultimateName || 'Knight Ultimate') + '</b></div>' +
-        (k.ultimateDesc ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(k.ultimateDesc) + '</div>' : '') +
-        '<span class="sfab-bar charge"><i style="width:' + charge + '%"></i><em>Charge ' + k.charge + '/' + k.ultCost + '</em></span>' +
-        '<div class="sfab-ult-slot"></div></div>' +
-      (items.length ? '<div class="sfab-menu-label">Knight\'s bag</div><div class="sfab-items">' + items.map(function (it) {
-        return '<button type="button" class="sfab-item' + (state.knightSelectedItem === it.id ? ' sel' : '') + '" data-item-id="' + esc(it.id) +
-          '" title="' + esc(it.effect) + '">' + pxIcon('item:' + it.id, it.icon) + '<span>' + esc(it.name) + '</span></button>';
-      }).join('') + '</div>' : '') +
-      '<div class="sfab-links">' +
-        (kit.length ? '<button type="button" class="sfab-link" data-act="sheet">Knight cards · ' + kit.length + '</button>' : '') +
-        '<button type="button" class="sfab-link" data-act="cards">All cards</button>' +
-        '<button type="button" class="sfab-link" data-act="ledger">Turn ledger</button>' +
+    var html = '';
+    if (page === 'root') {
+      var musicOn = siegeMusicOn();
+      html = '<div class="sfab-menu-title">Battle menu</div><div class="sfab-tiles">' +
+        '<button type="button" class="sfab-tile' + (k.ultReady ? ' is-ready' : '') + '" data-go="knight">' +
+          (k.artUrl ? '<span class="sfab-tile-art" ' + bgArtAttrs(k.artUrl, 120) + '></span>' : '<span class="sfab-tile-ico">' + SFAB_ICON.helm + '</span>') +
+          '<b>SiegeKnight</b><small>' + (k.ultReady ? 'Ultimate ready' : 'Passive · Ultimate') + '</small></button>' +
+        '<button type="button" class="sfab-tile" data-go="bag"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.bag + '</span><b>Bag</b><small>' + items.length + ' item' + (items.length === 1 ? '' : 's') + '</small></button>' +
+        '<button type="button" class="sfab-tile" data-act="mute" aria-pressed="' + (!musicOn) + '"><span class="sfab-tile-ico">' + (musicOn ? SFAB_TILE_ICON.sound : SFAB_TILE_ICON.mute) + '</span><b>' + (musicOn ? 'Mute' : 'Unmute') + '</b><small>' + (musicOn ? 'Sound on' : 'Muted') + '</small></button>' +
+        '<button type="button" class="sfab-tile" data-act="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>Soundtrack</small></button>' +
+        '<button type="button" class="sfab-tile is-danger" data-act="quit"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quit + '</span><b>Quit</b><small>Saves the run</small></button>' +
       '</div>';
-    if (ult) {
-      host.querySelector('.sfab-ult-slot').appendChild(ult);
-      ult.textContent = k.ultReady ? 'Unleash ' + (k.ultimateName || 'Ultimate') : 'Charging · ' + k.charge + '/' + k.ultCost;
+    } else if (page === 'knight') {
+      html = battleMenuPlate(k) +
+        (k.passiveName || k.passive ? '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><span class="sfab-ktag">Passive</span><b>' + esc(k.passiveName || 'Passive') + '</b></div>' +
+          (k.passive ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(k.passive) + '</div>' : '') + '</div>' : '') +
+        battleMenuUltBlock(k, true) +
+        '<div class="sfab-links">' +
+          (kit.length ? '<button type="button" class="sfab-link" data-act="sheet">Knight cards · ' + kit.length + '</button>' : '') +
+          '<button type="button" class="sfab-link" data-act="ledger">Turn ledger</button>' +
+        '</div>';
+    } else if (page === 'bag') {
+      html = '<div class="sfab-menu-title">Knight\'s bag</div>' +
+        (items.length ? '<div class="sfab-bag">' + items.map(function (it) {
+          return '<button type="button" class="sfab-item' + (state.knightSelectedItem === it.id ? ' sel' : '') + '" data-item-id="' + esc(it.id) + '">' +
+            '<span class="sfab-item-ico">' + pxIcon('item:' + it.id, it.icon) + '</span><span class="sfab-item-text"><b>' + esc(it.name) + '</b><small>' + esc(it.effect || '') + '</small></span></button>';
+        }).join('') + '</div>' : '<p class="sfab-empty">The bag is empty. Caches and caravans stock it.</p>');
+    } else {
+      html = battleMenuPlate(k) + battleMenuUltBlock(k, false);
     }
+    host.innerHTML = html;
+    Array.prototype.forEach.call(host.querySelectorAll('[data-go]'), function (btn) {
+      btn.addEventListener('click', function () { openBattleMenuPage(btn.getAttribute('data-go')); });
+    });
     Array.prototype.forEach.call(host.querySelectorAll('.sfab-item'), function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-item-id');
@@ -6981,13 +7094,16 @@
         renderBattle();
       });
     });
-    Array.prototype.forEach.call(host.querySelectorAll('.sfab-link'), function (btn) {
+    Array.prototype.forEach.call(host.querySelectorAll('[data-act]'), function (btn) {
       btn.addEventListener('click', function () {
         var act = btn.getAttribute('data-act');
+        if (act === 'mute') { setSiegeMusicOn(!siegeMusicOn()); renderBattleMenu(); return; }
+        if (act === 'ult') { openBattleMenuPage('ult'); return; }
         closeSiegeFabPanels();
         if (act === 'sheet') showKnightSheet();
-        else if (act === 'cards') { handSheetPile = 'hand'; toggleHandSheet(true); }
         else if (act === 'ledger') toggleLedger(true);
+        else if (act === 'music') { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }
+        else if (act === 'quit') quitRun();
       });
     });
   }
@@ -7062,8 +7178,6 @@
     var aim = sfab.aimCardId ? (b.hand || []).find(function (c) { return c.instanceId === sfab.aimCardId; }) : null;
     if (sfab.aimCardId && (!aim || over || b.phase !== 'PLAYER_INPUT')) { cancelSiegeAim(true); aim = null; }
     document.body.classList.toggle('sfab-aiming', Boolean(aim));
-    $('sfabApWing').classList.toggle('hidden', Boolean(aim) || over);
-    $('endTurnBtn').classList.toggle('sfab-gone', Boolean(aim));
     $('aimCancelBtn').classList.toggle('hidden', !aim);
     $('aimPlayBtn').classList.toggle('hidden', !aim);
     var hint = $('sfabBattleHint');
@@ -7075,7 +7189,8 @@
       : 'Play to confirm';
     else hint.textContent = 'Tap or drag a card · ' + b.actionPoints + ' AP left';
     if (aim) renderAimPanel(aim, b); else $('aimPanel').classList.add('hidden');
-    if (sfab.menu === 'knight') renderKnightMenu();
+    if (sfab.menu === 'knight') { renderBattleMenu(); fitBattleMenuTray(); }
+    syncBattleMenuWings();
     syncSiegeFabFace();
   }
 
@@ -7252,6 +7367,16 @@
   function bindSiegeFab() {
     $('aimCancelBtn').addEventListener('click', function () { cancelSiegeAim(); });
     $('aimPlayBtn').addEventListener('click', playSiegeAim);
+    $('menuLeftBtn').addEventListener('click', function () {
+      if (sfab.page === 'root') { closeSiegeFabPanels(); handSheetPile = 'hand'; toggleHandSheet(true); }
+      else openBattleMenuPage('root');
+    });
+    $('menuRightBtn').addEventListener('click', function () {
+      if (sfab.page !== 'ult') { closeSiegeFabPanels(); return; }
+      if ($('menuRightBtn').getAttribute('aria-disabled') === 'true') return;
+      closeSiegeFabPanels();
+      useUltimate();
+    });
     $('sfabDrawBadge').addEventListener('click', function () { handSheetPile = 'deck'; toggleHandSheet(true); });
     function onVitalsChip(e) {
       e.stopPropagation();
@@ -7277,7 +7402,10 @@
     document.addEventListener('click', function (e) {
       if (!sfab.menu) return;
       var t = e.target;
-      if (t.closest && (t.closest('.sfab-menu') || t.closest('.sn-fab'))) return;
+      // A tap inside the tray can re-render it (page change), detaching the
+      // button before this runs — that is still a tap inside, not outside.
+      if (!document.contains(t)) return;
+      if (t.closest && (t.closest('.sfab-menu') || t.closest('.sn-fab') || t.closest('#battleDock') || t.closest('#mapDock'))) return;
       closeSiegeFabPanels();
     });
     document.addEventListener('keydown', function (e) {

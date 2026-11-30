@@ -1,3 +1,26 @@
+Original prompt: When the knight FAB opens, rotate it to the Siegelings FAB like Arena. Shrink the tray to the bottom of the battle space. First menu: SiegeKnight, Bag, Mute, Music, Quit. SiegeKnight opens passive/ultimate, Bag opens the bag. When the Ultimate is ready the knight button glows; tapping it goes straight to the Ultimate screen, Knight menu on the left flank, Unleash on the right.
+
+- November 30, 2026 **Siege phone battle menu: paged tray, FAB flip, Ultimate shortcut.**
+  - **Change (`adventure.js`, `siege-fab.css`, `adventure.html`).**
+    - **FAB flip.** Opening the menu turns the knight button over to the Siegelings mark (rotateY flip, `syncSiegeFabFace` tracks `sfab.face`). Closing turns it back.
+    - **Tray height.** `fitBattleMenuTray` sizes the tray so its top meets the battlefield's lower edge, and its panels never shrink, so a long page scrolls.
+    - **Pages.** `renderBattleMenu` replaces `renderKnightMenu`:
+      - **root:** five tiles, SiegeKnight (art; "Ultimate ready" when charged), Bag (item count), Mute/Unmute (the Siege soundtrack toggle, `setSiegeMusicOn`), Music (opens the music panel), and Quit (`quitRun`, which saves first).
+      - **knight:** plate, Passive, the Ultimate with its charge bar (and "Use Ultimate ›" when ready), Knight cards, Turn ledger.
+      - **bag:** items listed with their effects; tapping one arms it as before.
+      - **ult:** plate and Ultimate panel.
+    - **Wings.** New `#menuLeftBtn` / `#menuRightBtn`, set by `syncBattleMenuWings`: root reads All cards | Close; sub-pages read ‹ Menu | Close; ult reads Knight menu | Unleash (gold, calls `useUltimate`), or a greyed "Charging · n/20".
+    - **Ultimate ready.** The knight button glows gold (`.sfab-ult-ready`), and tapping it opens the ult page directly.
+    - **Ultimate button.** `#knightUltBtn` stays in the HUD in this mode; the Unleash wing replaces it.
+    - **Taps inside the tray.** Ones that re-render it no longer read as outside taps and close it.
+  - **Pins.** `adventure.js?v=166`, `siege-fab.css?v=3`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The menu opens with the tray top = battlefield bottom (518 = 518). The face flips to the Siegelings mark, and the wings read All cards | Close.
+    - The SiegeKnight tile shows Marshal and Muster the Line in full, with wings ‹ Menu | Close. The Bag tile lists 2 items with effects.
+    - Close restores the knight face and AP | End Turn.
+    - After ending turns with AP banked, the charge chip read ULT and the button glowed. Tapping it opened the ult page with Knight menu | Unleash. Unleash evolved Pylme into Bonoblade and charge reset to 5/20.
+    - No page errors.
+
 Original prompt: Incorporate the SiegeKnight's helmet (HP) and charge bar into two hemispheres around the FAB; tapping the FAB opens the menu the top HUD used to open, in the tray redesign.
 
 - November 30, 2026 **Siege phone dock: the knight's vitals become two hemispheres on the FAB.**

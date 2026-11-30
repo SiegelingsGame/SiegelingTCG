@@ -24,7 +24,7 @@
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=2">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=3">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=14" data-autoinit></script>
 </head>
@@ -415,6 +415,10 @@
       </div>
       <button class="sn-flank is-left sfab-wing sfab-back hidden" id="aimCancelBtn" type="button">Cancel</button>
       <button class="sn-flank is-right is-gold sfab-wing hidden" id="aimPlayBtn" type="button">Play</button>
+      <!-- Wings while the knight button's menu is open: Back/Close, or on the
+           Ultimate page Knight menu | Unleash. -->
+      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="menuLeftBtn" type="button">Back</button>
+      <button class="sn-flank is-right sfab-wing hidden" id="menuRightBtn" type="button">Close</button>
       <!-- The knight's vitals as two half-rings on the FAB: HP fills the left
            hemisphere, Ultimate charge the right (bottom to top), with the
            numbers on chips at the crown. Replaces the top knight plate. -->
@@ -845,6 +849,6 @@
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
-<script src="/js/adventure.js?v=165"></script>
+<script src="/js/adventure.js?v=166"></script>
 </body>
 </html>
