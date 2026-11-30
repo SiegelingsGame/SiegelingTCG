@@ -1,3 +1,18 @@
+Original prompt: Deploy
+
+- November 30, 2026 **Campaign SiegelinQ FAB tray (#1286) merged and live.**
+  - **Change.** Merged `origin/main` (#1306 shield FAB wings) into the branch; the only conflicts were the `campaign.html` version pins (kept `style.css?v=332`, `shield-navigation.css?v=30`, `campaign.css?v=22`) and `progress.md`. Merged #1286 to `main` (`28a69518`); Deploy run `46421012194` succeeded.
+  - **Verification.**
+    - **Before merging.** The tray test against the merged build in the local app is unchanged.
+    - **Assets and health.** Live `/campaign` serves `campaign.js?v=24`, `campaign.css?v=22`, `shield-navigation.css?v=30`, `style.css?v=332`. `/api/cards/editor` (Hosting + Cloud Run direct) → `FIRESTORE`, `liveEditingEnabled=true`, `firestoreAvailable=true`. `config.js` `apiBaseUrl: ''`. `/api/game/options` 200.
+    - **Headless 390×844 on live `/campaign` with a fresh run.**
+      - The dock reads `❖ Quests | ◈ Look around`, turning gold `▦ Manage ArenaTeam` at the sign.
+      - The FAB opens the 12-button fan, its foot on the flank tops (774 vs 772).
+      - All ten trays open with no horizontal overflow.
+      - Save Squad saves; Main Menu opens the shield.
+      - No page errors.
+      - The test run was abandoned.
+
 Original prompt: Fix the view of these buttons, make them more thematic; the A button and Explore text is bad. Also integrate the SiegelinQ into the FAB tray, breaking up the full-page menu into a single tray menu with buttons that open different trays. Taking inspiration from the recent Arena mode redesigns.
 
 - November 30, 2026 **Campaign: SiegelinQ becomes a FAB tray; themed walking flanks.**
