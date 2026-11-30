@@ -1086,10 +1086,23 @@
   // page's loading screen is up rather than after everything has loaded.
   // data-autoinit="continue" (the landing page) only carries on a song the
   // player was already listening to; a first visit there stays quiet.
+  // data-autoinit="landing" plays on every visit: a song already under way
+  // carries on, otherwise the visit opens on the Loading Theme (LEAD_IDS).
+  // Browsers that hold sound until a gesture start it on the first tap
+  // (armGestureStart); a player who switched music off stays off.
   var self = document.currentScript;
   if (self && self.hasAttribute('data-autoinit')) {
-    var continueOnly = self.getAttribute('data-autoinit') === 'continue';
-    if (!continueOnly || (on && savedRecently)) {
+    var mode = self.getAttribute('data-autoinit');
+    var continueOnly = mode === 'continue';
+    if (mode === 'landing') {
+      if (!(on && savedRecently)) {
+        shuffle();
+        pos = 0;
+        pendingSeek = 0;
+      }
+      init();
+      document.documentElement.classList.add('hm-continuing');
+    } else if (!continueOnly || (on && savedRecently)) {
       init();
       if (continueOnly) document.documentElement.classList.add('hm-continuing');
     }

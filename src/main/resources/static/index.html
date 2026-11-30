@@ -32,9 +32,10 @@
     <!-- Same --sg-vh corrector the arena / hub use: installed iOS can report a
          dvh shorter than the glass and leave a dead band under the hero. -->
     <script src="/js/viewport-unit.js?v=3"></script>
-    <!-- Carries on a song the player was already listening to in the game; a
-         first visit stays quiet (hub-music.js, data-autoinit="continue"). -->
-    <script src="/js/hub-music.js?v=19" data-autoinit="continue"></script>
+    <!-- Plays on arrival: a song already under way carries on, otherwise the
+         Loading Theme. A blocked autoplay starts on the first tap
+         (hub-music.js, data-autoinit="landing"). -->
+    <script src="/js/hub-music.js?v=20" data-autoinit="landing"></script>
 </head>
 <body class="landing-body">
 <div class="landing-wallpaper" aria-hidden="true"></div>
@@ -451,7 +452,7 @@
 <script src="/js/landing-particles.js?v=5"></script>
 <script src="/js/play-mode-picker.js?v=6"></script>
 <script src="/js/shield-navigation.js?v=11"></script>
-<script src="/js/landing.js?v=74"></script>
+<script src="/js/landing.js?v=75"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/landing-modes.js?v=2"></script>
 <script src="/js/sw-register.js?v=1"></script>

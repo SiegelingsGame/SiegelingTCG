@@ -1,5 +1,16 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- November 30, 2026 **Landing page autoplays the Loading Theme; music carries across pages and loading screens.**
+  - `hub-music.js` gets a `data-autoinit="landing"` mode, which `index.html` now uses (`hub-music.js?v=20` on every page that includes it, `landing.js?v=75`).
+    - A fresh landing visit starts the playlist on the Loading Theme, which is the lead track.
+    - Arriving from another page within the continue window resumes the current track at its saved position instead.
+    - The music preference (`sgHubMusicOn`) is still respected.
+    - When the browser blocks autoplay, the player starts on the first tap. The music wing's first-tap init is now only a fallback.
+  - Verification:
+    - Headless Chromium, autoplay allowed: landing → `/play.html` → `/adventure.html` (with the loading gate up) → `/home-next.html` → landing kept the same "loading" track playing, with `currentTime` advancing (4.0 → 4.8 → 7.3 → 9.8 → 12.4s).
+    - With `--autoplay-policy=user-gesture-required` (the iOS-like case), each new page holds the track at its saved position. The first tap anywhere resumes it, including on Siege's loading gate (2.9 → 3.7 → 4.6 → 5.4 → 6.2s).
+    - Turning the preference off keeps the landing page silent.
+
 - November 30, 2026 **Siege turn ledger: who used what, on whom, for how much, and which statuses landed.**
   - **Server (`SiegeBattle`).** The action tally that already summed dmg/heal/shield/ko now also records:
     - per-target outcomes: `targets: [{name, dmg?, heal?, shield?, ko?}]`, in hit order.
