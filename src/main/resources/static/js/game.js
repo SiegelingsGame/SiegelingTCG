@@ -5567,6 +5567,17 @@ function renderMobileTargetingHud() {
         return;
     }
 
+    // Phone with the knight FAB docked: the targeting panel takes the move
+    // fan's frame, so picking a move reads as the fan turning over.
+    const battleCenter = usesBattleCenterLayout();
+    hud.classList.toggle('is-battle-center', battleCenter);
+    if (battleCenter) {
+        hud.innerHTML = renderBattleCenterTargeting(ability, { inHud: true });
+        hud.classList.remove('hidden');
+        placeMobileTargetingHudOverDock(hud);
+        return;
+    }
+
     const instructions = buildBattleTargetingInstruction(targetContext.side, ability, getRowSelectSelectedRow());
     // Fits the bottom dock's fixed box: the step and the move share one line,
     // and once a row is picked its Confirm / Change buttons replace the arrow hint.
@@ -11422,11 +11433,12 @@ function syncArenaFabPlayFlanks() {
     const battle = document.getElementById('btnBattle');
     const endTurn = document.getElementById('btnEndTurn');
     const targetPick = document.getElementById('btnBattleTargetPick');
+    const cardView = document.getElementById('btnBattleCardView');
     const keepBtn = document.getElementById('btnMulliganKeep');
     const redrawBtn = document.getElementById('btnMulliganRedraw');
     syncBattleTargetPickFlank();
     syncAllyTargetZoom();
-    const playButtons = [knight, draw, pass, cancel, battle, endTurn, targetPick].filter(Boolean);
+    const playButtons = [knight, draw, pass, cancel, battle, endTurn, targetPick, cardView].filter(Boolean);
     const trayOpen = document.body.classList.contains('arena-fab-tray-open');
     const mulliganDecide = Boolean(
         document.body.classList.contains('mulligan-active')
@@ -11522,6 +11534,8 @@ function syncArenaFabPlayFlanks() {
         rightBtn = targetPick;
     } else if (phase === 'BATTLE') {
         if (arenaFabButtonVisible(pass) && leftBtn !== pass) rightBtn = pass;
+        // Choosing a move: Pass | FAB | Card View (the acting Siegeling's card).
+        else if (leftBtn === pass && cardView && usesBattleCenterLayout()) rightBtn = cardView;
     } else {
         rightBtn = draw;
     }
@@ -11678,7 +11692,7 @@ function restoreArenaFabHostsToActionBar() {
     if (closeBtn && !closeBtn.hidden) closeBtn.hidden = true;
 
     const bar = document.getElementById('actionButtons');
-    ['btnTrainerAbility', 'btnDraw', 'btnBattlePass', 'btnCancelBattleMove', 'btnBattle', 'btnEndTurn']
+    ['btnTrainerAbility', 'btnDraw', 'btnBattlePass', 'btnCancelBattleMove', 'btnBattle', 'btnEndTurn', 'btnBattleCardView']
         .forEach((id) => {
             const btn = document.getElementById(id);
             if (!btn) return;
@@ -11686,6 +11700,9 @@ function restoreArenaFabHostsToActionBar() {
             btn.hidden = false;
             if (bar && btn.parentElement !== bar) bar.appendChild(btn);
         });
+    // Card View is only a dock wing; the full action bar has its own preview icon.
+    const cardViewBtn = document.getElementById('btnBattleCardView');
+    if (cardViewBtn) { cardViewBtn.hidden = true; cardViewBtn.classList.add('hidden'); }
     parkArenaFabMulliganButtons();
 
     const aux = document.querySelector('.action-bar-aux');
@@ -18102,6 +18119,111 @@ function renderRowSelectBattleOverlay() {
     });
 }
 
+/* ---- Battle center (portrait phone, docked knight FAB) ----------------
+   A Siegeling carries at most five moves, so on a phone they fan out as five
+   fixed slots converging on the knight FAB instead of a list that scrolls:
+     [2]  [3]  [4]
+     [1]   ◯   [5]     (clockwise, cheapest first)
+   Picking a move turns the same frame into the targeting panel. Shapes are
+   clip-path polygons in % of the fan box; edges meet on rays from the hub. */
+const BATTLE_CENTER_SLOT_ORDER = { 1: [3], 2: [2, 4], 3: [2, 3, 4], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5] };
+
+function usesBattleCenterLayout() {
+    return isArenaFabDockedGameplay()
+        && window.matchMedia('(max-width: 767px) and (orientation: portrait)').matches;
+}
+
+function renderBattleCenterCost(ability) {
+    const energy = getAbilityRequiredEnergy(ability);
+    if (energy <= 0) {
+        return '<span class="bc-cost bc-cost-free">Free</span>';
+    }
+    const element = String(ability?.requiredElement || ability?.costElement || '').toLowerCase();
+    if (!element) {
+        return `<span class="bc-cost">${energy} energy</span>`;
+    }
+    const shown = Math.min(energy, 5);
+    let tokens = '';
+    for (let i = 0; i < shown; i += 1) {
+        tokens += `<span class="energy-token solid-token token-${element}"></span>`;
+    }
+    const more = energy > shown ? `<span class="bc-cost-more">x${energy}</span>` : '';
+    return `<span class="bc-cost" aria-label="${escapeHtmlAttribute(`${energy} ${formatElementLabel(element)}`)}">${tokens}${more}</span>`;
+}
+
+function battleCenterSlotColor(ability) {
+    const element = ability?.requiredElement || ability?.costElement || '';
+    return element ? getElementCssVar(String(element).toUpperCase()) : '#e6bc70';
+}
+
+function renderBattleCenterFan(abilities) {
+    const count = Math.min(abilities.length, 5);
+    const positions = BATTLE_CENTER_SLOT_ORDER[count] || [];
+    const bySlot = {};
+    positions.forEach((slot, i) => { bySlot[slot] = abilities[i]; });
+    let html = '<div class="bc-fan" role="group" aria-label="Moves">';
+    // Seams between slots, drawn over the plates so every slot reads as cut
+    // from one shield face.
+    html += '<svg class="bc-fan-seams" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
+        + '<path d="M32 0 46 100M68 0 54 100M0 54H39.6M60.4 54H100"/></svg>';
+    for (let slot = 1; slot <= 5; slot += 1) {
+        const ability = bySlot[slot];
+        if (!ability) {
+            html += `<div class="bc-slot bc-slot-${slot} is-empty" aria-hidden="true"><span class="bc-slot-body"><span class="bc-slot-empty"></span></span></div>`;
+            continue;
+        }
+        const moveName = getBattleAbilityDisplayName(ability);
+        const effectLine = getBattleAbilityEffectLine(ability);
+        const weakness = formatBattleAbilityWeaknessPreview(ability);
+        const tip = `${moveName}: ${effectLine}${weakness ? ` ${weakness}` : ''}`;
+        const disabled = ability.affordable ? '' : 'disabled';
+        html += `<button class="battle-ability-btn bc-slot bc-slot-${slot}${ability.affordable ? '' : ' is-locked'}" type="button"`
+            + ` data-ability-index="${ability.index}" ${disabled} title="${escapeHtmlAttribute(tip)}"`
+            + ` style="--slot-el:${battleCenterSlotColor(ability)}">`
+            + '<span class="bc-slot-body">'
+            + `<span class="bc-slot-name">${escapeHtml(moveName)}</span>`
+            + `<span class="bc-slot-effect">${escapeHtml(effectLine)}</span>`
+            + renderBattleCenterCost(ability)
+            + '</span></button>';
+    }
+    html += '</div>';
+    return html;
+}
+
+/** Targeting, in the same frame as the fan: what the move does, its cost, and who to aim at. */
+function renderBattleCenterTargeting(ability, options = {}) {
+    const targetSide = targetContext?.side;
+    const selectedRow = getRowSelectSelectedRow();
+    // Once a row is locked in, its Confirm / Change buttons take the hint's line.
+    const confirming = isRowSelectBattleTargetContext() && selectedRow >= 0;
+    const instructions = buildBattleTargetingInstruction(targetSide, ability, selectedRow);
+    const category = getBattleTargetingEffectCategory(ability);
+    let html = `<div class="bc-target" data-targeting-category="${escapeHtmlAttribute(category)}" style="--slot-el:${battleCenterSlotColor(ability)}">`;
+    html += '<span class="bc-target-arrows" aria-hidden="true"><i></i><i></i><i></i></span>';
+    html += '<div class="bc-target-head">'
+        + `<span class="bc-target-icon" aria-hidden="true">${escapeHtml(instructions.icon)}</span>`
+        + `<span class="bc-target-name">${escapeHtml(instructions.moveName)}</span>`
+        + renderBattleCenterCost(ability)
+        + '</div>';
+    html += `<div class="bc-target-desc">${escapeHtml(instructions.effectLine)}</div>`;
+    const breakdown = renderBattleAbilityCostBreakdown(ability);
+    if (breakdown) html += `<div class="bc-target-breakdown">${breakdown}</div>`;
+    html += '<div class="bc-target-prompt" role="status">'
+        + `<strong>${escapeHtml(instructions.headline)}</strong>`
+        + (confirming ? '' : `<span>${escapeHtml(instructions.arrowHint)}</span>`)
+        + '</div>';
+    if (instructions.notes.length > 0 && !confirming) {
+        html += '<div class="bc-target-notes">'
+            + instructions.notes.map((note) => `<span>${escapeHtml(note)}</span>`).join('')
+            + '</div>';
+    }
+    if (isRowSelectBattleTargetContext()) {
+        html += options.inHud ? renderRowSelectBattleConfirm() : renderRowSelectBattleConfirm(true);
+    }
+    html += '</div>';
+    return html;
+}
+
 function renderBattlePanel() {
     const drawerPanels = [
         document.getElementById('battleActionPanel'),
@@ -18220,10 +18342,18 @@ function renderBattlePanel() {
 
     const battleTargeting = isBattleTargetSelectionActive();
     const activeTargetAbility = battleTargeting ? getActiveBattleTargetAbility() : null;
+    const battleCenter = usesBattleCenterLayout();
+    const centerAbilities = battleCenter
+        ? getSortedBattleAbilities(pending.abilities).filter((a) => !a.fromPrintedPassive)
+        : [];
     let bodyHtml = '';
 
     if (battleTargeting && activeTargetAbility) {
-        bodyHtml += renderBattleTargetingTray(pending, activeTargetAbility);
+        bodyHtml += battleCenter
+            ? renderBattleCenterTargeting(activeTargetAbility)
+            : renderBattleTargetingTray(pending, activeTargetAbility);
+    } else if (battleCenter && centerAbilities.length <= 5) {
+        bodyHtml += renderBattleCenterFan(centerAbilities);
     } else {
         let actionsHtml = '';
         const sortedAbilities = getSortedBattleAbilities(pending.abilities).filter((a) => !a.fromPrintedPassive);
@@ -18247,7 +18377,12 @@ function renderBattlePanel() {
         targetingShellLabel,
         battleTargeting ? 'targeting' : 'live',
         bodyHtml,
-        { expanded: true, cardTitle: pending.name, statsCell: actingCell }
+        {
+            expanded: true,
+            cardTitle: pending.name,
+            statsCell: actingCell,
+            modifier: battleCenter && (battleTargeting || centerAbilities.length <= 5) ? 'battle-center' : ''
+        }
     );
     // Live battle moves stay on the right hand dock (and portrait drawers).
     // Never mirror actionable move buttons into the left inspector rail.

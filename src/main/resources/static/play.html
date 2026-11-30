@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>document.documentElement.classList.add('play-startup');</script>
-    <link rel="stylesheet" href="/css/style.css?v=326">
+    <link rel="stylesheet" href="/css/style.css?v=327">
     <style>
         html.gauntlet-navigation-pending::after {
             content: "";
@@ -490,6 +490,7 @@
                     </button>
                     <button class="ab-btn ab-cancel-move ab-primary hidden" id="btnCancelBattleMove" type="button" onclick="cancelActiveTargetSelection()" hidden>Cancel Move</button>
                     <button class="ab-btn ab-target-pick hidden" id="btnBattleTargetPick" type="button" onclick="onBattleTargetPickFlank()" hidden>Select</button>
+                    <button class="ab-btn ab-card-view hidden" id="btnBattleCardView" type="button" onclick="openSelectedCardDrawer()" hidden>Card View</button>
                     <button class="ab-btn ab-draw ab-primary" id="btnDraw" onclick="playerDraw()">&#127183; Draw</button>
                     <button class="ab-btn ab-battle" id="btnBattle" onclick="executeBattle()" title="Battle starts automatically after both players finish Setup.">Auto Battle</button>
                     <button class="ab-btn ab-end" id="btnEndTurn" onclick="endTurn()">End Turn</button>
@@ -1036,7 +1037,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/game.js?v=375"></script>
+<script src="/js/game.js?v=376"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,
