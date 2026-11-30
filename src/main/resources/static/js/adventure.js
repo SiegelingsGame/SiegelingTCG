@@ -7085,9 +7085,9 @@
             '<span class="sfab-item-ico">' + pxIcon('item:' + it.id, it.icon) + '</span><span class="sfab-item-text"><b>' + esc(it.name) + '</b><small>' + esc(it.effect || '') + '</small></span></button>';
         }).join('') + '</div>' : '<p class="sfab-empty">The bag is empty. Caches and caravans stock it.</p>');
     } else if (page === 'quick') {
-      // Every card in hand, cheapest first, in one horizontal row. The hand's
-      // own card faces carry the highlights: Evolve and Ultimate cards keep
-      // their trims, Advantage cards their gold edge. A tap aims the card.
+      // Every move in hand, cheapest first, as a detailed list: one row per
+      // move, Evolve/Ultimate tinted and tagged, Advantage in a gold trim.
+      // A tap aims the move.
       var quick = (b.hand || []).slice().sort(function (x, y) {
         var dc = (x.actionCost || 0) - (y.actionCost || 0);
         if (dc) return dc;
@@ -7095,13 +7095,40 @@
         return String(x.name || '').localeCompare(String(y.name || ''));
       });
       html = '<div class="sfab-menu-title">Quick Move · by AP cost</div>' +
-        (quick.length ? '<div class="sfab-quick" role="list">' + quick.map(function (card) {
+        (quick.length ? '<div class="sfab-qlist" role="list">' + quick.map(function (card) {
+          // One row per move: sigil | name, owner, effect, rules text | cost.
+          var cost = card.actionCost || 0;
+          var held = b.actionPoints || 0;
+          var kind = card.signature ? ' is-ult' : (card.effect === 'EVOLVE' ? ' is-evo' : '');
           var tags = (card.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') +
             (card.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : '') +
             (card.advantaged ? '<span class="sfab-qtag adv">◆ Advantage</span>' : '');
-          return '<button type="button" role="listitem" class="sfab-qcard ' + playCardClass(card) + '" data-card-id="' + esc(card.instanceId) + '"' +
-            ' aria-label="' + esc(card.name + ', ' + (card.actionCost || 0) + ' AP' + (card.playable ? '' : ', not playable')) + '">' +
-            (tags ? '<span class="sfab-qtags">' + tags + '</span>' : '') + playCardMarkup(card) + '</button>';
+          var statusLine = '';
+          if (card.status && card.statusChance) {
+            var meta = STATUS_META[card.status] || { icon: '', label: card.status };
+            statusLine = ' · <b class="sfab-num">' + card.statusChance + '%</b> ' + esc(meta.label);
+          }
+          var gauge = (card.effect === 'EVOLVE' || card.signature) && card.gauge != null && card.gauge < card.gaugeMax
+            ? '<span class="sfab-qgauge"><i style="width:' + Math.round(100 * card.gauge / Math.max(1, card.gaugeMax)) + '%"></i><em>' + card.gauge + '/' + card.gaugeMax + ' AP to unlock</em></span>' : '';
+          var pips = '';
+          for (var qi = 0; qi < Math.min(cost, 6); qi++) pips += '<i class="sfab-pip' + (qi < held ? ' lit' : '') + '"></i>';
+          return '<button type="button" role="listitem" class="sfab-qrow ' + elClass(card.element) + kind +
+            (card.advantaged ? ' is-adv' : '') + (card.playable ? '' : ' is-off') + '" data-card-id="' + esc(card.instanceId) + '"' +
+            ' style="--sfab-el:' + (EL_COLOR[card.element] || EL_COLOR.NEUTRAL) + '"' +
+            ' aria-label="' + esc(card.name + ', ' + cost + ' AP' + (card.playable ? '' : ', not playable')) + '">' +
+            '<span class="sfab-sigil">' + icon(card.element) + '</span>' +
+            '<span class="sfab-qbody">' +
+              '<span class="sfab-qhead"><b>' + esc(card.name) + '</b>' + tags + '</span>' +
+              '<span class="sfab-qowner">' + esc(card.ownerName || '') + '</span>' +
+              '<span class="sfab-qeff">' + effectLabel(card) + statusLine + '</span>' +
+              (card.description ? '<span class="sfab-qdesc">' + sfabHighlightNumbers(card.description) + '</span>' : '') +
+              (card.advantaged && card.advantageText ? '<span class="sfab-qadv">◆ ' + esc(card.advantageText) + '</span>' : '') +
+              gauge +
+            '</span>' +
+            '<span class="sfab-qcost"><span class="sfab-gem' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : cost) + '</span>' +
+              (cost ? '<span class="sfab-qpips">' + pips + '</span>' : '') +
+              (cost > held ? '<em>Need ' + (cost - held) + '</em>' : '') + '</span>' +
+          '</button>';
         }).join('') + '</div>' : '<p class="sfab-empty">Your hand is empty. End the turn to draw.</p>');
     } else if (page === 'help') {
       // How a Siege battle turn works, in the tray's move panels; statuses
@@ -7130,7 +7157,7 @@
     Array.prototype.forEach.call(host.querySelectorAll('[data-go]'), function (btn) {
       btn.addEventListener('click', function () { openBattleMenuPage(btn.getAttribute('data-go')); });
     });
-    Array.prototype.forEach.call(host.querySelectorAll('.sfab-qcard'), function (btn) {
+    Array.prototype.forEach.call(host.querySelectorAll('.sfab-qrow'), function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-card-id');
         var card = (b.hand || []).find(function (c) { return c.instanceId === id; });

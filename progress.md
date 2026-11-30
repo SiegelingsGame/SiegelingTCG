@@ -1,3 +1,17 @@
+Original prompt: Instead of cards, Quick Move should be a detailed vertical list with horizontal cells for moves.
+
+- November 30, 2026 **Siege Quick Move becomes a detailed move list.**
+  - **Change.**
+    - **Layout.** The Quick Move page is now a vertical list of `.sfab-qrow` buttons, cheapest first. Each row is a horizontal cell: element sigil | name, tags, owner, effect line (`effectLabel` plus the status chance), rules text with boxed numbers, the Advantage text, and the unlock gauge for locked Evolve/Ultimate moves | cost gem (or green Free), cost pips against the AP held, and "Need N".
+    - **Highlights.** Evolve rows are tinted gold and Ultimate rows pink, each with an accent bar and a tag. Advantage rows get a full gold trim and a "◆ Advantage" tag. Unplayable rows are dimmed.
+    - **Picking a move.** Tapping a row still aims it.
+  - **Pins.** `adventure.js?v=169`, `siege-fab.css?v=7`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The rows are ordered Free, 1, 1, 2, 2, 2. Inferno Crown is tagged Ultimate with "0/5 AP to unlock" and dimmed; Bonoblade is tagged Evolve.
+    - A row with Advantage set in the browser shows the gold trim.
+    - Tapping Emberfox Poke closed the menu and started aiming (Cancel | Pick a target).
+    - No page errors.
+
 Original prompt: Replace the large Mute tile with a small mute button in the corner. Add a "Quick Move" tile before Music (top row; Music moves to the bottom) that lists every card sorted by energy cost in a horizontal list, with evolutions and ultimates highlighted and Advantage attacks given a gold trim.
 
 - November 30, 2026 **Siege phone battle menu: corner mute and Quick Move.**

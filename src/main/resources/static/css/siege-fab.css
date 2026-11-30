@@ -526,36 +526,53 @@ body.siege-fab[data-screen="battleScreen"] .sn-root .sn-fab.sfab-ult-ready .sn-c
 .sfab-mini[aria-pressed="true"] svg { stroke: #ffc3b6; }
 .sfab-mini:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-/* Quick Move: the hand as one horizontal row, cheapest first. */
-.sfab-quick {
-  display: flex;
-  gap: 10px;
-  margin: 0 -12px;
-  padding: 18px 12px 10px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  touch-action: pan-x;
-}
-.sfab-quick::-webkit-scrollbar { display: none; }
-.sfab-qcard.playcard {
+/* Quick Move: a vertical list, one horizontal cell per move, cheapest first. */
+.sfab-qlist { display: grid; gap: 7px; }
+.sfab-qrow {
+  --sfab-el: #e6bc70;
   position: relative;
-  flex: 0 0 auto;
-  width: 108px;
-  height: 148px;
-  margin: 0;
-  scroll-snap-align: start;
-  text-align: left;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px 8px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 180, 95, .32);
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sfab-el) 16%, transparent), transparent 55%), rgba(8, 12, 32, .5);
+  color: #f4ecd6;
   font: inherit;
-  color: inherit;
+  text-align: left;
   cursor: pointer;
-  transform: none;
+  touch-action: manipulation;
 }
-.sfab-qcard.playcard .pc-desc { display: none; }
-.sfab-qcard.unplayable { opacity: .55; }
-/* Advantage: a gold trim round the whole card. */
-.sfab-qcard.advantaged { border: 2px solid #ffd066; box-shadow: 0 0 0 1px #8a6418, 0 0 14px rgba(255, 208, 102, .55); }
-.sfab-qtags { position: absolute; left: 6px; right: 6px; top: -10px; display: flex; flex-wrap: wrap; gap: 3px; z-index: 2; }
+.sfab-qrow::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--sfab-el); }
+.sfab-qrow:active { transform: scale(.985); }
+.sfab-qrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sfab-qrow .sfab-sigil { width: 34px; height: 34px; font-size: 15px; }
+.sfab-qbody { display: grid; gap: 2px; min-width: 0; }
+.sfab-qhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.sfab-qhead b { color: #fff3d2; font: 700 15px/1.15 Georgia, serif; }
+.sfab-qowner { color: rgba(246, 231, 188, .66); font: 800 9.5px/1.2 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.sfab-qeff { color: #fff3d2; font: 800 12.5px/1.25 system-ui, sans-serif; }
+.sfab-qdesc { color: rgba(232, 236, 250, .82); font: 600 11.5px/1.3 system-ui, sans-serif; }
+.sfab-qadv { color: #ffd98c; font: 700 11px/1.3 system-ui, sans-serif; }
+.sfab-qgauge { position: relative; display: block; height: 14px; margin-top: 3px; overflow: hidden; border-radius: 99px; background: #23264d; }
+.sfab-qgauge i { display: block; height: 100%; background: linear-gradient(90deg, #7a5a18, #ffd066); }
+.sfab-qgauge em { position: absolute; inset: 0; display: grid; place-items: center; color: #fff3d2; font: 900 9px/1 system-ui, sans-serif; font-style: normal; text-shadow: 0 1px 2px #000; }
+.sfab-qcost { display: grid; justify-items: center; gap: 4px; }
+.sfab-qpips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 42px; }
+.sfab-qpips .sfab-pip { width: 7px; height: 7px; }
+.sfab-qcost em { color: #ff9f8a; font: 900 9px/1 system-ui, sans-serif; font-style: normal; }
+/* Evolve and Ultimate rows are tinted; Advantage rows wear a gold trim. */
+.sfab-qrow.is-evo { background: linear-gradient(90deg, rgba(255, 208, 102, .2), transparent 60%), rgba(8, 12, 32, .5); }
+.sfab-qrow.is-evo::before { background: #ffd066; }
+.sfab-qrow.is-ult { background: linear-gradient(90deg, rgba(255, 106, 213, .22), transparent 60%), rgba(8, 12, 32, .5); }
+.sfab-qrow.is-ult::before { background: #ff6ad5; }
+.sfab-qrow.is-adv { border: 2px solid #ffd066; box-shadow: 0 0 0 1px #8a6418, 0 0 14px rgba(255, 208, 102, .45); }
+.sfab-qrow.is-off { opacity: .55; }
+.sfab-qtags { display: contents; }
 .sfab-qtag { padding: 2px 6px; border-radius: 99px; font: 900 8.5px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .sfab-qtag.evo { background: #ffd066; color: #3b2306; }
 .sfab-qtag.ult { background: #ff6ad5; color: #2b0622; }
