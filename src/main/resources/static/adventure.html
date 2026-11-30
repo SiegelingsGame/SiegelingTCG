@@ -24,7 +24,7 @@
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=1">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=2">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=14" data-autoinit></script>
 </head>
@@ -410,11 +410,22 @@
          #endTurnBtn and #knightUltBtn are moved in here by syncSiegeFab() so
          their handlers and animations stay the ones the HUD already uses. -->
     <div class="sn-dock sfab-dock hidden" id="battleDock">
-      <div class="sn-flank is-left sfab-wing sfab-ap-wing" id="sfabApWing"></div>
+      <div class="sn-flank is-left sfab-wing sfab-ap-wing" id="sfabApWing">
+        <span class="sfab-piles"><button class="sfab-pile" id="sfabDrawBadge" type="button" title="Draw pile"></button><button class="sfab-pile" id="sfabDiscardBadge" type="button" title="Discard pile"></button></span>
+      </div>
       <button class="sn-flank is-left sfab-wing sfab-back hidden" id="aimCancelBtn" type="button">Cancel</button>
       <button class="sn-flank is-right is-gold sfab-wing hidden" id="aimPlayBtn" type="button">Play</button>
-      <button class="sfab-rim is-l" id="sfabDrawBadge" type="button" title="Draw pile"></button>
-      <button class="sfab-rim is-r" id="sfabDiscardBadge" type="button" title="Discard pile"></button>
+      <!-- The knight's vitals as two half-rings on the FAB: HP fills the left
+           hemisphere, Ultimate charge the right (bottom to top), with the
+           numbers on chips at the crown. Replaces the top knight plate. -->
+      <svg class="sfab-gauge" id="sfabGauge" viewBox="0 0 72 72" aria-hidden="true">
+        <path class="sfab-gauge-track" d="M33 69.4A33.5 33.5 0 0 1 33 2.6"/>
+        <path class="sfab-gauge-track" d="M39 69.4A33.5 33.5 0 0 0 39 2.6"/>
+        <path class="sfab-gauge-hp" id="sfabGaugeHp" pathLength="1" d="M33 69.4A33.5 33.5 0 0 1 33 2.6"/>
+        <path class="sfab-gauge-charge" id="sfabGaugeCharge" pathLength="1" d="M39 69.4A33.5 33.5 0 0 0 39 2.6"/>
+      </svg>
+      <button class="sfab-rim is-l sfab-hp-chip" id="sfabHpChip" type="button"></button>
+      <button class="sfab-rim is-r sfab-charge-chip" id="sfabChargeChip" type="button"></button>
       <p class="sfab-hint" id="sfabBattleHint" aria-live="polite"></p>
     </div>
     <section class="sfab-tray hidden" id="aimPanel" aria-live="polite"></section>
@@ -834,6 +845,6 @@
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
-<script src="/js/adventure.js?v=164"></script>
+<script src="/js/adventure.js?v=165"></script>
 </body>
 </html>

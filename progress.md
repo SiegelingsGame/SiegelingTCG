@@ -1,3 +1,27 @@
+Original prompt: Incorporate the SiegeKnight's helmet (HP) and charge bar into two hemispheres around the FAB; tapping the FAB opens the menu the top HUD used to open, in the tray redesign.
+
+- November 30, 2026 **Siege phone dock: the knight's vitals become two hemispheres on the FAB.**
+  - **Change.**
+    - In `body.siege-fab` battle, the top `#knightPlate` is hidden and its height goes back to the battlefield.
+    - The knight's vitals ride the FAB as an SVG ring (`#sfabGauge`) in the gap between the emblem and the wings' cut (r ≈ 33.5). HP fills the left hemisphere bottom to top and turns red at ≤34%. Ultimate charge fills the right in gold and pulses when ready. The emblem's brown ring is dropped so it doesn't cover them.
+    - The numbers sit on crown chips: helmet + HP on the left (`#sfabHpChip`), bolt + charge, or "ULT" in gold when ready, on the right (`#sfabChargeChip`). Inline SVG icons, because pixel-icons.js turns emoji into block sprites. Tapping either chip opens the knight tray, the same as the FAB. While a healing item is aimed at the knight, the HP chip glows and takes the heal (it stands in for the old plate target).
+    - The draw and discard counts move into the AP wing under the pips.
+    - `repaintVitals`, `floatKnight`, `updateChargeDisplay` and `apChargeAnimation` (AP orbs now fly into the charge chip) all target the hemispheres in this mode.
+    - The knight tray is rebuilt as the top plate's sheet in the Card View tray finish:
+      - nameplate (art, name, Lv, HP) and HP bar
+      - a Passive panel (name + description with boxed numbers)
+      - an Ultimate panel (name, description, charge bar, and the real `#knightUltBtn` reading "Unleash …" or "Charging · n/20")
+      - the knight's bag
+      - links to the knight's cards, All cards and the Turn ledger
+  - **Pins.** `adventure.js?v=165`, `siege-fab.css?v=2`.
+  - **Verification.** `node --check`. Local Spring Boot, real run, headless Chromium at 390x844 (DPR 2):
+    - The top plate is gone. The HP hemisphere is full at 40/40 and the charge hemisphere shows 1/20.
+    - After End Turn the charge chip read 7/20, and the right hemisphere filled about a third from the bottom.
+    - The FAB opens the tray with Marshal (passive), Muster the Line (Ultimate, Charge 1/20, "Charging · 1/20"), the bag, and the links.
+    - Aiming and playing a card still work.
+    - At 320x568 the two-row AP wing and the chips fit.
+    - No page errors.
+
 Original prompt: Do a true implementation of the Siege FAB redesign mockup (battle: AP | knight FAB | End Turn, fanned hand with cost pips, pile counts on the rim, tap-to-target tray; map: Items | FAB | Key, party strip on the wings, node preview with Back | Travel) and send screenshots.
 
 - November 30, 2026 **Siege on phones: the map and battle bottom halves dock on the shield FAB.**

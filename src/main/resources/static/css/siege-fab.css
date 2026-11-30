@@ -205,13 +205,72 @@ body.siege-fab[data-screen="battleScreen"] #battleScreen { padding-bottom: calc(
 /* Items live in the knight's menu now, so the plate keeps to vitals. */
 body.siege-fab .knight-plate .knight-bag-row { display: none; }
 
-/* AP wing: the real #apDisplay, laid out as a row of pips. */
+/* The knight's vitals moved onto the FAB (the half-rings below), so the top
+   plate steps aside and its height goes back to the battlefield. */
+body.siege-fab[data-screen="battleScreen"] #knightPlate { display: none !important; }
+
+/* Knight vitals as two hemispheres on the FAB: HP left, Ultimate charge right,
+   each filling bottom to top inside the gap the wings' cut leaves round it. */
+.sfab-gauge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sn-fab-bottom) - 5px);
+  width: calc(var(--sn-fab-size) + 10px);
+  height: calc(var(--sn-fab-size) + 10px);
+  transform: translateX(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.sfab-gauge path { fill: none; stroke-width: 4.5; stroke-linecap: round; }
+.sfab-gauge-track { stroke: rgba(8, 10, 30, .85); }
+.sfab-gauge-hp { stroke: #4fd47a; filter: drop-shadow(0 0 3px rgba(79, 212, 122, .8)); transition: stroke-dasharray .35s ease; }
+.sfab-gauge-charge { stroke: #ffc95a; filter: drop-shadow(0 0 3px rgba(255, 201, 90, .8)); transition: stroke-dasharray .35s ease; }
+.sfab-gauge.is-low .sfab-gauge-hp { stroke: #ff6a5c; filter: drop-shadow(0 0 4px rgba(255, 106, 92, .9)); }
+.sfab-gauge.is-ready .sfab-gauge-charge { stroke: #fff1c4; animation: sfab-ready 1.4s ease-in-out infinite; }
+@keyframes sfab-ready { 0%, 100% { filter: drop-shadow(0 0 3px #ffc95a); } 50% { filter: drop-shadow(0 0 9px #ffd27a) drop-shadow(0 0 2px #fff); } }
+/* The emblem's own brown ring would sit over the gauges, so it goes. */
+body.siege-fab[data-screen="battleScreen"] .sn-fab .sn-emblem { box-shadow: 0 4px 14px rgba(0, 0, 0, .6); }
+
+/* Crown chips: helmet + HP on the left hemisphere, bolt + charge on the right. */
+.sfab-hp-chip, .sfab-charge-chip { gap: 4px; padding: 0 8px; cursor: pointer; touch-action: manipulation; }
+.sfab-hp-chip svg, .sfab-charge-chip svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-hp-chip { border-color: #4fd47a; color: #c8f5d6; }
+.sfab-hp-chip.is-low { border-color: #ff6a5c; color: #ffd0c8; }
+.sfab-hp-chip.targetable { box-shadow: 0 0 0 3px rgba(79, 212, 122, .45), 0 0 14px rgba(79, 212, 122, .8); animation: sfab-heal 1.2s ease-in-out infinite; }
+@keyframes sfab-heal { 50% { transform: scale(1.08); } }
+.sfab-charge-chip { border-color: #ffc95a; color: #ffe2a0; }
+.sfab-charge-chip svg { fill: #ffc95a; stroke: none; }
+.sfab-charge-chip.is-ready { border-color: #fff1c4; background: linear-gradient(180deg, #ffe08a, #e89a2a); color: #3b2306; box-shadow: 0 0 12px rgba(255, 201, 90, .85); }
+.sfab-charge-chip.is-ready svg { fill: #3b2306; }
+.sfab-rim.kp-pulse { animation: sfab-hit .5s ease; }
+.sfab-rim.kp-charge-pop { transform: scale(1.18); transition: transform .12s ease; }
+@keyframes sfab-hit { 30% { transform: translateX(-3px); background: #5a1a1a; } 60% { transform: translateX(3px); } }
+.sfab-rim .sp-float { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); }
+
+/* AP wing: the real #apDisplay as a pip row, with the draw/discard piles under it. */
 .sfab-ap-wing {
   --flank-rim: #8fd6ff;
   --flank-bg: linear-gradient(180deg, #1d3a6a 0%, #13234a 55%, #0b1430 100%);
   --flank-ink: #e8f6ff;
   cursor: default;
 }
+.sfab-ap-wing.sn-flank { flex-direction: column; gap: 4px; }
+.sfab-piles { display: flex; gap: 6px; }
+.sfab-pile {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 18px;
+  padding: 0 7px;
+  border: 1px solid rgba(143, 214, 255, .45);
+  border-radius: 99px;
+  background: rgba(5, 12, 30, .55);
+  color: #cfe9ff;
+  font: 900 10px/1 ui-rounded, system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-pile svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 body.siege-fab .sfab-ap-wing .ap-display {
   display: flex;
   flex-direction: row;
@@ -296,6 +355,7 @@ body.siege-fab .sprite.sfab-picked { filter: drop-shadow(0 0 10px #ffd27a) drop-
 .sfab-bar.charge i { background: linear-gradient(90deg, #b88a1c, #ffd27a); }
 .sfab-bar.charge em { position: absolute; inset: 0; display: grid; place-items: center; color: #fff3d2; font: 900 10px/1 system-ui, sans-serif; font-style: normal; text-shadow: 0 1px 2px #000; }
 body.siege-fab .sfab-ult-slot #knightUltBtn {
+  display: block;
   width: 100%;
   min-height: 44px;
   margin: 0;
@@ -306,6 +366,16 @@ body.siege-fab .sfab-ult-slot #knightUltBtn {
   font: 900 14px/1.1 ui-rounded, system-ui, sans-serif;
 }
 body.siege-fab .sfab-ult-slot #knightUltBtn:disabled { border-color: rgba(217, 180, 95, .45); background: rgba(8, 12, 32, .5); color: rgba(246, 231, 188, .7); }
+/* Knight tray blocks: passive and Ultimate as the tray's move panels. */
+.sfab-sigil svg { width: 20px; height: 20px; fill: none; stroke: #f2d48a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-sigil-art { background-size: cover; background-position: center top; }
+.sfab-bar.hp.low i { background: linear-gradient(90deg, #d9483b, #ff8a7a); }
+.sfab-kblock { gap: 6px; }
+.sfab-kblock-head { display: flex; align-items: center; gap: 8px; }
+.sfab-kblock-head b { color: #fff3d2; font: 700 15px/1.15 Georgia, serif; }
+.sfab-ktag { padding: 2px 7px; border: 1px solid rgba(217, 180, 95, .5); border-radius: 99px; color: var(--sfab-rim); font: 900 8.5px/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.sfab-kblock.is-ult::before { background: linear-gradient(180deg, #ffc95a, rgba(255, 201, 90, .3)); }
+.sfab-kblock.is-ult.ready { border-color: rgba(255, 210, 122, .8); box-shadow: 0 0 16px rgba(255, 201, 90, .35) inset; }
 .sfab-menu-label { color: var(--sfab-rim); font: 900 10px/1 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
 .sfab-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .sfab-item, .sfab-link {

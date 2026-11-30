@@ -5058,6 +5058,10 @@
     var pct = Math.max(0, Math.round(100 * v.hp / Math.max(1, v.maxHp)));
     var b = state.run && state.run.battle;
     if (b && b.knight && b.knight.id === id) {
+      if (siegeFabActive()) {
+        sfabSetVitals(v.hp, v.maxHp, b.knight.charge, b.knight.ultCost, b.knight.ultReady);
+        return;
+      }
       var plate = $('knightPlate');
       if (!plate || plate.classList.contains('hidden')) return;
       var kfill = plate.querySelector('.kp-hpfill');
@@ -5489,7 +5493,8 @@
   }
 
   function floatKnight(text) {
-    var plate = $('knightPlate');
+    // On the phone dock the knight's HP is the FAB's left hemisphere chip.
+    var plate = siegeFabActive() ? $('sfabHpChip') : $('knightPlate');
     if (!plate || plate.classList.contains('hidden')) return;
     plate.classList.add('kp-pulse');
     var f = el('div', 'sp-float dmg', esc(text));
@@ -5601,6 +5606,10 @@
     if (ult && !ult.classList.contains('hidden')) {
       ult.textContent = value >= cost ? '⚡ ULT!' : '⚡' + value + '/' + cost;
     }
+    if (siegeFabActive() && b && b.knight) {
+      var kv = heldVitals(b.knight);
+      sfabSetVitals(kv.hp, kv.maxHp, value, cost, value >= cost);
+    }
   }
 
   /**
@@ -5637,7 +5646,8 @@
   /** Leftover AP pips fly from the HUD into the Knight's charge bar — the
    *  charge number ticks up as each orb lands. */
   function apChargeAnimation(amount, total) {
-    var apHost = $('apDisplay'), plate = $('knightPlate');
+    // Phone dock: the orbs fly into the FAB's charge hemisphere instead of the top plate.
+    var apHost = $('apDisplay'), plate = siegeFabActive() ? $('sfabChargeChip') : $('knightPlate');
     if (!apHost || !plate || plate.classList.contains('hidden')) return;
     var from = apHost.getBoundingClientRect(), to = plate.getBoundingClientRect();
     var n = Math.min(amount || 1, 5);
@@ -6720,6 +6730,7 @@
       node.classList.toggle('targetable', u && knightTargetValid(item, u, isKnight));
     });
     var knightNode = $('knightPlate');
+    if (siegeFabActive()) return; // the HP chip takes the heal (renderSiegeFabBattle)
     if (knightNode && state.run.battle.knight && item && item.kind === 'HEAL') {
       knightNode.classList.toggle('targetable', knightTargetValid(item, state.run.battle.knight, true));
       if (knightNode.classList.contains('targetable')) {
@@ -6856,7 +6867,7 @@
     var ap = $('apDisplay'), endBtn = $('endTurnBtn'), ult = $('knightUltBtn');
     if (!hud || !wing || !dock || !ap || !endBtn || !ult) return;
     if (on) {
-      if (ap.parentNode !== wing) wing.appendChild(ap);
+      if (ap.parentNode !== wing) wing.insertBefore(ap, wing.firstChild);
       if (endBtn.parentNode !== dock) dock.insertBefore(endBtn, $('aimCancelBtn'));
       endBtn.classList.add('sn-flank', 'is-right', 'sfab-wing', 'sfab-end');
       ap.classList.remove('ap-tight');
@@ -6920,39 +6931,47 @@
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'true');
   }
 
-  /** The knight's tray: vitals, Ultimate (the real #knightUltBtn), items, and the reference sheets. */
+  /** The knight's tray: what the top plate and its sheet used to hold — vitals,
+   *  passive, the Ultimate (the real #knightUltBtn), the bag, and the knight's
+   *  cards — in the Card View tray's finish. */
   function renderKnightMenu() {
     var host = $('knightMenu');
     var b = state.run && state.run.battle;
     var k = b && heldVitals(b.knight);
     if (!host || !k) return;
     var ult = $('knightUltBtn');
-    if (ult && ult.parentNode === host) host.removeChild(ult);
+    if (ult && ult.parentNode === host.querySelector('.sfab-ult-slot')) ult.parentNode.removeChild(ult);
     var pct = Math.max(0, Math.round(100 * k.hp / Math.max(1, k.maxHp)));
     var charge = Math.min(100, Math.round(100 * k.charge / Math.max(1, k.ultCost)));
     var items = knightBagItems(state.run);
+    var kit = knightKit(b);
+    host.style.setProperty('--sfab-el', EL_COLOR[k.element] || EL_COLOR.NEUTRAL);
     host.innerHTML =
       '<div class="sfab-plate ' + elClass(k.element) + '">' +
         (k.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(k.artUrl, 120) + '></span>'
-          : '<span class="sfab-sigil">' + icon(k.element) + '</span>') +
+          : '<span class="sfab-sigil">' + SFAB_ICON.helm + '</span>') +
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(k.name) + '</b>' +
-        '<span class="sfab-ribbon"><span>SiegeKnight</span><span>' + k.hp + '/' + k.maxHp + ' HP</span></span></span>' +
+        '<span class="sfab-ribbon"><span>SiegeKnight' + (k.level ? ' · Lv' + k.level : '') + '</span><span>' + k.hp + '/' + k.maxHp + ' HP</span></span></span>' +
       '</div>' +
-      '<div class="sfab-bars"><span class="sfab-bar hp"><i style="width:' + pct + '%"></i></span>' +
-        '<span class="sfab-bar charge"><i style="width:' + charge + '%"></i><em>Charge ' + k.charge + '/' + k.ultCost + '</em></span></div>' +
-      '<div class="sfab-ult-slot"></div>' +
+      '<div class="sfab-bars"><span class="sfab-bar hp' + (pct <= 34 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></span></div>' +
+      (k.passiveName || k.passive ? '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><span class="sfab-ktag">Passive</span><b>' + esc(k.passiveName || 'Passive') + '</b></div>' +
+        (k.passive ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(k.passive) + '</div>' : '') + '</div>' : '') +
+      '<div class="sfab-move sfab-kblock is-ult' + (k.ultReady ? ' ready' : '') + '"><div class="sfab-kblock-head"><span class="sfab-ktag">Ultimate</span><b>' + esc(k.ultimateName || 'Knight Ultimate') + '</b></div>' +
+        (k.ultimateDesc ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(k.ultimateDesc) + '</div>' : '') +
+        '<span class="sfab-bar charge"><i style="width:' + charge + '%"></i><em>Charge ' + k.charge + '/' + k.ultCost + '</em></span>' +
+        '<div class="sfab-ult-slot"></div></div>' +
       (items.length ? '<div class="sfab-menu-label">Knight\'s bag</div><div class="sfab-items">' + items.map(function (it) {
         return '<button type="button" class="sfab-item' + (state.knightSelectedItem === it.id ? ' sel' : '') + '" data-item-id="' + esc(it.id) +
           '" title="' + esc(it.effect) + '">' + pxIcon('item:' + it.id, it.icon) + '<span>' + esc(it.name) + '</span></button>';
       }).join('') + '</div>' : '') +
       '<div class="sfab-links">' +
-        '<button type="button" class="sfab-link" data-act="sheet">Passive &amp; Ultimate</button>' +
+        (kit.length ? '<button type="button" class="sfab-link" data-act="sheet">Knight cards · ' + kit.length + '</button>' : '') +
         '<button type="button" class="sfab-link" data-act="cards">All cards</button>' +
         '<button type="button" class="sfab-link" data-act="ledger">Turn ledger</button>' +
       '</div>';
     if (ult) {
       host.querySelector('.sfab-ult-slot').appendChild(ult);
-      ult.textContent = k.ultReady ? '⚡ ' + (k.ultimateName || 'Ultimate') + ' — ready' : '⚡ ' + (k.ultimateName || 'Ultimate') + ' · ' + k.charge + '/' + k.ultCost;
+      ult.textContent = k.ultReady ? 'Unleash ' + (k.ultimateName || 'Ultimate') : 'Charging · ' + k.charge + '/' + k.ultCost;
     }
     Array.prototype.forEach.call(host.querySelectorAll('.sfab-item'), function (btn) {
       btn.addEventListener('click', function () {
@@ -6998,11 +7017,46 @@
     });
   }
 
+  // Inline icons for the dock chips: pixel-icons.js swaps emoji for block
+  // sprites, which broke the chips' one-line layout.
+  var SFAB_ICON = {
+    helm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v6l-3 3H8l-3-3z"/><path d="M8 13h8M12 4v4"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+    deck: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>',
+    discard: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+  };
+
+  /** HP fills the FAB's left hemisphere, Ultimate charge its right; the crown chips carry the numbers. */
+  function sfabSetVitals(hp, maxHp, charge, cost, ready) {
+    if (!$('sfabGauge')) return;
+    var hpFrac = Math.max(0, Math.min(1, (hp || 0) / Math.max(1, maxHp || 1)));
+    var chFrac = Math.max(0, Math.min(1, (charge || 0) / Math.max(1, cost || 20)));
+    $('sfabGaugeHp').style.strokeDasharray = hpFrac.toFixed(3) + ' 1';
+    $('sfabGaugeCharge').style.strokeDasharray = chFrac.toFixed(3) + ' 1';
+    var gauge = $('sfabGauge');
+    gauge.classList.toggle('is-low', hpFrac <= 0.34);
+    gauge.classList.toggle('is-ready', Boolean(ready));
+    var hpChip = $('sfabHpChip'), chChip = $('sfabChargeChip');
+    hpChip.innerHTML = SFAB_ICON.helm + '<b>' + Math.max(0, hp || 0) + '</b>';
+    hpChip.setAttribute('aria-label', 'Knight health ' + (hp || 0) + ' of ' + (maxHp || 0));
+    hpChip.classList.toggle('is-low', hpFrac <= 0.34);
+    chChip.innerHTML = SFAB_ICON.bolt + '<b>' + (ready ? 'ULT' : (charge || 0) + '/' + (cost || 20)) + '</b>';
+    chChip.setAttribute('aria-label', ready ? 'Ultimate ready' : 'Ultimate charge ' + (charge || 0) + ' of ' + (cost || 20));
+    chChip.classList.toggle('is-ready', Boolean(ready));
+  }
+
   // ---- battle: rim counts, hint, tap-to-aim -------------------------------
   function renderSiegeFabBattle(b, over) {
     if (!siegeFabActive()) return;
-    $('sfabDrawBadge').innerHTML = '<span aria-hidden="true">🂠</span>' + (b.deckCount || 0);
-    $('sfabDiscardBadge').innerHTML = '<span aria-hidden="true">🗑</span>' + (b.discardCount || 0);
+    $('sfabDrawBadge').innerHTML = SFAB_ICON.deck + (b.deckCount || 0);
+    $('sfabDiscardBadge').innerHTML = SFAB_ICON.discard + (b.discardCount || 0);
+    var kv = heldVitals(b.knight);
+    if (kv) sfabSetVitals(kv.hp, kv.maxHp, kv.charge, kv.ultCost, kv.ultReady);
+    // A healing item aimed at the knight lands on the HP hemisphere's chip,
+    // which stands in for the top plate the player used to tap.
+    var selItem = state.knightSelectedItem ? findKnightItem(state.run, state.knightSelectedItem) : null;
+    var hpChip = $('sfabHpChip');
+    hpChip.classList.toggle('targetable', Boolean(selItem && selItem.kind === 'HEAL' && b.knight && knightTargetValid(selItem, b.knight, true)));
     $('sfabDrawBadge').setAttribute('aria-label', 'Draw pile: ' + (b.deckCount || 0) + ' cards');
     $('sfabDiscardBadge').setAttribute('aria-label', 'Discard pile: ' + (b.discardCount || 0) + ' cards');
     var aim = sfab.aimCardId ? (b.hand || []).find(function (c) { return c.instanceId === sfab.aimCardId; }) : null;
@@ -7199,6 +7253,18 @@
     $('aimCancelBtn').addEventListener('click', function () { cancelSiegeAim(); });
     $('aimPlayBtn').addEventListener('click', playSiegeAim);
     $('sfabDrawBadge').addEventListener('click', function () { handSheetPile = 'deck'; toggleHandSheet(true); });
+    function onVitalsChip(e) {
+      e.stopPropagation();
+      var b = state.run && state.run.battle;
+      var item = state.knightSelectedItem ? findKnightItem(state.run, state.knightSelectedItem) : null;
+      if (item && b && b.knight && $('sfabHpChip').classList.contains('targetable')) {
+        useKnightItemInBattle(item.id, b.knight.id);
+        return;
+      }
+      toggleSiegeFabMenu('knight');
+    }
+    $('sfabHpChip').addEventListener('click', onVitalsChip);
+    $('sfabChargeChip').addEventListener('click', onVitalsChip);
     $('sfabDiscardBadge').addEventListener('click', function () { handSheetPile = 'discard'; toggleHandSheet(true); });
     $('sfabItemsBtn').addEventListener('click', openInventory);
     $('sfabKeyBtn').addEventListener('click', openLegend);
