@@ -885,3 +885,16 @@ body.gameplay-active .action-bar-aux.is-fab-hosted {
   .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge::after { animation:none; }
   .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge::after { opacity:.6; }
 }
+/* Hand view mid-battle: the way back to the battle dock (game.js
+   syncReturnToBattleFlank), gold like the other forward actions. */
+.arena-fab-dock .arena-fab-play-flank.ab-return-battle {
+  --flank-rim:#ffdf93;
+  --flank-bg:linear-gradient(180deg, #fff0b8 0%, #ffc95a 55%, #e89a2a 100%);
+  --flank-ink:#3b2306;
+  font-weight:800;
+  font-size:13px;
+  letter-spacing:.02em;
+  text-transform:none;
+  white-space:normal;
+  text-wrap:balance;
+}

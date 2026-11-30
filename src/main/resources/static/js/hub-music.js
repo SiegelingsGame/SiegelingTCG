@@ -345,7 +345,9 @@
     return Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60);
   }
 
-  function panelMarkup() {
+  // docked: the same player built into a host the page owns (the Arena's FAB
+  // tray), which opens and closes it, so it has no close button of its own.
+  function panelMarkup(docked) {
     var groups = ['biome', 'theme', 'battle'].map(function (k) {
       var rows = TRACKS.map(function (t, i) {
         if (kind(t) !== k) return '';
@@ -355,11 +357,12 @@
       }).join('');
       return '<li class="hm-group"><h4>' + KIND_LABEL[k] + '</h4><ul>' + rows + '</ul></li>';
     }).join('');
-    return '<div class="hm-panel" data-music-panel role="dialog" aria-label="Music">' +
+    return '<div class="hm-panel' + (docked ? ' hm-docked' : '') + '" data-music-panel' +
+      (docked ? ' role="region"' : ' role="dialog"') + ' aria-label="Music">' +
       '<section class="hm-hero">' +
         '<div class="hm-hero-art" data-music-art aria-hidden="true"></div>' +
         '<div class="hm-head"><strong>Now Playing</strong>' +
-          '<button type="button" class="hm-close" data-music-close aria-label="Close">\u00d7</button></div>' +
+          (docked ? '' : '<button type="button" class="hm-close" data-music-close aria-label="Close">\u00d7</button>') + '</div>' +
         '<div class="hm-now">' +
           '<img class="hm-now-notch" data-music-notch alt="" decoding="async">' +
           '<div class="hm-now-text"><span class="hm-now-title" data-music-title></span>' +
@@ -380,7 +383,10 @@
     '</div>';
   }
 
-  function panel() { return document.querySelector('[data-music-panel]'); }
+  // The floating panel is the one a tap elsewhere closes; a docked one belongs
+  // to its host. Painting covers both.
+  function panel() { return document.querySelector('[data-music-panel]:not(.hm-docked)'); }
+  function panels() { return document.querySelectorAll('[data-music-panel]'); }
 
   var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
@@ -393,6 +399,34 @@
     // Shrinks back into the note button, then goes.
     p.classList.add('is-closing');
     setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 200);
+  }
+
+  function scrollToCurrent(p) {
+    var cur = p.querySelector('[data-music-pick].on');
+    var list = p.querySelector('.hm-list');
+    if (!cur || !list) return;
+    // Measured against the list itself: offsetTop is relative to the nearest
+    // positioned ancestor (the panel), which put the song a group off.
+    var at = cur.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    list.scrollTop = Math.max(0, at - list.clientHeight / 2 + cur.offsetHeight / 2);
+  }
+
+  // Builds the player into a host element (replacing what it held) and returns it.
+  function mountPanel(host) {
+    if (!host) return null;
+    var open = panel();
+    if (open && open.parentNode) open.parentNode.removeChild(open);
+    host.innerHTML = panelMarkup(true);
+    var p = host.firstChild;
+    paint();
+    scrollToCurrent(p);
+    return p;
+  }
+
+  // The main button's meaning: a song refused autoplay starts; otherwise play/pause.
+  function toggle() {
+    if (on && !playing()) { play(); return; }
+    setOn(!on);
   }
 
   function openPanel(btn) {
@@ -413,9 +447,7 @@
     }
     paint();
     // The playing song is in view without hunting for it.
-    var cur = p.querySelector('[data-music-pick].on');
-    var list = p.querySelector('.hm-list');
-    if (cur && list) list.scrollTop = Math.max(0, cur.offsetTop - list.clientHeight / 2 + cur.offsetHeight / 2);
+    scrollToCurrent(p);
   }
 
   function pick(trackIndex) {
@@ -451,8 +483,8 @@
       picks[q].classList.toggle('is-playing', cur && playing());
       picks[q].setAttribute('aria-current', cur ? 'true' : 'false');
     }
-    var p = panel();
-    if (p) p.classList.toggle('is-playing', playing());
+    var all = panels();
+    for (var a = 0; a < all.length; a++) all[a].classList.toggle('is-playing', playing());
     var nodes = document.querySelectorAll('[data-music-toggle]');
     for (var i = 0; i < nodes.length; i++) {
       var b = nodes[i];
@@ -471,7 +503,8 @@
       titles[k].textContent = t.title;
       titles[k].setAttribute('data-el', t.el);
     }
-    if (p) {
+    for (var pi = 0; pi < all.length; pi++) {
+      var p = all[pi];
       p.setAttribute('data-el', t.el);
       var art = p.querySelector('[data-music-art]');
       var url = landArt(t.el);
@@ -490,12 +523,16 @@
       if (sub) sub.textContent = ctx && ctx.label ? ctx.label : KIND_ONE[kind(t)];
     }
     paintProgress();
+    // Hosts that mirror playback elsewhere (the Arena FAB's Play/Pause flank).
+    try { document.dispatchEvent(new CustomEvent('sg-hub-music-change')); } catch (e) { /* old engines */ }
   }
 
   var seeking = false;
   function paintProgress() {
-    var p = panel();
-    if (!p) return;
+    var all = panels();
+    for (var i = 0; i < all.length; i++) paintProgressIn(all[i]);
+  }
+  function paintProgressIn(p) {
     var d = audio && isFinite(audio.duration) ? audio.duration : 0;
     var c = audio ? audio.currentTime || 0 : 0;
     var el = p.querySelector('[data-music-elapsed]');
@@ -526,8 +563,7 @@
     if (el.hasAttribute('data-music-toggle')) {
       // Still silent because autoplay was refused: the control reads "on", so
       // the player's tap means "start", not "mute".
-      if (on && !playing()) { play(); return; }
-      setOn(!on);
+      toggle();
       return;
     }
     // Skipping a track is asking to hear one, so it also unmutes.
@@ -539,12 +575,13 @@
   function armGestureStart() {
     var events = ['pointerdown', 'touchend', 'keydown'];
     function starter(e) {
-      // A tap on a music control, or the Arena speaker, handles itself.
+      // A tap on a music control, the Arena speaker, or a page control that
+      // drives the player through the API (data-music-self) handles itself.
       // Starting here too would blip the song on before that tap mutes it.
       // Opening the panel is not a playback choice, so it still counts as the
       // first gesture.
       if (e && e.target && e.target.closest &&
-          e.target.closest('[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],#btnMuteSound')) return;
+          e.target.closest('[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],[data-music-self],#btnMuteSound')) return;
       if (started) { off(); return; }
       play();
       if (started || !on) off();
@@ -565,7 +602,8 @@
       if (!e.target.matches || !e.target.matches('[data-music-seek]')) return;
       seeking = true;
       var d = audio && isFinite(audio.duration) ? audio.duration : 0;
-      var el = panel() && panel().querySelector('[data-music-elapsed]');
+      var host = e.target.closest('[data-music-panel]');
+      var el = host && host.querySelector('[data-music-elapsed]');
       if (el && d) el.textContent = fmt(e.target.value / 1000 * d);
       e.target.style.setProperty('--hm-fill', (e.target.value / 10) + '%');
     });
@@ -609,6 +647,8 @@
     clearContext: clearContext,
     battleTrackFor: battleTrackFor,
     setOn: setOn,
+    toggle: toggle,
+    mountPanel: mountPanel,
     applySpeakerMute: applySpeakerMute,
     tracks: function () { return TRACKS.slice(); },
     element: function () { return audio; },

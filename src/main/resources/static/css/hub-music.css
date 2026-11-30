@@ -182,3 +182,11 @@
 /* Outside the hub shell the panel hangs off <body>, so it pins to the
    viewport above each page's own overlays. */
 body > .hm-panel { position:fixed; z-index:10050; }
+
+/* Docked: built into a tray the page owns (the Arena FAB, game.js
+   openArenaMusicTray), which places, sizes and opens it. */
+.hm-panel.hm-docked {
+  position:relative; top:auto; right:auto; z-index:auto;
+  width:100%; max-height:none; border-radius:16px;
+  animation:none;
+}

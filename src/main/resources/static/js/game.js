@@ -11085,11 +11085,23 @@ function wireArenaBattleFab(nav) {
 
     const options = document.getElementById('arenaFabOptions');
     // Tray-opening picks keep the FAB chrome (Quit/Close) and dock the drawer
-    // onto the FAB; mute/speed/music stay as in-fan toggles.
+    // onto the FAB; mute/speed stay as in-fan toggles.
     options?.addEventListener('click', (event) => {
         const btn = event.target.closest('button, a, summary');
         if (!btn || !options.contains(btn)) return;
-        if (btn.id === 'btnMuteSound' || btn.id === 'sglSpeedToggle' || btn.classList.contains('ab-music')) {
+        if (btn.classList.contains('ab-music')) {
+            // The player is built into a docked tray here. Stopping the event
+            // keeps hub-music.js from also throwing its floating panel over
+            // the board. Pages without the tray, and landscape phones (which
+            // hide every drawer for the inspector column), keep that panel.
+            if (!document.getElementById('musicTrayPanel') || usesLandscapeInspectorMenuDock()) return;
+            event.preventDefault();
+            event.stopPropagation();
+            options.hidden = true;
+            openArenaMusicTray();
+            return;
+        }
+        if (btn.id === 'btnMuteSound' || btn.id === 'sglSpeedToggle') {
             return;
         }
         // Hide the fan immediately; openDrawer → syncArenaFabTrayFromDrawer
@@ -11253,6 +11265,25 @@ function syncArenaFabTrayFromDrawer() {
     syncArenaBattleFabFace();
 }
 
+/** The hub soundtrack player, built into a FAB tray so it reads as one more
+ *  page of the dock. Rebuilt on every open so the playing song is in view. */
+function openArenaMusicTray() {
+    const host = document.getElementById('musicTrayPanel');
+    const music = window.SiegelingsHubMusic;
+    if (!host || !music?.mountPanel) return;
+    openDrawer('music');
+    music.mountPanel(host);
+    syncArenaFabPlayFlanks();
+}
+
+// Play/Pause rides the gold flank, so it follows the song as it starts,
+// pauses, or is muted by the speaker.
+document.addEventListener('sg-hub-music-change', () => {
+    if (activeDrawer === 'music' && document.body.classList.contains('arena-fab-tray-open')) {
+        syncArenaFabTrayAction(true);
+    }
+});
+
 /** The action a docked Card Preview tray is offering (Cast / Set / Choose
  *  Target, or Claim), proxied to the tray's own buttons so their handlers stay
  *  the single source of truth. Null when the tray only shows a card. */
@@ -11269,6 +11300,22 @@ function getArenaFabTrayAction() {
             cancelLabel: 'Cancel Move',
             confirm: () => confirmBattleTargetPick(),
             cancel: () => cancelBattleTargetSelection()
+        };
+    }
+    if (activeDrawer === 'music') {
+        const music = window.SiegelingsHubMusic;
+        if (!music?.toggle) return null;
+        const playing = Boolean(music.state?.().playing);
+        return {
+            // One word: a 320px flank ellipsizes "Pause Music".
+            title: playing ? 'Pause' : 'Play',
+            sub: '',
+            cancelLabel: 'Close',
+            // hub-music.js arms a first-gesture start; this tap is a playback
+            // choice of its own and must not also start the song first.
+            musicControl: true,
+            confirm: () => music.toggle(),
+            cancel: () => closeArenaFabMenu()
         };
     }
     if (activeDrawer === 'knight') {
@@ -11319,6 +11366,7 @@ function syncArenaFabTrayAction(trayOpen) {
     const action = trayOpen ? getArenaFabTrayAction() : null;
     document.body.classList.toggle('arena-fab-tray-action', Boolean(action));
     if (!quit || !closeBtn) return;
+    closeBtn.toggleAttribute('data-music-self', Boolean(action?.musicControl));
     if (action) {
         quit.textContent = action.cancelLabel || 'Cancel';
         quit.classList.remove('is-danger');
@@ -11380,11 +11428,12 @@ function syncArenaFabPlayFlanks() {
     const battle = document.getElementById('btnBattle');
     const endTurn = document.getElementById('btnEndTurn');
     const targetPick = document.getElementById('btnBattleTargetPick');
+    const returnBtn = document.getElementById('btnReturnToBattle');
     const keepBtn = document.getElementById('btnMulliganKeep');
     const redrawBtn = document.getElementById('btnMulliganRedraw');
     syncBattleTargetPickFlank();
     syncAllyTargetZoom();
-    const playButtons = [knight, draw, pass, cancel, battle, endTurn, targetPick].filter(Boolean);
+    const playButtons = [knight, draw, pass, cancel, battle, endTurn, targetPick, returnBtn].filter(Boolean);
     const trayOpen = document.body.classList.contains('arena-fab-tray-open');
     const mulliganDecide = Boolean(
         document.body.classList.contains('mulligan-active')
@@ -11479,7 +11528,8 @@ function syncArenaFabPlayFlanks() {
         // Aiming owns the right flank: Cancel Move | FAB | Select / Target X.
         rightBtn = targetPick;
     } else if (phase === 'BATTLE') {
-        if (arenaFabButtonVisible(pass) && leftBtn !== pass) rightBtn = pass;
+        if (arenaFabButtonVisible(returnBtn)) rightBtn = returnBtn;
+        else if (arenaFabButtonVisible(pass) && leftBtn !== pass) rightBtn = pass;
     } else {
         rightBtn = draw;
     }
@@ -11496,6 +11546,23 @@ function syncArenaFabPlayFlanks() {
         btn.classList.remove('hidden');
         hostArenaFabFlank(btn, btn === leftBtn ? 'left' : 'right');
     });
+}
+
+/** In battle the button names where it goes, not where you are: from the
+ *  battle dock it opens your Hand; from the hand it returns to Battle View. */
+function arenaBattlePanelFabLabel() {
+    return gameState?.currentPhase === 'BATTLE' && !gameState?.gameOver && !battleHandViewOpen
+        ? 'Hand'
+        : 'Battle View';
+}
+
+// While the hand is up mid-battle, the way back is a flank of its own.
+function syncReturnToBattleFlank(battlePhaseActive) {
+    const btn = document.getElementById('btnReturnToBattle');
+    if (!btn) return;
+    const show = Boolean(battlePhaseActive && battleHandViewOpen);
+    btn.hidden = !show;
+    btn.classList.toggle('hidden', !show);
 }
 
 function ensureArenaFabHosts() {
@@ -11536,8 +11603,8 @@ function ensureArenaFabHosts() {
         if (!el) return;
         if (el.parentElement !== options) options.appendChild(el);
         if (optionLabels[id]) {
-            el.dataset.fabLabel = optionLabels[id];
-            el.title = optionLabels[id];
+            el.dataset.fabLabel = id === 'btnBattlePanel' ? arenaBattlePanelFabLabel() : optionLabels[id];
+            if (id !== 'btnBattlePanel') el.title = optionLabels[id];
         }
     });
     const music = aux.querySelector('.ab-music') || document.querySelector('.ab-music');
@@ -11636,7 +11703,7 @@ function restoreArenaFabHostsToActionBar() {
     if (closeBtn && !closeBtn.hidden) closeBtn.hidden = true;
 
     const bar = document.getElementById('actionButtons');
-    ['btnTrainerAbility', 'btnDraw', 'btnBattlePass', 'btnCancelBattleMove', 'btnBattle', 'btnEndTurn']
+    ['btnTrainerAbility', 'btnDraw', 'btnBattlePass', 'btnCancelBattleMove', 'btnBattle', 'btnEndTurn', 'btnReturnToBattle']
         .forEach((id) => {
             const btn = document.getElementById(id);
             if (!btn) return;
@@ -14309,7 +14376,9 @@ function renderDomLegacy() {
         btnBattlePanel.onclick = phase === 'BATTLE'
             ? battleHandViewOpen ? () => openBattlePanel(true) : viewHandDuringBattle
             : () => openBattlePanel();
+        btnBattlePanel.dataset.fabLabel = arenaBattlePanelFabLabel();
     }
+    syncReturnToBattleFlank(battlePhaseActive);
 
     // Highlight the active phase button
     btnDraw.classList.toggle('ab-active', (phase === 'DRAW' || drawButtonActsAsEndTurn) && playerActive && !over);
@@ -14479,16 +14548,6 @@ window.clearRowSelectBattleTarget = clearRowSelectBattleTarget;
 window.cancelBattleTargetSelection = cancelBattleTargetSelection;
 window.clearTargetingPreview = clearTargetingPreview;
 
-function formatBreakdown(internal, external, passive = 0, overcharge = 0) {
-    const parts = [];
-    if (internal > 0) parts.push(`${internal} internal`);
-    if (external > 0) parts.push(`${external} external`);
-    // energy_boost passives generate without a link, so they read as their own source.
-    if (passive > 0) parts.push(`${passive} passive`);
-    if (overcharge > 0) parts.push(`${overcharge} overcharge`);
-    return parts.length > 0 ? parts.join(' + ') : '0';
-}
-
 function getEnergyMapAmount(map, key) {
     if (!map) return 0;
     return Number(map[String(key).toUpperCase()] || 0);
@@ -14512,29 +14571,6 @@ function getOverchargeTotal(playerData) {
     return ENERGY_ORDER.reduce((sum, [key]) => sum + getOverchargeEnergyAmount(playerData, key), 0);
 }
 
-function energyDetailElementRows(playerData) {
-    const rows = [];
-    for (const [key, label] of ENERGY_ORDER) {
-        const total = playerData[`${key}Energy`] || 0;
-        if (total <= 0) continue;
-        const intl = playerData[`${key}Internal`];
-        const ext = playerData[`${key}External`];
-        const passive = getPassiveEnergyAmount(playerData, key);
-        const overcharge = getOverchargeEnergyAmount(playerData, key);
-        let sub = '';
-        if (typeof intl === 'number' && typeof ext === 'number') {
-            sub = ` — ${formatBreakdown(intl, ext, passive, overcharge)}`;
-        } else if (passive > 0 || overcharge > 0) {
-            sub = ` — ${formatBreakdown(0, 0, passive, overcharge)}`;
-        }
-        const overchargeClass = overcharge > 0 ? ' is-overcharged' : '';
-        rows.push(`<div class="energy-detail-row${overchargeClass}"><span>${label}</span><span>${total}${sub}</span></div>`);
-    }
-    return rows.length > 0
-        ? rows.join('')
-        : '<div class="energy-detail-muted">No elemental energy</div>';
-}
-
 /** Surge banner for the energy view while an active energy buff is running. */
 function energyDetailOverchargeBlock(playerData) {
     if (!isSideOvercharged(playerData)) {
@@ -14550,29 +14586,181 @@ function energyDetailOverchargeBlock(playerData) {
     </div>`;
 }
 
-function energyDetailComboBlock(playerData) {
-    const pts = playerData.comboPoints || [];
-    if (pts.length === 0) {
-        return '<div class="energy-detail-muted">No multicolor combo sites</div>';
-    }
-    return pts.map((p) => `<div class="energy-detail-combo">${formatComboPoint(p)}</div>`).join('');
-}
-
-function energyDetailNexusBlock(playerData) {
-    const pts = playerData.nexusPoints || [];
-    if (pts.length === 0) {
-        return '<div class="energy-detail-muted">No nexus intersections</div>';
-    }
-    return pts.map((p) => {
-        const els = (p.contributingElements || []).map(formatElementLabel).join(', ');
-        return `<div class="energy-detail-nexus">Nexus (${p.notchCount}): ${escapeHtml(els || '—')}</div>`;
-    }).join('');
-}
-
 function getDisplayedSideHealth(isPlayer, value) {
     const numeric = Number(value ?? 0);
     const fallback = Number.isFinite(numeric) ? numeric : 0;
     return window.SieglingsActionQueue?.getDisplayedHealth?.(!!isPlayer, fallback) ?? fallback;
+}
+
+/* ---- Energy dossier ------------------------------------------------------
+   Built to be read at a glance: each side gets a golden mini-board (the same
+   glyph language as the target picker's markers) that shows *where* its energy
+   comes from — glowing bars for links, gems on the rim for wells — and each
+   element gets a row of pips split the same way, so "4 internal + 4 external"
+   becomes four link pips and four well pips you can match to the map. */
+const ENERGY_MAP_CELL = 22;
+const ENERGY_MAP_STEP = 25;
+
+function energyMapCenter(row, col, isPlayer) {
+    const shown = (isPlayer ? [2, 1, 0] : [0, 1, 2]).indexOf(row);
+    return { x: 25 + col * ENERGY_MAP_STEP, y: 25 + shown * ENERGY_MAP_STEP };
+}
+
+/** Links and wells on one half, from the same rules the board overlay and
+ *  EnergyService use: a reciprocal pair counts once, and only a same-element
+ *  pair makes energy; a well is a perimeter socket an elemental notch has
+ *  claimed (kept for the match, so the server's call-well map is the truth). */
+function computeEnergyMapModel(board, isPlayer) {
+    const links = [];
+    const seen = new Set();
+    const wells = new Map();
+    for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+            const cell = board?.[r]?.[c];
+            if (!cell?.notches) continue;
+            for (const notch of cell.notches) {
+                const delta = directionDelta(notch.direction, isPlayer);
+                const nr = r + delta.dy;
+                const nc = c + delta.dx;
+                if (nr < 0 || nr > 2 || nc < 0 || nc > 2) {
+                    const socket = getExternalSocketForNotch(r, c, isPlayer, notch.direction);
+                    const el = String(notch.element || '').toUpperCase();
+                    if (socket && el && el !== 'NEUTRAL' && !wells.has(socket.key)) wells.set(socket.key, el);
+                    continue;
+                }
+                const neighbor = board?.[nr]?.[nc];
+                const opposite = getOppositeDirection(notch.direction);
+                const match = neighbor?.notches?.find((n) => n.direction === opposite);
+                if (!match) continue;
+                const a = `${r}:${c}`;
+                const b = `${nr}:${nc}`;
+                const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                const from = String(notch.element || '').toUpperCase();
+                const to = String(match.element || '').toUpperCase();
+                links.push({ r, c, nr, nc, from, to, live: from === to && from !== 'NEUTRAL' });
+            }
+        }
+    }
+    const serverWells = isPlayer ? gameState?.playerCallWells : gameState?.enemyCallWells;
+    Object.entries(serverWells || {}).forEach(([key, el]) => {
+        if (key && el) wells.set(key, String(el).toUpperCase());
+    });
+    return { links, wells };
+}
+
+function energyMapWellPoint(key, isPlayer) {
+    const [side, idx] = String(key).split('-');
+    const n = Number(idx);
+    if (!Number.isInteger(n) || n < 0 || n > 2) return null;
+    if (side === 'left') return { x: 5, y: energyMapCenter(n, 0, isPlayer).y };
+    if (side === 'right') return { x: 95, y: energyMapCenter(n, 2, isPlayer).y };
+    if (side === 'outer') return { x: 25 + n * ENERGY_MAP_STEP, y: isPlayer ? 95 : 5 };
+    return null;
+}
+
+function renderEnergyMiniMap(board, isPlayer, model) {
+    const hex = (el) => getElementHex(el) || '#9aa6c8';
+    let svg = `<svg class="edx-map" viewBox="0 0 100 100" role="img" aria-label="${isPlayer ? 'Your' : 'Opponent'} board energy map">`;
+    for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+            const { x, y } = energyMapCenter(r, c, isPlayer);
+            const cell = board?.[r]?.[c];
+            const el = String(cell?.element || '').toUpperCase();
+            const h = ENERGY_MAP_CELL / 2;
+            svg += cell
+                ? `<rect class="edx-cell is-filled" x="${x - h}" y="${y - h}" width="${ENERGY_MAP_CELL}" height="${ENERGY_MAP_CELL}" rx="4" style="--c:${hex(el)}"></rect>`
+                : `<rect class="edx-cell" x="${x - h}" y="${y - h}" width="${ENERGY_MAP_CELL}" height="${ENERGY_MAP_CELL}" rx="4"></rect>`;
+        }
+    }
+    model.links.forEach((link) => {
+        const a = energyMapCenter(link.r, link.c, isPlayer);
+        const b = energyMapCenter(link.nr, link.nc, isPlayer);
+        if (link.live) {
+            svg += `<line class="edx-link" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="--c:${hex(link.from)}"></line>`
+                + `<circle class="edx-link-orb" cx="${(a.x + b.x) / 2}" cy="${(a.y + b.y) / 2}" r="3.4" style="--c:${hex(link.from)}"></circle>`;
+        } else {
+            svg += `<line class="edx-link is-dead" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>`;
+        }
+    });
+    model.wells.forEach((el, key) => {
+        const p = energyMapWellPoint(key, isPlayer);
+        if (!p) return;
+        svg += `<rect class="edx-well" x="${p.x - 3.6}" y="${p.y - 3.6}" width="7.2" height="7.2" rx="1" transform="rotate(45 ${p.x} ${p.y})" style="--c:${hex(el)}"></rect>`;
+    });
+    return `${svg}</svg>`;
+}
+
+function energyPips(count, kind, max) {
+    let html = '';
+    for (let i = 0; i < Math.min(count, max); i++) html += `<i class="edx-pip is-${kind}"></i>`;
+    return html;
+}
+
+function renderEnergyElementRows(playerData) {
+    const PIP_CAP = 10;
+    const rows = [];
+    for (const [key, label] of ENERGY_ORDER) {
+        const total = Number(playerData[`${key}Energy`] || 0);
+        if (total <= 0) continue;
+        const passive = getPassiveEnergyAmount(playerData, key);
+        const surge = getOverchargeEnergyAmount(playerData, key);
+        let links = Number(playerData[`${key}Internal`]);
+        let wells = Number(playerData[`${key}External`]);
+        if (!Number.isFinite(links)) links = 0;
+        if (!Number.isFinite(wells)) wells = 0;
+        // Anything the parts don't explain still shows as a plain pip.
+        const other = Math.max(0, total - links - wells - passive - surge);
+        const hex = getElementHex(key.toUpperCase()) || '#9aa6c8';
+        let pips = '';
+        let left = PIP_CAP;
+        [[links, 'link'], [wells, 'well'], [passive, 'passive'], [surge, 'surge'], [other, 'link']].forEach(([n, kind]) => {
+            pips += energyPips(n, kind, left);
+            left -= Math.min(n, left);
+        });
+        const more = total > PIP_CAP ? `<span class="edx-more">+${total - PIP_CAP}</span>` : '';
+        const src = [];
+        if (links > 0) src.push(`<span class="edx-src is-link"><i class="edx-pip is-link"></i>${links} link${links === 1 ? '' : 's'}</span>`);
+        if (wells > 0) src.push(`<span class="edx-src is-well"><i class="edx-pip is-well"></i>${wells} well${wells === 1 ? '' : 's'}</span>`);
+        if (passive > 0) src.push(`<span class="edx-src is-passive"><i class="edx-pip is-passive"></i>${passive} passive</span>`);
+        if (surge > 0) src.push(`<span class="edx-src is-surge"><i class="edx-pip is-surge"></i>${surge} surge</span>`);
+        rows.push(`<div class="edx-el${surge > 0 ? ' is-overcharged' : ''}" style="--c:${hex}">`
+            + `<img class="edx-el-orb" src="/img/notches/notch-${key}.webp" alt="" decoding="async">`
+            + `<div class="edx-el-body"><div class="edx-el-top"><span class="edx-el-name">${label}</span>`
+            + `<span class="edx-pips" aria-hidden="true">${pips}${more}</span></div>`
+            + `<div class="edx-el-src">${src.join('')}</div></div>`
+            + `<b class="edx-el-total" aria-label="${total} ${label} energy">${total}</b></div>`);
+    }
+    return rows.length
+        ? rows.join('')
+        : '<div class="edx-empty">No energy yet. Touch matching notches together, or reach a notch to the board edge.</div>';
+}
+
+function renderEnergyCombos(playerData) {
+    const pts = playerData.comboPoints || [];
+    if (!pts.length) return '';
+    const chips = pts.map((p) => {
+        const dots = (p.elements || []).map((el) => `<i style="--c:${getElementHex(String(el).toUpperCase()) || '#9aa6c8'}"></i>`).join('');
+        const names = (p.elements || []).map(formatElementLabel).join(' + ');
+        return `<span class="edx-combo" title="${escapeHtml(names)}"><span class="edx-combo-dots">${dots}</span>Combo ×${Number(p.size) || dots.length}</span>`;
+    }).join('');
+    return `<div class="edx-combos">${chips}</div>`;
+}
+
+function renderEnergySide(playerData, board, isPlayer, name, health) {
+    const model = computeEnergyMapModel(board, isPlayer);
+    const total = ENERGY_ORDER.reduce((sum, [key]) => sum + Number(playerData[`${key}Energy`] || 0), 0);
+    return `<section class="edx-side ${isPlayer ? 'is-player' : 'is-enemy'}">`
+        + `<header class="edx-head"><span class="edx-name">${escapeHtml(name)}</span>`
+        + `<span class="edx-hp" aria-label="${health} health"><i aria-hidden="true">♥</i>${health}</span>`
+        + `<span class="edx-total" aria-label="${total} energy total"><i aria-hidden="true">⚡</i>${total}</span></header>`
+        + energyDetailOverchargeBlock(playerData)
+        + `<div class="edx-main"><div class="edx-map-wrap">${renderEnergyMiniMap(board, isPlayer, model)}</div>`
+        + `<div class="edx-els">${renderEnergyElementRows(playerData)}</div></div>`
+        + renderEnergyCombos(playerData)
+        + (playerData.mistActive ? '<div class="energy-mist">Mist combo active</div>' : '')
+        + '</section>';
 }
 
 function renderEnergyDetailPanel() {
@@ -14587,35 +14775,14 @@ function renderEnergyDetailPanel() {
     const e = gameState.enemy;
     const pHealth = getDisplayedSideHealth(true, p.health);
     const eHealth = getDisplayedSideHealth(false, e.health);
-    const enemyTitle = escapeHtml(gameState.enemyName || 'Opponent');
-    let html = '';
-    html += '<div class="energy-detail-columns">';
-    html += '<div class="energy-detail-section energy-detail-player">';
-    html += `<div class="energy-detail-sidehead"><span class="energy-detail-sideicon">✦</span><div><div class="energy-detail-h2">${escapeHtml(gameState.playerName || 'You')}</div><div class="energy-detail-hp">${pHealth} <span>HP</span></div></div></div>`;
-    html += energyDetailOverchargeBlock(p);
-    html += energyDetailElementRows(p);
-    html += '<div class="energy-detail-subh">Combos</div>';
-    html += energyDetailComboBlock(p);
-    html += '<div class="energy-detail-subh">Nexus</div>';
-    html += energyDetailNexusBlock(p);
-    if (p.mistActive) {
-        html += '<div class="energy-mist">Mist combo active</div>';
-    }
-    html += '</div>';
-
-    html += '<div class="energy-detail-section energy-detail-enemy">';
-    html += `<div class="energy-detail-sidehead"><span class="energy-detail-sideicon">⚔</span><div><div class="energy-detail-h2">${enemyTitle}</div><div class="energy-detail-hp">${eHealth} <span>HP</span></div></div></div>`;
-    html += energyDetailOverchargeBlock(e);
-    html += energyDetailElementRows(e);
-    html += '<div class="energy-detail-subh">Combos</div>';
-    html += energyDetailComboBlock(e);
-    html += '<div class="energy-detail-subh">Nexus</div>';
-    html += energyDetailNexusBlock(e);
-    if (e.mistActive) {
-        html += '<div class="energy-mist">Mist combo active</div>';
-    }
-    html += '</div>';
-    html += '</div>';
+    // Opponent first, as the board is drawn: their half above, yours below.
+    let html = '<div class="edx">';
+    html += renderEnergySide(e, gameState.enemyBoard, false, gameState.enemyName || 'Opponent', eHealth);
+    html += renderEnergySide(p, gameState.playerBoard, true, gameState.playerName || 'You', pHealth);
+    html += '<div class="edx-key" aria-label="Legend">'
+        + '<span><i class="edx-pip is-link"></i>Link: matching notches touch</span>'
+        + '<span><i class="edx-pip is-well"></i>Well: a notch claims the board edge</span>'
+        + '</div></div>';
 
     const anyOvercharged = isSideOvercharged(p) || isSideOvercharged(e);
     panels.forEach((panel) => {
@@ -20065,6 +20232,8 @@ syncDesktopInspectTabUi();
         // Horizontal card-preview pager owns left/right swipes — don't steal
         // those gestures for the vertical drag-to-close.
         if (target.closest('[data-selected-preview-pages]')) return;
+        // The music tray's seek bar and track list own their own drags.
+        if (target.closest('[data-music-seek], .hm-list')) return;
         // Start a drag from the grip/header always; from scrollable content only when at the top.
         const fromGrip = !!target.closest('.drawer-handle, .drawer > h3');
         if (!fromGrip && drawer.scrollTop > 0) return;
