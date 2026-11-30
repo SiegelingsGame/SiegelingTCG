@@ -1531,40 +1531,93 @@
         row.querySelectorAll('.world-tile').forEach((tile) => observer.observe(tile));
     }
 
-    function bindLandingFab() {
-        const nav = document.querySelector('.landing-fab');
-        const toggle = nav?.querySelector('.landing-fab-toggle');
-        const menu = nav?.querySelector('.landing-fab-menu');
-        if (!nav || !toggle || !menu) return;
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        // The sheet shrinks back into the medallion before it is hidden; the
-        // timer covers browsers that skip animationend (reduced motion, hidden tab).
-        let closeTimer = 0;
-        function finishClose() {
-            clearTimeout(closeTimer);
-            menu.classList.remove('is-closing');
-            menu.hidden = true;
+    // The landing dock reuses the app's shield FAB, but the hub shield's
+    // destinations (decks, shop, profile…) mean little before sign-in, so the
+    // FAB here opens a landing menu instead: two wings (Log In / Explore)
+    // and a shelf of the page's chapters above it.
+    function bindLandingDock() {
+        const dock = document.getElementById('landingDock');
+        const shelf = document.getElementById('landingShelf');
+        const scrim = document.getElementById('landingMenuScrim');
+        if (!dock || !shelf) return;
+        const wings = [...dock.querySelectorAll('.landing-wing')];
+        const sides = [...dock.querySelectorAll('.landing-dock-side')];
+        let fab = null;
+        let isOpen = false;
+
+        function setOpen(next) {
+            if (next === isOpen) return;
+            isOpen = next;
+            document.body.classList.toggle('landing-menu-open', isOpen);
+            shelf.inert = !isOpen;
+            wings.forEach((wing) => { wing.inert = !isOpen; });
+            // The music player and scroll cue sit under the wings while open.
+            sides.forEach((side) => { side.inert = isOpen; });
+            if (fab) {
+                fab.setAttribute('aria-expanded', String(isOpen));
+                fab.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+            }
         }
-        menu.addEventListener('animationend', (event) => {
-            if (event.target === menu && menu.classList.contains('is-closing')) finishClose();
+
+        const shieldNav = window.SiegelingsShieldNavigation;
+        if (shieldNav) {
+            const nav = shieldNav.mountLinks();
+            fab = nav.fab;
+            fab.setAttribute('aria-haspopup', 'true');
+            fab.setAttribute('aria-controls', 'landingShelf');
+            fab.setAttribute('aria-label', 'Open menu');
+            nav.setPrimaryClickHandler(() => { setOpen(!isOpen); return true; });
+        }
+
+        scrim?.addEventListener('click', () => setOpen(false));
+        shelf.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+        document.getElementById('landingWingLogin')?.addEventListener('click', () => {
+            setOpen(false);
+            document.getElementById('ctaLogin')?.click();
         });
-        function close() {
-            if (menu.hidden || menu.classList.contains('is-closing')) return;
-            toggle.setAttribute('aria-expanded', 'false');
-            if (reduceMotion.matches) { finishClose(); return; }
-            menu.classList.add('is-closing');
-            closeTimer = setTimeout(finishClose, 260);
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && isOpen) { setOpen(false); fab?.focus({ preventScroll: true }); }
+        });
+
+        // First visits keep the soundtrack quiet (hub-music.js autoinit
+        // "continue"), so the player wakes on the first tap of its button. This
+        // runs at the button, before the click bubbles to the document listener
+        // init() adds, which then opens the panel.
+        const music = dock.querySelector('[data-music-open]');
+        music?.addEventListener('click', () => {
+            const root = document.documentElement;
+            if (root.classList.contains('hm-continuing') || !window.SiegelingsHubMusic) return;
+            window.SiegelingsHubMusic.init();
+            root.classList.add('hm-continuing');
+        });
+
+        // The cue steps one chapter down; on the last chapter it turns into a
+        // way back to the top.
+        const cue = document.getElementById('landingScrollCue');
+        const scroller = document.getElementById('landingScroll');
+        if (!cue || !scroller) return;
+        const cueText = cue.querySelector('.landing-scroll-cue-text');
+        const smooth = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+        let atEnd = false;
+        let framePending = false;
+        function syncCue() {
+            framePending = false;
+            const end = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8;
+            if (end === atEnd) return;
+            atEnd = end;
+            cue.classList.toggle('is-end', atEnd);
+            if (cueText) cueText.textContent = atEnd ? 'Top' : 'Scroll';
+            cue.setAttribute('aria-label', atEnd ? 'Back to the top' : 'Scroll to the next chapter');
         }
-        function open() {
-            clearTimeout(closeTimer);
-            menu.classList.remove('is-closing');
-            menu.hidden = false;
-            toggle.setAttribute('aria-expanded', 'true');
-        }
-        toggle.addEventListener('click', () => (menu.hidden || menu.classList.contains('is-closing')) ? open() : close());
-        menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', close));
-        document.addEventListener('click', (event) => { if (!nav.contains(event.target)) close(); });
-        document.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+        scroller.addEventListener('scroll', () => {
+            if (framePending) return;
+            framePending = true;
+            requestAnimationFrame(syncCue);
+        }, { passive: true });
+        cue.addEventListener('click', () => {
+            if (atEnd) scroller.scrollTo({ top: 0, behavior: smooth() });
+            else scroller.scrollBy({ top: scroller.clientHeight, behavior: smooth() });
+        });
     }
 
     function escapeHtml(value) {
@@ -1702,7 +1755,7 @@
 
         scroller.addEventListener('pointerdown', (e) => {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
-            if (e.target.closest('a, button, input, textarea, select, [role="dialog"], .landing-fab')) return;
+            if (e.target.closest('a, button, input, textarea, select, [role="dialog"]')) return;
             startY = e.clientY;
             active = false;
             edge = null;
@@ -2103,7 +2156,7 @@
         if (!cards.length || !('IntersectionObserver' in window)) return;
 
         const pieceSelectors = [
-            '.hero-content', '.hero-scroll-hint', '.landing-section-heading',
+            '.hero-content', '.landing-section-heading',
             '.roster-marquee', '.roster-collection-link', '.finish-picker',
             '.finish-blurb', '.rarity-row', '.creatures-header',
             '.legendary-row', '.knight-rail', '.modes-head',
@@ -2167,7 +2220,7 @@
         renderLegendaryRow();
         renderRarityRow();
         bindPlacementDemo();
-        bindLandingFab();
+        bindLandingDock();
         bindLandingCards();
         bindParallax();
         bindSlimeOverscroll();
