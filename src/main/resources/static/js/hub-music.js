@@ -69,6 +69,28 @@
   var started = false;   // true once a gesture has let play() through
   var pendingSeek = 0;   // where a restored song picks up, applied once it loads
 
+  /* The player's own controls, kept across visits: favourites (track ids, in
+     the order starred - they lead the list), shuffle, and repeat (off, all,
+     one). The queue is the songs the player has lined up to play next; it
+     rides the resume state, so it survives a page change but not a new visit. */
+  var PREFS_KEY = 'sgHubMusicPrefs';
+  var favs = [];
+  var shuffleOn = true;
+  var repeat = 'all';      // the soundtrack has always looped, so 'all' stays the default
+  var queue = [];          // track indexes
+  var view = 'all';        // what the panel's list shows: every song, or the queue
+  function readPrefs() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); } catch (e) { saved = null; }
+    if (!saved) return;
+    if (Array.isArray(saved.favs)) favs = saved.favs.filter(function (id) { return trackIndex(id) >= 0; });
+    if (typeof saved.shuffle === 'boolean') shuffleOn = saved.shuffle;
+    if (saved.repeat === 'off' || saved.repeat === 'all' || saved.repeat === 'one') repeat = saved.repeat;
+  }
+  function writePrefs() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ favs: favs, shuffle: shuffleOn, repeat: repeat })); } catch (e) { /* private mode */ }
+  }
+
   /* Resume across page loads. A full navigation (the gacha return to /shop, a
      sign-in redirect, Siege and back) tears the player down, and restarting a
      fresh shuffle from 0:00 every time made the soundtrack feel like it reset.
@@ -91,6 +113,7 @@
         t: ctx ? hubSeek : (audio && audio.currentTime ? Math.round(audio.currentTime * 10) / 10 : pendingSeek),
         // Only a song that was sounding keeps running through the page change.
         playing: Boolean(!ctx && audio && !audio.paused),
+        queue: queue,
         at: Date.now()
       }));
     } catch (e) { /* private mode */ }
@@ -110,6 +133,9 @@
     }
     order = saved.order.slice();
     pos = Math.max(0, Math.min(order.length - 1, Number(saved.pos) || 0));
+    queue = Array.isArray(saved.queue) ? saved.queue.filter(function (n) {
+      return typeof n === 'number' && n >= 0 && n < TRACKS.length;
+    }) : [];
     pendingSeek = Math.max(0, Number(saved.t) || 0);
     // A page change takes a second or two; a longer gap means the player
     // left, and the song waits where it stopped.
@@ -187,6 +213,32 @@
     order = lead.concat(shuffled(calm), shuffled(battle));
   }
 
+  // Shuffle off plays the list as the panel shows it: favourites first, then
+  // Biomes, Themes and Battle.
+  function displayOrder() {
+    var out = favs.map(trackIndex).filter(function (i) { return i >= 0; });
+    ['biome', 'theme', 'battle'].forEach(function (k) {
+      TRACKS.forEach(function (t, i) { if (kind(t) === k && out.indexOf(i) < 0) out.push(i); });
+    });
+    return out;
+  }
+
+  // Re-deals the order around the song that is playing, as players do: turning
+  // shuffle on keeps this song and shuffles what follows it; turning it off
+  // returns to list order from this song's place.
+  function rebuildOrder() {
+    var cur = order.length ? order[pos] : -1;
+    if (shuffleOn) {
+      var rest = [];
+      for (var i = 0; i < TRACKS.length; i++) if (i !== cur) rest.push(i);
+      order = (cur >= 0 ? [cur] : []).concat(shuffled(rest));
+      pos = 0;
+    } else {
+      order = displayOrder();
+      pos = Math.max(0, order.indexOf(cur));
+    }
+  }
+
   function current() { return ctx ? TRACKS[ctx.list[ctx.at]] : TRACKS[order[pos]]; }
 
   // Scenes name songs by id or by file, whichever the page already has.
@@ -236,7 +288,15 @@
     audio = document.createElement('audio');
     audio.preload = 'none';
     audio.volume = VOLUME;
-    audio.addEventListener('ended', function () { step(1); });
+    audio.addEventListener('ended', function () {
+      if (!on) return;
+      if (repeat === 'one') {
+        try { audio.currentTime = 0; } catch (e) { /* not seekable */ }
+        play();
+        return;
+      }
+      step(1, true);
+    });
     audio.addEventListener('loadedmetadata', function () {
       if (!pendingSeek) return;
       var to = pendingSeek;
@@ -256,7 +316,7 @@
     audio.addEventListener('durationchange', paintProgress);
     audio.addEventListener('pause', paint);
     // A missing or undecodable file skips on rather than leaving silence.
-    audio.addEventListener('error', function () { if (on && started) step(1); });
+    audio.addEventListener('error', function () { if (on && started) step(1, true); });
     load();
     return audio;
   }
@@ -277,10 +337,36 @@
     }
   }
 
-  function step(delta) {
+  // auto: the song ended on its own (or failed), as opposed to a Next/Back tap.
+  function step(delta, auto) {
     ensureAudio();
-    if (ctx) ctx.at = (ctx.at + delta + ctx.list.length) % ctx.list.length;
-    else pos = (pos + delta + order.length) % order.length;
+    if (delta > 0 && queue.length) {
+      // A queued song goes before anything else, a scene included.
+      var next = queue.shift();
+      if (ctx) { dismissed = ctx.id; ctx = null; }
+      pos = Math.max(0, order.indexOf(next));
+    } else if (ctx) {
+      ctx.at = (ctx.at + delta + ctx.list.length) % ctx.list.length;
+    } else {
+      var to = pos + delta;
+      if (to >= order.length && auto && repeat === 'off') {
+        // The end of the list with repeat off: stop, cued at the top.
+        pos = 0;
+        pendingSeek = 0;
+        load();
+        saveResume();
+        setOn(false);
+        return;
+      }
+      if (to >= order.length && shuffleOn) {
+        // Each lap of a shuffled list is a fresh deal.
+        var last = order[pos];
+        order = shuffled(order.slice());
+        if (order.length > 1 && order[0] === last) order.push(order.shift());
+        to = 0;
+      }
+      pos = (to + order.length) % order.length;
+    }
     pendingSeek = 0;
     load();
     saveResume();
@@ -319,7 +405,14 @@
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5l-10 7 10 7z"/></svg>',
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
     play: '<svg class="hm-ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>',
-    pause: '<svg class="hm-ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'
+    pause: '<svg class="hm-ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
+    shuffle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+    repeat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V10a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+    queue: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13M3 12h13M3 18h8M18 14v8M14 18h8"/></svg>',
+    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
   };
   var EQ = '<span class="hm-eq" aria-hidden="true"><i></i><i></i><i></i></span>';
 
@@ -347,22 +440,100 @@
 
   // docked: the same player built into a host the page owns (the Arena's FAB
   // tray), which opens and closes it, so it has no close button of its own.
-  function panelMarkup(docked) {
-    var groups = ['biome', 'theme', 'battle'].map(function (k) {
+  function pickRow(i) {
+    var t = TRACKS[i];
+    return '<button type="button" class="hm-pick" data-music-pick="' + i + '" data-el="' + t.el + '">' +
+      '<img class="hm-notch" src="' + notchArt(t.el) + '" alt="" decoding="async">' +
+      '<span>' + t.title + '</span>' + EQ + '</button>';
+  }
+
+  function songRow(i) {
+    var t = TRACKS[i];
+    var fav = favs.indexOf(t.id) >= 0;
+    var queued = queue.indexOf(i) >= 0;
+    return '<li class="hm-row">' + pickRow(i) +
+      '<button type="button" class="hm-act hm-fav' + (fav ? ' is-on' : '') + '" data-music-fav="' + i + '"' +
+        ' aria-pressed="' + fav + '" aria-label="' + (fav ? 'Unfavorite ' : 'Favorite ') + t.title + '">' + ICON.star + '</button>' +
+      '<button type="button" class="hm-act hm-qadd' + (queued ? ' is-on' : '') + '" data-music-qadd="' + i + '"' +
+        ' aria-label="' + (queued ? t.title + ' is queued' : 'Play ' + t.title + ' next') + '">' + (queued ? ICON.check : ICON.plus) + '</button>' +
+      '</li>';
+  }
+
+  // The songs that play after this one if nothing changes, for the queue view.
+  function upNext(limit) {
+    var out = [];
+    if (repeat === 'one') return out;
+    if (ctx) {
+      for (var c = 1; c < ctx.list.length && out.length < limit; c++) out.push(ctx.list[(ctx.at + c) % ctx.list.length]);
+      return out;
+    }
+    for (var k = 1; k < order.length && out.length < limit; k++) {
+      var at = pos + k;
+      if (at >= order.length) {
+        if (repeat === 'off' || shuffleOn) break;   // a reshuffled lap can't be foretold
+        at -= order.length;
+      }
+      out.push(order[at]);
+    }
+    return out;
+  }
+
+  function listMarkup() {
+    if (view === 'queue') {
+      var html = '<li class="hm-group"><h4>Up next \u00b7 your queue' +
+        (queue.length ? '<button type="button" class="hm-clear" data-music-qclear>Clear</button>' : '') + '</h4><ul>';
+      if (!queue.length) html += '<li class="hm-empty">Tap + beside a song to play it next.</li>';
+      queue.forEach(function (n, qi) {
+        var t = TRACKS[n];
+        html += '<li class="hm-row">' +
+          '<button type="button" class="hm-pick" data-music-qplay="' + qi + '" data-el="' + t.el + '">' +
+            '<b class="hm-qnum">' + (qi + 1) + '</b><img class="hm-notch" src="' + notchArt(t.el) + '" alt="" decoding="async">' +
+            '<span>' + t.title + '</span></button>' +
+          '<button type="button" class="hm-act" data-music-qremove="' + qi + '" aria-label="Remove ' + t.title + ' from the queue">' + ICON.x + '</button></li>';
+      });
+      html += '</ul></li>';
+      var then = upNext(5);
+      html += '<li class="hm-group"><h4>' + (queue.length ? 'Then' : 'Up next') + '</h4><ul>';
+      if (repeat === 'one') html += '<li class="hm-empty">Repeat one is on: this song plays again.</li>';
+      else if (!then.length) html += '<li class="hm-empty">' + (repeat === 'off' ? 'The list ends after this song.' : 'A fresh shuffle starts after this song.') + '</li>';
+      then.forEach(function (n) { html += '<li class="hm-row">' + pickRow(n) + '</li>'; });
+      return html + '</ul></li>';
+    }
+    var favRows = favs.map(trackIndex).filter(function (i) { return i >= 0; });
+    var groups = favRows.length
+      ? '<li class="hm-group hm-group-fav"><h4>' + ICON.star + 'Favorites</h4><ul>' + favRows.map(songRow).join('') + '</ul></li>'
+      : '';
+    groups += ['biome', 'theme', 'battle'].map(function (k) {
       var rows = TRACKS.map(function (t, i) {
-        if (kind(t) !== k) return '';
-        return '<li><button type="button" data-music-pick="' + i + '" data-el="' + t.el + '">' +
-          '<img class="hm-notch" src="' + notchArt(t.el) + '" alt="" decoding="async">' +
-          '<span>' + t.title + '</span>' + EQ + '</button></li>';
+        if (kind(t) !== k || favRows.indexOf(i) >= 0) return '';
+        return songRow(i);
       }).join('');
-      return '<li class="hm-group"><h4>' + KIND_LABEL[k] + '</h4><ul>' + rows + '</ul></li>';
+      return rows ? '<li class="hm-group"><h4>' + KIND_LABEL[k] + '</h4><ul>' + rows + '</ul></li>' : '';
     }).join('');
+    return groups;
+  }
+
+  function renderLists() {
+    var lists = document.querySelectorAll('[data-music-panel] .hm-list');
+    var html = listMarkup();
+    for (var i = 0; i < lists.length; i++) {
+      var top = lists[i].scrollTop;
+      lists[i].innerHTML = html;
+      lists[i].scrollTop = top;
+    }
+  }
+
+  // docked: the same player built into a host the page owns (the Arena's FAB
+  // tray), which opens and closes it, so it has no close button of its own.
+  function panelMarkup(docked) {
     return '<div class="hm-panel' + (docked ? ' hm-docked' : '') + '" data-music-panel' +
       (docked ? ' role="region"' : ' role="dialog"') + ' aria-label="Music">' +
       '<section class="hm-hero">' +
         '<div class="hm-hero-art" data-music-art aria-hidden="true"></div>' +
-        '<div class="hm-head"><strong>Now Playing</strong>' +
-          (docked ? '' : '<button type="button" class="hm-close" data-music-close aria-label="Close">\u00d7</button>') + '</div>' +
+        '<div class="hm-head"><strong>Now Playing</strong><span class="hm-head-acts">' +
+          '<button type="button" class="hm-qbtn" data-music-view aria-pressed="false" aria-label="Show queue">' +
+            ICON.queue + '<span>Queue</span><b data-music-qcount></b></button>' +
+          (docked ? '' : '<button type="button" class="hm-close" data-music-close aria-label="Close">\u00d7</button>') + '</span></div>' +
         '<div class="hm-now">' +
           '<img class="hm-now-notch" data-music-notch alt="" decoding="async">' +
           '<div class="hm-now-text"><span class="hm-now-title" data-music-title></span>' +
@@ -374,12 +545,14 @@
           '<span data-music-duration>0:00</span>' +
         '</div>' +
         '<div class="hm-controls">' +
+          '<button type="button" class="hm-mode" data-music-shuffle aria-label="Shuffle">' + ICON.shuffle + '</button>' +
           '<button type="button" data-music-prev aria-label="Previous song">' + ICON.prev + '</button>' +
           '<button type="button" class="hm-main" data-music-toggle aria-label="Pause music">' + ICON.play + ICON.pause + '</button>' +
           '<button type="button" data-music-next aria-label="Next song">' + ICON.next + '</button>' +
+          '<button type="button" class="hm-mode hm-repeat" data-music-repeat aria-label="Repeat">' + ICON.repeat + '<b>1</b></button>' +
         '</div>' +
       '</section>' +
-      '<ul class="hm-list">' + groups + '</ul>' +
+      '<ul class="hm-list">' + listMarkup() + '</ul>' +
     '</div>';
   }
 
@@ -416,6 +589,7 @@
     if (!host) return null;
     var open = panel();
     if (open && open.parentNode) open.parentNode.removeChild(open);
+    view = 'all';
     host.innerHTML = panelMarkup(true);
     var p = host.firstChild;
     paint();
@@ -434,6 +608,7 @@
     if (open && !open.classList.contains('is-closing')) { closePanel(); return; }
     if (open) open.parentNode.removeChild(open);
     var host = (btn && btn.closest('.sg-app')) || document.body;
+    view = 'all';
     var wrap = document.createElement('div');
     wrap.innerHTML = panelMarkup();
     var p = wrap.firstChild;
@@ -457,6 +632,8 @@
     if (ctx) { dismissed = ctx.id; ctx = null; }
     if (!on) { on = true; writePref(); }
     writeHeld(false);
+    var queued = queue.indexOf(trackIndex);
+    if (queued >= 0) { queue.splice(queued, 1); renderLists(); }
     if (at === pos && playing() && !wasScene) return;
     ensureAudio();
     pos = at;
@@ -476,6 +653,8 @@
       opens[o].classList.toggle('is-playing', playing());
       opens[o].setAttribute('data-el', t.el);
     }
+    // The queue view's "up next" moves with every song.
+    if (view === 'queue') renderLists();
     var picks = document.querySelectorAll('[data-music-pick]');
     for (var q = 0; q < picks.length; q++) {
       var cur = Number(picks[q].getAttribute('data-music-pick')) === (ctx ? ctx.list[ctx.at] : order[pos]);
@@ -497,6 +676,28 @@
         : (isOn ? 'Mute music' : 'Play music');
       b.setAttribute('aria-label', verb);
       b.title = verb;
+    }
+    var shuf = document.querySelectorAll('[data-music-shuffle]');
+    for (var sh = 0; sh < shuf.length; sh++) {
+      shuf[sh].classList.toggle('is-on', shuffleOn);
+      shuf[sh].setAttribute('aria-pressed', String(shuffleOn));
+      shuf[sh].setAttribute('aria-label', shuffleOn ? 'Shuffle on' : 'Shuffle off');
+      shuf[sh].title = shuf[sh].getAttribute('aria-label');
+    }
+    var reps = document.querySelectorAll('[data-music-repeat]');
+    for (var rp = 0; rp < reps.length; rp++) {
+      reps[rp].classList.toggle('is-on', repeat !== 'off');
+      reps[rp].setAttribute('data-mode', repeat);
+      reps[rp].setAttribute('aria-label', 'Repeat ' + (repeat === 'one' ? 'one' : repeat === 'all' ? 'all' : 'off'));
+      reps[rp].title = reps[rp].getAttribute('aria-label');
+    }
+    var qb = document.querySelectorAll('[data-music-view]');
+    for (var qv = 0; qv < qb.length; qv++) {
+      qb[qv].classList.toggle('is-on', view === 'queue');
+      qb[qv].setAttribute('aria-pressed', String(view === 'queue'));
+      qb[qv].setAttribute('aria-label', view === 'queue' ? 'Show all songs' : 'Show queue');
+      var count = qb[qv].querySelector('[data-music-qcount]');
+      if (count) count.textContent = queue.length ? String(queue.length) : '';
     }
     var titles = document.querySelectorAll('[data-music-title]');
     for (var k = 0; k < titles.length; k++) {
@@ -547,7 +748,9 @@
     if (seek) seek.style.setProperty('--hm-fill', (seek.value / 10) + '%');
   }
 
-  var CONTROLS = '[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],[data-music-open],[data-music-close]';
+  var CONTROLS = '[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],[data-music-open],[data-music-close],' +
+    '[data-music-shuffle],[data-music-repeat],[data-music-view],[data-music-fav],[data-music-qadd],[data-music-qplay],[data-music-qremove],[data-music-qclear]';
+  var REPEAT_NEXT = { off: 'all', all: 'one', one: 'off' };
 
   function onClick(e) {
     var el = e.target && e.target.closest && e.target.closest(CONTROLS);
@@ -566,9 +769,67 @@
       toggle();
       return;
     }
+    if (el.hasAttribute('data-music-shuffle')) {
+      shuffleOn = !shuffleOn;
+      rebuildOrder();
+      writePrefs(); saveResume(); renderLists(); paint();
+      return;
+    }
+    if (el.hasAttribute('data-music-repeat')) {
+      repeat = REPEAT_NEXT[repeat] || 'all';
+      writePrefs(); paint();
+      return;
+    }
+    if (el.hasAttribute('data-music-view')) {
+      view = view === 'queue' ? 'all' : 'queue';
+      renderLists();
+      var lists = document.querySelectorAll('[data-music-panel] .hm-list');
+      for (var li = 0; li < lists.length; li++) lists[li].scrollTop = 0;
+      paint();
+      if (view === 'all') { var all = panels(); for (var pi = 0; pi < all.length; pi++) scrollToCurrent(all[pi]); }
+      return;
+    }
+    if (el.hasAttribute('data-music-fav')) {
+      var id = TRACKS[Number(el.getAttribute('data-music-fav'))].id;
+      var at = favs.indexOf(id);
+      if (at >= 0) favs.splice(at, 1); else favs.push(id);
+      // List order follows the list, so a new favourite moves in shuffle-off play too.
+      if (!shuffleOn) rebuildOrder();
+      writePrefs(); saveResume(); renderLists(); paint();
+      return;
+    }
+    if (el.hasAttribute('data-music-qadd')) {
+      var n = Number(el.getAttribute('data-music-qadd'));
+      if (queue.indexOf(n) < 0) queue.push(n);
+      saveResume(); renderLists(); paint();
+      return;
+    }
+    if (el.hasAttribute('data-music-qremove')) {
+      queue.splice(Number(el.getAttribute('data-music-qremove')), 1);
+      saveResume(); renderLists(); paint();
+      return;
+    }
+    if (el.hasAttribute('data-music-qclear')) {
+      queue = [];
+      saveResume(); renderLists(); paint();
+      return;
+    }
+    if (el.hasAttribute('data-music-qplay')) {
+      var qn = queue.splice(Number(el.getAttribute('data-music-qplay')), 1)[0];
+      if (typeof qn === 'number') pick(qn);
+      renderLists(); paint();
+      return;
+    }
     // Skipping a track is asking to hear one, so it also unmutes.
     if (!on) { on = true; writePref(); }
     writeHeld(false);
+    // Back restarts a song that is under way, as players do; a second tap goes back.
+    if (el.hasAttribute('data-music-prev') && audio && audio.currentTime > 3) {
+      try { audio.currentTime = 0; } catch (err) { /* not seekable */ }
+      play();
+      paint();
+      return;
+    }
     step(el.hasAttribute('data-music-next') ? 1 : -1);
   }
 
@@ -581,7 +842,7 @@
       // Opening the panel is not a playback choice, so it still counts as the
       // first gesture.
       if (e && e.target && e.target.closest &&
-          e.target.closest('[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],[data-music-self],#btnMuteSound')) return;
+          e.target.closest('[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],[data-music-qplay],[data-music-self],#btnMuteSound')) return;
       if (started) { off(); return; }
       play();
       if (started || !on) off();
@@ -631,7 +892,13 @@
   // Settled at load, not in init(): the shell paints its controls (sync) before
   // init() runs, and they should already show the right state and song.
   on = readPref();
-  if (!restoreResume()) shuffle();
+  readPrefs();
+  if (!restoreResume()) {
+    if (shuffleOn) shuffle();
+    else { order = displayOrder(); pos = Math.max(0, order.indexOf(trackIndex(LEAD_IDS[0]))); }
+  } else if (!shuffleOn && order.join() !== displayOrder().join()) {
+    rebuildOrder();
+  }
   // A reload while the speaker is muted must not start the song the player
   // just silenced. Hold the preference so the next unmute can restore it.
   if (on && effectsMuted()) {
@@ -654,7 +921,10 @@
     element: function () { return audio; },
     state: function () {
       return { on: on, playing: playing(), track: current().id, title: current().title, started: started,
-        scene: ctx ? ctx.id : null, heldBySpeaker: readHeld() };
+        scene: ctx ? ctx.id : null, heldBySpeaker: readHeld(),
+        shuffle: shuffleOn, repeat: repeat, favorites: favs.slice(),
+        queue: queue.map(function (n) { return TRACKS[n].id; }),
+        upNext: (queue.length ? queue : []).concat(upNext(5)).map(function (n) { return TRACKS[n].id; }) };
     }
   };
 

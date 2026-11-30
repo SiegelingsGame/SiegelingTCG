@@ -100,7 +100,7 @@
   background:#fff3c9; box-shadow:0 0 0 2px var(--el), 0 2px 6px rgba(0,0,0,.5);
 }
 
-.hm-controls { display:flex; align-items:center; justify-content:center; gap:22px; padding:8px 0 0; }
+.hm-controls { display:flex; align-items:center; justify-content:center; gap:14px; padding:8px 0 0; }
 .hm-controls button {
   width:44px; height:44px; border-radius:50%; border:1px solid rgba(255,255,255,.26);
   background:rgba(8,12,24,.5); color:var(--ink, #eef3fb); cursor:pointer;
@@ -131,16 +131,16 @@
   font-size:9.5px; font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--gold-bright, #e6cd8c);
   background:linear-gradient(180deg, rgba(12,18,32,.97) 70%, rgba(12,18,32,0));
 }
-.hm-list button {
+.hm-list .hm-pick {
   --row:var(--neutral, #95a5a6);
   width:100%; display:flex; align-items:center; gap:11px; padding:6px 10px 6px 6px; min-height:42px;
   border:1px solid transparent; border-radius:14px; background:none; color:var(--ink, #eef3fb); cursor:pointer;
   font:inherit; font-size:13.5px; text-align:left;
 }
-.hm-list button span { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.hm-list button:active { background:rgba(255,255,255,.08); }
+.hm-list .hm-pick span { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hm-list .hm-pick:active { background:rgba(255,255,255,.08); }
 .hm-notch { width:28px; height:28px; flex:0 0 auto; border-radius:50%; }
-.hm-list button.on {
+.hm-list .hm-pick.on {
   color:#fff; font-weight:700;
   border-color:color-mix(in srgb, var(--row) 55%, transparent);
   background:linear-gradient(90deg, color-mix(in srgb, var(--row) 30%, transparent), color-mix(in srgb, var(--row) 8%, transparent));
@@ -157,11 +157,11 @@
 .hm-list [data-el="LIGHT"] { --row:var(--light, #ffe59a); }
 .hm-list [data-el="UNDEAD"] { --row:var(--undead, #8c78a0); }
 .hm-list .hm-eq { visibility:hidden; color:#fff; }
-.hm-list button.on .hm-eq { visibility:visible; }
+.hm-list .hm-pick.on .hm-eq { visibility:visible; }
 .hm-eq { display:inline-flex; align-items:flex-end; gap:2px; height:12px; flex:0 0 auto; color:var(--gold-bright, #e6cd8c); }
 .hm-eq i { width:3px; height:4px; border-radius:1px; background:currentColor; }
 .hm-panel.is-playing .hm-now .hm-eq i,
-.hm-list button.is-playing .hm-eq i { animation:hmEq .9s ease-in-out infinite alternate; }
+.hm-list .hm-pick.is-playing .hm-eq i { animation:hmEq .9s ease-in-out infinite alternate; }
 .hm-eq i:nth-child(2) { animation-delay:-.3s !important; }
 .hm-eq i:nth-child(3) { animation-delay:-.6s !important; }
 @keyframes hmEq { from { height:3px; } to { height:12px; } }
@@ -176,7 +176,7 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .hm-panel, .hm-panel.is-closing, .hm-hero-art i { animation:none; }
-  .hm-panel.is-playing .hm-now .hm-eq i, .hm-list button.is-playing .hm-eq i { animation:none; height:8px; }
+  .hm-panel.is-playing .hm-now .hm-eq i, .hm-list .hm-pick.is-playing .hm-eq i { animation:none; height:8px; }
 }
 
 /* Outside the hub shell the panel hangs off <body>, so it pins to the
@@ -190,3 +190,57 @@ body > .hm-panel { position:fixed; z-index:10050; }
   width:100%; max-height:none; border-radius:16px;
   animation:none;
 }
+
+/* Shuffle and repeat flank the transport, smaller and quiet until switched
+   on, when they take the gold of the play button; repeat-one adds a "1". */
+.hm-controls button.hm-mode { width:36px; height:36px; border-color:transparent; background:none; box-shadow:none; color:rgba(234,242,255,.6); position:relative; }
+.hm-controls button.hm-mode.is-on { color:#ffd36b; }
+.hm-controls button.hm-mode.is-on::after {
+  content:''; position:absolute; bottom:2px; left:50%; width:4px; height:4px; margin-left:-2px;
+  border-radius:50%; background:#ffd36b;
+}
+.hm-repeat b {
+  display:none; position:absolute; top:3px; right:2px; min-width:13px; height:13px; border-radius:7px;
+  font:800 9px/13px system-ui, sans-serif; color:#2b0d02; background:#ffd36b;
+}
+.hm-repeat[data-mode="one"] b { display:block; }
+
+/* Queue pill in the header: the list flips to "Up next" and back. */
+.hm-head-acts { display:inline-flex; align-items:center; gap:8px; }
+.hm-qbtn {
+  display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px 0 8px; border-radius:15px;
+  border:1px solid rgba(255,255,255,.24); background:rgba(8,12,24,.45); color:var(--ink, #eef3fb);
+  font:700 11px/1 system-ui, sans-serif; letter-spacing:.06em; text-transform:uppercase; cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+}
+.hm-qbtn svg { width:15px; height:15px; }
+.hm-qbtn b:empty { display:none; }
+.hm-qbtn b {
+  min-width:16px; height:16px; padding:0 4px; border-radius:8px; font-size:10px; line-height:16px; text-align:center;
+  color:#2b0d02; background:#ffd36b;
+}
+.hm-qbtn.is-on { border-color:#ebcd89; color:#ffe39a; background:rgba(255,201,90,.16); }
+
+/* Song rows: the song (tap to play) plus a star and a play-next button. */
+.hm-row { display:flex; align-items:center; gap:2px; }
+.hm-row .hm-pick { flex:1 1 auto; min-width:0; }
+.hm-act {
+  flex:0 0 auto; width:34px; height:34px; border:0; border-radius:50%; padding:0; background:none; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; color:rgba(234,242,255,.42);
+}
+.hm-act svg { width:17px; height:17px; }
+.hm-act:active { background:rgba(255,255,255,.08); }
+.hm-fav.is-on { color:#ffd36b; }
+.hm-fav.is-on svg { fill:currentColor; }
+.hm-qadd.is-on { color:#9ef0c0; }
+.hm-group-fav h4 { display:flex; align-items:center; gap:5px; }
+.hm-group-fav h4 svg { width:11px; height:11px; fill:currentColor; }
+.hm-group h4 .hm-clear {
+  margin-left:auto; float:right; border:0; background:none; padding:0 4px; cursor:pointer;
+  font:inherit; color:rgba(234,242,255,.7); letter-spacing:.14em;
+}
+.hm-qnum { width:16px; flex:0 0 auto; text-align:center; font-size:11px; color:rgba(234,242,255,.6); }
+.hm-empty { padding:8px 10px; font-size:12px; color:rgba(234,242,255,.62); list-style:none; }
+/* Rows now carry two buttons beside the song; the grid track must be allowed
+   to shrink below the row's min-content or the + overflows a narrow phone. */
+.hm-list ul { grid-template-columns:minmax(0, 1fr); }
