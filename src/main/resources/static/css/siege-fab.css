@@ -593,3 +593,48 @@ body.siege-fab[data-screen="battleScreen"] .sn-root .sn-fab.sfab-ult-ready .sn-c
   font-size: 11px;
   box-shadow: 0 0 8px rgba(255, 208, 102, .55);
 }
+
+/* ---- Map: warband strip and tray -------------------------------------------
+   The strip on the wings holds only the Siegelings, three equal cells, no
+   scroll; the knight and any mercenary live in the Warband tray (right wing). */
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  overflow: visible;
+}
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip.knight-chip,
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip.merc { display: none; }
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip { min-width: 0; width: auto; margin: 0; padding: 6px 7px; gap: 6px; }
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .pthumb { width: 28px; height: 28px; flex-basis: 28px; }
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .pbody { min-width: 0; }
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .pname { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .phptext { overflow: hidden; font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .pinfo { display: none; }
+
+.sfab-wrow {
+  --sfab-el: #e6bc70;
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 180, 95, .32);
+  border-radius: 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sfab-el) 16%, transparent), transparent 55%), rgba(8, 12, 32, .5);
+  color: #f4ecd6;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-wrow::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--sfab-el); }
+.sfab-wrow .sfab-sigil { width: 38px; height: 38px; }
+.sfab-wrow .sfab-bar { height: 6px; margin-top: 3px; }
+.sfab-wrow.is-off { opacity: .55; }
+.sfab-wmore { color: var(--sfab-rim); font-size: 22px; line-height: 1; }
+.sfab-wrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .plvl { display: none; }

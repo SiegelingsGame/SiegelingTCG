@@ -1,3 +1,18 @@
+Original prompt: Bottom HUD's horizontal list should only show your three Siegelings (no scrolling). Change Items to Bag. Move Key into the FAB menu and make the right flank "Warband", which opens a menu of your warband and any mercenary; selecting one shows details like the map page.
+
+- November 30, 2026 **Siege phone map: Siegelings-only strip, Bag | Warband wings, Key in the FAB tray.**
+  - **Change.**
+    - **Strip.** In `body.siege-fab` map, the party strip is a three-column grid with no scrolling. It holds only the warband's Siegelings: the knight chip and any `.merc` chip are hidden, and so are the level badge and ⓘ, so names fit.
+    - **Wings.** The left wing reads Bag (still opens the inventory). The right wing is now Warband.
+    - **Warband tray.** It opens `renderWarbandMenu` in the map tray: one row each for the SiegeKnight (Knight tag), every Siegeling, and any mercenary (Mercenary tag; otherwise a note that brokers hire them). Rows show art or sigil, name, level and element, HP and speed, and an HP bar. Tapping a row opens `showWarbandMember`, the same unit sheet a map party chip opens.
+    - **Map Key.** It moved into the FAB's Expedition tray as "Map key" (`openLegend`).
+  - **Pins.** `adventure.js?v=171`, `siege-fab.css?v=9`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The strip shows Emberfox and Pylme only, untruncated, with no horizontal overflow. The wings read Bag | Warband.
+    - Warband lists Squire Bob (Knight), Emberfox and Pylme plus the no-mercenary note. Tapping Emberfox opened its unit sheet.
+    - The FAB tray links read Map key, Land details, Siegelings menu.
+    - No page errors.
+
 Original prompt: Quick Move options should show name, caster, damage and cost with an Advantage token. Selecting a move opens the move preview tray (the existing aim/targeting system). The moves are showing the arena values; don't show those.
 
 - November 30, 2026 **Siege Quick Move rows trimmed; no board-game rules text in the aim tray.**

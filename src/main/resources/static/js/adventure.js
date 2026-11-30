@@ -6996,7 +6996,7 @@
       renderBattleMenu();
     } else {
       closeNodePreview(true);
-      renderMapMenu();
+      if (which === 'warband') renderWarbandMenu(); else renderMapMenu();
     }
     sfab.menu = which;
     $(which === 'knight' ? 'knightMenu' : 'mapMenu').classList.remove('hidden');
@@ -7176,6 +7176,59 @@
     });
   }
 
+  /** Same detail sheet a map party chip opens (renderPartyStrip). */
+  function showWarbandMember(p, isKnight) {
+    if (isKnight) {
+      showUnitModal({
+        name: p.name, element: p.element, artUrl: p.artUrl,
+        subtitle: 'SiegeKnight · HP ' + p.hp + '/' + p.maxHp + ' · ' + (p.passive || ''),
+        cards: p.activeSpec ? [p.activeSpec] : []
+      });
+      return;
+    }
+    showUnitModal({
+      name: partyDisplayName(p), element: p.element, artUrl: p.artUrl,
+      subtitle: (p.merc ? 'Mercenary — leaves after the next battle · ' : '') +
+        'HP ' + p.hp + '/' + p.maxHp + ' · ⚡ ' + p.speed,
+      cards: p.cards || []
+    });
+  }
+
+  /** The Warband tray (map right wing): knight, Siegelings and any mercenary; a row opens its details. */
+  function renderWarbandMenu() {
+    var host = $('mapMenu');
+    var run = state.run;
+    if (!host || !run) return;
+    var rows = [];
+    if (run.knight && run.knight.hp != null) rows.push({ u: run.knight, knight: true });
+    (run.party || []).forEach(function (p) { rows.push({ u: p }); });
+    if (run.mercenary) rows.push({ u: run.mercenary });
+    var row = function (r, i) {
+      var u = r.u;
+      var pct = Math.max(0, Math.round(100 * u.hp / Math.max(1, u.maxHp)));
+      var tag = r.knight ? '<span class="sfab-qtag evo">Knight</span>'
+        : u.merc ? '<span class="sfab-qtag adv">Mercenary</span>' : '';
+      var art = u.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(u.artUrl, 120) + '></span>'
+        : '<span class="sfab-sigil">' + (r.knight ? SFAB_ICON.helm : icon(u.element)) + '</span>';
+      return '<button type="button" class="sfab-wrow ' + elClass(u.element) + (u.alive === false ? ' is-off' : '') + '" data-i="' + i + '"' +
+        ' style="--sfab-el:' + (EL_COLOR[u.element] || EL_COLOR.NEUTRAL) + '">' + art +
+        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(r.knight ? u.name : partyDisplayName(u)) + '</b>' + tag + '</span>' +
+          '<span class="sfab-qline"><span class="sfab-qowner">' + (u.level && !u.merc ? 'Lv' + u.level + ' · ' : '') + esc(String(u.element || 'Neutral').charAt(0) + String(u.element || 'neutral').slice(1).toLowerCase()) + '</span>' +
+          '<span class="sfab-qeff">' + u.hp + '/' + u.maxHp + ' HP' + (r.knight ? '' : ' · ⚡ ' + (u.speed || 0)) + '</span></span>' +
+          '<span class="sfab-bar hp' + (pct <= 34 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></span></span>' +
+        '<span class="sfab-wmore" aria-hidden="true">›</span></button>';
+    };
+    host.innerHTML = '<div class="sfab-menu-title">Warband</div><div class="sfab-qlist">' + rows.map(row).join('') + '</div>' +
+      (run.mercenary ? '' : '<p class="sfab-empty">No mercenary under contract. Brokers hire them out.</p>');
+    Array.prototype.forEach.call(host.querySelectorAll('.sfab-wrow'), function (btn) {
+      btn.addEventListener('click', function () {
+        var r = rows[Number(btn.getAttribute('data-i'))];
+        closeSiegeFabPanels();
+        showWarbandMember(r.u, r.knight);
+      });
+    });
+  }
+
   function renderMapMenu() {
     var host = $('mapMenu');
     var run = state.run;
@@ -7186,6 +7239,7 @@
         '<span class="sfab-plate-text"><b class="sfab-name">Expedition</b>' +
         '<span class="sfab-ribbon"><span>🪙 ' + (run.gold || 0) + '</span><span>🃏 ' + (run.deckSize || 0) + ' cards</span></span></span></div>' +
       '<div class="sfab-links">' +
+        '<button type="button" class="sfab-link" data-act="key">Map key</button>' +
         '<button type="button" class="sfab-link" data-act="land">Land details</button>' +
         '<button type="button" class="sfab-link" data-act="nav">Siegelings menu</button>' +
         (canExtract ? '<button type="button" class="sfab-link is-danger" data-act="extract">⚑ End run</button>' : '') +
@@ -7195,6 +7249,7 @@
         var act = btn.getAttribute('data-act');
         closeSiegeFabPanels();
         if (act === 'land') openLandDetails();
+        else if (act === 'key') openLegend();
         else if (act === 'nav' && siegeNav && siegeNav.openShield) siegeNav.openShield();
         else if (act === 'extract') $('extractBtn').click();
       });
@@ -7474,7 +7529,8 @@
     $('sfabChargeChip').addEventListener('click', onVitalsChip);
     $('sfabDiscardBadge').addEventListener('click', function () { handSheetPile = 'discard'; toggleHandSheet(true); });
     $('sfabItemsBtn').addEventListener('click', openInventory);
-    $('sfabKeyBtn').addEventListener('click', openLegend);
+    // The right wing is the Warband; the map Key moved into the FAB's Expedition tray.
+    $('sfabKeyBtn').addEventListener('click', function (e) { e.stopPropagation(); toggleSiegeFabMenu('warband'); });
     $('nodeBackBtn').addEventListener('click', function () { closeNodePreview(); });
     $('nodeTravelBtn').addEventListener('click', function () {
       var id = sfab.previewNodeId;
