@@ -1579,10 +1579,10 @@
             if (event.key === 'Escape' && isOpen) { setOpen(false); fab?.focus({ preventScroll: true }); }
         });
 
-        // First visits keep the soundtrack quiet (hub-music.js autoinit
-        // "continue"), so the player wakes on the first tap of its button. This
-        // runs at the button, before the click bubbles to the document listener
-        // init() adds, which then opens the panel.
+        // hub-music.js now starts the player on arrival (autoinit "landing"),
+        // so this only covers a page where that script did not init it: the
+        // tap wakes the player at the button, before the click bubbles to the
+        // document listener init() adds, which then opens the panel.
         const music = dock.querySelector('[data-music-open]');
         music?.addEventListener('click', () => {
             const root = document.documentElement;
