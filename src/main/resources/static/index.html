@@ -24,8 +24,9 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="/css/landing.css?v=74">
-    <link rel="stylesheet" href="/css/hub-music.css?v=3">
+    <link rel="stylesheet" href="/css/landing.css?v=75">
+    <link rel="stylesheet" href="/css/shield-navigation.css?v=24">
+    <link rel="stylesheet" href="/css/hub-music.css?v=4">
     <link rel="stylesheet" href="/css/card-face.css?v=11">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
     <!-- Same --sg-vh corrector the arena / hub use: installed iOS can report a
@@ -38,7 +39,6 @@
 <body class="landing-body">
 <div class="landing-wallpaper" aria-hidden="true"></div>
 <div class="landing-slime" id="landingSlime" aria-hidden="true"></div>
-<button class="hm-landing-btn" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><!-- Beamed siege-notes: gold stems + beam, fire/water noteheads, earth gem on the beam. --><path fill="currentColor" d="M10.8 6.4h13c.9 0 1.6.7 1.6 1.6v2.4c0 .9-.7 1.6-1.6 1.6h-9.2v13.2c0 1-.8 1.8-1.8 1.8h-.2c-1 0-1.8-.8-1.8-1.8V8c0-.9.7-1.6 1.8-1.6zm11.2 5.6h2.2v11.2c0 1-.8 1.8-1.8 1.8h-.2c-1 0-1.8-.8-1.8-1.8V12h1.6z"/><ellipse fill="#ff7a45" cx="9.8" cy="25" rx="4.4" ry="3.3" transform="rotate(-20 9.8 25)"/><ellipse fill="#4fc3f7" cx="21.4" cy="25" rx="4.4" ry="3.3" transform="rotate(-20 21.4 25)"/><circle fill="#7dce6a" cx="16.4" cy="9.2" r="1.7"/><circle fill="#f0d9a0" cx="16.4" cy="9.2" r=".75"/></svg></button>
 
 <!-- ── PartyChatGaming publisher watermark (top-left) ─────────────────────── -->
 <header class="pcg-watermark" aria-label="PartyChatGaming">
@@ -102,10 +102,6 @@
         </div>
     </div>
 
-    <div class="hero-scroll-hint" aria-hidden="true">
-        <span class="scroll-hint-text">Scroll</span>
-        <span class="scroll-hint-arrow"></span>
-    </div>
 </section>
 
 <!-- ── Siegeling roster: two counter-scrolling card rows ──────────────────── -->
@@ -361,10 +357,27 @@
 </footer>
 </div><!-- /.landing-scroll -->
 
-<!-- Quick navigation keeps the long-form landing page easy to explore on mobile. -->
-<nav class="landing-fab" aria-label="Explore Siegelings">
-    <button class="landing-fab-toggle" type="button" aria-expanded="false" aria-controls="landingFabMenu" aria-label="Open page navigation">
-        <img src="/img/siegelings-icon-256.webp" alt="" width="54" height="54" decoding="async">
+<!-- Full FAB + flanks (same dock as Arena / Siege): Music | Explore | Scroll.
+     The dock itself is pointer-events:none so page swipes still work; only the
+     flanks and medallion capture taps. -->
+<nav class="sn-dock landing-dock" aria-label="Explore Siegelings">
+    <button class="sn-flank is-left landing-music-flank" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false">
+        <svg class="landing-flank-icon" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><!-- Beamed siege-notes: gold stems + beam, fire/water noteheads, earth gem. --><path fill="currentColor" d="M10.8 6.4h13c.9 0 1.6.7 1.6 1.6v2.4c0 .9-.7 1.6-1.6 1.6h-9.2v13.2c0 1-.8 1.8-1.8 1.8h-.2c-1 0-1.8-.8-1.8-1.8V8c0-.9.7-1.6 1.8-1.6zm11.2 5.6h2.2v11.2c0 1-.8 1.8-1.8 1.8h-.2c-1 0-1.8-.8-1.8-1.8V12h1.6z"/><ellipse fill="#ff7a45" cx="9.8" cy="25" rx="4.4" ry="3.3" transform="rotate(-20 9.8 25)"/><ellipse fill="#4fc3f7" cx="21.4" cy="25" rx="4.4" ry="3.3" transform="rotate(-20 21.4 25)"/><circle fill="#7dce6a" cx="16.4" cy="9.2" r="1.7"/><circle fill="#f0d9a0" cx="16.4" cy="9.2" r=".75"/></svg>
+        <span class="landing-flank-copy">
+            <span class="landing-flank-title">Music</span>
+            <span class="landing-flank-state" data-landing-music-state>Off</span>
+        </span>
+    </button>
+    <button class="landing-fab-toggle sn-fab" type="button" aria-expanded="false" aria-controls="landingFabMenu" aria-label="Open page navigation">
+        <span class="sn-emblem">
+            <img src="/img/siegelings-icon-256.webp" alt="" width="62" height="62" decoding="async">
+        </span>
+    </button>
+    <button class="sn-flank is-right is-gold landing-scroll-flank" type="button" data-landing-scroll aria-label="Scroll to next section">
+        <span class="landing-flank-copy">
+            <span class="landing-flank-title">Scroll</span>
+            <span class="landing-scroll-chevron" aria-hidden="true"></span>
+        </span>
     </button>
     <div class="landing-fab-menu" id="landingFabMenu" hidden>
         <a href="#roster">Siegelings</a>
@@ -418,7 +431,7 @@
 <script src="/js/art-reveal.js?v=3"></script>
 <script src="/js/landing-particles.js?v=5"></script>
 <script src="/js/play-mode-picker.js?v=6"></script>
-<script src="/js/landing.js?v=72"></script>
+<script src="/js/landing.js?v=73"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/landing-modes.js?v=2"></script>
 <script src="/js/sw-register.js?v=1"></script>

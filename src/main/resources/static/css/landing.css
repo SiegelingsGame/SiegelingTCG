@@ -227,7 +227,6 @@ html.has-landing-art.is-css-art-fading {
     transform-origin: 50% 0%;
 }
 .landing-body.is-slime-top .hero-content,
-.landing-body.is-slime-top .hero-scroll-hint,
 .landing-body.is-slime-top .hero-art-caption,
 .landing-body.is-slime-top .pcg-watermark {
     transform: translate3d(0, var(--slime-shift, 0px), 0);
@@ -242,7 +241,6 @@ html.has-landing-art.is-css-art-fading {
     .landing-body.is-slime-top .landing-wallpaper,
     .landing-body.is-slime-top .hero-bg,
     .landing-body.is-slime-top .hero-content,
-    .landing-body.is-slime-top .hero-scroll-hint,
     .landing-body.is-slime-top .hero-art-caption,
     .landing-body.is-slime-top .pcg-watermark,
     .landing-body.is-slime-bottom .landing-wallpaper { transform: none; }
@@ -408,7 +406,8 @@ img { display: block; }
     padding: 120px 24px 60px;
     /* Content clears the home indicator; the fixed hero-bg still paints into it
        (same split as the arena dock: chrome padded, shell full-bleed). */
-    padding-bottom: max(60px, calc(28px + var(--device-safe-bottom)));
+    /* Clear the FAB dock (same --sn-dock-h clearance the arena uses). */
+    padding-bottom: max(88px, calc(var(--sn-dock-h, 84px) + 12px));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -855,33 +854,6 @@ img { display: block; }
 .cta-ghost:hover {
     background: rgba(30, 144, 255, 0.22);
     border-color: rgba(255, 255, 255, 0.6);
-}
-
-.hero-scroll-hint {
-    position: absolute;
-    bottom: calc(22px + var(--device-safe-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 3;
-    color: rgba(245, 246, 251, 0.5);
-    font-size: 0.7rem;
-    letter-spacing: 0.32em;
-    text-transform: uppercase;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    animation: scroll-hint-bounce 2.2s ease-in-out infinite;
-}
-.scroll-hint-arrow {
-    width: 14px; height: 14px;
-    border-right: 2px solid rgba(245, 246, 251, 0.5);
-    border-bottom: 2px solid rgba(245, 246, 251, 0.5);
-    transform: rotate(45deg);
-}
-@keyframes scroll-hint-bounce {
-    0%, 100% { transform: translate(-50%, 0); opacity: 0.55; }
-    50%      { transform: translate(-50%, 6px); opacity: 1; }
 }
 
 /* ── Creature showcase ──────────────────────────────────────────────────── */
@@ -1750,7 +1722,6 @@ img { display: block; }
     .sgl-vs-emblem,
     .sgl-progress-walker,
     .pcg-controller-dot,
-    .hero-scroll-hint,
     .sgl-gate-pcg,
     .sgl-game-logo-img,
     .sgl-logo-ring-inner,
@@ -1829,74 +1800,122 @@ img { display: block; }
 }
 .cta-explore:hover { background: rgba(39, 132, 194, 0.52); box-shadow: 0 14px 32px rgba(18, 152, 255, 0.33); }
 
-.landing-fab {
-    --fab-size: 54px;
-    --fab-inset: 8px;
-    position: fixed;
+/* Landing dock: Music flank | centered sn-fab | Scroll flank. Reuses the
+   arena/Siege sn-dock geometry so the chrome matches the rest of the game.
+   The dock itself is pointer-events:none (shield-navigation.css); only the
+   flanks, FAB and open menu capture taps, so page swipes still work. */
+.landing-dock {
+    --sn-z: 150;
     z-index: 150;
-    /* Same clearance as the arena FAB (--sn-fab-bottom): chrome above the home
-       indicator, wallpaper still painting the band behind it. */
-    right: max(18px, var(--device-safe-right));
-    bottom: max(22px, var(--device-safe-bottom));
+    --sn-dock-fill: rgba(6, 12, 32, .92);
 }
-/* The Siegelings emblem in a gold rim, the same medallion the hub's shield
-   button wears, so the landing's navigation reads as the game's own. */
-.landing-fab-toggle {
-    position: relative;
+.landing-dock .landing-fab-toggle {
     z-index: 2;
-    display: block;
-    width: var(--fab-size);
-    height: var(--fab-size);
-    padding: 0;
-    border: 2px solid #e6bc70;
-    border-radius: 50%;
-    background: radial-gradient(circle at 50% 35%, #142b43, #050d1b);
-    box-shadow: 0 12px 28px rgba(2, 9, 34, 0.56), 0 0 22px rgba(230, 188, 112, 0.3), inset 0 0 0 1px rgba(255, 241, 189, .35);
-    cursor: pointer;
-    overflow: hidden;
-    transition: transform .2s ease, box-shadow .2s ease;
 }
-.landing-fab-toggle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.landing-fab-toggle:hover, .landing-fab-toggle:focus-visible { transform: translateY(-3px) scale(1.04); box-shadow: 0 16px 32px rgba(2, 9, 34, .62), 0 0 30px rgba(230, 188, 112, .5); }
-.landing-fab-toggle[aria-expanded="true"] { transform: none; box-shadow: 0 0 0 4px rgba(230, 188, 112, .22), 0 0 26px rgba(230, 188, 112, .55); }
-.landing-fab-toggle:focus-visible, .landing-fab-menu a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-/* The menu is a sheet the medallion sits inside: its bottom-right corner is
-   rounded around the FAB and it grows out of the FAB's centre, so opening it
-   reads as the button unfolding rather than a dropdown parked beside it. */
+.landing-dock .landing-fab-toggle:focus-visible,
+.landing-dock .landing-fab-menu a:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+.landing-flank-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+}
+.landing-flank-title {
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    line-height: 1;
+}
+.landing-flank-state {
+    font-size: .62em;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    opacity: .78;
+    line-height: 1;
+}
+.landing-music-flank {
+    flex-direction: row;
+    gap: 8px;
+    font-size: .78rem;
+}
+.landing-music-flank .landing-flank-icon {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    color: #e6cd8c;
+}
+.landing-music-flank.is-muted .landing-flank-icon { opacity: .7; }
+.landing-music-flank[aria-expanded="true"] {
+    --flank-rim: #fff3c9;
+    --flank-bg: linear-gradient(180deg, #fff0b8 0%, #ffc95a 48%, #e89a2a 100%);
+    --flank-ink: #3b2306;
+}
+.landing-music-flank[aria-expanded="true"] .landing-flank-icon { color: #3b2306; }
+.landing-scroll-flank {
+    font-size: .78rem;
+}
+.landing-scroll-chevron {
+    display: block;
+    width: 10px;
+    height: 10px;
+    margin-top: 1px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    opacity: .85;
+    animation: landingScrollChevron 1.8s ease-in-out infinite;
+}
+@keyframes landingScrollChevron {
+    0%, 100% { transform: translateY(0) rotate(45deg); opacity: .55; }
+    50% { transform: translateY(3px) rotate(45deg); opacity: 1; }
+}
+/* Explore sheet grows up from the centred FAB (not the old bottom-right corner). */
 .landing-fab-menu {
+    --fab-size: var(--sn-fab-size, 62px);
+    --fab-inset: 8px;
     --fab-corner: calc(var(--fab-size) / 2 + var(--fab-inset));
     position: absolute;
     z-index: 1;
-    right: calc(var(--fab-inset) * -1);
-    bottom: calc(var(--fab-inset) * -1);
+    left: 50%;
+    bottom: calc(var(--sn-fab-bottom, 13px) - var(--fab-inset));
     display: grid;
     gap: 2px;
     width: max-content;
-    min-width: 206px;
+    min-width: 220px;
+    max-width: min(320px, calc(100vw - 24px));
     max-height: calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
     padding: 10px 10px calc(var(--fab-size) + var(--fab-inset) * 2 + 4px);
     border: 1px solid rgba(230, 188, 112, .42);
-    border-radius: 20px 20px var(--fab-corner) 20px;
+    border-radius: 20px;
     background: linear-gradient(180deg, rgba(14, 26, 58, .97), rgba(6, 12, 32, .98));
     box-shadow: 0 22px 48px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 241, 189, .12);
-    transform-origin: calc(100% - var(--fab-corner)) calc(100% - var(--fab-corner));
+    transform: translateX(-50%);
+    transform-origin: 50% calc(100% - var(--fab-corner));
     animation: landingFabOpen .26s cubic-bezier(.2, .9, .3, 1.15) both;
+    pointer-events: auto;
 }
 .landing-fab-menu.is-closing { animation: landingFabClose .16s ease-in both; pointer-events: none; }
 .landing-fab-menu[hidden] { display: none; }
-/* Caption on the FAB's row so the bottom strip of the sheet is not dead space. */
 .landing-fab-menu::after {
     content: "Explore";
     position: absolute;
-    left: 20px;
+    left: 50%;
     bottom: calc(var(--fab-corner) - .5em);
+    transform: translateX(-50%);
     color: var(--siegelings-gold, #e6bc70);
     font-size: .68rem;
     font-weight: 800;
     letter-spacing: .2em;
     line-height: 1;
     text-transform: uppercase;
+    pointer-events: none;
 }
 .landing-fab-menu a {
     padding: 10px 12px;
@@ -1918,8 +1937,11 @@ img { display: block; }
 .landing-fab-menu a:nth-child(8) { animation-delay: .16s; }
 .landing-fab-menu a:nth-child(9) { animation-delay: .18s; }
 .landing-fab-menu a:hover { background: rgba(80, 196, 255, .16); color: #fff; }
-@keyframes landingFabOpen { from { opacity: 0; transform: scale(.25); border-radius: 50%; } to { opacity: 1; transform: none; } }
-@keyframes landingFabClose { to { opacity: 0; transform: scale(.3); } }
+@keyframes landingFabOpen {
+    from { opacity: 0; transform: translateX(-50%) scale(.25); border-radius: 50%; }
+    to { opacity: 1; transform: translateX(-50%); }
+}
+@keyframes landingFabClose { to { opacity: 0; transform: translateX(-50%) scale(.3); } }
 @keyframes landingFabItem { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 /* Landscape phones: nine rows would overrun the height, so split in two. */
 @media (max-height: 520px) {
@@ -2571,8 +2593,8 @@ img { display: block; }
     .element-tile-blurb { font-size: .7rem; }
     .knight-rail { grid-auto-columns: minmax(168px, 72vw); }
     .world-tile { width: min(78vw, 320px); }
-    /* Sits above the scroll hint on phones, where the hero is tallest. */
-    .hero-art-caption { left: 50%; transform: translateX(-50%); bottom: calc(66px + var(--device-safe-bottom)); font-size: .58rem; }
+    /* Sits above the FAB dock on phones, where the hero is tallest. */
+    .hero-art-caption { left: 50%; transform: translateX(-50%); bottom: calc(var(--sn-dock-h, 84px) + 8px); font-size: .58rem; }
     .mode-extra-links a { padding: 8px 13px; font-size: .68rem; }
 }
 
@@ -2604,12 +2626,11 @@ img { display: block; }
     .arena-section { grid-template-columns: 1fr; padding-left: 24px; padding-right: 24px; text-align: center; }
     .arena-visual { max-width: 276px; }
     .arena-actions { justify-content: center; }
-    .landing-fab { --fab-size: 48px; right: max(14px, var(--device-safe-right)); bottom: max(14px, var(--device-safe-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .ring-one, .ring-two { animation: none; }
-    .landing-fab-menu, .landing-fab-menu a { animation: none; }
+    .landing-fab-menu, .landing-fab-menu a, .landing-scroll-chevron { animation: none; }
 }
 
 /* iOS Safari zooms focused inputs under 16px. Touch-primary devices only. */

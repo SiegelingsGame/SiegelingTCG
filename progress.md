@@ -1,8 +1,15 @@
+Original prompt: Nevermind turn scroll to a flank fab button while allowing the standard scroll to work I see clicking it activates the scroll let's just use the full fab and flanks
+
+- November 30, 2026 **Landing bottom chrome is a full FAB + flanks dock (Music | Explore | Scroll).**
+  - **Change.** Replaced the bottom-right explore medallion, the floating hero "Scroll" hint, and the circular continue-music button with the same `sn-dock` pattern Arena/Siege use: left Music flank (siege-notes icon + On/Off), centred Siegelings `sn-fab`, right gold Scroll flank. Clicking Scroll advances to the next landing chapter; the dock itself stays `pointer-events:none` so empty chrome still lets the page swipe/wheel. Explore sheet now grows up from the centred FAB. Pins: `landing.css?v=75`, `landing.js?v=73`, `hub-music.css?v=4` (circular `.hm-landing-btn` styles removed), `shield-navigation.css?v=24` linked from `index.html`.
+  - **Verification.** `node --check` on `landing.js`. Headless Chromium on static `index.html`: mobile 390×844 and desktop 1920×1080 show centred 62px FAB with mirrored flanks, no hero-scroll-hint / `.hm-landing-btn`. Scroll flank click advances `landingScroll` by a full chapter (0→844 / 0→1080). Wheel over empty dock band (hits the hero underneath via pe:none) still scrolls. Explore menu opens centred. Artifacts: `/opt/cursor/artifacts/landing-dock-*`, `landing-fab-flanks-demo.mp4`.
+
 Original prompt: On landing page the music button and fab should be the same size on opposite sides mirroring each other. Create a more thematic music icon as well for the player
 
 - November 28, 2026 **Landing music button mirrors the explore FAB; siege-notes icon.**
   - **Change.** `.hm-landing-btn` was a 44px thin-rim control on the bottom-left while `.landing-fab-toggle` is a 54px (48px phone) gold medallion on the bottom-right. The music control now uses the same diameter, 2px `#e6bc70` rim, navy radial fill, inset glow, hover lift, and mirrored safe-area insets (`left`/`bottom` twin of the FAB's `right`/`bottom`, including the `max-width: 760px` shrink). The generic stroke note SVG is replaced with beamed "siege-notes": gold stems/beam, fire + water noteheads, earth gem on the beam. Pins: `hub-music.css?v=3` (index/play/home-next/adventure); SVG lives in `index.html`.
   - **Verification.** Headless Chromium against static `index.html` with `html.hm-continuing` forced (the button only shows when music carries over). Mobile 390×844: both 48×48, left gap 14 = right gap 14, bottom 14 both sides, 2px borders. Desktop 1920×1080: both 54×54, gaps 18, bottom 22. No page errors. Screenshots + demo video under `/opt/cursor/artifacts/landing-*`.
+  - **Superseded** the same day by the FAB + flanks dock entry above.
 
 Original prompt: This text, some is redundant, some over explains similar things in separate lines, gamefy and make this easy to read with a glance
 

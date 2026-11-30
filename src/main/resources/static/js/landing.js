@@ -1532,9 +1532,11 @@
     }
 
     function bindLandingFab() {
-        const nav = document.querySelector('.landing-fab');
+        const nav = document.querySelector('.landing-dock');
         const toggle = nav?.querySelector('.landing-fab-toggle');
         const menu = nav?.querySelector('.landing-fab-menu');
+        const scrollFlank = nav?.querySelector('[data-landing-scroll]');
+        const musicState = nav?.querySelector('[data-landing-music-state]');
         if (!nav || !toggle || !menu) return;
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         // The sheet shrinks back into the medallion before it is hidden; the
@@ -1565,6 +1567,41 @@
         menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', close));
         document.addEventListener('click', (event) => { if (!nav.contains(event.target)) close(); });
         document.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+
+        // Scroll flank jumps to the next chapter; empty dock space still lets
+        // the page swipe because .sn-dock is pointer-events:none.
+        if (scrollFlank) {
+            scrollFlank.addEventListener('click', () => {
+                close();
+                const scroller = document.getElementById('landingScroll') || document.body;
+                const sections = [...scroller.querySelectorAll(':scope > section')];
+                if (!sections.length) return;
+                const top = scroller.scrollTop || 0;
+                const next = sections.find((section) => section.offsetTop > top + Math.min(48, scroller.clientHeight * 0.08));
+                const target = next || sections[sections.length - 1];
+                if (!target) return;
+                target.scrollIntoView({
+                    behavior: reduceMotion.matches ? 'auto' : 'smooth',
+                    block: 'start'
+                });
+            });
+        }
+
+        // Keep the Music flank's On/Off label in sync with hub-music paint.
+        function syncMusicState() {
+            if (!musicState) return;
+            const musicBtn = nav.querySelector('[data-music-open]');
+            const muted = musicBtn?.classList.contains('is-muted');
+            musicState.textContent = muted ? 'Off' : 'On';
+        }
+        syncMusicState();
+        const musicBtn = nav.querySelector('[data-music-open]');
+        if (musicBtn && typeof MutationObserver !== 'undefined') {
+            new MutationObserver(syncMusicState).observe(musicBtn, {
+                attributes: true,
+                attributeFilter: ['class']
+            });
+        }
     }
 
     function escapeHtml(value) {
@@ -1702,7 +1739,7 @@
 
         scroller.addEventListener('pointerdown', (e) => {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
-            if (e.target.closest('a, button, input, textarea, select, [role="dialog"], .landing-fab')) return;
+            if (e.target.closest('a, button, input, textarea, select, [role="dialog"], .landing-dock')) return;
             startY = e.clientY;
             active = false;
             edge = null;
@@ -2103,7 +2140,7 @@
         if (!cards.length || !('IntersectionObserver' in window)) return;
 
         const pieceSelectors = [
-            '.hero-content', '.hero-scroll-hint', '.landing-section-heading',
+            '.hero-content', '.landing-section-heading',
             '.roster-marquee', '.roster-collection-link', '.finish-picker',
             '.finish-blurb', '.rarity-row', '.creatures-header',
             '.legendary-row', '.knight-rail', '.modes-head',

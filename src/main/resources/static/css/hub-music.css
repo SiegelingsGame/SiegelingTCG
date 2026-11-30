@@ -183,55 +183,5 @@
    viewport above each page's own overlays. */
 body > .hm-panel { position:fixed; z-index:10050; }
 
-/* The landing page's music button: only there while a song carried over from
-   the game (html.hm-continuing, set by hub-music.js), so a first visit has no
-   control for music it is not playing. Sized and chromed as a left-side twin of
-   .landing-fab-toggle (same diameter, gold rim, navy medallion, mirrored inset). */
-.hm-landing-btn { display:none; }
-.hm-continuing .hm-landing-btn {
-  --hm-landing-size: 54px;
-  position: fixed;
-  z-index: 10040;
-  left: max(18px, var(--device-safe-left, env(safe-area-inset-left, 0px)));
-  bottom: max(22px, var(--device-safe-bottom, env(safe-area-inset-bottom, 0px)));
-  width: var(--hm-landing-size);
-  height: var(--hm-landing-size);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  cursor: pointer;
-  border: 2px solid #e6bc70;
-  background: radial-gradient(circle at 50% 35%, #142b43, #050d1b);
-  color: #e6cd8c;
-  box-shadow: 0 12px 28px rgba(2, 9, 34, 0.56), 0 0 22px rgba(230, 188, 112, 0.3), inset 0 0 0 1px rgba(255, 241, 189, .35);
-  overflow: hidden;
-  transition: transform .2s ease, box-shadow .2s ease, opacity .2s ease, background .2s ease, color .2s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.hm-continuing .hm-landing-btn svg {
-  display: block;
-  width: 72%;
-  height: 72%;
-}
-.hm-continuing .hm-landing-btn:hover,
-.hm-continuing .hm-landing-btn:focus-visible {
-  transform: translateY(-3px) scale(1.04);
-  box-shadow: 0 16px 32px rgba(2, 9, 34, .62), 0 0 30px rgba(230, 188, 112, .5);
-}
-.hm-continuing .hm-landing-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.hm-continuing .hm-landing-btn.is-muted { opacity: .6; }
-.hm-continuing .hm-landing-btn[aria-expanded="true"] {
-  transform: none;
-  background: radial-gradient(circle at 50% 35%, #f0d9a0, #e6bc70);
-  color: #1a1208;
-  box-shadow: 0 0 0 4px rgba(230, 188, 112, .22), 0 0 26px rgba(230, 188, 112, .55);
-}
-/* Match .landing-fab's phone shrink so the two medallions stay mirrored. */
-@media (max-width: 760px) {
-  .hm-continuing .hm-landing-btn {
-    --hm-landing-size: 48px;
-    left: max(14px, var(--device-safe-left, env(safe-area-inset-left, 0px)));
-    bottom: max(14px, var(--device-safe-bottom, env(safe-area-inset-bottom, 0px)));
-  }
-}
+/* Landing mounts Music as the left sn-flank of .landing-dock (see landing.css).
+   hub-music.js still paints is-muted / aria-expanded onto [data-music-open]. */
