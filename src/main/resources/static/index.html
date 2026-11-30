@@ -25,7 +25,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="/css/shield-navigation.css?v=28">
-    <link rel="stylesheet" href="/css/landing.css?v=76">
+    <link rel="stylesheet" href="/css/landing.css?v=77">
     <link rel="stylesheet" href="/css/hub-music.css?v=3">
     <link rel="stylesheet" href="/css/card-face.css?v=11">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
@@ -377,8 +377,8 @@
 </nav>
 <p class="landing-menu-tip" id="landingMenuTip" aria-hidden="true">Tap the circle to close the menu</p>
 <div class="sn-dock landing-dock" id="landingDock">
-    <button class="hm-landing-btn landing-dock-side is-left" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false">
-        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+    <button class="sn-flank is-left landing-dock-side landing-music-wing" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false">
+        <span class="landing-music-wing-row"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
             <defs>
                 <linearGradient id="landing-lyre-gold" x2=".25" y2="1">
                     <stop stop-color="#fff2c4"/>
@@ -396,8 +396,10 @@
             <path d="M19 20v9m5-9v13m5-13v9" fill="none" stroke="#fff2c4" stroke-width="1.1"/>
             <path d="M15 19h18m-16-3c-5 0-4 6-1 10l5 6v3h6v-3l5-6c3-4 4-10-1-10m-12 20h10" fill="none" stroke="url(#landing-lyre-gold)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
             <path d="m6.5 24 2 2.5-2 2.5-2-2.5Zm35 0 2 2.5-2 2.5-2-2.5Z" fill="#e6bc70"/>
-        </svg>
-    </button>    <button class="sn-flank is-left is-gold landing-wing" type="button" id="landingWingLogin" aria-haspopup="dialog" aria-controls="loginModal" inert>
+        </svg><span>Music</span></span>
+        <small class="landing-music-wing-state" aria-hidden="true"></small>
+    </button>
+    <button class="sn-flank is-left is-gold landing-wing" type="button" id="landingWingLogin" aria-haspopup="dialog" aria-controls="loginModal" inert>
         <span>Log In</span><small>Create Account</small>
     </button>
     <a class="sn-flank is-right is-blue landing-wing" href="/home" id="landingWingExplore" inert>Explore</a>

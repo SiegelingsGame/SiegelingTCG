@@ -1809,7 +1809,7 @@ img { display: block; }
 /* Music and scroll cue share the wings' grid cells, centred in their half. */
 .landing-dock > .landing-dock-side,
 .landing-dock > .landing-wing { grid-row: 1; align-self: center; }
-.landing-dock > .landing-dock-side.is-left { grid-column: 1; justify-self: center; }
+.landing-dock > .landing-dock-side.is-left { grid-column: 1; }
 .landing-dock > .landing-dock-side.is-right { grid-column: 3; justify-self: center; }
 .landing-dock-side {
     transition: opacity .22s ease, transform .3s cubic-bezier(.2, .8, .2, 1), visibility 0s;
@@ -1822,24 +1822,24 @@ img { display: block; }
     transition: opacity .16s ease, transform .2s ease, visibility 0s linear .2s;
 }
 
-.hm-landing-btn {
-    display: block;
-    width: 46px;
-    height: 46px;
-    padding: 0;
-    border: 2px solid #e6bc70;
-    border-radius: 50%;
-    background: radial-gradient(circle at 50% 35%, #142b43, #050d1b);
-    box-shadow: 0 8px 20px rgba(2, 9, 34, .5), 0 0 16px rgba(230, 188, 112, .28), inset 0 0 0 1px rgba(255, 241, 189, .35);
-    cursor: pointer;
-    overflow: hidden;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
+/* The music player is the FAB's closed-state left wing; on open it folds
+   into the FAB and the Log In wing unfurls in its place. */
+.landing-dock > .landing-music-wing { justify-self: end; transform-origin: 100% 50%; }
+.landing-menu-open .landing-dock > .landing-music-wing { transform: scaleX(.12); }
+.landing-music-wing-row { display: inline-flex; align-items: center; gap: 7px; }
+.landing-music-wing-row svg { flex: 0 0 auto; display: block; }
+.landing-music-wing-state {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    opacity: .7;
 }
-.hm-landing-btn svg { display: block; width: 100%; height: 100%; }
-.hm-landing-btn.is-muted { opacity: .6; }
-.hm-landing-btn:active { transform: scale(.94); }
-.hm-landing-btn[aria-expanded="true"] { box-shadow: 0 0 0 4px rgba(230, 188, 112, .22), 0 0 22px rgba(230, 188, 112, .55); }
+/* hub-music.js paints is-playing / is-muted on every [data-music-open]. */
+.landing-music-wing-state::before { content: "Tap to play"; }
+.landing-music-wing.is-playing .landing-music-wing-state::before { content: "Playing"; }
+.landing-music-wing.is-muted .landing-music-wing-state::before { content: "Off"; }
+.landing-music-wing[aria-expanded="true"] { filter: brightness(1.15); }
 
 .landing-scroll-cue {
     display: flex;
@@ -1874,7 +1874,7 @@ img { display: block; }
     0%, 100% { transform: translateY(-2px) rotate(45deg); opacity: .6; }
     50% { transform: translateY(3px) rotate(45deg); opacity: 1; }
 }
-:is(.hm-landing-btn, .landing-scroll-cue, .landing-shelf a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+:is(.landing-scroll-cue, .landing-shelf a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* Wings unfurl outward from the FAB's edge. */
 .landing-wing { transform-origin: 100% 50%; }

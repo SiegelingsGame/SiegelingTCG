@@ -1,3 +1,9 @@
+Original prompt: Make the music button a wing of the Fab instead
+
+- November 30, 2026 **Landing page: the music player is the FAB's left wing.**
+  - **Change.** The round lyre button next to the FAB is now an `.sn-flank` wing, `.landing-music-wing`. It wraps the left side of the FAB like the Log In / Explore wings, with the lyre, "Music", and a state line that hub-music.js's existing `is-playing` / `is-muted` classes drive: "Tap to play", "Playing" or "Off". Opening the menu folds it into the FAB (`scaleX(.12)`, origin at the FAB edge), and the Log In wing unfurls in the same slot. Closing reverses that. The `.hm-landing-btn` styles are removed. Pin `landing.css?v=77` (index, play).
+  - **Verification.** Headless Chromium on the static server at 390x844 and 1920x1080. Closed, the music wing sits flush against the FAB on the left (phone x 10–172, the same box the Log In wing takes when open), with Scroll on the right. Open and close still toggle. Tapping the wing on a first visit still opens the music panel. Scroll cue, shelf link and Log In wing behaviour are unchanged. No page errors.
+
 Original prompt: While aiming a spell, the Knight flank should be a Cancel button for the spell being cast.
 
 - November 30, 2026 **Arena dock: Cancel replaces Knight while a spell or knight active is being aimed.**
