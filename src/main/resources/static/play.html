@@ -488,7 +488,7 @@
                         <span class="ab-pass-title">Pass</span>
                         <span class="ab-pass-next" id="btnBattlePassNext">Next up</span>
                     </button>
-                    <button class="ab-btn ab-cancel-move ab-primary hidden" id="btnCancelBattleMove" type="button" onclick="cancelBattleTargetSelection()" hidden>Cancel Move</button>
+                    <button class="ab-btn ab-cancel-move ab-primary hidden" id="btnCancelBattleMove" type="button" onclick="cancelActiveTargetSelection()" hidden>Cancel Move</button>
                     <button class="ab-btn ab-target-pick hidden" id="btnBattleTargetPick" type="button" onclick="onBattleTargetPickFlank()" hidden>Select</button>
                     <button class="ab-btn ab-draw ab-primary" id="btnDraw" onclick="playerDraw()">&#127183; Draw</button>
                     <button class="ab-btn ab-battle" id="btnBattle" onclick="executeBattle()" title="Battle starts automatically after both players finish Setup.">Auto Battle</button>
@@ -1036,7 +1036,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/game.js?v=374"></script>
+<script src="/js/game.js?v=375"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,

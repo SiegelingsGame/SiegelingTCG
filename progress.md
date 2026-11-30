@@ -1,3 +1,10 @@
+Original prompt: While aiming a spell, the Knight flank should be a Cancel button for the spell being cast.
+
+- November 30, 2026 **Arena dock: Cancel replaces Knight while a spell or knight active is being aimed.**
+  - **Before.** Choosing a targeted spell during Setup ("Select a target for Ensculpt.") left the dock's left flank on **Knight**. Backing out meant pressing Escape, which phones don't have. `#btnCancelBattleMove` only showed for Battle-phase moves on the mobile targeting camera.
+  - **Change (`game.js`).** `isSetupTargetSelectionActive()` covers the `spell`, `spell-move-enemy` and `trainer` target modes. `syncActionBarAttention` shows the cancel button for those too, labelled **Cancel** (Battle keeps "Cancel Move"). When its visibility changes it re-seats the docked flanks, so the Cancel > Pass > Knight priority takes effect at once. The button now calls `cancelActiveTargetSelection()`. For Setup aiming that clears the target mode and the selected hand card, like Escape; Battle aiming still uses `cancelBattleTargetSelection`. `hostArenaFabFlank` puts left flanks first in the dock. Grid auto-placement is row-major, so a Cancel arriving while End Turn stayed hosted had dropped to a second row under the dock. `game.js?v=375` on every page that loads it.
+  - **Verification.** `node --check`. Local Spring Boot solo match at 390x844 in headless Chromium, in Setup with a targeted spell aimed through the same `targetContext` that `activateActionCard` builds. The left flank becomes `btnCancelBattleMove` "Cancel" at y=765, level with End Turn (before the order fix it sat at y=813). Tapping it clears `targetMode` and the selection, and the flank returns to Knight. No page errors.
+
 Original prompt: Center the landing page FAB like the rest of the app, music player on its left, "Scroll" on its right; tapping it opens Log In / Create Account and Explore wings plus a top shelf of the landing page sections, with a tip to tap the circle to close.
 
 - November 30, 2026 **Landing page: the standard shield FAB, with wings and a chapter shelf.**

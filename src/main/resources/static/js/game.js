@@ -3863,6 +3863,33 @@ function syncBattleTargetPickFlank() {
         : 'Choose a target from a list');
 }
 
+/** Spell, forced-move spell, or SiegeKnight active aiming during Setup. */
+function isSetupTargetSelectionActive() {
+    const mode = targetMode && targetContext ? targetContext.mode : '';
+    return mode === 'spell' || mode === 'spell-move-enemy' || mode === 'trainer';
+}
+
+/** Backs out of the spell / knight active being aimed, like Escape. */
+function cancelSetupTargetSelection() {
+    if (!isSetupTargetSelectionActive()) {
+        return;
+    }
+    selectedCard = null;
+    selectedHandIndex = null;
+    clearTargetMode();
+    updateSelectedInfo(null);
+    render();
+}
+
+/** The dock's Cancel flank: whichever kind of aiming is live. */
+function cancelActiveTargetSelection() {
+    if (isSetupTargetSelectionActive()) {
+        cancelSetupTargetSelection();
+        return;
+    }
+    cancelBattleTargetSelection();
+}
+
 function cancelBattleTargetSelection() {
     if (!isBattleTargetSelectionActive()) {
         return;
@@ -7052,12 +7079,21 @@ function syncActionBarAttention() {
     const previewButton = document.getElementById('btnSelectedPreview');
     const cancelMoveButton = document.getElementById('btnCancelBattleMove');
     const targetingCamera = isMobileBattleTargetingCameraActive();
+    const setupTargeting = isSetupTargetSelectionActive();
     const hintState = getInteractionHintState();
     const focusedCard = getFocusedPreviewCard();
 
-    cancelMoveButton?.classList.toggle('hidden', !targetingCamera);
     if (cancelMoveButton) {
-        cancelMoveButton.hidden = !targetingCamera;
+        const show = targetingCamera || setupTargeting;
+        const label = setupTargeting ? 'Cancel' : 'Cancel Move';
+        const changed = cancelMoveButton.hidden === show || cancelMoveButton.textContent !== label;
+        cancelMoveButton.classList.toggle('hidden', !show);
+        cancelMoveButton.hidden = !show;
+        cancelMoveButton.textContent = label;
+        cancelMoveButton.setAttribute('aria-label', setupTargeting ? 'Cancel targeting' : 'Cancel move');
+        // The docked FAB picks its left flank (Cancel > Pass > Knight) from this
+        // button's visibility, so re-seat the flanks when aiming starts or ends.
+        if (changed && document.body.classList.contains('arena-fab-docked')) syncArenaFabPlayFlanks();
     }
 
     hintButton?.classList.toggle('ab-icon-live', hintState.available);
@@ -11162,7 +11198,13 @@ function hostArenaFabFlank(btn, side, extraClass) {
     // Keep Arena action-bar colors; do not apply sn-flank is-gold/is-blue themes.
     btn.classList.add('sn-flank', 'arena-fab-play-flank', side === 'left' ? 'is-left' : 'is-right');
     if (extraClass) btn.classList.add(extraClass);
-    // Keep Quit/Close after the play flanks so grid columns stay stable.
+    // Grid auto-placement is row-major, so a left flank that lands after a
+    // right one (Cancel arriving while End Turn stays hosted) drops to a second
+    // row. Left flanks lead the dock; right ones sit before Quit/Close.
+    if (side === 'left') {
+        if (dock.firstChild !== btn) dock.insertBefore(btn, dock.firstChild);
+        return;
+    }
     const quit = document.getElementById('arenaFabQuit');
     if (quit && quit.parentElement === dock) dock.insertBefore(btn, quit);
     else dock.appendChild(btn);
