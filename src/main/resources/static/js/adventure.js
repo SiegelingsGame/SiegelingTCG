@@ -1173,7 +1173,13 @@
         head.classList.remove('fx-holo', 'fx-sp', 'fx-hsp', 'fx-gold', 'fx-carat');
         if (key !== 'NONE') head.classList.add('fx-' + key.toLowerCase());
       }
-      if (state.run && state.run.battle && document.body.dataset.screen === 'battleScreen') renderBattle();
+      // Repaint just the battle lines: a full renderBattle() goes through
+      // showScreen, which closes every FAB tray, this sheet included.
+      var rb = state.run && state.run.battle;
+      if (rb && document.body.dataset.screen === 'battleScreen') {
+        renderSpriteLine($('enemyRow'), rb.enemies, 'enemy', rb);
+        renderSpriteLine($('allyRow'), rb.allies, 'ally', rb);
+      }
     });
     loadOwnedFinishes();
     var knightLockClose = $('knightLockClose');
@@ -4523,6 +4529,10 @@
 
   // ---- expandable turn ledger --------------------------------------------
   function toggleLedger(open) {
+    if (open && siegeFabActive() && siegeFabScreen() === 'battleScreen' && state.run && state.run.battle) {
+      openBattleTrayPage('ledger');
+      return;
+    }
     var panel = $('ledgerPanel');
     panel.classList.toggle('hidden', !open);
     if (open && state.run && state.run.battle) renderLedger(state.run.battle);
@@ -5881,6 +5891,11 @@
     var sheet = $('handSheet');
     if (!sheet) return;
     if (open == null) open = sheet.classList.contains('hidden');
+    if (open && siegeFabActive() && siegeFabScreen() === 'battleScreen' && state.run && state.run.battle) {
+      sfab.cardsPile = handSheetPile;
+      openBattleTrayPage('cards');
+      return;
+    }
     var b = state.run && state.run.battle;
     if (open && (!b || b.phase === 'WON' || b.phase === 'LOST')) open = false;
     sheet.classList.toggle('hidden', !open);
@@ -6986,6 +7001,16 @@
       toggleSiegeFabMenu('map');
       return true;
     }
+    if (screen === 'battleScreen') {
+      if (info && info.shieldOpen) { setTimeout(syncSiegeFabFace, 420); return false; }
+      // Knight → battle menu (button turns to the S); S → the Siegelings menu,
+      // the same as the map.
+      if (sfab.menu === 'knight') {
+        closeSiegeFabPanels();
+        if (siegeNav && siegeNav.openShield) siegeNav.openShield();
+        return true;
+      }
+    }
     toggleSiegeFabMenu(screen === 'battleScreen' ? 'knight' : 'map');
     return true;
   }
@@ -7177,6 +7202,7 @@
       $('aimCancelBtn').classList.add('hidden');
       $('aimPlayBtn').classList.add('hidden');
     }
+    left.classList.remove('sfab-knight-wing', 'is-ready');
     if (!open) return;
     var k = b && b.knight;
     right.classList.remove('is-gold');
@@ -7188,7 +7214,10 @@
       right.classList.toggle('is-gold', ready);
       right.setAttribute('aria-disabled', ready ? 'false' : 'true');
     } else if (sfab.page === 'root') {
-      left.textContent = 'All cards';
+      left.textContent = 'SiegeKnight';
+      // Yellow like the Arena's Knight wing; it pulses once the Ultimate is ready.
+      left.classList.add('sfab-knight-wing');
+      left.classList.toggle('is-ready', Boolean(k && k.ultReady));
       right.textContent = 'Close';
     } else {
       left.textContent = '‹ Menu';
@@ -7202,13 +7231,35 @@
     if (!tray || !stage || !dock) return;
     var trayBottom = window.innerHeight - (dock.offsetHeight - 10);
     var room = Math.round(trayBottom - stage.getBoundingClientRect().bottom);
+    if (sfab.page === 'knight') {
+      // The SiegeKnight page is sized to its content so it never scrolls:
+      // it may rise past the battlefield's edge, up to just under the top bar.
+      tray.style.height = 'auto';
+      var natural = tray.scrollHeight + 4;
+      var topBar = document.querySelector('.siege-top, .siege-topbar, header');
+      var ceiling = trayBottom - (topBar ? topBar.getBoundingClientRect().bottom + 8 : 60);
+      tray.style.height = Math.min(Math.max(room, natural), ceiling) + 'px';
+      return;
+    }
     tray.style.height = Math.max(180, room) + 'px';
+  }
+
+  /** Open the battle menu straight on a page (All Cards, ledger, SiegeKnight). */
+  function openBattleTrayPage(page) {
+    // Opened from outside the dock (the log ticker): this tap is still
+    // bubbling and must not count as the outside tap that closes the tray.
+    sfab.suppressClose = true;
+    setTimeout(function () { sfab.suppressClose = false; }, 0);
+    if (sfab.menu !== 'knight') toggleSiegeFabMenu('knight');
+    if (sfab.menu === 'knight') openBattleMenuPage(page);
   }
 
   function openBattleMenuPage(page) {
     sfab.page = page;
     renderBattleMenu();
+    fitBattleMenuTray();
     syncBattleMenuWings();
+    $('knightMenu').scrollTop = 0;
   }
 
   function toggleSiegeFabMenu(which) {
@@ -7237,7 +7288,67 @@
     syncSiegeFabFace();
   }
 
+  /**
+   * One move as a tray row (All Cards, the SiegeKnight page): sigil, name and
+   * tag, caster, the Siege effect, cost gem and Advantage token. Live hand rows
+   * aim the move; the rest open its sheet.
+   */
+  function sfabCardRow(card, b, live) {
+    var cost = card.actionCost || 0;
+    var kind = card.signature ? ' is-ult' : (card.effect === 'EVOLVE' ? ' is-evo' : '');
+    var attr = live ? ' data-card-id="' + esc(card.instanceId) + '"' : ' data-spec-id="' + esc(card.instanceId || card.name) + '"';
+    return '<button type="button" class="sfab-qrow ' + elClass(card.element) + kind + (card.advantaged ? ' is-adv' : '') +
+      (live && !card.playable ? ' is-off' : '') + '"' + attr + ' style="--sfab-el:' + (EL_COLOR[card.element] || EL_COLOR.NEUTRAL) + '">' +
+      '<span class="sfab-sigil">' + icon(card.element) + '</span>' +
+      '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(card.name) + '</b>' +
+        (card.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : card.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') + '</span>' +
+        '<span class="sfab-qline"><span class="sfab-qowner">' + esc(card.ownerName || '') + '</span><span class="sfab-qeff">' + effectLabel(card) + '</span></span></span>' +
+      '<span class="sfab-qcost">' + (card.advantaged ? '<span class="sfab-qadvtok" title="Advantage">◆</span>' : '') +
+        '<span class="sfab-gem' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : cost) + '</span></span></button>';
+  }
+
+  /**
+   * One ledger action: who used what (and its AP), then a line per unit it
+   * touched — damage, heal, shield, KO — with the statuses that landed on it.
+   * System steps (ticks, reshuffles) keep their sentence.
+   */
+  function sfabLedgerRow(e, i) {
+    var side = String(e.side || 'sys').toLowerCase();
+    var statuses = e.statuses || [];
+    var byTarget = {};
+    statuses.forEach(function (st) { (byTarget[st.target] = byTarget[st.target] || []).push(st.status); });
+    var chip = function (status) {
+      var m = STATUS_META[status] || { icon: '', label: status };
+      return '<span class="sfab-ledger-status">' + m.icon + ' ' + esc(m.label) + '</span>';
+    };
+    var lines = (e.targets || []).map(function (t) {
+      var bits = '';
+      if (t.dmg) bits += '<span class="ledger-amt dmg">−' + t.dmg + '</span>';
+      if (t.heal) bits += '<span class="ledger-amt heal">+' + t.heal + '</span>';
+      if (t.shield) bits += '<span class="ledger-amt shield">◇ ' + t.shield + '</span>';
+      if (t.ko) bits += '<span class="ledger-amt ko">KO</span>';
+      var sts = (byTarget[t.name] || []).map(chip).join('');
+      delete byTarget[t.name];
+      return '<span class="sfab-ledger-hit"><b>' + esc(t.name) + '</b>' + bits + sts + '</span>';
+    });
+    // Statuses that landed without a hit on that unit (a pure debuff).
+    Object.keys(byTarget).forEach(function (name) {
+      lines.push('<span class="sfab-ledger-hit"><b>' + esc(name) + '</b>' + byTarget[name].map(chip).join('') + '</span>');
+    });
+    var who = e.actor
+      ? '<button type="button" class="sfab-ledger-actor" data-ledger-actor="' + i + '">' + esc(e.actor) + '</button>' : '';
+    var what = e.card
+      ? ' <span class="sfab-ledger-verb">used</span> <button type="button" class="sfab-ledger-card" data-ledger-card="' + i + '">' + esc(e.card) + '</button>' : '';
+    return '<div class="sfab-ledger-row ' + esc(side) + '">' +
+      '<span class="sfab-ledger-top">' + who + what + (e.cost >= 0 ? '<span class="sfab-ledger-cost">' + e.cost + ' AP</span>' : '') + '</span>' +
+      (lines.length ? '<span class="sfab-ledger-hits">' + lines.join('') + '</span>'
+        : '<span class="sfab-ledger-text">' + esc(e.text || '') + '</span>' + (ledgerTally(e) ? '<span class="sfab-ledger-tally">' + ledgerTally(e) + '</span>' : '')) +
+      '</div>';
+  }
+
   var SFAB_TILE_ICON = {
+    cards: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M17 7l3 1-3 12-3-1"/></svg>',
+    ledger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
     bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
     mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 4 6m0-6-4 6"/></svg>',
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
@@ -7285,12 +7396,12 @@
     var html = '';
     if (page === 'root') {
       var musicOn = siegeMusicOn();
-      html = '<div class="sfab-menu-head"><span class="sfab-menu-title">Battle menu</span>' +
+      html = '<div class="sfab-menu-head">' +
+        '<button type="button" class="sfab-mini is-left" data-go="ledger" aria-label="Turn ledger" title="Turn ledger">' + SFAB_TILE_ICON.ledger + '</button>' +
+        '<span class="sfab-menu-title">Battle menu</span>' +
         '<button type="button" class="sfab-mini" data-act="mute" aria-pressed="' + (!musicOn) + '" aria-label="' + (musicOn ? 'Mute music' : 'Unmute music') + '" title="' + (musicOn ? 'Mute music' : 'Unmute music') + '">' +
         (musicOn ? SFAB_TILE_ICON.sound : SFAB_TILE_ICON.mute) + '</button></div><div class="sfab-tiles">' +
-        '<button type="button" class="sfab-tile' + (k.ultReady ? ' is-ready' : '') + '" data-go="knight">' +
-          (k.artUrl ? '<span class="sfab-tile-art" ' + bgArtAttrs(k.artUrl, 120) + '></span>' : '<span class="sfab-tile-ico">' + SFAB_ICON.helm + '</span>') +
-          '<b>SiegeKnight</b><small>' + (k.ultReady ? 'Ultimate ready' : 'Passive · Ultimate') + '</small></button>' +
+        '<button type="button" class="sfab-tile" data-go="cards"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.cards + '</span><b>All Cards</b><small>Hand · Deck · Discard</small></button>' +
         '<button type="button" class="sfab-tile" data-go="bag"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.bag + '</span><b>Bag</b><small>' + items.length + ' item' + (items.length === 1 ? '' : 's') + '</small></button>' +
         '<button type="button" class="sfab-tile" data-go="quick"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quick + '</span><b>Quick Move</b><small>' + (b.hand || []).length + ' cards by cost</small></button>' +
         '<button type="button" class="sfab-tile" data-act="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>Soundtrack</small></button>' +
@@ -7302,10 +7413,29 @@
         (k.passiveName || k.passive ? '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><span class="sfab-ktag">Passive</span><b>' + esc(k.passiveName || 'Passive') + '</b></div>' +
           (k.passive ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(k.passive) + '</div>' : '') + '</div>' : '') +
         battleMenuUltBlock(k, true) +
-        '<div class="sfab-links">' +
-          (kit.length ? '<button type="button" class="sfab-link" data-act="sheet">Knight cards · ' + kit.length + '</button>' : '') +
-          '<button type="button" class="sfab-link" data-act="ledger">Turn ledger</button>' +
-        '</div>';
+        (kit.length ? '<div class="sfab-menu-label">Knight cards</div><div class="sfab-qlist">' +
+          kit.map(function (c) { return sfabCardRow(c, b, false); }).join('') + '</div>' : '');
+    } else if (page === 'cards') {
+      // All Cards: the hand, draw pile and discard as tabs in the tray. Hand
+      // rows aim the move; the piles are read-only and open the card's sheet.
+      var pile = sfab.cardsPile || 'hand';
+      var list = handSheetCards(b, pile).slice().sort(function (x, y) { return (x.actionCost || 0) - (y.actionCost || 0); });
+      var counts = { hand: (b.hand || []).length, deck: b.deck ? b.deck.length : (b.deckCount || 0), discard: b.discard ? b.discard.length : (b.discardCount || 0) };
+      html = '<div class="sfab-menu-title">All Cards · ' + b.actionPoints + '/' + (b.maxActionPoints || 5) + ' AP</div>' +
+        '<div class="sfab-tabs" role="tablist">' + [['hand', 'Hand'], ['deck', 'Deck'], ['discard', 'Discard']].map(function (t) {
+          return '<button type="button" role="tab" class="sfab-tab' + (pile === t[0] ? ' on' : '') + '" data-pile="' + t[0] + '" aria-selected="' + (pile === t[0]) + '">' +
+            t[1] + ' <b>' + counts[t[0]] + '</b></button>';
+        }).join('') + '</div>' +
+        (list.length ? '<div class="sfab-qlist">' + list.map(function (c) { return sfabCardRow(c, b, pile === 'hand'); }).join('') + '</div>'
+          : '<p class="sfab-empty">' + esc(HAND_SHEET_EMPTY[pile]) + '</p>');
+    } else if (page === 'ledger') {
+      var entries = b.turnLog || [];
+      var lastRound = null;
+      html = '<div class="sfab-menu-title">Turn ledger</div>' + (entries.length ? '<div class="sfab-ledger">' + entries.map(function (e, i) {
+        var head = '';
+        if (e.round !== lastRound) { lastRound = e.round; head = '<div class="sfab-ledger-round">Round ' + e.round + '</div>'; }
+        return head + sfabLedgerRow(e, i);
+      }).join('') + '</div>' : '<p class="sfab-empty">No actions yet.</p>');
     } else if (page === 'bag') {
       html = '<div class="sfab-menu-title">Knight\'s bag</div>' +
         (items.length ? '<div class="sfab-bag">' + items.map(function (it) {
@@ -7371,7 +7501,35 @@
     Array.prototype.forEach.call(host.querySelectorAll('[data-go]'), function (btn) {
       btn.addEventListener('click', function () { openBattleMenuPage(btn.getAttribute('data-go')); });
     });
-    Array.prototype.forEach.call(host.querySelectorAll('.sfab-qrow'), function (btn) {
+    Array.prototype.forEach.call(host.querySelectorAll('[data-pile]'), function (btn) {
+      btn.addEventListener('click', function () { sfab.cardsPile = btn.getAttribute('data-pile'); renderBattleMenu(); host.scrollTop = 0; });
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('[data-spec-id]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-spec-id');
+        var pools = [b.deck || [], b.discard || [], b.hand || [], knightKit(b)];
+        for (var i = 0; i < pools.length; i++) {
+          var hit = pools[i].find(function (c) { return (c.instanceId || c.name) === id; });
+          if (hit) { showCardDetails(hit, hit.ownerName); return; }
+        }
+      });
+    });
+    var ledgerRows = b.turnLog || [];
+    Array.prototype.forEach.call(host.querySelectorAll('[data-ledger-actor]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var u = ledgerUnit(b, ledgerRows[Number(btn.getAttribute('data-ledger-actor'))].actor);
+        if (!u) return;
+        if (u.knight) openBattleMenuPage('knight'); else showBattleUnitDetails(u);
+      });
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('[data-ledger-card]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var e = ledgerRows[Number(btn.getAttribute('data-ledger-card'))];
+        var spec = ledgerSpec(b, e.card, e.actor);
+        if (spec) showCardDetails(spec, e.actor);
+      });
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('.sfab-qrow[data-card-id]'), function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-card-id');
         var card = (b.hand || []).find(function (c) { return c.instanceId === id; });
@@ -7853,7 +8011,7 @@
     $('aimCancelBtn').addEventListener('click', function () { cancelSiegeAim(); });
     $('aimPlayBtn').addEventListener('click', playSiegeAim);
     $('menuLeftBtn').addEventListener('click', function () {
-      if (sfab.page === 'root') { closeSiegeFabPanels(); handSheetPile = 'hand'; toggleHandSheet(true); }
+      if (sfab.page === 'root') openBattleMenuPage('knight');
       else openBattleMenuPage('root');
     });
     $('menuRightBtn').addEventListener('click', function () {
@@ -7871,7 +8029,9 @@
         useKnightItemInBattle(item.id, b.knight.id);
         return;
       }
-      toggleSiegeFabMenu('knight');
+      // The HP/charge chips are the knight's own: they open the SiegeKnight page.
+      if (sfab.menu === 'knight' && sfab.page === 'knight') { closeSiegeFabPanels(); return; }
+      openBattleTrayPage(b && b.knight && b.knight.ultReady && b.phase === 'PLAYER_INPUT' ? 'ult' : 'knight');
     }
     $('sfabHpChip').addEventListener('click', onVitalsChip);
     $('sfabChargeChip').addEventListener('click', onVitalsChip);

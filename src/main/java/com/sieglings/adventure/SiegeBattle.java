@@ -42,6 +42,10 @@ class SiegeBattle {
     private int tallyHeal;
     private int tallyShield;
     private int tallyKo;
+    /** Per-target outcome of the open tally: name → {dmg, heal, shield, ko}, in hit order. */
+    private final Map<String, Map<String, Object>> tallyTargets = new LinkedHashMap<>();
+    /** Statuses the open tally inflicted, in order: {status, target}. */
+    private final List<Map<String, Object>> tallyStatuses = new ArrayList<>();
     /**
      * Kills landed this battle, keyed by the combatant id that struck the blow.
      * Drained at battle-won time to hand out the killing-blow XP bonus. Keyed by
@@ -160,6 +164,8 @@ class SiegeBattle {
         tallyHeal = 0;
         tallyShield = 0;
         tallyKo = 0;
+        tallyTargets.clear();
+        tallyStatuses.clear();
     }
 
     /** Closes the tally window and writes its non-zero totals onto {@code entry}. */
@@ -170,6 +176,33 @@ class SiegeBattle {
         if (tallyHeal > 0) entry.put("heal", tallyHeal);
         if (tallyShield > 0) entry.put("shield", tallyShield);
         if (tallyKo > 0) entry.put("ko", tallyKo);
+        // Who took what, and which statuses landed, so the ledger reads as
+        // "X used Y → Z −6, Burn" rather than a bare total.
+        if (!tallyTargets.isEmpty()) {
+            List<Map<String, Object>> targets = new ArrayList<>();
+            tallyTargets.forEach((name, t) -> {
+                Map<String, Object> row = new LinkedHashMap<>(t);
+                row.put("name", name);
+                targets.add(row);
+            });
+            entry.put("targets", targets);
+        }
+        if (!tallyStatuses.isEmpty()) entry.put("statuses", new ArrayList<>(tallyStatuses));
+    }
+
+    private String combatantName(Object id) {
+        if (!(id instanceof String s)) return null;
+        for (Combatant c : combatants) if (c.getId().equals(s)) return c.getName();
+        return null;
+    }
+
+    private void tallyTarget(Object id, String key, int amount, boolean ko) {
+        String name = combatantName(id);
+        // A zero-amount event (a leech that healed nothing) did nothing to report.
+        if (name == null || (amount <= 0 && !ko)) return;
+        Map<String, Object> t = tallyTargets.computeIfAbsent(name, k -> new LinkedHashMap<>());
+        if (amount > 0) t.merge(key, amount, (a, b) -> ((Number) a).intValue() + ((Number) b).intValue());
+        if (ko) t.put("ko", true);
     }
 
     private void tally(Map<String, Object> e) {
@@ -178,10 +211,27 @@ class SiegeBattle {
         switch (String.valueOf(e.get("type"))) {
             case "hit", "knightHit" -> {
                 tallyDamage += Math.max(0, amount);
-                if (Boolean.TRUE.equals(e.get("ko"))) tallyKo++;
+                boolean ko = Boolean.TRUE.equals(e.get("ko"));
+                if (ko) tallyKo++;
+                tallyTarget(e.get("targetId"), "dmg", Math.max(0, amount), ko);
             }
-            case "heal", "revive" -> tallyHeal += Math.max(0, amount);
-            case "shield" -> tallyShield += Math.max(0, amount);
+            case "heal", "revive" -> {
+                tallyHeal += Math.max(0, amount);
+                tallyTarget(e.get("targetId"), "heal", Math.max(0, amount), false);
+            }
+            case "shield" -> {
+                tallyShield += Math.max(0, amount);
+                tallyTarget(e.get("targetId"), "shield", Math.max(0, amount), false);
+            }
+            case "status" -> {
+                String name = combatantName(e.get("targetId"));
+                if (name != null && e.get("status") != null) {
+                    Map<String, Object> st = new LinkedHashMap<>();
+                    st.put("status", String.valueOf(e.get("status")));
+                    st.put("target", name);
+                    tallyStatuses.add(st);
+                }
+            }
             default -> { }
         }
     }

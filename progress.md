@@ -1,3 +1,54 @@
+Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
+
+- November 30, 2026 **Siege turn ledger: who used what, on whom, for how much, and which statuses landed.**
+  - **Server (`SiegeBattle`).** The action tally that already summed dmg/heal/shield/ko now also records:
+    - per-target outcomes: `targets: [{name, dmg?, heal?, shield?, ko?}]`, in hit order.
+    - inflicted statuses: `statuses: [{status, target}]`, from the `status` presentation events every `applyStatus` path fires.
+    - Both go on the ledger row through `stampTally`. Zero-amount events (a leech that healed nothing) are skipped. Ticks between actions stay out of the window, as before.
+  - **Client (`sfabLedgerRow`, phone ledger tray).**
+    - Each row reads "<Actor> used <Card> · N AP".
+    - Then one line per unit it touched: "→ Cinder Husk −3 [🔥 Burn]", with heal, shield ◇ and KO chips, and status chips from `STATUS_META`.
+    - A status that landed without a hit gets its own line.
+    - System steps (unused AP → charge, reshuffles) keep their sentence. The actor and card stay tappable.
+  - **Pins.** `adventure.js?v=178`, `siege-fab.css?v=16`.
+  - **Verification.**
+    - `SiegeLedgerAmountsTest` gains `aDamageRowNamesWhoItHitAndForHowMuch`: the per-target damage sums to the row total, a single-target hit names its target, and every status entry names its status and target. That class and `SiegeBattleCheckpointTest` pass (3 + 1).
+    - Real run at 390x844: the ledger tray showed "Cinder Husk used Strike → Emberfox −5", "Emberfox used Emberfox Poke · 0 AP → Cinder Husk −3 🔥 Burn", and the server row carried `statuses:[{BURN, Cinder Husk}]`. No page errors.
+
+Original prompt: Make the SiegeKnight button yellow to match the Arena version.
+
+- November 30, 2026 **Siege battle menu: the SiegeKnight wing wears the Arena Knight wing's yellow.**
+  - **Change.** On the battle menu's root page, `syncBattleMenuWings` tags the left wing `.sfab-knight-wing`. It uses the Arena `.ab-trainer` flank colours: a dark navy fill, a faint gold rim, and `#ffd700` text. That is the Arena's `--accent`; Siege's own `--accent` is orange, so the hex is written out.
+    - **Ultimate ready.** It takes the Arena's ready look: a bright gold rim and warm fill, and pulses. The pulse is a brightness/saturate beat, since the flank's clip path would cut off the Arena's box-shadow pulse, and `style.css` isn't loaded on Siege anyway.
+    - **Other pages.** The class comes off, so ‹ Menu stays plain.
+  - **Pins.** `adventure.js?v=177`, `siege-fab.css?v=15`.
+  - **Verification.** `node --check`. Real run at 390x844: the root wing reads SiegeKnight in gold on the dark plate, the SiegeKnight page's left wing is the plain ‹ Menu, and there are no page errors.
+
+Original prompt: In the Siege battle menu: tapping the FAB (S) should open the S menu; replace the SiegeKnight tile with "All Cards" and make the All Cards popup a tray; add a Turn ledger button in the left corner as a tray; choosing a Look in a Siegeling sheet shouldn't close the tray; drop the Knight cards / ledger links and combine the knight card into a no-scroll SiegeKnight tray.
+
+- November 30, 2026 **Siege phone battle menu: S opens the Siegelings menu; All Cards, ledger and SiegeKnight as trays.**
+  - **Change (`adventure.js`, `siege-fab.css`; built on #1316's detail-tray system).**
+    - **FAB.** With the battle menu open (S face), tapping the FAB closes the menu and opens the shield navigation, as on the map. Closing the shield brings the knight back.
+    - **Root page.**
+      - Tiles: **All Cards** · Bag · Quick Move / Music · Help · Quit.
+      - Head corners: Turn ledger (left) and mute (right).
+      - Left wing: **SiegeKnight** (it was "All cards").
+    - **SiegeKnight page.** Plate, Passive, Ultimate (with Use Ultimate when ready), and the knight's cards as rows (`sfabCardRow`). The Knight cards / Turn ledger links are gone. `fitBattleMenuTray` sizes this page to its content, rising past the battlefield edge up to the top bar, so it doesn't scroll. The HP and charge chips open it (or the Ultimate page when ready).
+    - **All Cards page.** Hand / Deck / Discard tabs with counts and rows sorted by AP. Hand rows aim the move; Deck and Discard rows open the card sheet, whose Back returns to the same tab.
+    - **Ledger page.** Rounds, actor and card (tappable to their sheets), AP, text and tallies, with the accent bar green for you and red for foes.
+    - **Popups routed into trays.** In the phone battle dock, `toggleHandSheet(true)` and `toggleLedger(true)` open these pages instead of the old popups, so the log ticker and the rim pile badges land there too. `openBattleTrayPage` suppresses the opening tap's outside-close.
+    - **Look picker.** It repaints only the battle lines (`renderSpriteLine`). The full `renderBattle()` went through `showScreen`, which closes every FAB tray, and that is why picking a Look shut the sheet.
+  - **Pins.** `adventure.js?v=176`, `siege-fab.css?v=13`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - **Root.** Tiles All Cards, Bag, Quick Move, Music, Help, Quit; corners Turn ledger and Mute; wings SiegeKnight | Close.
+    - **FAB.** The S tap opened the shield (state open, menu closed), and closing it restored the knight face.
+    - **SiegeKnight page.** No scroll (scrollHeight ≤ clientHeight), 0 links, 1 knight card row, wings ‹ Menu | Close.
+    - **All Cards.** 6 hand rows. The Deck tab showed 1 row, its sheet's Back returned to Deck.
+    - **Ledger.** The corner button opened 2 rows with no popup.
+    - **Routing.** The log ticker opened the ledger page, the draw badge opened All Cards on Deck, and the HP chip opened the SiegeKnight page.
+    - **Look fix.** Read in the code, not run: local cards have no art, so no Look picker appears.
+    - No page errors.
+
 Original prompt: Smooth out the music tray transition, then deploy.
 
 - November 30, 2026 **Music tray: an even iris in and out.**
