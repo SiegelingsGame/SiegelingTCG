@@ -642,6 +642,9 @@
     var nodes = document.querySelectorAll('.sn-flank, .sg-stage-mode');
     for (var i = 0; i < nodes.length; i++) {
       if (nodes[i].closest('[hidden]')) continue;
+      // Wings parked out of sight (the landing keeps two hidden for later) don't count.
+      var cs = getComputedStyle(nodes[i]);
+      if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.1) continue;
       var r = nodes[i].getBoundingClientRect();
       if (r.width && Math.abs(r.top + r.height / 2 - cy) < fab.height / 2) out.push({ el: nodes[i], rect: r });
     }
@@ -659,33 +662,54 @@
     var w = p.offsetWidth;
     var found = visibleFab();
     var fab = found && found.rect;
-    var bottom, cx, cyUp, rad, dy;
+    var bottom, cx, cyUp, rad, dy, docked = false, trayLeft = null;
     if (fab) {
-      // The Arena's geometry (style.css .drawer.is-fab-tray): the foot sits
-      // 2px below the flanks' top edge so the rims overlap, and the divot is
-      // the flanks' own cut circle, centred half a flank height below the foot.
-      var flankH = cssPx('--sn-flank-h', 56);
       cx = fab.left + fab.width / 2;
       cyUp = vh - (fab.top + fab.height / 2);
       rad = cssPx('--sn-flank-r', fab.width / 2 + 5);
-      // Rest on the flanks actually there (a page's wings can be taller than
-      // the shield's); with none, where the shield's flanks would stand.
       var flanks = fabFlanks(fab);
-      var top = fab.top + fab.height / 2 - flankH / 2;
-      var layers = [fabLayer(found.el)];
-      var inPage = false;
-      flanks.forEach(function (f) {
-        top = Math.min(top, f.rect.top);
-        var layer = fabLayer(f.el);
-        if (layer) layers.push(layer); else inPage = true;
-      });
-      // Wings drawn in the page itself (the hub's) can't be layered over the
-      // tray, so the foot meets their top edge instead of lapping under it.
-      bottom = Math.round(vh - top - (inPage ? 0 : 2));
-      dy = flankH / 2 + (bottom - Math.round(cyUp + flankH / 2 - 2));
-      // Under the lowest of the FAB row's layers, so every rim laps the foot.
-      var z = Math.min.apply(null, layers.filter(function (n) { return n > 1; }).concat([100000]));
-      p.style.zIndex = z < 100000 ? String(z - 1) : '';
+      var hasLeft = flanks.some(function (f) { return f.rect.right <= cx; });
+      var hasRight = flanks.some(function (f) { return f.rect.left >= cx; });
+      // The Arena's docked look only holds with a wing on each side: they
+      // hide the tray's foot and their cuts close the ring round the S. One
+      // wing or none would leave the foot hanging in the open, so the tray
+      // then floats just clear of the FAB row instead.
+      docked = hasLeft && hasRight;
+      // Docked, the foot follows the wings' top edge; floating, it clears the
+      // whole row, S included.
+      var wingTop = Infinity;
+      flanks.forEach(function (f) { wingTop = Math.min(wingTop, f.rect.top); });
+      var top = docked ? wingTop : Math.min(fab.top, wingTop);
+      if (docked) {
+        // The Arena's geometry (style.css .drawer.is-fab-tray): the foot sits
+        // 2px below the wings' top edge so the rims overlap, and the divot is
+        // the wings' own cut circle round the S.
+        var layers = [fabLayer(found.el)];
+        var inPage = false;
+        flanks.forEach(function (f) {
+          var layer = fabLayer(f.el);
+          if (layer) layers.push(layer); else inPage = true;
+        });
+        bottom = Math.round(vh - top - (inPage ? 0 : 2));
+        // Wings drawn in the page itself (the hub's) can't be layered over the
+        // tray: the foot meets their top edge, and the tray stays on top of
+        // the page (under the FAB row it would sit beneath the hub's layers).
+        var z = Math.min.apply(null, layers.filter(function (n) { return n > 1; }).concat([100000]));
+        p.style.zIndex = !inPage && z < 100000 ? String(z - 1) : '';
+        // Side edges land on the wings' top corners, 16px in from each pointed
+        // tip, as the Arena's --arena-tray-w does for its own flanks.
+        var lo = Infinity, hi = -Infinity;
+        flanks.forEach(function (f) { lo = Math.min(lo, f.rect.left); hi = Math.max(hi, f.rect.right); });
+        w = Math.round(hi - lo - 32);
+        p.style.width = w + 'px';
+        trayLeft = Math.round(lo + 16);
+      } else {
+        bottom = Math.round(vh - top + 10);
+        p.style.zIndex = '';
+        p.style.width = '';
+        w = p.offsetWidth;
+      }
+      dy = bottom - cyUp;
     } else {
       var r = trayOpener && trayOpener.getBoundingClientRect();
       var low = r && r.width && r.top > vh / 2;
@@ -696,8 +720,10 @@
       dy = bottom - cyUp;
       p.style.zIndex = '';
     }
-    var left = Math.max(8, Math.min(vw - w - 8, Math.round(fab ? cx - w / 2 : (vw - w) / 2)));
-    p.classList.toggle('hm-on-fab', Boolean(fab));
+    var left = trayLeft !== null ? trayLeft
+      : Math.max(8, Math.min(vw - w - 8, Math.round(fab ? cx - w / 2 : (vw - w) / 2)));
+    // hm-on-fab: docked foot and divot. The iris grows from the S either way.
+    p.classList.toggle('hm-on-fab', docked);
     p.style.left = left + 'px';
     p.style.bottom = bottom + 'px';
     p.style.setProperty('--hm-bottom', bottom + 'px');

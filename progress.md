@@ -15,7 +15,23 @@ Original prompt: Wherever the music player is shown it should be the new tray fo
     - **Hub exception.** The hub's wings are drawn in the page and can't be layered over the tray, so there the foot meets their top edge with no overlap.
     - **Measured** (foot / flank top / divot centre / FAB centre): Arena 767/765/795/793; landing 770/768/802/800 with the flank rim on top; hub 772/772/802/800; Arena landscape 330/328/353/351 with the flank rim on top; Siege 774/none/802/800.
     - **Animation.** The iris was sampled mid-open: `clip-path` grows from `circle(36px)` at the FAB through `circle(70%+19px)` and `circle(127%+5px)` to `circle(150%)` with opacity 0.3 → 1 over ~350ms, and the reverse runs on close before removal. The Arena tray keeps its own clip-path iris.
-  - **Pins.** `hub-music.js?v=16`, `hub-music.css?v=7`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
+  - **Joints (follow-up from 3x close-ups).** The numbers above said flush, but zoomed in, three joints were wrong:
+    - Siege has no wings, so its S just kissed a flat gold line.
+    - The landing has one wing, so the tray's foot and square corner hung over empty space beside SCROLL.
+    - On the hub the tray's sides stuck out about 2px past the wings' corners.
+  - **The fix.** The Arena's docked look only holds with a wing on each side of the S:
+    - **Wings on both sides** (Arena, hub): docked. The foot follows the wings' top edge, sitting 2px under it where the wings float above the page and exactly on it for the hub's in-page wings. The side edges land on the wings' top corners (16px in from each tip).
+    - **One wing or none** (landing, Siege): the tray floats 10px clear of the FAB row with all four corners rounded, no divot, and still irises from the S.
+    - **Hidden wings.** The landing's two parked `visibility: hidden` wings no longer count.
+    - **Hub dimming.** Its tray looked dimmed in the first close-up. That was the hub's install tip remounting over the test, not the tray.
+  - **Final measurements** (foot / wing top, edges / wing corners):
+    - Arena: 767/765, 26–364 / 26–364
+    - Hub 390: 772/772, 28–362 / 28–362
+    - Hub 320: 496/496
+    - Arena landscape: 330/328
+    - Landing (float): 758, 10px over the wing
+    - Siege (float): 759, 10px over the FAB
+  - **Pins.** `hub-music.js?v=17`, `hub-music.css?v=7`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
   - **Verification.** `node --check`. Headless Chromium against the merged tree, with a song resumed:
     - Pages and sizes: landing at 390x844, hub at 390x844, 320x568 and 1920x1080, Siege at 390x844, and the Arena's landscape fallback at 844x390.
     - Each time the panel is `hm-tray hm-on-fab`, on screen, with its foot above the FAB's centre and nothing overflowing the tray.
