@@ -1,3 +1,12 @@
+Original prompt: Deploy
+
+- November 30, 2026 **Merged main (#1311 music FAB tray) and fixed the Siege battle menu's Music tile.**
+  - **Fix.** The Music tile clicked the top bar's `[data-music-open]` during its own tap. hub-music's document listener then saw that same tap as one "outside" the freshly opened tray and closed it at once. The click is now deferred a tick (`setTimeout`), and the tile opens #1311's docked music tray. Pin `adventure.js?v=173`.
+  - **Verification.** `node --check` on adventure.js and hub-music.js. Merged build, real run, headless Chromium at 390x844:
+    - Music tile → `[data-music-panel]` present, with Battle Theme II playing in the tray.
+    - The map flow is unchanged: knight face → tray (S) → War Deck → S opens the shield → knight back.
+    - No page errors.
+
 Original prompt: On the map the FAB should be your SiegeKnight icon and transition to the S when its menu opens; when it's the S, tapping opens the S (Siegelings) menu. Change the "Siegelings menu" option to "War Deck", showing all moves and abilities for each creature.
 
 - November 30, 2026 **Siege phone map: knight FAB → S, and the War Deck.**

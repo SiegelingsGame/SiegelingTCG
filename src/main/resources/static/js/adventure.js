@@ -7188,7 +7188,9 @@
         closeSiegeFabPanels();
         if (act === 'sheet') showKnightSheet();
         else if (act === 'ledger') toggleLedger(true);
-        else if (act === 'music') { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }
+        // Deferred: this tap is still bubbling, and hub-music closes its tray
+        // on any document tap outside it, so opening now would shut at once.
+        else if (act === 'music') setTimeout(function () { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }, 0);
         else if (act === 'quit') quitRun();
         else if (act === 'key') openLegend();
       });
