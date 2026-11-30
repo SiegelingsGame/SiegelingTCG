@@ -1,3 +1,9 @@
+Original prompt: Add a help button to that list before the quit button.
+
+- November 30, 2026 **Siege phone battle menu: Help tile.**
+  - **Change.** The battle menu's tile grid now reads SiegeKnight, Bag, Mute, Music, Help, Quit (a 3x2 grid). Help opens a `help` page with five short rules panels: Your turn, End Turn, Speed, Advantage and Knight HP. Under them is a Statuses list built from `STATUS_META`, so it matches the engine, and links to Map key (`openLegend`) and Turn ledger. The wings read ‹ Menu | Close. Pins `adventure.js?v=167`, `siege-fab.css?v=4`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844: the tiles are `[SiegeKnight, Bag, Mute, Music, Help, Quit]`. Help opens with 13 statuses and the wings ‹ Menu | Close, and ‹ Menu returns to the tiles. No page errors.
+
 Original prompt: When the knight FAB opens, rotate it to the Siegelings FAB like Arena. Shrink the tray to the bottom of the battle space. First menu: SiegeKnight, Bag, Mute, Music, Quit. SiegeKnight opens passive/ultimate, Bag opens the bag. When the Ultimate is ready the knight button glows; tapping it goes straight to the Ultimate screen, Knight menu on the left flank, Unleash on the right.
 
 - November 30, 2026 **Siege phone battle menu: paged tray, FAB flip, Ultimate shortcut.**

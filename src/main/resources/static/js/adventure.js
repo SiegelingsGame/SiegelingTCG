@@ -7014,6 +7014,7 @@
     mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 4 6m0-6-4 6"/></svg>',
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
     music: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    help: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>',
     quit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>'
   };
 
@@ -7062,6 +7063,7 @@
         '<button type="button" class="sfab-tile" data-go="bag"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.bag + '</span><b>Bag</b><small>' + items.length + ' item' + (items.length === 1 ? '' : 's') + '</small></button>' +
         '<button type="button" class="sfab-tile" data-act="mute" aria-pressed="' + (!musicOn) + '"><span class="sfab-tile-ico">' + (musicOn ? SFAB_TILE_ICON.sound : SFAB_TILE_ICON.mute) + '</span><b>' + (musicOn ? 'Mute' : 'Unmute') + '</b><small>' + (musicOn ? 'Sound on' : 'Muted') + '</small></button>' +
         '<button type="button" class="sfab-tile" data-act="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>Soundtrack</small></button>' +
+        '<button type="button" class="sfab-tile" data-go="help"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.help + '</span><b>Help</b><small>How battles work</small></button>' +
         '<button type="button" class="sfab-tile is-danger" data-act="quit"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quit + '</span><b>Quit</b><small>Saves the run</small></button>' +
       '</div>';
     } else if (page === 'knight') {
@@ -7079,6 +7081,26 @@
           return '<button type="button" class="sfab-item' + (state.knightSelectedItem === it.id ? ' sel' : '') + '" data-item-id="' + esc(it.id) + '">' +
             '<span class="sfab-item-ico">' + pxIcon('item:' + it.id, it.icon) + '</span><span class="sfab-item-text"><b>' + esc(it.name) + '</b><small>' + esc(it.effect || '') + '</small></span></button>';
         }).join('') + '</div>' : '<p class="sfab-empty">The bag is empty. Caches and caravans stock it.</p>');
+    } else if (page === 'help') {
+      // How a Siege battle turn works, in the tray's move panels; statuses
+      // come from STATUS_META so the list matches the engine's.
+      var tips = [
+        ['Your turn', 'You get ' + (b.maxActionPoints || 5) + ' AP each round. Cards cost AP: tap one to aim it, or drag it onto the battlefield.'],
+        ['End Turn', 'AP you leave unspent charges your SiegeKnight\'s Ultimate (the gold half-ring). When the button glows, tap it to unleash.'],
+        ['Speed', 'The team with more total Speed acts first each round; the track at the top shows who leads.'],
+        ['Advantage', 'A card marked ◆ Advantage gains its extra effect because its element beats the target\'s.'],
+        ['Knight HP', 'The green half-ring is your SiegeKnight. If it falls, the expedition ends.']
+      ];
+      var statuses = Object.keys(STATUS_META).map(function (key) {
+        var m = STATUS_META[key];
+        return '<span class="sfab-help-status"><b>' + m.icon + ' ' + esc(m.label) + '</b> ' + esc(m.tip) + '</span>';
+      }).join('');
+      html = '<div class="sfab-menu-title">How battles work</div>' +
+        tips.map(function (t) {
+          return '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><b>' + esc(t[0]) + '</b></div><div class="sfab-move-desc">' + esc(t[1]) + '</div></div>';
+        }).join('') +
+        '<div class="sfab-menu-label">Statuses</div><div class="sfab-help-statuses">' + statuses + '</div>' +
+        '<div class="sfab-links"><button type="button" class="sfab-link" data-act="key">Map key</button><button type="button" class="sfab-link" data-act="ledger">Turn ledger</button></div>';
     } else {
       html = battleMenuPlate(k) + battleMenuUltBlock(k, false);
     }
@@ -7104,6 +7126,7 @@
         else if (act === 'ledger') toggleLedger(true);
         else if (act === 'music') { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }
         else if (act === 'quit') quitRun();
+        else if (act === 'key') openLegend();
       });
     });
   }

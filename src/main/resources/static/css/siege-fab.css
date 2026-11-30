@@ -488,3 +488,7 @@ body.siege-fab[data-screen="battleScreen"] .sn-fab.sfab-ult-ready .sn-emblem { a
 /* The tray is height-capped to the battlefield's edge, so its panels keep
    their natural height and the tray scrolls rather than squashing them. */
 #knightMenu > * { flex-shrink: 0; }
+/* Help page: statuses as a compact list. */
+.sfab-help-statuses { display: grid; gap: 4px; }
+.sfab-help-status { padding: 5px 9px; border: 1px solid rgba(217, 180, 95, .25); border-radius: 9px; background: rgba(8, 12, 32, .4); color: rgba(232, 236, 250, .85); font: 600 11.5px/1.3 system-ui, sans-serif; }
+.sfab-help-status b { color: #fff3d2; font-weight: 800; }
