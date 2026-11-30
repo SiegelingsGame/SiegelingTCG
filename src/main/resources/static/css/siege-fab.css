@@ -869,3 +869,51 @@ body.siege-fab.sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; 
 .sfab-ledger-hit b { color: #e6ecff; font: 700 12px/1.2 system-ui, sans-serif; }
 .sfab-ledger-row .ledger-amt.ko { color: #fff; background: rgba(255, 80, 60, .45); }
 .sfab-ledger-status { padding: 1px 7px; border: 1px solid rgba(200, 150, 255, .45); border-radius: 99px; background: rgba(120, 60, 200, .18); color: #e2c8ff; font: 800 10.5px/1.3 system-ui, sans-serif; }
+
+/* ---- Battle top: no Play Menu bar --------------------------------------- */
+/* Play Menu, Music and the save Menu all live in the FAB's battle tray, so the
+   battle drops the top bar. The page starts right under the blur-and-darken
+   band an installed iOS 26 web app draws below the status bar (--sn-sat); the
+   tracker sits there, sharp, and takes the freed height. */
+body.siege-fab[data-screen="battleScreen"] .siege-topbar { display: none; }
+body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: calc(var(--sn-sat) + 4px); }
+body.siege-fab[data-screen="battleScreen"] .speed-track {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px 10px;
+  padding: 9px 12px 8px;
+  border-radius: 14px;
+}
+body.siege-fab[data-screen="battleScreen"] .track-round { font-size: 13px; padding: 4px 9px; align-self: center; }
+body.siege-fab[data-screen="battleScreen"] .track-lanes { gap: 13px; padding: 3px 0; }
+body.siege-fab[data-screen="battleScreen"] .track-lane { gap: 10px; }
+body.siege-fab[data-screen="battleScreen"] .lane-label { font-size: 11px; width: 56px; flex-basis: 56px; }
+body.siege-fab[data-screen="battleScreen"] .lane-label b { font-size: 13px; }
+body.siege-fab[data-screen="battleScreen"] .lane-bar { --runner-r: 14px; height: 14px; border-radius: 7px; }
+body.siege-fab[data-screen="battleScreen"] .lane-fill { border-radius: 7px; }
+body.siege-fab[data-screen="battleScreen"] .lane-runner.img { width: 28px; height: 28px; border-width: 2px; }
+body.siege-fab[data-screen="battleScreen"] .lane-runner:not(.img) { font-size: 15px; }
+body.siege-fab[data-screen="battleScreen"] .lane-flag { font-size: 13px; }
+/* Advantage gets its own full-width row under the race. */
+body.siege-fab[data-screen="battleScreen"] .advantage-lane {
+  grid-column: 1 / -1;
+  max-width: none;
+  margin: 0;
+  padding: 8px 0 0;
+  border-left: 0;
+  border-top: 1px solid rgba(255, 208, 102, .2);
+  gap: 10px;
+}
+body.siege-fab[data-screen="battleScreen"] .advantage-label { font-size: 10px; }
+body.siege-fab[data-screen="battleScreen"] .advantage-queue {
+  flex: 1 1 auto;
+  justify-content: space-between;
+  padding: 3px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+body.siege-fab[data-screen="battleScreen"] .advantage-queue::-webkit-scrollbar { display: none; }
+body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 34px; height: 34px; flex: 0 0 34px; font-size: 14px; }
+body.siege-fab[data-screen="battleScreen"] .advantage-arrow { font-size: 15px; margin: 0 2px; }
+body.siege-fab[data-screen="battleScreen"] .track-first { display: none; }

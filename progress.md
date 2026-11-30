@@ -1,5 +1,17 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- November 30, 2026 **Phone HUDs clear the iOS status-bar blur; end screen exits straight to loading.**
+  - **Arena (`play-next.css?v=29`).** The phone HUD's name row starts right under the blur-and-darken band an installed iOS 26 web app draws ~40pt below the status bar (`--sn-sat` + 2px). Names and HP bars no longer smear. The thin split HP strip stays up in the status-bar inset.
+  - **End screen (`game.js?v=382` on every page that includes it).** "Main Menu" now keeps the end screen up and disables its buttons until the hub replaces the page. Before, `leaveEndScreenToHome` reset the overlay first, so the board sat on screen for the whole navigation ("back to the arena, then loading"). A bfcache `pageshow` re-enables the buttons.
+  - **Siege battle on phone (`siege-fab.css?v=17`).** The top bar (Play Menu, Music, Menu) is hidden in battle, since the FAB tray covers all three. The page starts at `--sn-sat` + 4px.
+    - The speed tracker takes the freed height. The race lanes have bigger runners (28px) and labels.
+    - Advantage moves to its own full-width row with 34px chips.
+    - "You act first" is dropped; the 🏁 and the ADV holder already say it.
+  - Verification:
+    - `node --check js/game.js`.
+    - Local Spring Boot, headless Chromium at 390x844: a solo Arena match with `--device-safe-top` 47px and `--sn-sat` 87px puts the name row at 95px, below the 87px band.
+    - A Siege battle with `--sn-sat` at 0 and at 87px: the top bar is `display:none` and the tracker spans 93–221px with the advantage row inside it. The stage, hand and dock still fit 844px with no page scroll (scrollHeight 844), and the 4-chip queue doesn't overflow.
+
 - November 30, 2026 **Landing page autoplays the Loading Theme; music carries across pages and loading screens.**
   - `hub-music.js` gets a `data-autoinit="landing"` mode, which `index.html` now uses (`hub-music.js?v=20` on every page that includes it, `landing.js?v=75`).
     - A fresh landing visit starts the playlist on the Loading Theme, which is the lead track.
