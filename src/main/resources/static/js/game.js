@@ -8946,6 +8946,10 @@ window.requestRematch = requestRematch;
 
 async function leaveEndScreenToHome() {
     const wasOnline = Boolean(gameState?.multiplayer && multiplayerSession?.roomId && multiplayerSession?.playerToken);
+    // The end screen stays up until the hub replaces this page. Resetting it
+    // first uncovered the board, which then sat on screen for the whole
+    // navigation, so leaving read as "back to the arena, then loading".
+    document.querySelectorAll('#gameOverActions button').forEach((btn) => { btn.disabled = true; });
     if (wasOnline) {
         await fetchJson(apiUrls('/api/match/end-home'), {
             method: 'POST',
@@ -8957,16 +8961,17 @@ async function leaveEndScreenToHome() {
         });
         clearMultiplayerSession();
         clearRoomPolling();
-    }
-    resetGameOverOverlayState();
-    gameState = null;
-    if (wasOnline) {
         window.location.href = '/home';
         return;
     }
     returnToHome();
 }
 window.leaveEndScreenToHome = leaveEndScreenToHome;
+// Back from the hub can restore this page from the bfcache, end screen and all.
+window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    document.querySelectorAll('#gameOverActions button').forEach((btn) => { btn.disabled = false; });
+});
 
 function loadSavedAuthToken() {
     try {
