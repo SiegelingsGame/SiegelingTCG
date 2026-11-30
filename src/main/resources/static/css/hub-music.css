@@ -119,6 +119,8 @@
 .hm-panel.is-playing .hm-main .hm-ic-pause { display:block; }
 .hm-panel.is-playing .hm-main .hm-ic-play { display:none; }
 .hm-controls button:active { transform:scale(.94); }
+/* Round buttons never give up width to a narrow row. */
+.hm-controls button { flex:0 0 auto; }
 
 /* The track list is the panel's one scrolling region, grouped as the soundtrack is. */
 .hm-list {
@@ -244,3 +246,103 @@ body > .hm-panel { position:fixed; z-index:10050; }
 /* Rows now carry two buttons beside the song; the grid track must be allowed
    to shrink below the row's min-content or the + overflows a narrow phone. */
 .hm-list ul { grid-template-columns:minmax(0, 1fr); }
+
+/* ---- The tray --------------------------------------------------------------
+   Every music player is a FAB tray: the Arena's docked one (.hm-docked, inside
+   #drawerMusic, which supplies the rim and surface) and the one every other
+   page opens (.hm-tray, which is its own rim and surface). game.js and
+   hub-music.js placeTray() set --hm-dx/--hm-dy/--hm-dr: the FAB's centre,
+   measured from the tray's left edge and its foot, and the divot radius. */
+.hm-panel.hm-tray {
+  position:fixed; top:auto; right:auto; z-index:10050;
+  /* The Arena tray's width (style.css --arena-tray-w): from the left flank's
+     top corner to the right one's, each flank its half of the dock up to its
+     max-width, so the tray is always exactly as wide as the FAB HUD's top. */
+  --hm-flank-max:210px;
+  --hm-dock-pad:max(10px, env(safe-area-inset-left, 0px));
+  width:calc(2 * min((100vw - 2 * var(--hm-dock-pad) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--hm-flank-max))
+    + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+  max-height:min(72vh, 560px, calc(100dvh - var(--hm-bottom, 0px) - env(safe-area-inset-top, 0px) - 16px));
+  border:2px solid #d9b45f; border-radius:20px;
+  background:
+    linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--el) 14%, transparent) 100%),
+    linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
+  box-shadow:0 -14px 30px rgba(0,0,0,.45), 0 0 44px -16px color-mix(in srgb, var(--el) 55%, transparent);
+  animation:hmIris .42s cubic-bezier(.24,.72,.28,1) both;
+}
+.hm-panel.hm-tray.is-closing { animation:hmIrisOut .26s cubic-bezier(.45,0,.65,1) both; }
+/* Docked on the S medallion: square foot, and a gold-rimmed divot round it. */
+.hm-panel.hm-tray.hm-on-fab {
+  border-radius:20px 20px 0 0;
+  -webkit-mask:radial-gradient(circle at var(--hm-dx) calc(100% + var(--hm-dy)), transparent calc(var(--hm-dr) - .5px), #000 var(--hm-dr));
+  mask:radial-gradient(circle at var(--hm-dx) calc(100% + var(--hm-dy)), transparent calc(var(--hm-dr) - .5px), #000 var(--hm-dr));
+  background:
+    radial-gradient(circle at var(--hm-dx) calc(100% + var(--hm-dy)),
+      transparent calc(var(--hm-dr) + .5px), #d9b45f calc(var(--hm-dr) + 1px),
+      #d9b45f calc(var(--hm-dr) + 2px), transparent calc(var(--hm-dr) + 2.5px)) border-box,
+    linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--el) 14%, transparent) 100%) border-box,
+    linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+  padding-bottom:12px;
+}
+@keyframes hmIris {
+  from { clip-path:circle(var(--hm-dr, 30px) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:.3; }
+  to { clip-path:circle(150% at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:1; }
+}
+@keyframes hmIrisOut {
+  from { clip-path:circle(150% at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:1; }
+  to { clip-path:circle(var(--hm-dr, 30px) at var(--hm-dx, 50%) calc(100% + var(--hm-dy, 0px))); opacity:0; }
+}
+@media (min-width:1024px) and (min-height:601px) {
+  .hm-panel.hm-tray { --hm-flank-max:clamp(210px, 20vw, 380px); }
+}
+/* Short landscape keeps the side-by-side layout inside that same width. */
+@media (max-height:500px) and (orientation:landscape) {
+  .hm-panel.hm-tray .hm-hero { flex:0 0 42%; min-width:0; }
+  .hm-panel.hm-tray .hm-head { padding:10px 8px 0 12px; }
+  .hm-panel.hm-tray .hm-head strong { display:none; }
+  .hm-panel.hm-tray .hm-now, .hm-panel.hm-tray .hm-progress { padding-left:12px; padding-right:12px; }
+  .hm-panel.hm-tray .hm-controls { gap:8px; }
+  .hm-panel.hm-tray .hm-now { gap:8px; }
+  .hm-panel.hm-tray .hm-now-notch { width:28px; height:28px; }
+  .hm-panel.hm-tray .hm-now-title { font-size:15px; }
+  .hm-panel.hm-tray .hm-act { width:28px; height:28px; }
+  .hm-panel.hm-tray .hm-notch { width:20px; height:20px; }
+  .hm-panel.hm-tray .hm-list .hm-pick { gap:8px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .hm-panel.hm-tray, .hm-panel.hm-tray.is-closing { animation:none; }
+}
+
+/* The player is the tray: no inner card. The song's land bleeds to the rim
+   and fades into the tray's navy, the transport is compact, and the list sits
+   on the tray under a gold hairline. */
+.hm-panel:is(.hm-docked, .hm-tray) .hm-hero-art::after {
+  background:
+    linear-gradient(180deg, rgba(26,28,82,.15) 0%, rgba(26,28,82,.35) 45%, #21265f 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--el) 28%, transparent), transparent 70%);
+}
+.hm-panel.hm-docked {
+  border:0; border-radius:0; box-shadow:none;
+  background:linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--el) 14%, transparent) 100%);
+}
+.hm-panel:is(.hm-docked, .hm-tray) .hm-hero { padding-bottom:6px; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-head { padding:14px 14px 0 16px; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-now { gap:10px; padding:6px 16px 0; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-now-notch { width:36px; height:36px; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-now-title { font-size:clamp(15px, 4.6vw, 19px); }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-progress { padding:6px 16px 0; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-controls { padding-top:0; gap:14px; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-controls button:not(.hm-main) { width:36px; height:36px; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-controls svg { width:16px; height:16px; }
+.hm-panel.hm-tray .hm-controls button.hm-main { width:48px; height:48px; box-shadow:0 0 0 2px #72502c, 0 8px 20px rgba(255,120,45,.4), inset 0 1px 0 rgba(255,255,255,.55); }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-close { width:30px; height:30px; font-size:17px; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-list { padding:0 10px 12px; border-top:1px solid rgba(217,180,95,.28); }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-group h4 {
+  top:0; padding:8px 8px 4px;
+  background:linear-gradient(180deg, #1d2058 72%, rgba(29,32,88,0));
+}
+.hm-panel:is(.hm-docked, .hm-tray) .hm-list .hm-pick { min-height:36px; padding:4px 8px 4px 4px; font-size:13px; }
+.hm-panel:is(.hm-docked, .hm-tray) .hm-notch { width:24px; height:24px; }
+/* Docked beside a single wing: the open side's foot corner is rounded. */
+.hm-panel.hm-tray.hm-on-fab.hm-open-left { border-bottom-left-radius:20px; }
+.hm-panel.hm-tray.hm-on-fab.hm-open-right { border-bottom-right-radius:20px; }

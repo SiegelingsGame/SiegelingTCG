@@ -23691,44 +23691,11 @@ body.gameplay-active.arena-fab-docked #drawerMusic.is-fab-tray {
     font-size: inherit;
     color: inherit;
 }
-#drawerMusic .hm-panel.hm-docked {
-    flex: 1 1 auto;
-    min-height: 0;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--el) 14%, transparent) 100%);
-}
-/* The land fades into the tray surface, not into a darker card. */
-#drawerMusic .hm-docked .hm-hero-art::after {
-    background:
-        linear-gradient(180deg, rgba(26, 28, 82, 0.15) 0%, rgba(26, 28, 82, 0.35) 45%, #21265f 100%),
-        linear-gradient(90deg, color-mix(in srgb, var(--el) 28%, transparent), transparent 70%);
-}
-#drawerMusic .hm-docked .hm-hero { padding-bottom: 6px; }
-#drawerMusic .hm-docked .hm-head { padding: 16px 16px 0; }
-#drawerMusic .hm-docked .hm-now { gap: 10px; padding: 6px 16px 0; }
-#drawerMusic .hm-docked .hm-now-notch { width: 36px; height: 36px; }
-#drawerMusic .hm-docked .hm-now-title { font-size: clamp(15px, 4.6vw, 19px); }
-#drawerMusic .hm-docked .hm-progress { padding: 6px 16px 0; }
-#drawerMusic .hm-docked .hm-controls { padding-top: 0; gap: 18px; }
-#drawerMusic .hm-docked .hm-controls button:not(.hm-main) { width: 36px; height: 36px; }
-#drawerMusic .hm-docked .hm-controls svg { width: 16px; height: 16px; }
+#drawerMusic .hm-panel.hm-docked { flex: 1 1 auto; min-height: 0; }
+/* The tray look itself (integrated hero, compact rows) lives in hub-music.css,
+   shared with the floating tray every other page opens. */
 body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-main { display: none; }
 body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 26px; }
-/* The list sits on the tray itself: a gold hairline instead of a card edge,
-   and group headers in the tray's navy so they don't read as a second panel. */
-#drawerMusic .hm-docked .hm-list {
-    padding: 0 10px 12px;
-    border-top: 1px solid rgba(217, 180, 95, 0.28);
-}
-#drawerMusic .hm-docked .hm-group h4 {
-    top: 0;
-    padding: 8px 8px 4px;
-    background: linear-gradient(180deg, #1d2058 72%, rgba(29, 32, 88, 0));
-}
-#drawerMusic .hm-docked .hm-list .hm-pick { min-height: 36px; padding: 4px 8px 4px 4px; font-size: 13px; }
-#drawerMusic .hm-docked .hm-notch { width: 24px; height: 24px; }
 
 /* ---- Energy dossier (game.js renderEnergyDetailPanel) ----------------------
    One card per side: name / HP / total up top, a golden mini-board on the left

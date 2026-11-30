@@ -526,7 +526,7 @@
   // docked: the same player built into a host the page owns (the Arena's FAB
   // tray), which opens and closes it, so it has no close button of its own.
   function panelMarkup(docked) {
-    return '<div class="hm-panel' + (docked ? ' hm-docked' : '') + '" data-music-panel' +
+    return '<div class="hm-panel ' + (docked ? 'hm-docked' : 'hm-tray') + '" data-music-panel' +
       (docked ? ' role="region"' : ' role="dialog"') + ' aria-label="Music">' +
       '<section class="hm-hero">' +
         '<div class="hm-hero-art" data-music-art aria-hidden="true"></div>' +
@@ -569,9 +569,9 @@
     for (var i = 0; i < opens.length; i++) opens[i].setAttribute('aria-expanded', 'false');
     if (!p || p.classList.contains('is-closing')) return;
     if (reduceMotion.matches) { p.parentNode.removeChild(p); return; }
-    // Shrinks back into the note button, then goes.
+    // Irises back into the FAB (or the button), then goes.
     p.classList.add('is-closing');
-    setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 200);
+    setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 260);
   }
 
   function scrollToCurrent(p) {
@@ -603,23 +603,164 @@
     setOn(!on);
   }
 
+  /* The player is one of the FAB's trays wherever it opens, as in the Arena:
+     its foot rests on the S medallion, a gold-rimmed divot clears the FAB,
+     and it irises open out of the FAB's centre. A page with no centre FAB
+     (the landing) rests the tray just above the button that opened it. */
+  var trayOpener = null;
+  // The S medallion: the shield FAB, or the landing's own. Only one near the
+  // bottom centre is docked onto; a corner FAB would put the divot in the
+  // tray's corner, so the tray then rests above its opener instead.
+  function visibleFab() {
+    var fabs = document.querySelectorAll('.sn-fab, .landing-fab-toggle');
+    var vw = window.innerWidth;
+    for (var i = 0; i < fabs.length; i++) {
+      if (fabs[i].closest('[hidden]')) continue;
+      var r = fabs[i].getBoundingClientRect();
+      if (r.width && r.bottom > 0 && Math.abs(r.left + r.width / 2 - vw / 2) < vw * 0.15) {
+        return { rect: r, el: fabs[i] };
+      }
+    }
+    return null;
+  }
+
+  // The FAB row's layer: the tray goes one below it, so the flanks' gold rims
+  // lap over its foot as they do over the Arena's trays.
+  function fabLayer(el) {
+    for (var n = el; n && n !== document.body; n = n.parentElement) {
+      var cs = getComputedStyle(n);
+      if (cs.position === 'fixed' && cs.zIndex !== 'auto') return Number(cs.zIndex) || 0;
+    }
+    return 0;
+  }
+
+  // The buttons that flank the FAB on its row (the Arena's and landing's
+  // .sn-flank wings, the hub's Siege / Dominion plates).
+  function fabFlanks(fab) {
+    var out = [];
+    var cy = fab.top + fab.height / 2;
+    var nodes = document.querySelectorAll('.sn-flank, .sg-stage-mode');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].closest('[hidden]')) continue;
+      // Wings parked out of sight (the landing keeps two hidden for later) don't count.
+      var cs = getComputedStyle(nodes[i]);
+      if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.1) continue;
+      var r = nodes[i].getBoundingClientRect();
+      if (r.width && Math.abs(r.top + r.height / 2 - cy) < fab.height / 2) out.push({ el: nodes[i], rect: r });
+    }
+    return out;
+  }
+
+  function cssPx(name, fallback) {
+    var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+    return isFinite(v) && v > 0 ? v : fallback;
+  }
+
+  function placeTray(p) {
+    if (!p) return;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var w = p.offsetWidth;
+    var found = visibleFab();
+    var fab = found && found.rect;
+    var bottom, cx, cyUp, rad, dy, docked = false, trayLeft = null;
+    var hasLeftWing = false, hasRightWing = false;
+    if (fab) {
+      cx = fab.left + fab.width / 2;
+      cyUp = vh - (fab.top + fab.height / 2);
+      rad = cssPx('--sn-flank-r', fab.width / 2 + 5);
+      var flanks = fabFlanks(fab);
+      var hasLeft = flanks.some(function (f) { return f.rect.right <= cx; });
+      var hasRight = flanks.some(function (f) { return f.rect.left >= cx; });
+      hasLeftWing = hasLeft; hasRightWing = hasRight;
+      // The Arena's docked look only holds with a wing on each side: they
+      // hide the tray's foot and their cuts close the ring round the S. One
+      // wing or none would leave the foot hanging in the open, so the tray
+      // then floats just clear of the FAB row instead.
+      docked = hasLeft || hasRight;
+      // Docked, the foot follows the wings' top edge; floating, it clears the
+      // whole row, S included.
+      var wingTop = Infinity;
+      flanks.forEach(function (f) { wingTop = Math.min(wingTop, f.rect.top); });
+      var top = docked ? wingTop : Math.min(fab.top, wingTop);
+      if (docked) {
+        // The Arena's geometry (style.css .drawer.is-fab-tray): the foot sits
+        // 2px below the wings' top edge so the rims overlap, and the divot is
+        // the wings' own cut circle round the S.
+        var layers = [fabLayer(found.el)];
+        var inPage = false;
+        flanks.forEach(function (f) {
+          var layer = fabLayer(f.el);
+          if (layer) layers.push(layer); else inPage = true;
+        });
+        bottom = Math.round(vh - top - (inPage ? 0 : 2));
+        // Wings drawn in the page itself (the hub's) can't be layered over the
+        // tray: the foot meets their top edge, and the tray stays on top of
+        // the page (under the FAB row it would sit beneath the hub's layers).
+        var z = Math.min.apply(null, layers.filter(function (n) { return n > 1; }).concat([100000]));
+        p.style.zIndex = !inPage && z < 100000 ? String(z - 1) : '';
+        // Side edges land on the wings' top corners, 16px in from each pointed
+        // tip, as the Arena's --arena-tray-w does for its own flanks.
+        var lo = Infinity, hi = -Infinity;
+        flanks.forEach(function (f) { lo = Math.min(lo, f.rect.left); hi = Math.max(hi, f.rect.right); });
+        if (hasLeft && hasRight) {
+          w = Math.round(hi - lo - 32);
+          p.style.width = w + 'px';
+          trayLeft = Math.round(lo + 16);
+        } else {
+          // One wing (the landing's Music): that side lands on the wing's
+          // corner, the open side mirrors it about the S and ends rounded.
+          var reach = hasLeft ? cx - (lo + 16) : (hi - 16) - cx;
+          w = Math.round(reach * 2);
+          p.style.width = w + 'px';
+          trayLeft = Math.round(cx - reach);
+        }
+      } else {
+        bottom = Math.round(vh - top + 10);
+        p.style.zIndex = '';
+        p.style.width = '';
+        w = p.offsetWidth;
+      }
+      dy = bottom - cyUp;
+    } else {
+      var r = trayOpener && trayOpener.getBoundingClientRect();
+      var low = r && r.width && r.top > vh / 2;
+      bottom = low ? Math.round(vh - r.top + 10) : 16;
+      cx = r && r.width ? r.left + r.width / 2 : vw / 2;
+      cyUp = r && r.width ? vh - (r.top + r.height / 2) : 0;
+      rad = r && r.width ? Math.max(r.width, r.height) / 2 : 24;
+      dy = bottom - cyUp;
+      p.style.zIndex = '';
+    }
+    var left = trayLeft !== null ? trayLeft
+      : Math.max(8, Math.min(vw - w - 8, Math.round(fab ? cx - w / 2 : (vw - w) / 2)));
+    // hm-on-fab: docked foot and divot. The iris grows from the S either way.
+    p.classList.toggle('hm-on-fab', docked);
+    // A side with no wing under it gets a rounded foot corner instead of
+    // a square one hanging in the open.
+    p.classList.toggle('hm-open-left', docked && !hasLeftWing);
+    p.classList.toggle('hm-open-right', docked && !hasRightWing);
+    p.style.left = left + 'px';
+    p.style.bottom = bottom + 'px';
+    p.style.setProperty('--hm-bottom', bottom + 'px');
+    p.style.setProperty('--hm-dx', Math.round(cx - left) + 'px');
+    p.style.setProperty('--hm-dy', Math.round(dy) + 'px');
+    p.style.setProperty('--hm-dr', Math.round(rad) + 'px');
+  }
+
   function openPanel(btn) {
     var open = panel();
     if (open && !open.classList.contains('is-closing')) { closePanel(); return; }
     if (open) open.parentNode.removeChild(open);
-    var host = (btn && btn.closest('.sg-app')) || document.body;
     view = 'all';
     var wrap = document.createElement('div');
     wrap.innerHTML = panelMarkup();
     var p = wrap.firstChild;
-    host.appendChild(p);
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'true');
-      // Swells out of the button that opened it, as the hub's sheets do.
-      var box = p.getBoundingClientRect(), r = btn.getBoundingClientRect();
-      p.style.setProperty('--hm-ox', Math.round(r.left + r.width / 2 - box.left) + 'px');
-      p.style.setProperty('--hm-oy', Math.round(r.top + r.height / 2 - box.top) + 'px');
-    }
+    // Viewport-fixed on <body>: the tray docks to the FAB, wherever the
+    // button that opened it lives (the hub's top bar, Siege's, the landing's).
+    document.body.appendChild(p);
+    trayOpener = btn || null;
+    placeTray(p);
+    if (btn) btn.setAttribute('aria-expanded', 'true');
     paint();
     // The playing song is in view without hunting for it.
     scrollToCurrent(p);
@@ -876,6 +1017,8 @@
       paintProgress();
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePanel(); });
+    // Rotation or the iOS toolbar moves the FAB; the open tray follows it.
+    window.addEventListener('resize', function () { placeTray(panel()); });
     // pagehide is the reliable "leaving" signal on iOS, where unload never fires.
     window.addEventListener('pagehide', saveResume);
     document.addEventListener('visibilitychange', function () {

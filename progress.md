@@ -1,3 +1,48 @@
+Original prompt: Wherever the music player is shown it should be the new tray format
+
+- November 30, 2026 **Every music player is a FAB tray.**
+  - **Change.** The panel hub-music.js opens from the hub's top bar, Siege's music button, the landing's Music wing and the Arena on a landscape phone used to be a glass card pinned under the top bar. It is now `.hm-tray`, one of the FAB's trays, like the Arena's docked `#drawerMusic`:
+    - **Docking.** `placeTray()` measures the S medallion (`.sn-fab`, or `.landing-fab-toggle`, whichever sits near the bottom centre). It rests the tray's foot across the medallion's upper half, cuts a gold-rimmed divot round it (`--hm-dx/--hm-dy/--hm-dr`) and irises it open out of the FAB's centre (`hmIris`/`hmIrisOut`). A page with no centred FAB rests the tray just above the button that opened it.
+    - **Placement.** The tray is appended to `<body>` and viewport-fixed, and it re-places on resize.
+    - **Shared look.** The integrated design (land art bleeding to the rim, compact transport, list on the tray under a gold hairline) moved out of `style.css`'s `#drawerMusic` block into `hub-music.css` as `.hm-panel:is(.hm-docked, .hm-tray)`, so both forms share one set of rules. The floating tray keeps its Close button and a 48px play button, because those pages have no flank to carry them.
+  - **Width (follow-up).** The tray is never wider than the FAB HUD's top. It uses the Arena's own `--arena-tray-w` rule: the left flank's top corner to the right one's, 210px flank max (`clamp(210px, 20vw, 380px)` on ≥1024x601), less the flank tuck.
+    - Measured: 338px at 390 and 268px at 320, the same as the Arena's options tray at each size, and 430px on an 844x390 landscape phone, again matching the Arena.
+    - Short-landscape changes that come with the narrower tray: a 42% hero, slimmer row buttons and no "Now Playing" label, so song names in the list read in full. Transport buttons are `flex: 0 0 auto`, so the play button stays a 48px circle.
+  - **Flush (follow-up).** Measured against the Arena's docked tray, the floating tray was not flush. Its foot sat 6-10px into the flanks, and its layer (10050) put it over their rims. `placeTray()` now copies the Arena's geometry:
+    - **Foot.** 2px below the top of the flanks actually on the FAB row: `.sn-flank` or the hub's `.sg-stage-mode`, whose top wins when it is taller. With no flanks, the foot goes where the shield's flanks would stand.
+    - **Divot.** `--sn-flank-r`, centred half a flank height below the foot.
+    - **Layer.** The tray goes one below the lowest fixed layer among the FAB and its flanks, so their gold rims lap over its foot.
+    - **Hub exception.** The hub's wings are drawn in the page and can't be layered over the tray, so there the foot meets their top edge with no overlap.
+    - **Measured** (foot / flank top / divot centre / FAB centre): Arena 767/765/795/793; landing 770/768/802/800 with the flank rim on top; hub 772/772/802/800; Arena landscape 330/328/353/351 with the flank rim on top; Siege 774/none/802/800.
+    - **Animation.** The iris was sampled mid-open: `clip-path` grows from `circle(36px)` at the FAB through `circle(70%+19px)` and `circle(127%+5px)` to `circle(150%)` with opacity 0.3 → 1 over ~350ms, and the reverse runs on close before removal. The Arena tray keeps its own clip-path iris.
+  - **Joints (follow-up from 3x close-ups).** The numbers above said flush, but zoomed in, three joints were wrong:
+    - Siege has no wings, so its S just kissed a flat gold line.
+    - The landing has one wing, so the tray's foot and square corner hung over empty space beside SCROLL.
+    - On the hub the tray's sides stuck out about 2px past the wings' corners.
+  - **The fix.** The Arena's docked look only holds with a wing on each side of the S:
+    - **Wings on both sides** (Arena, hub): docked. The foot follows the wings' top edge, sitting 2px under it where the wings float above the page and exactly on it for the hub's in-page wings. The side edges land on the wings' top corners (16px in from each tip).
+    - **One wing or none** (landing, Siege): the tray floats 10px clear of the FAB row with all four corners rounded, no divot, and still irises from the S.
+    - **Hidden wings.** The landing's two parked `visibility: hidden` wings no longer count.
+    - **Hub dimming.** Its tray looked dimmed in the first close-up. That was the hub's install tip remounting over the test, not the tray.
+  - **Final measurements** (foot / wing top, edges / wing corners):
+    - Arena: 767/765, 26–364 / 26–364
+    - Hub 390: 772/772, 28–362 / 28–362
+    - Hub 320: 496/496
+    - Arena landscape: 330/328
+    - Landing (float): 758, 10px over the wing
+    - Siege (float): 759, 10px over the FAB
+  - **Landing (follow-up).** Floating 10px over the Music wing read as a near-miss: the tray's rounded corner sat just above the wing's square one. A tray beside a single wing now docks on it as in the Arena (foot 2px under the wing's top, ring round the S). The wing's side lands on its corner and the open side mirrors it about the S with a rounded foot corner (`hm-open-left/right`). With no wing (Siege) it still floats. The landing measures 26–364, foot 770 against the wing top 768, and the hub, Siege and Arena are unchanged.
+  - **Pins.** `hub-music.js?v=18`, `hub-music.css?v=8`, `style.css?v=333`. main had moved style.css to 332 on its pages in the meantime (#1306, #1286), so every include is now 333.
+  - **Verification.** `node --check`. Headless Chromium against the merged tree, with a song resumed:
+    - Pages and sizes: landing at 390x844, hub at 390x844, 320x568 and 1920x1080, Siege at 390x844, and the Arena's landscape fallback at 844x390.
+    - Each time the panel is `hm-tray hm-on-fab`, on screen, with its foot above the FAB's centre and nothing overflowing the tray.
+    - A tap inside (Repeat) keeps it open.
+    - The landing docks on the shield FAB #1306 put at bottom centre, beside the Music wing.
+    - No page errors.
+  - **#1308 live check (owed from the previous deploy).**
+    - Deploy finished about 6 min after the merge. Live `hub-music.js`, `hub-music.css` and `style.css` are byte-identical to main.
+    - `/api/cards/editor` returns FIRESTORE, both through Hosting and direct to Cloud Run. `apiBaseUrl` is `''` and `/api/game/options` returns 200.
+    - The favourites/shuffle/repeat/queue run repeated on the live `/play` with the same results and no errors.
 Original prompt: Quick Move options should show name, caster, damage and cost with an Advantage token. Selecting a move opens the move preview tray (the existing aim/targeting system). The moves are showing the arena values; don't show those.
 
 - November 30, 2026 **Siege Quick Move rows trimmed; no board-game rules text in the aim tray.**
