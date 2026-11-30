@@ -25,7 +25,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="/css/shield-navigation.css?v=30">
-    <link rel="stylesheet" href="/css/landing.css?v=77">
+    <link rel="stylesheet" href="/css/landing.css?v=78">
     <link rel="stylesheet" href="/css/hub-music.css?v=8">
     <link rel="stylesheet" href="/css/card-face.css?v=11">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
@@ -403,9 +403,11 @@
         <span>Log In</span><small>Create Account</small>
     </button>
     <a class="sn-flank is-right is-blue landing-wing" href="/home" id="landingWingExplore" inert>Explore</a>
-    <button class="landing-scroll-cue landing-dock-side is-right" type="button" id="landingScrollCue" aria-label="Scroll to the next chapter">
-        <span class="landing-scroll-cue-text">Scroll</span>
-        <span class="landing-scroll-cue-arrow" aria-hidden="true"></span>
+    <!-- Right wing, mirroring Music: steps one chapter down (Top at the end).
+         Swiping the page still scrolls normally; this is only a shortcut. -->
+    <button class="sn-flank is-right landing-dock-side landing-scroll-wing landing-scroll-cue" type="button" id="landingScrollCue" aria-label="Scroll to the next chapter">
+        <span class="landing-scroll-wing-row"><span class="landing-scroll-cue-text">Scroll</span><span class="landing-scroll-cue-arrow" aria-hidden="true"></span></span>
+        <small class="landing-scroll-wing-sub" aria-hidden="true">Next chapter</small>
     </button>
 </div>
 
@@ -449,7 +451,7 @@
 <script src="/js/landing-particles.js?v=5"></script>
 <script src="/js/play-mode-picker.js?v=6"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/landing.js?v=73"></script>
+<script src="/js/landing.js?v=74"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/landing-modes.js?v=2"></script>
 <script src="/js/sw-register.js?v=1"></script>

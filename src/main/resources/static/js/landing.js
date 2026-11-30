@@ -1607,6 +1607,8 @@
             atEnd = end;
             cue.classList.toggle('is-end', atEnd);
             if (cueText) cueText.textContent = atEnd ? 'Top' : 'Scroll';
+            const cueSub = cue.querySelector('.landing-scroll-wing-sub');
+            if (cueSub) cueSub.textContent = atEnd ? 'Back to start' : 'Next chapter';
             cue.setAttribute('aria-label', atEnd ? 'Back to the top' : 'Scroll to the next chapter');
         }
         scroller.addEventListener('scroll', () => {

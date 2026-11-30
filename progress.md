@@ -1,3 +1,18 @@
+Original prompt: Landing page — turn "Scroll" into a flank FAB button while still allowing the standard scroll; use the full FAB and flanks.
+
+- November 30, 2026 **Landing: Scroll becomes the FAB's right wing.**
+  - **Change.** `#landingScrollCue` is now an `.sn-flank.is-right` wing (`.landing-scroll-wing`) that mirrors the Music wing: "Scroll ⌄" over "Next chapter", or at the end of the page "Top ⌃" over "Back to start" (`landing.js` syncs the sub-line).
+    - **Look.** It keeps the flank's gold rim and navy fill. `.landing-scroll-cue`'s plain-text sizing and its `background: none` are undone, and `background: var(--flank-rim)` restores the rim.
+    - **Menu open.** Like Music, it folds into the FAB (`scaleX(.12)` from its inner edge) while the menu is open and the Explore wing takes its slot.
+    - **Scrolling.** Tapping it still steps one chapter (or back to the top). Swiping and wheel scrolling of `#landingScroll` are untouched.
+  - **Pins.** `landing.css?v=78` (index and play), `landing.js?v=74`.
+  - **Verification.** `node --check`. Static server, headless Chromium at 390x844 (DPR 2):
+    - Music sits at x 10–172 and Scroll at 218–380, both 56px tall with matching gold rims.
+    - The wing scrolled one viewport (scrollTop 844), and at the end it reads Top / Back to start.
+    - Wheel scrolling still moves the page (scrollTop 844).
+    - With the menu open, the wings are Log In | Explore in the same slots.
+    - The music panel, shelf links and Log In still work, with no page errors.
+
 Original prompt: When music or a menu button opens, update the FAB flanks to "Close menu" on the left and an affirmative on the right (music: Pause). The unit detail popup can also be built into the FAB tray.
 
 - November 30, 2026 **Siege phone dock: tray wings (Close menu | action) and FAB-tray detail sheets.**
