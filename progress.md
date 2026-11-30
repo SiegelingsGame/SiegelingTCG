@@ -1,3 +1,20 @@
+Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
+
+- November 30, 2026 **Siege turn ledger: who used what, on whom, for how much, and which statuses landed.**
+  - **Server (`SiegeBattle`).** The action tally that already summed dmg/heal/shield/ko now also records:
+    - per-target outcomes: `targets: [{name, dmg?, heal?, shield?, ko?}]`, in hit order.
+    - inflicted statuses: `statuses: [{status, target}]`, from the `status` presentation events every `applyStatus` path fires.
+    - Both go on the ledger row through `stampTally`. Zero-amount events (a leech that healed nothing) are skipped. Ticks between actions stay out of the window, as before.
+  - **Client (`sfabLedgerRow`, phone ledger tray).**
+    - Each row reads "<Actor> used <Card> · N AP".
+    - Then one line per unit it touched: "→ Cinder Husk −3 [🔥 Burn]", with heal, shield ◇ and KO chips, and status chips from `STATUS_META`.
+    - A status that landed without a hit gets its own line.
+    - System steps (unused AP → charge, reshuffles) keep their sentence. The actor and card stay tappable.
+  - **Pins.** `adventure.js?v=178`, `siege-fab.css?v=16`.
+  - **Verification.**
+    - `SiegeLedgerAmountsTest` gains `aDamageRowNamesWhoItHitAndForHowMuch`: the per-target damage sums to the row total, a single-target hit names its target, and every status entry names its status and target. That class and `SiegeBattleCheckpointTest` pass (3 + 1).
+    - Real run at 390x844: the ledger tray showed "Cinder Husk used Strike → Emberfox −5", "Emberfox used Emberfox Poke · 0 AP → Cinder Husk −3 🔥 Burn", and the server row carried `statuses:[{BURN, Cinder Husk}]`. No page errors.
+
 Original prompt: Make the SiegeKnight button yellow to match the Arena version.
 
 - November 30, 2026 **Siege battle menu: the SiegeKnight wing wears the Arena Knight wing's yellow.**

@@ -64,6 +64,40 @@ class SiegeLedgerAmountsTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aDamageRowNamesWhoItHitAndForHowMuch() {
+        String token = startRunInBattle();
+        SiegeRun run = siegeService.lookup(token).orElseThrow();
+        SiegeBattle battle = run.getBattle();
+        SiegeCard attack = battle.getHand().stream()
+                .filter(c -> c.getSpec().effect() == Effect.DAMAGE)
+                .findFirst().orElse(null);
+        if (attack == null) return;
+        Combatant foe = battle.living(Side.ENEMY).getFirst();
+        String foeName = foe.getName();
+
+        Map<String, Object> after = siegeService.playCard(token, attack.getInstanceId(), foe.getId());
+        Map<String, Object> row = turnLog(after).stream()
+                .filter(e -> attack.getSpec().name().equals(e.get("card")))
+                .reduce((a, b) -> b).orElseThrow();
+        List<Map<String, Object>> targets = (List<Map<String, Object>>) row.get("targets");
+        assertNotNull(targets, "a damage row must name what it hit: " + row);
+        int sum = targets.stream().mapToInt(t -> t.get("dmg") instanceof Number n ? n.intValue() : 0).sum();
+        assertTrue(sum == ((Number) row.get("dmg")).intValue(), "per-target damage must add up to the row total: " + row);
+        if (attack.getSpec().target() == TargetKind.ENEMY_SINGLE) {
+            assertTrue(targets.stream().anyMatch(t -> foeName.equals(t.get("name"))),
+                    "a single-target hit must name its target: " + row);
+        }
+        Object statuses = row.get("statuses");
+        if (statuses != null) {
+            for (Map<String, Object> st : (List<Map<String, Object>>) statuses) {
+                assertTrue(st.get("status") instanceof String && st.get("target") instanceof String,
+                        "each inflicted status names the status and who it landed on: " + st);
+            }
+        }
+    }
+
+    @Test
     void theEnemyTurnStampsItsOwnRowsToo() {
         String token = startRunInBattle();
         Map<String, Object> after = siegeService.endTurn(token);

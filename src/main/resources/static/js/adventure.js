@@ -7307,6 +7307,45 @@
         '<span class="sfab-gem' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : cost) + '</span></span></button>';
   }
 
+  /**
+   * One ledger action: who used what (and its AP), then a line per unit it
+   * touched — damage, heal, shield, KO — with the statuses that landed on it.
+   * System steps (ticks, reshuffles) keep their sentence.
+   */
+  function sfabLedgerRow(e, i) {
+    var side = String(e.side || 'sys').toLowerCase();
+    var statuses = e.statuses || [];
+    var byTarget = {};
+    statuses.forEach(function (st) { (byTarget[st.target] = byTarget[st.target] || []).push(st.status); });
+    var chip = function (status) {
+      var m = STATUS_META[status] || { icon: '', label: status };
+      return '<span class="sfab-ledger-status">' + m.icon + ' ' + esc(m.label) + '</span>';
+    };
+    var lines = (e.targets || []).map(function (t) {
+      var bits = '';
+      if (t.dmg) bits += '<span class="ledger-amt dmg">−' + t.dmg + '</span>';
+      if (t.heal) bits += '<span class="ledger-amt heal">+' + t.heal + '</span>';
+      if (t.shield) bits += '<span class="ledger-amt shield">◇ ' + t.shield + '</span>';
+      if (t.ko) bits += '<span class="ledger-amt ko">KO</span>';
+      var sts = (byTarget[t.name] || []).map(chip).join('');
+      delete byTarget[t.name];
+      return '<span class="sfab-ledger-hit"><b>' + esc(t.name) + '</b>' + bits + sts + '</span>';
+    });
+    // Statuses that landed without a hit on that unit (a pure debuff).
+    Object.keys(byTarget).forEach(function (name) {
+      lines.push('<span class="sfab-ledger-hit"><b>' + esc(name) + '</b>' + byTarget[name].map(chip).join('') + '</span>');
+    });
+    var who = e.actor
+      ? '<button type="button" class="sfab-ledger-actor" data-ledger-actor="' + i + '">' + esc(e.actor) + '</button>' : '';
+    var what = e.card
+      ? ' <span class="sfab-ledger-verb">used</span> <button type="button" class="sfab-ledger-card" data-ledger-card="' + i + '">' + esc(e.card) + '</button>' : '';
+    return '<div class="sfab-ledger-row ' + esc(side) + '">' +
+      '<span class="sfab-ledger-top">' + who + what + (e.cost >= 0 ? '<span class="sfab-ledger-cost">' + e.cost + ' AP</span>' : '') + '</span>' +
+      (lines.length ? '<span class="sfab-ledger-hits">' + lines.join('') + '</span>'
+        : '<span class="sfab-ledger-text">' + esc(e.text || '') + '</span>' + (ledgerTally(e) ? '<span class="sfab-ledger-tally">' + ledgerTally(e) + '</span>' : '')) +
+      '</div>';
+  }
+
   var SFAB_TILE_ICON = {
     cards: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M17 7l3 1-3 12-3-1"/></svg>',
     ledger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
@@ -7395,12 +7434,7 @@
       html = '<div class="sfab-menu-title">Turn ledger</div>' + (entries.length ? '<div class="sfab-ledger">' + entries.map(function (e, i) {
         var head = '';
         if (e.round !== lastRound) { lastRound = e.round; head = '<div class="sfab-ledger-round">Round ' + e.round + '</div>'; }
-        return head + '<div class="sfab-ledger-row ' + esc(String(e.side || 'sys').toLowerCase()) + '">' +
-          '<span class="sfab-ledger-top">' + (e.actor ? '<button type="button" class="sfab-ledger-actor" data-ledger-actor="' + i + '">' + esc(e.actor) + '</button>' : '') +
-            (e.card ? '<button type="button" class="sfab-ledger-card" data-ledger-card="' + i + '">' + esc(e.card) + '</button>' : '') +
-            (e.cost >= 0 ? '<span class="sfab-ledger-cost">' + e.cost + ' AP</span>' : '') + '</span>' +
-          '<span class="sfab-ledger-text">' + esc(e.text || '') + '</span>' +
-          (ledgerTally(e) ? '<span class="sfab-ledger-tally">' + ledgerTally(e) + '</span>' : '') + '</div>';
+        return head + sfabLedgerRow(e, i);
       }).join('') + '</div>' : '<p class="sfab-empty">No actions yet.</p>');
     } else if (page === 'bag') {
       html = '<div class="sfab-menu-title">Knight\'s bag</div>' +
