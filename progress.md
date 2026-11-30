@@ -1,3 +1,9 @@
+Original prompt: Deploy
+
+- November 30, 2026 **Shipped the Music wing seat and the shield Settings/Home swap (#1313, #1315).**
+  - **Release.** Both branches merged to `main` as `670c0c58`. Deploy run 46443407377 succeeded: Cloud Run in 5m39s, Firebase Hosting and Functions in 2m21s.
+  - **Live check** (`https://siegelingstcgtesting.web.app`). `/`, `/play` and `/home` serve `shield-navigation.css?v=31` and `shield-navigation.js?v=11`; `/` and `/play` also serve `landing.css?v=78`. The shield script's corner is Settings and its wide row is Home. `config.js` keeps `apiBaseUrl: ''`. `/api/cards/editor` on Hosting and on Cloud Run both return `source: FIRESTORE`, `liveEditingEnabled: true`, `firestoreAvailable: true`. `/api/game/options` is 200 with 7 decks. Headless Chromium on the live landing page: the top-left control is Settings, the row is Home, and the Music wing's centre matches the shield (dCy 0, `align-self: end`). No page errors.
+
 Original prompt: Swap Settings and Home in the S FAB. A gear in the top left; Home is easier to reach down in the menu.
 
 - November 30, 2026 **Shield: Settings is the top-left gear, Home takes its wide row.**
