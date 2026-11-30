@@ -1815,7 +1815,7 @@ img { display: block; }
 .landing-dock > .landing-dock-side,
 .landing-dock > .landing-wing { grid-row: 1; align-self: end; }
 .landing-dock > .landing-dock-side.is-left { grid-column: 1; }
-.landing-dock > .landing-dock-side.is-right { grid-column: 3; justify-self: center; }
+.landing-dock > .landing-dock-side.is-right { grid-column: 3; justify-self: start; transform-origin: 0 50%; }
 .landing-dock-side {
     transition: opacity .22s ease, transform .3s cubic-bezier(.2, .8, .2, 1), visibility 0s;
 }
@@ -1830,7 +1830,8 @@ img { display: block; }
 /* The music player is the FAB's closed-state left wing; on open it folds
    into the FAB and the Log In wing unfurls in its place. */
 .landing-dock > .landing-music-wing { justify-self: end; transform-origin: 100% 50%; }
-.landing-menu-open .landing-dock > .landing-music-wing { transform: scaleX(.12); }
+.landing-menu-open .landing-dock > .landing-music-wing,
+.landing-menu-open .landing-dock > .landing-scroll-wing { transform: scaleX(.12); }
 .landing-music-wing-row { display: inline-flex; align-items: center; gap: 7px; }
 .landing-music-wing-row svg { flex: 0 0 auto; display: block; }
 .landing-music-wing-state {
@@ -1881,6 +1882,27 @@ img { display: block; }
     50% { transform: translateY(3px) rotate(45deg); opacity: 1; }
 }
 :is(.landing-scroll-cue, .landing-shelf a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* The scroll cue as the FAB's right wing, mirroring Music: the flank keeps
+   its shape and colours (shield-navigation.css .sn-flank); these undo the
+   plain-text cue's sizing. */
+.landing-dock > .landing-scroll-wing.sn-flank {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 0;
+    background: var(--flank-rim); /* the flank's rim; .landing-scroll-cue zeroed it */
+    color: var(--flank-ink);
+    font: 800 15px/1.05 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    letter-spacing: .02em;
+    text-indent: 0;
+    text-transform: none;
+}
+.landing-scroll-wing-row { display: inline-flex; align-items: center; gap: 8px; }
+.landing-scroll-wing .landing-scroll-cue-arrow { width: 9px; height: 9px; }
+.landing-scroll-wing.is-end .landing-scroll-cue-arrow { margin-top: 4px; }
+.landing-scroll-wing-sub { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.landing-scroll-wing:hover { color: var(--flank-ink); filter: brightness(1.12); }
 
 /* Wings unfurl outward from the FAB's edge. */
 .landing-wing { transform-origin: 100% 50%; }

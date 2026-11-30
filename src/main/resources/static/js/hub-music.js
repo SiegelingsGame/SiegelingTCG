@@ -569,9 +569,14 @@
     for (var i = 0; i < opens.length; i++) opens[i].setAttribute('aria-expanded', 'false');
     if (!p || p.classList.contains('is-closing')) return;
     if (reduceMotion.matches) { p.parentNode.removeChild(p); return; }
-    // Irises back into the FAB (or the button), then goes.
+    // Irises back into the FAB (or the button), then goes — on the iris's own
+    // animationend, so a busy frame can't cut the shrink short; the timer
+    // only covers engines that never fire it.
     p.classList.add('is-closing');
-    setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 260);
+    var gone = false;
+    var remove = function () { if (gone) return; gone = true; if (p.parentNode) p.parentNode.removeChild(p); };
+    p.addEventListener('animationend', function (e) { if (e.target === p) remove(); });
+    setTimeout(remove, 600);
   }
 
   function scrollToCurrent(p) {
@@ -745,6 +750,11 @@
     p.style.setProperty('--hm-dx', Math.round(cx - left) + 'px');
     p.style.setProperty('--hm-dy', Math.round(dy) + 'px');
     p.style.setProperty('--hm-dr', Math.round(rad) + 'px');
+    // How far the iris must open to cover the tray: from its centre (the S,
+    // below the foot) to the farther top corner, plus a margin for the rim.
+    var ph = p.offsetHeight, ox = cx - left, oy = ph + dy;
+    var reach = Math.sqrt(Math.max(ox * ox, (w - ox) * (w - ox)) + oy * oy) + 8;
+    p.style.setProperty('--hm-reach', Math.ceil(reach) + 'px');
   }
 
   function openPanel(btn) {

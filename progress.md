@@ -1,3 +1,63 @@
+Original prompt: Smooth out the music tray transition, then deploy.
+
+- November 30, 2026 **Music tray: an even iris in and out.**
+  - **Cause.** Slowed 10x and filmed, the docked tray's `hmIris` went to `circle(150%)`, ~700px against a 560px-tall tray, on a front-loaded curve. So within ~80ms it was a big half-transparent disc (opacity starting at .3), and the rest of the .42s changed nothing visible. Closing was removed by a fixed 260ms timer rather than the animation, so a busy frame could cut the shrink off.
+  - **Change.**
+    - **Open.** `placeTray` sets `--hm-reach`, the distance from the iris centre (the S) to the tray's farther top corner plus 8px. `hmIris` grows from `--hm-dr` to that on `cubic-bezier(.3,.1,.2,1)` over .46s, and opacity reaches 1 by 18%.
+    - **Close.** `hmIrisOut` shrinks back over .3s and only fades in its last quarter.
+    - **Contents.** The tray's children rise and fade in .1s behind the iris, and leave first on close.
+    - **Removal.** `closePanel` removes the tray on the iris's own `animationend`, with a 600ms fallback.
+    - **Reduced motion.** Still turns all of it off.
+  - **Pins.** `hub-music.css?v=9` and `hub-music.js?v=19` on every page that loads them.
+  - **Verification.** `node --check`. A per-frame sampler in headless Chromium at 390x844:
+    - **Landing.** The open radius climbed evenly 36 → 618px over ~500ms (reach 618 for a 338x560 tray). The close went 618 → 117px over ~330ms, then the tray was removed.
+    - **Siege.** The `/siege` top-bar note gave the same close curve, ending at removal.
+    - **Filmstrip at 0.2x.** A solid dome rises from the S, with the contents fading in behind it.
+
+Original prompt: The flanks moved out of flush with the circle FAB again (Cursor fixed this previously).
+
+- November 30, 2026 **Merged main; landing wings seated flush again, Scroll wing kept.**
+  - **Cause.** This branch still had `align-self: center` on the landing dock's wings. The dock is 8px taller than a flank, so the wings sat 4px above the circle their concave cut is drawn for. `main` (98622255) seats them on the dock's end edge.
+  - **Resolution.**
+    - Merged `main`, keeping its seat rule, and laid the Scroll right wing (`.landing-scroll-wing`) over it.
+    - The Siege files (adventure.js, siege-fab.css, adventure.html) take `main`'s #1316 versions. Its docked detail sheets and expedition tray supersede this branch's parallel `#sfabSheet` / tray-wings work.
+    - Pins: `landing.css?v=79` (index and play), `landing.js?v=74`; main's `shield-navigation` pins (31 and 11) kept.
+  - **Verification.** `node --check` on landing.js and adventure.js. Headless Chromium on the static server:
+    - At 390x844 the vertical centres of the FAB, Music and Scroll are all 800px; with the menu open, Log In and Explore are also 800.
+    - At 1440x900 all of them are at 856.
+    - The wings meet the FAB's ring with no gap or overlap (DPR 2 screenshot).
+    - The scroll cue still steps chapters and reads Top / Back to start at the end. Login and the shelf still work.
+
+Original prompt: Landing page — turn "Scroll" into a flank FAB button while still allowing the standard scroll; use the full FAB and flanks.
+
+- November 30, 2026 **Landing: Scroll becomes the FAB's right wing.**
+  - **Change.** `#landingScrollCue` is now an `.sn-flank.is-right` wing (`.landing-scroll-wing`) that mirrors the Music wing: "Scroll ⌄" over "Next chapter", or at the end of the page "Top ⌃" over "Back to start" (`landing.js` syncs the sub-line).
+    - **Look.** It keeps the flank's gold rim and navy fill. `.landing-scroll-cue`'s plain-text sizing and its `background: none` are undone, and `background: var(--flank-rim)` restores the rim.
+    - **Menu open.** Like Music, it folds into the FAB (`scaleX(.12)` from its inner edge) while the menu is open and the Explore wing takes its slot.
+    - **Scrolling.** Tapping it still steps one chapter (or back to the top). Swiping and wheel scrolling of `#landingScroll` are untouched.
+  - **Pins.** `landing.css?v=78` (index and play), `landing.js?v=74`.
+  - **Verification.** `node --check`. Static server, headless Chromium at 390x844 (DPR 2):
+    - Music sits at x 10–172 and Scroll at 218–380, both 56px tall with matching gold rims.
+    - The wing scrolled one viewport (scrollTop 844), and at the end it reads Top / Back to start.
+    - Wheel scrolling still moves the page (scrollTop 844).
+    - With the menu open, the wings are Log In | Explore in the same slots.
+    - The music panel, shelf links and Log In still work, with no page errors.
+
+Original prompt: When music or a menu button opens, update the FAB flanks to "Close menu" on the left and an affirmative on the right (music: Pause). The unit detail popup can also be built into the FAB tray.
+
+- November 30, 2026 **Siege phone dock: tray wings (Close menu | action) and FAB-tray detail sheets.**
+  - **Tray wings.** `setTrayWings` / `clearTrayWings` move one shared pair (`#trayLeftBtn`, `#trayRightBtn`) into whichever dock is showing. `body.sfab-traywings` hides that dock's own wings and the rim chips meanwhile. The pair stops propagation so hub-music's outside-tap rule doesn't fire, and it follows layout changes through `syncSiegeFab`. Who uses it:
+    - **Music tray (hub-music's `[data-music-panel]`).** A body MutationObserver plus `sg-hub-music-change` drive `syncMusicTrayWings`: Close menu (the tray's ×) | Pause/Play (`SiegelingsHubMusic.toggle`). It works from the top-bar note and from the battle menu's Music tile.
+    - **Top-bar Menu.** On the phone dock, `openRunMenu` opens `openRunMenuTray` in the new `#sfabSheet` instead of the `#runMenu` dialog: Save, Restart, Music on/off, Quit tiles, with Close menu | Save on the wings. The tiles drive the existing `#runMenuSave` / `#runMenuRestart` handlers and `quitRun`.
+    - **Unit/card details.** On the phone dock, `showUnitModal` renders `renderUnitSheet` in `#sfabSheet`: a nameplate with subtitle, active effects, then cards & abilities as rows (Siege summary + status, an Advantage token plus rider, cost gem). The board's printed description shows only for Ultimate/Evolve. The wings read Close menu | Done, or "‹ Warband" / "‹ War Deck" when the sheet was opened from those trays. XP and finish-picker variants still use the dialog.
+  - **Pins.** `adventure.js?v=174`, `siege-fab.css?v=11`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - **Map music.** Wings Close menu | Pause; Pause stopped playback (playing true → false) and the wing became Play; Close menu shut the tray and restored Bag | Warband.
+    - **Top-bar Menu.** It opened the tray, not the dialog (Close menu | Save).
+    - **Detail sheets.** A party chip opened Emberfox in the tray (no modal; Close menu | Done). A Warband row gave "‹ Warband", which reopened the Warband tray.
+    - **Battle.** An enemy sprite opened Glacier Maw's sheet, and closing restored AP | End Turn. The battle menu's Music tile gave Close menu | Play, and closing restored AP | End Turn.
+    - No page errors.
+
 Original prompt: Deploy
 
 - November 30, 2026 **Shipped the Siege phone detail trays and the expedition menu.**
