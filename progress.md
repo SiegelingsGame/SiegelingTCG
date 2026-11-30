@@ -1,3 +1,18 @@
+Original prompt: When music or a menu button opens, update the FAB flanks to "Close menu" on the left and an affirmative on the right (music: Pause). The unit detail popup can also be built into the FAB tray.
+
+- November 30, 2026 **Siege phone dock: tray wings (Close menu | action) and FAB-tray detail sheets.**
+  - **Tray wings.** `setTrayWings` / `clearTrayWings` move one shared pair (`#trayLeftBtn`, `#trayRightBtn`) into whichever dock is showing. `body.sfab-traywings` hides that dock's own wings and the rim chips meanwhile. The pair stops propagation so hub-music's outside-tap rule doesn't fire, and it follows layout changes through `syncSiegeFab`. Who uses it:
+    - **Music tray (hub-music's `[data-music-panel]`).** A body MutationObserver plus `sg-hub-music-change` drive `syncMusicTrayWings`: Close menu (the tray's ×) | Pause/Play (`SiegelingsHubMusic.toggle`). It works from the top-bar note and from the battle menu's Music tile.
+    - **Top-bar Menu.** On the phone dock, `openRunMenu` opens `openRunMenuTray` in the new `#sfabSheet` instead of the `#runMenu` dialog: Save, Restart, Music on/off, Quit tiles, with Close menu | Save on the wings. The tiles drive the existing `#runMenuSave` / `#runMenuRestart` handlers and `quitRun`.
+    - **Unit/card details.** On the phone dock, `showUnitModal` renders `renderUnitSheet` in `#sfabSheet`: a nameplate with subtitle, active effects, then cards & abilities as rows (Siege summary + status, an Advantage token plus rider, cost gem). The board's printed description shows only for Ultimate/Evolve. The wings read Close menu | Done, or "‹ Warband" / "‹ War Deck" when the sheet was opened from those trays. XP and finish-picker variants still use the dialog.
+  - **Pins.** `adventure.js?v=174`, `siege-fab.css?v=11`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - **Map music.** Wings Close menu | Pause; Pause stopped playback (playing true → false) and the wing became Play; Close menu shut the tray and restored Bag | Warband.
+    - **Top-bar Menu.** It opened the tray, not the dialog (Close menu | Save).
+    - **Detail sheets.** A party chip opened Emberfox in the tray (no modal; Close menu | Done). A Warband row gave "‹ Warband", which reopened the Warband tray.
+    - **Battle.** An enemy sprite opened Glacier Maw's sheet, and closing restored AP | End Turn. The battle menu's Music tile gave Close menu | Play, and closing restored AP | End Turn.
+    - No page errors.
+
 Original prompt: Deploy
 
 - November 30, 2026 **Merged main (#1311 music FAB tray) and fixed the Siege battle menu's Music tile.**

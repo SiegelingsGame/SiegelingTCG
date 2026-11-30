@@ -402,6 +402,7 @@
     // drag ghost — hand re-renders destroy the source card and otherwise leave
     // a stuck playcard floating over the arena.
     closeSiegeFabPanels();
+    closeSfabSheet(true);
     if (id !== 'mapScreen') closeNodePreview(true);
     if (id !== 'battleScreen') {
       cancelSiegeAim(true);
@@ -1389,6 +1390,7 @@
 
   function openRunMenu() {
     if (!state.run || state.run.status !== 'ACTIVE') return;
+    if (siegeFabActive() && siegeFabScreen()) { openRunMenuTray(); return; }
     state.runMenuReturnFocus = document.activeElement;
     $('runMenuStatus').textContent = 'Save now, restart this run, or return to Play.';
     // The music panel can mute too, so the label is read fresh each time.
@@ -2739,6 +2741,10 @@
 
   // ---- unit detail modal (cards + abilities) ---------------------------
   function showUnitModal(u) {
+    if (siegeFabActive() && siegeFabScreen() && !(u.stats && u.stats.length) && !u.xpBar && !u.finishCardId) {
+      renderUnitSheet(u);
+      return;
+    }
     var body = $('unitModalBody');
     var headFinish = u.finishCardId ? spriteFinishFor(u.finishCardId) : 'NONE';
     var art = u.artUrl
@@ -6887,6 +6893,8 @@
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
     $('mapDock').classList.toggle('hidden', screen !== 'mapScreen');
+    // Tray wings follow the dock that is showing (or stand down off-dock).
+    if (sfabTw) setTrayWings(sfabTw);
     syncSiegeFabFace();
   }
 
@@ -7003,6 +7011,7 @@
   }
 
   function toggleSiegeFabMenu(which) {
+    closeSfabSheet(true);
     if (sfab.menu === which) { closeSiegeFabPanels(); return; }
     closeSiegeFabPanels();
     if (which === 'knight') {
@@ -7245,6 +7254,7 @@
       btn.addEventListener('click', function () {
         var r = rows[Number(btn.getAttribute('data-i'))];
         closeSiegeFabPanels();
+        sfabSheetBack = { label: 'Warband', fn: function () { toggleSiegeFabMenu('warband'); } };
         showWarbandMember(r.u, r.knight);
       });
     });
@@ -7298,6 +7308,7 @@
     Array.prototype.forEach.call(host.querySelectorAll('[data-spec]'), function (btn) {
       btn.addEventListener('click', function () {
         var hit = specs[Number(btn.getAttribute('data-spec'))];
+        sfabSheetBack = { label: 'War Deck', fn: function () { toggleSiegeFabMenu('map'); openWarDeck(); } };
         showCardDetails(hit.spec, hit.owner);
       });
     });
@@ -7580,6 +7591,9 @@
   function bindSiegeFab() {
     $('aimCancelBtn').addEventListener('click', function () { cancelSiegeAim(); });
     $('aimPlayBtn').addEventListener('click', playSiegeAim);
+    // The music tray is hub-music's, appended to <body>; watch for it.
+    new MutationObserver(function () { syncMusicTrayWings(); }).observe(document.body, { childList: true });
+    document.addEventListener('sg-hub-music-change', syncMusicTrayWings);
     $('menuLeftBtn').addEventListener('click', function () {
       if (sfab.page === 'root') { closeSiegeFabPanels(); handSheetPile = 'hand'; toggleHandSheet(true); }
       else openBattleMenuPage('root');
@@ -7624,7 +7638,8 @@
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || !siegeFabActive()) return;
-      if (sfab.menu) closeSiegeFabPanels();
+      if (!$('sfabSheet').classList.contains('hidden')) closeSfabSheet();
+      else if (sfab.menu) closeSiegeFabPanels();
       else if (sfab.aimCardId) cancelSiegeAim();
       else if (sfab.previewNodeId != null) closeNodePreview();
     });
@@ -7639,6 +7654,176 @@
       else if (SIEGE_FAB_QUERY.addListener) SIEGE_FAB_QUERY.addListener(onLayout);
     }
     syncSiegeFab();
+  }
+
+  // ---- tray wings: Close menu | action ----------------------------------
+  /* While the music tray, the top bar's Menu, or a detail sheet is open on the
+     phone dock, the wings around the FAB become "Close menu" on the left and
+     that tray's main action on the right (music: Pause/Play). One pair of
+     buttons is moved into whichever dock is showing; body.sfab-traywings hides
+     the dock's other wings meanwhile (siege-fab.css). */
+  var sfabTw = null;
+
+  function ensureTrayWings() {
+    var left = $('trayLeftBtn');
+    if (left) return;
+    left = el('button', 'sn-flank is-left sfab-wing sfab-back sfab-tw hidden', 'Close menu');
+    left.id = 'trayLeftBtn'; left.type = 'button';
+    var right = el('button', 'sn-flank is-right sfab-wing sfab-tw hidden', '');
+    right.id = 'trayRightBtn'; right.type = 'button';
+    // Stop here: hub-music shuts its tray on any document tap outside it.
+    left.addEventListener('click', function (e) { e.stopPropagation(); if (sfabTw && sfabTw.onClose) sfabTw.onClose(); });
+    right.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (sfabTw && sfabTw.right && sfabTw.right.fn && right.getAttribute('aria-disabled') !== 'true') sfabTw.right.fn();
+    });
+    document.body.appendChild(left); document.body.appendChild(right);
+  }
+
+  function setTrayWings(spec) {
+    ensureTrayWings();
+    sfabTw = spec;
+    var left = $('trayLeftBtn'), right = $('trayRightBtn');
+    var dock = siegeFabScreen() === 'battleScreen' ? $('battleDock') : $('mapDock');
+    var on = Boolean(spec && siegeFabActive() && siegeFabScreen());
+    document.body.classList.toggle('sfab-traywings', on);
+    if (!on) { left.classList.add('hidden'); right.classList.add('hidden'); return; }
+    if (left.parentNode !== dock) { dock.appendChild(left); dock.appendChild(right); }
+    left.classList.remove('hidden');
+    left.textContent = spec.leftLabel || 'Close menu';
+    var r = spec.right;
+    right.classList.toggle('hidden', !r);
+    if (r) {
+      right.innerHTML = (r.icon || '') + '<span>' + esc(r.label) + '</span>';
+      right.classList.toggle('is-gold', r.gold !== false);
+      right.setAttribute('aria-label', r.label);
+    }
+  }
+
+  function clearTrayWings(owner) {
+    if (!sfabTw || (owner && sfabTw.owner !== owner)) return;
+    setTrayWings(null);
+  }
+
+  // Music tray: Close menu | Pause / Play.
+  var SFAB_PLAY_ICON = '<svg class="sfab-tw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>';
+  var SFAB_PAUSE_ICON = '<svg class="sfab-tw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg>';
+  function musicTrayOpen() {
+    var p = document.querySelector('[data-music-panel]');
+    return Boolean(p && !p.classList.contains('is-closing'));
+  }
+  function syncMusicTrayWings() {
+    if (!siegeFabActive() || !siegeFabScreen()) return;
+    if (!musicTrayOpen()) { clearTrayWings('music'); return; }
+    var music = hubMusic();
+    var playing = Boolean(music && music.state().playing);
+    if (!sfabTw || sfabTw.owner !== 'music') {
+      closeSiegeFabPanels();
+      closeSfabSheet(true);
+      cancelSiegeAim(true);
+    }
+    setTrayWings({
+      owner: 'music',
+      onClose: function () {
+        var x = document.querySelector('[data-music-panel] [data-music-close]');
+        if (x) x.click();
+        else { var o = document.querySelector('.siege-music-btn[data-music-open]'); if (o) o.click(); }
+      },
+      right: {
+        label: playing ? 'Pause' : 'Play', icon: playing ? SFAB_PAUSE_ICON : SFAB_PLAY_ICON,
+        fn: function () { var m = hubMusic(); if (m && m.toggle) m.toggle(); setTimeout(syncMusicTrayWings, 60); }
+      }
+    });
+  }
+
+  // ---- FAB sheet: top-bar Menu and unit/card details ----------------------
+  var sfabSheetBack = null;
+
+  function openSfabSheet(html, wings) {
+    closeSiegeFabPanels();
+    cancelSiegeAim(true);
+    var sheet = $('sfabSheet');
+    sheet.innerHTML = html;
+    sheet.scrollTop = 0;
+    sheet.classList.remove('hidden');
+    document.body.classList.add('sfab-sheet-open');
+    wings.owner = 'sheet';
+    wings.onClose = function () { closeSfabSheet(); };
+    setTrayWings(wings);
+    return sheet;
+  }
+
+  function closeSfabSheet(silent) {
+    var sheet = $('sfabSheet');
+    if (!sheet || sheet.classList.contains('hidden')) return;
+    sheet.classList.add('hidden');
+    document.body.classList.remove('sfab-sheet-open');
+    sfabSheetBack = null;
+    clearTrayWings('sheet');
+  }
+
+  /** The top bar's Menu as a FAB tray: Save | Restart | Music | Quit, Close menu | Save on the wings. */
+  function openRunMenuTray() {
+    var musicOn = siegeMusicOn();
+    var html = '<div class="sfab-menu-title">Expedition menu</div>' +
+      '<p class="sfab-empty" id="sfabRunStatus">Save now, restart this run, or return to Play.</p>' +
+      '<div class="sfab-tiles sfab-tiles-2">' +
+        '<button type="button" class="sfab-tile" data-run="save"><span class="sfab-tile-ico">💾</span><b>Save</b><small>Keep your place</small></button>' +
+        '<button type="button" class="sfab-tile" data-run="restart"><span class="sfab-tile-ico">🔄</span><b>Restart</b><small>New run, same team</small></button>' +
+        '<button type="button" class="sfab-tile" data-run="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>' + (musicOn ? 'On' : 'Off') + '</small></button>' +
+        '<button type="button" class="sfab-tile is-danger" data-run="quit"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quit + '</span><b>Quit</b><small>Saves the run</small></button>' +
+      '</div>';
+    var sheet = openSfabSheet(html, { right: { label: 'Save', fn: function () { $('runMenuSave').click(); } } });
+    Array.prototype.forEach.call(sheet.querySelectorAll('[data-run]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var act = btn.getAttribute('data-run');
+        if (act === 'save') { $('runMenuSave').click(); return; }
+        if (act === 'music') { setSiegeMusicOn(!siegeMusicOn()); openRunMenuTray(); return; }
+        closeSfabSheet();
+        if (act === 'restart') $('runMenuRestart').click();
+        else if (act === 'quit') quitRun();
+      });
+    });
+  }
+
+  /** showUnitModal's content as a FAB tray; Siege values only for ordinary moves. */
+  function renderUnitSheet(u) {
+    var art = u.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(u.artUrl, 160) + '></span>'
+      : '<span class="sfab-sigil">' + icon(u.element) + '</span>';
+    var effects = (u.effects || []).map(function (e) {
+      return '<span class="sfab-help-status' + (e.negative ? ' is-neg' : '') + '"><b>' + (e.icon || '✦') + ' ' + esc(e.label) + '</b>' +
+        (e.detail ? ' ' + esc(e.detail) : '') + '</span>';
+    }).join('');
+    var cards = (u.cards || []).slice().sort(function (a, b) { return (a.actionCost || 0) - (b.actionCost || 0); }).map(function (spec) {
+      var status = spec.status && spec.statusChance
+        ? ' · <b class="sfab-num">' + spec.statusChance + '%</b> ' + esc((STATUS_META[spec.status] || {}).label || spec.status) : '';
+      var adv = advantageRiderText(spec);
+      var own = spec.signature || spec.effect === 'EVOLVE';
+      var cost = spec.actionCost || 0;
+      return '<div class="sfab-qrow is-static ' + elClass(spec.element) + (spec.signature ? ' is-ult' : spec.effect === 'EVOLVE' ? ' is-evo' : '') + '"' +
+        ' style="--sfab-el:' + (EL_COLOR[spec.element] || EL_COLOR.NEUTRAL) + '">' +
+        '<span class="sfab-sigil">' + icon(spec.element) + '</span>' +
+        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(spec.name) + '</b>' +
+          (spec.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : spec.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') + '</span>' +
+          '<span class="sfab-qeff">' + specSummary(spec) + status + '</span>' +
+          (adv ? '<span class="sfab-qadv">◆ Advantage · ' + esc(adv) + '</span>' : '') +
+          (own && spec.description ? '<span class="sfab-qdesc">' + sfabHighlightNumbers(spec.description) + '</span>' : '') +
+        '</span>' +
+        '<span class="sfab-qcost">' + (adv ? '<span class="sfab-qadvtok" title="Advantage">◆</span>' : '') +
+          '<span class="sfab-gem' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : cost) + '</span></span></div>';
+    }).join('');
+    var back = sfabSheetBack;
+    var sheet = openSfabSheet(
+      '<div class="sfab-plate ' + elClass(u.element) + '" style="--sfab-el:' + (EL_COLOR[u.element] || EL_COLOR.NEUTRAL) + '">' + art +
+        '<span class="sfab-plate-text"><b class="sfab-name">' + esc(u.name) + '</b>' +
+        (u.subtitle ? '<span class="sfab-unit-sub">' + esc(u.subtitle) + '</span>' : '') + '</span></div>' +
+      (effects ? '<div class="sfab-menu-label">Active effects</div><div class="sfab-help-statuses">' + effects + '</div>' : '') +
+      '<div class="sfab-menu-label">' + (u.cards && u.cards.length ? 'Cards & abilities' : 'No cards') + '</div>' +
+      '<div class="sfab-qlist">' + cards + '</div>',
+      back ? { right: { label: '‹ ' + back.label, gold: false, fn: function () { closeSfabSheet(); back.fn(); } } }
+        : { right: { label: 'Done', fn: function () { closeSfabSheet(); } } }
+    );
+    sheet.style.setProperty('--sfab-el', EL_COLOR[u.element] || EL_COLOR.NEUTRAL);
   }
 
   // ---- rewards ----------------------------------------------------------

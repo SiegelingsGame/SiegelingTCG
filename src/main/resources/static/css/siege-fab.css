@@ -647,3 +647,23 @@ body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .plvl { display:
 .sfab-deck-head b { color: #fff3d2; font: 700 16px/1.1 Georgia, serif; }
 .sfab-deck-count { margin-left: auto; color: rgba(214, 216, 240, .7); font: 800 10px/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 #mapMenu > * { flex-shrink: 0; }
+
+/* ---- Tray wings and the FAB sheet ---------------------------------------
+   While the music tray, the top bar's Menu or a detail sheet is open, the
+   dock's own wings step aside for Close menu | action (adventure.js
+   setTrayWings). */
+body.siege-fab.sfab-traywings .sfab-dock > .sn-flank:not(.sfab-tw) { display: none !important; }
+.sfab-tw.sn-flank { flex-direction: row; gap: 8px; }
+.sfab-tw-ico { width: 15px; height: 15px; fill: currentColor; }
+#sfabSheet { --sfab-el: #e6bc70; max-height: min(66dvh, 520px); }
+#sfabSheet > * { flex-shrink: 0; }
+.sfab-tiles-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(70px, auto); }
+.sfab-tile-ico { font-size: 17px; line-height: 1; }
+.sfab-unit-sub { color: rgba(232, 236, 250, .8); font: 700 11.5px/1.3 system-ui, sans-serif; }
+.sfab-qrow.is-static { cursor: default; }
+.sfab-qrow.is-static:active { transform: none; }
+.sfab-help-status.is-neg b { color: #ffb0a0; }
+/* The music tray (hub-music) docks on the same FAB; keep the strip/hand calm. */
+body.siege-fab.sfab-sheet-open[data-screen="battleScreen"] .hand-fan,
+body.siege-fab.sfab-sheet-open[data-screen="mapScreen"] .map-bottom { visibility: hidden; }
+body.siege-fab.sfab-traywings .sfab-rim { visibility: hidden; }

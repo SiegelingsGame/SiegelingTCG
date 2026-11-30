@@ -24,7 +24,7 @@
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=10">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=11">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=18" data-autoinit></script>
 </head>
@@ -802,6 +802,9 @@
     </div>
   </div>
 
+  <!-- Phone FAB sheet (siege-fab.css): the top bar's Menu and the unit/card
+       detail sheet open here, resting on the FAB, instead of as dialogs. -->
+  <section class="sfab-tray hidden" id="sfabSheet" aria-live="polite"></section>
   <div class="run-menu hidden" id="runMenu" role="dialog" aria-modal="true" aria-labelledby="runMenuTitle">
     <button class="run-menu-backdrop" id="runMenuBackdrop" type="button" aria-label="Close expedition menu"></button>
     <div class="run-menu-panel" tabindex="-1">
@@ -849,6 +852,6 @@
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
-<script src="/js/adventure.js?v=173"></script>
+<script src="/js/adventure.js?v=174"></script>
 </body>
 </html>
