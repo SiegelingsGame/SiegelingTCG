@@ -7014,6 +7014,7 @@
     mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 4 6m0-6-4 6"/></svg>',
     sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
     music: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    quick: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="9.5" y="6" width="5" height="12" rx="1"/><path d="M17 9l3 3-3 3"/></svg>',
     help: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>',
     quit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>'
   };
@@ -7056,12 +7057,14 @@
     var html = '';
     if (page === 'root') {
       var musicOn = siegeMusicOn();
-      html = '<div class="sfab-menu-title">Battle menu</div><div class="sfab-tiles">' +
+      html = '<div class="sfab-menu-head"><span class="sfab-menu-title">Battle menu</span>' +
+        '<button type="button" class="sfab-mini" data-act="mute" aria-pressed="' + (!musicOn) + '" aria-label="' + (musicOn ? 'Mute music' : 'Unmute music') + '" title="' + (musicOn ? 'Mute music' : 'Unmute music') + '">' +
+        (musicOn ? SFAB_TILE_ICON.sound : SFAB_TILE_ICON.mute) + '</button></div><div class="sfab-tiles">' +
         '<button type="button" class="sfab-tile' + (k.ultReady ? ' is-ready' : '') + '" data-go="knight">' +
           (k.artUrl ? '<span class="sfab-tile-art" ' + bgArtAttrs(k.artUrl, 120) + '></span>' : '<span class="sfab-tile-ico">' + SFAB_ICON.helm + '</span>') +
           '<b>SiegeKnight</b><small>' + (k.ultReady ? 'Ultimate ready' : 'Passive · Ultimate') + '</small></button>' +
         '<button type="button" class="sfab-tile" data-go="bag"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.bag + '</span><b>Bag</b><small>' + items.length + ' item' + (items.length === 1 ? '' : 's') + '</small></button>' +
-        '<button type="button" class="sfab-tile" data-act="mute" aria-pressed="' + (!musicOn) + '"><span class="sfab-tile-ico">' + (musicOn ? SFAB_TILE_ICON.sound : SFAB_TILE_ICON.mute) + '</span><b>' + (musicOn ? 'Mute' : 'Unmute') + '</b><small>' + (musicOn ? 'Sound on' : 'Muted') + '</small></button>' +
+        '<button type="button" class="sfab-tile" data-go="quick"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quick + '</span><b>Quick Move</b><small>' + (b.hand || []).length + ' cards by cost</small></button>' +
         '<button type="button" class="sfab-tile" data-act="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>Soundtrack</small></button>' +
         '<button type="button" class="sfab-tile" data-go="help"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.help + '</span><b>Help</b><small>How battles work</small></button>' +
         '<button type="button" class="sfab-tile is-danger" data-act="quit"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quit + '</span><b>Quit</b><small>Saves the run</small></button>' +
@@ -7081,6 +7084,25 @@
           return '<button type="button" class="sfab-item' + (state.knightSelectedItem === it.id ? ' sel' : '') + '" data-item-id="' + esc(it.id) + '">' +
             '<span class="sfab-item-ico">' + pxIcon('item:' + it.id, it.icon) + '</span><span class="sfab-item-text"><b>' + esc(it.name) + '</b><small>' + esc(it.effect || '') + '</small></span></button>';
         }).join('') + '</div>' : '<p class="sfab-empty">The bag is empty. Caches and caravans stock it.</p>');
+    } else if (page === 'quick') {
+      // Every card in hand, cheapest first, in one horizontal row. The hand's
+      // own card faces carry the highlights: Evolve and Ultimate cards keep
+      // their trims, Advantage cards their gold edge. A tap aims the card.
+      var quick = (b.hand || []).slice().sort(function (x, y) {
+        var dc = (x.actionCost || 0) - (y.actionCost || 0);
+        if (dc) return dc;
+        if (Boolean(x.playable) !== Boolean(y.playable)) return x.playable ? -1 : 1;
+        return String(x.name || '').localeCompare(String(y.name || ''));
+      });
+      html = '<div class="sfab-menu-title">Quick Move · by AP cost</div>' +
+        (quick.length ? '<div class="sfab-quick" role="list">' + quick.map(function (card) {
+          var tags = (card.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') +
+            (card.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : '') +
+            (card.advantaged ? '<span class="sfab-qtag adv">◆ Advantage</span>' : '');
+          return '<button type="button" role="listitem" class="sfab-qcard ' + playCardClass(card) + '" data-card-id="' + esc(card.instanceId) + '"' +
+            ' aria-label="' + esc(card.name + ', ' + (card.actionCost || 0) + ' AP' + (card.playable ? '' : ', not playable')) + '">' +
+            (tags ? '<span class="sfab-qtags">' + tags + '</span>' : '') + playCardMarkup(card) + '</button>';
+        }).join('') + '</div>' : '<p class="sfab-empty">Your hand is empty. End the turn to draw.</p>');
     } else if (page === 'help') {
       // How a Siege battle turn works, in the tray's move panels; statuses
       // come from STATUS_META so the list matches the engine's.
@@ -7107,6 +7129,16 @@
     host.innerHTML = html;
     Array.prototype.forEach.call(host.querySelectorAll('[data-go]'), function (btn) {
       btn.addEventListener('click', function () { openBattleMenuPage(btn.getAttribute('data-go')); });
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('.sfab-qcard'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-card-id');
+        var card = (b.hand || []).find(function (c) { return c.instanceId === id; });
+        if (!card) return;
+        if (!card.playable) { toast(card.name + ' can\'t be played right now.'); return; }
+        closeSiegeFabPanels();
+        openSiegeAim(card);
+      });
     });
     Array.prototype.forEach.call(host.querySelectorAll('.sfab-item'), function (btn) {
       btn.addEventListener('click', function () {

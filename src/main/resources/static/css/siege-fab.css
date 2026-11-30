@@ -502,3 +502,61 @@ body.siege-fab[data-screen="battleScreen"] .sn-root .sn-fab.sfab-ult-ready .sn-c
   transform: scale(1);
 }
 body.siege-fab[data-screen="battleScreen"] .sn-root .sn-fab.sfab-ult-ready .sn-corona > i { animation-play-state: running; }
+
+/* Menu head: title centred, a small mute toggle in the corner (the music
+   player keeps the full controls). */
+.sfab-menu-head { position: relative; display: flex; align-items: center; justify-content: center; min-height: 32px; }
+.sfab-mini {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  transform: translateY(-50%);
+  border: 1.5px solid rgba(217, 180, 95, .6);
+  border-radius: 50%;
+  background: rgba(8, 12, 32, .55);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-mini svg { width: 17px; height: 17px; fill: none; stroke: #f2d48a; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-mini[aria-pressed="true"] { border-color: rgba(240, 160, 144, .7); }
+.sfab-mini[aria-pressed="true"] svg { stroke: #ffc3b6; }
+.sfab-mini:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Quick Move: the hand as one horizontal row, cheapest first. */
+.sfab-quick {
+  display: flex;
+  gap: 10px;
+  margin: 0 -12px;
+  padding: 18px 12px 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  touch-action: pan-x;
+}
+.sfab-quick::-webkit-scrollbar { display: none; }
+.sfab-qcard.playcard {
+  position: relative;
+  flex: 0 0 auto;
+  width: 108px;
+  height: 148px;
+  margin: 0;
+  scroll-snap-align: start;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transform: none;
+}
+.sfab-qcard.playcard .pc-desc { display: none; }
+.sfab-qcard.unplayable { opacity: .55; }
+/* Advantage: a gold trim round the whole card. */
+.sfab-qcard.advantaged { border: 2px solid #ffd066; box-shadow: 0 0 0 1px #8a6418, 0 0 14px rgba(255, 208, 102, .55); }
+.sfab-qtags { position: absolute; left: 6px; right: 6px; top: -10px; display: flex; flex-wrap: wrap; gap: 3px; z-index: 2; }
+.sfab-qtag { padding: 2px 6px; border-radius: 99px; font: 900 8.5px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.sfab-qtag.evo { background: #ffd066; color: #3b2306; }
+.sfab-qtag.ult { background: #ff6ad5; color: #2b0622; }
+.sfab-qtag.adv { background: #2a1d08; border: 1px solid #ffd066; color: #ffd066; }

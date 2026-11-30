@@ -1,3 +1,19 @@
+Original prompt: Replace the large Mute tile with a small mute button in the corner. Add a "Quick Move" tile before Music (top row; Music moves to the bottom) that lists every card sorted by energy cost in a horizontal list, with evolutions and ultimates highlighted and Advantage attacks given a gold trim.
+
+- November 30, 2026 **Siege phone battle menu: corner mute and Quick Move.**
+  - **Change.**
+    - **Tiles.** They now read SiegeKnight, Bag, Quick Move / Music, Help, Quit. Mute is a 34px speaker toggle (`.sfab-mini`, `aria-pressed`) in the tray head's corner and still drives `setSiegeMusicOn`. The music player keeps its own full controls.
+    - **Quick Move.** It opens a `quick` page: the hand sorted by `actionCost`, then playable first, then name, in one horizontal snap-scrolling row. Each card is the hand's own `playCardClass` / `playCardMarkup` face (cost pips included).
+    - **Highlights.** Tags ride the top edge: gold "Evolve", pink "Ultimate" and "◆ Advantage". Advantage cards also get a full gold trim. Unplayable cards are dimmed.
+    - **Picking a card.** Tapping a playable card closes the menu and aims it (`openSiegeAim`: Cancel | Pick a target). An unplayable card shows a toast instead.
+  - **Pins.** `adventure.js?v=168`, `siege-fab.css?v=6`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The tiles are `[SiegeKnight, Bag, Quick Move, Music, Help, Quit]`, and the corner mute toggles aria-pressed false → true → false.
+    - Quick Move lists the hand by cost (0, 1, 1, 2, 2, 2), with Inferno Crown tagged Ultimate and Bonoblade tagged Evolve. Its wings read ‹ Menu | Close.
+    - Tapping a card left the menu, started aiming, and set the wings to Cancel | Pick a target.
+    - No hand in the run held an Advantage card, so the trim was checked by adding the class in the browser: gold border and glow with the "◆ Advantage" tag.
+    - No page errors.
+
 Original prompt: For the ult, add the sun-like aura from the main page menu to the button as well.
 
 - November 30, 2026 **Siege phone battle: the ready Ultimate wears the shield's sun corona.**
