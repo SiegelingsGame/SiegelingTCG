@@ -1,3 +1,9 @@
+Original prompt: Swap Redraw and Keep Hand as well.
+
+- November 30, 2026 **Opening hand: Redraw on the left, Keep Hand on the right.**
+  - **Change.** In `syncArenaFabPlayFlanks`, the mulligan-decide dock now hosts `btnMulliganRedraw` on the left flank and `btnMulliganKeep` on the right, so the "move on" choice sits under the right thumb with End Turn and Pass. Colours ride the `is-keep` / `is-redraw` classes and moved with the buttons. Pin `game.js?v=380`.
+  - **Verification.** `node --check`. Local Spring Boot at 390x844 in headless Chromium, new solo match at the opening hand. The flanks read `btnMulliganRedraw` (left, x=10) and `btnMulliganKeep` (right, x=218), with Keep Hand in gold. Tapping Keep Hand cleared the mulligan and the match moved to DRAW. No page errors.
+
 Original prompt: Swap the Pass and Card View buttons. Change Card View to just the Siegeling name with some elemental flare and highlights. Pass goes on the right because that's where End Turn is. Gamify Pass a bit.
 
 - November 30, 2026 **Battle center wings: Siegeling card on the left, Pass on the right.**

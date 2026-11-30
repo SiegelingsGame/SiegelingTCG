@@ -11562,8 +11562,10 @@ function syncArenaFabPlayFlanks() {
         closeBtn.textContent = 'Close menu';
     }
 
-    // Opening-hand decide: Keep | knight FAB | Redraw — same dock as battle,
+    // Opening-hand decide: Redraw | knight FAB | Keep — same dock as battle,
     // loaded with the mulligan overlay so the actions are never buried under it.
+    // Keep is the "move on" choice, so it takes the right flank where End Turn
+    // and Pass sit.
     if (mulliganDecide) {
         playButtons.forEach((btn) => {
             clearArenaFabFlankClasses(btn);
@@ -11573,10 +11575,10 @@ function syncArenaFabPlayFlanks() {
         keepBtn.classList.remove('hidden');
         redrawBtn.hidden = false;
         redrawBtn.classList.remove('hidden');
-        hostArenaFabFlank(keepBtn, 'left', 'arena-fab-mulligan-flank');
-        keepBtn.classList.add('is-keep');
-        hostArenaFabFlank(redrawBtn, 'right', 'arena-fab-mulligan-flank');
+        hostArenaFabFlank(redrawBtn, 'left', 'arena-fab-mulligan-flank');
         redrawBtn.classList.add('is-redraw');
+        hostArenaFabFlank(keepBtn, 'right', 'arena-fab-mulligan-flank');
+        keepBtn.classList.add('is-keep');
         return;
     }
 
