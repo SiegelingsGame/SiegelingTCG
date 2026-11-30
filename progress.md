@@ -1,3 +1,28 @@
+Original prompt: In the Siege battle menu: tapping the FAB (S) should open the S menu; replace the SiegeKnight tile with "All Cards" and make the All Cards popup a tray; add a Turn ledger button in the left corner as a tray; choosing a Look in a Siegeling sheet shouldn't close the tray; drop the Knight cards / ledger links and combine the knight card into a no-scroll SiegeKnight tray.
+
+- November 30, 2026 **Siege phone battle menu: S opens the Siegelings menu; All Cards, ledger and SiegeKnight as trays.**
+  - **Change (`adventure.js`, `siege-fab.css`; built on #1316's detail-tray system).**
+    - **FAB.** With the battle menu open (S face), tapping the FAB closes the menu and opens the shield navigation, as on the map. Closing the shield brings the knight back.
+    - **Root page.**
+      - Tiles: **All Cards** · Bag · Quick Move / Music · Help · Quit.
+      - Head corners: Turn ledger (left) and mute (right).
+      - Left wing: **SiegeKnight** (it was "All cards").
+    - **SiegeKnight page.** Plate, Passive, Ultimate (with Use Ultimate when ready), and the knight's cards as rows (`sfabCardRow`). The Knight cards / Turn ledger links are gone. `fitBattleMenuTray` sizes this page to its content, rising past the battlefield edge up to the top bar, so it doesn't scroll. The HP and charge chips open it (or the Ultimate page when ready).
+    - **All Cards page.** Hand / Deck / Discard tabs with counts and rows sorted by AP. Hand rows aim the move; Deck and Discard rows open the card sheet, whose Back returns to the same tab.
+    - **Ledger page.** Rounds, actor and card (tappable to their sheets), AP, text and tallies, with the accent bar green for you and red for foes.
+    - **Popups routed into trays.** In the phone battle dock, `toggleHandSheet(true)` and `toggleLedger(true)` open these pages instead of the old popups, so the log ticker and the rim pile badges land there too. `openBattleTrayPage` suppresses the opening tap's outside-close.
+    - **Look picker.** It repaints only the battle lines (`renderSpriteLine`). The full `renderBattle()` went through `showScreen`, which closes every FAB tray, and that is why picking a Look shut the sheet.
+  - **Pins.** `adventure.js?v=176`, `siege-fab.css?v=13`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - **Root.** Tiles All Cards, Bag, Quick Move, Music, Help, Quit; corners Turn ledger and Mute; wings SiegeKnight | Close.
+    - **FAB.** The S tap opened the shield (state open, menu closed), and closing it restored the knight face.
+    - **SiegeKnight page.** No scroll (scrollHeight ≤ clientHeight), 0 links, 1 knight card row, wings ‹ Menu | Close.
+    - **All Cards.** 6 hand rows. The Deck tab showed 1 row, its sheet's Back returned to Deck.
+    - **Ledger.** The corner button opened 2 rows with no popup.
+    - **Routing.** The log ticker opened the ledger page, the draw badge opened All Cards on Deck, and the HP chip opened the SiegeKnight page.
+    - **Look fix.** Read in the code, not run: local cards have no art, so no Look picker appears.
+    - No page errors.
+
 Original prompt: Smooth out the music tray transition, then deploy.
 
 - November 30, 2026 **Music tray: an even iris in and out.**
