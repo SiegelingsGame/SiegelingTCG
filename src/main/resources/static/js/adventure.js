@@ -7116,6 +7116,9 @@
       } else if (ret.mapView === 'deck') {
         openWarDeck();
         $('mapMenu').classList.remove('hidden');
+      } else if (ret.mapView === 'help') {
+        renderExpeditionHelp();
+        $('mapMenu').classList.remove('hidden');
       } else if (ret.menu === 'warband' || ret.mapView === 'warband') {
         renderWarbandMenu();
         $('mapMenu').classList.remove('hidden');
@@ -7511,12 +7514,19 @@
     });
   }
 
+  function mapToolRow(act, ico, title, sub) {
+    return '<button type="button" class="sfab-link sfab-tool-main" data-act="' + act + '">' +
+      '<span class="sfab-tool-ico">' + ico + '</span>' +
+      '<span class="sfab-tool-text"><b>' + title + '</b><small>' + sub + '</small></span></button>';
+  }
+
   function renderMapMenu() {
     var host = $('mapMenu');
     var run = state.run;
     if (!host || !run) return;
     sfab.mapView = 'root';
     var canExtract = !$('extractBtn').classList.contains('hidden');
+    var musicOn = siegeMusicOn();
     host.innerHTML =
       '<div class="sfab-plate el-NEUTRAL"><span class="sfab-sigil">🧭</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">Expedition</b>' +
@@ -7526,14 +7536,65 @@
         '<button type="button" class="sfab-link" data-act="land">Land details</button>' +
         '<button type="button" class="sfab-link" data-act="deck">War Deck</button>' +
         (canExtract ? '<button type="button" class="sfab-link is-danger" data-act="extract">⚑ End run</button>' : '') +
+      '</div>' +
+      '<div class="sfab-tools">' +
+        '<div class="sfab-tool">' +
+          mapToolRow('music', SFAB_TILE_ICON.music, 'Music', musicOn ? 'Soundtrack · On' : 'Soundtrack · Muted') +
+          '<button type="button" class="sfab-mute" data-act="mute" aria-pressed="' + (!musicOn) + '" aria-label="' + (musicOn ? 'Mute music' : 'Unmute music') + '">' +
+            (musicOn ? SFAB_TILE_ICON.sound : SFAB_TILE_ICON.mute) + '</button>' +
+        '</div>' +
+        mapToolRow('help', SFAB_TILE_ICON.help, 'Help', 'How Siege works') +
+        mapToolRow('home', SFAB_TILE_ICON.quit, 'Return to menu', 'Back to Play') +
       '</div>';
-    Array.prototype.forEach.call(host.querySelectorAll('.sfab-link'), function (btn) {
+    bindMapMenuActs(host);
+  }
+
+  /** How an expedition is played, in the same tray. The field guide's Siege chapter, kept to this mode. */
+  function renderExpeditionHelp() {
+    var host = $('mapMenu');
+    if (!host) return;
+    sfab.mapView = 'help';
+    var tips = [
+      ['The road', 'The map branches. A pulsing ring is a stop you can take: tap it, then Travel. A check on a dim emblem means that stop is already cleared.'],
+      ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
+      ['Stops', 'Battles and elite sieges pay gold, experience and a reward. Rest heals, upgrades a card or sells camp stock. A cache is dug for loot. The broker hires, the smith forges and the caravan trades. An event asks you to choose. A rift can drop you in another Land, or you can walk past it. The crowned stop is the boss.'],
+      ['Your warband', 'You march with a SiegeKnight and your Siegelings. Bag holds items for the road. Warband opens anyone\'s cards. Gold and the deck size sit on this menu.'],
+      ['The Land', 'Each land favors an element, so that element shows up more often in recruits, prizes and the road itself. Defeat the land\'s boss to enter the next one.'],
+      ['Leaving', 'Return to menu takes you back to Play. This expedition stays on this device, so opening Siege again continues it. The Menu button can save before you go.']
+    ];
+    host.innerHTML = '<div class="sfab-menu-title">How Siege works</div>' +
+      tips.map(function (t) {
+        return '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><b>' + esc(t[0]) + '</b></div><div class="sfab-move-desc">' + esc(t[1]) + '</div></div>';
+      }).join('') +
+      '<div class="sfab-links is-pair">' +
+        '<button type="button" class="sfab-link" data-act="key">Map key</button>' +
+        '<button type="button" class="sfab-link" data-act="root">‹ Expedition</button>' +
+      '</div>';
+    bindMapMenuActs(host);
+  }
+
+  function bindMapMenuActs(host) {
+    Array.prototype.forEach.call(host.querySelectorAll('[data-act]'), function (btn) {
       btn.addEventListener('click', function () {
         var act = btn.getAttribute('data-act');
         if (act === 'deck') { openWarDeck(); return; }
+        if (act === 'root') { renderMapMenu(); return; }
+        if (act === 'help') { renderExpeditionHelp(); return; }
+        if (act === 'mute') { setSiegeMusicOn(!siegeMusicOn()); renderMapMenu(); return; }
         // Key and land details replace this tray; Back returns here.
         if (act === 'land') { openLandDetails(); return; }
         if (act === 'key') { openLegend(); return; }
+        if (act === 'music') {
+          closeSiegeFabPanels();
+          // This tap is still bubbling, and the player closes on any document
+          // tap outside it, so the open waits one tick.
+          setTimeout(function () {
+            var m = document.querySelector('.siege-music-btn[data-music-open]');
+            if (m) m.click();
+          }, 0);
+          return;
+        }
+        if (act === 'home') { location.href = SIEGE_EXIT_PATH; return; }
         closeSiegeFabPanels();
         if (act === 'nav' && siegeNav && siegeNav.openShield) siegeNav.openShield();
         else if (act === 'extract') $('extractBtn').click();

@@ -399,12 +399,39 @@ body.siege-fab .sfab-ult-slot #knightUltBtn:disabled { border-color: rgba(217, 1
 .sfab-item.sel { border-color: #ffd27a; box-shadow: 0 0 0 2px rgba(255, 210, 122, .35); }
 .sfab-item img { width: 20px; height: 20px; image-rendering: pixelated; }
 .sfab-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sfab-links.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sfab-link { font-size: 12px; text-align: center; }
 .sfab-link.is-danger { border-color: rgba(240, 160, 144, .6); color: #ffd2c8; }
+/* Expedition tray: music (with its mute), help and return sit under the three links. */
+.sfab-tools { display: grid; gap: 6px; }
+.sfab-tool { display: flex; align-items: stretch; gap: 6px; }
+.sfab-tool-main { flex: 1 1 auto; justify-content: flex-start; text-align: left; min-width: 0; }
+.sfab-tool-ico { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; }
+.sfab-tool-ico svg, .sfab-mute svg { width: 18px; height: 18px; fill: none; stroke: #f2d48a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-tool-text { display: grid; gap: 1px; min-width: 0; }
+.sfab-tool-text b { font: 800 13px/1.15 ui-rounded, system-ui, sans-serif; }
+.sfab-tool-text small { color: rgba(214, 216, 240, .75); font: 700 10px/1.2 system-ui, sans-serif; }
+.sfab-mute {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border: 1.5px solid rgba(217, 180, 95, .6);
+  border-radius: 12px;
+  background: rgba(8, 12, 32, .55);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-mute[aria-pressed="true"] { border-color: rgba(240, 160, 144, .7); }
+.sfab-mute[aria-pressed="true"] svg { stroke: #ffc3b6; }
+.sfab-mute:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 :is(.sfab-item, .sfab-link):focus-visible, .sfab-rim:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ---- Map ------------------------------------------------------------------- */
 body.siege-fab[data-screen="mapScreen"] .map-meta { display: none !important; }
+/* Music and Play Menu moved into the expedition tray, so the top bar keeps the mode and the save menu. */
+body.siege-fab[data-screen="mapScreen"] .siege-topbar .siege-back,
+body.siege-fab[data-screen="mapScreen"] .siege-topbar .siege-music-btn { display: none; }
 body.siege-fab[data-screen="mapScreen"] #mapScreen { padding-bottom: calc(var(--sn-dock-h) - 8px); }
 /* The party rests flush on the wings: one strip, gold rule on top. */
 body.siege-fab[data-screen="mapScreen"] .map-bottom {
