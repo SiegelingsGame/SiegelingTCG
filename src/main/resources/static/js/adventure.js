@@ -1136,10 +1136,10 @@
       if (e.key === 'Escape' && !$('handSheet').classList.contains('hidden')) toggleHandSheet(false);
     });
     $('mapKeyBtn').addEventListener('click', function () { openLegend(); });
-    $('legendClose').addEventListener('click', function () { $('legendOverlay').classList.add('hidden'); });
-    $('legendOverlay').addEventListener('click', function (e) { if (e.target === $('legendOverlay')) $('legendOverlay').classList.add('hidden'); });
-    $('invClose').addEventListener('click', function () { $('invOverlay').classList.add('hidden'); });
-    $('invOverlay').addEventListener('click', function (e) { if (e.target === $('invOverlay')) $('invOverlay').classList.add('hidden'); });
+    $('legendClose').addEventListener('click', closeLegend);
+    $('legendOverlay').addEventListener('click', function (e) { if (e.target === $('legendOverlay')) closeLegend(); });
+    $('invClose').addEventListener('click', closeInventory);
+    $('invOverlay').addEventListener('click', function (e) { if (e.target === $('invOverlay')) closeInventory(); });
     $('smithLeaveBtn').addEventListener('click', function () { simplePost('/api/siege/smith/leave'); });
     $('smithScrapBtn').addEventListener('click', function () { toggleSmithScrap(); });
     $('caravanLeaveBtn').addEventListener('click', function () { simplePost('/api/siege/caravan/leave'); });
@@ -1225,6 +1225,8 @@
     $('landModal').addEventListener('click', function (e) { if (e.target === this) closeLandDetails(); });
     document.addEventListener('keydown', function (e) {
       if ($('landModal').classList.contains('hidden')) return;
+      // On the phone the land sheet is a FAB tray; the dock wings own dismiss.
+      if (sfab && sfab.detail === 'land') return;
       if (e.key === 'Escape') { e.preventDefault(); closeLandDetails(); }
       if (e.key === 'Tab') { e.preventDefault(); $('landClose').focus(); }
     });
@@ -2785,9 +2787,16 @@
       (effects ? '<div class="um-cards-title">Active effects</div><div class="um-effects">' + effects + '</div>' : '') +
       '<div class="um-cards-title">' + (u.cards && u.cards.length ? 'Cards & abilities' : 'No cards') + '</div>' +
       '<div class="um-cards">' + cards + '</div>';
+    if (siegeDetailSurface()) {
+      $('unitModalCard').style.setProperty('--sfab-el', EL_COLOR[u.element] || EL_COLOR.NEUTRAL);
+    }
     $('unitModal').classList.remove('hidden');
+    if (siegeDetailSurface()) presentSiegeDetail('unit');
   }
-  function closeUnitModal() { $('unitModal').classList.add('hidden'); }
+  function closeUnitModal() {
+    $('unitModal').classList.add('hidden');
+    if (sfab && sfab.detail === 'unit') closeSiegeDetail(false);
+  }
 
   // ---- run router ----------------------------------------------------
   function interactionClosed(run, source) {
@@ -3091,10 +3100,19 @@
       '<div class="land-rule"><b>' + esc(land.feature) + '</b><p>More ' + esc(String(land.featureType || '').toLowerCase()) + ' stops. Look for ' + esc(land.eventTitle) + ' at events.</p></div>' +
       ((run.landBoons || []).length ? '<div class="land-rule"><b>Badlands boons</b>' + run.landBoons.map(function (b) { return '<p><strong>' + esc(b.name) + '</strong> — ' + esc(b.desc) + '</p>'; }).join('') + '</div>' : '') +
       '<p class="land-footnote">Defeat this land’s boss to enter a different land. Rare <b>Rifts</b> on the map can also tear you into another Land mid-run. Rare lands and Badlands can appear after a boss; their chances rise as you progress.</p>';
+    var el0 = (land.elements || [])[0];
+    var card = $('landModal').querySelector('.land-modal-card');
+    if (card) card.style.setProperty('--sfab-el', el0 ? (EL_COLOR[el0] || '#ffd066') : '#ffd066');
     $('landModal').classList.remove('hidden');
-    $('landClose').focus();
+    if (siegeDetailSurface()) presentSiegeDetail('land');
+    else $('landClose').focus();
   }
-  function closeLandDetails() { $('landModal').classList.add('hidden'); $('mapLand').focus(); }
+  function closeLandDetails() {
+    var wasTray = sfab && sfab.detail === 'land';
+    $('landModal').classList.add('hidden');
+    if (wasTray) closeSiegeDetail(false);
+    else if ($('mapLand')) $('mapLand').focus();
+  }
 
   function renderMap() {
     showScreen('mapScreen');
@@ -4198,9 +4216,24 @@
       '</div>';
     }).join('');
     $('legendOverlay').classList.remove('hidden');
+    if (siegeDetailSurface()) presentSiegeDetail('key');
   }
 
-  function openInventory() { $('invOverlay').classList.remove('hidden'); renderInventory(); }
+  function closeLegend() {
+    $('legendOverlay').classList.add('hidden');
+    if (sfab && sfab.detail === 'key') closeSiegeDetail(false);
+  }
+
+  function closeInventory() {
+    $('invOverlay').classList.add('hidden');
+    if (sfab && sfab.detail === 'bag') closeSiegeDetail(false);
+  }
+
+  function openInventory() {
+    $('invOverlay').classList.remove('hidden');
+    renderInventory();
+    if (siegeDetailSurface()) presentSiegeDetail('bag');
+  }
   function knightBagItems(run) { return run.knightBag || []; }
   function findKnightItem(run, itemId) {
     return knightBagItems(run).find(function (it) { return it.id === itemId; }) || null;
@@ -6853,7 +6886,8 @@
      layout leaves portrait. */
   var SIEGE_FAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
   var siegeNav = null;
-  var sfab = { menu: null, page: 'root', aimCardId: null, aimTargetId: null, previewNodeId: null, face: null };
+  var sfab = { menu: null, page: 'root', aimCardId: null, aimTargetId: null, previewNodeId: null, face: null,
+    detail: null, detailReturn: null, mapView: 'root', suppressClose: false };
 
   function siegeFabActive() {
     return Boolean(SIEGE_FAB_QUERY && SIEGE_FAB_QUERY.matches);
@@ -6882,12 +6916,16 @@
       if (ap.parentNode !== hud) hud.insertBefore(ap, hud.firstChild);
       if (ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
       if (endBtn.parentNode !== hud) hud.appendChild(endBtn);
+      // Leave an open sheet up as the centred modal this layout uses.
+      stripDetailTrayChrome();
       closeSiegeFabPanels();
     }
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
     $('mapDock').classList.toggle('hidden', screen !== 'mapScreen');
     syncSiegeFabFace();
+    syncSiegeDetailWings();
+    if (on) redockDetailIfOpen();
   }
 
   /** The FAB wears the knight in battle (its menu is the knight's), the Siegelings mark elsewhere. */
@@ -6900,12 +6938,13 @@
     var shieldOpen = Boolean(siegeNav && siegeNav.isShieldOpen && siegeNav.isShieldOpen());
     // The knight wears the button on the map and in battle until a menu opens;
     // then it turns over to the Siegelings mark, as the Arena's battle FAB does.
-    var face = (battle || onMap) && k && k.artUrl && !sfab.menu && !shieldOpen ? 'knight' : 'siegelings';
+    var engaged = Boolean(sfab.menu || sfab.detail);
+    var face = (battle || onMap) && k && k.artUrl && !engaged && !shieldOpen ? 'knight' : 'siegelings';
     var apply = function () {
       if (face === 'knight') {
         siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
       } else {
-        siegeNav.setFabFace({ mode: 'siegelings', label: battle && sfab.menu ? 'Close menu' : (onMap && sfab.menu ? 'Siegelings menu' : 'Summon navigation') });
+        siegeNav.setFabFace({ mode: 'siegelings', label: battle && engaged ? 'Close menu' : (onMap && engaged ? 'Siegelings menu' : 'Summon navigation') });
       }
     };
     var fab = siegeNav.fab;
@@ -6931,6 +6970,11 @@
     if (screen === 'mapScreen') {
       // Shield up: let it close, then the knight returns to the button.
       if (info && info.shieldOpen) { setTimeout(syncSiegeFabFace, 420); return false; }
+    }
+    // A detail tray (bag, key, land, Siegeling) sits on top of a menu. One tap
+    // steps back to that menu; with nothing under it, the knight returns.
+    if (sfab.detail) { closeSiegeDetail(true); return true; }
+    if (screen === 'mapScreen') {
       // Knight → Expedition tray (button turns to the S); S → the Siegelings menu.
       if (sfab.menu === 'map') {
         sfab.menu = null;
@@ -6949,25 +6993,187 @@
   function closeSiegeFabPanels() {
     if (!sfab) return;
     var wasBattleMenu = sfab.menu === 'knight';
+    if (sfab.detail) hideSiegeDetailOverlays(null);
+    markDetailTray(null);
+    sfab.detail = null;
+    sfab.detailReturn = null;
+    document.body.classList.remove('sfab-detail-open');
     sfab.menu = null;
     ['knightMenu', 'mapMenu'].forEach(function (id) { var n = $(id); if (n) n.classList.add('hidden'); });
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('sfab-menu-open');
     if (wasBattleMenu) syncBattleMenuWings();
+    syncSiegeDetailWings();
     syncSiegeFabFace();
+  }
+
+  /** Portrait phone, and only while the map or battle dock is the one on screen. */
+  function siegeDetailSurface() {
+    return siegeFabActive() && Boolean(siegeFabScreen());
+  }
+
+  function hideSiegeDetailOverlays(except) {
+    if (except !== 'bag') $('invOverlay').classList.add('hidden');
+    if (except !== 'key') $('legendOverlay').classList.add('hidden');
+    if (except !== 'land') $('landModal').classList.add('hidden');
+    if (except !== 'unit') $('unitModal').classList.add('hidden');
+  }
+
+  /** The open sheet's panel wears the tray frame; the others drop it. */
+  function markDetailTray(kind) {
+    var hosts = { bag: 'invOverlay', key: 'legendOverlay', land: 'landModal', unit: 'unitModal' };
+    Object.keys(hosts).forEach(function (k) {
+      var root = $(hosts[k]);
+      if (!root) return;
+      var panel = root.querySelector('.inv-panel, .unit-modal-card');
+      if (!panel) return;
+      var on = k === kind;
+      panel.classList.toggle('sfab-tray', on);
+      panel.classList.toggle('is-detail-tray', on);
+    });
+  }
+
+  function captureMenuReturn() {
+    if (!sfab.menu) return null;
+    return { menu: sfab.menu, page: sfab.page, mapView: sfab.mapView };
+  }
+
+  /**
+   * Bag, map key, land details and a Siegeling sheet join the FAB trays on a
+   * portrait phone. The centred modal stays for every other layout. A menu
+   * that was open is remembered so Back can restore it; the opening tap must
+   * not also count as an outside tap that closes the tray.
+   */
+  function presentSiegeDetail(kind, opts) {
+    if (!siegeDetailSurface()) return;
+    if (!sfab.detail) sfab.detailReturn = captureMenuReturn();
+    sfab.detail = kind;
+    if (!opts || opts.gesture !== false) {
+      sfab.suppressClose = true;
+      setTimeout(function () { sfab.suppressClose = false; }, 0);
+    }
+    hideSiegeDetailOverlays(kind);
+    markDetailTray(kind);
+    if (sfab.previewNodeId != null) closeNodePreview(true);
+    if (sfab.aimCardId) {
+      cancelSiegeAim(true);
+      var cancel = $('aimCancelBtn'), play = $('aimPlayBtn');
+      if (cancel) cancel.classList.add('hidden');
+      if (play) play.classList.add('hidden');
+    }
+    ['knightMenu', 'mapMenu', 'nodePreview', 'aimPanel'].forEach(function (id) {
+      var n = $(id); if (n) n.classList.add('hidden');
+    });
+    document.body.classList.add('sfab-detail-open', 'sfab-menu-open');
+    if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'true');
+    syncSiegeDetailWings();
+    syncSiegeFabFace();
+  }
+
+  /** Drop the tray frame without hiding the sheet, so a rotation becomes the modal. */
+  function stripDetailTrayChrome() {
+    if (!sfab) return;
+    markDetailTray(null);
+    sfab.detail = null;
+    sfab.detailReturn = null;
+    document.body.classList.remove('sfab-detail-open');
+  }
+
+  /** A sheet left open across a rotation back to the phone docks onto the FAB again. */
+  function redockDetailIfOpen() {
+    if (!siegeDetailSurface() || sfab.detail) return;
+    var kind = !$('invOverlay').classList.contains('hidden') ? 'bag'
+      : !$('legendOverlay').classList.contains('hidden') ? 'key'
+      : !$('landModal').classList.contains('hidden') ? 'land'
+      : !$('unitModal').classList.contains('hidden') ? 'unit'
+      : null;
+    if (kind) presentSiegeDetail(kind, { gesture: false });
+  }
+
+  /**
+   * restore: step back to the menu that opened the sheet.
+   * otherwise the sheet and that menu both go away.
+   */
+  function closeSiegeDetail(restore) {
+    if (!sfab.detail && !document.body.classList.contains('sfab-detail-open')) return;
+    var ret = restore ? sfab.detailReturn : null;
+    hideSiegeDetailOverlays(null);
+    markDetailTray(null);
+    sfab.detail = null;
+    sfab.detailReturn = null;
+    document.body.classList.remove('sfab-detail-open');
+    if (ret && ret.menu && siegeDetailSurface()) {
+      sfab.menu = ret.menu;
+      sfab.page = ret.page || sfab.page;
+      sfab.mapView = ret.mapView || sfab.mapView;
+      document.body.classList.add('sfab-menu-open');
+      if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'true');
+      if (ret.menu === 'knight') {
+        renderBattleMenu();
+        $('knightMenu').classList.remove('hidden');
+        fitBattleMenuTray();
+        syncBattleMenuWings();
+      } else if (ret.mapView === 'deck') {
+        openWarDeck();
+        $('mapMenu').classList.remove('hidden');
+      } else if (ret.menu === 'warband' || ret.mapView === 'warband') {
+        renderWarbandMenu();
+        $('mapMenu').classList.remove('hidden');
+      } else {
+        renderMapMenu();
+        $('mapMenu').classList.remove('hidden');
+      }
+      syncSiegeDetailWings();
+      syncSiegeFabFace();
+      return;
+    }
+    closeSiegeFabPanels();
+  }
+
+  /** Map wings: Bag | Warband, Back | Travel while a node is previewed, or Back | Close on a detail sheet. */
+  function syncMapDockWings() {
+    var bag = $('sfabItemsBtn');
+    if (!bag || !sfab) return;
+    var detail = Boolean(sfab.detail) && siegeFabScreen() === 'mapScreen';
+    var preview = sfab.previewNodeId != null && !detail;
+    var back = $('detailBackBtn'), closeBtn = $('detailCloseBtn');
+    if (back) back.classList.toggle('hidden', !detail);
+    if (closeBtn) closeBtn.classList.toggle('hidden', !detail);
+    if (detail && back) back.textContent = sfab.detailReturn ? '‹ Menu' : 'Back';
+    var main = !detail && !preview;
+    bag.classList.toggle('hidden', !main);
+    $('sfabKeyBtn').classList.toggle('hidden', !main);
+    if (detail || main) {
+      $('nodeBackBtn').classList.add('hidden');
+      $('nodeTravelBtn').classList.add('hidden');
+    }
+  }
+
+  function syncSiegeDetailWings() {
+    syncMapDockWings();
+    if ($('menuLeftBtn')) syncBattleMenuWings();
   }
 
   /** Wings follow the menu page; with the menu shut they go back to AP | End Turn. */
   function syncBattleMenuWings() {
     var left = $('menuLeftBtn'), right = $('menuRightBtn');
     if (!left || !right) return;
-    var open = sfab.menu === 'knight';
+    var detail = Boolean(sfab.detail) && siegeFabScreen() === 'battleScreen';
+    var open = sfab.menu === 'knight' && !sfab.detail;
     var b = state.run && state.run.battle;
-    var aiming = Boolean(sfab.aimCardId);
+    var aiming = Boolean(sfab.aimCardId) && !sfab.detail;
     left.classList.toggle('hidden', !open);
     right.classList.toggle('hidden', !open);
-    $('sfabApWing').classList.toggle('hidden', open || aiming || Boolean(b && (b.phase === 'WON' || b.phase === 'LOST')));
-    $('endTurnBtn').classList.toggle('sfab-gone', open || aiming);
+    var back = $('battleDetailBackBtn'), closeBtn = $('battleDetailCloseBtn');
+    if (back) back.classList.toggle('hidden', !detail);
+    if (closeBtn) closeBtn.classList.toggle('hidden', !detail);
+    if (detail && back) back.textContent = sfab.detailReturn ? '‹ Menu' : 'Back';
+    $('sfabApWing').classList.toggle('hidden', open || detail || aiming || Boolean(b && (b.phase === 'WON' || b.phase === 'LOST')));
+    $('endTurnBtn').classList.toggle('sfab-gone', open || detail || aiming);
+    if (detail) {
+      $('aimCancelBtn').classList.add('hidden');
+      $('aimPlayBtn').classList.add('hidden');
+    }
     if (!open) return;
     var k = b && b.knight;
     right.classList.remove('is-gold');
@@ -7185,14 +7391,15 @@
         var act = btn.getAttribute('data-act');
         if (act === 'mute') { setSiegeMusicOn(!siegeMusicOn()); renderBattleMenu(); return; }
         if (act === 'ult') { openBattleMenuPage('ult'); return; }
+        // These two stay in the tray: Back returns to this menu page.
+        if (act === 'sheet') { showKnightSheet(); return; }
+        if (act === 'key') { openLegend(); return; }
         closeSiegeFabPanels();
-        if (act === 'sheet') showKnightSheet();
-        else if (act === 'ledger') toggleLedger(true);
+        if (act === 'ledger') toggleLedger(true);
         // Deferred: this tap is still bubbling, and hub-music closes its tray
         // on any document tap outside it, so opening now would shut at once.
         else if (act === 'music') setTimeout(function () { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }, 0);
         else if (act === 'quit') quitRun();
-        else if (act === 'key') openLegend();
       });
     });
   }
@@ -7220,6 +7427,7 @@
     var host = $('mapMenu');
     var run = state.run;
     if (!host || !run) return;
+    sfab.mapView = 'warband';
     var rows = [];
     if (run.knight && run.knight.hp != null) rows.push({ u: run.knight, knight: true });
     (run.party || []).forEach(function (p) { rows.push({ u: p }); });
@@ -7244,7 +7452,6 @@
     Array.prototype.forEach.call(host.querySelectorAll('.sfab-wrow'), function (btn) {
       btn.addEventListener('click', function () {
         var r = rows[Number(btn.getAttribute('data-i'))];
-        closeSiegeFabPanels();
         showWarbandMember(r.u, r.knight);
       });
     });
@@ -7260,6 +7467,7 @@
     var host = $('mapMenu');
     var run = state.run;
     if (!host || !run) return;
+    sfab.mapView = 'deck';
     var groups = [];
     var k = run.knight;
     if (k) {
@@ -7307,6 +7515,7 @@
     var host = $('mapMenu');
     var run = state.run;
     if (!host || !run) return;
+    sfab.mapView = 'root';
     var canExtract = !$('extractBtn').classList.contains('hidden');
     host.innerHTML =
       '<div class="sfab-plate el-NEUTRAL"><span class="sfab-sigil">🧭</span>' +
@@ -7322,10 +7531,11 @@
       btn.addEventListener('click', function () {
         var act = btn.getAttribute('data-act');
         if (act === 'deck') { openWarDeck(); return; }
+        // Key and land details replace this tray; Back returns here.
+        if (act === 'land') { openLandDetails(); return; }
+        if (act === 'key') { openLegend(); return; }
         closeSiegeFabPanels();
-        if (act === 'land') openLandDetails();
-        else if (act === 'key') openLegend();
-        else if (act === 'nav' && siegeNav && siegeNav.openShield) siegeNav.openShield();
+        if (act === 'nav' && siegeNav && siegeNav.openShield) siegeNav.openShield();
         else if (act === 'extract') $('extractBtn').click();
       });
     });
@@ -7524,6 +7734,7 @@
     var node = sfab.previewNodeId != null ? (run.map || []).find(function (n) { return n.id === sfab.previewNodeId && n.reachable; }) : null;
     if (sfab.previewNodeId != null && !node) closeNodePreview(true);
     syncSiegeFabFace();
+    syncMapDockWings();
     $('sfabMapHint').textContent = node ? 'Travel to ' + node.label + '?' : ($('mapHint').textContent || 'Choose your path') + (run.checkpoint ? ' · saved' : '');
   }
 
@@ -7604,7 +7815,16 @@
     $('sfabHpChip').addEventListener('click', onVitalsChip);
     $('sfabChargeChip').addEventListener('click', onVitalsChip);
     $('sfabDiscardBadge').addEventListener('click', function () { handSheetPile = 'discard'; toggleHandSheet(true); });
-    $('sfabItemsBtn').addEventListener('click', openInventory);
+    $('sfabItemsBtn').addEventListener('click', function () {
+      if (siegeDetailSurface()) closeNodePreview(true);
+      openInventory();
+    });
+    function onDetailBack() { closeSiegeDetail(true); }
+    function onDetailClose() { closeSiegeDetail(false); }
+    $('detailBackBtn').addEventListener('click', onDetailBack);
+    $('detailCloseBtn').addEventListener('click', onDetailClose);
+    $('battleDetailBackBtn').addEventListener('click', onDetailBack);
+    $('battleDetailCloseBtn').addEventListener('click', onDetailClose);
     // The right wing is the Warband; the map Key moved into the FAB's Expedition tray.
     $('sfabKeyBtn').addEventListener('click', function (e) { e.stopPropagation(); toggleSiegeFabMenu('warband'); });
     $('nodeBackBtn').addEventListener('click', function () { closeNodePreview(); });
@@ -7614,17 +7834,22 @@
       if (id != null) travelTo(id);
     });
     document.addEventListener('click', function (e) {
-      if (!sfab.menu) return;
+      // The tap that opened a detail sheet is still bubbling. It is not an
+      // outside tap, and a re-render may already have detached its button.
+      if (sfab.suppressClose) { sfab.suppressClose = false; return; }
+      if (!sfab.menu && !sfab.detail) return;
       var t = e.target;
-      // A tap inside the tray can re-render it (page change), detaching the
-      // button before this runs — that is still a tap inside, not outside.
       if (!document.contains(t)) return;
-      if (t.closest && (t.closest('.sfab-menu') || t.closest('.sn-fab') || t.closest('#battleDock') || t.closest('#mapDock'))) return;
-      closeSiegeFabPanels();
+      if (t.closest && (t.closest('.sfab-menu') || t.closest('.is-detail-tray') || t.closest('.sn-fab')
+          || t.closest('#battleDock') || t.closest('#mapDock')
+          || t.closest('#invOverlay') || t.closest('#legendOverlay') || t.closest('#landModal') || t.closest('#unitModal'))) return;
+      if (sfab.detail) closeSiegeDetail(false);
+      else closeSiegeFabPanels();
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || !siegeFabActive()) return;
-      if (sfab.menu) closeSiegeFabPanels();
+      if (sfab.detail) closeSiegeDetail(false);
+      else if (sfab.menu) closeSiegeFabPanels();
       else if (sfab.aimCardId) cancelSiegeAim();
       else if (sfab.previewNodeId != null) closeNodePreview();
     });

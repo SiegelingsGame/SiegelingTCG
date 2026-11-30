@@ -24,7 +24,7 @@
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=10">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=11">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=18" data-autoinit></script>
 </head>
@@ -249,6 +249,10 @@
       <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button" aria-haspopup="dialog"><span class="sfab-wing-ico" aria-hidden="true">🛡️</span>Warband</button>
       <button class="sn-flank is-left sfab-wing sfab-back hidden" id="nodeBackBtn" type="button">Back</button>
       <button class="sn-flank is-right is-gold sfab-wing hidden" id="nodeTravelBtn" type="button">Travel</button>
+      <!-- Bag, map key, land details and a Siegeling sheet take the tray; these
+           wings step back to the menu that opened it, or close it. -->
+      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="detailBackBtn" type="button">Back</button>
+      <button class="sn-flank is-right sfab-wing hidden" id="detailCloseBtn" type="button">Close</button>
       <span class="sfab-rim is-l" id="sfabGold" title="Gold"></span>
       <span class="sfab-rim is-r" id="sfabDeck" title="Cards in your deck"></span>
       <p class="sfab-hint" id="sfabMapHint" aria-live="polite"></p>
@@ -419,6 +423,8 @@
            Ultimate page Knight menu | Unleash. -->
       <button class="sn-flank is-left sfab-wing sfab-back hidden" id="menuLeftBtn" type="button">Back</button>
       <button class="sn-flank is-right sfab-wing hidden" id="menuRightBtn" type="button">Close</button>
+      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="battleDetailBackBtn" type="button">Back</button>
+      <button class="sn-flank is-right sfab-wing hidden" id="battleDetailCloseBtn" type="button">Close</button>
       <!-- The knight's vitals as two half-rings on the FAB: HP fills the left
            hemisphere, Ultimate charge the right (bottom to top), with the
            numbers on chips at the crown. Replaces the top knight plate. -->
@@ -849,6 +855,6 @@
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
-<script src="/js/adventure.js?v=173"></script>
+<script src="/js/adventure.js?v=174"></script>
 </body>
 </html>
