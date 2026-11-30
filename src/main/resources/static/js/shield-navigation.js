@@ -18,7 +18,9 @@
   function betaOption(id, title, sub) {
     return '<button type="button" class="sn-option sn-beta-option" data-destination="' + id + '" data-group="1"><svg viewBox="0 0 24 24" aria-hidden="true">' + icons[id] + '</svg><span>' + title + '<small>' + sub + '</small></span><b aria-hidden="true">›</b><i class="sn-option-light" aria-hidden="true"></i></button>';
   }
-  // Home and Messages ride the shield's top corners, mirroring the close button.
+  // Settings and Messages ride the shield's top corners, mirroring the close
+  // button. Home used to live up there too, which put the most common trip
+  // at the top of the shield; it now takes the wide row Settings had.
   function corner(id, label) {
     return '<button type="button" class="sn-corner sn-corner-' + id + '" data-destination="' + id + '" aria-label="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icons[id] + '</svg></button>';
   }
@@ -42,13 +44,13 @@
         '</svg>' + gem('sn-crown') + gem('sn-tip') +
         '<div class="sn-content"><div class="sn-brand"><img src="/img/siegelings-icon-256.webp" alt=""><strong>Siegelings</strong><small>YOUR NEXT LEGEND AWAITS</small></div>' +
         '<nav class="sn-options" aria-label="Main navigation">' +
-          [['play','Play',0],['collection','Collection',1],['decks','Decks',1],['shop','Shop',2],['profile','Profile',2],['settings','Settings',3]].map(function (item) {
+          [['play','Play',0],['collection','Collection',1],['decks','Decks',1],['shop','Shop',2],['profile','Profile',2],['home','Home',3]].map(function (item) {
             return '<button type="button" class="sn-option sn-' + item[0] + '" data-destination="' + item[0] + '" data-group="' + item[2] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icons[item[0]] + '</svg><span>' + item[1] + '</span><b aria-hidden="true">›</b><i class="sn-option-light" aria-hidden="true"></i></button>';
           }).join('') + '</nav>' +
           '<nav class="sn-beta" aria-label="Beta modes" hidden><p class="sn-beta-title">Beta modes<small>Early test builds — progress may reset</small></p>' +
             betaOption('campaign', 'Adventure', 'Rally of the Realms') + betaOption('swarm', 'Swarm', '3D survival') + '</nav>' +
           '<nav class="sn-utilities" aria-label="More destinations"><button data-destination="social">Social</button><button data-destination="help">Help</button><button type="button" class="sn-beta-toggle" aria-expanded="false">Beta modes</button></nav></div>' +
-        corner('home', 'Home') + corner('messages', 'Messages') +
+        corner('settings', 'Settings') + corner('messages', 'Messages') +
         '<button class="sn-close" type="button" aria-label="Close navigation">×</button>' +
       '</section></div>' +
       '<button class="sn-fab" type="button" aria-label="Summon navigation" aria-haspopup="dialog" aria-expanded="false"><span class="sn-corona" aria-hidden="true"><i class="sn-corona-glow"></i><i class="sn-corona-rays"></i><i class="sn-corona-rays sn-corona-rays-b"></i><i class="sn-corona-rim"></i></span><span class="sn-pulse"></span><span class="sn-emblem"><img src="/img/siegelings-icon-256.webp" alt="">' + gem('sn-core') + '</span></button>';
