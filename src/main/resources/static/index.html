@@ -24,7 +24,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="/css/landing.css?v=75">
+    <link rel="stylesheet" href="/css/shield-navigation.css?v=30">
+    <link rel="stylesheet" href="/css/landing.css?v=77">
     <link rel="stylesheet" href="/css/hub-music.css?v=5">
     <link rel="stylesheet" href="/css/card-face.css?v=11">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
@@ -38,27 +39,6 @@
 <body class="landing-body">
 <div class="landing-wallpaper" aria-hidden="true"></div>
 <div class="landing-slime" id="landingSlime" aria-hidden="true"></div>
-<button class="hm-landing-btn" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false">
-    <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
-        <defs>
-            <linearGradient id="landing-lyre-gold" x2=".25" y2="1">
-                <stop stop-color="#fff2c4"/>
-                <stop offset=".55" stop-color="#f3cd76"/>
-                <stop offset="1" stop-color="#d79c43"/>
-            </linearGradient>
-            <linearGradient id="landing-lyre-crest" x2="1" y2="1">
-                <stop stop-color="#244967"/>
-                <stop offset="1" stop-color="#080e23"/>
-            </linearGradient>
-        </defs>
-        <circle cx="24" cy="24" r="21.5" fill="none" stroke="#e6bc70" stroke-opacity=".35"/>
-        <path d="M24 6 38 13v10c0 8-6 15-14 19-8-4-14-11-14-19V13Z" fill="url(#landing-lyre-crest)" stroke="#82c6ea" stroke-opacity=".52"/>
-        <path d="m24 9 2.5 3-2.5 3-2.5-3Z" fill="#b6ecff"/>
-        <path d="M19 20v9m5-9v13m5-13v9" fill="none" stroke="#fff2c4" stroke-width="1.1"/>
-        <path d="M15 19h18m-16-3c-5 0-4 6-1 10l5 6v3h6v-3l5-6c3-4 4-10-1-10m-12 20h10" fill="none" stroke="url(#landing-lyre-gold)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="m6.5 24 2 2.5-2 2.5-2-2.5Zm35 0 2 2.5-2 2.5-2-2.5Z" fill="#e6bc70"/>
-    </svg>
-</button>
 
 <!-- ── PartyChatGaming publisher watermark (top-left) ─────────────────────── -->
 <header class="pcg-watermark" aria-label="PartyChatGaming">
@@ -122,10 +102,6 @@
         </div>
     </div>
 
-    <div class="hero-scroll-hint" aria-hidden="true">
-        <span class="scroll-hint-text">Scroll</span>
-        <span class="scroll-hint-arrow"></span>
-    </div>
 </section>
 
 <!-- ── Siegeling roster: two counter-scrolling card rows ──────────────────── -->
@@ -381,23 +357,57 @@
 </footer>
 </div><!-- /.landing-scroll -->
 
-<!-- Quick navigation keeps the long-form landing page easy to explore on mobile. -->
-<nav class="landing-fab" aria-label="Explore Siegelings">
-    <button class="landing-fab-toggle" type="button" aria-expanded="false" aria-controls="landingFabMenu" aria-label="Open page navigation">
-        <img src="/img/siegelings-icon-256.webp" alt="" width="54" height="54" decoding="async">
-    </button>
-    <div class="landing-fab-menu" id="landingFabMenu" hidden>
-        <a href="#roster">Siegelings</a>
-        <a href="#rarities">Rarities</a>
-        <a href="#creatures">Legendaries</a>
-        <a href="#knights">SiegeKnights</a>
-        <a href="#modes">Game Modes</a>
-        <a href="#elements">Elements</a>
-        <a href="#world">World Art</a>
-        <a href="#arena">Arenas</a>
-        <a href="#about">About</a>
+<!-- Bottom dock: the app's standard shield FAB (mounted by shield-navigation.js)
+     sits centred between the music player and the scroll cue. Tapping it spreads
+     two wings (Log In / Explore) and raises a shelf of the page's chapters. -->
+<div class="landing-menu-scrim" id="landingMenuScrim" aria-hidden="true"></div>
+<nav class="landing-shelf" id="landingShelf" aria-label="Page chapters" inert>
+    <p class="landing-shelf-title">Explore Siegelings</p>
+    <div class="landing-shelf-links">
+        <a href="#roster" style="--i:0">Siegelings</a>
+        <a href="#rarities" style="--i:1">Rarities</a>
+        <a href="#creatures" style="--i:2">Legendaries</a>
+        <a href="#knights" style="--i:3">SiegeKnights</a>
+        <a href="#modes" style="--i:4">Game Modes</a>
+        <a href="#elements" style="--i:5">Elements</a>
+        <a href="#world" style="--i:6">World Art</a>
+        <a href="#arena" style="--i:7">Arenas</a>
+        <a href="#about" style="--i:8">About</a>
     </div>
 </nav>
+<p class="landing-menu-tip" id="landingMenuTip" aria-hidden="true">Tap the circle to close the menu</p>
+<div class="sn-dock landing-dock" id="landingDock">
+    <button class="sn-flank is-left landing-dock-side landing-music-wing" type="button" data-music-open aria-label="Music" aria-haspopup="dialog" aria-expanded="false">
+        <span class="landing-music-wing-row"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true">
+            <defs>
+                <linearGradient id="landing-lyre-gold" x2=".25" y2="1">
+                    <stop stop-color="#fff2c4"/>
+                    <stop offset=".55" stop-color="#f3cd76"/>
+                    <stop offset="1" stop-color="#d79c43"/>
+                </linearGradient>
+                <linearGradient id="landing-lyre-crest" x2="1" y2="1">
+                    <stop stop-color="#244967"/>
+                    <stop offset="1" stop-color="#080e23"/>
+                </linearGradient>
+            </defs>
+            <circle cx="24" cy="24" r="21.5" fill="none" stroke="#e6bc70" stroke-opacity=".35"/>
+            <path d="M24 6 38 13v10c0 8-6 15-14 19-8-4-14-11-14-19V13Z" fill="url(#landing-lyre-crest)" stroke="#82c6ea" stroke-opacity=".52"/>
+            <path d="m24 9 2.5 3-2.5 3-2.5-3Z" fill="#b6ecff"/>
+            <path d="M19 20v9m5-9v13m5-13v9" fill="none" stroke="#fff2c4" stroke-width="1.1"/>
+            <path d="M15 19h18m-16-3c-5 0-4 6-1 10l5 6v3h6v-3l5-6c3-4 4-10-1-10m-12 20h10" fill="none" stroke="url(#landing-lyre-gold)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="m6.5 24 2 2.5-2 2.5-2-2.5Zm35 0 2 2.5-2 2.5-2-2.5Z" fill="#e6bc70"/>
+        </svg><span>Music</span></span>
+        <small class="landing-music-wing-state" aria-hidden="true"></small>
+    </button>
+    <button class="sn-flank is-left is-gold landing-wing" type="button" id="landingWingLogin" aria-haspopup="dialog" aria-controls="loginModal" inert>
+        <span>Log In</span><small>Create Account</small>
+    </button>
+    <a class="sn-flank is-right is-blue landing-wing" href="/home" id="landingWingExplore" inert>Explore</a>
+    <button class="landing-scroll-cue landing-dock-side is-right" type="button" id="landingScrollCue" aria-label="Scroll to the next chapter">
+        <span class="landing-scroll-cue-text">Scroll</span>
+        <span class="landing-scroll-cue-arrow" aria-hidden="true"></span>
+    </button>
+</div>
 
 <template id="pcgBubbleLogoTemplate">
     <div class="pcg-bubble-logo pcg-bubble-large" aria-label="PartyChatGaming">
@@ -438,7 +448,8 @@
 <script src="/js/art-reveal.js?v=3"></script>
 <script src="/js/landing-particles.js?v=5"></script>
 <script src="/js/play-mode-picker.js?v=6"></script>
-<script src="/js/landing.js?v=72"></script>
+<script src="/js/shield-navigation.js?v=10"></script>
+<script src="/js/landing.js?v=73"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/landing-modes.js?v=2"></script>
 <script src="/js/sw-register.js?v=1"></script>

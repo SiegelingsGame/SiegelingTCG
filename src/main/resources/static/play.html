@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>document.documentElement.classList.add('play-startup');</script>
-    <link rel="stylesheet" href="/css/style.css?v=328">
+    <link rel="stylesheet" href="/css/style.css?v=332">
     <style>
         html.gauntlet-navigation-pending::after {
             content: "";
@@ -30,14 +30,14 @@
     </style>
     <!-- Art-first re-skin of the loadout overlay. After style.css on purpose:
          equal-specificity rules in it are meant to win. -->
-    <link rel="stylesheet" href="/css/shield-navigation.css?v=29">
+    <link rel="stylesheet" href="/css/shield-navigation.css?v=30">
     <link rel="stylesheet" href="/css/hub-music.css?v=5">
     <link rel="stylesheet" href="/css/play-next.css?v=28">
     <link rel="stylesheet" href="/css/coach.css?v=7">
     <!-- Pre-load loading-gate styles so the splash covers the loadout
          screen on the very first Start Battle press - the lazy-injected
          link tag inside loading-gate.js was paint-blocking the gate. -->
-    <link rel="stylesheet" href="/css/landing.css?v=74">
+    <link rel="stylesheet" href="/css/landing.css?v=77">
     <!-- Sets --sg-vh before first paint; every fixed shell measures off it. -->
     <script src="/js/viewport-unit.js?v=3"></script>
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
@@ -485,11 +485,13 @@
                 <div class="action-bar-btns" id="actionButtons">
                     <button class="ab-btn ab-trainer ab-primary" id="btnTrainerAbility" onclick="openTrainerAbilityPopup()">&#9876; Knight</button>
                     <button class="ab-btn ab-pass ab-primary hidden" id="btnBattlePass" type="button" onclick="passBattleAction()" hidden aria-label="Pass battle action">
-                        <span class="ab-pass-title">Pass</span>
-                        <span class="ab-pass-next" id="btnBattlePassNext">Next up</span>
+                        <span class="ab-pass-copy"><span class="ab-pass-title">Pass</span>
+                        <span class="ab-pass-next" id="btnBattlePassNext">Next up</span></span>
+                        <span class="ab-pass-chevrons" aria-hidden="true"><i></i><i></i><i></i></span>
                     </button>
-                    <button class="ab-btn ab-cancel-move ab-primary hidden" id="btnCancelBattleMove" type="button" onclick="cancelBattleTargetSelection()" hidden>Cancel Move</button>
+                    <button class="ab-btn ab-cancel-move ab-primary hidden" id="btnCancelBattleMove" type="button" onclick="cancelActiveTargetSelection()" hidden>Cancel Move</button>
                     <button class="ab-btn ab-target-pick hidden" id="btnBattleTargetPick" type="button" onclick="onBattleTargetPickFlank()" hidden>Select</button>
+                    <button class="ab-btn ab-card-view hidden" id="btnBattleCardView" type="button" onclick="openSelectedCardDrawer()" hidden>Card View</button>
                     <button class="ab-btn ab-return-battle hidden" id="btnReturnToBattle" type="button" onclick="openBattlePanel(true)" hidden>Return to Battle</button>
                     <button class="ab-btn ab-draw ab-primary" id="btnDraw" onclick="playerDraw()">&#127183; Draw</button>
                     <button class="ab-btn ab-battle" id="btnBattle" onclick="executeBattle()" title="Battle starts automatically after both players finish Setup.">Auto Battle</button>
@@ -1044,7 +1046,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
-<script src="/js/game.js?v=375"></script>
+<script src="/js/game.js?v=381"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,
