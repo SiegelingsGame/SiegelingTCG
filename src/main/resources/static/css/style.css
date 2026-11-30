@@ -23715,7 +23715,7 @@ body.gameplay-active.arena-fab-docked #drawerMusic.is-fab-tray {
 #drawerMusic .hm-docked .hm-controls button:not(.hm-main) { width: 36px; height: 36px; }
 #drawerMusic .hm-docked .hm-controls svg { width: 16px; height: 16px; }
 body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-main { display: none; }
-body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 48px; }
+body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 26px; }
 /* The list sits on the tray itself: a gold hairline instead of a card edge,
    and group headers in the tray's navy so they don't read as a second panel. */
 #drawerMusic .hm-docked .hm-list {
@@ -23727,7 +23727,7 @@ body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 48px; }
     padding: 8px 8px 4px;
     background: linear-gradient(180deg, #1d2058 72%, rgba(29, 32, 88, 0));
 }
-#drawerMusic .hm-docked .hm-list button { min-height: 36px; padding: 4px 8px 4px 4px; font-size: 13px; }
+#drawerMusic .hm-docked .hm-list .hm-pick { min-height: 36px; padding: 4px 8px 4px 4px; font-size: 13px; }
 #drawerMusic .hm-docked .hm-notch { width: 24px; height: 24px; }
 
 /* ---- Energy dossier (game.js renderEnergyDetailPanel) ----------------------
