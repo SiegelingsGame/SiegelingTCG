@@ -23,6 +23,8 @@
   <!-- Art-first re-skin. After adventure.css on purpose: it restates the same
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
+  <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
+  <link rel="stylesheet" href="/css/siege-fab.css?v=1">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=14" data-autoinit></script>
 </head>
@@ -239,6 +241,20 @@
       </div>
       <div class="party-strip" id="partyStrip"></div>
     </div>
+    <!-- Phone portrait (body.siege-fab, siege-fab.css): the map's bottom half
+         docks on the shield FAB — Items | FAB | Key, gold and deck on the FAB
+         rim, and a tapped node previews here before Back | Travel. -->
+    <div class="sn-dock sfab-dock hidden" id="mapDock">
+      <button class="sn-flank is-left sfab-wing" id="sfabItemsBtn" type="button"><span class="sfab-wing-ico" aria-hidden="true">🎒</span>Items</button>
+      <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button"><span class="sfab-wing-ico" aria-hidden="true">🗝️</span>Key</button>
+      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="nodeBackBtn" type="button">Back</button>
+      <button class="sn-flank is-right is-gold sfab-wing hidden" id="nodeTravelBtn" type="button">Travel</button>
+      <span class="sfab-rim is-l" id="sfabGold" title="Gold"></span>
+      <span class="sfab-rim is-r" id="sfabDeck" title="Cards in your deck"></span>
+      <p class="sfab-hint" id="sfabMapHint" aria-live="polite"></p>
+    </div>
+    <section class="sfab-tray hidden" id="nodePreview" aria-live="polite"></section>
+    <section class="sfab-tray sfab-menu hidden" id="mapMenu" aria-label="Expedition menu"></section>
   </section>
 
   <div class="unit-modal hidden" id="landModal" role="dialog" aria-modal="true" aria-labelledby="landModalTitle">
@@ -390,6 +406,19 @@
       <button class="siege-btn ult hidden" id="knightUltBtn" type="button">⚡ Ultimate</button>
       <button class="siege-btn" id="endTurnBtn" type="button">End Turn</button>
     </div>
+    <!-- Phone portrait (body.siege-fab): AP | knight FAB | End Turn. #apDisplay,
+         #endTurnBtn and #knightUltBtn are moved in here by syncSiegeFab() so
+         their handlers and animations stay the ones the HUD already uses. -->
+    <div class="sn-dock sfab-dock hidden" id="battleDock">
+      <div class="sn-flank is-left sfab-wing sfab-ap-wing" id="sfabApWing"></div>
+      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="aimCancelBtn" type="button">Cancel</button>
+      <button class="sn-flank is-right is-gold sfab-wing hidden" id="aimPlayBtn" type="button">Play</button>
+      <button class="sfab-rim is-l" id="sfabDrawBadge" type="button" title="Draw pile"></button>
+      <button class="sfab-rim is-r" id="sfabDiscardBadge" type="button" title="Discard pile"></button>
+      <p class="sfab-hint" id="sfabBattleHint" aria-live="polite"></p>
+    </div>
+    <section class="sfab-tray hidden" id="aimPanel" aria-live="polite"></section>
+    <section class="sfab-tray sfab-menu hidden" id="knightMenu" aria-label="Knight menu"></section>
   </section>
 
   <!-- Broker stall (recruit or swap Siegelings) -->
@@ -805,6 +834,6 @@
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=10"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
-<script src="/js/adventure.js?v=163"></script>
+<script src="/js/adventure.js?v=164"></script>
 </body>
 </html>

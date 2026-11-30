@@ -1,3 +1,27 @@
+Original prompt: Do a true implementation of the Siege FAB redesign mockup (battle: AP | knight FAB | End Turn, fanned hand with cost pips, pile counts on the rim, tap-to-target tray; map: Items | FAB | Key, party strip on the wings, node preview with Back | Travel) and send screenshots.
+
+- November 30, 2026 **Siege on phones: the map and battle bottom halves dock on the shield FAB.**
+  - **Scope.** Portrait phones only. `syncSiegeFab()` sets `body.siege-fab` for `(max-width:767px) and (orientation:portrait)`; the new `css/siege-fab.css` keys everything off it. Landscape and desktop keep the old HUD, checked at 1440x900. The shield FAB, until now only on launch screens, also shows on the map and in battle in this mode.
+  - **Battle.**
+    - The dock reads AP | knight FAB | End Turn. The real `#apDisplay` and `#endTurnBtn` move into the wings rather than being copied, so the AP-to-charge flight, the waiting and queued End Turn states and every handler stay as they were. They move back to `#battleHud` when the layout leaves portrait.
+    - Draw and discard counts ride the FAB rim and open the card sheet on that pile. One line under the FAB says what to do next.
+    - The FAB wears the knight's art. Tapping it opens a tray with the knight's vitals and charge, the real `#knightUltBtn`, the knight's bag items (moved off the top plate), and links to Passive & Ultimate, All cards and the Turn ledger.
+    - The hand fan now arcs over the FAB: `layoutHandFan` dips the edges instead of lifting them. Cards show their cost as pips against the AP held, with "Need N more".
+    - Tapping a card aims it: the hand steps aside for a Card View-style tray (element sigil, gold name, a ribbon with owner and step, a cost gem, the effect with boxed numbers, cost pips). The wings become Cancel | Play. Tapping a glowing sprite picks the target, and Play confirms through the existing `playCard`. Dragging still plays a card directly.
+  - **Map.**
+    - The dock reads Items | FAB | Key, with gold and deck size on the rim and the hint under the FAB.
+    - The party strip rests flush on the wings with a gold rule.
+    - Tapping a reachable node opens a preview tray instead of travelling at once: icon, name, type, the legend's description, a 0–3 risk rating (`NODE_RISK`), and where the node leads (from `n.next`). The wings become Back | Travel, and the picked node glows.
+    - The FAB opens an Expedition tray: Land details, the Siegelings menu (the standard shield navigation) and, in Endless, End run.
+  - **Small phones.** At max-height 700 the cards shrink to 100x132 and the fan's padding tightens. At max-width 360 the End Turn label tightens and the AP label drops.
+  - **Pins.** `adventure.js?v=164`, new `siege-fab.css?v=1`.
+  - **Verification.** `node --check`. Local Spring Boot, headless Chromium, a real run created through `/api/siege/run/new` (Squire Bob, Emberfox, Pylme):
+    - Map at 390x844 (DPR 2): tapping a node opens the preview with the wings Back | Travel. The FAB opens the Expedition tray. Travel enters the skirmish.
+    - Battle: the FAB opens the knight tray with `#knightUltBtn` inside it. Tapping Emberfox Poke opens the aim tray (Cancel | Pick a target). Tapping an enemy turns the right wing to "Play", and Play resolves it: Static Wisp 17 → 14 and discard 0 → 1.
+    - 320x568: the battlefield keeps room and End Turn fits its wing.
+    - 1440x900: the old desktop HUD is unchanged.
+    - No page errors in any run.
+
 Original prompt: Fix the view of these buttons, make them more thematic; the A button and Explore text is bad. Also integrate the SiegelinQ into the FAB tray, breaking up the full-page menu into a single tray menu with buttons that open different trays. Taking inspiration from the recent Arena mode redesigns.
 
 - November 30, 2026 **Campaign: SiegelinQ becomes a FAB tray; themed walking flanks.**
