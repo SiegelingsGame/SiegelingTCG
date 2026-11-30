@@ -1,3 +1,27 @@
+Original prompt: Add a favorites, moving songs to the top a repeat and shuffle buttons as they traditional work. Add a queue button as well
+
+- November 30, 2026 **The soundtrack player gains favourites, shuffle, repeat and a queue.**
+  - **Change.** These live in hub-music.js, so the hub panel, Siege, the Arena's floating panel and the FAB music tray all get them.
+    - **Favourites.** Each song row has a star. Starred songs move into a Favorites group at the top of the list, in the order they were starred.
+    - **Shuffle.** Off plays the list as shown (favourites first, then Biomes, Themes, Battle). Turning it on keeps the current song and shuffles what follows. Each lap of a shuffled list is a fresh deal.
+    - **Repeat.** Taps cycle off → all → one. The soundtrack has always looped, so `all` stays the default. `one` replays the song when it ends; Next still skips. `off` stops at the end of the list, cued at the top with music switched off.
+    - **Back.** Restarts a song more than 3 seconds in; a second tap goes back.
+    - **Queue.** A + beside each song lines it up to play next (it turns into a green check). A Queue pill in the header shows a count badge and flips the list to "Up next · your queue": numbered, removable, with Clear. Below that comes "Then" with the next five songs, or a note when repeat-one or the list end means nothing follows. A queued song goes before anything else, an Arena or Siege scene included, and picking a queued song by hand takes it off the queue.
+    - **Persistence.** Favourites, shuffle and repeat persist in `sgHubMusicPrefs`. The queue rides the resume blob, so it survives a page change. `state()` now reports `shuffle`, `repeat`, `favorites`, `queue` and `upNext`.
+    - **Styling.** The row CSS moved from `.hm-list button` to `.hm-pick` now that rows hold three buttons, and the list's grid track is `minmax(0, 1fr)` so the + can't push past a 320px tray. The FAB tray keeps Play/Pause on the gold flank: its row reads shuffle · back · next · repeat.
+  - **Pins.** `hub-music.js?v=14`, `hub-music.css?v=5`, `style.css?v=328`.
+  - **Verification.** `node --check`. Headless Chromium on `play.html` with autoplay allowed, driving the FAB music tray at 390x844 and 320x568:
+    - Shuffle off: up next follows list order (`battle`, `battle-2`, `desert-gym` after `loading`), and prefs are saved.
+    - Starring Fire Gym Battle: the first group becomes Favorites with that song.
+    - Repeat: cycles `one` (badge shown) → `off` → `all`.
+    - Queue: + on Ice Biome and Metal Gym Battle gives a count of 2 and two checks. The queue view lists both, then "Then" with the following songs. Next played Ice Biome and left one in the queue; × emptied it.
+    - Repeat one: an `ended` replayed the same song.
+    - Repeat off: running off the end stopped music, cued at the favourite.
+    - No element escapes the tray at either width after the grid fix (before it, the + overflowed 5px at 320).
+    - Landscape (844x390): the floating panel carries the close button and five transport controls, and favourite/queue taps keep it open.
+    - No page errors.
+    - Not exercised: the Back restart, because the static server can't seek, so currentTime never passes 3s.
+
 Original prompt: Build the music player out of the fab top tray / Rebuild the Energy Dossier, gamify it — "8 – 4 internal + 4 external" means nothing to a player; show a mini map visual, iconographic like the targeting icons / In battle the Battle View button should say "Hand", and in hand view "Battle View"; the right flank should say "Return to battle" / Shrink the music tray and integrate the design into the tray, not a window within a window
 
 - November 30, 2026 **The FAB gains a music tray, the Energy Dossier becomes a map, and battle's hand toggle names where it goes.**
