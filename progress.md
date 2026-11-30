@@ -1,3 +1,12 @@
+Original prompt: Make the SiegeKnight button yellow to match the Arena version.
+
+- November 30, 2026 **Siege battle menu: the SiegeKnight wing wears the Arena Knight wing's yellow.**
+  - **Change.** On the battle menu's root page, `syncBattleMenuWings` tags the left wing `.sfab-knight-wing`. It uses the Arena `.ab-trainer` flank colours: a dark navy fill, a faint gold rim, and `#ffd700` text. That is the Arena's `--accent`; Siege's own `--accent` is orange, so the hex is written out.
+    - **Ultimate ready.** It takes the Arena's ready look: a bright gold rim and warm fill, and pulses. The pulse is a brightness/saturate beat, since the flank's clip path would cut off the Arena's box-shadow pulse, and `style.css` isn't loaded on Siege anyway.
+    - **Other pages.** The class comes off, so ‹ Menu stays plain.
+  - **Pins.** `adventure.js?v=177`, `siege-fab.css?v=15`.
+  - **Verification.** `node --check`. Real run at 390x844: the root wing reads SiegeKnight in gold on the dark plate, the SiegeKnight page's left wing is the plain ‹ Menu, and there are no page errors.
+
 Original prompt: In the Siege battle menu: tapping the FAB (S) should open the S menu; replace the SiegeKnight tile with "All Cards" and make the All Cards popup a tray; add a Turn ledger button in the left corner as a tray; choosing a Look in a Siegeling sheet shouldn't close the tray; drop the Knight cards / ledger links and combine the knight card into a no-scroll SiegeKnight tray.
 
 - November 30, 2026 **Siege phone battle menu: S opens the Siegelings menu; All Cards, ledger and SiegeKnight as trays.**

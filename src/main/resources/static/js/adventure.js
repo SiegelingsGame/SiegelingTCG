@@ -7202,6 +7202,7 @@
       $('aimCancelBtn').classList.add('hidden');
       $('aimPlayBtn').classList.add('hidden');
     }
+    left.classList.remove('sfab-knight-wing', 'is-ready');
     if (!open) return;
     var k = b && b.knight;
     right.classList.remove('is-gold');
@@ -7214,6 +7215,9 @@
       right.setAttribute('aria-disabled', ready ? 'false' : 'true');
     } else if (sfab.page === 'root') {
       left.textContent = 'SiegeKnight';
+      // Yellow like the Arena's Knight wing; it pulses once the Ultimate is ready.
+      left.classList.add('sfab-knight-wing');
+      left.classList.toggle('is-ready', Boolean(k && k.ultReady));
       right.textContent = 'Close';
     } else {
       left.textContent = '‹ Menu';

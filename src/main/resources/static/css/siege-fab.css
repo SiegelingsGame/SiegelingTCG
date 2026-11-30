@@ -839,3 +839,25 @@ body.siege-fab.sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; 
 .sfab-ledger-cost { color: rgba(214, 216, 240, .7); font: 800 10px/1 system-ui, sans-serif; }
 .sfab-ledger-tally { display: flex; flex-wrap: wrap; gap: 6px; }
 .sfab-ledger-row .ledger-amt { display: inline-flex; align-items: center; width: auto; margin: 0; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+
+/* Battle menu's SiegeKnight wing: the Arena Knight wing's yellow
+   (shield-navigation.css .ab-trainer), and its ready pulse for a charged
+   Ultimate. */
+.sn-flank.sfab-knight-wing {
+  --flank-rim: rgba(255, 215, 0, .34);
+  --flank-bg: linear-gradient(180deg, rgba(36, 44, 70, .96), rgba(16, 22, 40, .98));
+  --flank-ink: #ffd700; /* the Arena's --accent; Siege's own --accent is orange */
+}
+.sn-flank.sfab-knight-wing.is-ready {
+  --flank-rim: rgba(255, 232, 120, .88);
+  --flank-bg:
+    radial-gradient(circle at 50% 0%, rgba(255, 230, 100, .22), transparent 54%),
+    linear-gradient(135deg, rgba(226, 183, 20, .28), rgba(255, 126, 42, .18)),
+    linear-gradient(180deg, rgba(36, 44, 70, .96), rgba(16, 22, 40, .98));
+  --flank-ink: #fff6c2;
+  animation: sfab-knight-ready 1.05s ease-in-out infinite;
+}
+/* The flank is clipped to its shape, so the Arena pulse's box-shadow would be
+   cut off; brightness carries the same beat. */
+@keyframes sfab-knight-ready { 0%, 100% { filter: saturate(1) brightness(1); } 50% { filter: saturate(1.25) brightness(1.22); } }
+@media (prefers-reduced-motion: reduce) { .sn-flank.sfab-knight-wing.is-ready { animation: none; } }
