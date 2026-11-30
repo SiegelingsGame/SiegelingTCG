@@ -7096,38 +7096,24 @@
       });
       html = '<div class="sfab-menu-title">Quick Move · by AP cost</div>' +
         (quick.length ? '<div class="sfab-qlist" role="list">' + quick.map(function (card) {
-          // One row per move: sigil | name, owner, effect, rules text | cost.
+          // Compact row: name, caster, Siege effect (never the board game's
+          // printed text) and cost, plus an Advantage token. A tap opens the
+          // move in the aim tray, which carries the detail and targeting.
           var cost = card.actionCost || 0;
-          var held = b.actionPoints || 0;
           var kind = card.signature ? ' is-ult' : (card.effect === 'EVOLVE' ? ' is-evo' : '');
-          var tags = (card.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') +
-            (card.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : '') +
-            (card.advantaged ? '<span class="sfab-qtag adv">◆ Advantage</span>' : '');
-          var statusLine = '';
-          if (card.status && card.statusChance) {
-            var meta = STATUS_META[card.status] || { icon: '', label: card.status };
-            statusLine = ' · <b class="sfab-num">' + card.statusChance + '%</b> ' + esc(meta.label);
-          }
-          var gauge = (card.effect === 'EVOLVE' || card.signature) && card.gauge != null && card.gauge < card.gaugeMax
-            ? '<span class="sfab-qgauge"><i style="width:' + Math.round(100 * card.gauge / Math.max(1, card.gaugeMax)) + '%"></i><em>' + card.gauge + '/' + card.gaugeMax + ' AP to unlock</em></span>' : '';
-          var pips = '';
-          for (var qi = 0; qi < Math.min(cost, 6); qi++) pips += '<i class="sfab-pip' + (qi < held ? ' lit' : '') + '"></i>';
           return '<button type="button" role="listitem" class="sfab-qrow ' + elClass(card.element) + kind +
             (card.advantaged ? ' is-adv' : '') + (card.playable ? '' : ' is-off') + '" data-card-id="' + esc(card.instanceId) + '"' +
             ' style="--sfab-el:' + (EL_COLOR[card.element] || EL_COLOR.NEUTRAL) + '"' +
-            ' aria-label="' + esc(card.name + ', ' + cost + ' AP' + (card.playable ? '' : ', not playable')) + '">' +
+            ' aria-label="' + esc(card.name + ' by ' + (card.ownerName || '') + ', ' + cost + ' AP' + (card.advantaged ? ', Advantage' : '') + (card.playable ? '' : ', not playable')) + '">' +
             '<span class="sfab-sigil">' + icon(card.element) + '</span>' +
             '<span class="sfab-qbody">' +
-              '<span class="sfab-qhead"><b>' + esc(card.name) + '</b>' + tags + '</span>' +
-              '<span class="sfab-qowner">' + esc(card.ownerName || '') + '</span>' +
-              '<span class="sfab-qeff">' + effectLabel(card) + statusLine + '</span>' +
-              (card.description ? '<span class="sfab-qdesc">' + sfabHighlightNumbers(card.description) + '</span>' : '') +
-              (card.advantaged && card.advantageText ? '<span class="sfab-qadv">◆ ' + esc(card.advantageText) + '</span>' : '') +
-              gauge +
+              '<span class="sfab-qhead"><b>' + esc(card.name) + '</b>' +
+                (card.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : card.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') + '</span>' +
+              '<span class="sfab-qline"><span class="sfab-qowner">' + esc(card.ownerName || '') + '</span>' +
+                '<span class="sfab-qeff">' + effectLabel(card) + '</span></span>' +
             '</span>' +
-            '<span class="sfab-qcost"><span class="sfab-gem' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : cost) + '</span>' +
-              (cost ? '<span class="sfab-qpips">' + pips + '</span>' : '') +
-              (cost > held ? '<em>Need ' + (cost - held) + '</em>' : '') + '</span>' +
+            '<span class="sfab-qcost">' + (card.advantaged ? '<span class="sfab-qadvtok" title="Advantage">◆</span>' : '') +
+              '<span class="sfab-gem' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : cost) + '</span></span>' +
           '</button>';
         }).join('') + '</div>' : '<p class="sfab-empty">Your hand is empty. End the turn to draw.</p>');
     } else if (page === 'help') {
@@ -7331,6 +7317,14 @@
     playCard(card.instanceId, target || null);
   }
 
+  var SFAB_TARGET_TEXT = {
+    ENEMY_SINGLE: 'Targets one enemy.',
+    ALL_ENEMIES: 'Hits every enemy.',
+    ALLY_SINGLE: 'Targets one ally.',
+    ALLY_ALL: 'Affects your whole warband.',
+    SELF: 'Affects the caster.'
+  };
+
   /** Numbers in a card's rules text, boxed the way the Card View tray does. */
   function sfabHighlightNumbers(text) {
     return esc(text || '').replace(/(\d+%?)/g, '<b class="sfab-num">$1</b>');
@@ -7363,7 +7357,13 @@
       '</div>' +
       '<div class="sfab-move">' +
         '<div class="sfab-move-eff">' + effectLabel(card) + statusLine + '</div>' +
-        (card.description ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(card.description) + '</div>' : '') +
+        // Ordinary moves carry the board game's printed text, whose numbers are
+        // not the Siege ones (SiegeContentService rescales value and cost), so
+        // only Siege-written text (Ultimates, Evolve) is shown; the rest get a
+        // target line derived from the Siege spec.
+        (card.signature || card.effect === 'EVOLVE'
+          ? (card.description ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(card.description) + '</div>' : '')
+          : '<div class="sfab-move-desc">' + esc(SFAB_TARGET_TEXT[card.target] || '') + '</div>') +
         (card.advantaged && card.advantageText ? '<div class="sfab-move-adv">◆ ' + esc(card.advantageText) + '</div>' : '') +
         (cost ? '<div class="sfab-move-cost">' + pips + '<span>' + (short ? 'Need ' + short + ' more' : ap + ' AP held') + '</span></div>' : '') +
       '</div>';

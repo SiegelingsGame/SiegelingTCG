@@ -1,3 +1,17 @@
+Original prompt: Quick Move options should show name, caster, damage and cost with an Advantage token. Selecting a move opens the move preview tray (the existing aim/targeting system). The moves are showing the arena values; don't show those.
+
+- November 30, 2026 **Siege Quick Move rows trimmed; no board-game rules text in the aim tray.**
+  - **Why.** Ordinary Siege moves carry the TCG board's printed `move.description()` (`SiegeContentService` ~L738) while their value and cost are rescaled for Siege. So "Deal 1 damage to 1 enemy" sat under "3 dmg", and Pep Talk read "Heal 1 ally for 2" under "Heal 4". Only Ultimate and Evolve descriptions are written for Siege.
+  - **Change.**
+    - **Quick Move rows.** Each row now holds only: element sigil, name (with an Ultimate/Evolve tag), caster, the Siege effect (`effectLabel`), and at the end an Advantage token (a gold ◆ disc, plus the gold row trim) and the cost gem. Tapping a row opens the move in the aim tray, as before.
+    - **Aim tray (`renderAimPanel`).** It shows the description only for Ultimate/Evolve cards. Other moves get a target line from the Siege spec (`SFAB_TARGET_TEXT`: "Targets one enemy.", "Hits every enemy.", …).
+    - **Wider layouts.** The hand cards' `.pc-desc`, shown outside the phone dock, is unchanged.
+  - **Pins.** `adventure.js?v=170`, `siege-fab.css?v=8`.
+  - **Verification.** `node --check`. Real run, local Spring Boot, headless Chromium at 390x844:
+    - The rows read e.g. "Emberfox Poke · EMBERFOX · ⚔ 3 dmg · FREE", ordered Free, Free, 1, 2, 2, 2. The Advantage token and trim render (applied in the browser, since no hand drew one).
+    - Tapping a row opened the aim tray with "3 dmg · 20% Burn / Targets one enemy." and no "Deal 1 damage…" text. The wings read Cancel | Pick a target.
+    - No page errors.
+
 Original prompt: Instead of cards, Quick Move should be a detailed vertical list with horizontal cells for moves.
 
 - November 30, 2026 **Siege Quick Move becomes a detailed move list.**
