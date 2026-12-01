@@ -7633,19 +7633,42 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
 body:not(.sg-pfab) .sg-pdock,
 body:not(.sg-pfab) .sg-ptray { display:none !important; }
 body.sg-pfab {
+  /* A flank's width cap, as shield-navigation.css sets it per screen size, so
+     the tray spans wing tip to wing tip on a desktop too. */
+  --pt-flank:210px;
   --pt-rim:#d9b45f;
   --pt-surface:linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
-  --pt-w:calc(2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, 210px)
+  --pt-w:calc(2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--pt-flank))
     + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
 }
+@media (min-width:1024px) and (min-height:601px) {
+  body.sg-pfab { --pt-flank:clamp(210px, 20vw, 380px); }
+  .sg-ptray { max-height:min(70dvh, 560px); }
+  body.sg-pfab .sg-prof-sheet .sg-sheet-card { max-height:min(78dvh, 720px); }
+  .sg-ptile { min-height:96px; }
+}
 /* The plates are in the tray now, so the profile header leads the screen. */
-body.sg-pfab .sg-app[data-screen="profile"] .sg-profile-nav { display:none; }
+body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-profile-nav { display:none; }
 /* The plates' block carried the top bar's clearance (62px + inset); the
    scroller takes it over, so the crest starts under the bar and scrolls
    beneath it. */
-body.sg-pfab .sg-app[data-screen="profile"] .sg-scroll {
-  padding-top:calc(62px + var(--sg-sat, 0px));
-  padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
+@media (max-width:1023px) and (orientation:portrait) {
+  body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-scroll {
+    padding-top:calc(62px + var(--sg-sat, 0px));
+    padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
+  }
+}
+/* Landscape and desktop: the plates' left column goes, so the profile and
+   Social fill the width, and their content ends above the dock. */
+@media (min-width:1024px), (orientation:landscape) {
+  body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-profile-nav ~ .sg-scroll { padding-left:0; }
+  body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-profile-nav ~ .sg-scroll:has(.sg-prof-layout) {
+    left:max(18px, env(safe-area-inset-left, 0px));
+    bottom:calc(var(--sn-dock-h, 88px) + 8px);
+  }
+  body.sg-pfab .sg-app[data-screen="social"] .sg-profile-nav ~ .sg-scroll:not(:has(.sg-prof-layout)) {
+    padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
+  }
 }
 
 /* Dock wings */
@@ -7728,6 +7751,9 @@ body.sg-pfab .sg-prof-sheet {
   background:rgba(3,6,12,.25); backdrop-filter:none; -webkit-backdrop-filter:none;
 }
 body.sg-pfab .sg-prof-sheet .sg-sheet-card {
+  /* Tray width at every size; the desktop sheet's own width cap would leave
+     it narrower than the wings it sits on. */
+  width:var(--pt-w); max-width:none;
   max-height:min(72dvh, 600px);
   padding:0 14px 30px;
 }
@@ -7790,3 +7816,27 @@ body.sg-pfab .sg-prof-sheet-head h3 { font-family:system-ui, sans-serif; font-si
 .sg-plobby-code { flex:1 1 auto; display:flex; min-width:0; border:1px solid rgba(217,180,95,.4); border-radius:12px; overflow:hidden; background:rgba(5,8,22,.6); }
 .sg-plobby-code input { flex:1 1 auto; min-width:0; padding:0 10px; border:0; background:none; color:#f4ecd6; font:700 14px/1 system-ui, sans-serif; letter-spacing:.12em; text-transform:uppercase; }
 .sg-plobby-code button { flex:0 0 auto; padding:0 14px; border:0; color:#1d1405; font-weight:900; background:linear-gradient(180deg,#ffd98a,#d9a441); }
+
+/* Friends | Messages (Social) switch the tab in place: the open one is lit. */
+.sg-pdock.is-social .sg-pwing-main:not(.on) { filter:saturate(.55) brightness(.78); }
+.sg-pdock.is-social .sg-pwing-main.on { filter:drop-shadow(0 0 8px rgba(255,214,130,.45)); }
+/* The unread badge rides inside the Messages wing (paintSocialTabs), so the
+   Social wings go without icons to keep "Messages" whole. */
+.sg-pdock.is-social .sg-pwing-main svg { display:none; }
+.sg-pdock.is-social .sg-tab-badge { position:static; flex:0 0 auto; min-width:18px; height:18px; padding:0 5px; border-radius:9px;
+  background:#e2554a; color:#fff; font:800 10px/18px system-ui, sans-serif; font-style:normal; text-align:center; }
+
+/* Deck cards: the card back of the deck's main element stands, tilted, behind
+   its Siegeling (deckRow). It sits in the art's corner, under the creature
+   cutout and over the land backdrop, and is the deck's sleeve at a glance. */
+.sg-deckrow-back {
+  position:absolute; right:30px; top:50%; z-index:0;
+  height:min(76%, 122px); aspect-ratio:5 / 7;
+  transform:translateY(-52%) rotate(8deg);
+  border-radius:8px; overflow:hidden; pointer-events:none;
+  box-shadow:0 10px 22px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--el, #c8a54f) 55%, rgba(255,255,255,.25));
+}
+.sg-deckrow-back img { display:block; width:100%; height:100%; object-fit:cover; }
+.sg-deckrow-back::after { content:''; position:absolute; inset:0; background:linear-gradient(200deg, rgba(255,255,255,.18), transparent 40%, rgba(0,0,0,.25)); }
+.sg-deckrow-art { z-index:1; }
+.sg-deckrow-body { z-index:2; }

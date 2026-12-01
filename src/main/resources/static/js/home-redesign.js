@@ -1358,9 +1358,8 @@
         // already on opens its tray, which is where the sub-destinations live.
         if (screen && !isCurrent && typeof onNavigate === 'function') {
           openTray(null);
-          // The tab itself always lands on Profile; the tray rows are what
-          // address Friends and Messages directly.
-          if (screen === 'social') setSocialTab('profile');
+          // The tab itself lands on Friends; the tray rows address Messages.
+          if (screen === 'social') setSocialTab('friends');
           onNavigate(screen);
           return;
         }
@@ -3480,6 +3479,9 @@
 
   function deckRow(d, action) {
     var lead = byId(d.lead) || CARDS[0];
+    // The card back of the deck's main element stands behind its Siegeling.
+    var themeEl = d.mainEl || lead.element;
+    var back = cardBackEntry(themeEl);
     var total = (d.w || 0) + (d.l || 0);
     var rate = total ? Math.round(d.w / total * 100) : 0;
     // Openable, but not a <button>: a preset row already carries its Unlock
@@ -3488,9 +3490,10 @@
     return '<article class="sg-deckrow' + (d.active ? ' is-active' : '') + (action ? ' has-action' : '') +
       '" data-deck-id="' + esc(d.id || '') + '" data-deck-open="' + esc(d.id || '') +
       '" role="button" tabindex="0" aria-label="' + esc(d.name + ', ' + d.cards + ' cards') +
-      '" style="--el:' + color(lead.element) + '">' +
-      '<div class="sg-deckrow-bg" style="background-image:url(\'' + land(lead.element) + '\')"></div>' +
+      '" style="--el:' + color(themeEl) + '">' +
+      '<div class="sg-deckrow-bg" style="background-image:url(\'' + land(themeEl) + '\')"></div>' +
       '<div class="sg-deckrow-veil"></div>' +
+      (back ? '<div class="sg-deckrow-back" aria-hidden="true"><img src="' + esc(cardBackArt(back)) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="sg-deckrow-art"><img ' + artAttrs(lead.cardArtUrl) + ' alt="" loading="lazy"></div>' +
       '<div class="sg-deckrow-body">' +
         (d.active ? '<span class="sg-tag">Selected</span>' : '') +
@@ -3520,10 +3523,24 @@
     var els = d.elements || cards.map(function (c) { return c.element; }).filter(function (el, i, all) {
       return el && all.indexOf(el) === i;
     });
-    var lead = cards.filter(function (c) { return c.type === 'SIEGLING'; })[0]
+    // The deck's theme is the element it runs most copies of; its face is the
+    // most-copied Siegeling of that element (the first Siegeling otherwise).
+    var weights = {}, copies = {};
+    countedEntries(entries).forEach(function (e) {
+      var c = byIdIn(ALL_CARDS, e.id);
+      if (!c) return;
+      copies[c.id] = e.count;
+      if (c.element) weights[c.element] = (weights[c.element] || 0) + e.count;
+    });
+    var mainEl = Object.keys(weights).sort(function (a, b) { return weights[b] - weights[a]; })[0] || els[0] || null;
+    var sieglings = cards.filter(function (c) { return !c.type || c.type === 'SIEGLING'; });
+    var themed = sieglings.filter(function (c) { return c.element === mainEl; })
+      .sort(function (a, b) { return (copies[b.id] || 0) - (copies[a.id] || 0); })[0];
+    var lead = themed || sieglings[0]
       || CARDS.filter(function (c) { return els.indexOf(c.element) !== -1; })[0] || CARDS[0];
     return {
       id: d.id, name: d.name || 'Untitled deck', lead: lead && lead.id,
+      mainEl: mainEl || (lead && lead.element) || null,
       els: els, w: d.wins || 0, l: d.losses || 0,
       cards: entries.reduce(function (n, c) { return n + (typeof c === 'string' ? 1 : Number(c.count) || 1); }, 0),
       active: Boolean(d.selected || d.active),
@@ -3875,12 +3892,14 @@
   function decksScreen(opts) {
     opts = opts || {};
     var groups = deckGroups(opts);
-    var tab = opts.deckPanel || 'my';
-    var heading = {my:'My Decks', saved:'Saved Decks', presets:'Presets'};
+    // Saved Decks was the same list My Decks already led to, so it folded into
+    // My Decks; an old 'saved' panel lands there.
+    var tab = opts.deckPanel === 'presets' ? 'presets' : 'my';
+    var heading = {my:'My Decks', presets:'Presets'};
     return topMarkup(opts) +
       '<div class="sg-deck-backdrop" aria-hidden="true">' + hubPanelImage(tab, 'stage') + '</div>' +
       '<nav class="sg-work-nav" aria-label="Deck library">' +
-        panelButton('my','My Decks',tab,'data-deck-panel') + panelButton('saved','Saved Decks',tab,'data-deck-panel') +
+        panelButton('my','My Decks',tab,'data-deck-panel') +
         panelButton('presets','Presets',tab,'data-deck-panel') + '</nav>' +
       '<div class="sg-scroll sg-deck-workspace" data-decks-content aria-busy="' + Boolean(opts.deckPurchasePendingId) + '">' +
         '<header class="sg-work-head"><h2>' + heading[tab] + '</h2><p>' + groups.saved.length + ' saved · ' + groups.owned.length +
@@ -3888,12 +3907,18 @@
         (opts.deckPurchaseNotice ? '<p class="sg-deck-notice" data-deck-notice tabindex="-1" role="status">' + esc(opts.deckPurchaseNotice) + '</p>' : '') +
         (tab === 'my' ? '<div class="sg-deck-launchers">' +
           '<button class="sg-task-card" type="button" data-open-builder>' + hubPanelImage('add', 'card') + '<span><strong>Deck Builder</strong><small>Create a deck from your binder</small></span></button>' +
-          '<button class="sg-task-card" type="button" data-open-auto-builder>' + hubPanelImage('auto', 'card') + '<span><strong>Auto Build</strong><small>Build a starting deck from cards you own</small></span></button>' +
-          '<button class="sg-task-card" type="button" data-deck-panel="saved">' + hubPanelImage('saved-card', 'card') + '<span><strong>Saved Decks</strong><small>' + groups.saved.length + ' decks in your library</small></span></button></div>' :
-          tab === 'saved' ? deckSection('Saved decks',groups.saved,'saved',opts,opts.guest ? 'Sign in to save your own decks.' : 'Create your first deck in Deck Builder.') :
+          '<button class="sg-task-card" type="button" data-open-auto-builder>' + hubPanelImage('auto', 'card') + '<span><strong>Auto Build</strong><small>Build a starting deck from cards you own</small></span></button></div>' +
+          deckSection('Saved decks',groups.saved,'saved',opts,opts.guest ? 'Sign in to save your own decks.' : 'Create your first deck in Deck Builder.') :
           deckSection(opts.guest ? 'Included presets' : 'Owned presets',groups.owned,'owned',opts,'No unlocked presets yet.') +
           deckSection('Unlock presets',groups.shop,'presets',opts,'You have unlocked every available preset.')) +
-      '</div>' + deckSheetHost() + sheetHost() + bottomMarkup('collection',opts);
+      '</div>' + deckSheetHost() + sheetHost() +
+      // Portrait phones: My Decks | Presets ride the shield FAB's wings in
+      // place of the plates above (hub-workspaces.css).
+      '<div class="sn-dock sg-ddock">' +
+        '<button class="sn-flank is-left sg-dwing' + (tab === 'my' ? ' on' : '') + '" type="button" data-deck-panel="my" aria-pressed="' + (tab === 'my') + '">My Decks</button>' +
+        '<button class="sn-flank is-right is-gold sg-dwing' + (tab === 'presets' ? ' on' : '') + '" type="button" data-deck-panel="presets" aria-pressed="' + (tab === 'presets') + '">Presets</button>' +
+      '</div>' +
+      bottomMarkup('collection',opts);
   }
 
   function refreshDecks(opts, announce) {
@@ -8084,6 +8109,12 @@
     });
   }
 
+  // Lobbies and Tournaments stand on gallery art edge to edge, as the
+  // profile does (same .sg-profile-backdrop layer and veil).
+  function hubBackdrop(piece) {
+    return '<div class="sg-profile-backdrop sg-hub-backdrop" aria-hidden="true"><img src="' + esc(plate(scene(piece))) + '" alt=""></div>';
+  }
+
   function profileBackdrop() {
     return '<div class="sg-profile-backdrop" aria-hidden="true"><img src="' + esc(crestBackground()) + '" alt=""></div>';
   }
@@ -8185,8 +8216,10 @@
      opens. Opening the tray turns the face into the S, so the next tap on it
      is the main navigation. Showcase and Customize open the profile editor
      in the tray's place, with the wings as Menu and Save. Guarded by
-     PFAB_QUERY; every other layout keeps the plates. */
-  var PFAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
+     PFAB_QUERY, which now matches every size, desktop included. */
+  // Every size now (owner: desktop uses the FAB as well); kept as a media
+  // query so a rotation still re-runs syncProfileFab.
+  var PFAB_QUERY = window.matchMedia ? window.matchMedia('(min-width: 0px)') : null;
   var hubShield = null;          // the hub's shield navigation, once mounted
   var hubScreen = null;          // the screen render() last built
   var pfab = { open: false, editing: false, fromTray: false, faceOn: false, app: null, opts: null, page: 'root', pageFromRoot: false };
@@ -8202,12 +8235,18 @@
   };
   function pfabSvg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + PFAB_ICON[name] + '</svg>'; }
 
-  function profileDockMarkup(opts) {
-    return '<div class="sn-dock sg-pdock" data-pdock>' +
-      '<button class="sn-flank is-left sg-pwing" type="button" data-pwing="friends">' +
-        pfabSvg('friends') + '<span>Friends</span></button>' +
-      '<button class="sn-flank is-right is-gold sg-pwing" type="button" data-pwing="history">' +
-        pfabSvg('history') + '<span>Match history</span></button>' +
+  function profileDockMarkup(opts, kind) {
+    var tab = kind === 'social' ? socialTab : '';
+    var main = kind === 'social'
+      ? '<button class="sn-flank is-left sg-pwing sg-pwing-main' + (tab === 'friends' ? ' on' : '') + '" type="button" data-social-tab="friends">' +
+          pfabSvg('friends') + '<span>Friends</span></button>' +
+        '<button class="sn-flank is-right is-gold sg-pwing sg-pwing-main' + (tab === 'messages' ? ' on' : '') + '" type="button" data-social-tab="messages">' +
+          pfabSvg('messages') + '<span>Messages</span></button>'
+      : '<button class="sn-flank is-left sg-pwing sg-pwing-main" type="button" data-pwing="friends">' +
+          pfabSvg('friends') + '<span>Friends</span></button>' +
+        '<button class="sn-flank is-right is-gold sg-pwing sg-pwing-main" type="button" data-pwing="history">' +
+          pfabSvg('history') + '<span>Match history</span></button>';
+    return '<div class="sn-dock sg-pdock' + (kind === 'social' ? ' is-social' : '') + '" data-pdock>' + main +
       '<button class="sn-flank is-left sg-pwing sg-pwing-back" type="button" data-pwing="back" hidden>Back</button>' +
       '<button class="sn-flank is-right sg-pwing" type="button" data-pwing="close" hidden>Close</button>' +
     '</div>';
@@ -8356,7 +8395,7 @@
     var dock = app.querySelector('[data-pdock]');
     if (!dock) return;
     var mode = pfab.editing ? 'edit' : pfab.open ? 'tray' : 'main';
-    dock.querySelectorAll('[data-pwing="friends"], [data-pwing="history"]').forEach(function (w) { w.hidden = mode !== 'main'; });
+    dock.querySelectorAll('.sg-pwing-main').forEach(function (w) { w.hidden = mode !== 'main'; });
     var back = dock.querySelector('[data-pwing="back"]'), close = dock.querySelector('[data-pwing="close"]');
     back.hidden = close.hidden = mode === 'main';
     back.textContent = mode === 'edit' ? (pfab.fromTray ? '\u2039 Menu' : 'Cancel')
@@ -8431,7 +8470,7 @@
   /** Called after every render and on rotation: on for the profile screen on a
    *  portrait phone, and fully undone anywhere else. */
   function syncProfileFab() {
-    var on = Boolean(PFAB_QUERY && PFAB_QUERY.matches && hubScreen === 'profile' &&
+    var on = Boolean(PFAB_QUERY && PFAB_QUERY.matches && (hubScreen === 'profile' || hubScreen === 'social') &&
       pfab.app && pfab.app.isConnected);
     document.body.classList.toggle('sg-pfab', on);
     if (!on) {
@@ -8509,6 +8548,8 @@
       var kind = t.getAttribute('data-ptile');
       if (kind === 'profile') {
         e.preventDefault();
+        // From Friends or Messages the Profile tile is a trip to the profile.
+        if (hubScreen !== 'profile') { closePlayerTray(false); if (onNavigate) onNavigate('profile'); return; }
         closePlayerTray();
         if (app.querySelector('.sg-prof-layout.is-history')) setProfileView(app, false, true);
         var scroll = app.querySelector('.sg-scroll');
@@ -9808,11 +9849,14 @@
      The tab is module state rather than part of the URL: tapping SOCIAL in the
      tab bar always lands on Profile, which is what makes a second tap on the
      same button a way back rather than a no-op. */
-  var socialTab = 'profile';
-  var SOCIAL_TABS = [['profile', 'Profile'], ['friends', 'Friends'], ['messages', 'Messages']];
+  /* Social is Friends and Messages. It used to open on a copy of the profile,
+     which the Profile screen already is (owner's call: it opens on Friends,
+     the wing that lights). An old 'profile' tab lands on Friends. */
+  var socialTab = 'friends';
+  var SOCIAL_TABS = [['friends', 'Friends'], ['messages', 'Messages']];
 
   function setSocialTab(tab) {
-    socialTab = tab;
+    socialTab = tab === 'messages' ? 'messages' : 'friends';
   }
 
   /* Threads whose last message came from the other person. The server decides
@@ -9873,7 +9917,7 @@
   function lobbiesScreen(opts) {
     opts = opts || {};
     var rooms = (opts.live && opts.live.rooms) || [];
-    return topMarkup(opts) +
+    return hubBackdrop('draco-brood') + topMarkup(opts) +
       '<div class="sg-scroll sg-hall" data-lobbies>' +
         '<section class="sg-hall-hero">' +
           '<img class="sg-hall-hero-art" src="/img/gallery/bearnade-payload.webp" alt="" loading="lazy">' +
@@ -9899,6 +9943,11 @@
           '</div>' +
         '</section>' +
       '</div>' +
+      // Portrait phones: Lobbies | Tournaments on the shield FAB's wings.
+      '<div class="sn-dock sg-ldock">' +
+        '<a class="sn-flank is-left sg-dwing on" href="/lobbies" data-screen="lobbies" aria-current="page">Lobbies</a>' +
+        '<a class="sn-flank is-right is-gold sg-dwing" href="/tournaments" data-screen="tournaments">Tournaments</a>' +
+      '</div>' +
       bottomMarkup('play', opts);
   }
 
@@ -9907,7 +9956,7 @@
      wide screen the banner and the schedule sit beside the standings. */
   function tournamentsScreen(opts) {
     opts = opts || {};
-    return topMarkup(opts) +
+    return hubBackdrop('skydon-skyreach') + topMarkup(opts) +
       '<div class="sg-scroll sg-arena-hall" data-tournaments>' +
         '<div class="sg-arena-main">' +
           '<section class="sg-lobbies-tour sg-arena-banner" data-tour>' +
@@ -9921,6 +9970,11 @@
           '<section class="sg-section sg-tour-board" data-tour-board hidden></section>' +
         '</div>' +
         '<a class="sg-arena-cross" href="/lobbies" data-screen="lobbies">Open tables · Lobbies ›</a>' +
+      '</div>' +
+      // Portrait phones: Lobbies | Tournaments on the shield FAB's wings.
+      '<div class="sn-dock sg-ldock">' +
+        '<a class="sn-flank is-left sg-dwing" href="/lobbies" data-screen="lobbies">Lobbies</a>' +
+        '<a class="sn-flank is-right is-gold sg-dwing on" href="/tournaments" data-screen="tournaments" aria-current="page">Tournaments</a>' +
       '</div>' +
       bottomMarkup('play', opts);
   }
@@ -11069,6 +11123,9 @@
       '</div>' +
       sheetHost() +
       (opts.guest ? '' : profileEditorHost()) +
+      // Portrait phones: the player FAB as on the profile, with Friends |
+      // Messages on its wings switching the tab in place (mountSocial).
+      profileDockMarkup(opts, 'social') + '<section class="sg-ptray" data-ptray hidden aria-label="Player menu"></section>' +
       bottomMarkup('social', opts);
   }
 
@@ -11110,9 +11167,8 @@
   }
 
   function socialTabBody(opts, tab) {
-    if (tab === 'friends') return socialTitle('Friends') + friendsTab(opts);
     if (tab === 'messages') return socialTitle('Messages') + messagesTab(opts);
-    return profileBody(opts);
+    return socialTitle('Friends') + friendsTab(opts);
   }
 
   /* ---------- friends tab ---------- */
@@ -11355,6 +11411,9 @@
     if (!view) return;
     var nav = app.querySelector('.sg-bottom');
     var navH = nav ? nav.getBoundingClientRect().height : 90;
+    // Portrait phones: the composer sits above the FAB dock instead.
+    var dock = app.querySelector('[data-pdock]');
+    if (dock && dock.getClientRects().length && pfabOn()) navH = dock.getBoundingClientRect().height;
     var top = view.getBoundingClientRect().top;
     var glass = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     view.style.height = Math.max(240, glass - top - navH - 8) + 'px';
@@ -12482,9 +12541,9 @@
     if (screen === 'profile' || screen === 'social') mountProfileNavigation(app, opts);
     hubScreen = screen;
     if (screen === 'profile') { mountSheet(app, opts); mountProfile(app, opts); mountProfileHead(app); mountProfileFab(app, opts); }
-    else syncProfileFab();
+    else if (screen !== 'social') syncProfileFab();
     if (screen === 'social') {
-      mountSheet(app, opts); mountProfile(app, opts); mountSocial(app, opts);
+      mountSheet(app, opts); mountProfile(app, opts); mountSocial(app, opts); mountProfileFab(app, opts);
       // Arriving with a conversation already chosen (Home's chat rows) needs
       // the same load and poll a tap inside Social starts.
       if (socialTab === 'messages' && openThread) startThread(app, opts);
@@ -12803,6 +12862,8 @@
       shieldNavigation = window.SiegelingsShieldNavigation.mount(host, function (screen) {
         // Messages is a tab of Social, so it names the tab before the render.
         if (screen === 'messages') { setSocialTab('messages'); screen = 'social'; }
+        // Social from the shield opens on Friends.
+        else if (screen === 'social') setSocialTab('friends');
         // Swarm and Campaign are separate test-mode pages, not hub screens.
         if (screen === 'swarm') { window.location.href = '/swarm'; return; }
         if (screen === 'campaign') { window.location.href = '/campaign'; return; }
