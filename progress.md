@@ -1,5 +1,9 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege Evolve cards: progress bar only.**
+  - **Change (`adventure.js?v=187`, `adventure.css?v=127`).** The Evolve card's info panel keeps only the evolution progress bar ("⏳ 0/5 AP", "✓ Evolve ready"), centred and slightly larger. The "→ <form>" row repeated the card's name ("Evolve: Ice-Cue-Wee"). The rules sentence ("Use 5 AP of … moves. Lasts this battle.") cluttered the face; it still lives in the card's description, which the card's detail and aim views show.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: both Evolve cards show only the bar beside the AP plate, move cards are unchanged, and there are no page errors.
+
 - December 1, 2026 **Siege card cost plate styled like the app's AP wing.**
   - **Change (`adventure.css?v=126`, `adventure.js?v=186`).** The round gold gem in the info panel's right side is replaced by a small copy of the battle dock's AP wing (`siege-fab.css` `.sfab-ap-wing`): the same navy gradient plate and light-blue rim, the number in the app's rounded type, a letter-spaced "AP" label, and the HUD's gold pips (one per point, lit where the AP in hand covers it; numbers only above 5).
     - Free moves get a green plate reading FREE.

@@ -5931,15 +5931,9 @@
 
   /** Panel for an Evolution card: only what it takes to play it. */
   function evolveCardPanel(card) {
-    var owner = card.ownerName || 'This Siegeling';
-    // The gauge carries the requirement as a number ("0/5 AP"); the sentence
-    // wraps in the flexible line under it, since the AP gem takes the panel's
-    // right column and a one-line requirement no longer fits a phone card.
-    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 → <b>' +
-        esc(card.evolveToName || 'next form') + '</b></span></div>' +
-      cardGaugeRow(card, 'Evolve') +
-      '<div class="pcf-desc pcf-req">⚔️ Use ' + (card.gaugeMax || 5) + ' AP of ' + esc(owner) +
-        ' moves. Lasts this battle.</div>';
+    // The card's name already says what it evolves into, and the rules live in
+    // the card's detail view; the face keeps only the progress toward it.
+    return cardGaugeRow(card, 'Evolve');
   }
 
   /** Kit moves are named "<Knight>: <Move>"; the owner line already says who. */
@@ -6032,7 +6026,7 @@
       '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         costPlateInner(cost, held) + '</div>' +
       evoChip +
-      '<div class="pcf-panel">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
+      '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       finishOverlay(finish) +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) +
