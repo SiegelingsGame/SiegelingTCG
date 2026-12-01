@@ -3001,7 +3001,7 @@
     function closeModal() {
         if (modal && modal.kind === 'report') markSeen(modal.arg);
         if (modal && modal.kind === 'away') S.away = null;
-        modal = null; confirmReset = false;
+        modal = null; confirmReset = false; FAB.ret = '';
         const m = $('ckModal');
         m.hidden = true; m.dataset.kind = ''; $('ckModalBody').innerHTML = '';
         save();
@@ -4856,7 +4856,10 @@
     // it then turns over to the S, and the S opens the Siegelings shield. The left wing opens the
     // current section's own menu, the right wing is that section's next action, and every dialog
     // docks on the wings as a tray (Back | its main button). The tab bar and status pills retire.
-    const FAB = { nav: null, open: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
+    const FAB = { nav: null, open: '', ret: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
+    // A dialog's main button, the one its right wing mirrors: in its action row or the report's footer,
+    // never a button inside the content (a Store price, a pager arrow).
+    const modalPrimary = () => $('ckModalBody').querySelector(':is(.ck-actions, .dm-report-footer) > .ck-btn.is-primary[data-act]:not(:disabled)');
     const FAB_SECTIONS = [['base', '🏰', 'Keep'], ['work', '⛏️', 'Work'], ['company', '🐾', 'Company'], ['expedition', '🧭', 'Expedition'],
         ['knight', '🛡️', 'Knight'], ['wilds', '🌿', 'Wilds'], ['realm', '👑', 'Realm']];
     const ROOM_EMOJI = { hall: '🏛️', woodlot: '🪓', archive: '📚', quarter: '⚙️', enclave: '🐾', front: '🧱', forge: '🔥', fridge: '❄️', generator: '⚡', garden: '🌱', kitchen: '🍲', quarry: '🪨' };
@@ -4889,7 +4892,7 @@
     function fabPrimary(info) {
         if (!fabActive()) return false;
         if (info && info.shieldOpen) { setTimeout(syncFabFace, 420); return false; }
-        if (modal && !FAB_OWN_SHEET.includes(modal.kind)) { closeModal(); return true; }
+        if (modal && !FAB_OWN_SHEET.includes(modal.kind)) { act('dfab-back'); return true; }
         if (FAB.open === 'root') {
             FAB.open = '';
             if (FAB.nav.openShield) FAB.nav.openShield();
@@ -5192,9 +5195,11 @@
         } else { tray.hidden = true; scrim.hidden = true; FAB.trayHtml = ''; }
         let L, R;
         if (mt) {
-            L = { ico: '‹', label: 'Back', act: 'close-modal', cls: 'dfab-back' };
-            const p = $('ckModalBody').querySelector('.ck-btn.is-primary[data-act]:not(:disabled):not([data-act="close-modal"])');
-            R = p ? { label: p.textContent.trim(), act: 'dfab-mirror', gold: true } : null;
+            // As Siege's sheets: Menu returns to the tray that opened the dialog (else Back),
+            // and the right wing is the dialog's main button, or Close.
+            L = { ico: '‹', label: FAB.ret ? 'Menu' : 'Back', act: 'dfab-back', cls: 'dfab-back' };
+            const p = modalPrimary();
+            R = p ? { label: p.textContent.trim(), act: 'dfab-mirror', gold: true } : { label: 'Close', act: 'close-modal', cls: 'is-quiet' };
         } else if (FAB.open === 'root') {
             L = { ico: '‹', label: 'Close', act: 'dfab-close', cls: 'dfab-back' };
             R = smartAction();
@@ -5272,7 +5277,8 @@
         case 'dfab-menu': if (FAB.open === 'root') fabClose(); else fabOpen('root'); return;
         case 'dfab-sec': if (FAB.open === 'sec') fabClose(); else fabOpen('sec'); return;
         case 'dfab-close': fabClose(); return;
-        case 'dfab-mirror': { const p = $('ckModalBody').querySelector('.ck-btn.is-primary[data-act]:not(:disabled):not([data-act="close-modal"])'); if (p) p.click(); return; }
+        case 'dfab-mirror': { const p = modalPrimary(); if (p) p.click(); return; }
+        case 'dfab-back': { const r = FAB.ret; closeModal(); if (r && !modal) fabOpen(r); return; }
         case 'dfab-go': fabClose(); fabGo(arg); return;
         case 'dfab-comp': openComp = arg; FAB.open = ''; setTab('company'); renderAll(); fabGo('.ck-comp.is-open'); return;
         case 'dfab-prep': {
@@ -5560,10 +5566,12 @@
             if (el && !el.disabled) {
                 if (el.tagName === 'SUMMARY') e.preventDefault();
                 // A choice in a FAB tray closes the tray, whatever it then does.
-                const fromTray = !!FAB.open && !!el.closest('#dfabTray');
+                const fromTray = !!FAB.open && !!el.closest('#dfabTray'), page = FAB.open;
                 if (fromTray) FAB.open = '';
                 act(el.dataset.act, el.dataset.arg);
-                if (fromTray) renderFab();
+                // A dialog opened from a tray remembers it, so the left wing can step back to it.
+                if (fromTray && modal) { FAB.ret = page; renderFab(); }
+                else if (fromTray) renderFab();
                 return;
             }
             if (e.target.closest('#dfabScrim')) { fabClose(); return; }

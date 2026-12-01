@@ -383,6 +383,12 @@ body.dfab-on #ckModal.is-tray .ck-modal-card {
   padding: 16px 14px 30px;
 }
 body.dfab-on #ckModal.is-tray[data-kind] .ck-modal-card { width: var(--dfab-tray-w); }
+/* The inventory's sticky tab row bleeds to the card's own 14px padding, not the 18px dialog's,
+   and keeps four columns until the tray itself is wide. */
+body.dfab-on #ckModal.is-tray .dm-inv-tabs { top: -16px; margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 1024px) and (min-height: 601px) {
+  body.dfab-on #ckModal.is-tray .dm-inv-tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
 /* Back is on the wing, so a dialog's own Close goes. */
 body.dfab-on #ckModal.is-tray .ck-actions > [data-act="close-modal"]:not(.is-primary) { display: none; }
 body.dfab-on #ckModal.is-tray .ck-actions:not(:has(> :not([data-act="close-modal"]))) { display: none; }

@@ -1,3 +1,16 @@
+Original prompt: Check each tray.
+
+- December 1, 2026 **Dominion: every tray checked; inventory tabs, wing mirroring and Back/Menu fixed.**
+  - **Change (`dominion.js?v=40`, `dominion-fab.css?v=4`).**
+    - **Inventory tabs.** The inventory's sticky tab row used the dialog's 18px bleed inside the 14px tray padding, so it hung 2px past both edges and the tray scrolled sideways. In a tray it now bleeds 14px, with four columns (seven on screens 1024px+ wide and 601px+ tall).
+    - **Right wing.** It mirrored any primary button, so the Store's first price ("🪙 8") became the right wing. `modalPrimary()` now takes only a button in the dialog's `.ck-actions` row or the report footer. The report gets **Home again**, Plan **Set out**, a visitor's reply and the away summary **Continue**. A dialog without a main button gets **Close** instead of an empty right side.
+    - **Back / Menu.** As in Siege's sheets, a dialog opened from a tray (the Bag tile, Goals, a road) shows **‹ Menu** on the left wing. Menu and the FAB tap reopen that tray. Elsewhere the left wing reads **‹ Back**.
+  - **Verification.** Headless Chromium at 390×844 and 1920×1080 on a lived-in save, opening every tray:
+    - the knight menu;
+    - all seven left-wing menus;
+    - dialogs: report, Plan, item, skill (Command), Options, inventory (All / Refine / Store), mentors, objectives, a Chronicle record, a visitor reply and While you were away.
+    - Each tray is 16px inside each wing tip, sits on the dock and has no sideways scroll. The desktop report, lore and inventory read 16px once their open animation settles. No content overflows. Bag → ‹ Menu reopens the knight menu, and Close shuts everything. No page errors.
+
 Original prompt: The tray should be as wide as the top of the flanks as it is in all other modes.
 
 - December 1, 2026 **Dominion: trays and docked dialogs span the wings, as in Siege and the Arena.**
