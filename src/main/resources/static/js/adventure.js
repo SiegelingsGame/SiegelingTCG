@@ -4529,6 +4529,10 @@
     if (!$('handSheet').classList.contains('hidden')) toggleHandSheet(!over);
     updateHint(b, over);
     renderSiegeFabBattle(b, over);
+    // After the dock is set up (it decides whether this is the phone layout).
+    fitSiegeBattleHeight();
+    layoutHandFan();
+    fitPlayCards($('handRow'));
   }
 
   // ---- expandable turn ledger --------------------------------------------
@@ -5682,8 +5686,48 @@
   function onKnightPickScreen() {
     return document.body.dataset.screen === 'setupScreen' && state.setupStep === 'knight';
   }
+  /** Portrait phone battle: every unit and plate must fit the battlefield.
+   *  When the stage is shorter than its two formation lines need, the speed
+   *  tracker drops to its one-row layout first; only if that is still short do
+   *  the hand cards shrink, by just the remaining shortfall (owner's order). */
+  var SFAB_MIN_CARD_H = 92;
+  function fitSiegeBattleHeight() {
+    var screen = $('battleScreen'), stage = $('battleStage');
+    if (!screen || !stage) return;
+    document.body.classList.remove('sfab-compact-track');
+    screen.style.removeProperty('--playcard-h');
+    screen.style.removeProperty('--playcard-w');
+    if (!siegeFabActive() || document.body.dataset.screen !== 'battleScreen') return;
+    function lineNeed(line) {
+      if (!line) return 0;
+      var h = parseFloat(getComputedStyle(line).minHeight) || 0;
+      Array.prototype.forEach.call(line.children, function (u) { h = Math.max(h, u.offsetHeight); });
+      return h;
+    }
+    var cs = getComputedStyle(stage);
+    // 8px keeps the two lines' plates from touching.
+    var need = lineNeed($('enemyRow')) + lineNeed($('allyRow')) + 8 +
+      (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    if (stage.clientHeight >= need) return;
+    document.body.classList.add('sfab-compact-track');
+    var short = need - stage.clientHeight;
+    if (short <= 0) return;
+    var bs = getComputedStyle(screen);
+    var cardH = parseFloat(bs.getPropertyValue('--playcard-h')) || 132;
+    var cardW = parseFloat(bs.getPropertyValue('--playcard-w')) || 100;
+    var h = Math.max(SFAB_MIN_CARD_H, Math.floor(cardH - short));
+    if (h >= cardH) return;
+    screen.style.setProperty('--playcard-h', h + 'px');
+    screen.style.setProperty('--playcard-w', Math.round(cardW * h / cardH) + 'px');
+  }
+
   window.addEventListener('resize', function () {
-    if (document.body.dataset.screen === 'battleScreen') syncApFit();
+    if (document.body.dataset.screen === 'battleScreen') {
+      fitSiegeBattleHeight();
+      layoutHandFan();
+      fitPlayCards($('handRow'));
+      syncApFit();
+    }
     if (onKnightPickScreen()) scheduleFitKartBoxes(80);
   });
   window.addEventListener('orientationchange', function () {

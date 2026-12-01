@@ -1,5 +1,18 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait battle always fits: tracker shrinks first, then the hand.**
+  - **Change (`adventure.js?v=195`, `siege-fab.css?v=21`).** On short portrait phones the enemy plates were clipped at the top of the battlefield. At 320x568 the stage got 254px, but its two formation lines need about 324px.
+    - `fitSiegeBattleHeight` runs at the end of `renderBattle` and on resize. It measures what both lines need (each line's min-height or its tallest unit, plus 8px and the stage padding).
+    - If the stage is short, `body.sfab-compact-track` first drops the tracker from 76px to its 40px one-row layout.
+    - Only if the stage is still short do the hand cards shrink, by exactly the remaining shortfall. `--playcard-h`/`--playcard-w` are set on `#battleScreen`, with a 92px floor.
+    - The fan and the card text are then re-fitted.
+    - Landscape and desktop are not touched.
+  - **Verification.** `node --check`. Local Siege battle (elite-plate foe with a Reap line) in headless Chromium:
+    - 320x568: compact tracker (2-42px), cards at 98px, stage 46-370, and no sprite or plate outside the stage.
+    - 360x640, 375x667 and 390x844: nothing changes (full tracker, normal cards) and nothing is clipped.
+    - 1920x1080 and 844x390: the fit is inactive.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait hand runs off-screen.**
   - **Change (`siege-fab.css?v=20`).** On a portrait phone, the hand fan's outer cards were cut off by a hard vertical line 10px in from each screen edge. That line was the `.siege-app` side padding, which `#battleScreen` (overflow hidden) clips to.
     - In the portrait battle the app drops its side padding, and the tracker and stage take it as margins instead.

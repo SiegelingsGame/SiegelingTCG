@@ -912,6 +912,11 @@ body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 24px; height
 body.siege-fab[data-screen="battleScreen"] .advantage-arrow { font-size: 11px; margin: 0; }
 body.siege-fab[data-screen="battleScreen"] .track-first { display: none; }
 
+/* Short phones: when the battlefield cannot hold both formations, the tracker
+   is the first thing to give height back (fitSiegeBattleHeight); it drops to
+   the one-row layout below. */
+body.siege-fab.sfab-compact-track[data-screen="battleScreen"] .battle-top { height: 40px; }
+
 /* A Safari tab has no blur band, so the whole old bar is free: the race gets
    the full width and Advantage its own row underneath. */
 @container (min-height: 66px) {
