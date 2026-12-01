@@ -16,10 +16,17 @@ body.dfab-on {
   --sn-z: 46;
   --dfab-rim: #d9b45f;
   --dfab-surface: linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
-  /* Tray width: left wing's pointed tip to the right one's, as in Siege and the Arena. */
+  /* Tray width: the flat top of the left wing to the flat top of the right one, as in
+     Siege and the Arena. Each wing is a dock column capped at the flank's max-width
+     (shield-navigation.css: 210px, wider on big screens); 16px per side leaves the
+     pointed tips outside. Every tray and docked dialog uses this one width. */
+  --dfab-flank-max: 210px;
   --dfab-tray-w: calc(
-    2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, 210px)
+    2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--dfab-flank-max))
     + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+}
+@media (min-width: 1024px) and (min-height: 601px) {
+  body.dfab-on { --dfab-flank-max: clamp(210px, 20vw, 380px); }
 }
 body:not(.dfab-on) .dfab-dock,
 body:not(.dfab-on) .dfab-tray,
@@ -191,9 +198,6 @@ body.dfab-on #ckModal.is-tray .ck-modal-card {
 }
 .dfab-tray > * { flex-shrink: 0; }
 @keyframes dfab-tray-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
-@media (min-width: 700px) {
-  body.dfab-on { --dfab-tray-w: min(520px, calc(100vw - 40px)); }
-}
 
 /* Nameplate: the knight's portrait, gold name, ribbon. */
 .dfab-plate {
@@ -359,7 +363,6 @@ button.dfab-plate { width: 100%; cursor: pointer; touch-action: manipulation; }
 }
 /* Landscape phones: the tray gets the height it can and keeps tiles in one row. */
 @media (orientation: landscape) and (max-height: 520px) {
-  body.dfab-on { --dfab-tray-w: min(620px, calc(100vw - 40px)); }
   .dfab-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .dfab-tile { min-height: 60px; }
 }
@@ -375,13 +378,11 @@ body.dfab-on #ckModal.is-tray {
   backdrop-filter: blur(2px);
 }
 body.dfab-on #ckModal.is-tray .ck-modal-card {
-  width: min(560px, calc(100% - 16px));
+  width: var(--dfab-tray-w);
   max-height: 100%;
   padding: 16px 14px 30px;
 }
-body.dfab-on #ckModal.is-tray[data-kind="report"] .ck-modal-card { width: min(900px, calc(100% - 16px)); }
-body.dfab-on #ckModal.is-tray[data-kind="inv"] .ck-modal-card,
-body.dfab-on #ckModal.is-tray[data-kind="mentor"] .ck-modal-card { width: min(640px, calc(100% - 16px)); }
+body.dfab-on #ckModal.is-tray[data-kind] .ck-modal-card { width: var(--dfab-tray-w); }
 /* Back is on the wing, so a dialog's own Close goes. */
 body.dfab-on #ckModal.is-tray .ck-actions > [data-act="close-modal"]:not(.is-primary) { display: none; }
 body.dfab-on #ckModal.is-tray .ck-actions:not(:has(> :not([data-act="close-modal"]))) { display: none; }

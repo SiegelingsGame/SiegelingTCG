@@ -1,3 +1,10 @@
+Original prompt: The tray should be as wide as the top of the flanks as it is in all other modes.
+
+- December 1, 2026 **Dominion: trays and docked dialogs span the wings, as in Siege and the Arena.**
+  - **Change (`dominion-fab.css?v=3`).** Docked dialogs (While you were away, Plan, Inventory, reports…) used their own width, up to 560/640/900px, so they hung past the wings. Every tray and docked dialog now uses `--dfab-tray-w`. That width runs from the flat top of the left wing to the flat top of the right one: 16px inside each pointed tip. It follows the flank's max-width (`--dfab-flank-max`: 210px, or `clamp(210px, 20vw, 380px)` at 1024px+ wide and 601px+ tall, matching `shield-navigation.css`). The separate 700px+ and landscape tray widths are gone.
+  - **Verification.** Headless Chromium at 390×844, 320×568, 820×1180, 1920×1080 and 844×390, for the Dominion menu tray, the inventory dialog and the Plan dialog. Each tray's left edge is the left wing's left edge + 16px, and its right edge is the right wing's right edge − 16px (inventory on desktop is within 1px). No page errors.
+  - **Deploy (#1326).** Live at siegelingstcgtesting.web.app: `/dominion` served `dominion.js?v=39` and `dominion-fab.css?v=2` with the FAB and edge-to-edge Grounds code; `/api/cards/editor` reported `source: FIRESTORE` with live editing on; `/api/game/options` returned 200.
+
 Original prompt: The keep view should be end to end on all screens.
 
 - December 1, 2026 **Dominion Keep Grounds: the scene runs edge to edge.**
