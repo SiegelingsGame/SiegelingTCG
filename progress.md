@@ -1,7 +1,7 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
 - December 1, 2026 **Siege Evolve cards: progress bar in the Arena's badge row.**
-  - **Change (`adventure.js?v=192`, `adventure.css?v=131`).** The evolution progress bar moves out of the panel into the Arena card's badge row, where it prints HP/SPD pills (`style.css` `.card-stat-pills`: left/right 11.5%, 5.4% tall). It runs full width along the panel's top edge (73.4%).
+  - **Change (`adventure.js?v=192`, `adventure.css?v=131`).** The evolution progress bar moves out of the panel into the Arena card's badge row, where it prints HP/SPD pills (`style.css` `.card-stat-pills`: left/right 11.5%, 5.4% tall). It runs full width, centred right on the panel's painted top border (68.8% of the template; the bar's top is at 66.1%). The panel content below starts at 73.2%, and the flat Evolve cost plate is centred in that space (`adventure.css?v=132`).
     - Below it the panel reads "🌟 Evolve" over the evolving Siegeling's name.
     - On Evolve cards the cost plate drops under the bar and lies flat ("2 AP", no pips), because the stacked plate does not fit the shorter space.
   - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: the bar spans the panel top, the name fits (a forced "Glaciemperor" measures 53px in its 56px line at 0.94 scale), move cards are unchanged, and there are no page errors.

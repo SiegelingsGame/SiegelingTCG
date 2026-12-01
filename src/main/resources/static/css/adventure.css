@@ -3842,21 +3842,22 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   display:-webkit-box; -webkit-box-orient:vertical;
 }
 
-/* Evolve cards: the progress bar takes the Arena's badge row (style.css
-   .card-stat-pills: left/right 11.5%, top 75%, 5.4% tall), along the panel's
-   top edge; "Evolve / <Siegeling>" and the cost sit in the panel below it. */
+/* Evolve cards: the progress bar is a badge (the Arena's stat-pill size:
+   left/right 11.5%, 5.4% tall) sitting right on the info panel's painted top
+   border (68.8% of the template), centred on that line; "Evolve /
+   <Siegeling>" and the cost fill the panel below it. */
 .pc-framed .pcf-evo-gauge{
-  position:absolute; left:11.5%; right:11.5%; top:73.4%; height:5.4%; z-index:4;
+  position:absolute; left:11.5%; right:11.5%; top:66.1%; height:5.4%; z-index:4;
   font-size:8px; font-size:6.8cqw; pointer-events:none;
 }
 .pc-framed .pcf-evo-gauge .pcf-gauge{height:100%;}
 .pc-framed .pcf-evo-gauge .pcf-gaugebar{height:100%;}
 .pc-framed .pcf-evo-gauge .pcf-gaugebar span{font-size:1em; color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.85);}
-.pc-framed .pcf-panel-evo{top:79.6%; justify-content:center;}
+.pc-framed .pcf-panel-evo{top:73.2%; justify-content:center;}
 .pc-framed .pcf-panel-evo .pcf-row{font-size:9px; font-size:calc(8cqw * var(--pcf-fit));}
 /* The cost plate drops under the bar and lies flat ("2 AP"), the panel below
    the bar being too short for the stacked plate. */
-.pc-framed.evo-card .pcf-cost{top:86%; height:11.6%; flex-direction:row; gap:.25em;}
+.pc-framed.evo-card .pcf-cost{top:82.8%; height:13.6%; flex-direction:row; gap:.25em;}
 .pc-framed.evo-card .pcf-cost em{margin-top:.5em;}
 .pc-framed.evo-card .pcf-cost-pips{display:none;}
 
