@@ -6030,13 +6030,24 @@
       // frame prints the name, so kit moves head the info panel instead.
       (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name card-title">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>') +
       '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
-        '<span>' + cost + '</span><small>AP</small></div>' +
+        costPlateInner(cost, held) + '</div>' +
       evoChip +
       '<div class="pcf-panel">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       finishOverlay(finish) +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) +
         '" data-finish="' + esc(finishClass(finish)) + '"></span>';
+  }
+
+  /** The cost as the dock's AP wing draws AP: the number, the "AP" label and
+   *  one pip per point, lit where the AP in hand already covers it. */
+  function costPlateInner(cost, held) {
+    if (cost === 0) return '<b class="pcf-cost-free">FREE</b>';
+    var pips = '';
+    if (cost <= 5) {
+      for (var i = 0; i < cost; i++) pips += '<i' + (i < held ? ' class="lit"' : '') + '></i>';
+    }
+    return '<b>' + cost + '</b><em>AP</em>' + (pips ? '<span class="pcf-cost-pips">' + pips + '</span>' : '');
   }
 
   /** The finish this account owns for the card shown: '', HOLO, SP, HSP, GOLD,

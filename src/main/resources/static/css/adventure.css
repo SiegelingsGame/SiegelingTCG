@@ -3746,37 +3746,38 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   text-shadow:-1px -1px 0 rgba(8,5,2,.9), 1px -1px 0 rgba(8,5,2,.9), -1px 1px 0 rgba(8,5,2,.9), 1px 1px 0 rgba(8,5,2,.9), 0 1px 4px rgba(0,0,0,.85);
 }
 
-/* Cost: a big AP gem in the info panel's right side — the room the move rows
-   never reach — centred on the panel (71.2%-92.6%) and inside its painted
-   border, so it covers no art, notch or name. The rows give it that column
-   (.pcf-panel right edge below). */
+/* Cost: a small copy of the dock's AP wing (siege-fab.css .sfab-ap-wing) —
+   navy plate, light-blue rim, letter-spaced "AP" and the HUD's gold pips, lit
+   where the AP in hand covers the cost — set in the info panel's right side,
+   the room the move rows never reach, centred on the panel (71.2%-92.6%). */
 .pc-framed .pcf-cost{
   position:absolute; right:12.5%; top:81.9%; z-index:4;
-  width:23%; aspect-ratio:1; transform:translateY(-50%); border-radius:50%;
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  background:radial-gradient(circle at 34% 28%, #fff4cf 0 12%, #ffc24a 42%, #d9731c 74%, #7a3a08);
-  border:2px solid #fff1c4;
-  box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(255,180,60,.55), inset 0 -3px 5px rgba(90,40,0,.45);
+  width:23%; height:17.5%; transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.9cqw;
+  border-radius:3.6cqw; border:1.5px solid #8fd6ff;
+  background:linear-gradient(180deg, #1d3a6a 0%, #13234a 55%, #0b1430 100%);
+  box-shadow:0 2px 6px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 6px rgba(143,214,255,.18);
+  font-family:ui-rounded, system-ui, sans-serif; color:#e8f6ff;
   pointer-events:none;
 }
-.pc-framed .pcf-cost span{
-  font-size:15px; font-size:14cqw; font-weight:900; line-height:.9; color:#fff;
-  text-shadow:-1px -1px 0 #5a2a04, 1px -1px 0 #5a2a04, -1px 1px 0 #5a2a04, 1px 1px 0 #5a2a04, 0 2px 3px rgba(0,0,0,.6);
+.pc-framed .pcf-cost b{font-size:14px; font-size:12cqw; font-weight:900; line-height:.85; text-shadow:0 1px 2px rgba(0,0,0,.7);}
+.pc-framed .pcf-cost em{
+  font-style:normal; font-size:5px; font-size:4.6cqw; font-weight:900; line-height:1;
+  letter-spacing:.14em; margin-right:-.14em; color:#8fd6ff;
 }
-.pc-framed .pcf-cost small{
-  font-size:5px; font-size:4.4cqw; font-weight:900; letter-spacing:.08em; line-height:1;
-  color:#fff8e2; text-shadow:0 1px 1px rgba(60,25,0,.9); margin-top:.1em;
+.pc-framed .pcf-cost-pips{display:flex; flex-wrap:wrap; justify-content:center; gap:.8cqw; max-width:90%;}
+.pc-framed .pcf-cost-pips i{
+  width:3.8cqw; height:3.8cqw; box-sizing:border-box; border-radius:50%;
+  border:1px solid #ffd27a; opacity:.75;
 }
-.pc-framed .pcf-cost.free{
-  background:radial-gradient(circle at 34% 28%, #eafff2 0 12%, #6ff0a6 42%, #1f9a57 74%, #0a3d21);
-  border-color:#d6ffe6; box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(60,224,138,.5), inset 0 -3px 5px rgba(0,50,20,.45);
+.pc-framed .pcf-cost-pips i.lit{
+  border-color:#fff1c4; opacity:1;
+  background:radial-gradient(circle at 35% 30%, #fff 0 18%, #ffc95a 60%); box-shadow:0 0 4px #ffb84a;
 }
-.pc-framed .pcf-cost.free span{text-shadow:-1px -1px 0 #0a3d21, 1px -1px 0 #0a3d21, -1px 1px 0 #0a3d21, 1px 1px 0 #0a3d21, 0 2px 3px rgba(0,0,0,.6);}
-.pc-framed .pcf-cost.short{
-  background:radial-gradient(circle at 34% 28%, #ffe1d8 0 12%, #ff7a5c 42%, #b8301c 74%, #4a0c04);
-  border-color:#ffc2b3; box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(255,90,60,.55), inset 0 -3px 5px rgba(60,0,0,.45);
-}
-.pc-framed .pcf-cost.short span{text-shadow:-1px -1px 0 #4a0c04, 1px -1px 0 #4a0c04, -1px 1px 0 #4a0c04, 1px 1px 0 #4a0c04, 0 2px 3px rgba(0,0,0,.6);}
+.pc-framed .pcf-cost-free{font-size:7px !important; font-size:6.2cqw !important; letter-spacing:.1em; color:#9ef0c0;}
+.pc-framed .pcf-cost.free{border-color:#4fd47a; background:linear-gradient(180deg, #1c4a35 0%, #123326 55%, #0a1f17 100%);}
+.pc-framed .pcf-cost.short{border-color:#ff6a5c;}
+.pc-framed .pcf-cost.short em{color:#ffb3a8;}
 
 /* Kit moves: the name heads the info panel, in the same outlined serif. */
 .pc-framed .pcf-ktitle{display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:9px; font-size:calc(8.4cqw * var(--pcf-fit)); line-height:1.1;}

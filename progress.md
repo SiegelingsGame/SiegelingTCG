@@ -1,5 +1,11 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege card cost plate styled like the app's AP wing.**
+  - **Change (`adventure.css?v=126`, `adventure.js?v=186`).** The round gold gem in the info panel's right side is replaced by a small copy of the battle dock's AP wing (`siege-fab.css` `.sfab-ap-wing`): the same navy gradient plate and light-blue rim, the number in the app's rounded type, a letter-spaced "AP" label, and the HUD's gold pips (one per point, lit where the AP in hand covers it; numbers only above 5).
+    - Free moves get a green plate reading FREE.
+    - Short of AP: the rim turns red and the uncovered pips stay hollow.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: the 1 and 2 AP plates show 1 and 2 lit pips, the 0-cost Sundile Strike shows the green FREE plate, the plates sit in the panel's right side on move, Evolve and knight cards, and there are no page errors.
+
 - December 1, 2026 **Siege card cost moves into the info panel's empty right side.**
   - **Change (`adventure.css?v=125`, `adventure.js?v=185`).**
     - The top-band AP plate is replaced by a big round AP gem (23% of card width): centred on the info panel (71.2%-92.6%), inside its painted border, in the right-hand space the move rows never used. It covers no art, notch or name. Gold when affordable, green when free, red when short.
