@@ -1,5 +1,9 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege free cards carry no cost tag.**
+  - **Change (`adventure.js?v=193`, `adventure.css?v=133`).** A 0-AP move renders no cost plate at all; the green FREE plate and its styles are removed. Its rows take the whole panel width (`.pcf-panel-wide`, right 11.5%).
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: both Sundile Strike (0 AP) cards show no tag, with "5 dmg / Foe / 20% Burn" across the panel; the 1 and 2 AP cards keep their plates; no page errors.
+
 - December 1, 2026 **Siege Evolve cards: progress bar in the Arena's badge row.**
   - **Change (`adventure.js?v=192`, `adventure.css?v=131`).** The evolution progress bar moves out of the panel into the Arena card's badge row, where it prints HP/SPD pills (`style.css` `.card-stat-pills`: left/right 11.5%, 5.4% tall). It runs full width, centred right on the panel's painted top border (68.8% of the template; the bar's top is at 66.1%). The panel content below starts at 73.2%, and the flat Evolve cost plate is centred in that space (`adventure.css?v=132`).
     - Below it the panel reads "🌟 Evolve" over the evolving Siegeling's name.

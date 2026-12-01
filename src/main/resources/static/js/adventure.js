@@ -6034,11 +6034,12 @@
       // A knight's full-card art puts its shield emblem where the Siegeling
       // frame prints the name, so kit moves head the info panel instead.
       (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name card-title">' + esc(evo ? (card.evolveToName || card.name) : moveTitle(card)) + '</span></div>') +
-      '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
-        costPlateInner(cost, held) + '</div>' +
+      // A free move carries no cost tag at all; its rows take the whole panel.
+      (cost === 0 ? '' : '<div class="pcf-cost' + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
+        costPlateInner(cost, held) + '</div>') +
       evoChip +
       (evo ? evolveGaugeBadge(card) : '') +
-      '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
+      '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       finishOverlay(finish) +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) +
@@ -6048,7 +6049,6 @@
   /** The cost as the dock's AP wing draws AP: the number, the "AP" label and
    *  one pip per point, lit where the AP in hand already covers it. */
   function costPlateInner(cost, held) {
-    if (cost === 0) return '<b class="pcf-cost-free">FREE</b>';
     var pips = '';
     if (cost <= 5) {
       for (var i = 0; i < cost; i++) pips += '<i' + (i < held ? ' class="lit"' : '') + '></i>';

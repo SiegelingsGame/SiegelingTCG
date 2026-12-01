@@ -3774,8 +3774,6 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   border-color:#fff1c4; opacity:1;
   background:radial-gradient(circle at 35% 30%, #fff 0 18%, #ffc95a 60%); box-shadow:0 0 4px #ffb84a;
 }
-.pc-framed .pcf-cost-free{font-size:7px !important; font-size:6.2cqw !important; letter-spacing:.1em; color:#9ef0c0;}
-.pc-framed .pcf-cost.free{border-color:#4fd47a; background:linear-gradient(180deg, #1c4a35 0%, #123326 55%, #0a1f17 100%);}
 .pc-framed .pcf-cost.short{border-color:#ff6a5c;}
 .pc-framed .pcf-cost.short em{color:#ffb3a8;}
 
@@ -3866,3 +3864,6 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 .pc-framed .pcf-panel-evo .pcf-main{flex-wrap:wrap; white-space:normal;}
 .pc-framed .pcf-panel-evo .pcf-main .pcf-eff{white-space:normal; line-height:1.1;}
 .pc-framed .pcf-panel-evo .pcf-main b{white-space:nowrap;}
+
+/* A free move has no cost plate, so its rows run the full panel width. */
+.pc-framed .pcf-panel.pcf-panel-wide{right:11.5%;}
