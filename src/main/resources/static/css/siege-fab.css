@@ -872,19 +872,19 @@ body.siege-fab.sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; 
 
 /* ---- Battle top: no Play Menu bar --------------------------------------- */
 /* Play Menu, Music and the save Menu all live in the FAB's battle tray, so the
-   battle drops the top bar and the tracker takes its place. It never takes
-   height from the battle: the stage starts where it did under the old bar and
-   tracker (82px under the top inset), and the tracker owns what is left of that
-   once the blur-and-darken band an installed iOS 26 web app draws below the
-   status bar is cleared (--sn-sat): ~34px in the installed app, ~74px in a
-   Safari tab. A size container picks the layout for whichever it gets. */
+   battle drops the top bar and the tracker takes its place. The tracker starts
+   just under the status bar, inside the blur band an installed iOS 26 web app
+   draws there (owner's call: that band was dead space), and ends 82px under
+   the top inset, where the stage always began. A size container picks the
+   tracker's layout for the height it gets. */
 body.siege-fab[data-screen="battleScreen"] .siege-topbar { display: none; }
-body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: var(--sn-sat); }
+body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: env(safe-area-inset-top, 0px); }
 body.siege-fab[data-screen="battleScreen"] #battleScreen { padding-top: 2px; }
 body.siege-fab[data-screen="battleScreen"] .battle-top {
   container-type: size;
-  height: max(34px, calc(env(safe-area-inset-top, 0px) + 76px - var(--sn-sat)));
+  height: 76px;
   margin-bottom: 4px;
+  background: none;
 }
 body.siege-fab[data-screen="battleScreen"] .speed-track {
   box-sizing: border-box;
@@ -936,3 +936,32 @@ body.siege-fab[data-screen="battleScreen"] .track-first { display: none; }
   body.siege-fab[data-screen="battleScreen"] .advantage-queue { flex: 1 1 auto; justify-content: space-between; }
   body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 22px; height: 22px; flex-basis: 22px; }
 }
+
+/* ---- Full-screen arena ---------------------------------------------------- */
+/* As in landscape, the map art covers the whole screen edge to edge (status
+   bar, tracker, hand and dock included) instead of sitting in a boxed stage.
+   The page paints it (applyBattleMap mirrors --map-landscape onto body), so
+   it reaches under the notch and the home indicator; the landscape art is
+   used because its wide horizon crops well to a tall screen. */
+body.siege-fab[data-screen="battleScreen"] {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 13, .42), transparent 22%, transparent 58%, rgba(5, 8, 13, .5)),
+    var(--map-landscape, none) center 46% / cover no-repeat,
+    var(--bg);
+}
+body.siege-fab[data-screen="battleScreen"] .battle-stage {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body.siege-fab[data-screen="battleScreen"] .battle-map,
+body.siege-fab[data-screen="battleScreen"] .stage-ground { display: none; }
+body.siege-fab[data-screen="battleScreen"] .speed-track {
+  background: rgba(10, 12, 30, .72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* The ledger lives in the FAB's battle tray, so the on-screen strip goes. */
+body.siege-fab[data-screen="battleScreen"] .battle-log { display: none !important; }
+/* A lighter dock fade lets the arena read through to the bottom edge. */
+body.siege-fab[data-screen="battleScreen"] .sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }

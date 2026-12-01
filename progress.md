@@ -1,5 +1,18 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait battle: full-screen arena, taller tracker, no ledger strip.**
+  - **Change (`siege-fab.css?v=19`, `adventure.js?v=194`).** On a portrait phone (`body.siege-fab`), the battle now covers the whole screen, as landscape does.
+    - The map's landscape art is painted on the page itself, edge to edge: under the status bar, the tracker, the hand and the dock. `applyBattleMap` mirrors `--map-landscape` onto `body` for this.
+    - The boxed stage loses its border, radius and gradient. Its own map layer and the synthetic ground are hidden. The dock's fade is lighter, so the art reads through to the bottom.
+    - The speed tracker starts just under the status bar and fills the band down to where the stage always began (76px tall). On the installed app, this is the blur band that used to sit empty. The tracker now always gets the two-row layout: the race full width, with Advantage underneath.
+    - The one-line ledger strip under the arena is gone, because the ledger lives in the FAB's tray. Its height goes back to the arena.
+    - Landscape, tablet and desktop are unchanged.
+  - **Verification.** `node --check`. Local Siege battle (guest run, Squire Bob with Sundile + Ice-Wee) in headless Chromium at 390x844, 430x932, 320x568 and 1920x1080:
+    - On the phones, the body background is the map art, the stage has no background or border, `#battleLog` is `display:none`, and the tracker spans 2-78px with the stage starting at 82px.
+    - The hand follows straight after the stage (562px at 390x844), and the page does not scroll.
+    - At 1920x1080 the layout is unchanged: the ledger chip still shows and the page background is the normal one.
+    - No page errors.
+
 - December 1, 2026 **Siege free cards carry no cost tag.**
   - **Change (`adventure.js?v=193`, `adventure.css?v=133`).** A 0-AP move renders no cost plate at all; the green FREE plate and its styles are removed. Its rows take the whole panel width (`.pcf-panel-wide`, right 11.5%).
   - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: both Sundile Strike (0 AP) cards show no tag, with "5 dmg / Foe / 20% Burn" across the panel; the 1 and 2 AP cards keep their plates; no page errors.

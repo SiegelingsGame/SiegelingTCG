@@ -4438,6 +4438,7 @@
       stage.style.removeProperty('--map-landscape');
       stage.style.removeProperty('--map-portrait');
     }
+    document.body.style.removeProperty('--map-landscape');
     delete document.body.dataset.battleMap;
     delete document.body.dataset.battleNode;
     if (battleMapPreload && battleMapPreload.parentNode) {
@@ -4455,6 +4456,9 @@
     if (!stage) return;
     stage.style.setProperty('--map-landscape', 'url("' + artCss(spec.landscape) + '")');
     stage.style.setProperty('--map-portrait', 'url("' + artCss(spec.portrait) + '")');
+    // The portrait phone battle paints the landscape art on the page itself
+    // (siege-fab.css), so it runs under the tracker, hand and dock too.
+    document.body.style.setProperty('--map-landscape', 'url("' + artCss(spec.landscape) + '")');
     document.body.dataset.battleMap = spec.id;
     document.body.dataset.battleNode = node.type || '';
   }
