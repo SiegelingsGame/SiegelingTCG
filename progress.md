@@ -1,5 +1,11 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege Evolve cards: titled by the evolved form; panel reads "Evolve (Siegeling)".**
+  - **Change (`adventure.js?v=190`, `adventure.css?v=129`).** An Evolve card's title is now the evolved Siegeling's name ("Ice-Cue-Wee", from `evolveToName`) instead of "Evolve: Ice-Cue-Wee".
+    - The info panel opens with "🌟 Evolve" over "(Ice-Wee)", naming the Siegeling that evolves. The name gets its own line, so it is not cut off beside the AP plate.
+    - The progress bar follows.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: the cards read "Ice-Cue-Wee / Evolve (Ice-Wee) / 0/5 AP" and "Raydile / Evolve (Sundile) / 0/5 AP" with nothing truncated, and there are no page errors.
+
 - December 1, 2026 **Siege Evolve cards: progress bar only.**
   - **Change (`adventure.js?v=187`, `adventure.css?v=127`).** The Evolve card's info panel keeps only the evolution progress bar ("⏳ 0/5 AP", "✓ Evolve ready"), centred and slightly larger. The "→ <form>" row repeated the card's name ("Evolve: Ice-Cue-Wee"). The rules sentence ("Use 5 AP of … moves. Lasts this battle.") cluttered the face; it still lives in the card's description, which the card's detail and aim views show.
   - **Move cards (`adventure.js?v=188`).** The printed description is also gone from ordinary move faces. It is the board game's text, whose numbers Siege rescales: Pep Talk read "Heal 4" over "Heal 1 ally for 2". The aim tray already hides that text for the same reason, and the rows say what the move does. Ultimates keep their Siege-written text.

@@ -5935,9 +5935,11 @@
 
   /** Panel for an Evolution card: only what it takes to play it. */
   function evolveCardPanel(card) {
-    // The card's name already says what it evolves into, and the rules live in
-    // the card's detail view; the face keeps only the progress toward it.
-    return cardGaugeRow(card, 'Evolve');
+    // The title names the form it becomes; the panel names who evolves into
+    // it, then the progress toward it. The rules live in the aim tray.
+    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 Evolve<br><b>(' +
+        esc(card.ownerName || '') + ')</b></span></div>' +
+      cardGaugeRow(card, 'Evolve');
   }
 
   /** Kit moves are named "<Knight>: <Move>"; the owner line already says who. */
@@ -6026,7 +6028,7 @@
       (knightCard ? '' : cardNotchesMarkup(evo ? card.evolveToNotches : card.notches)) +
       // A knight's full-card art puts its shield emblem where the Siegeling
       // frame prints the name, so kit moves head the info panel instead.
-      (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name card-title">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>') +
+      (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name card-title">' + esc(evo ? (card.evolveToName || card.name) : moveTitle(card)) + '</span></div>') +
       '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         costPlateInner(cost, held) + '</div>' +
       evoChip +

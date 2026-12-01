@@ -3844,5 +3844,10 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 
 /* Evolve cards print only their progress bar, centred and larger in the panel. */
 .pc-framed .pcf-panel-evo{justify-content:center;}
-.pc-framed .pcf-panel-evo .pcf-gaugebar{height:2.1em;}
+.pc-framed .pcf-panel-evo .pcf-gaugebar{height:1.7em;}
 .pc-framed .pcf-panel-evo .pcf-row{font-size:9px; font-size:calc(8cqw * var(--pcf-fit));}
+/* "Evolve" over "(Siegeling)": the name drops to its own line instead of being
+   cut off beside the AP plate. */
+.pc-framed .pcf-panel-evo .pcf-main{flex-wrap:wrap; white-space:normal;}
+.pc-framed .pcf-panel-evo .pcf-main .pcf-eff{white-space:normal; line-height:1.1;}
+.pc-framed .pcf-panel-evo .pcf-main b{white-space:nowrap;}
