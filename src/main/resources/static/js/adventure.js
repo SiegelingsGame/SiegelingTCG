@@ -7632,13 +7632,15 @@
     if (!tray || !stage || !dock) return;
     var trayBottom = window.innerHeight - (dock.offsetHeight - 10);
     var room = Math.round(trayBottom - stage.getBoundingClientRect().bottom);
-    if (sfab.page === 'knight') {
-      // The SiegeKnight page is sized to its content so it never scrolls:
-      // it may rise past the battlefield's edge, up to just under the top bar.
+    if (sfab.page === 'knight' || sfab.page === 'root') {
+      // The menu itself and the SiegeKnight page are sized to their content so
+      // they open without scrolling: they may rise past the battlefield's edge,
+      // up to just under the speed tracker (the top bar is hidden in battle).
       tray.style.height = 'auto';
       var natural = tray.scrollHeight + 4;
-      var topBar = document.querySelector('.siege-top, .siege-topbar, header');
-      var ceiling = trayBottom - (topBar ? topBar.getBoundingClientRect().bottom + 8 : 60);
+      var topBar = document.querySelector('#battleScreen .battle-top');
+      var topEdge = topBar ? topBar.getBoundingClientRect().bottom : 0;
+      var ceiling = trayBottom - (topEdge > 0 ? topEdge + 8 : 60);
       tray.style.height = Math.min(Math.max(room, natural), ceiling) + 'px';
       return;
     }

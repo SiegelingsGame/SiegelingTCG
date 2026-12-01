@@ -272,8 +272,9 @@
       }
       var reduceMotion = false;
       try { reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
-      // Instant swap outside battle (loadout) or when motion is reduced.
-      if (reduceMotion || !document.body.classList.contains('gameplay-active')) {
+      // Instant swap outside battle (loadout) or when motion is reduced, unless
+      // the caller asks for the morph (the hub's player FAB turning into the S).
+      if (reduceMotion || (!opts.animate && !document.body.classList.contains('gameplay-active'))) {
         if (faceSwapTimer) { clearTimeout(faceSwapTimer); faceSwapTimer = 0; }
         faceSwapToken += 1;
         fab.classList.remove('sn-fab-face-swap');

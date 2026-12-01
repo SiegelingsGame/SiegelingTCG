@@ -18,6 +18,52 @@ Original prompt: Take what we've learned from arena and Siege and create a FAB b
 
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Player tray: Match history, Friends, Messages and a small Lobbies hall live in the FAB.**
+  - **Change (`home-redesign.js`, `home-redesign.css`; same unreleased versions as the entry below).**
+    - **Tiles.** The player tray now has seven tiles: Profile, Showcase, Customize over History, Friends, Messages and Lobbies (a 3 + 4 grid). Each carries a live count: matches played, friend requests (badge), unread messages (badge) and open tables.
+    - **Pages.** History, Friends, Messages and Lobbies open as tray pages (`ptrayPage`) instead of leaving the profile:
+      - **Match history:** W–L line plus the last 20 matches. Rows are the match-review rows when that script is loaded.
+      - **Friends:** a waiting-requests banner, friend rows with online state and a Message button that opens that conversation on Social, and a link to Add a friend / All friends.
+      - **Messages:** thread rows (unread first) that open the conversation on Social, and an Open inbox link.
+      - **Lobbies:** Host a table, join by code, and up to four open tables. The tables are refreshed from `/api/match/rooms` when the page opens, with Join/Open/Full on each row and an "Open the full Lobbies" link.
+    - **Wings.**
+      - Friends and Match history open the tray straight on that page, with Back | Close, where Back closes.
+      - From the menu, a page's left wing is "‹ Menu".
+      - Any link out of the tray closes it and returns the FAB to the S.
+  - **Verification.** Static hub (`home-next.html?screen=profile`) at 390x844 with auth, friends, requests, threads, history and rooms mocked:
+    - **Tiles:** seven, with badges 1/1 and counts "2 played / 1 request / 1 unread / 2 open".
+    - **Pages:** History lists Win vs AI and Loss vs Mira. Friends lists Ajax (online) and Brin. Messages lists Ajax and Brin. Lobbies lists Ajax (Join) and Brin (Full).
+    - **Wings:** each page reads ‹ Menu | Close, and ‹ Menu returns to the root.
+    - **Dock:** the Friends wing opens the page with Back | Close, and Back closes it. The Match history wing works the same way.
+    - **Links:** a thread row goes to /social with the conversation open and the FAB reset. "Open the full Lobbies" goes to /lobbies.
+    - **Other layouts:** 1920x1080 and 844x390 are unchanged.
+    - No page errors.
+
+- December 1, 2026 **Hub profile built round the shield FAB (portrait phones).**
+  - **Change (`home-redesign.js?v=186`, `home-redesign.css?v=188`, `shield-navigation.js?v=12` in every page that loads it).** On `/profile`, on a portrait phone (`PFAB_QUERY`: max-width 767px, portrait; `body.sg-pfab`), the profile follows Siege's FAB layout:
+    - **Header first.** The Profile / Friends / Messages / Lobbies / Recent matches plates are hidden. The scroller takes their top-bar clearance (62px + inset), so the crest leads under the top bar.
+    - **Dock.** `profileDockMarkup` puts Friends (left, to Social › Friends) and Match history (right, gold) on the FAB's wings. Match history toggles the in-place history view (`data-profile-history`), and the wing relabels to "Profile" while it shows.
+    - **Player FAB.** `syncProfileFab` gives the FAB the player's face (avatar URL, element notch, or the Signature card's art; class `sn-fab-player` shows it whole). Tapping it opens the player tray, and the face morphs into the S. `setFabFace` gained an `animate` option so the morph also runs in the hub, where before it only ran in battle. Tapping the S then summons the main navigation, and when that closes without a trip the face comes back.
+    - **Tray.** `playerTrayMarkup` shows a nameplate plus tiles: Profile, Showcase, Customize, Friends, Messages (unread badge), Lobbies. Guests get Profile, Friends, Messages and Lobbies. The wings over it read Back | Close, and a tap outside closes it.
+    - **Editor in the tray.** Showcase and Customize (and the crest's own Customize) open the existing profile editor in the tray's place. It is restyled to the tray's width, gold rim and FAB cut, with no full-screen dim, and its grab, × and Cancel/Save are hidden. A MutationObserver on the sheet switches the wings to "‹ Menu" (or "Cancel" when opened from the crest) | Save. Those wings proxy the sheet's own close and save, and ‹ Menu returns to the tray.
+    - **Scope.** Every other screen and layout (desktop, landscape, tablets) keeps the plates. Leaving the profile resets the FAB to the S and clears the click handler.
+  - **Verification.** Local `/profile` in headless Chromium at 390x844, both as a guest and with `/api/auth/me` and settings mocked as a signed-in player:
+    - Crest at 62px with no plates; wings Friends | Match history; FAB face = player.
+    - FAB → tray open, face S, six tiles, wings Back | Close.
+    - Showcase → editor in the tray with ‹ Menu | Save. ‹ Menu → tray. Customize → Look tab, ‹ Menu → tray.
+    - Close → face back. Match history → list, wing "Profile"; again → profile, wing "Match history".
+    - FAB → tray → S → main shield opens; closing it → player face.
+    - Friends → /social with the FAB reset.
+    - At 320x568 both wing labels fit. 1920x1080 and 844x390 keep the plates, with no `sg-pfab`.
+    - No page errors.
+
+- December 1, 2026 **Siege battle menu opens without scrolling.**
+  - **Change (`adventure.js?v=203`).** `fitBattleMenuTray` capped the battle menu's root page at the battlefield's lower edge. Once the ledger strip was removed and the arena grew, that left about 210px at 390x844, so the menu's six tiles needed scrolling.
+    - The root page is now sized to its content like the SiegeKnight page: it can rise past the battlefield edge, up to 8px under the speed tracker.
+    - The ceiling now measures `#battleScreen .battle-top`. It used to measure the top bar, which is hidden in battle and measured 0.
+    - List pages (All Cards, ledger, Quick Move) keep the battlefield-edge height and scroll.
+  - **Verification.** Local battle, menu opened from the FAB, at 390x844, 430x932, 375x667, 320x568 and 820x1180: the tray's scrollHeight equals its clientHeight at every size (277/277, …, 305/305 at 320 wide). Its top stays below the tracker (189 vs 42 at 320x568). The screenshot shows all six tiles. No page errors.
+
 - December 1, 2026 **Siege card drag: no dim, the arrow snaps to the nearest valid target in range.**
   - **Change (`adventure.js?v=202`, `siege-fab.css?v=29`).**
     - **No dim (owner).** The portrait drag no longer dims the arena: `.battle-stage::after` is `display:none` under `body.siege-fab`. The arrow and the locked target's glow carry the focus. Landscape and desktop keep their scrim.
