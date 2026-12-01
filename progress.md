@@ -1,5 +1,16 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege card cost moves into the info panel's empty right side.**
+  - **Change (`adventure.css?v=125`, `adventure.js?v=185`).**
+    - The top-band AP plate is replaced by a big round AP gem (23% of card width): centred on the info panel (71.2%-92.6%), inside its painted border, in the right-hand space the move rows never used. It covers no art, notch or name. Gold when affordable, green when free, red when short.
+    - The move rows end before the gem (`.pcf-panel` right 37%) and each stays on one line (nowrap), because a wrapped status line on a phone card fell out of the panel.
+    - `fitPlayCards` now also shrinks a row that is too wide, and runs again on the next frame after the fan lays out.
+    - Evolve cards show the target form, then the gauge ("0/5 AP"), then the requirement as the wrapping text line.
+  - **Verification.** `node --check`. Local Siege battle with live card data and mocked ownership, at 390x844 and 1920x1080:
+    - Every phone card's panel content fits its 33px panel (no overflow), including "🔥 20% Burn".
+    - The gem shows 1/2/0 in the panel's right side on move, Evolve and knight cards, under the HSP foil where owned.
+    - No page errors.
+
 - December 1, 2026 **Siege cards show the version of the card the player owns (Holo/SP/HSP/Gold/Carat/GSP/GSPx).**
   - **Server (`SiegeService#standardCardArt`).** Each card's art payload now also carries the card `id`, the catalog `holographic` flag, and the SP art: `holoUrl`, `holoMode` and the holo offset/scale/rotation.
   - **Client (`adventure.js?v=184`; `holographic.css?v=11` now loaded by `adventure.html`).**

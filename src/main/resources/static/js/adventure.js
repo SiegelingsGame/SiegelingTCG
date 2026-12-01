@@ -5932,11 +5932,14 @@
   /** Panel for an Evolution card: only what it takes to play it. */
   function evolveCardPanel(card) {
     var owner = card.ownerName || 'This Siegeling';
+    // The gauge carries the requirement as a number ("0/5 AP"); the sentence
+    // wraps in the flexible line under it, since the AP gem takes the panel's
+    // right column and a one-line requirement no longer fits a phone card.
     return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 → <b>' +
         esc(card.evolveToName || 'next form') + '</b></span></div>' +
-      '<div class="pcf-row pcf-req">⚔️ Use ' + (card.gaugeMax || 5) + ' AP of ' + esc(owner) + ' moves</div>' +
       cardGaugeRow(card, 'Evolve') +
-      '<div class="pcf-desc">⏱ ' + esc(owner) + ' stays evolved for the rest of this battle.</div>';
+      '<div class="pcf-desc pcf-req">⚔️ Use ' + (card.gaugeMax || 5) + ' AP of ' + esc(owner) +
+        ' moves. Lasts this battle.</div>';
   }
 
   /** Kit moves are named "<Knight>: <Move>"; the owner line already says who. */
@@ -6116,7 +6119,11 @@
       panel.style.removeProperty('--pcf-fit');
       if (!panel.clientHeight) return;
       var fit = 1;
-      while (panel.scrollHeight > panel.clientHeight + 1 && fit > 0.7) {
+      function overflows() {
+        if (panel.scrollHeight > panel.clientHeight + 1) return true;
+        return Array.prototype.some.call(panel.querySelectorAll('.pcf-row'), function (r) { return r.scrollWidth > r.clientWidth + 1; });
+      }
+      while (overflows() && fit > 0.7) {
         fit -= 0.06;
         panel.style.setProperty('--pcf-fit', fit.toFixed(2));
       }
@@ -6281,6 +6288,9 @@
     if (sorted.length) hand.dataset.dealt = '1';
     layoutHandFan(hand);
     fitPlayCards(hand);
+    // The deal animation and fan layout settle after this frame; measure again
+    // then, or a phone-sized card can keep text that overflows its panel.
+    window.requestAnimationFrame(function () { fitPlayCards(hand); });
   }
 
   /** Hand cards overflow a single screen, so the hand scrolls horizontally —

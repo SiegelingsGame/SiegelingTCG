@@ -3746,34 +3746,35 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   text-shadow:-1px -1px 0 rgba(8,5,2,.9), 1px -1px 0 rgba(8,5,2,.9), -1px 1px 0 rgba(8,5,2,.9), 1px 1px 0 rgba(8,5,2,.9), 0 1px 4px rgba(0,0,0,.85);
 }
 
-/* Cost: an AP plate on the frame's top band, between the top-left (7.8%)
-   and top (50%) notch sockets — the slot the Arena's cost chip uses — so it
-   sits above the name, inside the card, and covers no notch. */
+/* Cost: a big AP gem in the info panel's right side — the room the move rows
+   never reach — centred on the panel (71.2%-92.6%) and inside its painted
+   border, so it covers no art, notch or name. The rows give it that column
+   (.pcf-panel right edge below). */
 .pc-framed .pcf-cost{
-  position:absolute; left:15%; width:27%; top:1.4%; height:8.6%; z-index:4;
-  display:flex; align-items:center; justify-content:center; gap:.18em;
-  border-radius:999px;
-  background:radial-gradient(120% 140% at 30% 20%, #fff4cf 0 8%, #ffc24a 38%, #d9731c 72%, #7a3a08);
-  border:1.5px solid #fff1c4;
-  box-shadow:0 2px 6px rgba(0,0,0,.6), 0 0 8px rgba(255,180,60,.5), inset 0 -2px 4px rgba(90,40,0,.45);
+  position:absolute; right:12.5%; top:81.9%; z-index:4;
+  width:23%; aspect-ratio:1; transform:translateY(-50%); border-radius:50%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 34% 28%, #fff4cf 0 12%, #ffc24a 42%, #d9731c 74%, #7a3a08);
+  border:2px solid #fff1c4;
+  box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(255,180,60,.55), inset 0 -3px 5px rgba(90,40,0,.45);
   pointer-events:none;
 }
 .pc-framed .pcf-cost span{
-  font-size:13px; font-size:12.5cqw; font-weight:900; line-height:1; color:#fff;
+  font-size:15px; font-size:14cqw; font-weight:900; line-height:.9; color:#fff;
   text-shadow:-1px -1px 0 #5a2a04, 1px -1px 0 #5a2a04, -1px 1px 0 #5a2a04, 1px 1px 0 #5a2a04, 0 2px 3px rgba(0,0,0,.6);
 }
 .pc-framed .pcf-cost small{
-  font-size:6px; font-size:5.6cqw; font-weight:900; letter-spacing:.06em; line-height:1;
-  color:#fff8e2; text-shadow:0 1px 1px rgba(60,25,0,.9); align-self:flex-end; margin-bottom:.55em;
+  font-size:5px; font-size:4.4cqw; font-weight:900; letter-spacing:.08em; line-height:1;
+  color:#fff8e2; text-shadow:0 1px 1px rgba(60,25,0,.9); margin-top:.1em;
 }
 .pc-framed .pcf-cost.free{
-  background:radial-gradient(120% 140% at 30% 20%, #eafff2 0 8%, #6ff0a6 38%, #1f9a57 72%, #0a3d21);
-  border-color:#d6ffe6;
+  background:radial-gradient(circle at 34% 28%, #eafff2 0 12%, #6ff0a6 42%, #1f9a57 74%, #0a3d21);
+  border-color:#d6ffe6; box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(60,224,138,.5), inset 0 -3px 5px rgba(0,50,20,.45);
 }
 .pc-framed .pcf-cost.free span{text-shadow:-1px -1px 0 #0a3d21, 1px -1px 0 #0a3d21, -1px 1px 0 #0a3d21, 1px 1px 0 #0a3d21, 0 2px 3px rgba(0,0,0,.6);}
 .pc-framed .pcf-cost.short{
-  background:radial-gradient(120% 140% at 30% 20%, #ffe1d8 0 8%, #ff7a5c 38%, #b8301c 72%, #4a0c04);
-  border-color:#ffc2b3;
+  background:radial-gradient(circle at 34% 28%, #ffe1d8 0 12%, #ff7a5c 42%, #b8301c 74%, #4a0c04);
+  border-color:#ffc2b3; box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(255,90,60,.55), inset 0 -3px 5px rgba(60,0,0,.45);
 }
 .pc-framed .pcf-cost.short span{text-shadow:-1px -1px 0 #4a0c04, 1px -1px 0 #4a0c04, -1px 1px 0 #4a0c04, 1px 1px 0 #4a0c04, 0 2px 3px rgba(0,0,0,.6);}
 
@@ -3797,12 +3798,14 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
    move only, printed straight on the painted panel like the Arena's summary. */
 .pc-framed .pcf-panel{
   --pcf-fit:1;
-  position:absolute; left:11.5%; right:11.5%; top:71.2%; bottom:7.4%; z-index:2;
+  position:absolute; left:11.5%; right:37%; top:71.2%; bottom:7.4%; z-index:2;
   display:flex; flex-direction:column; justify-content:flex-start; gap:.8cqw; overflow:hidden;
   color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.88), 0 0 3px rgba(0,0,0,.75); pointer-events:none;
 }
 .pc-framed .pcf-row{
-  flex:0 0 auto; display:flex; align-items:center; flex-wrap:wrap; gap:.35em;
+  /* One line each: the gem takes the panel's right column, and a wrapped row
+     on a phone-sized card pushed the status line out of the panel. */
+  flex:0 0 auto; display:flex; align-items:center; flex-wrap:nowrap; gap:.35em; white-space:nowrap; overflow:hidden;
   font-size:8px; font-size:calc(7cqw * var(--pcf-fit)); font-weight:800; line-height:1.15;
 }
 .pc-framed .pcf-main{font-size:9px; font-size:calc(8.4cqw * var(--pcf-fit)); font-weight:900;}
