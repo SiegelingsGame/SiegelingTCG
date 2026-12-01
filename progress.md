@@ -1,5 +1,18 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait map title: the land alone.**
+  - **Change (`adventure.js?v=200`, `siege-fab.css?v=26`).** On the portrait FAB map, the title bar no longer shows the mode badge (`#mapMode`) or the Menu button (`#runMenuBtn`). The land title takes the full width.
+    - Nothing becomes unreachable. The Expedition plate's ribbon now names the mode (`runSlotBadgeText`: Adventure, Endless, Battlegrounds · Tier, Weekly).
+    - A new "Save or restart" row in the Expedition tray (active runs only) closes the tray and opens the same run menu: Save, Restart, Music, Quit.
+    - The narrow-phone rules that shrank the badge and Menu are removed.
+    - Landscape and desktop keep both.
+  - **Verification.** Local run in headless Chromium at 390x844, 320x568 and 820x1180:
+    - `#mapMode` and `#runMenuBtn` compute `display:none`.
+    - `#mapLand` spans 12px to the right inset.
+    - The Expedition ribbon reads "Adventure · 0 · 5 cards".
+    - Tapping "Save or restart" closes the tray and shows the run menu, which is the topmost element at screen centre.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait map: no party strip, map behind the FAB, Back/Close on every tray.**
   - **Change (`adventure.js?v=199`, `siege-fab.css?v=25`).** On the portrait FAB map (phones and tablets):
     - **Party strip.** The Siegeling party strip (`.map-bottom`) is gone; the Warband wing shows the same units.

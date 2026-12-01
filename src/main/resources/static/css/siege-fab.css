@@ -1051,17 +1051,16 @@ body:not([data-screen="mapScreen"]) .siege-topbar #mapLand { display: none; }
 .siege-topbar #mapLand .land-summary { font-size: 10.5px; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
 .siege-topbar #mapLand .land-copy strong::after { content: ' \2197'; font-size: 11px; color: var(--land-color, var(--accent-2)); vertical-align: 3px; }
 .siege-topbar #mapLand .land-more { display: none; }
+/* The title bar is the land alone: the mode is named on the Expedition plate,
+   and Save / Restart / Quit open from the Expedition tray's "Save or restart". */
 body.siege-fab[data-screen="mapScreen"] .siege-topbar #mapMode,
-body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { flex: 0 0 auto; }
-/* Narrow phones: the badge and Menu give the land's name the room. */
+body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { display: none !important; }
+/* Narrow phones: a slightly smaller title. */
 @media (max-width: 400px) {
   body.siege-fab[data-screen="mapScreen"] .siege-topbar { gap: 7px; }
-  body.siege-fab[data-screen="mapScreen"] .siege-topbar #mapMode { padding: 3px 7px; font-size: 9.5px; letter-spacing: .04em; }
-  body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { padding: 5px 10px; font-size: 12px; }
   .siege-topbar #mapLand { gap: 7px; }
   .siege-topbar #mapLand .land-emblem { font-size: 20px; }
   .siege-topbar #mapLand .land-copy strong { font-size: 16px; }
-  .siege-topbar #mapLand .land-copy strong::after { content: none; }
 }
 
 /* ---- Tablets in portrait ------------------------------------------------- */
