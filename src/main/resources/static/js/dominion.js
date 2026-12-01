@@ -3001,7 +3001,7 @@
     function closeModal() {
         if (modal && modal.kind === 'report') markSeen(modal.arg);
         if (modal && modal.kind === 'away') S.away = null;
-        modal = null; confirmReset = false;
+        modal = null; confirmReset = false; FAB.ret = '';
         const m = $('ckModal');
         m.hidden = true; m.dataset.kind = ''; $('ckModalBody').innerHTML = '';
         save();
@@ -4793,41 +4793,66 @@
     const INV_TABS = [['all', 'All'], ['raw', 'Raw'], ['refined', 'Refined'], ['made', 'Made'], ['goods', 'Goods'], ['refine', 'Refine'], ['store', 'Store']];
     const RAW_SOURCE = { timber: 'Woodlot', fiber: 'Garden', produce: 'Garden', ember: 'Forge', frost: 'Fridge', storm: 'Generator', stone: 'Quarry', provisions: 'Kitchen' };
     const KEEP_RAW = ['timber', 'fiber', 'ember', 'frost', 'storm', 'stone', 'provisions', 'produce'];
-    function invCard(k, tag, cap, note) {
-        const n = fl(S.inv[k]), pct = cap ? Math.min(100, n / cap * 100) : 0;
-        return '<div class="dm-inv-card' + (n ? '' : ' is-empty') + '">' + itemIcon(k, 'is-lg') + '<div class="dm-inv-main"><small>' + esc(tag) + '</small><b>' + esc(itemName(k)) + '</b>' +
-            (cap ? '<i class="dm-inv-meter"><b style="width:' + pct.toFixed(1) + '%"></b></i><strong>' + n + ' / ' + cap + '</strong>' : '<strong>×' + n + '</strong>') + (note ? '<span class="ck-small ck-muted">' + esc(note) + '</span>' : '') + '</div></div>';
+    // Keep inventory in cells, as a shop: tap a cell to see the whole item in the panel pinned to
+    // the tray's foot, then confirm there (or on the right wing, which mirrors it). Picks are
+    // "r:" a stock, "o:" a store offer, "f:" a refinery recipe, "c:" a manufactured good.
+    let invPick = '';
+    function invCell(pick, icon, name, foot, o) {
+        o = o || {};
+        return '<button type="button" class="dm-cell' + (invPick === pick ? ' is-on' : '') + (o.dim ? ' is-empty' : '') + (o.deal ? ' is-deal' : '') + '" data-act="inv-pick" data-arg="' + esc(pick) + '" aria-pressed="' + (invPick === pick) + '" title="' + esc(name) + '">' +
+            icon + '<span class="dm-cell-name">' + esc(name) + '</span>' + (foot ? '<span class="dm-cell-foot' + (o.price ? ' is-price' : '') + '">' + foot + '</span>' : '') +
+            (o.badge ? '<span class="dm-cell-badge">' + o.badge + '</span>' : '') + '</button>';
     }
-    function offerRow(m) {
-        const b = buyBlock(S, m.id), left = marketLeft(S, m);
-        return '<div class="dm-offer' + (m.tag === 'deal' ? ' is-deal' : '') + (left <= 0 ? ' is-sold' : '') + '">' + itemIcon(m.res, 'is-lg') + '<div class="dm-inv-main"><small>' + (m.tag === 'deal' ? '🔥 Deal of the day · 40% off' : titleCase(m.rarity) + ' · ' + esc(titleCase((RES[m.res] || {}).kind || 'item'))) + '</small><b>' + m.amount + '× ' + esc(itemName(m.res)) + '</b>' +
-            '<span class="ck-small ck-muted">' + (left > 0 ? left + ' left today · you have ' + fl(S.inv[m.res]) : 'Sold out until tomorrow') + '</span></div>' +
-            '<button type="button" class="ck-btn is-sm' + (b ? '' : ' is-primary') + '" data-act="buy" data-arg="' + m.id + '"' + (b ? ' disabled title="' + esc(b) + '"' : '') + '>' + (m.currency === 'crowns' ? '👑' : '🪙') + ' ' + m.price + '</button></div>';
+    function invPickPanel() {
+        if (!invPick) return '<p class="dm-pick is-hint">Tap an item to see it in full.</p>';
+        const kind = invPick.slice(0, 1), id = invPick.slice(2);
+        let icon = '', kick = '', name = '', line = '', blurb = '', action = '';
+        if (kind === 'o') {
+            const m = allOffers(S).find((x) => x.id === id);
+            if (!m) return '';
+            const b = buyBlock(S, m.id), left = marketLeft(S, m), R = RES[m.res] || {};
+            icon = itemIcon(m.res, 'is-lg'); kick = (m.tag === 'deal' ? '🔥 Deal of the day · 40% off' : titleCase(m.rarity) + ' · ' + titleCase(R.kind || 'item'));
+            name = m.amount + '× ' + itemName(m.res); line = (left > 0 ? left + ' left today' : 'Sold out until tomorrow') + ' · you have ' + fl(S.inv[m.res]); blurb = R.blurb || '';
+            action = '<button type="button" class="ck-btn is-primary" data-act="buy" data-arg="' + esc(m.id) + '"' + (b ? ' disabled' : '') + '>Buy · ' + (m.currency === 'crowns' ? '👑' : '🪙') + ' ' + m.price + '</button>' + (b ? '<span class="ck-small ck-warn">' + esc(b) + '</span>' : '');
+        } else if (kind === 'f') {
+            const r = REFINED[id], b = refineBlock(S, id);
+            if (!r) return '';
+            icon = itemIcon(id, 'is-lg'); kick = 'Refined · Tier ' + r.tier; name = r.name; line = '×' + fl(S.inv[id]) + ' in storage'; blurb = '';
+            action = costRow(ka(r.inputs)) + '<button type="button" class="ck-btn is-primary" data-act="refine" data-arg="' + id + '"' + (b ? ' disabled' : '') + '>Make 1</button>' + (b ? '<span class="ck-small ck-warn">' + esc(b) + '</span>' : '');
+        } else if (kind === 'c') {
+            const c = KEEP_CRAFTS[id];
+            if (!c) return '';
+            icon = emojiIcon(c[1] === 'TOOL' ? '🔧' : c[1] === 'BONUS' ? '📦' : '🎨', 'earth', 'is-lg'); kick = 'Manufactured · ' + titleCase(c[1]) + ' · ' + titleCase(c[2]); name = c[0];
+            line = c[1] === 'DECORATION' ? (S.placed[id] ? 'On display' : 'In storage') : 'Installed'; blurb = c[8] || c[7] || '';
+        } else {
+            const R = RES[id] || {}, cap = id === 'timber' ? timberCap(S) : 0;
+            icon = itemIcon(id, 'is-lg'); kick = KEEP_RAW.includes(id) ? 'Raw · ' + RAW_SOURCE[id] : REFINED[id] ? 'Refined · Tier ' + REFINED[id].tier : titleCase(R.kind || 'item') + (R.tier ? ' · Tier ' + R.tier : '');
+            name = itemName(id); line = fl(S.inv[id]) + (cap ? ' / ' + cap : '') + ' in storage'; blurb = R.blurb || '';
+        }
+        return '<div class="dm-pick">' + icon + '<div class="dm-pick-main"><small>' + esc(kick) + '</small><b>' + esc(name) + '</b><span>' + esc(line) + '</span>' + (blurb ? '<p>' + esc(blurb) + '</p>' : '') + '</div>' +
+            (action ? '<div class="ck-actions dm-pick-act">' + action + '</div>' : '') + '</div>';
     }
     function invModal() {
         const tab = S.ui.invTab || 'all';
         let h = '<span class="ck-kicker">Raw &amp; manufactured</span><h2 id="ckModalTitle">Keep inventory</h2>' +
             '<div class="dm-inv-tabs" role="tablist">' + INV_TABS.map((t) => '<button type="button" role="tab" aria-selected="' + (tab === t[0]) + '" class="' + (tab === t[0] ? 'is-on' : '') + '" data-act="inv-tab" data-arg="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
             '<div class="dm-inv-purse">' + chip('🪙 ' + fl(S.inv.silver) + ' Silver') + chip('👑 ' + fl(S.inv.crowns) + ' Crowns') + chip('💡 ' + fl(S.inv.insight) + ' Insight') + '</div>';
+        const cells = (list) => '<div class="dm-cells">' + list.join('') + '</div>';
+        const stock = (k) => { const n = fl(S.inv[k]); return invCell('r:' + k, itemIcon(k, 'is-sm'), itemName(k), '×' + n + (k === 'timber' ? '/' + timberCap(S) : ''), { dim: !n }); };
+        const offer = (m) => { const left = marketLeft(S, m); return invCell('o:' + m.id, itemIcon(m.res, 'is-sm'), itemName(m.res), (m.currency === 'crowns' ? '👑' : '🪙') + ' ' + m.price, { price: true, dim: left <= 0, deal: m.tag === 'deal', badge: m.amount > 1 ? '×' + m.amount : '' }); };
         if (tab === 'store') {
-            h += '<p class="ck-small ck-muted">New stock every day at midnight · refreshes in ' + fmtDur(storeResetIn(S) - S.t) + '. Gear is never sold: it is always crafted.</p><h3>🛍️ Daily store</h3>' + dailyStore(S).map(offerRow).join('');
-            h += '<h3>📦 Keep market lots</h3>' + (S.b.storehouse >= 1 ? marketOffers(S).map(offerRow).join('') : '<p class="ck-small ck-muted">Raise the Covenant Storehouse to add the Keep’s bulk lots of Timber, raw and refined materials.</p>');
+            h += '<p class="ck-small ck-muted">New stock at midnight · in ' + fmtDur(storeResetIn(S) - S.t) + '. Gear is never sold: it is always crafted.</p><h3>🛍️ Daily store</h3>' + cells(dailyStore(S).map(offer));
+            h += '<h3>📦 Keep market lots</h3>' + (S.b.storehouse >= 1 ? cells(marketOffers(S).map(offer)) : '<p class="ck-small ck-muted">Raise the Covenant Storehouse to add the Keep’s bulk lots of Timber, raw and refined materials.</p>');
         } else if (tab === 'refine') {
-            h += S.b.storehouse >= 1 ? Object.keys(REFINED).map((id) => {
-                const r = REFINED[id], b = refineBlock(S, id);
-                return '<div class="dm-inv-card">' + itemIcon(id, 'is-lg') + '<div class="dm-inv-main"><small>Refined · Tier ' + r.tier + '</small><b>' + esc(r.name) + '</b><strong>×' + fl(S.inv[id]) + '</strong>' + costRow(ka(r.inputs)) + '</div>' +
-                    '<button type="button" class="ck-btn is-sm' + (b ? '' : ' is-primary') + '" data-act="refine" data-arg="' + id + '"' + (b ? ' disabled title="' + esc(b) + '"' : '') + '>Make</button></div>';
-            }).join('') : '<p class="ck-small ck-muted">Raise the Covenant Storehouse (Build) to open the refinery.</p>';
+            h += S.b.storehouse >= 1 ? cells(Object.keys(REFINED).map((id) => invCell('f:' + id, itemIcon(id, 'is-sm'), REFINED[id].name, refineBlock(S, id) ? '×' + fl(S.inv[id]) : 'Ready', { dim: !!refineBlock(S, id) })))
+                : '<p class="ck-small ck-muted">Raise the Covenant Storehouse (Build) to open the refinery.</p>';
         } else {
             const raw = tab === 'all' || tab === 'raw', ref = tab === 'all' || tab === 'refined', made = tab === 'all' || tab === 'made', goods = tab === 'all' || tab === 'goods';
-            h += '<p class="ck-small ck-muted">Raw stocks come from the Woodlot and the Quarter’s workshops. Refined materials are linked in the Quarter or made in the refinery. Manufactured goods are the tools, decorations and bonuses the Keep has crafted.</p>';
-            if (raw) h += '<h3>Raw materials</h3>' + KEEP_RAW.map((k) => invCard(k, 'Raw · ' + RAW_SOURCE[k], k === 'timber' ? timberCap(S) : 0)).join('');
-            if (ref) h += '<h3>Refined materials</h3>' + Object.keys(REFINED).map((k) => invCard(k, 'Refined · Tier ' + REFINED[k].tier, 0)).join('') +
-                ['preserves', 'smelt'].filter((k) => RES[k]).map((k) => invCard(k, 'Refined · Quarter link', 0)).join('');
+            if (raw) h += '<h3>Raw materials</h3>' + cells(KEEP_RAW.map(stock));
+            if (ref) h += '<h3>Refined materials</h3>' + cells(Object.keys(REFINED).concat(['preserves', 'smelt'].filter((k) => RES[k])).map(stock));
             if (made) {
                 const ids = Object.keys(KEEP_CRAFTS).filter((k) => S.crafted[k]);
-                h += '<h3>Manufactured</h3>' + (ids.length ? ids.map((k) => { const c = KEEP_CRAFTS[k]; return '<div class="dm-inv-card">' + emojiIcon(c[1] === 'TOOL' ? '🔧' : c[1] === 'BONUS' ? '📦' : '🎨', 'earth', 'is-lg') +
-                    '<div class="dm-inv-main"><small>Manufactured · ' + esc(titleCase(c[1])) + ' · ' + esc(titleCase(c[2])) + '</small><b>' + esc(c[0]) + '</b><span class="ck-small ck-muted">' + esc(c[8] || c[7] || '') + (c[1] === 'DECORATION' ? (S.placed[k] ? ' · On display' : ' · In storage') : '') + '</span></div></div>'; }).join('')
+                h += '<h3>Manufactured</h3>' + (ids.length ? cells(ids.map((k) => { const c = KEEP_CRAFTS[k]; return invCell('c:' + k, emojiIcon(c[1] === 'TOOL' ? '🔧' : c[1] === 'BONUS' ? '📦' : '🎨', 'earth', 'is-sm'), c[0], titleCase(c[1])); }))
                     : '<p class="ck-small ck-muted">No manufactured goods yet. Craft tools, decorations and bonuses inside the Keep’s rooms.</p>');
             }
             if (goods) {
@@ -4836,11 +4861,11 @@
                 Object.keys(S.inv).filter((k) => !skip.includes(k) && fl(S.inv[k]) > 0).forEach((k) => { const kd = (RES[k] || {}).kind || 'MATERIAL'; (kinds[kd] = kinds[kd] || []).push(k); });
                 const order = ['MATERIAL', 'FOOD', 'POTION', 'LURE', 'ESSENCE', 'RUNE', 'TOOL', 'WEAPON', 'ARMOR', 'HELMET', 'BOOTS', 'ACCESSORY', 'RELIC'];
                 const ks = Object.keys(kinds).sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
-                h += '<h3>Goods &amp; gear</h3>' + (ks.length ? ks.map((kd) => '<h4>' + esc(titleCase(kd)) + '</h4>' + kinds[kd].map((k) => invCard(k, titleCase(kd) + ((RES[k] || {}).tier ? ' · Tier ' + RES[k].tier : ''), 0)).join('')).join('')
+                h += '<h3>Goods &amp; gear</h3>' + (ks.length ? ks.map((kd) => '<h4>' + esc(titleCase(kd)) + '</h4>' + cells(kinds[kd].map(stock))).join('')
                     : '<p class="ck-small ck-muted">Nothing else in the packs yet. Gathering, crafting and expeditions fill this up.</p>');
             }
         }
-        return h + '<div class="ck-actions"><button type="button" class="ck-btn" data-act="close-modal">Close</button></div>';
+        return h + invPickPanel() + '<div class="ck-actions"><button type="button" class="ck-btn" data-act="close-modal">Close</button></div>';
     }
     function menuModal() {
         return '<h2 id="ckModalTitle">Dominion · test mode</h2><p class="ck-small">The Keep and Chronicles as one game. Rules run in this browser' + (ONLINE ? ' and sync to your account when signed in.' : '; this preview saves only here.') + '</p>' +
@@ -4856,7 +4881,12 @@
     // it then turns over to the S, and the S opens the Siegelings shield. The left wing opens the
     // current section's own menu, the right wing is that section's next action, and every dialog
     // docks on the wings as a tray (Back | its main button). The tab bar and status pills retire.
-    const FAB = { nav: null, open: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
+    const FAB = { nav: null, open: '', ret: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
+    // A dialog's main button, the one its right wing mirrors: in its action row or the report's footer,
+    // never a button inside the content (a Store price, a pager arrow).
+    // The wing is then the only copy: the dialog's own button is hidden (.is-mirrored) but stays in
+    // place, so the wing can press it. A blocked button gives a greyed wing, not a missing one.
+    const modalPrimary = () => $('ckModalBody').querySelector(':is(.ck-actions, .dm-report-footer) > .ck-btn.is-primary[data-act]');
     const FAB_SECTIONS = [['base', '🏰', 'Keep'], ['work', '⛏️', 'Work'], ['company', '🐾', 'Company'], ['expedition', '🧭', 'Expedition'],
         ['knight', '🛡️', 'Knight'], ['wilds', '🌿', 'Wilds'], ['realm', '👑', 'Realm']];
     const ROOM_EMOJI = { hall: '🏛️', woodlot: '🪓', archive: '📚', quarter: '⚙️', enclave: '🐾', front: '🧱', forge: '🔥', fridge: '❄️', generator: '⚡', garden: '🌱', kitchen: '🍲', quarry: '🪨' };
@@ -4889,7 +4919,7 @@
     function fabPrimary(info) {
         if (!fabActive()) return false;
         if (info && info.shieldOpen) { setTimeout(syncFabFace, 420); return false; }
-        if (modal && !FAB_OWN_SHEET.includes(modal.kind)) { closeModal(); return true; }
+        if (modal && !FAB_OWN_SHEET.includes(modal.kind)) { act('dfab-back'); return true; }
         if (FAB.open === 'root') {
             FAB.open = '';
             if (FAB.nav.openShield) FAB.nav.openShield();
@@ -5021,6 +5051,7 @@
         btn.dataset.act = w.act;
         if (w.arg != null) btn.dataset.arg = w.arg; else delete btn.dataset.arg;
         btn.className = 'sn-flank dfab-wing is-' + (side === 'l' ? 'left' : 'right') + (w.gold ? ' is-gold' : '') + (w.cls ? ' ' + w.cls : '');
+        btn.disabled = !!w.disabled;
         btn.setAttribute('aria-label', (w.kicker ? w.kicker + ': ' : '') + (w.label || btn.textContent.trim()));
         if (side === 'l' && w.act === 'dfab-sec') btn.setAttribute('aria-expanded', String(FAB.open === 'sec')); else btn.removeAttribute('aria-expanded');
     }
@@ -5192,9 +5223,13 @@
         } else { tray.hidden = true; scrim.hidden = true; FAB.trayHtml = ''; }
         let L, R;
         if (mt) {
-            L = { ico: '‹', label: 'Back', act: 'close-modal', cls: 'dfab-back' };
-            const p = $('ckModalBody').querySelector('.ck-btn.is-primary[data-act]:not(:disabled):not([data-act="close-modal"])');
-            R = p ? { label: p.textContent.trim(), act: 'dfab-mirror', gold: true } : null;
+            // As Siege's sheets: Menu returns to the tray that opened the dialog (else Back),
+            // and the right wing is the dialog's main button, or Close.
+            L = { ico: '‹', label: FAB.ret ? 'Menu' : 'Back', act: 'dfab-back', cls: 'dfab-back' };
+            const p = modalPrimary();
+            $('ckModalBody').querySelectorAll('.is-mirrored').forEach((b) => b.classList.remove('is-mirrored'));
+            if (p) p.classList.add('is-mirrored');
+            R = p ? { label: p.textContent.trim(), act: 'dfab-mirror', gold: !p.disabled, disabled: p.disabled } : { label: 'Close', act: 'close-modal', cls: 'is-quiet' };
         } else if (FAB.open === 'root') {
             L = { ico: '‹', label: 'Close', act: 'dfab-close', cls: 'dfab-back' };
             R = smartAction();
@@ -5272,7 +5307,8 @@
         case 'dfab-menu': if (FAB.open === 'root') fabClose(); else fabOpen('root'); return;
         case 'dfab-sec': if (FAB.open === 'sec') fabClose(); else fabOpen('sec'); return;
         case 'dfab-close': fabClose(); return;
-        case 'dfab-mirror': { const p = $('ckModalBody').querySelector('.ck-btn.is-primary[data-act]:not(:disabled):not([data-act="close-modal"])'); if (p) p.click(); return; }
+        case 'dfab-mirror': { const p = modalPrimary(); if (p && !p.disabled) p.click(); return; }
+        case 'dfab-back': { const r = FAB.ret; closeModal(); if (r && !modal) fabOpen(r); return; }
         case 'dfab-go': fabClose(); fabGo(arg); return;
         case 'dfab-comp': openComp = arg; FAB.open = ''; setTab('company'); renderAll(); fabGo('.ck-comp.is-open'); return;
         case 'dfab-prep': {
@@ -5459,8 +5495,15 @@
         case 'rec-to': s.ui.recTo = arg; break;
         case 'recycle': if (!recycle(s, s.ui.recFrom || 'stone', s.ui.recTo || 'ember')) { toast(recycleBlock(s, s.ui.recFrom || 'stone', s.ui.recTo || 'ember')); return; } break;
         case 'buy': { const m = allOffers(s).find((x) => x.id === arg); if (!buy(s, arg)) { toast(buyBlock(s, arg)); return; } toast('Bought ' + m.amount + '× ' + itemName(m.res) + '.'); break; }
-        case 'inv': S.ui.invTab = arg || S.ui.invTab || 'all'; openModal('inv'); return;
-        case 'inv-tab': S.ui.invTab = arg; renderModal(); return;
+        case 'inv': S.ui.invTab = arg || S.ui.invTab || 'all'; invPick = ''; openModal('inv'); return;
+        case 'inv-tab': S.ui.invTab = arg; invPick = ''; renderModal(); return;
+        case 'inv-pick': {
+            // The cells scroll inside the card; keep the place while the panel changes.
+            const card = document.querySelector('#ckModal .ck-modal-card'), top = card ? card.scrollTop : 0;
+            invPick = invPick === arg ? '' : arg; renderModal();
+            if (card) card.scrollTop = top;
+            return;
+        }
         case 'kcraft': if (!keepCraft(s, arg)) { toast(keepCraftBlock(s, arg)); return; } toast('Made ' + KEEP_CRAFTS[arg][0] + '.'); break;
         case 'decor': placeDecoration(s, arg, !s.placed[arg]); break;
         case 'theme': if (HALL_THEMES.some((t) => t[0] === arg && s.b.hall >= t[3])) { s.theme = arg; s.rev++; } break;
@@ -5560,10 +5603,12 @@
             if (el && !el.disabled) {
                 if (el.tagName === 'SUMMARY') e.preventDefault();
                 // A choice in a FAB tray closes the tray, whatever it then does.
-                const fromTray = !!FAB.open && !!el.closest('#dfabTray');
+                const fromTray = !!FAB.open && !!el.closest('#dfabTray'), page = FAB.open;
                 if (fromTray) FAB.open = '';
                 act(el.dataset.act, el.dataset.arg);
-                if (fromTray) renderFab();
+                // A dialog opened from a tray remembers it, so the left wing can step back to it.
+                if (fromTray && modal) { FAB.ret = page; renderFab(); }
+                else if (fromTray) renderFab();
                 return;
             }
             if (e.target.closest('#dfabScrim')) { fabClose(); return; }

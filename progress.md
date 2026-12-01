@@ -1,3 +1,45 @@
+Original prompt: Two buy buttons not necessary just do the flank button.
+
+- December 1, 2026 **Dominion dialogs: the main action lives only on the right wing.**
+  - **Change (`dominion.js?v=42`, `dominion-fab.css?v=7`).** When the right wing mirrors a docked dialog's main button, the dialog's own copy is hidden (`.is-mirrored`). It stays in the DOM so the wing can press it. An action row left empty collapses. This covers Buy and Make in the inventory panel, Set out in Plan, Home again on reports, and Continue on visitor replies and the away summary. A blocked action keeps its wing, greyed out and disabled (e.g. "Buy · 🪙 18" with no silver). The panel still says why ("Needs 18 Silver.").
+  - **Verification.** Headless Chromium at 390×844:
+    - Store pick: no visible primary button in the dialog; the wing reads "Buy · 🪙 18" and buying through it took silver from 300 to 282.
+    - With 0 silver: the wing is disabled, "Needs 18 Silver." shows, and a tap does nothing.
+    - Plan: only the Set out wing, and tapping it departs.
+    - Report: only the Home again wing.
+    - No page errors.
+
+Original prompt: No need to go full vertical with some of these menus. A decent height with some scrolling is ok, or more cell-based "tap to see full item, then tap to confirm" for things like shop pages.
+
+- December 1, 2026 **Dominion trays: capped height, inventory and store as cells.**
+  - **Change (`dominion.js?v=41`, `dominion-fab.css?v=6`).**
+    - **Height.** Every tray and docked dialog stops at `--dfab-tray-h`: `min(62dvh` (300px floor), `560px`, what is left above the dock`)`. Longer content scrolls inside. The paged expedition report uses that height for its pager. Before, inventory, Store and Objectives ran to the top of the screen.
+    - **Cells.** Keep inventory, the Daily Store, market lots and the refinery are now grids of compact cells (`.dm-cells`). Each cell shows an icon, name, count or price, and an ×N lot badge; empty and sold-out cells are dim. Tapping a cell (`inv-pick`) fills a panel pinned to the tray's foot (`.dm-pick`, sticky) with the whole item: kind, tier or source, stock or cap, and blurb. Store and refinery picks add their confirm there (Buy · price, or Make 1 with its inputs) and show the reason when blocked. The right wing mirrors that confirm, so buying is tap a cell, then tap the gold wing. Tapping the cell again deselects; switching tabs clears the pick. `invCard`/`offerRow` are gone.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium at 390×844, 844×390 and 1920×1080:
+    - Height: inventory, Store, Objectives and the Keep tray are 62% of the screen on the phone (523px), 76% in landscape (all that fits above the dock) and 41–52% on desktop. None scrolls sideways.
+    - Cells: picking Timber shows "120 / 300 in storage". Picking a Store offer turns the right wing into "Buy · 🪙 18"; tapping the wing bought it (silver 300 → 282) and the pick stayed. The panel sits 16px above the tray rim.
+    - No page errors.
+
+Original prompt: Check each tray.
+
+- December 1, 2026 **Dominion: every tray checked; inventory tabs, wing mirroring and Back/Menu fixed.**
+  - **Change (`dominion.js?v=40`, `dominion-fab.css?v=4`).**
+    - **Inventory tabs.** The inventory's sticky tab row used the dialog's 18px bleed inside the 14px tray padding, so it hung 2px past both edges and the tray scrolled sideways. In a tray it now bleeds 14px, with four columns (seven on screens 1024px+ wide and 601px+ tall).
+    - **Right wing.** It mirrored any primary button, so the Store's first price ("🪙 8") became the right wing. `modalPrimary()` now takes only a button in the dialog's `.ck-actions` row or the report footer. The report gets **Home again**, Plan **Set out**, a visitor's reply and the away summary **Continue**. A dialog without a main button gets **Close** instead of an empty right side.
+    - **Back / Menu.** As in Siege's sheets, a dialog opened from a tray (the Bag tile, Goals, a road) shows **‹ Menu** on the left wing. Menu and the FAB tap reopen that tray. Elsewhere the left wing reads **‹ Back**.
+  - **Verification.** Headless Chromium at 390×844 and 1920×1080 on a lived-in save, opening every tray:
+    - the knight menu;
+    - all seven left-wing menus;
+    - dialogs: report, Plan, item, skill (Command), Options, inventory (All / Refine / Store), mentors, objectives, a Chronicle record, a visitor reply and While you were away.
+    - Each tray is 16px inside each wing tip, sits on the dock and has no sideways scroll. The desktop report, lore and inventory read 16px once their open animation settles. No content overflows. Bag → ‹ Menu reopens the knight menu, and Close shuts everything. No page errors.
+
+Original prompt: The tray should be as wide as the top of the flanks as it is in all other modes.
+
+- December 1, 2026 **Dominion: trays and docked dialogs span the wings, as in Siege and the Arena.**
+  - **Change (`dominion-fab.css?v=3`).** Docked dialogs (While you were away, Plan, Inventory, reports…) used their own width, up to 560/640/900px, so they hung past the wings. Every tray and docked dialog now uses `--dfab-tray-w`. That width runs from the flat top of the left wing to the flat top of the right one: 16px inside each pointed tip. It follows the flank's max-width (`--dfab-flank-max`: 210px, or `clamp(210px, 20vw, 380px)` at 1024px+ wide and 601px+ tall, matching `shield-navigation.css`). The separate 700px+ and landscape tray widths are gone.
+  - **Verification.** Headless Chromium at 390×844, 320×568, 820×1180, 1920×1080 and 844×390, for the Dominion menu tray, the inventory dialog and the Plan dialog. Each tray's left edge is the left wing's left edge + 16px, and its right edge is the right wing's right edge − 16px (inventory on desktop is within 1px). No page errors.
+  - **Deploy (#1326).** Live at siegelingstcgtesting.web.app: `/dominion` served `dominion.js?v=39` and `dominion-fab.css?v=2` with the FAB and edge-to-edge Grounds code; `/api/cards/editor` reported `source: FIRESTORE` with live editing on; `/api/game/options` returned 200.
+
 Original prompt: The keep view should be end to end on all screens.
 
 - December 1, 2026 **Dominion Keep Grounds: the scene runs edge to edge.**
