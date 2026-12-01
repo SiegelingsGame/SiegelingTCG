@@ -1,5 +1,9 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait map: Expedition Menu (save/restart) removed.**
+  - **Change (`adventure.js?v=201`, `siege-fab.css?v=27`).** The owner called the run menu redundant: leaving saves the run. So the Expedition tray's "Save or restart" row, its icon and its handler are removed. On the portrait map the tray's tools are now Music, Help and Return to menu. The top-bar Menu stays hidden there. Landscape and desktop keep the Menu button.
+  - **Verification.** Local run at 390x844: the Expedition tray lists Music / Help / Return to menu, `#runMenuBtn` computes `display:none`, and there are no page errors.
+
 - December 1, 2026 **Siege portrait map title: the land alone.**
   - **Change (`adventure.js?v=200`, `siege-fab.css?v=26`).** On the portrait FAB map, the title bar no longer shows the mode badge (`#mapMode`) or the Menu button (`#runMenuBtn`). The land title takes the full width.
     - Nothing becomes unreachable. The Expedition plate's ribbon now names the mode (`runSlotBadgeText`: Adventure, Endless, Battlegrounds · Tier, Weekly).

@@ -7744,8 +7744,7 @@
     music: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
     quick: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="9.5" y="6" width="5" height="12" rx="1"/><path d="M17 9l3 3-3 3"/></svg>',
     help: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>',
-    quit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>',
-    save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>'
+    quit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>'
   };
 
   /** Knight plate shared by the tray's pages. */
@@ -8096,8 +8095,6 @@
             (musicOn ? SFAB_TILE_ICON.sound : SFAB_TILE_ICON.mute) + '</button>' +
         '</div>' +
         mapToolRow('help', SFAB_TILE_ICON.help, 'Help', 'How Siege works') +
-        // The top bar's Menu (save / restart / quit) is hidden in portrait; this reaches it.
-        (run.status === 'ACTIVE' ? mapToolRow('runmenu', SFAB_TILE_ICON.save, 'Save or restart', 'Save, restart or quit this run') : '') +
         mapToolRow('home', SFAB_TILE_ICON.quit, 'Return to menu', 'Back to Play') +
       '</div>';
     bindMapMenuActs(host);
@@ -8135,7 +8132,6 @@
         if (act === 'deck') { openWarDeck(); return; }
         if (act === 'root') { renderMapMenu(); return; }
         if (act === 'help') { renderExpeditionHelp(); return; }
-        if (act === 'runmenu') { closeSiegeFabPanels(); openRunMenu(); return; }
         if (act === 'mute') { setSiegeMusicOn(!siegeMusicOn()); renderMapMenu(); return; }
         // Key and land details replace this tray; Back returns here.
         if (act === 'land') { openLandDetails(); return; }

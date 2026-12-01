@@ -1052,7 +1052,7 @@ body:not([data-screen="mapScreen"]) .siege-topbar #mapLand { display: none; }
 .siege-topbar #mapLand .land-copy strong::after { content: ' \2197'; font-size: 11px; color: var(--land-color, var(--accent-2)); vertical-align: 3px; }
 .siege-topbar #mapLand .land-more { display: none; }
 /* The title bar is the land alone: the mode is named on the Expedition plate,
-   and Save / Restart / Quit open from the Expedition tray's "Save or restart". */
+   and leaving through "Return to menu" saves the run, so the save menu goes. */
 body.siege-fab[data-screen="mapScreen"] .siege-topbar #mapMode,
 body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { display: none !important; }
 /* Narrow phones: a slightly smaller title. */
