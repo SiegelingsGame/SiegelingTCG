@@ -5248,8 +5248,25 @@ public class SiegeService {
     /** The owner's standard Arena card art for a move card (the form it shows now). */
     private void putOwnerCardArt(Map<String, Object> m, Combatant owner, boolean knightCard) {
         if (knightCard || owner == null || content == null) return;
-        content.findAnySiegling(owner.getDisplayCardId()).map(this::standardCardArt)
-                .ifPresent(art -> m.put("cardArt", art));
+        content.findAnySiegling(owner.getDisplayCardId()).ifPresent(card -> {
+            Map<String, Object> art = standardCardArt(card);
+            if (art != null) m.put("cardArt", art);
+            m.put("notches", notchList(card));
+        });
+    }
+
+    /** The card's notches, which the Arena frame prints in its perimeter sockets. */
+    private static List<Map<String, Object>> notchList(SieglingCard card) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (card.getNotches() == null) return out;
+        for (com.sieglings.model.Notch n : card.getNotches()) {
+            if (n == null || n.direction() == null || n.element() == null) continue;
+            Map<String, Object> nm = new LinkedHashMap<>();
+            nm.put("direction", n.direction().name());
+            nm.put("element", n.element().name());
+            out.add(nm);
+        }
+        return out;
     }
 
     /**
@@ -5287,6 +5304,7 @@ public class SiegeService {
             m.put("evolveToArtUrl", evo.getCardArtUrl());
             Map<String, Object> art = standardCardArt(evo);
             if (art != null) m.put("evolveToCardArt", art);
+            m.put("evolveToNotches", notchList(evo));
             m.put("evolveToRarity", evo.getRarity() == null ? null : evo.getRarity().name());
             m.put("evolveToElement", evo.getElement() == null ? null : evo.getElement().name());
         });

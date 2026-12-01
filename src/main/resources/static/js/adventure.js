@@ -5886,14 +5886,6 @@
     ALLY_ALL: { icon: '🛡️', label: 'All allies' },
     SELF: { icon: '🔆', label: 'Self' }
   };
-  // One glyph per effect for the top-centre notch, so a fanned hand reads by
-  // shape before the text does.
-  var CARD_EFFECT_GLYPH = {
-    DAMAGE: '⚔️', EXECUTE: '☠️', HEAL: '➕', MAX_HP_BOOST: '❤️', SHIELD: '🛡️',
-    BUFF_ATK: '💪', BUFF_SPD: '💨', SLOW: '🐌', STUN: '💫', DRAW: '🃏',
-    GAIN_AP: '⚡', SWAP: '⇄', EVOLVE: '🌟'
-  };
-
   /** The effect line without effectLabel's " (all)": the target chip says it. */
   function cardEffectText(card) {
     return effectLabel(card).replace(/ \(all\)$/, '');
@@ -5980,6 +5972,21 @@
       ' alt="" decoding="async" draggable="false"' + (style ? ' style="' + style + '"' : '') + '></div>';
   }
 
+  var NOTCH_DIRECTIONS = ['TOP_LEFT', 'TOP', 'TOP_RIGHT', 'LEFT', 'RIGHT', 'BOTTOM_LEFT', 'BOTTOM', 'BOTTOM_RIGHT'];
+
+  /** The Siegeling's notches in the frame's perimeter sockets, as the Arena
+   *  prints them (img/notches/notch-<element> over the element colour). */
+  function cardNotchesMarkup(notches) {
+    var html = '';
+    (notches || []).forEach(function (n) {
+      if (!n || NOTCH_DIRECTIONS.indexOf(n.direction) < 0) return;
+      var el = String(n.element || 'NEUTRAL').toUpperCase();
+      html += '<i class="pcf-notch pcf-n-' + n.direction + '" style="--notch:' + elColor(el) +
+        ';--notch-icon:url(\'/img/notches/notch-' + el.toLowerCase() + '.webp\')"></i>';
+    });
+    return html;
+  }
+
   function playCardMarkup(card) {
     var owner = cardOwnerUnit(card);
     var evo = card.effect === 'EVOLVE';
@@ -5995,29 +6002,25 @@
     var cost = card.actionCost || 0;
     var short = cost > held;
     var costTitle = cost === 0 ? 'Free' : cost + ' AP' + (short ? ' — need ' + (cost - held) + ' more' : '');
-    // Top-right notch: the move's element, or on an Evolution card the form it
-    // evolves from (the Arena's "Evo" chip), so the precursor is never in doubt.
-    var corner = evo && ownerCardArt
-      ? '<div class="pcf-notch pcf-tr pcf-evofrom" title="Evolves from ' + esc(card.ownerName || '') + '">' +
-          '<img ' + artImgAttrs(ownerCardArt.url, 160) + ' alt="" decoding="async"></div>'
-      : '<div class="pcf-notch pcf-tr pcf-el" title="' + esc(card.element || '') + '">' + icon(card.element) + '</div>';
-    var title = evo
-      ? '<span class="pcf-owner">' + esc(card.ownerName || '') + ' · Evolve</span><span class="pcf-name">' + esc(card.evolveToName || card.name) + '</span>'
-      : '<span class="pcf-owner">' + esc(card.ownerName || '') + '</span><span class="pcf-name">' + esc(moveTitle(card)) + '</span>';
     // A SiegeKnight's art is already a full card on this same template, so a
     // kit card wears it whole instead of framing it a second time. The plain
     // element frame stays underneath in case that art fails to load.
     var knightCard = !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
     var frameUrl = cardFrameUrl(frameEl, frameRarity);
     if (knightCard) { frameUrl = ownerArt; cardArt = null; }
+    // Evolution cards carry the Arena's top-right "Evo" chip with the form
+    // they evolve from.
+    var evoChip = evo
+      ? '<div class="pcf-evo" title="Evolves from ' + esc(card.ownerName || '') + '"><b>Evo</b>' +
+          (ownerCardArt ? '<span class="pcf-evo-thumb"><img ' + artImgAttrs(ownerCardArt.url, 160) + ' alt="" decoding="async"></span>'
+            : '<span class="pcf-evo-name">' + esc(card.ownerName || '') + '</span>') + '</div>'
+      : '';
     return (knightCard ? '<div class="pcf-art"></div>' : cardArtWindow(cardArt, frameEl)) +
-      '<div class="pcf-title">' + title + '</div>' +
-      '<div class="pcf-notch pcf-tl pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
-        (cost === 0 ? '0' : cost) + '<small>AP</small></div>' +
-      '<div class="pcf-notch pcf-tc pcf-kind">' + (CARD_EFFECT_GLYPH[card.effect] || '✦') + '</div>' +
-      corner +
-      (card.signature ? '<div class="pcf-ribbon sig">✦ ULTIMATE</div>' : evo ? '<div class="pcf-ribbon evo">🌟 EVOLUTION</div>' :
-        card.advantaged ? '<div class="pcf-ribbon adv">◆ ADVANTAGE</div>' : '') +
+      (knightCard ? '' : cardNotchesMarkup(evo ? card.evolveToNotches : card.notches)) +
+      '<div class="pcf-title"><span class="pcf-name">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>' +
+      '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
+        '<i></i><span>' + cost + '</span></div>' +
+      evoChip +
       '<div class="pcf-panel">' + (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) + '"></span>';
   }
@@ -6036,6 +6039,16 @@
    *  them only ever takes the room that is left, so it never forces a shrink. */
   function fitPlayCards(root) {
     if (!root) return;
+    // Long ability names step down until they fit the title band on one line.
+    Array.prototype.forEach.call(root.querySelectorAll('.pcf-title'), function (t) {
+      t.style.removeProperty('--pcf-title-fit');
+      if (!t.clientWidth) return;
+      var f = 1;
+      while (t.scrollWidth > t.clientWidth + 1 && f > 0.6) {
+        f -= 0.05;
+        t.style.setProperty('--pcf-title-fit', f.toFixed(2));
+      }
+    });
     Array.prototype.forEach.call(root.querySelectorAll('.pcf-panel'), function (panel) {
       panel.style.removeProperty('--pcf-fit');
       if (!panel.clientHeight) return;

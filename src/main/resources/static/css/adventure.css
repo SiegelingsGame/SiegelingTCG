@@ -3665,21 +3665,21 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 @media (max-width:760px){ .location-npc.has-px .px-icon{width:64px; height:64px;} }
 @media (max-width:900px) and (max-height:520px){ .location-npc.has-px .px-icon{width:48px; height:48px;} }
 
-/* ---------- Framed move cards (the Arena's painted Siegeling template) ----------
-   adventure.js#playCardMarkup paints each hand card on img/frames/frame-*.webp
-   (set as --pcf-frame by applyCardFrame). Children use their own pcf- prefix so
-   none of the older .pc-* rules or their phone breakpoints reach them.
-   Geometry is in % of the 639x919 template: notch sockets centre at y 5.6% /
-   x 7.8%, 50%, 91.8%; the art window spans x 8.6-91.4%, y 3.3-68%. The move
-   panel sits from 62% to just above the bottom-centre socket, taking the
-   template's stat panel (Siege prints no HP/stamina there) plus the foot of
-   the art window, so the move text gets the most room the frame allows.
-   Type scales off the card width (cqw) so the fan, the sheet and desktop all
-   read the same card at different sizes. */
+/* ---------- Framed move cards (the Arena's Siegeling card) ----------
+   adventure.js#playCardMarkup builds each hand card as the Arena hand card
+   (game.js renderHandCardFace): the painted element/rarity frame (set as
+   --pcf-frame by applyCardFrame), the owner's notches in the perimeter
+   sockets, the standard card art in the art window, the name across the top
+   in outlined serif, and a cost badge hung under the name. Every number below
+   is the Arena's own (style.css .hand-card.element-frame, measured as % of the
+   card), so a Siegeling reads identically in both modes. The one change: the
+   info panel prints this move instead of HP/SPD pills and a move list.
+   Children use a pcf- prefix so the older .pc-* phone rules never reach them;
+   type scales off the card width (cqw), as the Arena's scales off its card. */
 .playcard.pc-framed{
   container-type:inline-size;
-  width:calc(var(--playcard-h) * .695); height:var(--playcard-h);
-  display:block; padding:0; border:0; border-radius:4.6% / 3.2%;
+  width:calc(var(--playcard-h) * 5 / 7); height:var(--playcard-h);
+  display:block; padding:0; border:0; border-radius:4.6% / 3.3%;
   background:var(--pcf-frame) center / 100% 100% no-repeat, var(--pcf-frame-base, none) center / 100% 100% no-repeat, #151b28;
   box-shadow:0 6px 16px rgba(0,0,0,.42);
   overflow:visible;
@@ -3690,111 +3690,125 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 .playcard.pc-framed.sig-card{box-shadow:0 6px 16px rgba(0,0,0,.42), 0 0 0 2px rgba(255,106,213,.85), 0 0 16px rgba(255,106,213,.5);}
 .playcard.pc-framed.selected{outline:none; box-shadow:0 12px 24px rgba(0,0,0,.5), 0 0 0 2px var(--accent), 0 0 14px rgba(255,154,60,.55);}
 .playcard-ghost.pc-framed{box-shadow:0 18px 34px rgba(0,0,0,.55), 0 0 0 2px var(--accent);}
-.hand-sheet-grid .playcard.pc-framed{width:100%; height:auto; aspect-ratio:639 / 919; padding:0;}
+.hand-sheet-grid .playcard.pc-framed{width:100%; height:auto; aspect-ratio:5 / 7; padding:0;}
 
-/* Art: the owner's standard Arena card art in the Arena's own art window
-   (style.css .hand-card.element-frame .card-art-hand), with the same fit, so
-   a dashboard-tuned placement lands where the editor showed it. */
+/* Art window: style.css .hand-card.element-frame .card-art-hand, with its img
+   fit (full window width, contain, capped at the window height) so the
+   dashboard's cardArtScale/offset transform lands exactly as in the Arena. */
 .pc-framed .pcf-art{
   position:absolute; left:8.5%; top:5.6%; width:82.8%; height:62.8%;
   display:flex; align-items:center; justify-content:center;
-  overflow:hidden; border-radius:2px; pointer-events:none;
+  border-radius:2px; pointer-events:none;
 }
 .pc-framed .pcf-art img{
-  width:auto; height:auto; max-width:100%; max-height:100%;
-  object-fit:contain; object-position:center; -webkit-user-drag:none;
+  display:block; width:100%; height:auto; max-height:100%;
+  object-fit:contain; object-position:center;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.16)); -webkit-user-drag:none;
 }
-.pc-framed .pcf-art-replace{--card-art-zoom:2.08; --card-art-focus-y:23%; --card-art-offset-y:1%;}
+.pc-framed .pcf-art-replace{overflow:hidden; --card-art-zoom:2.08; --card-art-focus-y:23%; --card-art-offset-y:1%;}
 .pc-framed .pcf-art-replace img{
   width:auto; height:calc(100% * var(--card-art-zoom)); flex-shrink:0;
-  max-width:none; max-height:none;
+  max-width:none; max-height:none; filter:none;
   object-fit:cover; object-position:center var(--card-art-focus-y);
   transform:translateY(var(--card-art-offset-y));
 }
+.pc-framed .pcf-art-fallback span{font-size:30cqw; line-height:1; filter:drop-shadow(0 3px 5px rgba(0,0,0,.6));}
 
-/* Title: "Siegeling" over "Move", on a dark plate under the top sockets. */
-.pc-framed .pcf-title{
-  position:absolute; left:10%; right:10%; top:11.4%; z-index:2;
-  display:flex; flex-direction:column; align-items:center; text-align:center;
-  padding:2.2cqw 3cqw 2.6cqw; border-radius:3cqw;
-  background:linear-gradient(180deg, rgba(6,8,14,.86), rgba(6,8,14,.62));
-  border:1px solid color-mix(in srgb, var(--el) 55%, rgba(255,255,255,.2));
-  line-height:1.05; pointer-events:none;
+/* Notch sockets: the Arena's dot (10.4% of the card) centred on the frame's
+   painted socket coordinates. */
+.pc-framed .pcf-notch{
+  position:absolute; z-index:2; width:10.4%; aspect-ratio:1; border-radius:50%;
+  transform:translate(-50%,-50%); pointer-events:none;
+  background:var(--notch-icon) center / cover no-repeat, var(--notch);
+  border:1px solid color-mix(in srgb, var(--notch) 75%, #000);
+  box-shadow:0 0 0 1px rgba(255,255,255,.12);
 }
-.pc-framed .pcf-owner,
-.pc-framed .pcf-name{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.pc-framed .pcf-owner{
-  font-size:7px; font-size:6.6cqw; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
-  color:color-mix(in srgb, var(--el) 70%, #fff);
+.pc-framed .pcf-n-TOP_LEFT{left:7.8%; top:5.7%;}
+.pc-framed .pcf-n-TOP{left:50%; top:5.6%;}
+.pc-framed .pcf-n-TOP_RIGHT{left:91.8%; top:5.7%;}
+.pc-framed .pcf-n-LEFT{left:7.7%; top:50%;}
+.pc-framed .pcf-n-RIGHT{left:91.9%; top:50%;}
+.pc-framed .pcf-n-BOTTOM_LEFT{left:7.6%; top:94.1%;}
+.pc-framed .pcf-n-BOTTOM{left:49.5%; top:94.3%;}
+.pc-framed .pcf-n-BOTTOM_RIGHT{left:91.7%; top:94.2%;}
+
+/* Name: the ability only, in the Arena's outlined serif over the art. */
+.pc-framed .pcf-title{
+  --pcf-title-fit:1;
+  position:absolute; left:13%; right:13%; top:10.6%; z-index:3;
+  text-align:center; white-space:nowrap; overflow:hidden; pointer-events:none;
+  /* Sized here, not on the span: an inline child of a 16px block keeps a
+     16px line box, which pushed the name down onto the cost badge. */
+  font-size:11px; font-size:calc(8.4cqw * var(--pcf-title-fit)); line-height:1.05;
 }
 .pc-framed .pcf-name{
-  font-size:10px; font-size:9.6cqw; font-weight:900; color:#fff;
-  text-shadow:0 1px 2px rgba(0,0,0,.9);
+  font-family:'Cinzel', Georgia, serif; font-weight:900; color:#fff;
+  text-shadow:-1px -1px 0 rgba(8,5,2,.9), 1px -1px 0 rgba(8,5,2,.9), -1px 1px 0 rgba(8,5,2,.9), 1px 1px 0 rgba(8,5,2,.9), 0 1px 4px rgba(0,0,0,.85);
 }
 
-/* The three top sockets: AP cost, effect glyph, element (or evolves-from). */
-.pc-framed .pcf-notch{
-  position:absolute; top:5.6%; z-index:3; width:14%; aspect-ratio:1;
-  transform:translate(-50%,-50%); border-radius:50%;
-  display:flex; align-items:center; justify-content:center;
-  font-size:8px; font-size:7.6cqw; line-height:1; pointer-events:none;
-}
-.pc-framed .pcf-tl{left:7.8%;} .pc-framed .pcf-tc{left:50%;} .pc-framed .pcf-tr{left:92.2%;}
+/* Cost: the Arena's hand cost badge (game.js renderHandCostBadge), hung under
+   the name, with an AP orb where the Arena shows an energy pip. */
 .pc-framed .pcf-cost{
-  width:19%; flex-direction:column; gap:0;
-  background:radial-gradient(circle at 35% 30%, #ffe2a8, #ff9a3c 62%, #b8561a);
-  border:1.5px solid #fff1c4; color:#1a1206; font-weight:900;
-  font-size:12px; font-size:10.5cqw; box-shadow:0 2px 6px rgba(0,0,0,.55);
+  position:absolute; left:13%; top:16.3%; z-index:3;
+  display:flex; align-items:center; gap:.3em;
+  padding:.1em .34em .1em .24em; border-radius:999px;
+  font-size:9px; font-size:6.5cqw; line-height:1;
+  background:rgba(6,9,18,.78); border:1px solid rgba(255,190,90,.8);
+  box-shadow:0 1px 4px rgba(0,0,0,.55); pointer-events:none;
 }
-.pc-framed .pcf-cost small{font-size:.48em; letter-spacing:.06em; margin-top:-1px;}
-.pc-framed .pcf-cost.free{background:radial-gradient(circle at 35% 30%, #d6ffe0, #3ce08a 62%, #1d7a47); border-color:#d6ffe0; color:#062012;}
-.pc-framed .pcf-cost.short{background:radial-gradient(circle at 35% 30%, #ffd0c4, #e2553e 62%, #7a1d12); border-color:#ffb3a3; color:#fff;}
-.pc-framed .pcf-kind,
-.pc-framed .pcf-el{background:rgba(6,8,14,.78); border:1px solid rgba(255,255,255,.35);}
-.pc-framed .pcf-evofrom{width:17%; overflow:hidden; background:rgba(6,8,14,.85); border:1.5px solid #ffd066;}
-.pc-framed .pcf-evofrom img{width:118%; height:118%; object-fit:contain; object-position:50% 85%;}
-
-.pc-framed .pcf-ribbon{
-  position:absolute; left:50%; top:57.6%; z-index:2; transform:translateX(-50%);
-  padding:.7cqw 3.4cqw; border-radius:99px; white-space:nowrap;
-  font-size:6px; font-size:5.8cqw; font-weight:900; letter-spacing:.08em;
-  background:rgba(6,8,14,.85); border:1px solid currentColor; pointer-events:none;
+.pc-framed .pcf-cost i{
+  width:1.15em; height:1.15em; border-radius:50%;
+  background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.75), #ffb43c 60%, #5a3206);
+  border:1px solid rgba(255,245,220,.5); box-shadow:0 0 4px rgba(255,180,60,.6);
 }
-.pc-framed .pcf-ribbon.adv{color:#ffd066;}
-.pc-framed .pcf-ribbon.evo{color:#ffd066;}
-.pc-framed .pcf-ribbon.sig{color:#ff9be4;}
+.pc-framed .pcf-cost span{font-weight:800; color:#fff6dc; letter-spacing:.01em; text-shadow:0 1px 2px rgba(0,0,0,.8);}
+.pc-framed .pcf-cost.free{border-color:rgba(120,240,170,.8);}
+.pc-framed .pcf-cost.free i{background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.75), #3ce08a 60%, #0b3a20);}
+.pc-framed .pcf-cost.short{border-color:rgba(255,120,100,.9);}
+.pc-framed .pcf-cost.short i{background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.7), #e2553e 60%, #3a0c06);}
 
-/* Move panel: icon-led rows, then the rules text in whatever room is left. */
+/* Evolution: the Arena's top-right "Evo" chip (style.css .card-corner-evo). */
+.pc-framed .pcf-evo{
+  position:absolute; right:13.5%; top:2.6%; height:6%; max-width:34%; z-index:3;
+  display:inline-flex; align-items:center; gap:3px; padding:0 .45em;
+  font-size:8px; font-size:6cqw; border-radius:999px;
+  background:rgba(8,10,18,.82); border:1px solid rgba(255,244,214,.42);
+  box-shadow:0 1px 3px rgba(0,0,0,.5); pointer-events:none;
+}
+.pc-framed .pcf-evo b{color:#ffe15a; font-weight:900; font-size:.74em; letter-spacing:.08em; text-transform:uppercase;}
+.pc-framed .pcf-evo-thumb{width:2.3em; height:2.3em; margin:-.4em -.15em -.4em 0;}
+.pc-framed .pcf-evo-thumb img{display:block; width:100%; height:100%; object-fit:cover; filter:drop-shadow(0 0 1px rgba(0,0,0,.9));}
+.pc-framed .pcf-evo-name{min-width:0; color:#f4f8ff; font-weight:700; font-size:.8em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+/* Info panel: where the Arena prints HP/SPD and its move list, this card's
+   move only, printed straight on the painted panel like the Arena's summary. */
 .pc-framed .pcf-panel{
   --pcf-fit:1;
-  position:absolute; left:9.6%; right:9.6%; top:63.4%; bottom:10.6%; z-index:2;
-  display:flex; flex-direction:column; gap:.9cqw; overflow:hidden;
-  padding:2cqw 3cqw; border-radius:2.6cqw;
-  background:linear-gradient(180deg, rgba(8,10,18,.84), rgba(8,10,18,.72));
-  border:1px solid color-mix(in srgb, var(--el) 50%, rgba(255,255,255,.18));
-  color:#f3f6ff; text-shadow:0 1px 1px rgba(0,0,0,.85); pointer-events:none;
+  position:absolute; left:11.5%; right:11.5%; top:71.2%; bottom:7.4%; z-index:2;
+  display:flex; flex-direction:column; justify-content:flex-start; gap:.8cqw; overflow:hidden;
+  color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.88), 0 0 3px rgba(0,0,0,.75); pointer-events:none;
 }
 .pc-framed .pcf-row{
-  flex:0 0 auto; display:flex; align-items:center; flex-wrap:wrap; gap:.4em;
-  font-size:8px; font-size:calc(7.4cqw * var(--pcf-fit)); font-weight:750; line-height:1.12;
+  flex:0 0 auto; display:flex; align-items:center; flex-wrap:wrap; gap:.35em;
+  font-size:8px; font-size:calc(7cqw * var(--pcf-fit)); font-weight:800; line-height:1.15;
 }
-.pc-framed .pcf-main{font-size:9px; font-size:calc(8.8cqw * var(--pcf-fit)); font-weight:900;}
-.pc-framed .pcf-main.dmg .pcf-eff{color:#ffa088;}
-.pc-framed .pcf-main.heal .pcf-eff{color:#7af0a8;}
-.pc-framed .pcf-main.shield .pcf-eff{color:#8fe6ff;}
-.pc-framed .pcf-main.buff .pcf-eff{color:#9fd2ff;}
-.pc-framed .pcf-main.evo .pcf-eff{color:#ffd066;}
+.pc-framed .pcf-main{font-size:9px; font-size:calc(8.4cqw * var(--pcf-fit)); font-weight:900;}
+.pc-framed .pcf-main.dmg .pcf-eff{color:#ffb39e;}
+.pc-framed .pcf-main.heal .pcf-eff{color:#8ff5b6;}
+.pc-framed .pcf-main.shield .pcf-eff{color:#a8ecff;}
+.pc-framed .pcf-main.buff .pcf-eff{color:#b8dcff;}
+.pc-framed .pcf-main.evo .pcf-eff{color:#ffe07a;}
 .pc-framed .pcf-main.evo b{color:#fff;}
-.pc-framed .pcf-eff .pc-boost{color:#7af0a8;}
-.pc-framed .pcf-eff s{opacity:.55; font-weight:600; margin-left:2px;}
-.pc-framed .pcf-tgt{color:#e7ecff;}
-.pc-framed .pcf-status{color:#d9b4ff;}
-.pc-framed .pcf-req{color:#ffe6a6;}
-.pc-framed .pcf-adv{color:#ffe29a; font-weight:700;}
+.pc-framed .pcf-eff .pc-boost{color:#8ff5b6;}
+.pc-framed .pcf-eff s{opacity:.6; font-weight:600; margin-left:2px;}
+.pc-framed .pcf-tgt{color:#f1f4ff;}
+.pc-framed .pcf-status{color:#e4c8ff;}
+.pc-framed .pcf-req{color:#fff0bd;}
+.pc-framed .pcf-adv{color:#ffe7a6;}
 .pc-framed .pcf-gauge{display:block;}
 .pc-framed .pcf-gaugebar{
   position:relative; height:1.5em; border-radius:99px; overflow:hidden;
-  background:#0c1017; border:1px solid rgba(255,208,102,.5);
+  background:rgba(8,10,18,.8); border:1px solid rgba(255,208,102,.6);
 }
 .pc-framed .pcf-gaugebar i{display:block; height:100%; background:linear-gradient(90deg,#8a6d1a,#ffd066);}
 .pc-framed .pcf-gaugebar span{
@@ -3807,8 +3821,6 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 .pc-framed.sig-card .pcf-gaugebar i{background:linear-gradient(90deg,#7a1f63,#ff6ad5);}
 .pc-framed .pcf-desc{
   flex:1 1 auto; min-height:0; overflow:hidden;
-  font-size:7px; font-size:calc(6.4cqw * var(--pcf-fit)); font-weight:600; line-height:1.25; color:#c7cee3;
+  font-size:7px; font-size:calc(6.2cqw * var(--pcf-fit)); font-weight:700; line-height:1.25; color:#eef1fa;
   display:-webkit-box; -webkit-box-orient:vertical;
 }
-.pc-framed .pcf-art-fallback{align-items:center; padding-bottom:14%;}
-.pc-framed .pcf-art-fallback span{font-size:34cqw; line-height:1; filter:drop-shadow(0 3px 5px rgba(0,0,0,.6));}

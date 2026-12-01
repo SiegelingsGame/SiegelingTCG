@@ -1,5 +1,20 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege hand cards rebuilt as the Arena's Siegeling card; ability name only.**
+  - **Client (`adventure.js?v=181`, `adventure.css?v=121`).** The card face now copies the Arena hand card (`game.js` `renderHandCardFace` / `style.css` `.hand-card.element-frame`), using geometry measured off a live Arena render.
+    - 5:7 card on the painted element/rarity frame.
+    - The owner's notches in the perimeter sockets (`img/notches/notch-*`).
+    - Standard card art in the Arena's art window (8.5%/5.6%, 82.8% x 62.8%), with its exact img fit: full width, contain, capped at the window height, then the dashboard `cardArtScale`/offset transform.
+    - The name sits at 10.6% in outlined Cinzel/Georgia and shows the ability name only. The Siegeling name and the dark plate over the art are gone. `fitPlayCards` shrinks a long name to fit.
+    - An Arena-style cost badge under the name, with an AP orb (green when free, red when short).
+    - Evolution cards get the Arena's top-right "Evo" chip with the precursor's card art.
+    - The move details are printed straight on the painted info panel. The effect-glyph and element sockets and the ribbons are gone, because those sockets now show notches.
+  - **Server (`SiegeService`).** Cards carry the owner's `notches`; Evolution cards also carry `evolveToNotches`.
+  - **Verification.**
+    - Reference: `renderHandCardFace` rendered with live Sundile/Raydile/Ice-Wee data from the production card editor API in a throwaway harness (deleted).
+    - Siege battle on local Spring Boot with those cards' live `cardArt` injected, at 390x844 and 1920x1080: the same art placement, notches and title position as the reference. No page errors.
+    - Siege tests: 290 run, 0 failures.
+
 - December 1, 2026 **Siege hand cards show the standard card art, not the battle sprite.**
   - **Server (`SiegeService`).** Every hand and pile card carries `cardArt`: the owner's current form's standard Arena art (`cardArtUrl`, `cardArtMode` and the dashboard offset/scale/rotation). Evolution cards also carry `evolveToCardArt`. Knight cards still use the knight's full-card art as the frame.
   - **Client (`adventure.js?v=180`, `adventure.css?v=120`).** `cardArtWindow` draws that art in the Arena's own art window (8.5%/5.6%, 82.8% x 62.8%).
