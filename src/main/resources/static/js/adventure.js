@@ -5921,11 +5921,15 @@
     if (card.advantaged && card.advantageText) {
       rows += '<div class="pcf-row pcf-adv">◆ ' + esc(card.advantageText) + '</div>';
     }
-    // The Signature's description restates the gauge rule the rows above
-    // already draw; its effect text is the part after the first sentence.
-    var desc = String(card.description || '');
-    if (card.signature) desc = desc.replace(/^ULTIMATE[^.]*\.\s*/, '');
-    if (desc) rows += '<div class="pcf-desc">' + esc(desc) + '</div>';
+    // Only an Ultimate keeps text on the face: it is written for Siege. An
+    // ordinary move's description is the board game's printed text, whose
+    // numbers Siege rescales (the aim tray hides it for the same reason), and
+    // the rows above already say what the move does. The Signature's text
+    // restates the gauge rule the rows draw, so it starts after that sentence.
+    if (card.signature) {
+      var desc = String(card.description || '').replace(/^ULTIMATE[^.]*\.\s*/, '');
+      if (desc) rows += '<div class="pcf-desc">' + esc(desc) + '</div>';
+    }
     return rows;
   }
 

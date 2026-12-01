@@ -2,7 +2,12 @@ Original prompt: The turn ledger should say who used the effect or attack, the d
 
 - December 1, 2026 **Siege Evolve cards: progress bar only.**
   - **Change (`adventure.js?v=187`, `adventure.css?v=127`).** The Evolve card's info panel keeps only the evolution progress bar ("⏳ 0/5 AP", "✓ Evolve ready"), centred and slightly larger. The "→ <form>" row repeated the card's name ("Evolve: Ice-Cue-Wee"). The rules sentence ("Use 5 AP of … moves. Lasts this battle.") cluttered the face; it still lives in the card's description, which the card's detail and aim views show.
-  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: both Evolve cards show only the bar beside the AP plate, move cards are unchanged, and there are no page errors.
+  - **Move cards (`adventure.js?v=188`).** The printed description is also gone from ordinary move faces. It is the board game's text, whose numbers Siege rescales: Pep Talk read "Heal 4" over "Heal 1 ally for 2". The aim tray already hides that text for the same reason, and the rows say what the move does. Ultimates keep their Siege-written text.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080:
+    - Both Evolve cards show only the bar beside the AP plate.
+    - Tapping an Evolve card still opens the aim tray with its full rules text.
+    - Pep Talk shows only "Heal 4 / Ally".
+    - No page errors.
 
 - December 1, 2026 **Siege card cost plate styled like the app's AP wing.**
   - **Change (`adventure.css?v=126`, `adventure.js?v=186`).** The round gold gem in the info panel's right side is replaced by a small copy of the battle dock's AP wing (`siege-fab.css` `.sfab-ap-wing`): the same navy gradient plate and light-blue rim, the number in the app's rounded type, a letter-spaced "AP" label, and the HUD's gold pips (one per point, lit where the AP in hand covers it; numbers only above 5).
