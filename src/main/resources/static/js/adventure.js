@@ -6017,11 +6017,14 @@
       : '';
     return (knightCard ? '<div class="pcf-art"></div>' : cardArtWindow(cardArt, frameEl)) +
       (knightCard ? '' : cardNotchesMarkup(evo ? card.evolveToNotches : card.notches)) +
-      '<div class="pcf-title"><span class="pcf-name">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>' +
+      // A knight's full-card art puts its shield emblem where the Siegeling
+      // frame prints the name, so kit moves head the info panel instead.
+      (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>') +
       '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         '<span>' + cost + '</span><small>AP</small></div>' +
       evoChip +
-      '<div class="pcf-panel">' + (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
+      '<div class="pcf-panel">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name">' + esc(moveTitle(card)) + '</span></div>' : '') +
+        (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) + '"></span>';
   }
 

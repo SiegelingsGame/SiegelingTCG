@@ -1,11 +1,10 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
-- December 1, 2026 **Siege card cost is a big AP gem.**
-  - **Change (`adventure.css?v=122`, `adventure.js?v=182`).** The small cost pill under the name is replaced by a large round AP gem (25% of card width, number at 15cqw over a small "AP"). It hangs off the card's left edge between the top-left and left notch sockets, so it never covers a notch or the name.
-    - It stays visible on the fan, where each card's left edge sits on top of the card before it.
-    - Gold when you can afford it, green when free, red when short.
-    - The hand sheet grid gets 14px of left padding so the gem is not clipped.
-  - **Verification.** `node --check`. A local Siege battle at 390x844 (fan) and 1920x1080 (hand sheet): the gems show 1/2/0, no notches are covered, nothing is clipped, and there are no page errors.
+- December 1, 2026 **Siege card cost is a big AP plate on the top band; kit move names head the panel.**
+  - **Cost (`adventure.css?v=123`, `adventure.js?v=183`).** The cost is a large AP plate on the frame's top band, between the top-left (7.8%) and top (50%) notch sockets. That is the slot the Arena's cost chip uses: above the name, fully inside the card, covering no notch. It shows a big number plus "AP": gold when affordable, green when free, red when short.
+    - An earlier version hung the gem off the card's left edge. The owner did not want it off the card, so it was replaced before deploy, and the hand-sheet padding added for it was removed.
+  - **Knight kit cards.** The SiegeKnight full-card art puts its shield emblem where the name would print, so on these cards the move name moves to the first row of the info panel, in the same outlined serif.
+  - **Verification.** `node --check`. A local Siege battle at 390x844 (fan) and 1920x1080 (hand sheet): the plates read 1/2/0 inside the top band with the notches clear, "Pep Talk" heads the knight card's panel clear of the shield, and there are no page errors.
 
 - December 1, 2026 **Siege hand cards rebuilt as the Arena's Siegeling card; ability name only.**
   - **Client (`adventure.js?v=181`, `adventure.css?v=121`).** The card face now copies the Arena hand card (`game.js` `renderHandCardFace` / `style.css` `.hand-card.element-frame`), using geometry measured off a live Arena render.
