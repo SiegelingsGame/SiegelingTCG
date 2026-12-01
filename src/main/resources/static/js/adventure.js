@@ -7230,7 +7230,7 @@
      copied), so their click handlers, waiting/queued states and the AP→charge
      animation keep working unchanged; they go back to #battleHud when the
      layout leaves portrait. */
-  var SIEGE_FAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
+  var SIEGE_FAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 1199px) and (orientation: portrait)') : null;
   var siegeNav = null;
   var sfab = { menu: null, page: 'root', aimCardId: null, aimTargetId: null, previewNodeId: null, face: null,
     detail: null, detailReturn: null, mapView: 'root', suppressClose: false };

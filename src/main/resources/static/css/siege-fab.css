@@ -1,7 +1,8 @@
-/* Siege on a portrait phone: the map's and battle's bottom halves built around
-   the shield FAB (adventure.js "phone FAB dock"). Everything here is keyed off
-   body.siege-fab, which syncSiegeFab() sets only for (max-width:767px) and
-   (orientation:portrait); every other layout keeps adventure.css / siege-next.css.
+/* Siege in portrait (phones and tablets): the map's and battle's bottom halves
+   built around the shield FAB (adventure.js "phone FAB dock"). Everything here
+   is keyed off body.siege-fab, which syncSiegeFab() sets only for
+   (max-width:1199px) and (orientation:portrait); tablets get the scaled-up
+   block at the end of this file; every other layout keeps adventure.css / siege-next.css.
    Geometry comes from shield-navigation.css (--sn-fab-*, --sn-flank-*,
    --sn-dock-h), so wings, trays and the FAB share one ring. Stacking: tray
    (--sn-z - 2) under the dock's wings (- 1) under the FAB (--sn-z, 58 here).
@@ -980,3 +981,77 @@ body.siege-fab[data-screen="battleScreen"] .battle-stage {
 body.siege-fab[data-screen="battleScreen"] .battle-log { display: none !important; }
 /* A lighter dock fade lets the arena read through to the bottom edge. */
 body.siege-fab[data-screen="battleScreen"] .sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }
+
+/* ---- Tablets in portrait ------------------------------------------------- */
+/* The same full-screen battle, scaled up for an iPad's width rather than left
+   at phone size in the middle of it. Two steps: iPad mini/Air/Pro 11 (600px+)
+   and Pro 12.9 (960px+). The tracker and unit plates use zoom because no code
+   measures them; the art, cards and dock get real sizes, since Safari reports
+   getBoundingClientRect of a zoomed element in unzoomed units and the drag
+   targeting, FX and tray fitting all measure those. --sn-dock-h and
+   --sfab-tray-w are resolved where they are declared, so they are restated
+   here with the bigger FAB geometry. */
+@media (min-width: 600px) {
+  body.siege-fab {
+    --sfab-k: 1.3;
+    --sn-fab-size: 80px;
+    --sn-flank-h: 70px;
+    --sn-flank-r: 45px;
+    --sn-flank-tuck: 28.3px;
+    --sn-dock-h: calc(var(--sn-fab-bottom) + var(--sn-fab-size) / 2 + var(--sn-flank-h) / 2 + 8px);
+    --sfab-flank-max: 300px;
+    --sfab-tray-w: calc(
+      2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck)) / 2, var(--sfab-flank-max))
+      + 2 * var(--sn-flank-tuck) - 32px);
+  }
+  body.siege-fab[data-screen="battleScreen"] { --playcard-w: 150px; --playcard-h: 210px; }
+  body.siege-fab .sn-flank { max-width: var(--sfab-flank-max); }
+  body.siege-fab .sfab-wing { font-size: 19px; }
+  body.siege-fab #battleDock #endTurnBtn.sfab-end { font-size: 19px; }
+  body.siege-fab #battleDock #endTurnBtn.sfab-end::after { font-size: 22px; }
+  body.siege-fab .sfab-ap-wing .ap-label { font-size: 14px; }
+  body.siege-fab .sfab-ap-wing .ap-pip { width: 14px; height: 14px; }
+  body.siege-fab .sfab-ap-wing .ap-display { gap: 6px; }
+  .sfab-pile { min-height: 24px; padding: 0 10px; font-size: 13px; }
+  .sfab-pile svg { width: 13px; height: 13px; }
+  .sfab-rim { height: 28px; min-width: 40px; padding: 0 10px; font-size: 14px; }
+  .sfab-rim > span { font-size: 14px; }
+  .sfab-hp-chip svg, .sfab-charge-chip svg { width: 16px; height: 16px; }
+  .sfab-hint { width: min(70vw, 520px); font-size: 14px; }
+
+  body.siege-fab[data-screen="battleScreen"] .battle-top { zoom: var(--sfab-k); }
+  body.siege-fab[data-screen="battleScreen"] .sprite {
+    width: calc(150px * var(--sprite-scale, 1));
+    max-width: calc(28vw * var(--sprite-scale, 1));
+  }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art { height: calc(140px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art img { max-height: calc(140px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art-fallback span { font-size: calc(86px * var(--sprite-scale, 1)); }
+  /* The plate is zoomed, so its box is the sprite's width divided by k. */
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-plate { zoom: var(--sfab-k); }
+  body.siege-fab[data-screen="battleScreen"] .foe-line,
+  body.siege-fab[data-screen="battleScreen"] .ally-line { min-height: 190px; }
+}
+@media (min-width: 960px) {
+  body.siege-fab {
+    --sfab-k: 1.55;
+    --sn-fab-size: 92px;
+    --sn-flank-h: 80px;
+    --sn-flank-r: 51px;
+    --sn-flank-tuck: 31.6px;
+    --sfab-flank-max: 360px;
+  }
+  body.siege-fab[data-screen="battleScreen"] { --playcard-w: 180px; --playcard-h: 252px; }
+  body.siege-fab .sfab-wing,
+  body.siege-fab #battleDock #endTurnBtn.sfab-end { font-size: 22px; }
+  body.siege-fab .sfab-ap-wing .ap-pip { width: 17px; height: 17px; }
+  .sfab-rim { height: 32px; font-size: 16px; }
+  .sfab-rim > span { font-size: 16px; }
+  body.siege-fab[data-screen="battleScreen"] .sprite {
+    width: calc(180px * var(--sprite-scale, 1));
+  }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art { height: calc(170px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art img { max-height: calc(170px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .foe-line,
+  body.siege-fab[data-screen="battleScreen"] .ally-line { min-height: 230px; }
+}

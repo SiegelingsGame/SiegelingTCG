@@ -1,5 +1,19 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait layout on tablets, scaled up.**
+  - **Change (`adventure.js?v=196`, `siege-fab.css?v=22`).** `SIEGE_FAB_QUERY` widens from `(max-width:767px)` to `(max-width:1199px)` in portrait. iPads in portrait now get the full-screen arena with the shield FAB dock, on both the map and battle screens. Before, they got the old boxed layout with a top bar, knight plate, ledger and HUD row.
+    - A tablet block at the end of `siege-fab.css` scales everything up, in two steps: 600px+ (k 1.3) and 960px+ (k 1.55).
+    - FAB 80/92px, with the flank height/radius/tuck and `--sn-dock-h`/`--sfab-tray-w` restated for that geometry. Wing, pile, rim-chip and hint type are larger, and flanks are up to 300/360px wide.
+    - Hand cards are 150x210 / 180x252.
+    - Unit art is 140/170px, and formation lines are 190/230px.
+    - The tracker and unit plates use `zoom`, because nothing measures them. Art, cards and dock get real sizes, because Safari reports `getBoundingClientRect` of zoomed elements in unzoomed units, and drag targeting, FX and tray fitting all measure those.
+  - **Verification.** Local Siege battle in headless Chromium:
+    - 768x1024, 820x1180 and 1024x1366: FAB layout, tracker 99/118px tall, nothing clipped. At 820x1180 the knight menu tray opens above the dock at full tray width.
+    - The tablet map screen renders with the larger FAB and does not scroll.
+    - Phones are unchanged: 390x844 and 320x568, where the compact-tracker fit still applies.
+    - Landscape 1180x820 and desktop 1920x1080 keep their layouts.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait battle always fits: tracker shrinks first, then the hand.**
   - **Change (`adventure.js?v=195`, `siege-fab.css?v=21`).** On short portrait phones the enemy plates were clipped at the top of the battlefield. At 320x568 the stage got 254px, but its two formation lines need about 324px.
     - `fitSiegeBattleHeight` runs at the end of `renderBattle` and on resize. It measures what both lines need (each line's min-height or its tallest unit, plus 8px and the stage padding).
