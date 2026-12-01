@@ -5,6 +5,7 @@ import com.sieglings.model.Card;
 import com.sieglings.model.ElementalAfflictionCatalog;
 import com.sieglings.model.ElementalAfflictionDef;
 import com.sieglings.model.Move;
+import com.sieglings.model.Notch;
 import com.sieglings.model.SieglingCard;
 import com.sieglings.model.TrainerCard;
 import com.sieglings.model.enums.Element;
@@ -1711,7 +1712,10 @@ public class SiegeContentService {
                     || isSignature(card.getSpec())) continue;
             AbilitySpec spec = toSpec(moves.get(rng.nextInt(moves.size())));
             hand.set(i, new SiegeCard(card.getInstanceId(), ownerId, spec));
-            out.add(specToPreviewMap(spec));
+            Map<String, Object> preview = specToPreviewMap(spec);
+            // The flip shows the evolved form's arena card, not a blank rectangle.
+            preview.put("face", sieglingPlayFace(evo));
+            out.add(preview);
         }
         return out;
     }
@@ -1813,6 +1817,103 @@ public class SiegeContentService {
             if (ticket < 0) return i;
         }
         return cards.size() - 1;
+    }
+
+    /**
+     * The arena card a Siege move is printed on. The client draws this frame
+     * (art, notches, rarity, printed HP/SPD) and writes only this move into
+     * the description box. An evolution-line card keeps its "evolves from"
+     * chip, because that is part of the card the binder shows.
+     */
+    Map<String, Object> sieglingPlayFace(SieglingCard card) {
+        Map<String, Object> face = new LinkedHashMap<>();
+        face.put("kind", "SIEGLING");
+        putSieglingFace(face, card);
+        return face;
+    }
+
+    /**
+     * The evolution action's face: the next stage's own card. The description
+     * the client prints is the Siege requirement (gauge, then AP), not the
+     * evolved form's move list.
+     */
+    Map<String, Object> evolutionPlayFace(SieglingCard card) {
+        Map<String, Object> face = sieglingPlayFace(card);
+        face.put("kind", "EVOLUTION");
+        face.put("evolveGauge", SiegeBattle.EVOLVE_GAUGE);
+        return face;
+    }
+
+    /** The SiegeKnight card the arena uses, so a knight move wears that frame. */
+    Map<String, Object> knightPlayFace(TrainerCard knight) {
+        Map<String, Object> face = new LinkedHashMap<>();
+        face.put("kind", "KNIGHT");
+        face.put("cardName", knight.getName());
+        face.put("element", knight.getElement() == null ? "NEUTRAL" : knight.getElement().name());
+        putCardArt(face, knight);
+        if (knight.getCardTemplate() != null && !knight.getCardTemplate().isBlank()) {
+            face.put("cardTemplate", knight.getCardTemplate());
+        }
+        return face;
+    }
+
+    private void putSieglingFace(Map<String, Object> face, SieglingCard card) {
+        face.put("cardName", card.getName());
+        face.put("element", card.getElement() == null ? "NEUTRAL" : card.getElement().name());
+        face.put("rarity", card.getRarity() == null ? "COMMON" : card.getRarity().name());
+        face.put("health", card.getHealth());
+        face.put("speed", card.getSpeed());
+        putCardArt(face, card);
+        List<Map<String, String>> notches = new ArrayList<>();
+        if (card.getNotches() != null) {
+            for (Notch notch : card.getNotches()) {
+                if (notch == null || notch.direction() == null) continue;
+                Map<String, String> row = new LinkedHashMap<>();
+                row.put("direction", notch.direction().name());
+                row.put("element", notch.element() == null ? "NEUTRAL" : notch.element().name());
+                notches.add(row);
+            }
+        }
+        face.put("notches", notches);
+        if (card.isEvolutionCard()) {
+            String fromName = card.getEvolvesFromName();
+            if (fromName == null || fromName.isBlank()) fromName = titleFromId(card.getEvolvesFromId());
+            if (fromName != null && !fromName.isBlank()) face.put("evolvesFromName", fromName);
+            findAnySiegling(card.getEvolvesFromId()).ifPresent(source -> {
+                String mode = source.getCardArtMode() == null ? "" : source.getCardArtMode().trim();
+                String url = source.getCardArtUrl();
+                // Only a cut-out creature reads at chip size; a full illustration
+                // would be an unreadable postage stamp. Same rule as the binder.
+                if ("OVERLAY".equalsIgnoreCase(mode) && url != null && !url.isBlank()) {
+                    face.put("evolvesFromArt", url.trim());
+                }
+            });
+        }
+    }
+
+    private static void putCardArt(Map<String, Object> face, Card card) {
+        String url = card.getCardArtUrl();
+        if (url != null && !url.isBlank()) face.put("artUrl", url.trim());
+        String mode = card.getCardArtMode();
+        if (mode != null && !mode.isBlank()) face.put("artMode", mode.trim().toUpperCase(Locale.ROOT));
+        if (card.getCardArtScale() != null) face.put("artScale", card.getCardArtScale());
+        if (card.getCardArtOffsetXPct() != null) face.put("artOffsetXPct", card.getCardArtOffsetXPct());
+        if (card.getCardArtOffsetYPct() != null) face.put("artOffsetYPct", card.getCardArtOffsetYPct());
+        if (card.getCardArtOffsetX() != null) face.put("artOffsetX", card.getCardArtOffsetX());
+        if (card.getCardArtOffsetY() != null) face.put("artOffsetY", card.getCardArtOffsetY());
+        if (card.getCardArtRotation() != null) face.put("artRotation", card.getCardArtRotation());
+    }
+
+    private static String titleFromId(String id) {
+        if (id == null || id.isBlank()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String part : id.split("[-_\\s]+")) {
+            if (part.isBlank()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) sb.append(part.substring(1));
+        }
+        return sb.toString();
     }
 
     /** A random selectable Siegeling not already in the warband, if any. */

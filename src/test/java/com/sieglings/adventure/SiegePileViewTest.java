@@ -105,6 +105,58 @@ class SiegePileViewTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void everyCardCarriesTheArenaFaceItIsPrintedOn() {
+        String token = startRunInBattle();
+        Map<String, Object> b = battle(siegeService.state(token));
+        List<Map<String, Object>> cards = new ArrayList<>();
+        cards.addAll(pile(b, "hand"));
+        cards.addAll(pile(b, "deck"));
+        cards.addAll(pile(b, "discard"));
+        assertFalse(cards.isEmpty());
+
+        boolean sawSiegling = false;
+        boolean sawKnight = false;
+        boolean sawEvolution = false;
+        boolean sawSignature = false;
+        for (Map<String, Object> card : cards) {
+            Map<String, Object> face = (Map<String, Object>) card.get("face");
+            assertNotNull(face, card.get("name") + " has an arena face");
+            String kind = String.valueOf(face.get("kind"));
+            assertNotNull(face.get("cardName"), kind + " face names its card");
+            assertNotNull(face.get("element"), kind + " face has an element");
+            if ("SIEGLING".equals(kind)) {
+                sawSiegling = true;
+                assertNotNull(face.get("health"), "printed HP is on the Siegeling card");
+                assertNotNull(face.get("speed"), "printed SPD is on the Siegeling card");
+                assertTrue(face.get("notches") instanceof List, "notches travel with the card");
+                assertEquals(card.get("ownerName"), face.get("cardName"),
+                        "a move is printed on its owner's card");
+                if (Boolean.TRUE.equals(card.get("signature"))) sawSignature = true;
+            } else if ("KNIGHT".equals(kind)) {
+                sawKnight = true;
+                assertEquals(card.get("ownerName"), face.get("cardName"));
+            } else if ("EVOLUTION".equals(kind)) {
+                sawEvolution = true;
+                assertTrue(String.valueOf(face.get("evolvesFromName")).length() > 0,
+                        "an evolution card says what it evolves from");
+                assertNotNull(face.get("evolveGauge"), "the gauge requirement travels with the card");
+                assertTrue(String.valueOf(card.get("name")).startsWith("Evolve:"),
+                        "the move name stays the evolution action");
+            } else {
+                throw new AssertionError("unexpected face kind " + kind);
+            }
+            // The wire name stays the move. The client joins it with the Siegeling.
+            assertNotNull(card.get("name"));
+            assertFalse(String.valueOf(card.get("name")).contains(" · "),
+                    "the server does not pre-join the display name");
+        }
+        assertTrue(sawSiegling, "the opening battle deals Siegeling moves");
+        assertTrue(sawKnight, "the knight's move is in the deck");
+        assertTrue(sawEvolution || sawSignature, "each Siegeling deals an evolution card or a signature");
+    }
+
+    @Test
     void drawPileIsSortedRatherThanInDrawOrder() {
         String token = startRunInBattle();
         SiegeRun run = siegeService.lookup(token).orElseThrow();

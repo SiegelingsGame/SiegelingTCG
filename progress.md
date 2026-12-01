@@ -1,3 +1,11 @@
+Original prompt: Redesign the siege cards to use the Siegeling template and card from arena but the description box has the move details of that move only. The name says the Siegeling name and move name. Evolution cards use the evolution card and have description field with the requirements for that card.
+
+- November 30, 2026 **Siege hand cards are printed on the arena card they belong to.**
+  - **Server.** Each hand, deck, and discard card now carries a `face`. A move uses the owner's current form (`sieglingPlayFace`: art, notches, rarity, printed HP/SPD, evolves-from chip). An `evo:` action uses the next stage's card (`evolutionPlayFace`). A knight move uses the SiegeKnight card (`knightPlayFace`). The same face rides the evolve-flip preview.
+  - **Client.** `playCardMarkup` paints that face with `card-face.css`, the landing binder's frame. The name band is the Siegeling (or knight) on one line and the move on the next. The description is only this move, in Siege numbers (damage, target, status, advantage). An evolution card's box is three lines: who it evolves from, the gauge, and the AP to become that form for the battle. A card the catalog cannot identify keeps the old text tile.
+  - **Pins.** `card-face.css?v=11` on `adventure.html`, `adventure.css?v=121`, `adventure.js?v=181`, `siege-fab.css?v=18`. The fan card is the frame's 639×919 ratio.
+  - **Verification.** `node --check` on `adventure.js`. `SiegePileViewTest` (including `everyCardCarriesTheArenaFaceItIsPrintedOn`) passes. Headless Chrome against a live battle at 390×844, 844×390, and 1920×1080: strike cards show the owner's frame with only that move in the box, evolution cards show the next form (Raydile / Ice-Cue-Wee) with From / Gauge / AP lines fully inside the panel, and the knight move uses the SiegeKnight card. The hand sheet and deck pile use the same faces.
+
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
 - November 30, 2026 **Landing page autoplays the Loading Theme; music carries across pages and loading screens.**
