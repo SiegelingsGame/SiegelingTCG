@@ -3480,6 +3480,9 @@
 
   function deckRow(d, action) {
     var lead = byId(d.lead) || CARDS[0];
+    // The card back of the deck's main element stands behind its Siegeling.
+    var themeEl = d.mainEl || lead.element;
+    var back = cardBackEntry(themeEl);
     var total = (d.w || 0) + (d.l || 0);
     var rate = total ? Math.round(d.w / total * 100) : 0;
     // Openable, but not a <button>: a preset row already carries its Unlock
@@ -3488,9 +3491,10 @@
     return '<article class="sg-deckrow' + (d.active ? ' is-active' : '') + (action ? ' has-action' : '') +
       '" data-deck-id="' + esc(d.id || '') + '" data-deck-open="' + esc(d.id || '') +
       '" role="button" tabindex="0" aria-label="' + esc(d.name + ', ' + d.cards + ' cards') +
-      '" style="--el:' + color(lead.element) + '">' +
-      '<div class="sg-deckrow-bg" style="background-image:url(\'' + land(lead.element) + '\')"></div>' +
+      '" style="--el:' + color(themeEl) + '">' +
+      '<div class="sg-deckrow-bg" style="background-image:url(\'' + land(themeEl) + '\')"></div>' +
       '<div class="sg-deckrow-veil"></div>' +
+      (back ? '<div class="sg-deckrow-back" aria-hidden="true"><img src="' + esc(cardBackArt(back)) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="sg-deckrow-art"><img ' + artAttrs(lead.cardArtUrl) + ' alt="" loading="lazy"></div>' +
       '<div class="sg-deckrow-body">' +
         (d.active ? '<span class="sg-tag">Selected</span>' : '') +
@@ -3520,10 +3524,24 @@
     var els = d.elements || cards.map(function (c) { return c.element; }).filter(function (el, i, all) {
       return el && all.indexOf(el) === i;
     });
-    var lead = cards.filter(function (c) { return c.type === 'SIEGLING'; })[0]
+    // The deck's theme is the element it runs most copies of; its face is the
+    // most-copied Siegeling of that element (the first Siegeling otherwise).
+    var weights = {}, copies = {};
+    countedEntries(entries).forEach(function (e) {
+      var c = byIdIn(ALL_CARDS, e.id);
+      if (!c) return;
+      copies[c.id] = e.count;
+      if (c.element) weights[c.element] = (weights[c.element] || 0) + e.count;
+    });
+    var mainEl = Object.keys(weights).sort(function (a, b) { return weights[b] - weights[a]; })[0] || els[0] || null;
+    var sieglings = cards.filter(function (c) { return !c.type || c.type === 'SIEGLING'; });
+    var themed = sieglings.filter(function (c) { return c.element === mainEl; })
+      .sort(function (a, b) { return (copies[b.id] || 0) - (copies[a.id] || 0); })[0];
+    var lead = themed || sieglings[0]
       || CARDS.filter(function (c) { return els.indexOf(c.element) !== -1; })[0] || CARDS[0];
     return {
       id: d.id, name: d.name || 'Untitled deck', lead: lead && lead.id,
+      mainEl: mainEl || (lead && lead.element) || null,
       els: els, w: d.wins || 0, l: d.losses || 0,
       cards: entries.reduce(function (n, c) { return n + (typeof c === 'string' ? 1 : Number(c.count) || 1); }, 0),
       active: Boolean(d.selected || d.active),

@@ -18,6 +18,15 @@ Original prompt: Take what we've learned from arena and Siege and create a FAB b
 
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Deck cards: the Siegeling stands in front of its main element's card back.**
+  - **Change (`home-redesign.js?v=189`, `home-redesign.css?v=190`).** Every deck card (My Decks, Owned and Unlock presets) now draws the card back of the deck's main element behind its Siegeling overlay, tilted 8° (`.sg-deckrow-back`). The land backdrop and accent colour follow the same element.
+    - `deckSummary` picks the main element by copies per element (`mainEl`). It picks the face as the most-copied Siegeling of that element, or else the first Siegeling. A card with no `type` (the bundled hub catalog) counts as a Siegeling.
+    - The card-back art is the existing `img/decks/card-back-<element>` set through `cardBackEntry`/`cardBackArt`.
+  - **Verification.** Static hub with three mocked saved decks:
+    - Ember Rush (5 Fire + 1 Earth) shows the fire back with Bearby. Frost Wall (6 Ice + 4 Water) shows the ice back with Fawny. Mind Games (5 Psychic) shows the psychic back with Gos.
+    - Every back image loaded, and each back sits inside its deck card (10px from the top, 15px from the bottom) at 390x844 and 1920x1080.
+    - No page errors.
+
 - December 1, 2026 **Friends, Messages, Lobbies and Tournaments round the shield FAB.**
   - **Change (`home-redesign.js?v=188`, `home-redesign.css?v=189`, `hub-workspaces.css?v=10`).** Portrait phones only, behind the same gate as the profile:
     - **Social (Friends / Messages).**

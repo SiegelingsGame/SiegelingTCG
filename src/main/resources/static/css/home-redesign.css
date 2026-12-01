@@ -7799,3 +7799,18 @@ body.sg-pfab .sg-prof-sheet-head h3 { font-family:system-ui, sans-serif; font-si
 .sg-pdock.is-social .sg-pwing-main svg { display:none; }
 .sg-pdock.is-social .sg-tab-badge { position:static; flex:0 0 auto; min-width:18px; height:18px; padding:0 5px; border-radius:9px;
   background:#e2554a; color:#fff; font:800 10px/18px system-ui, sans-serif; font-style:normal; text-align:center; }
+
+/* Deck cards: the card back of the deck's main element stands, tilted, behind
+   its Siegeling (deckRow). It sits in the art's corner, under the creature
+   cutout and over the land backdrop, and is the deck's sleeve at a glance. */
+.sg-deckrow-back {
+  position:absolute; right:30px; top:50%; z-index:0;
+  height:min(76%, 122px); aspect-ratio:5 / 7;
+  transform:translateY(-52%) rotate(8deg);
+  border-radius:8px; overflow:hidden; pointer-events:none;
+  box-shadow:0 10px 22px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--el, #c8a54f) 55%, rgba(255,255,255,.25));
+}
+.sg-deckrow-back img { display:block; width:100%; height:100%; object-fit:cover; }
+.sg-deckrow-back::after { content:''; position:absolute; inset:0; background:linear-gradient(200deg, rgba(255,255,255,.18), transparent 40%, rgba(0,0,0,.25)); }
+.sg-deckrow-art { z-index:1; }
+.sg-deckrow-body { z-index:2; }
