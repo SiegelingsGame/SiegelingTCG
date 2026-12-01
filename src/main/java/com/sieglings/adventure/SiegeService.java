@@ -5276,9 +5276,15 @@ public class SiegeService {
      */
     private Map<String, Object> standardCardArt(SieglingCard card) {
         String url = card.getCardArtUrl();
-        if (url == null || url.isBlank()) return null;
+        String holoUrl = card.getHolographicCardArtUrl();
+        boolean hasHolo = holoUrl != null && !holoUrl.isBlank();
+        if ((url == null || url.isBlank()) && !hasHolo) return null;
         Map<String, Object> art = new LinkedHashMap<>();
-        art.put("url", url.trim());
+        // The client keys the player's owned finish (Holo/SP/HSP/Gold/…) to this id,
+        // exactly as the Arena keys GameController#finishFor to the card on the table.
+        art.put("id", card.getId());
+        if (card.isHolographic()) art.put("holographic", true);
+        art.put("url", url == null ? null : url.trim());
         art.put("mode", card.getCardArtMode());
         art.put("offsetX", card.getCardArtOffsetX());
         art.put("offsetY", card.getCardArtOffsetY());
@@ -5286,6 +5292,15 @@ public class SiegeService {
         art.put("offsetYPct", card.getCardArtOffsetYPct());
         art.put("scale", card.getCardArtScale());
         art.put("rotation", card.getCardArtRotation());
+        if (hasHolo) {
+            // The SP art shown from the SP tier up (SP, HSP, GSP, GSPx), with its own placement.
+            art.put("holoUrl", holoUrl.trim());
+            art.put("holoMode", card.getHolographicCardArtMode());
+            art.put("holoOffsetXPct", card.getHolographicCardArtOffsetXPct());
+            art.put("holoOffsetYPct", card.getHolographicCardArtOffsetYPct());
+            art.put("holoScale", card.getHolographicCardArtScale());
+            art.put("holoRotation", card.getHolographicCardArtRotation());
+        }
         return art;
     }
 

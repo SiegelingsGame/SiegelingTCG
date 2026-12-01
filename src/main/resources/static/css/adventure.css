@@ -3746,26 +3746,39 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   text-shadow:-1px -1px 0 rgba(8,5,2,.9), 1px -1px 0 rgba(8,5,2,.9), -1px 1px 0 rgba(8,5,2,.9), 1px 1px 0 rgba(8,5,2,.9), 0 1px 4px rgba(0,0,0,.85);
 }
 
-/* Cost: the Arena's hand cost badge (game.js renderHandCostBadge), hung under
-   the name, with an AP orb where the Arena shows an energy pip. */
+/* Cost: an AP plate on the frame's top band, between the top-left (7.8%)
+   and top (50%) notch sockets — the slot the Arena's cost chip uses — so it
+   sits above the name, inside the card, and covers no notch. */
 .pc-framed .pcf-cost{
-  position:absolute; left:13%; top:16.3%; z-index:3;
-  display:flex; align-items:center; gap:.3em;
-  padding:.1em .34em .1em .24em; border-radius:999px;
-  font-size:9px; font-size:6.5cqw; line-height:1;
-  background:rgba(6,9,18,.78); border:1px solid rgba(255,190,90,.8);
-  box-shadow:0 1px 4px rgba(0,0,0,.55); pointer-events:none;
+  position:absolute; left:15%; width:27%; top:1.4%; height:8.6%; z-index:4;
+  display:flex; align-items:center; justify-content:center; gap:.18em;
+  border-radius:999px;
+  background:radial-gradient(120% 140% at 30% 20%, #fff4cf 0 8%, #ffc24a 38%, #d9731c 72%, #7a3a08);
+  border:1.5px solid #fff1c4;
+  box-shadow:0 2px 6px rgba(0,0,0,.6), 0 0 8px rgba(255,180,60,.5), inset 0 -2px 4px rgba(90,40,0,.45);
+  pointer-events:none;
 }
-.pc-framed .pcf-cost i{
-  width:1.15em; height:1.15em; border-radius:50%;
-  background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.75), #ffb43c 60%, #5a3206);
-  border:1px solid rgba(255,245,220,.5); box-shadow:0 0 4px rgba(255,180,60,.6);
+.pc-framed .pcf-cost span{
+  font-size:13px; font-size:12.5cqw; font-weight:900; line-height:1; color:#fff;
+  text-shadow:-1px -1px 0 #5a2a04, 1px -1px 0 #5a2a04, -1px 1px 0 #5a2a04, 1px 1px 0 #5a2a04, 0 2px 3px rgba(0,0,0,.6);
 }
-.pc-framed .pcf-cost span{font-weight:800; color:#fff6dc; letter-spacing:.01em; text-shadow:0 1px 2px rgba(0,0,0,.8);}
-.pc-framed .pcf-cost.free{border-color:rgba(120,240,170,.8);}
-.pc-framed .pcf-cost.free i{background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.75), #3ce08a 60%, #0b3a20);}
-.pc-framed .pcf-cost.short{border-color:rgba(255,120,100,.9);}
-.pc-framed .pcf-cost.short i{background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.7), #e2553e 60%, #3a0c06);}
+.pc-framed .pcf-cost small{
+  font-size:6px; font-size:5.6cqw; font-weight:900; letter-spacing:.06em; line-height:1;
+  color:#fff8e2; text-shadow:0 1px 1px rgba(60,25,0,.9); align-self:flex-end; margin-bottom:.55em;
+}
+.pc-framed .pcf-cost.free{
+  background:radial-gradient(120% 140% at 30% 20%, #eafff2 0 8%, #6ff0a6 38%, #1f9a57 72%, #0a3d21);
+  border-color:#d6ffe6;
+}
+.pc-framed .pcf-cost.free span{text-shadow:-1px -1px 0 #0a3d21, 1px -1px 0 #0a3d21, -1px 1px 0 #0a3d21, 1px 1px 0 #0a3d21, 0 2px 3px rgba(0,0,0,.6);}
+.pc-framed .pcf-cost.short{
+  background:radial-gradient(120% 140% at 30% 20%, #ffe1d8 0 8%, #ff7a5c 38%, #b8301c 72%, #4a0c04);
+  border-color:#ffc2b3;
+}
+.pc-framed .pcf-cost.short span{text-shadow:-1px -1px 0 #4a0c04, 1px -1px 0 #4a0c04, -1px 1px 0 #4a0c04, 1px 1px 0 #4a0c04, 0 2px 3px rgba(0,0,0,.6);}
+
+/* Kit moves: the name heads the info panel, in the same outlined serif. */
+.pc-framed .pcf-ktitle{display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:9px; font-size:calc(8.4cqw * var(--pcf-fit)); line-height:1.1;}
 
 /* Evolution: the Arena's top-right "Evo" chip (style.css .card-corner-evo). */
 .pc-framed .pcf-evo{

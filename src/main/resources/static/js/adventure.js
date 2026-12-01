@@ -5995,7 +5995,12 @@
     // knight's own full-card art is their frame instead.
     var ownerArt = (owner && owner.artUrl) || '';
     var ownerCardArt = card.cardArt && card.cardArt.url ? card.cardArt : null;
-    var cardArt = evo ? (card.evolveToCardArt && card.evolveToCardArt.url ? card.evolveToCardArt : null) : ownerCardArt;
+    // The version of the card this account owns (Holo, SP, HSP, Gold, …) decides
+    // the art and the finish, exactly as the Arena draws the player's own cards.
+    var shown = evo ? card.evolveToCardArt : card.cardArt;
+    var finish = ownedCardFinish(shown);
+    var face = finishedCardArt(shown, finish);
+    var cardArt = face.art;
     var frameEl = evo ? (card.evolveToElement || card.element) : ((owner && owner.element) || card.element);
     var frameRarity = evo ? card.evolveToRarity : (owner && owner.rarity);
     var held = state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0;
@@ -6007,7 +6012,8 @@
     // element frame stays underneath in case that art fails to load.
     var knightCard = !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
     var frameUrl = cardFrameUrl(frameEl, frameRarity);
-    if (knightCard) { frameUrl = ownerArt; cardArt = null; }
+    if (knightCard) { frameUrl = ownerArt; cardArt = null; finish = ''; }
+    else if (face.fullCard) { frameUrl = face.fullCard; cardArt = null; }
     // Evolution cards carry the Arena's top-right "Evo" chip with the form
     // they evolve from.
     var evoChip = evo
@@ -6015,14 +6021,70 @@
           (ownerCardArt ? '<span class="pcf-evo-thumb"><img ' + artImgAttrs(ownerCardArt.url, 160) + ' alt="" decoding="async"></span>'
             : '<span class="pcf-evo-name">' + esc(card.ownerName || '') + '</span>') + '</div>'
       : '';
-    return (knightCard ? '<div class="pcf-art"></div>' : cardArtWindow(cardArt, frameEl)) +
+    return ((knightCard || face.fullCard) ? '<div class="pcf-art"></div>' : cardArtWindow(cardArt, frameEl)) +
       (knightCard ? '' : cardNotchesMarkup(evo ? card.evolveToNotches : card.notches)) +
-      '<div class="pcf-title"><span class="pcf-name">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>' +
+      // A knight's full-card art puts its shield emblem where the Siegeling
+      // frame prints the name, so kit moves head the info panel instead.
+      (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name card-title">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>') +
       '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
-        '<i></i><span>' + cost + '</span></div>' +
+        '<span>' + cost + '</span><small>AP</small></div>' +
       evoChip +
-      '<div class="pcf-panel">' + (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
-      '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) + '"></span>';
+      '<div class="pcf-panel">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
+        (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
+      finishOverlay(finish) +
+      '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) +
+        '" data-finish="' + esc(finishClass(finish)) + '"></span>';
+  }
+
+  /** The finish this account owns for the card shown: '', HOLO, SP, HSP, GOLD,
+   *  CARAT, GSP or GSPX — game.js GameController#finishFor's rule, including a
+   *  catalog-holographic card reading at least HSP. */
+  function ownedCardFinish(art) {
+    if (!art || !art.id) return '';
+    var tier = ownedFinishTiers[String(art.id).toLowerCase()] || '';
+    if (tier === 'STANDARD') tier = '';
+    if (art.holographic && (!tier || tier === 'HOLO' || tier === 'SP')) return 'HSP';
+    return tier;
+  }
+
+  /** The art a finish shows (game.js getDashboardCardArtMeta): SP, HSP, GSP and
+   *  GSPx swap in the SP art — through the template for REPLACE/OVERLAY, as the
+   *  whole card face for FULL_CARD (a mode-less SP upload is FULL_CARD). Holo,
+   *  Gold and Carat keep the standard art. */
+  function finishedCardArt(art, finish) {
+    if (!art) return { art: null, fullCard: null };
+    var spTier = finish === 'SP' || finish === 'HSP' || finish === 'GSP' || finish === 'GSPX';
+    if (spTier && art.holoUrl) {
+      var mode = String(art.holoMode || '').toUpperCase();
+      if (mode === 'REPLACE' || mode === 'OVERLAY') {
+        return { art: { url: art.holoUrl, mode: mode, offsetXPct: art.holoOffsetXPct, offsetYPct: art.holoOffsetYPct,
+          scale: art.holoScale, rotation: art.holoRotation }, fullCard: null };
+      }
+      return { art: null, fullCard: art.holoUrl };
+    }
+    return { art: art.url ? art : null, fullCard: null };
+  }
+
+  /** game.js holographicCardClass / holographicCardOverlay, styled by the
+   *  shared holographic.css. */
+  function finishClass(finish) {
+    if (finish === 'CARAT' || finish === 'GSPX') return 'is-holographic is-holo-gold-finish';
+    if (finish === 'GOLD' || finish === 'GSP') return 'is-holographic is-gold-finish';
+    if (finish === 'HSP') return 'is-holographic';
+    if (finish === 'HOLO') return 'is-holo-plain';
+    return '';
+  }
+
+  function finishOverlay(finish) {
+    if (finish === 'CARAT' || finish === 'GSPX') {
+      return '<div class="card-holo-gold-finish" aria-hidden="true"><i class="card-holo-gold-tint"></i><i class="card-holo-gold-warm"></i><i class="card-gold-sheen"></i><i class="card-holo-gold-rim"></i></div>';
+    }
+    if (finish === 'GOLD' || finish === 'GSP') {
+      return '<div class="card-gold-finish" aria-hidden="true"><i class="card-gold-frame"></i><i class="card-gold-sheen"></i></div>';
+    }
+    if (finish === 'HSP') return '<div class="card-holographic-overlay" aria-hidden="true"></div>';
+    if (finish === 'HOLO') return '<div class="card-holo-plain-overlay" aria-hidden="true"></div>';
+    return '';
   }
 
   /** The painted frame rides on the card element itself (it is the card's
@@ -6031,6 +6093,7 @@
     var src = node.querySelector('.pcf-frame-src');
     if (!src) return;
     node.classList.add('pc-framed');
+    (src.getAttribute('data-finish') || '').split(' ').forEach(function (c) { if (c) node.classList.add(c); });
     node.style.setProperty('--pcf-frame', 'url("' + src.getAttribute('data-frame') + '")');
     node.style.setProperty('--pcf-frame-base', 'url("' + src.getAttribute('data-base') + '")');
   }
