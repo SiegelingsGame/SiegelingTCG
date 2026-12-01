@@ -3746,36 +3746,36 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   text-shadow:-1px -1px 0 rgba(8,5,2,.9), 1px -1px 0 rgba(8,5,2,.9), -1px 1px 0 rgba(8,5,2,.9), 1px 1px 0 rgba(8,5,2,.9), 0 1px 4px rgba(0,0,0,.85);
 }
 
-/* Cost: an AP plate on the frame's top band, between the top-left (7.8%)
-   and top (50%) notch sockets — the slot the Arena's cost chip uses — so it
-   sits above the name, inside the card, and covers no notch. */
+/* Cost: a small copy of the dock's AP wing (siege-fab.css .sfab-ap-wing) —
+   navy plate, light-blue rim, letter-spaced "AP" and the HUD's gold pips, lit
+   where the AP in hand covers the cost — set in the info panel's right side,
+   the room the move rows never reach, centred on the panel (71.2%-92.6%). */
 .pc-framed .pcf-cost{
-  position:absolute; left:15%; width:27%; top:1.4%; height:8.6%; z-index:4;
-  display:flex; align-items:center; justify-content:center; gap:.18em;
-  border-radius:999px;
-  background:radial-gradient(120% 140% at 30% 20%, #fff4cf 0 8%, #ffc24a 38%, #d9731c 72%, #7a3a08);
-  border:1.5px solid #fff1c4;
-  box-shadow:0 2px 6px rgba(0,0,0,.6), 0 0 8px rgba(255,180,60,.5), inset 0 -2px 4px rgba(90,40,0,.45);
+  position:absolute; right:12.5%; top:81.9%; z-index:4;
+  width:23%; height:17.5%; transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.9cqw;
+  border-radius:3.6cqw; border:1.5px solid #8fd6ff;
+  background:linear-gradient(180deg, #1d3a6a 0%, #13234a 55%, #0b1430 100%);
+  box-shadow:0 2px 6px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 6px rgba(143,214,255,.18);
+  font-family:ui-rounded, system-ui, sans-serif; color:#e8f6ff;
   pointer-events:none;
 }
-.pc-framed .pcf-cost span{
-  font-size:13px; font-size:12.5cqw; font-weight:900; line-height:1; color:#fff;
-  text-shadow:-1px -1px 0 #5a2a04, 1px -1px 0 #5a2a04, -1px 1px 0 #5a2a04, 1px 1px 0 #5a2a04, 0 2px 3px rgba(0,0,0,.6);
+.pc-framed .pcf-cost b{font-size:14px; font-size:12cqw; font-weight:900; line-height:.85; text-shadow:0 1px 2px rgba(0,0,0,.7);}
+.pc-framed .pcf-cost em{
+  font-style:normal; font-size:5px; font-size:4.6cqw; font-weight:900; line-height:1;
+  letter-spacing:.14em; margin-right:-.14em; color:#8fd6ff;
 }
-.pc-framed .pcf-cost small{
-  font-size:6px; font-size:5.6cqw; font-weight:900; letter-spacing:.06em; line-height:1;
-  color:#fff8e2; text-shadow:0 1px 1px rgba(60,25,0,.9); align-self:flex-end; margin-bottom:.55em;
+.pc-framed .pcf-cost-pips{display:flex; flex-wrap:wrap; justify-content:center; gap:.8cqw; max-width:90%;}
+.pc-framed .pcf-cost-pips i{
+  width:3.8cqw; height:3.8cqw; box-sizing:border-box; border-radius:50%;
+  border:1px solid #ffd27a; opacity:.75;
 }
-.pc-framed .pcf-cost.free{
-  background:radial-gradient(120% 140% at 30% 20%, #eafff2 0 8%, #6ff0a6 38%, #1f9a57 72%, #0a3d21);
-  border-color:#d6ffe6;
+.pc-framed .pcf-cost-pips i.lit{
+  border-color:#fff1c4; opacity:1;
+  background:radial-gradient(circle at 35% 30%, #fff 0 18%, #ffc95a 60%); box-shadow:0 0 4px #ffb84a;
 }
-.pc-framed .pcf-cost.free span{text-shadow:-1px -1px 0 #0a3d21, 1px -1px 0 #0a3d21, -1px 1px 0 #0a3d21, 1px 1px 0 #0a3d21, 0 2px 3px rgba(0,0,0,.6);}
-.pc-framed .pcf-cost.short{
-  background:radial-gradient(120% 140% at 30% 20%, #ffe1d8 0 8%, #ff7a5c 38%, #b8301c 72%, #4a0c04);
-  border-color:#ffc2b3;
-}
-.pc-framed .pcf-cost.short span{text-shadow:-1px -1px 0 #4a0c04, 1px -1px 0 #4a0c04, -1px 1px 0 #4a0c04, 1px 1px 0 #4a0c04, 0 2px 3px rgba(0,0,0,.6);}
+.pc-framed .pcf-cost.short{border-color:#ff6a5c;}
+.pc-framed .pcf-cost.short em{color:#ffb3a8;}
 
 /* Kit moves: the name heads the info panel, in the same outlined serif. */
 .pc-framed .pcf-ktitle{display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:9px; font-size:calc(8.4cqw * var(--pcf-fit)); line-height:1.1;}
@@ -3797,12 +3797,14 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
    move only, printed straight on the painted panel like the Arena's summary. */
 .pc-framed .pcf-panel{
   --pcf-fit:1;
-  position:absolute; left:11.5%; right:11.5%; top:71.2%; bottom:7.4%; z-index:2;
+  position:absolute; left:11.5%; right:37%; top:71.2%; bottom:7.4%; z-index:2;
   display:flex; flex-direction:column; justify-content:flex-start; gap:.8cqw; overflow:hidden;
   color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.88), 0 0 3px rgba(0,0,0,.75); pointer-events:none;
 }
 .pc-framed .pcf-row{
-  flex:0 0 auto; display:flex; align-items:center; flex-wrap:wrap; gap:.35em;
+  /* One line each: the gem takes the panel's right column, and a wrapped row
+     on a phone-sized card pushed the status line out of the panel. */
+  flex:0 0 auto; display:flex; align-items:center; flex-wrap:nowrap; gap:.35em; white-space:nowrap; overflow:hidden;
   font-size:8px; font-size:calc(7cqw * var(--pcf-fit)); font-weight:800; line-height:1.15;
 }
 .pc-framed .pcf-main{font-size:9px; font-size:calc(8.4cqw * var(--pcf-fit)); font-weight:900;}
@@ -3837,3 +3839,31 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   font-size:7px; font-size:calc(6.2cqw * var(--pcf-fit)); font-weight:700; line-height:1.25; color:#eef1fa;
   display:-webkit-box; -webkit-box-orient:vertical;
 }
+
+/* Evolve cards: the progress bar is a badge (the Arena's stat-pill size:
+   left/right 11.5%, 5.4% tall) sitting right on the info panel's painted top
+   border (68.8% of the template), centred on that line; "Evolve /
+   <Siegeling>" and the cost fill the panel below it. */
+.pc-framed .pcf-evo-gauge{
+  position:absolute; left:11.5%; right:11.5%; top:66.1%; height:5.4%; z-index:4;
+  font-size:8px; font-size:6.8cqw; pointer-events:none;
+}
+.pc-framed .pcf-evo-gauge .pcf-gauge{height:100%;}
+.pc-framed .pcf-evo-gauge .pcf-gaugebar{height:100%;}
+.pc-framed .pcf-evo-gauge .pcf-gaugebar span{font-size:1em; color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.85);}
+.pc-framed .pcf-panel-evo{top:73.2%; justify-content:center;}
+.pc-framed .pcf-panel-evo .pcf-row{font-size:9px; font-size:calc(8cqw * var(--pcf-fit));}
+/* The cost plate drops under the bar and lies flat ("2 AP"), the panel below
+   the bar being too short for the stacked plate. */
+.pc-framed.evo-card .pcf-cost{top:82.8%; height:13.6%; flex-direction:row; gap:.25em;}
+.pc-framed.evo-card .pcf-cost em{margin-top:.5em;}
+.pc-framed.evo-card .pcf-cost-pips{display:none;}
+
+/* "Evolve" over "<Siegeling>": the name drops to its own line instead of being
+   cut off beside the AP plate. */
+.pc-framed .pcf-panel-evo .pcf-main{flex-wrap:wrap; white-space:normal;}
+.pc-framed .pcf-panel-evo .pcf-main .pcf-eff{white-space:normal; line-height:1.1;}
+.pc-framed .pcf-panel-evo .pcf-main b{white-space:nowrap;}
+
+/* A free move has no cost plate, so its rows run the full panel width. */
+.pc-framed .pcf-panel.pcf-panel-wide{right:11.5%;}

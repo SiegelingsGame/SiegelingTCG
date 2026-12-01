@@ -5921,22 +5921,30 @@
     if (card.advantaged && card.advantageText) {
       rows += '<div class="pcf-row pcf-adv">◆ ' + esc(card.advantageText) + '</div>';
     }
-    // The Signature's description restates the gauge rule the rows above
-    // already draw; its effect text is the part after the first sentence.
-    var desc = String(card.description || '');
-    if (card.signature) desc = desc.replace(/^ULTIMATE[^.]*\.\s*/, '');
-    if (desc) rows += '<div class="pcf-desc">' + esc(desc) + '</div>';
+    // Only an Ultimate keeps text on the face: it is written for Siege. An
+    // ordinary move's description is the board game's printed text, whose
+    // numbers Siege rescales (the aim tray hides it for the same reason), and
+    // the rows above already say what the move does. The Signature's text
+    // restates the gauge rule the rows draw, so it starts after that sentence.
+    if (card.signature) {
+      var desc = String(card.description || '').replace(/^ULTIMATE[^.]*\.\s*/, '');
+      if (desc) rows += '<div class="pcf-desc">' + esc(desc) + '</div>';
+    }
     return rows;
   }
 
   /** Panel for an Evolution card: only what it takes to play it. */
   function evolveCardPanel(card) {
-    var owner = card.ownerName || 'This Siegeling';
-    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 → <b>' +
-        esc(card.evolveToName || 'next form') + '</b></span></div>' +
-      '<div class="pcf-row pcf-req">⚔️ Use ' + (card.gaugeMax || 5) + ' AP of ' + esc(owner) + ' moves</div>' +
-      cardGaugeRow(card, 'Evolve') +
-      '<div class="pcf-desc">⏱ ' + esc(owner) + ' stays evolved for the rest of this battle.</div>';
+    // The title names the form it becomes; the panel names who evolves into
+    // it. The progress bar sits on the panel's top edge (evolveGaugeBadge).
+    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 Evolve<br><b>' +
+        esc(card.ownerName || '') + '</b></span></div>';
+  }
+
+  /** The evolution progress bar in the Arena's badge row — where the Arena
+   *  card prints its HP/SPD pills, along the top edge of the info panel. */
+  function evolveGaugeBadge(card) {
+    return '<div class="pcf-evo-gauge">' + cardGaugeRow(card, 'Evolve') + '</div>';
   }
 
   /** Kit moves are named "<Knight>: <Move>"; the owner line already says who. */
@@ -6025,15 +6033,27 @@
       (knightCard ? '' : cardNotchesMarkup(evo ? card.evolveToNotches : card.notches)) +
       // A knight's full-card art puts its shield emblem where the Siegeling
       // frame prints the name, so kit moves head the info panel instead.
-      (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name card-title">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>') +
-      '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
-        '<span>' + cost + '</span><small>AP</small></div>' +
+      (knightCard ? '' : '<div class="pcf-title"><span class="pcf-name card-title">' + esc(evo ? (card.evolveToName || card.name) : moveTitle(card)) + '</span></div>') +
+      // A free move carries no cost tag at all; its rows take the whole panel.
+      (cost === 0 ? '' : '<div class="pcf-cost' + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
+        costPlateInner(cost, held) + '</div>') +
       evoChip +
-      '<div class="pcf-panel">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
+      (evo ? evolveGaugeBadge(card) : '') +
+      '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       finishOverlay(finish) +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) +
         '" data-finish="' + esc(finishClass(finish)) + '"></span>';
+  }
+
+  /** The cost as the dock's AP wing draws AP: the number, the "AP" label and
+   *  one pip per point, lit where the AP in hand already covers it. */
+  function costPlateInner(cost, held) {
+    var pips = '';
+    if (cost <= 5) {
+      for (var i = 0; i < cost; i++) pips += '<i' + (i < held ? ' class="lit"' : '') + '></i>';
+    }
+    return '<b>' + cost + '</b><em>AP</em>' + (pips ? '<span class="pcf-cost-pips">' + pips + '</span>' : '');
   }
 
   /** The finish this account owns for the card shown: '', HOLO, SP, HSP, GOLD,
@@ -6116,7 +6136,13 @@
       panel.style.removeProperty('--pcf-fit');
       if (!panel.clientHeight) return;
       var fit = 1;
-      while (panel.scrollHeight > panel.clientHeight + 1 && fit > 0.7) {
+      function overflows() {
+        if (panel.scrollHeight > panel.clientHeight) return true;
+        return Array.prototype.some.call(panel.querySelectorAll('.pcf-row'), function (r) { return r.scrollWidth > r.clientWidth; });
+      }
+      // Evolve panels go further: the evolving Siegeling's name must show whole.
+      var floor = panel.classList.contains('pcf-panel-evo') ? 0.5 : 0.7;
+      while (overflows() && fit > floor) {
         fit -= 0.06;
         panel.style.setProperty('--pcf-fit', fit.toFixed(2));
       }
@@ -6281,6 +6307,9 @@
     if (sorted.length) hand.dataset.dealt = '1';
     layoutHandFan(hand);
     fitPlayCards(hand);
+    // The deal animation and fan layout settle after this frame; measure again
+    // then, or a phone-sized card can keep text that overflows its panel.
+    window.requestAnimationFrame(function () { fitPlayCards(hand); });
   }
 
   /** Hand cards overflow a single screen, so the hand scrolls horizontally —

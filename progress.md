@@ -1,5 +1,53 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege free cards carry no cost tag.**
+  - **Change (`adventure.js?v=193`, `adventure.css?v=133`).** A 0-AP move renders no cost plate at all; the green FREE plate and its styles are removed. Its rows take the whole panel width (`.pcf-panel-wide`, right 11.5%).
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: both Sundile Strike (0 AP) cards show no tag, with "5 dmg / Foe / 20% Burn" across the panel; the 1 and 2 AP cards keep their plates; no page errors.
+
+- December 1, 2026 **Siege Evolve cards: progress bar in the Arena's badge row.**
+  - **Change (`adventure.js?v=192`, `adventure.css?v=131`).** The evolution progress bar moves out of the panel into the Arena card's badge row, where it prints HP/SPD pills (`style.css` `.card-stat-pills`: left/right 11.5%, 5.4% tall). It runs full width, centred right on the panel's painted top border (68.8% of the template; the bar's top is at 66.1%). The panel content below starts at 73.2%, and the flat Evolve cost plate is centred in that space (`adventure.css?v=132`).
+    - Below it the panel reads "🌟 Evolve" over the evolving Siegeling's name.
+    - On Evolve cards the cost plate drops under the bar and lies flat ("2 AP", no pips), because the stacked plate does not fit the shorter space.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: the bar spans the panel top, the name fits (a forced "Glaciemperor" measures 53px in its 56px line at 0.94 scale), move cards are unchanged, and there are no page errors.
+
+- December 1, 2026 **Siege Evolve panel: plain "Evolve / <Siegeling>", always fitting.**
+  - **Change (`adventure.js?v=191`, `adventure.css?v=130`).** The panel line is now "Evolve" over the evolving Siegeling's name, with no star and no parentheses.
+    - `fitPlayCards` lets an Evolve panel shrink further (to 0.5 rather than 0.7), so a long name still shows whole.
+    - The overflow check is now strict (no 1px tolerance), which had let the bar clip by a pixel.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080, including a run that forced the long name "Glaciemperor" onto the Evolve cards: on the phone card the name measures 55px in its 56px line and the panel content fits its 33px height. "Evolve / Sundile" fits at 0.94 scale. No page errors.
+
+- December 1, 2026 **Siege Evolve cards: titled by the evolved form; panel reads "Evolve (Siegeling)".**
+  - **Change (`adventure.js?v=190`, `adventure.css?v=129`).** An Evolve card's title is now the evolved Siegeling's name ("Ice-Cue-Wee", from `evolveToName`) instead of "Evolve: Ice-Cue-Wee".
+    - The info panel opens with "🌟 Evolve" over "(Ice-Wee)", naming the Siegeling that evolves. The name gets its own line, so it is not cut off beside the AP plate.
+    - The progress bar follows.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: the cards read "Ice-Cue-Wee / Evolve (Ice-Wee) / 0/5 AP" and "Raydile / Evolve (Sundile) / 0/5 AP" with nothing truncated, and there are no page errors.
+
+- December 1, 2026 **Siege Evolve cards: progress bar only.**
+  - **Change (`adventure.js?v=187`, `adventure.css?v=127`).** The Evolve card's info panel keeps only the evolution progress bar ("⏳ 0/5 AP", "✓ Evolve ready"), centred and slightly larger. The "→ <form>" row repeated the card's name ("Evolve: Ice-Cue-Wee"). The rules sentence ("Use 5 AP of … moves. Lasts this battle.") cluttered the face; it still lives in the card's description, which the card's detail and aim views show.
+  - **Move cards (`adventure.js?v=188`).** The printed description is also gone from ordinary move faces. It is the board game's text, whose numbers Siege rescales: Pep Talk read "Heal 4" over "Heal 1 ally for 2". The aim tray already hides that text for the same reason, and the rows say what the move does. Ultimates keep their Siege-written text.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080:
+    - Both Evolve cards show only the bar beside the AP plate.
+    - Tapping an Evolve card still opens the aim tray with its full rules text.
+    - Pep Talk shows only "Heal 4 / Ally".
+    - No page errors.
+
+- December 1, 2026 **Siege card cost plate styled like the app's AP wing.**
+  - **Change (`adventure.css?v=126`, `adventure.js?v=186`).** The round gold gem in the info panel's right side is replaced by a small copy of the battle dock's AP wing (`siege-fab.css` `.sfab-ap-wing`): the same navy gradient plate and light-blue rim, the number in the app's rounded type, a letter-spaced "AP" label, and the HUD's gold pips (one per point, lit where the AP in hand covers it; numbers only above 5).
+    - Free moves get a green plate reading FREE.
+    - Short of AP: the rim turns red and the uncovered pips stay hollow.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: the 1 and 2 AP plates show 1 and 2 lit pips, the 0-cost Sundile Strike shows the green FREE plate, the plates sit in the panel's right side on move, Evolve and knight cards, and there are no page errors.
+
+- December 1, 2026 **Siege card cost moves into the info panel's empty right side.**
+  - **Change (`adventure.css?v=125`, `adventure.js?v=185`).**
+    - The top-band AP plate is replaced by a big round AP gem (23% of card width): centred on the info panel (71.2%-92.6%), inside its painted border, in the right-hand space the move rows never used. It covers no art, notch or name. Gold when affordable, green when free, red when short.
+    - The move rows end before the gem (`.pcf-panel` right 37%) and each stays on one line (nowrap), because a wrapped status line on a phone card fell out of the panel.
+    - `fitPlayCards` now also shrinks a row that is too wide, and runs again on the next frame after the fan lays out.
+    - Evolve cards show the target form, then the gauge ("0/5 AP"), then the requirement as the wrapping text line.
+  - **Verification.** `node --check`. Local Siege battle with live card data and mocked ownership, at 390x844 and 1920x1080:
+    - Every phone card's panel content fits its 33px panel (no overflow), including "🔥 20% Burn".
+    - The gem shows 1/2/0 in the panel's right side on move, Evolve and knight cards, under the HSP foil where owned.
+    - No page errors.
+
 - December 1, 2026 **Siege cards show the version of the card the player owns (Holo/SP/HSP/Gold/Carat/GSP/GSPx).**
   - **Server (`SiegeService#standardCardArt`).** Each card's art payload now also carries the card `id`, the catalog `holographic` flag, and the SP art: `holoUrl`, `holoMode` and the holo offset/scale/rotation.
   - **Client (`adventure.js?v=184`; `holographic.css?v=11` now loaded by `adventure.html`).**
