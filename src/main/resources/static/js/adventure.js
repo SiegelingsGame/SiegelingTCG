@@ -6730,14 +6730,29 @@
       var hitEl = document.elementFromPoint(clientX, clientY);
       var overStage = Boolean(hitEl && stage.contains(hitEl));
       stage.classList.toggle('drop-hover', overStage);
-      var spriteEl = hitEl && hitEl.closest ? hitEl.closest('.sprite') : null;
       Array.prototype.forEach.call(document.querySelectorAll('.sprite.drop-hover'), function (n) { n.classList.remove('drop-hover'); });
-      var snapEl = null;
-      if (spriteEl && cardNeedsSpriteTarget(card, state.run.battle) && isValidDropTarget(spriteEl)) {
-        spriteEl.classList.add('drop-hover');
-        snapEl = spriteEl;
-      }
+      var snapEl = cardNeedsSpriteTarget(card, state.run.battle) ? nearestDropTarget(clientX, clientY) : null;
+      if (snapEl) snapEl.classList.add('drop-hover');
       if (cardNeedsSpriteTarget(card, state.run.battle)) updateDragArrow(clientX, clientY, snapEl);
+    }
+
+    /** The valid target the arrow locks onto: the one under the finger, or
+     *  else the nearest within SNAP_RANGE of its unit (plate + art box), so a
+     *  drag only has to get close. Measured from the box's edge, not its
+     *  centre, so big and small sprites are equally easy to hit. */
+    var SNAP_RANGE = 90;
+    function nearestDropTarget(x, y) {
+      var best = null, bestD = Infinity;
+      Array.prototype.forEach.call(document.querySelectorAll('#battleStage .sprite'), function (el) {
+        if (!isValidDropTarget(el)) return;
+        var r = el.getBoundingClientRect();
+        if (!r.width) return;
+        var dx = Math.max(r.left - x, 0, x - r.right);
+        var dy = Math.max(r.top - y, 0, y - r.bottom);
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (d < bestD) { bestD = d; best = el; }
+      });
+      return bestD <= SNAP_RANGE ? best : null;
     }
 
     function isValidDropTarget(spriteEl) {
@@ -6802,17 +6817,16 @@
       cleanup();
       if (!wasDragging) { toggleCardFocus(card); return; }
       if (!canInteract() || !card.playable) return;
+      var b = state.run.battle;
+      // A targeted card plays on whatever the arrow had locked onto, even if
+      // the finger lifted just off the arena's edge.
+      var snapped = cardNeedsSpriteTarget(card, b) ? nearestDropTarget(dropX, dropY) : null;
+      if (snapped) { playCard(card.instanceId, snapped.dataset.id); return; }
       var dropEl = document.elementFromPoint(dropX, dropY);
       var stage = $('battleStage');
       if (!dropEl || !stage || !stage.contains(dropEl)) return; // dropped off the arena — cancel
-      var b = state.run.battle;
       if (cardNeedsSpriteTarget(card, b)) {
-        var spriteEl = dropEl.closest ? dropEl.closest('.sprite') : null;
-        if (!spriteEl || !isValidDropTarget(spriteEl)) {
-          toast('Drop ' + card.name + ' on a valid target.');
-          return;
-        }
-        playCard(card.instanceId, spriteEl.dataset.id);
+        toast('Drop ' + card.name + ' on a valid target.');
         return;
       }
       var soleEnemy = cardTargetsSingleEnemy(card) ? soleLivingEnemy(b) : null;

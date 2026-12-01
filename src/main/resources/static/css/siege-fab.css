@@ -994,14 +994,10 @@ body.siege-fab[data-screen="battleScreen"] .sprite .sp-art-fallback span { font-
 body.siege-fab[data-screen="battleScreen"] .sprite { width: calc(clamp(104px, 29vw, 124px) * var(--sprite-scale, 1)); }
 
 /* Casting: the arena no longer has a visible edge, so dragging a card over it
-   must not draw one. No outline box, and the dim scrim fades out at its edges
-   instead of ending in a dark rectangle. Targets keep their own glow. */
+   draws no outline box and no dim; the arrow and the locked target's glow are
+   the focus. */
 body.siege-fab[data-screen="battleScreen"] .battle-stage.drop-hover { box-shadow: none; }
-body.siege-fab[data-screen="battleScreen"] .battle-stage::after {
-  background: rgba(5, 8, 13, .5);
-  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 45%, transparent 100%);
-  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 45%, transparent 100%);
-}
+body.siege-fab[data-screen="battleScreen"] .battle-stage::after { display: none; }
 
 /* The ledger lives in the FAB's battle tray, so the on-screen strip goes. */
 body.siege-fab[data-screen="battleScreen"] .battle-log { display: none !important; }

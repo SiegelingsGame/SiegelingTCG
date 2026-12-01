@@ -1,5 +1,14 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege card drag: no dim, the arrow snaps to the nearest valid target in range.**
+  - **Change (`adventure.js?v=202`, `siege-fab.css?v=29`).**
+    - **No dim (owner).** The portrait drag no longer dims the arena: `.battle-stage::after` is `display:none` under `body.siege-fab`. The arrow and the locked target's glow carry the focus. Landscape and desktop keep their scrim.
+    - **Snap (all layouts).** `setupCardDrag` has `nearestDropTarget(x, y)`. It picks the valid target under the finger, or else the nearest one within 90px of its unit box (plate + art), measured from the box edge, so big and small sprites are equally easy to hit. Both the hover lock and arrow (`updateDropHover`) and the drop (`finish`) use it. A snapped drop plays on that target even if the finger lifted just outside the arena. Without a snap, the old rules apply: a drop off the arena cancels, and a targeted card dropped on the arena with nothing in range shows the "Drop … on a valid target" toast.
+  - **Verification.** Local battle, 390x844, real mouse drag of Sundile Strike to a point 60px below the first foe's box:
+    - Mid-drag: `siege-drag-active`, the foe locked (`.drop-hover`), the arrow layer active, and the scrim's display `none`. The screenshot shows the arrow bending to the foe with no dim.
+    - On release the card played: "Sundile uses Sundile Strike → Gloom Maw takes 5", and the hand went from 6 to 5.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait battle: tracker clear of the blur, closer and bigger formations, no box when casting.**
   - **Change (`siege-fab.css?v=28`).** Owner feedback from the live deploy:
     - **Tracker.** The tracker sat partly in the installed app's status-bar blur. The battle's top padding now adds 40% of the band's extra depth (`(--sn-sat - inset) * .4`, about 16px). A Safari tab has no band, so it gets no offset.
