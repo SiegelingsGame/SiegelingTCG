@@ -1,5 +1,21 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege cards show the version of the card the player owns (Holo/SP/HSP/Gold/Carat/GSP/GSPx).**
+  - **Server (`SiegeService#standardCardArt`).** Each card's art payload now also carries the card `id`, the catalog `holographic` flag, and the SP art: `holoUrl`, `holoMode` and the holo offset/scale/rotation.
+  - **Client (`adventure.js?v=184`; `holographic.css?v=11` now loaded by `adventure.html`).**
+    - `ownedCardFinish` reads the account's tier for the shown card (owner's current form, or the evolve target) from the `ownedFinishTiers` map the page already loads from `/api/player/progression`. It applies `GameController#finishFor`'s rule: a catalog-holographic card reads at least HSP.
+    - `finishedCardArt` mirrors `game.js` `getDashboardCardArtMeta`. SP, HSP, GSP and GSPx swap in the SP art: through the template with its own placement for REPLACE/OVERLAY, or as the whole card face for FULL_CARD (also when the mode is blank). Holo, Gold and Carat keep the standard art.
+    - `finishClass`/`finishOverlay` are `game.js` `holographicCardClass`/`holographicCardOverlay`: Holo sheen, HSP foil, Gold frame and sheen, Carat/GSPx gold cast. The ability name carries `card-title`, so the shared finish name colours apply.
+    - The hand re-renders when ownership arrives, as it already did for sprite skins. Guests see standard cards.
+  - **Verification.**
+    - Siege tests: 290 run, 0 failures.
+    - Local battle with live card data and `/api/player/progression` mocked to Ice-Wee HSP, Sundile SP and Raydile GOLD, at 390x844 and 1920x1080:
+      - Ice-Wee drew the rainbow foil and rainbow name over its standard art; it has no SP art.
+      - Sundile drew its SP art at the dashboard's SP placement, with no overlay.
+      - The Raydile Evolve card drew the gold frame and gold name.
+      - Without the mock, every card was standard.
+      - No page errors.
+
 - December 1, 2026 **Siege card cost is a big AP plate on the top band; kit move names head the panel.**
   - **Cost (`adventure.css?v=123`, `adventure.js?v=183`).** The cost is a large AP plate on the frame's top band, between the top-left (7.8%) and top (50%) notch sockets. That is the slot the Arena's cost chip uses: above the name, fully inside the card, covering no notch. It shows a big number plus "AP": gold when affordable, green when free, red when short.
     - An earlier version hung the gem off the card's left edge. The owner did not want it off the card, so it was replaced before deploy, and the hand-sheet padding added for it was removed.
