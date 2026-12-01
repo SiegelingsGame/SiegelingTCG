@@ -60,6 +60,56 @@ Original prompt: Take what we've learned from arena and Siege and create a FAB b
 
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Desktop uses the FAB too; Lobbies and Tournaments stand on full-screen art.**
+  - **Change (`home-redesign.js?v=190`, `home-redesign.css?v=191`, `hub-workspaces.css?v=11`).** The FAB layouts for Profile, Social, Decks, Lobbies and Tournaments now apply at every size, not only on portrait phones.
+    - **Gates.** `PFAB_QUERY` matches every viewport. The decks and lobby dock rules drop their portrait media query.
+    - **Content area.** On landscape and desktop the plates' left column is gone. The profile/social scroller runs from 18px to the right edge and ends above the dock. The decks workspace spans the width (18px gutters, 10px on phones) under the top bar.
+    - **Tray sizing.** The player tray and the profile editor are sized to the desktop flanks (`--pt-flank: clamp(210px, 20vw, 380px)` at 1024px+ wide and 601px+ tall), with taller tray and editor caps. The editor card is now the tray's width.
+    - **Dock fade.** The fade is lighter on desktop (.45), so the art reads to the bottom edge.
+    - **Art.** Lobbies and Tournaments, which were a plain gradient, get edge-to-edge gallery art: `hubBackdrop('draco-brood')` and `hubBackdrop('skydon-skyreach')`, on the profile's `.sg-profile-backdrop` layer and veil.
+  - **Verification.** Static hub with a signed-in player mocked; Profile, Social, Decks, Lobbies and Tournaments at 1920x1080, 844x390, 820x1180 and 390x844:
+    - Every screen's backdrop spans the full viewport, no plates show, and a dock shows. Profile and Social carry the player face.
+    - At 1920x1080: the profile scroller spans 18–1902 and ends at 992, above the dock. The tray spans 573–1347 between the wing tips (557–1363), and the Customize editor matches it with ‹ Menu | Save.
+    - The phone player-tray flow passes unchanged.
+    - No page errors.
+
+- December 1, 2026 **Deck cards: the Siegeling stands in front of its main element's card back.**
+  - **Change (`home-redesign.js?v=189`, `home-redesign.css?v=190`).** Every deck card (My Decks, Owned and Unlock presets) now draws the card back of the deck's main element behind its Siegeling overlay, tilted 8° (`.sg-deckrow-back`). The land backdrop and accent colour follow the same element.
+    - `deckSummary` picks the main element by copies per element (`mainEl`). It picks the face as the most-copied Siegeling of that element, or else the first Siegeling. A card with no `type` (the bundled hub catalog) counts as a Siegeling.
+    - The card-back art is the existing `img/decks/card-back-<element>` set through `cardBackEntry`/`cardBackArt`.
+  - **Verification.** Static hub with three mocked saved decks:
+    - Ember Rush (5 Fire + 1 Earth) shows the fire back with Bearby. Frost Wall (6 Ice + 4 Water) shows the ice back with Fawny. Mind Games (5 Psychic) shows the psychic back with Gos.
+    - Every back image loaded, and each back sits inside its deck card (10px from the top, 15px from the bottom) at 390x844 and 1920x1080.
+    - No page errors.
+
+- December 1, 2026 **Friends, Messages, Lobbies and Tournaments round the shield FAB.**
+  - **Change (`home-redesign.js?v=188`, `home-redesign.css?v=189`, `hub-workspaces.css?v=10`).** Portrait phones only, behind the same gate as the profile:
+    - **Social (Friends / Messages).**
+      - The Social screen gets the profile's player FAB. `syncProfileFab` covers `social` as well as `profile`, and `socialScreen` renders the dock and tray.
+      - Its wings are Friends | Messages (`data-social-tab`, so mountSocial switches the tab in place). The open tab's wing is lit, and the unread badge rides inside the Messages wing; these wings have no icons so the label fits.
+      - The plates are hidden and the scroller takes the top-bar clearance.
+      - The tray's Profile tile navigates to the profile from here.
+      - `layoutThread` sizes a conversation to end above the dock, so the composer stays clear of it.
+    - **Lobbies / Tournaments.** A `.sg-ldock` puts Lobbies | Tournaments (router links, the current one lit) on the plain S FAB's wings. Each page's cross-link to the other is hidden, and the page scrolls clear of the dock. The dock hides while a sheet is open.
+    - Desktop, landscape and tablets are unchanged.
+  - **Verification.** Static hub with a signed-in player, two friends, an unread thread, a conversation and a room mocked, at 390x844:
+    - Social: player face, no plates, wings Friends | Messages(1). The Friends wing lights and shows Friends. The Messages wing lights and lists Ajax with an unread dot.
+    - Opening Ajax's conversation puts the composer bottom at 756, above the dock top at 764.
+    - FAB → tray (S face, Back | Close). The Profile tile → /profile with wings Friends | Match history.
+    - Lobbies: wings Lobbies* | Tournaments, no cross-link. The Tournaments wing → tournaments (lit), and back.
+    - 1920x1080, 844x390 and 820x1180: no docks, plates and cross-links as before.
+    - No page errors.
+
+- December 1, 2026 **Decks round the shield FAB; Saved Decks folded into My Decks.**
+  - **Change (`home-redesign.js?v=187`, `hub-workspaces.css?v=9`).**
+    - **Saved Decks removed (all layouts).** The owner called the Saved Decks tab redundant. My Decks now shows the Deck Builder and Auto Build launchers and then the saved decks list directly. The Saved Decks tab and launcher card are gone, and an old `deckPanel: 'saved'` lands on My Decks.
+    - **Portrait phones (max-width 767px, portrait; the profile FAB's gate).** On `/decks` the plates are hidden. The library starts under the top bar (62px + inset) and runs to the bottom, padded clear of the dock. A `.sg-ddock` puts My Decks (left) and Presets (right, gold) on the shield FAB's wings, using the existing `data-deck-panel` handler. The open panel's wing is lit and the other is dimmed. The dock steps aside while a deck or card sheet is open (`:has(.sg-sheet.open)`).
+    - Tablets, landscape and desktop keep a two-plate nav.
+  - **Verification.** Static hub (`home-next.html?screen=decks`) with a signed-in player and two saved decks mocked:
+    - 390x844: no plates, the workspace spans 62–844px, wings My Decks (lit) | Presets. My Decks shows the Deck Builder and Auto Build launchers and Saved decks (Ember Rush, Tide Wall). The Presets wing switches to Owned/Unlock presets with Presets lit, and back again.
+    - 1920x1080 and 820x1180: plates "My Decks / Presets", no dock.
+    - No page errors.
+
 - December 1, 2026 **Player tray: Match history, Friends, Messages and a small Lobbies hall live in the FAB.**
   - **Change (`home-redesign.js`, `home-redesign.css`; same unreleased versions as the entry below).**
     - **Tiles.** The player tray now has seven tiles: Profile, Showcase, Customize over History, Friends, Messages and Lobbies (a 3 + 4 grid). Each carries a live count: matches played, friend requests (badge), unread messages (badge) and open tables.
