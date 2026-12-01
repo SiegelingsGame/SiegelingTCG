@@ -8170,8 +8170,396 @@
       // so tapping a showcase card here did nothing.
       sheetHost() +
       (opts.guest ? '' : profileEditorHost()) +
+      // Portrait phones: the dock round the shield FAB and the player tray
+      // (body.sg-pfab shows them; every other layout keeps the plates above).
+      profileDockMarkup(opts) + '<section class="sg-ptray" data-ptray hidden aria-label="Player menu"></section>' +
       // Profile is reached through Social now, so the Social tab is the one lit.
       bottomMarkup('social', opts);
+  }
+
+  /* ---------- profile around the shield FAB (portrait phones) ----------
+     On a portrait phone the profile is built round the FAB the way Siege's
+     map and battle are: the FAB wears the player's face, Friends and Match
+     history ride its wings, and the plates that listed Profile, Friends,
+     Messages, Lobbies and Recent matches move into the player tray the face
+     opens. Opening the tray turns the face into the S, so the next tap on it
+     is the main navigation. Showcase and Customize open the profile editor
+     in the tray's place, with the wings as Menu and Save. Guarded by
+     PFAB_QUERY; every other layout keeps the plates. */
+  var PFAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
+  var hubShield = null;          // the hub's shield navigation, once mounted
+  var hubScreen = null;          // the screen render() last built
+  var pfab = { open: false, editing: false, fromTray: false, faceOn: false, app: null, opts: null, page: 'root', pageFromRoot: false };
+
+  var PFAB_ICON = {
+    profile: '<circle cx="12" cy="7" r="4"/><path d="M3 22v-4c0-8 18-8 18 0v4z"/>',
+    showcase: '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/>',
+    customize: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+    friends: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-2c0-5 13-5 13 0v2"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.6 3.5 2 3.5 4v2"/>',
+    messages: '<path d="M3 5h18v12H8l-5 4z"/><path d="M7 9h10M7 13h6"/>',
+    lobbies: '<path d="M4 20V9l8-5 8 5v11z"/><path d="M9 20v-6h6v6"/>',
+    history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+  };
+  function pfabSvg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + PFAB_ICON[name] + '</svg>'; }
+
+  function profileDockMarkup(opts) {
+    return '<div class="sn-dock sg-pdock" data-pdock>' +
+      '<button class="sn-flank is-left sg-pwing" type="button" data-pwing="friends">' +
+        pfabSvg('friends') + '<span>Friends</span></button>' +
+      '<button class="sn-flank is-right is-gold sg-pwing" type="button" data-pwing="history">' +
+        pfabSvg('history') + '<span>Match history</span></button>' +
+      '<button class="sn-flank is-left sg-pwing sg-pwing-back" type="button" data-pwing="back" hidden>Back</button>' +
+      '<button class="sn-flank is-right sg-pwing" type="button" data-pwing="close" hidden>Close</button>' +
+    '</div>';
+  }
+
+  // The face the FAB wears: the avatar picture, the element notch, or else the
+  // Signature card's art (an initial cannot be drawn on the emblem).
+  function playerFaceSrc() {
+    var p = prefs();
+    if (p.avatarUrl) return p.avatarUrl;
+    if (p.avatarMode === 'ELEMENT') return icon(p.favoriteElement || crestElement());
+    var sig = showcaseCards()[0];
+    return (sig && sig.cardArtUrl) || icon(crestElement());
+  }
+
+  function playerTrayMarkup(opts) {
+    var p = prefs();
+    var name = p.displayName || (opts.live && opts.live.displayName) || (opts.guest ? 'Guest' : 'Siegelord');
+    var unread = unreadThreadCount(opts);
+    function tile(kind, label, sub, attrs, badge) {
+      var isLink = attrs.indexOf('href=') >= 0;
+      return (isLink ? '<a' : '<button type="button"') + ' class="sg-ptile" data-ptile="' + kind + '" ' + attrs + '>' +
+        '<span class="sg-ptile-ico">' + pfabSvg(kind) + '</span><b>' + label + '</b><small>' + sub + '</small>' +
+        (badge ? '<i class="sg-ptile-badge">' + esc(badge) + '</i>' : '') + (isLink ? '</a>' : '</button>');
+    }
+    var live = opts.live || {};
+    var tiles = [tile('profile', 'Profile', 'Your crest', '')];
+    if (!opts.guest) {
+      tiles.push(tile('showcase', 'Showcase', 'Pick three', 'data-prof-open="showcase"'));
+      tiles.push(tile('customize', 'Customize', 'Look \u00b7 details', 'data-prof-open="look"'));
+    }
+    // Everything social opens as a page of this tray (playerTrayPage).
+    var hist = (live.matchHistory || []).length + (live.siegeHistory || []).length;
+    var friends = (live.friends || []).length, asks = (live.incomingRequests || []).length;
+    var rooms = (live.rooms || []).length;
+    tiles.push(tile('history', 'History', hist ? hist + ' played' : 'Matches', 'data-ppage="history"'));
+    tiles.push(tile('friends', 'Friends', asks ? asks + ' request' + (asks === 1 ? '' : 's') : friends ? friends + ' friends' : 'Your circle', 'data-ppage="friends"', asks));
+    tiles.push(tile('messages', 'Messages', unread ? unread + ' unread' : 'Inbox', 'data-ppage="messages"', unread));
+    tiles.push(tile('lobbies', 'Lobbies', rooms ? rooms + ' open' : 'Open tables', 'data-ppage="lobbies"'));
+    return '<div class="sg-pplate" style="--el:' + color(crestElement()) + '">' + crestAvatar(opts) +
+        '<span class="sg-pplate-text"><b>' + esc(name) + '</b>' +
+        (p.playerTitle ? '<span class="sg-crest-title">' + esc(p.playerTitle) + '</span>' : '<small>' + esc(profileSubtitle(opts)) + '</small>') +
+        '</span></div>' +
+      '<div class="sg-ptiles' + (tiles.length === 7 ? ' is-seven' : '') + '">' + tiles.join('') + '</div>';
+  }
+
+  /* The tray's pages: Match history, Friends, Messages and a small Lobbies
+     hall, each with a way on to its full screen. Rows that open something
+     bigger (a conversation, a table) are links the hub router already knows. */
+  var PTRAY_TITLES = { history: 'Match history', friends: 'Friends', messages: 'Messages', lobbies: 'Lobbies' };
+  function ptrayPage(page, opts) {
+    var live = opts.live || {};
+    var body = '';
+    var more = '';
+    function full(screen, label, extra) {
+      return '<a class="sg-pmore" href="' + pathForScreen(screen) + '" data-screen="' + screen + '"' + (extra || '') + '>' + label + ' \u203a</a>';
+    }
+    if (page === 'history') {
+      var hist = live.matchHistory || [];
+      var wins = hist.filter(function (m) { return m && (m.won === true || String(m.result).toUpperCase() === 'WIN'); }).length;
+      body = (hist.length ? '<p class="sg-psub">' + esc(wins + 'W \u2013 ' + (hist.length - wins) + 'L') + '</p>' : '') +
+        '<div class="sg-plist">' + recentMarkup(opts, 20) + '</div>';
+    } else if (page === 'friends') {
+      if (opts.guest) body = '<div class="sg-empty-row">Sign in to add friends.</div>';
+      else {
+        var friends = live.friends || [], asks = live.incomingRequests || [];
+        body = (asks.length ? '<a class="sg-pnote" href="' + pathForScreen('social') + '" data-screen="social" data-social-goto="friends">' +
+            esc(asks.length + ' friend request' + (asks.length === 1 ? '' : 's') + ' waiting') + ' \u203a</a>' : '') +
+          '<div class="sg-plist">' + (friends.length ? friends.map(function (f) {
+            var pr = f.presence || {};
+            var id = f.id || f.userId || '';
+            return '<div class="sg-prow' + (pr.online ? ' is-on' : '') + '" style="--el:' + color(friendElement(f)) + '">' +
+              '<span class="sg-friend-crest">' + esc(friendInitial(f)) + '</span>' +
+              '<span class="sg-prow-body"><b>' + esc(friendName(f)) + '</b><em>' + esc(pr.online ? title(pr.status || 'ONLINE') : 'Offline') + '</em></span>' +
+              '<a class="sg-mini-btn" href="' + pathForScreen('social') + '" data-screen="social" data-social-goto="messages" ' +
+                'data-thread-goto="' + esc(id) + '" data-thread-name="' + esc(friendName(f)) + '">Message</a>' +
+            '</div>';
+          }).join('') : '<div class="sg-empty-row">No friends yet. Add someone by their account email.</div>') + '</div>';
+        more = full('social', 'Add a friend \u00b7 All friends', ' data-social-goto="friends"');
+      }
+    } else if (page === 'messages') {
+      if (opts.guest) body = '<div class="sg-empty-row">Sign in to message friends.</div>';
+      else {
+        var threads = live.threads || [];
+        body = '<div class="sg-plist">' + (threads.length ? threads.map(function (t) {
+          var name = threadPeerName(opts, t.peerId);
+          return '<a class="sg-prow is-link' + (t.unread ? ' is-unread' : '') + '" href="' + pathForScreen('social') + '" data-screen="social" ' +
+              'data-social-goto="messages" data-thread-goto="' + esc(t.peerId) + '" data-thread-name="' + esc(name) + '">' +
+            '<span class="sg-friend-crest">' + esc(String(name).charAt(0).toUpperCase()) + '</span>' +
+            '<span class="sg-prow-body"><b>' + esc(name) + '</b><em>' + esc(t.lastMessage || '') + '</em></span>' +
+            (t.unread ? '<i class="sg-thread-dot" aria-label="Unread"></i>' : '<span class="sg-prow-go">\u203a</span>') +
+          '</a>';
+        }).join('') : '<div class="sg-empty-row">No messages yet. Open a friend and say hello.</div>') + '</div>';
+        more = full('social', 'Open inbox', ' data-social-goto="messages"');
+      }
+    } else if (page === 'lobbies') {
+      var rooms = live.rooms || [];
+      var me = live.accountId;
+      body = '<div class="sg-plobby-acts">' +
+          '<a class="sg-plobby-host" href="/room">+ Host a table</a>' +
+          '<form class="sg-plobby-code" data-pjoin-code>' +
+            '<input name="code" maxlength="6" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">' +
+            '<button type="submit">Join</button>' +
+          '</form>' +
+        '</div>' +
+        '<p class="sg-psub" data-plobby-count>' + esc(rooms.length + ' open table' + (rooms.length === 1 ? '' : 's')) + '</p>' +
+        '<div class="sg-plist" data-plobby-list>' + ptrayTables(rooms, me) + '</div>';
+      more = full('lobbies', 'Open the full Lobbies');
+    }
+    return '<div class="sg-ptray-head"><b>' + esc(PTRAY_TITLES[page] || '') + '</b></div>' + body + more;
+  }
+
+  function ptrayTables(rooms, me) {
+    if (!rooms.length) return '<div class="sg-empty-row">Nobody is waiting. Host a table and it shows up for everyone.</div>';
+    return rooms.slice(0, 4).map(function (room) {
+      var code = room.roomId || room.id || '';
+      var host = room.hostName || room.playerName || 'Open table';
+      var full = room.status === 'Started' || Number(room.playerCount) >= 2;
+      var tour = room.tournamentId ? room.tournamentName || 'Tournament' : '';
+      return '<div class="sg-prow">' +
+        '<span class="sg-prow-body"><b>' + esc(host) + '</b><em>' + esc((tour || 'Open 1v1') + ' \u00b7 ' + code) + '</em></span>' +
+        (full ? '<span class="sg-mini-btn is-off">Full</span>'
+              : '<a class="sg-mini-btn is-yes" href="/room/' + encodeURIComponent(code) + '">' + (me && room.hostUserId === me ? 'Open' : 'Join') + '</a>') +
+      '</div>';
+    }).join('');
+  }
+
+  function pfabOn() { return document.body.classList.contains('sg-pfab'); }
+
+  function setPlayerFace(animate) {
+    if (!hubShield) return;
+    hubShield.fab.classList.add('sn-fab-player');
+    hubShield.setFabFace({ mode: 'knight', src: playerFaceSrc(), alt: '', label: 'Player menu', animate: animate });
+  }
+  function setSiegelingsFace(animate) {
+    if (!hubShield) return;
+    hubShield.fab.classList.remove('sn-fab-player');
+    hubShield.setFabFace({ mode: 'siegelings', animate: animate });
+  }
+
+  /** Wings: Friends | Match history; Back | Close over the tray; Menu (or
+   *  Cancel) | Save over the editor. */
+  function syncProfileWings() {
+    var app = pfab.app;
+    if (!app || !app.isConnected) return;
+    var dock = app.querySelector('[data-pdock]');
+    if (!dock) return;
+    var mode = pfab.editing ? 'edit' : pfab.open ? 'tray' : 'main';
+    dock.querySelectorAll('[data-pwing="friends"], [data-pwing="history"]').forEach(function (w) { w.hidden = mode !== 'main'; });
+    var back = dock.querySelector('[data-pwing="back"]'), close = dock.querySelector('[data-pwing="close"]');
+    back.hidden = close.hidden = mode === 'main';
+    back.textContent = mode === 'edit' ? (pfab.fromTray ? '\u2039 Menu' : 'Cancel')
+      : (pfab.page !== 'root' && pfab.pageFromRoot ? '\u2039 Menu' : 'Back');
+    close.textContent = mode === 'edit' ? 'Save' : 'Close';
+    close.classList.toggle('is-gold', mode === 'edit');
+  }
+
+  function openPlayerTray(page, fromRoot) {
+    var app = pfab.app;
+    var tray = app && app.querySelector('[data-ptray]');
+    if (!tray) return;
+    pfab.page = page || 'root';
+    pfab.pageFromRoot = Boolean(fromRoot);
+    tray.innerHTML = pfab.page === 'root' ? playerTrayMarkup(pfab.opts || {}) : ptrayPage(pfab.page, pfab.opts || {});
+    tray.classList.toggle('is-page', pfab.page !== 'root');
+    tray.scrollTop = 0;
+    if (pfab.page === 'lobbies') refreshTrayTables(tray);
+    tray.hidden = false;
+    tray.classList.remove('is-in'); void tray.offsetWidth; tray.classList.add('is-in');
+    pfab.open = true;
+    pfab.editing = false;
+    document.body.classList.add('sg-ptray-open');
+    setSiegelingsFace(true);
+    syncProfileWings();
+  }
+
+  // The lobby page asks for the live tables each time it opens.
+  function refreshTrayTables(tray) {
+    var api = liveApi();
+    if (!api) return;
+    api.get('/api/match/rooms').then(function (res) {
+      var rooms = (res && res.rooms) || [];
+      var live = pfab.opts && pfab.opts.live;
+      if (live) { live.rooms = rooms; live.lobbies = rooms.length; }
+      var list = tray.querySelector('[data-plobby-list]');
+      if (!list || pfab.page !== 'lobbies') return;
+      list.innerHTML = ptrayTables(rooms, live && live.accountId);
+      var count = tray.querySelector('[data-plobby-count]');
+      if (count) count.textContent = rooms.length + ' open table' + (rooms.length === 1 ? '' : 's');
+    }).catch(function () { /* keep what is shown */ });
+  }
+
+  // Closes the tray and any editor it opened; the face comes back.
+  function closePlayerTray(animate) {
+    var app = pfab.app;
+    var wasOpen = pfab.open;
+    pfab.open = false;
+    pfab.fromTray = false;
+    if (pfab.editing && app) {
+      pfab.editing = false;
+      var x = app.querySelector('[data-prof-sheet].open [data-prof-close]');
+      if (x) x.click();
+    }
+    pfab.editing = false;
+    var tray = app && app.querySelector('[data-ptray]');
+    if (tray) tray.hidden = true;
+    document.body.classList.remove('sg-ptray-open', 'sg-pfab-editing');
+    if (wasOpen && pfabOn()) setPlayerFace(animate !== false);
+    syncProfileWings();
+  }
+
+  function onPlayerFab(state) {
+    if (!pfabOn() || state.shieldOpen) return false;
+    // With the tray up the face is the S: close the tray and let the tap
+    // summon the main navigation.
+    if (pfab.open) { closePlayerTray(false); setSiegelingsFace(false); return false; }
+    openPlayerTray();
+    return true;
+  }
+
+  /** Called after every render and on rotation: on for the profile screen on a
+   *  portrait phone, and fully undone anywhere else. */
+  function syncProfileFab() {
+    var on = Boolean(PFAB_QUERY && PFAB_QUERY.matches && hubScreen === 'profile' &&
+      pfab.app && pfab.app.isConnected);
+    document.body.classList.toggle('sg-pfab', on);
+    if (!on) {
+      if (pfab.open) closePlayerTray(false);
+      document.body.classList.remove('sg-ptray-open', 'sg-pfab-editing');
+      if (pfab.faceOn && hubShield) {
+        hubShield.setPrimaryClickHandler(null);
+        setSiegelingsFace(false);
+      }
+      pfab.faceOn = false;
+      return;
+    }
+    if (!hubShield) return;
+    hubShield.setPrimaryClickHandler(onPlayerFab);
+    if (!pfab.open) setPlayerFace(pfab.faceOn);
+    pfab.faceOn = true;
+    syncProfileWings();
+  }
+  if (PFAB_QUERY) {
+    var onPfabMedia = function () { syncProfileFab(); };
+    if (PFAB_QUERY.addEventListener) PFAB_QUERY.addEventListener('change', onPfabMedia);
+    else if (PFAB_QUERY.addListener) PFAB_QUERY.addListener(onPfabMedia);
+  }
+
+  function mountProfileFab(app, opts) {
+    // A save re-renders the profile (refreshProfile): start the new one closed.
+    pfab.open = false; pfab.editing = false; pfab.fromTray = false;
+    document.body.classList.remove('sg-ptray-open', 'sg-pfab-editing');
+    pfab.app = app;
+    pfab.opts = opts;
+    var dock = app.querySelector('[data-pdock]');
+    var sheet = app.querySelector('[data-prof-sheet]');
+    if (dock) dock.addEventListener('click', function (e) {
+      var w = e.target.closest && e.target.closest('[data-pwing]');
+      if (!w) return;
+      var kind = w.getAttribute('data-pwing');
+      if (kind === 'back') {
+        if (pfab.editing && pfab.fromTray) {
+          // Discard and step back to the tray's menu (the sheet observer
+          // reopens the tray once the editor has closed).
+          var x = app.querySelector('[data-prof-sheet].open [data-prof-close]');
+          if (x) x.click();
+          return;
+        }
+        if (pfab.open && pfab.page !== 'root' && pfab.pageFromRoot) { openPlayerTray('root'); return; }
+        closePlayerTray();
+        return;
+      }
+      if (kind === 'close') {
+        if (pfab.editing) {
+          var save = app.querySelector('[data-prof-sheet].open [data-prof-save]');
+          if (save) save.click();
+          return;
+        }
+        closePlayerTray();
+        return;
+      }
+      // Friends and Match history open the player tray on that page.
+      if (kind === 'friends' || kind === 'history') {
+        e.preventDefault();
+        e.stopPropagation();
+        openPlayerTray(kind, false);
+      }
+    });
+    var tray = app.querySelector('[data-ptray]');
+    if (tray) tray.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var pageBtn = e.target.closest('[data-ppage]');
+      if (pageBtn) { openPlayerTray(pageBtn.getAttribute('data-ppage'), true); return; }
+      // A link out of the tray (a conversation, the full inbox, a table):
+      // the router or the browser takes it; the FAB goes back to the S.
+      if (e.target.closest('a[href]') && !e.target.closest('[data-ptile]')) { closePlayerTray(false); return; }
+      var t = e.target.closest('[data-ptile]');
+      if (!t) return;
+      var kind = t.getAttribute('data-ptile');
+      if (kind === 'profile') {
+        e.preventDefault();
+        closePlayerTray();
+        if (app.querySelector('.sg-prof-layout.is-history')) setProfileView(app, false, true);
+        var scroll = app.querySelector('.sg-scroll');
+        if (scroll) scroll.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      // Showcase and Customize: mountProfile's handler opens the editor; it
+      // takes the tray's place (the sheet observer below sets the wings).
+      if (t.hasAttribute('data-prof-open')) { pfab.fromTray = true; return; }
+      // Friends, Messages and Lobbies leave the profile: the router re-renders
+      // and syncProfileFab hands the FAB back to the S.
+      closePlayerTray(false);
+    });
+    // The editor sheet: while it is up (from the tray or the crest's Customize)
+    // the wings read Menu/Cancel | Save; when it goes, the tray comes back if it
+    // was opened from there.
+    if (sheet && window.MutationObserver) {
+      new MutationObserver(function () {
+        if (!pfabOn()) return;
+        var openNow = sheet.classList.contains('open') && !sheet.classList.contains('is-closing');
+        if (openNow && !pfab.editing) {
+          pfab.editing = true;
+          pfab.open = true;
+          var tr = app.querySelector('[data-ptray]');
+          if (tr) tr.hidden = true;
+          document.body.classList.add('sg-pfab-editing');
+          document.body.classList.remove('sg-ptray-open');
+          setSiegelingsFace(true);
+          syncProfileWings();
+        } else if (!openNow && pfab.editing) {
+          pfab.editing = false;
+          document.body.classList.remove('sg-pfab-editing');
+          if (pfab.fromTray) { pfab.fromTray = false; openPlayerTray(); }
+          else closePlayerTray();
+        }
+      }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (tray) tray.addEventListener('submit', function (e) {
+      var form = e.target.closest && e.target.closest('[data-pjoin-code]');
+      if (!form) return;
+      e.preventDefault();
+      var code = String(form.code.value || '').trim().toUpperCase();
+      if (code) window.location.href = '/room/' + encodeURIComponent(code);
+    });
+    // A tap outside the tray, dock, FAB and editor closes the tray.
+    app.addEventListener('click', function (e) {
+      if (!pfab.open || pfab.editing || !pfabOn() || !e.target.closest) return;
+      if (e.target.closest('[data-ptray], [data-pdock], [data-prof-sheet], .sn-root')) return;
+      closePlayerTray();
+    }, true);
+    syncProfileFab();
   }
 
   /* The profile's own content, without chrome. The Social screen renders this as
@@ -8432,6 +8820,7 @@
     var scrollTop = scroll ? scroll.scrollTop : 0;
     var next = render(document.createElement('div'), 'profile', opts);
     app.replaceWith(next);
+    syncProfileFab();
     var nextScroll = next.querySelector('.sg-scroll');
     if (nextScroll) nextScroll.scrollTop = scrollTop;
   }
@@ -12091,7 +12480,9 @@
     if (screen === 'events') mountEvents(app, opts);
     if (screen === 'room') mountRoom(app, opts); else stopRoomTimers();
     if (screen === 'profile' || screen === 'social') mountProfileNavigation(app, opts);
-    if (screen === 'profile') { mountSheet(app, opts); mountProfile(app, opts); mountProfileHead(app); }
+    hubScreen = screen;
+    if (screen === 'profile') { mountSheet(app, opts); mountProfile(app, opts); mountProfileHead(app); mountProfileFab(app, opts); }
+    else syncProfileFab();
     if (screen === 'social') {
       mountSheet(app, opts); mountProfile(app, opts); mountSocial(app, opts);
       // Arriving with a conversation already chosen (Home's chat rows) needs
@@ -12361,6 +12752,7 @@
         host.innerHTML = '';
         render(host, screen, opts);
         if (shieldNavigation) host.appendChild(shieldNavigation.element);
+        syncProfileFab();
         host.scrollTop = 0;
         scheduleFit(host);
       }
@@ -12416,6 +12808,13 @@
         if (screen === 'campaign') { window.location.href = '/campaign'; return; }
         show(screen, true, true);
       }, function () { return current; });
+      hubShield = shieldNavigation;
+      // The main navigation closing (without a trip) hands the profile's FAB
+      // back its player face.
+      if (window.MutationObserver) new MutationObserver(function () {
+        if (shieldNavigation.element.dataset.state === 'closed' && pfabOn() && !pfab.open) setPlayerFace(true);
+      }).observe(shieldNavigation.element, { attributes: true, attributeFilter: ['data-state'] });
+      syncProfileFab();
     }
     warmBinderArt(current);
     return { show: show, currentScreen: function () { return current; } };
