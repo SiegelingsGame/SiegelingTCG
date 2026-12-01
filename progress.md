@@ -1,3 +1,28 @@
+Original prompt: Keep the visual gauges as well on cards that had them the fill up bar.
+
+- November 30, 2026 **Evolution and signature cards keep the fill bar under the move text.**
+  - A card that charges a gauge (an evolution, and a signature ultimate) draws the gold fill bar again at the bottom of the description panel. The requirement lines stay: the bar is the part that fills. A signature bar stays magenta. Cards with no gauge are unchanged.
+  - The description list no longer claims the full panel height, so the bar sits inside the painted box instead of being clipped.
+  - **Pins.** `adventure.css?v=123`, `adventure.js?v=183`.
+  - **Verification.** `node --check`. Live battle at 390×844, 844×390, and 1920×1080 after spending 1 AP on Ice-Wee: Evolve: Raydile shows an empty 0/5 track, Evolve: Ice-Cue-Wee shows a 20% fill, both bars sit inside the panel, and the three requirement lines still end above the bar.
+
+Original prompt: No need to show HP or stamina use that space all for move description. Iconography is welcome here for easy visual identification.
+
+- November 30, 2026 **Siege card panels drop HP and Speed and give the whole box to the move, with icons.**
+  - The arena frame no longer prints HP or SPD. That row is gone, and the description list fills the panel.
+  - A move reads as an icon plus the number you actually get (sword 5, heart 4), then who it hits, then a status row (snowflake 25% Slow, flame 20% Burn). The same glyphs the rest of Siege uses, so the pixel set swaps them for sprites.
+  - An evolution card's three lines lead with an icon: from whom, the gauge, and the AP to become that form. A knight move uses the same treatment in its plate.
+  - **Pins.** `adventure.css?v=122`, `adventure.js?v=182`.
+  - **Verification.** `node --check`. Live battle at 390×844, 844×390, and 1920×1080: no HP/SPD pills, every description line fits (`scrollWidth` within the line), strike cards show the sword and the status icon, evolution cards show the three requirement lines, and the knight card still shows its full-card art with a heart and the target.
+
+Original prompt: Redesign the siege cards to use the Siegeling template and card from arena but the description box has the move details of that move only. The name says the Siegeling name and move name. Evolution cards use the evolution card and have description field with the requirements for that card.
+
+- November 30, 2026 **Siege hand cards are printed on the arena card they belong to.**
+  - **Server.** Each hand, deck, and discard card now carries a `face`. A move uses the owner's current form (`sieglingPlayFace`: art, notches, rarity, printed HP/SPD, evolves-from chip). An `evo:` action uses the next stage's card (`evolutionPlayFace`). A knight move uses the SiegeKnight card (`knightPlayFace`). The same face rides the evolve-flip preview.
+  - **Client.** `playCardMarkup` paints that face with `card-face.css`, the landing binder's frame. The name band is the Siegeling (or knight) on one line and the move on the next. The description is only this move, in Siege numbers (damage, target, status, advantage). An evolution card's box is three lines: who it evolves from, the gauge, and the AP to become that form for the battle. A card the catalog cannot identify keeps the old text tile.
+  - **Pins.** `card-face.css?v=11` on `adventure.html`, `adventure.css?v=121`, `adventure.js?v=181`, `siege-fab.css?v=18`. The fan card is the frame's 639×919 ratio.
+  - **Verification.** `node --check` on `adventure.js`. `SiegePileViewTest` (including `everyCardCarriesTheArenaFaceItIsPrintedOn`) passes. Headless Chrome against a live battle at 390×844, 844×390, and 1920×1080: strike cards show the owner's frame with only that move in the box, evolution cards show the next form (Raydile / Ice-Cue-Wee) with From / Gauge / AP lines fully inside the panel, and the knight move uses the SiegeKnight card. The hand sheet and deck pile use the same faces.
+
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
 - November 30, 2026 **Phone HUDs clear the iOS status-bar blur; end screen exits straight to loading.**

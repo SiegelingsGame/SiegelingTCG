@@ -331,13 +331,24 @@ body.siege-fab.sfab-detail-open[data-screen="battleScreen"] .battle-log { visibi
 body.siege-fab .playcard .pc-cost { display: none; }
 .pc-pips { display: none; }
 body.siege-fab .playcard .pc-pips { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; min-height: 11px; margin-bottom: 3px; }
+/* On a framed card the pips sit on the top rail, not in the flow, so they
+   don't push the frame down or cover the name band. */
+body.siege-fab .playcard.has-face .pc-pips {
+  position: absolute; top: 1px; left: 7px; right: auto; width: auto; z-index: 6;
+  justify-content: flex-start; margin: 0; min-height: 0; pointer-events: none;
+}
+body.siege-fab .playcard.has-face .pc-pips.free {
+  top: -7px; left: -6px; padding: 3px 5px; border-radius: 999px;
+  background: #143024; box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+body.siege-fab .playcard.has-face .pc-pips i { width: 7px; height: 7px; }
 body.siege-fab .playcard .pc-pips.free { color: #9ef0c0; font: 900 9px/1 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
 body.siege-fab .playcard .pc-pips em { flex-basis: 100%; color: #ff9f8a; font: 900 9px/1.1 system-ui, sans-serif; font-style: normal; }
 
 /* Short phones (SE class): the dock costs more height than the old HUD row,
    so the fan and its cards give some back to the battlefield. */
 @media (max-height: 700px) {
-  body.siege-fab[data-screen="battleScreen"] { --playcard-w: 100px; --playcard-h: 132px; }
+  body.siege-fab[data-screen="battleScreen"] { --playcard-w: 100px; }
   body.siege-fab[data-screen="battleScreen"] .hand-fan { min-height: 0; padding-top: 6px; padding-bottom: 18px; }
 }
 /* Narrow phones: End Turn keeps its whole label inside the wing. */

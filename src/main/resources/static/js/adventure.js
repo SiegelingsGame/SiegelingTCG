@@ -5592,20 +5592,25 @@
   /** Mid-flip card face swap during evolution — shows a random evolved move. */
   function applyPreviewToCardNode(node, preview, ownerId, ownerName) {
     if (!preview) return;
-    var effCls = effectClass(preview.effect);
-    node.className = 'playcard ' + elClass(preview.element) + ' card-transform';
+    var card = {
+      name: preview.name,
+      element: preview.element,
+      effect: preview.effect,
+      value: preview.value,
+      actionCost: preview.actionCost,
+      target: preview.target,
+      description: preview.description,
+      status: preview.status,
+      statusChance: preview.statusChance,
+      ownerId: ownerId,
+      ownerName: ownerName,
+      face: preview.face,
+      playable: true
+    };
+    node.className = playCardClass(card) + ' card-transform';
     node.dataset.owner = ownerId;
-    var statusLine = '';
-    if (preview.status && preview.statusChance) {
-      var meta = STATUS_META[preview.status] || { icon: '', label: preview.status };
-      statusLine = '<div class="pc-status">' + meta.icon + ' ' + preview.statusChance + '% ' + meta.label + '</div>';
-    }
-    node.innerHTML = '<div class="pc-cost' + (preview.actionCost === 0 ? ' free' : '') + '">' + preview.actionCost + '</div>' +
-      '<div class="pc-name">' + esc(preview.name) + '</div>' +
-      '<div class="pc-owner">' + icon(preview.element) + ' ' + esc(ownerName) + '</div>' +
-      '<div class="pc-eff ' + effCls + '">' + effectLabel(preview) + '</div>' +
-      statusLine +
-      '<div class="pc-desc">' + esc(preview.description || '') + '</div>';
+    node.innerHTML = playCardMarkup(card);
+    scheduleSiegeFaceFit();
   }
 
   /** Re-render the hand after evolution, morphing cards into evolved-move previews first. */
@@ -5845,6 +5850,7 @@
    *  never drift apart — the sheet is meant to be the same card, read larger. */
   function playCardClass(card) {
     return 'playcard ' + elClass(card.element) +
+      (card.face ? ' has-face' : '') +
       (card.effect === 'EVOLVE' ? ' evo-card' : '') +
       (card.signature ? ' sig-card' : '') +
       (card.advantaged ? ' advantaged' : '') +
@@ -5853,19 +5859,6 @@
   }
 
   function playCardMarkup(card) {
-    var statusLine = '';
-    if (card.status && card.statusChance) {
-      var meta = STATUS_META[card.status] || { icon: '', label: card.status };
-      statusLine = '<div class="pc-status">' + meta.icon + ' ' + card.statusChance + '% ' + meta.label + '</div>';
-    }
-    // A locked evolution or Signature card shows its gauge instead of the description.
-    var gaugeLine = '';
-    if ((card.effect === 'EVOLVE' || card.signature) && card.gauge != null && card.gauge < card.gaugeMax) {
-      gaugeLine = '<div class="pc-gauge"><div class="pc-gaugefill" style="width:' +
-        Math.round(100 * card.gauge / Math.max(1, card.gaugeMax)) + '%"></div>' +
-        '<span>' + (card.signature ? '✦ ' : '🌟 ') + card.gauge + '/' + card.gaugeMax + ' AP</span></div>';
-    }
-    var sigTag = card.signature ? '<div class="pc-sig">✦ ULTIMATE</div>' : '';
     // Cost as pips against the AP held (lit = covered, hollow = missing); the
     // phone dock shows these instead of the number badge (siege-fab.css).
     var held = state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0;
@@ -5874,14 +5867,402 @@
     for (var pi = 0; pi < Math.min(cost, 6); pi++) pipHtml += '<i class="' + (pi < held ? 'lit' : '') + '"></i>';
     var pips = '<div class="pc-pips' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : pipHtml) +
       (cost > held ? '<em>Need ' + (cost - held) + ' more</em>' : '') + '</div>';
-    return '<div class="pc-cost' + (card.actionCost === 0 ? ' free' : '') + '">' + card.actionCost + '</div>' + pips +
-      sigTag + '<div class="pc-name">' + esc(card.name) + '</div>' +
+    var chrome = '<div class="pc-cost' + (card.actionCost === 0 ? ' free' : '') + '">' + card.actionCost + '</div>' + pips;
+    if (card.face && card.face.kind === 'KNIGHT') return chrome + knightHandFace(card);
+    if (card.face) return chrome + sieglingHandFace(card);
+    return chrome + plainPlayCardBody(card);
+  }
+
+  /** The pre-frame face, kept for a card the catalog could not identify. */
+  function plainPlayCardBody(card) {
+    var statusLine = '';
+    if (card.status && card.statusChance) {
+      var meta = STATUS_META[card.status] || { icon: '', label: card.status };
+      statusLine = '<div class="pc-status">' + meta.icon + ' ' + card.statusChance + '% ' + meta.label + '</div>';
+    }
+    var gaugeLine = '';
+    if ((card.effect === 'EVOLVE' || card.signature) && card.gauge != null && card.gauge < card.gaugeMax) {
+      gaugeLine = '<div class="pc-gauge"><div class="pc-gaugefill" style="width:' +
+        Math.round(100 * card.gauge / Math.max(1, card.gaugeMax)) + '%"></div>' +
+        '<span>' + (card.signature ? '✦ ' : '🌟 ') + card.gauge + '/' + card.gaugeMax + ' AP</span></div>';
+    }
+    var sigTag = card.signature ? '<div class="pc-sig">✦ ULTIMATE</div>' : '';
+    return sigTag + '<div class="pc-name">' + esc(card.name) + '</div>' +
       '<div class="pc-owner">' + icon(card.element) + ' ' + esc(card.ownerName) + '</div>' +
       '<div class="pc-eff ' + effectClass(card.effect) + '">' + effectLabel(card) + '</div>' +
       statusLine + gaugeLine +
       (card.advantaged && card.advantageText ? '<div class="pc-advantage"><b>◆ ADVANTAGE</b> ' + esc(card.advantageText) + '</div>' : '') +
       '<div class="pc-desc">' + esc(card.description || '') + '</div>';
   }
+
+  // Arena frame families, matching ELEMENT_FRAME_CLASS in game.js. The painted
+  // frame CSS lives in card-face.css, the same sheet the landing binder uses.
+  var FACE_FRAME = {
+    FIRE: 'frame-fire-metal', METAL: 'frame-metal', EARTH: 'frame-earth', PSYCHIC: 'frame-psychic',
+    POISON: 'frame-poison', ICE: 'frame-ice-water', WATER: 'frame-water', WIND: 'frame-air-electric',
+    AIR: 'frame-air-electric', ELECTRIC: 'frame-electric', LIGHT: 'frame-light', SHADOW: 'frame-shadow',
+    UNDEAD: 'frame-undead', NEUTRAL: 'frame-neutral'
+  };
+  var FACE_RARITIES = { COMMON: 1, UNCOMMON: 1, RARE: 1, EPIC: 1, LEGENDARY: 1 };
+  var FACE_NOTCH_DIRS = ['TOP', 'TOP_RIGHT', 'RIGHT', 'BOTTOM_RIGHT', 'BOTTOM', 'BOTTOM_LEFT', 'LEFT', 'TOP_LEFT'];
+  var FACE_HEX = {
+    FIRE: '#ff501e', EARTH: '#b48c50', WIND: '#96ffb4', WATER: '#3296ff', ICE: '#76e6ff', SHADOW: '#7832b4',
+    ELECTRIC: '#ffe63c', METAL: '#a0aab4', UNDEAD: '#8c78a0', PSYCHIC: '#c896ff', POISON: '#7ecb4d',
+    LIGHT: '#ffe59a', NEUTRAL: '#95a5a6'
+  };
+  // game.js getCompactSummaryInkPalette, the Siegeling branch. The description
+  // has to stay readable on each element's painted info panel.
+  var FACE_INK = {
+    FIRE: ['#a8f4ff', '#fff7b0', '#dafbff', 'rgba(5, 18, 28, 0.94)'],
+    EARTH: ['#c8d7ff', '#fff0ac', '#e6ecff', 'rgba(13, 14, 27, 0.92)'],
+    WIND: ['#ffc1eb', '#f8ffb5', '#ffe0f6', 'rgba(22, 6, 24, 0.92)'],
+    WATER: ['#ffd59f', '#f8fff5', '#ffe8c9', 'rgba(25, 12, 4, 0.92)'],
+    ICE: ['#ffbd91', '#fff8d8', '#ffe2cf', 'rgba(28, 9, 3, 0.9)'],
+    ELECTRIC: ['#cab8ff', '#fff8b8', '#e7ddff', 'rgba(16, 8, 35, 0.92)'],
+    METAL: ['#ffd1a5', '#f9fdff', '#ffe8d5', 'rgba(24, 13, 5, 0.9)'],
+    PSYCHIC: ['#c9ffba', '#fff7c4', '#e5ffde', 'rgba(6, 24, 5, 0.92)'],
+    POISON: ['#ffb8df', '#fff4b7', '#ffe0ef', 'rgba(25, 4, 15, 0.9)'],
+    SHADOW: ['#ffe889', '#f8fff4', '#fff4be', 'rgba(15, 9, 0, 0.94)'],
+    UNDEAD: ['#ddffae', '#fff1c6', '#f0ffd8', 'rgba(11, 22, 4, 0.92)'],
+    LIGHT: ['#1b2231', '#8a4b06', '#3d4658', 'rgba(255, 255, 255, 0.85)']
+  };
+  var FACE_INK_DEFAULT = ['#e8f1ff', '#fff0a8', '#cfdcff', 'rgba(2, 8, 18, 0.92)'];
+
+  function faceNotchStyle(element) {
+    var key = String(element || 'NEUTRAL').toUpperCase();
+    var hex = FACE_HEX[key] || FACE_HEX.NEUTRAL;
+    return '--notch:' + hex + ';--notch-icon:url(\'/img/notches/notch-' + key.toLowerCase() + '.webp?v=2\');';
+  }
+
+  function faceInkStyle(element) {
+    var ink = FACE_INK[String(element || '').toUpperCase()] || FACE_INK_DEFAULT;
+    return '--summary-ink:' + ink[0] + ';--summary-strong:' + ink[1] +
+      ';--summary-muted:' + ink[2] + ';--summary-shadow:' + ink[3];
+  }
+
+  /** Who the card belongs to, then the move, on two lines of the name band. */
+  function faceTitleHtml(card) {
+    var who = card.ownerName || (card.face && card.face.cardName) || '';
+    var move = card.name || '';
+    return '<div class="card-title"><span class="sg-face-who">' + esc(who) + '</span>' +
+      '<span class="sg-face-move">' + esc(move) + '</span></div>';
+  }
+
+  function faceTargetPhrase(card) {
+    switch (card.target) {
+      case 'ALL_ENEMIES': return 'all enemies';
+      case 'ALLY_ALL': return 'all allies';
+      case 'ENEMY_SINGLE': return 'one enemy';
+      case 'ALLY_SINGLE': return 'one ally';
+      case 'SELF': return 'itself';
+      default: return '';
+    }
+  }
+
+  /**
+   * The description box holds this move only: the Siege numbers, who it hits,
+   * and any status it can inflict. The board-game sentence on the move is the
+   * unscaled printed value, so it is not repeated here.
+   */
+  /** Icon in front of the number, so a fanned card reads before its words do.
+   *  The same glyphs the rest of Siege already uses, so the pixel set can
+   *  swap them for sprites. */
+  var MOVE_ICON = {
+    DAMAGE: '⚔', HEAL: '❤', SHIELD: '🛡', MAX_HP_BOOST: '❤', BUFF_ATK: '⚔', BUFF_SPD: '⚡',
+    SLOW: '❄', STUN: '💫', DRAW: '🃏', GAIN_AP: '⚡', EXECUTE: '☠', SWAP: '⇄', EVOLVE: '🌟'
+  };
+  function moveHasNumber(effect) {
+    return effect === 'DAMAGE' || effect === 'HEAL' || effect === 'SHIELD' || effect === 'MAX_HP_BOOST' ||
+      effect === 'BUFF_ATK' || effect === 'BUFF_SPD' || effect === 'DRAW' || effect === 'GAIN_AP';
+  }
+  function moveUnitWord(card) {
+    switch (card.effect) {
+      case 'DAMAGE': return 'damage';
+      case 'HEAL': return 'heal';
+      case 'SHIELD': return 'shield';
+      case 'MAX_HP_BOOST': return 'max HP';
+      case 'BUFF_ATK': return 'attack' + buffWindowText(card);
+      case 'BUFF_SPD': return 'speed' + buffWindowText(card);
+      case 'SLOW': return 'Slow';
+      case 'STUN': return 'Stun';
+      case 'DRAW': return (card.value === 1 ? 'card' : 'cards');
+      case 'GAIN_AP': return 'AP';
+      case 'EXECUTE': return 'Destroy';
+      case 'SWAP': return 'Swap notches';
+      default: return '';
+    }
+  }
+  function moveDetailText(card) {
+    if (card.face && card.face.kind === 'EVOLUTION') return evolutionRequirementText(card);
+    if (card.signature && card.description) {
+      var gaugeNote = '';
+      if (card.gauge != null && card.gaugeMax) gaugeNote = ' Gauge ' + card.gauge + '/' + card.gaugeMax + '.';
+      return String(card.description) + gaugeNote;
+    }
+    var who = faceTargetPhrase(card);
+    var n = card.effect === 'GAIN_AP' ? apGain(card) : (card.boostedValue != null ? card.boostedValue : card.value);
+    var line = moveUnitWord(card);
+    if (moveHasNumber(card.effect)) line = n + ' ' + line;
+    if (who) line += (line ? ' · ' : '') + who;
+    if (card.status && card.statusChance) {
+      var meta = STATUS_META[card.status] || { label: card.status };
+      line += '. ' + card.statusChance + '% ' + meta.label;
+    }
+    if (card.advantaged && card.advantageText) line += '. Advantage: ' + card.advantageText;
+    return line || card.description || card.effect || '';
+  }
+  /** The description panel: icon, the number you actually get, who it hits,
+   *  then a status row. No printed HP or Speed — that room is this move. */
+  function moveDetailHtml(card) {
+    if (card.face && card.face.kind === 'EVOLUTION') return evolutionRequirementHtml(card);
+    if (card.signature && card.description) {
+      var gauge = (card.gauge != null && card.gaugeMax) ? ' · ' + card.gauge + '/' + card.gaugeMax : '';
+      return '<div class="sg-move"><div class="sg-move-sig"><span class="sg-move-ico">✦</span> ' +
+        esc(String(card.description) + gauge) + '</div></div>';
+    }
+    var icon = MOVE_ICON[card.effect] || '◇';
+    var n = card.effect === 'GAIN_AP' ? apGain(card) : (card.boostedValue != null ? card.boostedValue : card.value);
+    var numbered = moveHasNumber(card.effect);
+    var boosted = card.effect === 'DAMAGE' && card.boostedValue != null && card.boostedValue !== card.value;
+    var headInner = '<span class="sg-move-ico">' + icon + '</span>' +
+      (numbered ? '<b' + (boosted ? ' title="printed ' + card.value + '"' : '') + '>' + n + '</b>' : '<b>' + esc(moveUnitWord(card)) + '</b>');
+    if (card.advantaged) {
+      headInner += '<span class="sg-move-adv" title="' + esc(card.advantageText || 'Advantage') + '">◆</span>';
+    }
+    var who = faceTargetPhrase(card);
+    // The icon already names the effect, so the line under the number is who
+    // it hits. A draw has no target, so that line says "card" / "cards".
+    var whoLine = who || (card.effect === 'DRAW' ? moveUnitWord(card) : '');
+    var status = '';
+    if (card.status && card.statusChance) {
+      var meta = STATUS_META[card.status] || { icon: '', label: card.status };
+      status = '<div class="sg-move-status"><span class="sg-move-ico">' + (meta.icon || '') + '</span> ' +
+        card.statusChance + '% ' + esc(meta.label) + '</div>';
+    }
+    return '<div class="sg-move">' +
+      '<div class="sg-move-head">' + headInner + '</div>' +
+      (whoLine ? '<div class="sg-move-who">' + esc(whoLine) + '</div>' : '') +
+      status + '</div>';
+  }
+
+  /** What has to be true before an evolution card can be played. Three short
+   *  lines: the panel on a fanned card is only a few dozen pixels tall, and a
+   *  full sentence there shrinks past the point where it can be read. */
+  function evolutionFacts(card) {
+    var face = card.face || {};
+    var from = face.evolvesFromName || card.ownerName || 'its form';
+    var into = face.cardName || 'the next form';
+    var max = card.gaugeMax || face.evolveGauge || 5;
+    var gauge = card.gauge == null ? 0 : card.gauge;
+    var cost = card.actionCost == null ? 0 : card.actionCost;
+    return { from: from, into: into, gauge: gauge, max: max, cost: cost };
+  }
+  function evolutionRequirementText(card) {
+    var f = evolutionFacts(card);
+    return 'From ' + f.from + '. Gauge ' + f.gauge + '/' + f.max + ' AP. ' +
+      f.cost + ' AP to become ' + f.into + ' for this battle.';
+  }
+  function evolutionRequirementHtml(card) {
+    var f = evolutionFacts(card);
+    return '<div class="card-summary-description sg-req">' +
+      '<span><span class="sg-move-ico">🌟</span> From ' + esc(f.from) + '</span>' +
+      '<span><span class="sg-move-ico">✦</span> ' + f.gauge + '/' + f.max + ' AP</span>' +
+      '<span><span class="sg-move-ico">⚡</span> ' + f.cost + ' AP to ' + esc(f.into) + '</span></div>';
+  }
+
+  function faceGaugeHtml(card) {
+    if (card.gauge == null || !card.gaugeMax) return '';
+    // The fill bar is the gauge you can see fill: an evolution, and a signature
+    // ultimate. The lines above still say the count.
+    if (card.effect !== 'EVOLVE' && !card.signature) return '';
+    var pct = Math.round(100 * card.gauge / Math.max(1, card.gaugeMax));
+    return '<div class="sg-face-gauge" title="' + card.gauge + '/' + card.gaugeMax + ' AP">' +
+      '<i style="width:' + pct + '%"></i></div>';
+  }
+
+  function sieglingHandFace(card) {
+    var face = card.face;
+    var element = String(face.element || card.element || 'NEUTRAL').toUpperCase();
+    var key = element.toLowerCase();
+    var rarity = String(face.rarity || 'COMMON').toUpperCase();
+    if (!FACE_RARITIES[rarity]) rarity = 'COMMON';
+    var frame = (FACE_FRAME[element] || 'frame-neutral') + ' frame-rarity-' + rarity.toLowerCase();
+    var notchMap = {};
+    (face.notches || []).forEach(function (notch) {
+      if (notch && notch.direction) notchMap[String(notch.direction).toUpperCase()] = notch;
+    });
+    var notches = FACE_NOTCH_DIRS.map(function (dir) {
+      var notch = notchMap[dir];
+      if (!notch) return '<div class="notch-dot notch-' + dir + '"></div>';
+      var el = String(notch.element || element).toLowerCase();
+      var style = faceNotchStyle(notch.element || element);
+      return '<div class="notch-dot ' + el + ' notch-' + dir + '" style="' + style + '"></div>' +
+        '<i class="notch-glow notch-' + dir + '" style="' + style + '"></i>';
+    }).join('');
+    var chips = '';
+    if (face.evolvesFromName) {
+      var from = face.evolvesFromName;
+      var thumb = face.evolvesFromArt
+        ? '<span class="card-corner-evo-thumb"><img ' + artImgAttrs(face.evolvesFromArt, 64) +
+          ' alt="' + esc(from) + '" decoding="async"></span>'
+        : '<span class="card-corner-evo-name">' + esc(from) + '</span>';
+      chips = '<div class="card-corner-chip card-corner-evo" title="Evolves from ' + esc(from) + '">' +
+        '<span class="card-corner-evo-tag">Evo</span>' + thumb + '</div>';
+    }
+    var mode = String(face.artMode || '').toUpperCase();
+    var crop = mode === 'REPLACE' ? ' card-art-crop-illustration' : '';
+    var art = face.artUrl
+      ? '<img ' + artImgAttrs(face.artUrl, 320) + ' alt="" decoding="async" draggable="false"' + knightArtTransform(face) + '>'
+      : '';
+    var detailHtml = moveDetailHtml(card);
+    return '<div class="binder-face-scope sg-face">' +
+      '<div class="mulligan-card-slot binder-framed-slot">' +
+        '<div class="hand-card ' + key + ' card-type-siegling mulligan-showcase binder-grid-showcase element-frame ' + frame + '">' +
+          '<div class="hand-notches"><div class="notch-center"></div>' + notches + '</div>' +
+          '<div class="hand-card-shell">' + chips +
+            '<div class="hand-card-header">' + faceTitleHtml(card) +
+              '<div class="card-label">SIEGLING</div></div>' +
+            '<div class="card-art card-art-preview' + crop + '">' + art + '</div>' +
+            '<div class="hand-card-body">' +
+              '<div class="card-summary-list card-summary-description-list" style="' + faceInkStyle(element) + '">' +
+                detailHtml + '</div>' +
+              faceGaugeHtml(card) +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div></div>';
+  }
+
+  /** Knight moves use the SiegeKnight card. The box is the move, not the Ultimate. */
+  function knightHandFace(card) {
+    var k = card.face;
+    var mode = knightArtMode(k);
+    var layers;
+    if (mode === 'FULL_CARD') {
+      layers = '<img class="kart-img" ' + artImgAttrs(k.artUrl, 320) + ' alt="" decoding="async" draggable="false"' +
+        knightArtTransform(k) + '>';
+    } else {
+      var src = mode === 'OVERLAY' ? k.artUrl : KNIGHT_BACK_URL;
+      layers = '<div class="kart-window"><img class="kart-img" ' + artImgAttrs(src, 320) +
+        ' alt="" decoding="async" draggable="false"' + (mode === 'OVERLAY' ? knightArtTransform(k) : '') + '></div>' +
+        '<div class="kart-template" aria-hidden="true"></div>';
+    }
+    var tplClass = mode === 'OVERLAY' && String(k.cardTemplate || '').toUpperCase() === 'CORNER_CREST'
+      ? ' knight-tpl-corner-crest' : '';
+    var who = card.ownerName || k.cardName || '';
+    return '<div class="kart sg-hand-kart kart-' + (mode ? mode.toLowerCase().replace('_', '-') : 'back') + tplClass + '">' +
+      layers +
+      '<div class="kart-box">' +
+        '<div class="kart-name">' + esc(who) + '</div>' +
+        '<div class="kart-ult-block">' +
+          '<div class="kart-ult-name">' + esc(card.name || '') + '</div>' +
+          '<div class="kart-ult-desc">' + moveDetailHtml(card) + '</div>' +
+        '</div>' +
+        faceGaugeHtml(card) +
+      '</div></div>';
+  }
+
+  var siegeFaceFitFrame = null;
+  var siegeFaceResizeTimer = null;
+  function scheduleSiegeFaceFit() {
+    if (siegeFaceFitFrame) cancelAnimationFrame(siegeFaceFitFrame);
+    siegeFaceFitFrame = requestAnimationFrame(function () {
+      siegeFaceFitFrame = null;
+      fitSiegeFaces();
+    });
+  }
+  function fitFaceLine(node) {
+    if (!node || !node.clientWidth) return;
+    node.style.fontSize = '';
+    var size = parseFloat(window.getComputedStyle(node).fontSize) || 12;
+    var minPx = Math.max(5, size * 0.55);
+    var guard = 18;
+    var width = node.clientWidth;
+    while (node.scrollWidth > width + 0.5 && size > minPx && guard-- > 0) {
+      size = Math.max(minPx, size * 0.92);
+      node.style.fontSize = size.toFixed(2) + 'px';
+    }
+  }
+  function fitFaceRequirements(card) {
+    var req = card.querySelector('.sg-req');
+    if (!req) return;
+    var w = card.clientWidth || 112;
+    var size = Math.max(7, Math.min(11, w * 0.058));
+    req.style.lineHeight = '1.05';
+    var spans = req.querySelectorAll('span');
+    var apply = function (px) {
+      req.style.fontSize = px.toFixed(2) + 'px';
+      for (var i = 0; i < spans.length; i++) fitFaceLine(spans[i]);
+    };
+    apply(size);
+    // A short landscape card has little panel under the frame's lower rail.
+    // Step the lines down once so the last requirement stays inside it.
+    var body = card.querySelector('.hand-card-body');
+    var last = spans[spans.length - 1];
+    if (last && body && last.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom - 1) {
+      apply(Math.max(6.5, size - 1));
+    }
+  }
+  function fitFaceDescription(card) {
+    if (card.querySelector('.sg-req')) return;
+    var body = card.querySelector('.hand-card-body');
+    var list = card.querySelector('.card-summary-list');
+    var text = card.querySelector('.card-summary-description');
+    if (!body || !list || !text || !body.clientHeight) return;
+    list.style.fontSize = '';
+    text.style.lineHeight = '';
+    var overflows = function () {
+      return body.scrollHeight > body.clientHeight + 1 || list.scrollHeight > list.clientHeight + 1;
+    };
+    if (!overflows()) return;
+    text.style.lineHeight = '1.12';
+    var size = parseFloat(window.getComputedStyle(list).fontSize) || 8;
+    var floor = 4.2;
+    var guard = 18;
+    while (overflows() && size > floor && guard-- > 0) {
+      size = Math.max(floor, size * 0.9);
+      list.style.fontSize = size.toFixed(2) + 'px';
+    }
+  }
+  function fitHandKart(card) {
+    var ult = card.querySelector('.sg-hand-kart .kart-ult-block');
+    var box = card.querySelector('.sg-hand-kart .kart-box');
+    if (!ult || !box || !box.clientHeight) return;
+    ult.style.fontSize = '';
+    var overflows = function () {
+      return ult.scrollHeight > ult.clientHeight + 1 || box.scrollHeight > box.clientHeight + 1;
+    };
+    if (!overflows()) return;
+    ult.style.lineHeight = '1.08';
+    var size = parseFloat(window.getComputedStyle(ult).fontSize) || 10;
+    var floor = 4.2;
+    var guard = 22;
+    while (overflows() && size > floor && guard-- > 0) {
+      size = Math.max(floor, size * 0.9);
+      ult.style.fontSize = size.toFixed(2) + 'px';
+    }
+  }
+  function fitSiegeFaces() {
+    var nodes = document.querySelectorAll('.playcard.has-face');
+    for (var i = 0; i < nodes.length; i++) {
+      var card = nodes[i];
+      if (!card.offsetParent && card.getClientRects().length === 0) continue;
+      var slot = card.querySelector('.mulligan-card-slot');
+      var w = card.clientWidth;
+      if (slot && w) slot.style.fontSize = Math.min(16, Math.max(8, w * 0.115)).toFixed(2) + 'px';
+      fitFaceLine(card.querySelector('.sg-face-who'));
+      fitFaceLine(card.querySelector('.sg-face-move'));
+      fitFaceLine(card.querySelector('.sg-hand-kart .kart-name'));
+      fitFaceLine(card.querySelector('.sg-hand-kart .kart-ult-name'));
+      fitFaceRequirements(card);
+      fitFaceDescription(card);
+      fitHandKart(card);
+    }
+  }
+  window.addEventListener('resize', function () {
+    clearTimeout(siegeFaceResizeTimer);
+    siegeFaceResizeTimer = setTimeout(scheduleSiegeFaceFit, 160);
+  });
 
   // ---- hand sheet ---------------------------------------------------------
   /** The fan only ever shows a few cards, and on phones it hides descriptions
@@ -5966,6 +6347,7 @@
       }
       grid.appendChild(c);
     });
+    scheduleSiegeFaceFit();
   }
 
   /** Picking a card in the sheet hands it back to the fan focused — the same
@@ -6027,6 +6409,7 @@
     hand.scrollLeft = (deal || !wasDealt) ? (hand.scrollWidth - hand.clientWidth) / 2 : prevScrollLeft;
     if (sorted.length) hand.dataset.dealt = '1';
     layoutHandFan(hand);
+    scheduleSiegeFaceFit();
   }
 
   /** Hand cards overflow a single screen, so the hand scrolls horizontally —

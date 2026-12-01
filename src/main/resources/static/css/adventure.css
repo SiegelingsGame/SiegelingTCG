@@ -3,14 +3,11 @@
   --text:#e8ecf3; --dim:#9aa6b8; --faint:#6b7688;
   --accent:#ff9a3c; --accent-2:#3ea6ff; --good:#7ee787; --bad:#ff6e6e; --shield:#76e6ff;
   --radius:12px;
-  --playcard-w:140px;
-  /* Cards are a fixed size, never content-sized: a long description used to
-     make its card taller than its neighbours, which broke the fan's arc and
-     read as "this card is bigger/better". Overflowing text clamps instead.
-     The box stays portrait-rectangular (~1:1.4, like a real card) because a
-     near-square card had no room for a wrapped name plus its effect line —
-     the text ran off the bottom edge. */
-  --playcard-h:196px;
+  --playcard-w:136px;
+  /* The fan card is the arena frame (639×919). Height follows that ratio so
+     the painted template is not stretched. A long description shrinks inside
+     the frame's info panel instead of growing the card. */
+  --playcard-h:calc(var(--playcard-w) * 919 / 639);
 }
 *{box-sizing:border-box;}
 html{
@@ -2009,7 +2006,7 @@ body.siege-drag-active .sprite.drop-hover .sp-art{ filter:drop-shadow(0 0 18px r
 
   /* No description row at this size, so the card is name/owner/effect plus
      room for an optional status or evolution-gauge line. */
-  :root{--playcard-w:112px; --playcard-h:152px;}
+  :root{--playcard-w:112px;}
   /* Tall enough to contain a card plus the upward fan arc (HAND_FAN_MAX_LIFT):
      with the arc lifting edge cards UP, the lowest card hugs the small bottom
      padding just above the hud and nothing is clipped top or bottom. */
@@ -2537,9 +2534,8 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
        the centered hint (max ~40vw) and Menu still clear it on short phones. */
     --arena-log-w:min(168px,28vw);
     --arena-menu-clear:72px;          /* Menu button + gap the log must clear */
-    --arena-hand-h:170px;
+    --arena-hand-h:188px;
     --playcard-w:100px;
-    --playcard-h:128px;
     --arena-tint:.42;                 /* elite/boss vignette strength on phone */
     /* Unit formations pull in from the notch/home-indicator; the arena art
        itself still paints edge-to-edge (siege-app side padding is 0 below). */
@@ -2753,12 +2749,10 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
     --arena-plate-w:clamp(210px, 20vw, 300px);
     --arena-log-w:clamp(180px, 18vw, 280px);
     --arena-menu-clear:88px;
-    --arena-hand-h:clamp(212px, 32vh, 300px);
-    --playcard-w:clamp(116px, 10.5vw, 152px);
-    /* Descriptions come back at this size (see the .pc-desc rule below), so
-       the card needs the taller box to hold the clamped copy — roughly a
-       1:1.4 card rectangle, sized off the width so it stays proportional. */
-    --playcard-h:clamp(166px, 25vh, 216px);
+    --playcard-w:clamp(110px, 10vw, 148px);
+    /* The frame's own ratio (see :root --playcard-h). The hand has to clear
+       that card plus the fan's padding, or the name band is clipped. */
+    --arena-hand-h:clamp(240px, 34vh, 320px);
     --arena-tint:.48;
     /* On wide desktops, also pull formations in by a share of the width so
        allies/foes don't sit ~1700px apart at the extreme edges. Safe-area
@@ -3664,3 +3658,105 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 .location-npc.has-px .px-icon{width:96px; height:96px; align-self:flex-end;}
 @media (max-width:760px){ .location-npc.has-px .px-icon{width:64px; height:64px;} }
 @media (max-width:900px) and (max-height:520px){ .location-npc.has-px .px-icon{width:48px; height:48px;} }
+
+/* ---- Arena card faces in the Siege hand --------------------------------
+   A move is printed on its Siegeling's arena frame (card-face.css). The card
+   box is the frame, so the old text-tile padding and tint go away. The AP
+   badge still hangs off the corner, which is why overflow stays visible. */
+.playcard.has-face{
+  height:calc(var(--playcard-w) * 919 / 639);
+  padding:0; border:none; background:none; border-radius:7px;
+  box-shadow:0 8px 16px rgba(0,0,0,.45);
+}
+.playcard.has-face .sg-face,
+.playcard.has-face .sg-hand-kart{
+  width:100%; height:100%; overflow:hidden; border-radius:inherit; pointer-events:none;
+}
+.playcard.has-face .sg-hand-kart{ aspect-ratio:auto; box-shadow:none; }
+.playcard.has-face .binder-face-scope,
+.playcard.has-face .mulligan-card-slot,
+.playcard.has-face .hand-card{
+  width:100%; height:100%; max-width:none; max-height:none; min-width:0; min-height:0;
+}
+.playcard.has-face .mulligan-card-slot{
+  padding:0; margin:0; border:0; background:none; border-radius:0;
+  aspect-ratio:auto; display:block; filter:none;
+}
+.playcard.has-face .hand-card,
+.playcard.has-face .hand-card:hover{ cursor:inherit; transform:none; filter:none; }
+.playcard.has-face .mulligan-card-slot .hand-card.element-frame .card-title{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  max-height:2.2em; line-height:1.05; text-wrap:wrap; white-space:normal; gap:0;
+}
+/* The frame already says the element. The name rail holds the Siegeling and
+   the move, which is what a Siege card is. */
+.playcard.has-face .card-label{ display:none; }
+.playcard.has-face .sg-face-who,
+.playcard.has-face .sg-face-move{
+  display:block; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center;
+}
+.playcard.has-face .sg-face-who{ font-size:.72em; font-weight:700; letter-spacing:.03em; opacity:.95; }
+/* The printed HP/SPD row is not on a Siege card. The whole panel is the move. */
+.playcard.has-face .mulligan-card-slot .hand-card.element-frame .card-summary-list{
+  flex:1 1 auto; min-height:0; font-size:1em;
+  display:flex; flex-direction:column; justify-content:center;
+}
+.playcard.has-face .card-summary-description{ overflow:hidden; }
+.playcard.has-face .sg-move{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1px; width:100%; min-height:0; text-align:center; line-height:1.05; font-weight:800;
+}
+.playcard.has-face .sg-move-head{
+  display:flex; align-items:center; justify-content:center; gap:.18em;
+  max-width:100%; font-size:1.35em; font-weight:900; line-height:1;
+}
+.playcard.has-face .sg-move-head b{ font-variant-numeric:tabular-nums; }
+.playcard.has-face .sg-move-who,
+.playcard.has-face .sg-move-status,
+.playcard.has-face .sg-move-sig{
+  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:.78em; font-weight:700;
+}
+.playcard.has-face .sg-move-sig{ white-space:normal; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+.playcard.has-face .sg-move-adv{ color:#ffd066; font-size:.7em; }
+.playcard.has-face .sg-move .px-emoji,
+.playcard.has-face .sg-req .px-emoji{
+  width:1.15em !important; height:1.15em !important; margin:0 !important; vertical-align:-.15em;
+}
+.playcard.has-face .sg-hand-kart .sg-move-head{ font-size:1.05em; }
+.playcard.has-face .sg-hand-kart .sg-move-who,
+.playcard.has-face .sg-hand-kart .sg-move-status{ font-size:.92em; }
+/* The chip's precursor name truncates to "Su…" at fan size. The requirement
+   lines already name who it evolves from, so the chip keeps the Evo mark. */
+.playcard.has-face .card-corner-evo-name{ display:none; }
+.playcard.has-face .sg-req{
+  display:flex; flex-direction:column; justify-content:center; align-items:stretch;
+  gap:0; text-align:center; font-weight:700;
+}
+.playcard.has-face .sg-req > span{
+  display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.playcard.has-face .sg-move-ico{ display:inline; font-style:normal; }
+.playcard.has-face .sg-face-gauge{
+  position:relative; flex:0 0 auto; height:7px; margin-top:2px; border-radius:4px;
+  background:rgba(0,0,0,.55); overflow:hidden; border:1px solid rgba(255,208,102,.7);
+}
+.playcard.has-face .sg-face-gauge i{ display:block; height:100%; background:linear-gradient(90deg,#8a6d1a,#ffd066); }
+.playcard.has-face.sig-card .sg-face-gauge{ border-color:rgba(255,106,213,.55); }
+.playcard.has-face.sig-card .sg-face-gauge i{ background:linear-gradient(90deg,#7a1f63,#ff6ad5); }
+.playcard.has-face .sg-hand-kart .sg-face-gauge{ margin:2px 6% 0; }
+.playcard.has-face.is-centered{
+  box-shadow:0 10px 22px rgba(0,0,0,.5), 0 0 0 2px color-mix(in srgb, var(--el) 70%, #fff);
+}
+.playcard.has-face.evo-card{ box-shadow:0 8px 16px rgba(0,0,0,.45), 0 0 14px rgba(255,208,102,.55); }
+.playcard.has-face.sig-card{ box-shadow:0 8px 16px rgba(0,0,0,.45), 0 0 14px rgba(255,106,213,.5); }
+.playcard.has-face.advantaged{ box-shadow:0 8px 18px rgba(0,0,0,.45), 0 0 16px rgba(255,208,102,.62); }
+.playcard.has-face .pc-cost{ z-index:6; }
+/* The sheet is for reading, so a card you cannot play right now is not faded. */
+.hand-sheet-grid .playcard.has-face{
+  width:100%; height:auto; aspect-ratio:639 / 919; padding:0;
+}
+.hand-sheet-grid .playcard.pile-card{ opacity:1; }
+@media (orientation:landscape) and (max-height:600px){
+  .hand-sheet-grid .playcard.has-face{ height:auto; aspect-ratio:639 / 919; }
+}

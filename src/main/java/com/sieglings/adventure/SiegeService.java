@@ -5188,6 +5188,7 @@ public class SiegeService {
                 h.put("gaugeMax", SiegeBattle.EVOLVE_GAUGE);
             }
             h.put("playable", playerTurn && ownerAlive && ownerReady && affordable && gaugeOk);
+            attachPlayFace(h, run, battle, card);
             hand.add(h);
         }
         b.put("hand", hand);
@@ -5238,7 +5239,31 @@ public class SiegeService {
         m.put("ownerId", card.getOwnerId());
         m.put("ownerName", knightCard ? run.getKnightName() : (owner == null ? "" : owner.getName()));
         if (SiegeContentService.isSignature(spec)) m.put("signature", true);
+        attachPlayFace(m, run, battle, card);
         return m;
+    }
+
+    /**
+     * The arena card this move is printed on. Move cards use the owner's
+     * current form. An evolution action uses the next stage's card. A knight
+     * move uses the knight card. Absent when the catalog has no such card;
+     * the client then keeps the plain text face.
+     */
+    private void attachPlayFace(Map<String, Object> m, SiegeRun run, SiegeBattle battle, SiegeCard card) {
+        if (content == null || card == null || card.getSpec() == null) return;
+        AbilitySpec spec = card.getSpec();
+        Map<String, Object> face = null;
+        if (card.getOwnerId() != null && card.getOwnerId().startsWith(SiegeCombatEngine.KNIGHT_OWNER_PREFIX)) {
+            face = content.findKnight(run.getKnightId()).map(content::knightPlayFace).orElse(null);
+        } else if (spec.effect() == Effect.EVOLVE && spec.id() != null && spec.id().startsWith("evo:")) {
+            face = content.findAnySiegling(spec.id().substring(4)).map(content::evolutionPlayFace).orElse(null);
+        } else {
+            Combatant owner = battle.findCombatant(card.getOwnerId());
+            if (owner != null) {
+                face = content.findAnySiegling(owner.getDisplayCardId()).map(content::sieglingPlayFace).orElse(null);
+            }
+        }
+        if (face != null) m.put("face", face);
     }
 
     private Map<String, Object> serializeItem(SiegeItem item) {
