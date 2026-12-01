@@ -4884,7 +4884,9 @@
     const FAB = { nav: null, open: '', ret: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
     // A dialog's main button, the one its right wing mirrors: in its action row or the report's footer,
     // never a button inside the content (a Store price, a pager arrow).
-    const modalPrimary = () => $('ckModalBody').querySelector(':is(.ck-actions, .dm-report-footer) > .ck-btn.is-primary[data-act]:not(:disabled)');
+    // The wing is then the only copy: the dialog's own button is hidden (.is-mirrored) but stays in
+    // place, so the wing can press it. A blocked button gives a greyed wing, not a missing one.
+    const modalPrimary = () => $('ckModalBody').querySelector(':is(.ck-actions, .dm-report-footer) > .ck-btn.is-primary[data-act]');
     const FAB_SECTIONS = [['base', '🏰', 'Keep'], ['work', '⛏️', 'Work'], ['company', '🐾', 'Company'], ['expedition', '🧭', 'Expedition'],
         ['knight', '🛡️', 'Knight'], ['wilds', '🌿', 'Wilds'], ['realm', '👑', 'Realm']];
     const ROOM_EMOJI = { hall: '🏛️', woodlot: '🪓', archive: '📚', quarter: '⚙️', enclave: '🐾', front: '🧱', forge: '🔥', fridge: '❄️', generator: '⚡', garden: '🌱', kitchen: '🍲', quarry: '🪨' };
@@ -5049,6 +5051,7 @@
         btn.dataset.act = w.act;
         if (w.arg != null) btn.dataset.arg = w.arg; else delete btn.dataset.arg;
         btn.className = 'sn-flank dfab-wing is-' + (side === 'l' ? 'left' : 'right') + (w.gold ? ' is-gold' : '') + (w.cls ? ' ' + w.cls : '');
+        btn.disabled = !!w.disabled;
         btn.setAttribute('aria-label', (w.kicker ? w.kicker + ': ' : '') + (w.label || btn.textContent.trim()));
         if (side === 'l' && w.act === 'dfab-sec') btn.setAttribute('aria-expanded', String(FAB.open === 'sec')); else btn.removeAttribute('aria-expanded');
     }
@@ -5224,7 +5227,9 @@
             // and the right wing is the dialog's main button, or Close.
             L = { ico: '‹', label: FAB.ret ? 'Menu' : 'Back', act: 'dfab-back', cls: 'dfab-back' };
             const p = modalPrimary();
-            R = p ? { label: p.textContent.trim(), act: 'dfab-mirror', gold: true } : { label: 'Close', act: 'close-modal', cls: 'is-quiet' };
+            $('ckModalBody').querySelectorAll('.is-mirrored').forEach((b) => b.classList.remove('is-mirrored'));
+            if (p) p.classList.add('is-mirrored');
+            R = p ? { label: p.textContent.trim(), act: 'dfab-mirror', gold: !p.disabled, disabled: p.disabled } : { label: 'Close', act: 'close-modal', cls: 'is-quiet' };
         } else if (FAB.open === 'root') {
             L = { ico: '‹', label: 'Close', act: 'dfab-close', cls: 'dfab-back' };
             R = smartAction();
@@ -5302,7 +5307,7 @@
         case 'dfab-menu': if (FAB.open === 'root') fabClose(); else fabOpen('root'); return;
         case 'dfab-sec': if (FAB.open === 'sec') fabClose(); else fabOpen('sec'); return;
         case 'dfab-close': fabClose(); return;
-        case 'dfab-mirror': { const p = modalPrimary(); if (p) p.click(); return; }
+        case 'dfab-mirror': { const p = modalPrimary(); if (p && !p.disabled) p.click(); return; }
         case 'dfab-back': { const r = FAB.ret; closeModal(); if (r && !modal) fabOpen(r); return; }
         case 'dfab-go': fabClose(); fabGo(arg); return;
         case 'dfab-comp': openComp = arg; FAB.open = ''; setTab('company'); renderAll(); fabGo('.ck-comp.is-open'); return;

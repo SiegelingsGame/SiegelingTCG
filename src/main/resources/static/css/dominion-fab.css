@@ -392,9 +392,13 @@ body.dfab-on #ckModal.is-tray .dm-inv-tabs { top: -16px; margin-left: -14px; mar
 @media (min-width: 1024px) and (min-height: 601px) {
   body.dfab-on #ckModal.is-tray .dm-inv-tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+/* The right wing carries the dialog's main button, so its own copy goes (it stays in the DOM
+   for the wing to press), and an action row left empty closes up. */
+body.dfab-on #ckModal.is-tray .is-mirrored { display: none !important; }
+body.dfab-on #ckModal.is-tray .dm-pick-act:not(:has(> :not(.is-mirrored))) { display: none; }
 /* Back is on the wing, so a dialog's own Close goes. */
 body.dfab-on #ckModal.is-tray .ck-actions > [data-act="close-modal"]:not(.is-primary) { display: none; }
-body.dfab-on #ckModal.is-tray .ck-actions:not(:has(> :not([data-act="close-modal"]))) { display: none; }
+body.dfab-on #ckModal.is-tray .ck-actions:not(:has(> :not(.is-mirrored):not([data-act="close-modal"]))) { display: none; }
 body.dfab-on #ckModal[data-kind="coach"] { z-index: calc(var(--sn-z, 46) - 4); }
 
 /* A tapped row that scrolls to a part of the page lights it briefly. */

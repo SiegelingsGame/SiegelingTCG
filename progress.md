@@ -1,3 +1,14 @@
+Original prompt: Two buy buttons not necessary just do the flank button.
+
+- December 1, 2026 **Dominion dialogs: the main action lives only on the right wing.**
+  - **Change (`dominion.js?v=42`, `dominion-fab.css?v=7`).** When the right wing mirrors a docked dialog's main button, the dialog's own copy is hidden (`.is-mirrored`). It stays in the DOM so the wing can press it. An action row left empty collapses. This covers Buy and Make in the inventory panel, Set out in Plan, Home again on reports, and Continue on visitor replies and the away summary. A blocked action keeps its wing, greyed out and disabled (e.g. "Buy · 🪙 18" with no silver). The panel still says why ("Needs 18 Silver.").
+  - **Verification.** Headless Chromium at 390×844:
+    - Store pick: no visible primary button in the dialog; the wing reads "Buy · 🪙 18" and buying through it took silver from 300 to 282.
+    - With 0 silver: the wing is disabled, "Needs 18 Silver." shows, and a tap does nothing.
+    - Plan: only the Set out wing, and tapping it departs.
+    - Report: only the Home again wing.
+    - No page errors.
+
 Original prompt: No need to go full vertical with some of these menus. A decent height with some scrolling is ok, or more cell-based "tap to see full item, then tap to confirm" for things like shop pages.
 
 - December 1, 2026 **Dominion trays: capped height, inventory and store as cells.**
