@@ -1,5 +1,18 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait map: no party strip, map behind the FAB, Back/Close on every tray.**
+  - **Change (`adventure.js?v=199`, `siege-fab.css?v=25`).** On the portrait FAB map (phones and tablets):
+    - **Party strip.** The Siegeling party strip (`.map-bottom`) is gone; the Warband wing shows the same units.
+    - **Full-screen map.** `#mapScroll` now spans the whole screen. The title bar floats over it (absolute, safe-area aware), and the FAB dock sits over its bottom. Padding keeps every encounter reachable: `--sfab-map-top` (64px, or 80px on tablets, plus the top inset) and `--sn-dock-h` + 6px. A mask fades nodes out under the title.
+    - **Map fit.** `renderMap` fits lanes and depth to the scroll box's content area (minus that padding). The focus scroll adds the top padding.
+    - **Wings.** While the Expedition menu or Warband tray is open, the dock shows Back | Close, as the Bag does. On a menu sub-page (War Deck, Help) the left wing reads "‹ Menu" and returns to the Expedition root. `syncMapDockWings` handles the open-menu case, and the menu renderers re-sync it.
+  - **Verification.** Local run in headless Chromium:
+    - 390x844, 320x568 and 820x1180: the scroll box is full screen, the party strip is hidden, and nodes are inside the width.
+    - Scrolled to the start, the lowest node ends above the dock (747 < 764, 471 < 488, 1067 < 1084), and the topmost node starts below the title on a tablet (106 > 79).
+    - Wing flow at 390x844: closed Bag|Warband → Warband Back|Close → Back closes → Expedition Back|Close → War Deck ‹ Menu|Close → ‹ Menu returns to Expedition → Close → Bag Back|Close → Close.
+    - 1920x1080 is unchanged, and battles are unchanged.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait map: full-screen land art, land banner as the title.**
   - **Change (`adventure.js?v=198`, `siege-fab.css?v=24`).** In the portrait FAB layout (phones and tablets), the map screen now matches the battle.
     - **Background.** The land art covers the screen edge to edge. `renderLand` mirrors it onto `body` as `--map-land-art`, with `body.map-has-land`.

@@ -3220,8 +3220,9 @@
     var padX = pad;
     if (!land && siegeFabActive()) {
       var fabBox = $('mapScroll');
-      var boxW = fabBox ? fabBox.clientWidth : 0;
-      var boxH = fabBox ? fabBox.clientHeight : 0;
+      var fabCs = fabBox ? getComputedStyle(fabBox) : null;
+      var boxW = fabBox ? fabBox.clientWidth - (parseFloat(fabCs.paddingLeft) || 0) - (parseFloat(fabCs.paddingRight) || 0) : 0;
+      var boxH = fabBox ? fabBox.clientHeight - (parseFloat(fabCs.paddingTop) || 0) - (parseFloat(fabCs.paddingBottom) || 0) : 0;
       if (boxW > 0) {
         // Half a label's width ("Dream Oracle") keeps edge labels on screen;
         // top and bottom keep the full pad, clear of the fade edges.
@@ -3361,7 +3362,9 @@
         scroll.scrollLeft = Math.max(0, (focusPt ? focusPt.x : 0) - scroll.clientWidth * 0.6);
         scroll.scrollTop = 0;
       } else {
-        scroll.scrollTop = Math.max(0, (focusPt ? focusPt.y : height) - scroll.clientHeight * 0.6);
+        // Padding (the portrait map's title and dock clearance) offsets the svg.
+        var padTop = parseFloat(getComputedStyle(scroll).paddingTop) || 0;
+        scroll.scrollTop = Math.max(0, padTop + (focusPt ? focusPt.y : height) - scroll.clientHeight * 0.6);
         scroll.scrollLeft = Math.max(0, (width - scroll.clientWidth) / 2);
       }
     };
@@ -7536,19 +7539,29 @@
   function syncMapDockWings() {
     var bag = $('sfabItemsBtn');
     if (!bag || !sfab) return;
-    var detail = Boolean(sfab.detail) && siegeFabScreen() === 'mapScreen';
-    var preview = sfab.previewNodeId != null && !detail;
+    var onMap = siegeFabScreen() === 'mapScreen';
+    var detail = Boolean(sfab.detail) && onMap;
+    // An open Expedition menu or Warband tray takes the same Back | Close
+    // wings a detail sheet does; Back steps a menu sub-page up to the menu.
+    var menu = !detail && onMap && (sfab.menu === 'map' || sfab.menu === 'warband');
+    var preview = sfab.previewNodeId != null && !detail && !menu;
     var back = $('detailBackBtn'), closeBtn = $('detailCloseBtn');
-    if (back) back.classList.toggle('hidden', !detail);
-    if (closeBtn) closeBtn.classList.toggle('hidden', !detail);
+    if (back) back.classList.toggle('hidden', !detail && !menu);
+    if (closeBtn) closeBtn.classList.toggle('hidden', !detail && !menu);
     if (detail && back) back.textContent = sfab.detailReturn ? '‹ Menu' : 'Back';
-    var main = !detail && !preview;
+    if (menu && back) back.textContent = mapMenuSubPage() ? '‹ Menu' : 'Back';
+    var main = !detail && !preview && !menu;
     bag.classList.toggle('hidden', !main);
     $('sfabKeyBtn').classList.toggle('hidden', !main);
-    if (detail || main) {
+    if (detail || main || menu) {
       $('nodeBackBtn').classList.add('hidden');
       $('nodeTravelBtn').classList.add('hidden');
     }
+  }
+
+  /** A page inside the Expedition menu (War Deck, Help) rather than its root. */
+  function mapMenuSubPage() {
+    return sfab.menu === 'map' && sfab.mapView && sfab.mapView !== 'root';
   }
 
   function syncSiegeDetailWings() {
@@ -7658,6 +7671,8 @@
     if (which === 'knight') {
       fitBattleMenuTray();
       syncBattleMenuWings();
+    } else {
+      syncMapDockWings();
     }
     syncSiegeFabFace();
   }
@@ -7963,6 +7978,7 @@
     var run = state.run;
     if (!host || !run) return;
     sfab.mapView = 'warband';
+    syncMapDockWings();
     var rows = [];
     if (run.knight && run.knight.hp != null) rows.push({ u: run.knight, knight: true });
     (run.party || []).forEach(function (p) { rows.push({ u: p }); });
@@ -8003,6 +8019,7 @@
     var run = state.run;
     if (!host || !run) return;
     sfab.mapView = 'deck';
+    syncMapDockWings();
     var groups = [];
     var k = run.knight;
     if (k) {
@@ -8057,6 +8074,7 @@
     var run = state.run;
     if (!host || !run) return;
     sfab.mapView = 'root';
+    syncMapDockWings();
     var canExtract = !$('extractBtn').classList.contains('hidden');
     var musicOn = siegeMusicOn();
     host.innerHTML =
@@ -8086,6 +8104,7 @@
     var host = $('mapMenu');
     if (!host) return;
     sfab.mapView = 'help';
+    syncMapDockWings();
     var tips = [
       ['The road', 'The map branches. A pulsing ring is a stop you can take: tap it, then Travel. A check on a dim emblem means that stop is already cleared.'],
       ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
@@ -8414,8 +8433,18 @@
       if (siegeDetailSurface()) closeNodePreview(true);
       openInventory();
     });
-    function onDetailBack() { closeSiegeDetail(true); }
-    function onDetailClose() { closeSiegeDetail(false); }
+    function onDetailBack() {
+      if (!sfab.detail && sfab.menu && sfab.menu !== 'knight') {
+        if (mapMenuSubPage()) { renderMapMenu(); return; }
+        closeSiegeFabPanels();
+        return;
+      }
+      closeSiegeDetail(true);
+    }
+    function onDetailClose() {
+      if (!sfab.detail && sfab.menu && sfab.menu !== 'knight') { closeSiegeFabPanels(); return; }
+      closeSiegeDetail(false);
+    }
     $('detailBackBtn').addEventListener('click', onDetailBack);
     $('detailCloseBtn').addEventListener('click', onDetailClose);
     $('battleDetailBackBtn').addEventListener('click', onDetailBack);
