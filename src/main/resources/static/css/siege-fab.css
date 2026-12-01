@@ -1,7 +1,8 @@
-/* Siege on a portrait phone: the map's and battle's bottom halves built around
-   the shield FAB (adventure.js "phone FAB dock"). Everything here is keyed off
-   body.siege-fab, which syncSiegeFab() sets only for (max-width:767px) and
-   (orientation:portrait); every other layout keeps adventure.css / siege-next.css.
+/* Siege in portrait (phones and tablets): the map's and battle's bottom halves
+   built around the shield FAB (adventure.js "phone FAB dock"). Everything here
+   is keyed off body.siege-fab, which syncSiegeFab() sets only for
+   (max-width:1199px) and (orientation:portrait); tablets get the scaled-up
+   block at the end of this file; every other layout keeps adventure.css / siege-next.css.
    Geometry comes from shield-navigation.css (--sn-fab-*, --sn-flank-*,
    --sn-dock-h), so wings, trays and the FAB share one ring. Stacking: tray
    (--sn-z - 2) under the dock's wings (- 1) under the FAB (--sn-z, 58 here).
@@ -872,19 +873,19 @@ body.siege-fab.sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; 
 
 /* ---- Battle top: no Play Menu bar --------------------------------------- */
 /* Play Menu, Music and the save Menu all live in the FAB's battle tray, so the
-   battle drops the top bar and the tracker takes its place. It never takes
-   height from the battle: the stage starts where it did under the old bar and
-   tracker (82px under the top inset), and the tracker owns what is left of that
-   once the blur-and-darken band an installed iOS 26 web app draws below the
-   status bar is cleared (--sn-sat): ~34px in the installed app, ~74px in a
-   Safari tab. A size container picks the layout for whichever it gets. */
+   battle drops the top bar and the tracker takes its place. The tracker starts
+   just under the status bar, inside the blur band an installed iOS 26 web app
+   draws there (owner's call: that band was dead space), and ends 82px under
+   the top inset, where the stage always began. A size container picks the
+   tracker's layout for the height it gets. */
 body.siege-fab[data-screen="battleScreen"] .siege-topbar { display: none; }
-body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: var(--sn-sat); }
+body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: env(safe-area-inset-top, 0px); }
 body.siege-fab[data-screen="battleScreen"] #battleScreen { padding-top: 2px; }
 body.siege-fab[data-screen="battleScreen"] .battle-top {
   container-type: size;
-  height: max(34px, calc(env(safe-area-inset-top, 0px) + 76px - var(--sn-sat)));
+  height: 76px;
   margin-bottom: 4px;
+  background: none;
 }
 body.siege-fab[data-screen="battleScreen"] .speed-track {
   box-sizing: border-box;
@@ -912,6 +913,11 @@ body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 24px; height
 body.siege-fab[data-screen="battleScreen"] .advantage-arrow { font-size: 11px; margin: 0; }
 body.siege-fab[data-screen="battleScreen"] .track-first { display: none; }
 
+/* Short phones: when the battlefield cannot hold both formations, the tracker
+   is the first thing to give height back (fitSiegeBattleHeight); it drops to
+   the one-row layout below. */
+body.siege-fab.sfab-compact-track[data-screen="battleScreen"] .battle-top { height: 40px; }
+
 /* A Safari tab has no blur band, so the whole old bar is free: the race gets
    the full width and Advantage its own row underneath. */
 @container (min-height: 66px) {
@@ -935,4 +941,203 @@ body.siege-fab[data-screen="battleScreen"] .track-first { display: none; }
   }
   body.siege-fab[data-screen="battleScreen"] .advantage-queue { flex: 1 1 auto; justify-content: space-between; }
   body.siege-fab[data-screen="battleScreen"] .advantage-chip { width: 22px; height: 22px; flex-basis: 22px; }
+}
+
+/* ---- Full-screen arena ---------------------------------------------------- */
+/* As in landscape, the map art covers the whole screen edge to edge (status
+   bar, tracker, hand and dock included) instead of sitting in a boxed stage.
+   The page paints it (applyBattleMap mirrors --map-landscape onto body), so
+   it reaches under the notch and the home indicator; the landscape art is
+   used because its wide horizon crops well to a tall screen. */
+body.siege-fab[data-screen="battleScreen"] {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 13, .42), transparent 22%, transparent 58%, rgba(5, 8, 13, .5)),
+    var(--map-landscape, none) center 46% / cover no-repeat,
+    var(--bg);
+}
+body.siege-fab[data-screen="battleScreen"] .battle-stage {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body.siege-fab[data-screen="battleScreen"] .battle-map,
+body.siege-fab[data-screen="battleScreen"] .stage-ground { display: none; }
+body.siege-fab[data-screen="battleScreen"] .speed-track {
+  background: rgba(10, 12, 30, .72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* The hand runs to the glass on both sides, so cards past the fan's edges
+   slide off-screen instead of stopping at a hard line 10px in. That line was
+   the app's side padding (#battleScreen clips to it), so the padding moves
+   onto the tracker and stage. The fan centres itself with 50% side padding. */
+body.siege-fab[data-screen="battleScreen"] .siege-app { padding-left: 0; padding-right: 0; }
+body.siege-fab[data-screen="battleScreen"] .battle-top,
+body.siege-fab[data-screen="battleScreen"] .battle-stage {
+  margin-left: max(10px, env(safe-area-inset-left, 0px));
+  margin-right: max(10px, env(safe-area-inset-right, 0px));
+}
+/* The ledger lives in the FAB's battle tray, so the on-screen strip goes. */
+body.siege-fab[data-screen="battleScreen"] .battle-log { display: none !important; }
+/* A lighter dock fade lets the arena read through to the bottom edge. */
+body.siege-fab[data-screen="battleScreen"] .sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }
+
+/* ---- Full-screen map ------------------------------------------------------ */
+/* Same deal as the battle: the land art covers the screen edge to edge (under
+   the status bar, the title, the party strip and the dock), and the map is no
+   longer a bordered box. The nodes stay safe: they live in the scroll area
+   between the title and the party strip, inset by the safe area, with soft
+   fade edges instead of a hard cut where they scroll out. */
+body.siege-fab.map-has-land[data-screen="mapScreen"] {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 16, .5), rgba(5, 8, 16, .18) 18%, rgba(5, 8, 16, .22) 70%, rgba(5, 8, 16, .55)),
+    var(--map-land-art, none) center / cover no-repeat,
+    var(--bg);
+}
+body.siege-fab[data-screen="mapScreen"] .siege-app { padding-left: 0; padding-right: 0; }
+/* The map scrolls under the whole screen: the title floats over its top and
+   the FAB dock over its bottom. Padding keeps every encounter reachable clear
+   of both, and nodes fade out under the title instead of meeting its text. */
+body.siege-fab[data-screen="mapScreen"] {
+  --sfab-map-top: calc(env(safe-area-inset-top, 0px) + 64px);
+}
+body.siege-fab[data-screen="mapScreen"] .siege-app { padding-top: 0; position: relative; }
+body.siege-fab[data-screen="mapScreen"] #mapScreen { padding: 0; }
+body.siege-fab[data-screen="mapScreen"] #mapScroll {
+  min-height: 0;
+  margin: 0;
+  padding: var(--sfab-map-top) env(safe-area-inset-right, 0px) calc(var(--sn-dock-h) + 6px) env(safe-area-inset-left, 0px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--sfab-map-top) - 22px), #000 calc(var(--sfab-map-top) - 2px));
+  mask-image: linear-gradient(180deg, transparent calc(var(--sfab-map-top) - 22px), #000 calc(var(--sfab-map-top) - 2px));
+}
+/* The Siegelings live in the Warband tray (right wing), so the strip goes. */
+body.siege-fab[data-screen="mapScreen"] .map-bottom { display: none !important; }
+body.siege-fab[data-screen="mapScreen"] .sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }
+
+/* Title bar: the land banner takes the place of "SIEGE" (placeMapLand moves it
+   in), with the mode badge and Menu on the right. Tapping it still opens the
+   land's details. */
+body.siege-fab[data-screen="mapScreen"] .siege-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(12px, env(safe-area-inset-right, 0px)) 14px max(12px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(8, 9, 28, .82), rgba(8, 9, 28, .5) 70%, transparent);
+}
+body.siege-fab[data-screen="mapScreen"] .siege-topbar .siege-title { display: none; }
+body:not(.siege-fab) .siege-topbar #mapLand,
+body:not([data-screen="mapScreen"]) .siege-topbar #mapLand { display: none; }
+.siege-topbar #mapLand {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  gap: 9px;
+  border: 0;
+  background: none;
+}
+.siege-topbar #mapLand .land-emblem { font-size: 24px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .7)); }
+.siege-topbar #mapLand .land-copy { gap: 1px; }
+.siege-topbar #mapLand .land-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.siege-topbar #mapLand .land-eyebrow { font-size: 8.5px; letter-spacing: 1.2px; }
+.siege-topbar #mapLand .land-copy strong { font-size: 18px; line-height: 1.1; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.siege-topbar #mapLand .land-summary { font-size: 10.5px; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.siege-topbar #mapLand .land-copy strong::after { content: ' \2197'; font-size: 11px; color: var(--land-color, var(--accent-2)); vertical-align: 3px; }
+.siege-topbar #mapLand .land-more { display: none; }
+/* The title bar is the land alone: the mode is named on the Expedition plate,
+   and leaving through "Return to menu" saves the run, so the save menu goes. */
+body.siege-fab[data-screen="mapScreen"] .siege-topbar #mapMode,
+body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { display: none !important; }
+/* Narrow phones: a slightly smaller title. */
+@media (max-width: 400px) {
+  body.siege-fab[data-screen="mapScreen"] .siege-topbar { gap: 7px; }
+  .siege-topbar #mapLand { gap: 7px; }
+  .siege-topbar #mapLand .land-emblem { font-size: 20px; }
+  .siege-topbar #mapLand .land-copy strong { font-size: 16px; }
+}
+
+/* ---- Tablets in portrait ------------------------------------------------- */
+/* The same full-screen battle, scaled up for an iPad's width rather than left
+   at phone size in the middle of it. Two steps: iPad mini/Air/Pro 11 (600px+)
+   and Pro 12.9 (960px+). The tracker and unit plates use zoom because no code
+   measures them; the art, cards and dock get real sizes, since Safari reports
+   getBoundingClientRect of a zoomed element in unzoomed units and the drag
+   targeting, FX and tray fitting all measure those. --sn-dock-h and
+   --sfab-tray-w are resolved where they are declared, so they are restated
+   here with the bigger FAB geometry. */
+@media (min-width: 600px) {
+  body.siege-fab {
+    --sfab-k: 1.3;
+    --sn-fab-size: 80px;
+    --sn-flank-h: 70px;
+    --sn-flank-r: 45px;
+    --sn-flank-tuck: 28.3px;
+    --sn-dock-h: calc(var(--sn-fab-bottom) + var(--sn-fab-size) / 2 + var(--sn-flank-h) / 2 + 8px);
+    --sfab-flank-max: 300px;
+    --sfab-tray-w: calc(
+      2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck)) / 2, var(--sfab-flank-max))
+      + 2 * var(--sn-flank-tuck) - 32px);
+  }
+  body.siege-fab[data-screen="battleScreen"] { --playcard-w: 150px; --playcard-h: 210px; }
+  body.siege-fab .sn-flank { max-width: var(--sfab-flank-max); }
+  body.siege-fab .sfab-wing { font-size: 19px; }
+  body.siege-fab #battleDock #endTurnBtn.sfab-end { font-size: 19px; }
+  body.siege-fab #battleDock #endTurnBtn.sfab-end::after { font-size: 22px; }
+  body.siege-fab .sfab-ap-wing .ap-label { font-size: 14px; }
+  body.siege-fab .sfab-ap-wing .ap-pip { width: 14px; height: 14px; }
+  body.siege-fab .sfab-ap-wing .ap-display { gap: 6px; }
+  .sfab-pile { min-height: 24px; padding: 0 10px; font-size: 13px; }
+  .sfab-pile svg { width: 13px; height: 13px; }
+  .sfab-rim { height: 28px; min-width: 40px; padding: 0 10px; font-size: 14px; }
+  .sfab-rim > span { font-size: 14px; }
+  .sfab-hp-chip svg, .sfab-charge-chip svg { width: 16px; height: 16px; }
+  .sfab-hint { width: min(70vw, 520px); font-size: 14px; }
+
+  body.siege-fab[data-screen="battleScreen"] .battle-top { zoom: var(--sfab-k); }
+  body.siege-fab[data-screen="mapScreen"] { --sfab-map-top: calc(env(safe-area-inset-top, 0px) + 80px); }
+  .siege-topbar #mapLand .land-emblem { font-size: 32px; }
+  .siege-topbar #mapLand .land-eyebrow { font-size: 10.5px; }
+  .siege-topbar #mapLand .land-copy strong { font-size: 24px; }
+  .siege-topbar #mapLand .land-summary { font-size: 13px; }
+  body.siege-fab[data-screen="battleScreen"] .sprite {
+    width: calc(150px * var(--sprite-scale, 1));
+    max-width: calc(28vw * var(--sprite-scale, 1));
+  }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art { height: calc(140px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art img { max-height: calc(140px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art-fallback span { font-size: calc(86px * var(--sprite-scale, 1)); }
+  /* The plate is zoomed, so its box is the sprite's width divided by k. */
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-plate { zoom: var(--sfab-k); }
+  body.siege-fab[data-screen="battleScreen"] .foe-line,
+  body.siege-fab[data-screen="battleScreen"] .ally-line { min-height: 190px; }
+}
+@media (min-width: 960px) {
+  body.siege-fab {
+    --sfab-k: 1.55;
+    --sn-fab-size: 92px;
+    --sn-flank-h: 80px;
+    --sn-flank-r: 51px;
+    --sn-flank-tuck: 31.6px;
+    --sfab-flank-max: 360px;
+  }
+  body.siege-fab[data-screen="battleScreen"] { --playcard-w: 180px; --playcard-h: 252px; }
+  body.siege-fab .sfab-wing,
+  body.siege-fab #battleDock #endTurnBtn.sfab-end { font-size: 22px; }
+  body.siege-fab .sfab-ap-wing .ap-pip { width: 17px; height: 17px; }
+  .sfab-rim { height: 32px; font-size: 16px; }
+  .sfab-rim > span { font-size: 16px; }
+  body.siege-fab[data-screen="battleScreen"] .sprite {
+    width: calc(180px * var(--sprite-scale, 1));
+  }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art { height: calc(170px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .sprite .sp-art img { max-height: calc(170px * var(--sprite-scale, 1)); }
+  body.siege-fab[data-screen="battleScreen"] .foe-line,
+  body.siege-fab[data-screen="battleScreen"] .ally-line { min-height: 230px; }
 }

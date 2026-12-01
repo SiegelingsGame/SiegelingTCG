@@ -2983,6 +2983,21 @@
   // renderMap() baked. Set by renderMap; a no-op before the first map render.
   var mapFocusScroll = null;
 
+  /** In portrait (the FAB layout) the land banner is the map's title: it moves
+   *  into the top bar in place of "SIEGE", beside the mode badge and Menu.
+   *  Every other layout keeps it as the card above the map. Moving the node
+   *  keeps its click handler and the id renderLand fills. */
+  function placeMapLand(fab) {
+    var banner = $('mapLand'), bar = document.querySelector('.siege-topbar'), screen = $('mapScreen');
+    if (!banner || !bar || !screen) return;
+    if (fab) {
+      var title = bar.querySelector('.siege-title');
+      if (banner.parentNode !== bar) bar.insertBefore(banner, title ? title.nextSibling : bar.firstChild);
+    } else if (banner.parentNode !== screen) {
+      screen.insertBefore(banner, screen.firstChild);
+    }
+  }
+
   function renderLand(run) {
     var land = run.land;
     var banner = $('mapLand');
@@ -2990,12 +3005,20 @@
     banner.classList.toggle('hidden', !land);
     scroll.classList.toggle('has-land', !!land);
     $('mapScreen').classList.toggle('has-land', !!land);
-    if (!land) { scroll.style.removeProperty('--land-art'); return; }
+    document.body.classList.toggle('map-has-land', !!land);
+    if (!land) {
+      scroll.style.removeProperty('--land-art');
+      document.body.style.removeProperty('--map-land-art');
+      return;
+    }
     var color = land.kind === 'BADLANDS' ? '#ff6e6e' : land.kind === 'RARE' ? '#ffd066' : elColor((land.elements || [])[0]);
     $('mapScreen').style.setProperty('--land-color', color);
+    banner.style.setProperty('--land-color', color);   // it may sit in the top bar (placeMapLand)
     // Only server-owned project assets can be used as a map background.
     var art = /^\/img\/lands\/[a-z-]+\.webp$/.test(land.background || '') ? land.background : '';
     scroll.style.setProperty('--land-art', art ? 'url("' + art + '")' : 'none');
+    // The portrait map paints the land on the page itself, edge to edge (siege-fab.css).
+    document.body.style.setProperty('--map-land-art', art ? 'url("' + art + '")' : 'none');
     var icons = (land.elements || []).map(icon).join(' ');
     if (!icons) icons = land.kind === 'BADLANDS' ? '🌋' : '💎';
     banner.innerHTML = '<span class="land-emblem" aria-hidden="true">' + icons + '</span>' +
@@ -3188,7 +3211,27 @@
       if (rows > 1 && availW > 0) rowGap = Math.min(MAP.rowGapMax, Math.max(rowGap, availW / (rows - 1)));
       if (maxCount > 1 && availH > 0) laneGap = Math.min(MAP.laneGapMax, Math.max(laneGap, availH / (maxCount - 1)));
     }
-    var width = pad * 2 + (land ? (rows - 1) * rowGap : (maxCount - 1) * laneGap);
+    // Portrait FAB layout: the map runs edge to edge, so every encounter must
+    // fit the screen's width (a 4-lane map at phone spacing is 400px, wider
+    // than a 320-375px phone). Lanes close up to fit, or spread out on a tablet
+    // so the map is not a strip down the middle; depth also stretches to fill
+    // a tall screen. Depth still scrolls when it cannot fit.
+    // padX is the portrait map's side margin; elsewhere it is just pad.
+    var padX = pad;
+    if (!land && siegeFabActive()) {
+      var fabBox = $('mapScroll');
+      var fabCs = fabBox ? getComputedStyle(fabBox) : null;
+      var boxW = fabBox ? fabBox.clientWidth - (parseFloat(fabCs.paddingLeft) || 0) - (parseFloat(fabCs.paddingRight) || 0) : 0;
+      var boxH = fabBox ? fabBox.clientHeight - (parseFloat(fabCs.paddingTop) || 0) - (parseFloat(fabCs.paddingBottom) || 0) : 0;
+      if (boxW > 0) {
+        // Half a label's width ("Dream Oracle") keeps edge labels on screen;
+        // top and bottom keep the full pad, clear of the fade edges.
+        padX = Math.min(pad, 46);
+        if (maxCount > 1) laneGap = Math.min(MAP.laneGapMax, (boxW - padX * 2) / (maxCount - 1));
+        if (rows > 1 && boxH > 0) rowGap = Math.min(MAP.rowGapMax, Math.max(rowGap, (boxH - pad * 2) / (rows - 1)));
+      }
+    }
+    var width = (land ? pad * 2 + (rows - 1) * rowGap : padX * 2 + (maxCount - 1) * laneGap);
     var height = pad * 2 + (land ? (maxCount - 1) * laneGap : (rows - 1) * rowGap);
 
     function pos(n) {
@@ -3199,7 +3242,7 @@
         return { x: pad + n.row * rowGap, y: pad + lane * laneGap };
       }
       // depth → Y (row 0 at the bottom, boss on top); lanes centered across X.
-      return { x: pad + lane * laneGap, y: height - pad - n.row * rowGap };
+      return { x: padX + lane * laneGap, y: height - pad - n.row * rowGap };
     }
 
     var svg = $('mapSvg');
@@ -3319,7 +3362,9 @@
         scroll.scrollLeft = Math.max(0, (focusPt ? focusPt.x : 0) - scroll.clientWidth * 0.6);
         scroll.scrollTop = 0;
       } else {
-        scroll.scrollTop = Math.max(0, (focusPt ? focusPt.y : height) - scroll.clientHeight * 0.6);
+        // Padding (the portrait map's title and dock clearance) offsets the svg.
+        var padTop = parseFloat(getComputedStyle(scroll).paddingTop) || 0;
+        scroll.scrollTop = Math.max(0, padTop + (focusPt ? focusPt.y : height) - scroll.clientHeight * 0.6);
         scroll.scrollLeft = Math.max(0, (width - scroll.clientWidth) / 2);
       }
     };
@@ -4438,6 +4483,7 @@
       stage.style.removeProperty('--map-landscape');
       stage.style.removeProperty('--map-portrait');
     }
+    document.body.style.removeProperty('--map-landscape');
     delete document.body.dataset.battleMap;
     delete document.body.dataset.battleNode;
     if (battleMapPreload && battleMapPreload.parentNode) {
@@ -4455,6 +4501,9 @@
     if (!stage) return;
     stage.style.setProperty('--map-landscape', 'url("' + artCss(spec.landscape) + '")');
     stage.style.setProperty('--map-portrait', 'url("' + artCss(spec.portrait) + '")');
+    // The portrait phone battle paints the landscape art on the page itself
+    // (siege-fab.css), so it runs under the tracker, hand and dock too.
+    document.body.style.setProperty('--map-landscape', 'url("' + artCss(spec.landscape) + '")');
     document.body.dataset.battleMap = spec.id;
     document.body.dataset.battleNode = node.type || '';
   }
@@ -4525,6 +4574,10 @@
     if (!$('handSheet').classList.contains('hidden')) toggleHandSheet(!over);
     updateHint(b, over);
     renderSiegeFabBattle(b, over);
+    // After the dock is set up (it decides whether this is the phone layout).
+    fitSiegeBattleHeight();
+    layoutHandFan();
+    fitPlayCards($('handRow'));
   }
 
   // ---- expandable turn ledger --------------------------------------------
@@ -5678,8 +5731,48 @@
   function onKnightPickScreen() {
     return document.body.dataset.screen === 'setupScreen' && state.setupStep === 'knight';
   }
+  /** Portrait phone battle: every unit and plate must fit the battlefield.
+   *  When the stage is shorter than its two formation lines need, the speed
+   *  tracker drops to its one-row layout first; only if that is still short do
+   *  the hand cards shrink, by just the remaining shortfall (owner's order). */
+  var SFAB_MIN_CARD_H = 92;
+  function fitSiegeBattleHeight() {
+    var screen = $('battleScreen'), stage = $('battleStage');
+    if (!screen || !stage) return;
+    document.body.classList.remove('sfab-compact-track');
+    screen.style.removeProperty('--playcard-h');
+    screen.style.removeProperty('--playcard-w');
+    if (!siegeFabActive() || document.body.dataset.screen !== 'battleScreen') return;
+    function lineNeed(line) {
+      if (!line) return 0;
+      var h = parseFloat(getComputedStyle(line).minHeight) || 0;
+      Array.prototype.forEach.call(line.children, function (u) { h = Math.max(h, u.offsetHeight); });
+      return h;
+    }
+    var cs = getComputedStyle(stage);
+    // 8px keeps the two lines' plates from touching.
+    var need = lineNeed($('enemyRow')) + lineNeed($('allyRow')) + 8 +
+      (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    if (stage.clientHeight >= need) return;
+    document.body.classList.add('sfab-compact-track');
+    var short = need - stage.clientHeight;
+    if (short <= 0) return;
+    var bs = getComputedStyle(screen);
+    var cardH = parseFloat(bs.getPropertyValue('--playcard-h')) || 132;
+    var cardW = parseFloat(bs.getPropertyValue('--playcard-w')) || 100;
+    var h = Math.max(SFAB_MIN_CARD_H, Math.floor(cardH - short));
+    if (h >= cardH) return;
+    screen.style.setProperty('--playcard-h', h + 'px');
+    screen.style.setProperty('--playcard-w', Math.round(cardW * h / cardH) + 'px');
+  }
+
   window.addEventListener('resize', function () {
-    if (document.body.dataset.screen === 'battleScreen') syncApFit();
+    if (document.body.dataset.screen === 'battleScreen') {
+      fitSiegeBattleHeight();
+      layoutHandFan();
+      fitPlayCards($('handRow'));
+      syncApFit();
+    }
     if (onKnightPickScreen()) scheduleFitKartBoxes(80);
   });
   window.addEventListener('orientationchange', function () {
@@ -7182,7 +7275,7 @@
      copied), so their click handlers, waiting/queued states and the AP→charge
      animation keep working unchanged; they go back to #battleHud when the
      layout leaves portrait. */
-  var SIEGE_FAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
+  var SIEGE_FAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 1199px) and (orientation: portrait)') : null;
   var siegeNav = null;
   var sfab = { menu: null, page: 'root', aimCardId: null, aimTargetId: null, previewNodeId: null, face: null,
     detail: null, detailReturn: null, mapView: 'root', suppressClose: false };
@@ -7221,6 +7314,7 @@
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
     $('mapDock').classList.toggle('hidden', screen !== 'mapScreen');
+    placeMapLand(on);
     syncSiegeFabFace();
     syncSiegeDetailWings();
     if (on) redockDetailIfOpen();
@@ -7445,19 +7539,29 @@
   function syncMapDockWings() {
     var bag = $('sfabItemsBtn');
     if (!bag || !sfab) return;
-    var detail = Boolean(sfab.detail) && siegeFabScreen() === 'mapScreen';
-    var preview = sfab.previewNodeId != null && !detail;
+    var onMap = siegeFabScreen() === 'mapScreen';
+    var detail = Boolean(sfab.detail) && onMap;
+    // An open Expedition menu or Warband tray takes the same Back | Close
+    // wings a detail sheet does; Back steps a menu sub-page up to the menu.
+    var menu = !detail && onMap && (sfab.menu === 'map' || sfab.menu === 'warband');
+    var preview = sfab.previewNodeId != null && !detail && !menu;
     var back = $('detailBackBtn'), closeBtn = $('detailCloseBtn');
-    if (back) back.classList.toggle('hidden', !detail);
-    if (closeBtn) closeBtn.classList.toggle('hidden', !detail);
+    if (back) back.classList.toggle('hidden', !detail && !menu);
+    if (closeBtn) closeBtn.classList.toggle('hidden', !detail && !menu);
     if (detail && back) back.textContent = sfab.detailReturn ? '‹ Menu' : 'Back';
-    var main = !detail && !preview;
+    if (menu && back) back.textContent = mapMenuSubPage() ? '‹ Menu' : 'Back';
+    var main = !detail && !preview && !menu;
     bag.classList.toggle('hidden', !main);
     $('sfabKeyBtn').classList.toggle('hidden', !main);
-    if (detail || main) {
+    if (detail || main || menu) {
       $('nodeBackBtn').classList.add('hidden');
       $('nodeTravelBtn').classList.add('hidden');
     }
+  }
+
+  /** A page inside the Expedition menu (War Deck, Help) rather than its root. */
+  function mapMenuSubPage() {
+    return sfab.menu === 'map' && sfab.mapView && sfab.mapView !== 'root';
   }
 
   function syncSiegeDetailWings() {
@@ -7567,6 +7671,8 @@
     if (which === 'knight') {
       fitBattleMenuTray();
       syncBattleMenuWings();
+    } else {
+      syncMapDockWings();
     }
     syncSiegeFabFace();
   }
@@ -7872,6 +7978,7 @@
     var run = state.run;
     if (!host || !run) return;
     sfab.mapView = 'warband';
+    syncMapDockWings();
     var rows = [];
     if (run.knight && run.knight.hp != null) rows.push({ u: run.knight, knight: true });
     (run.party || []).forEach(function (p) { rows.push({ u: p }); });
@@ -7912,6 +8019,7 @@
     var run = state.run;
     if (!host || !run) return;
     sfab.mapView = 'deck';
+    syncMapDockWings();
     var groups = [];
     var k = run.knight;
     if (k) {
@@ -7966,12 +8074,14 @@
     var run = state.run;
     if (!host || !run) return;
     sfab.mapView = 'root';
+    syncMapDockWings();
     var canExtract = !$('extractBtn').classList.contains('hidden');
     var musicOn = siegeMusicOn();
     host.innerHTML =
       '<div class="sfab-plate el-NEUTRAL"><span class="sfab-sigil">🧭</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">Expedition</b>' +
-        '<span class="sfab-ribbon"><span>🪙 ' + (run.gold || 0) + '</span><span>🃏 ' + (run.deckSize || 0) + ' cards</span></span></span></div>' +
+        // The mode badge left the portrait title bar, so the plate names the mode.
+        '<span class="sfab-ribbon"><span>' + esc(runSlotBadgeText(run)) + '</span><span>🪙 ' + (run.gold || 0) + '</span><span>🃏 ' + (run.deckSize || 0) + ' cards</span></span></span></div>' +
       '<div class="sfab-links">' +
         '<button type="button" class="sfab-link" data-act="key">Map key</button>' +
         '<button type="button" class="sfab-link" data-act="land">Land details</button>' +
@@ -7995,6 +8105,7 @@
     var host = $('mapMenu');
     if (!host) return;
     sfab.mapView = 'help';
+    syncMapDockWings();
     var tips = [
       ['The road', 'The map branches. A pulsing ring is a stop you can take: tap it, then Travel. A check on a dim emblem means that stop is already cleared.'],
       ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
@@ -8323,8 +8434,18 @@
       if (siegeDetailSurface()) closeNodePreview(true);
       openInventory();
     });
-    function onDetailBack() { closeSiegeDetail(true); }
-    function onDetailClose() { closeSiegeDetail(false); }
+    function onDetailBack() {
+      if (!sfab.detail && sfab.menu && sfab.menu !== 'knight') {
+        if (mapMenuSubPage()) { renderMapMenu(); return; }
+        closeSiegeFabPanels();
+        return;
+      }
+      closeSiegeDetail(true);
+    }
+    function onDetailClose() {
+      if (!sfab.detail && sfab.menu && sfab.menu !== 'knight') { closeSiegeFabPanels(); return; }
+      closeSiegeDetail(false);
+    }
     $('detailBackBtn').addEventListener('click', onDetailBack);
     $('detailCloseBtn').addEventListener('click', onDetailClose);
     $('battleDetailBackBtn').addEventListener('click', onDetailBack);

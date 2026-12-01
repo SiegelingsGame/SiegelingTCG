@@ -1,5 +1,99 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait map: Expedition Menu (save/restart) removed.**
+  - **Change (`adventure.js?v=201`, `siege-fab.css?v=27`).** The owner called the run menu redundant: leaving saves the run. So the Expedition tray's "Save or restart" row, its icon and its handler are removed. On the portrait map the tray's tools are now Music, Help and Return to menu. The top-bar Menu stays hidden there. Landscape and desktop keep the Menu button.
+  - **Verification.** Local run at 390x844: the Expedition tray lists Music / Help / Return to menu, `#runMenuBtn` computes `display:none`, and there are no page errors.
+
+- December 1, 2026 **Siege portrait map title: the land alone.**
+  - **Change (`adventure.js?v=200`, `siege-fab.css?v=26`).** On the portrait FAB map, the title bar no longer shows the mode badge (`#mapMode`) or the Menu button (`#runMenuBtn`). The land title takes the full width.
+    - Nothing becomes unreachable. The Expedition plate's ribbon now names the mode (`runSlotBadgeText`: Adventure, Endless, Battlegrounds · Tier, Weekly).
+    - A new "Save or restart" row in the Expedition tray (active runs only) closes the tray and opens the same run menu: Save, Restart, Music, Quit.
+    - The narrow-phone rules that shrank the badge and Menu are removed.
+    - Landscape and desktop keep both.
+  - **Verification.** Local run in headless Chromium at 390x844, 320x568 and 820x1180:
+    - `#mapMode` and `#runMenuBtn` compute `display:none`.
+    - `#mapLand` spans 12px to the right inset.
+    - The Expedition ribbon reads "Adventure · 0 · 5 cards".
+    - Tapping "Save or restart" closes the tray and shows the run menu, which is the topmost element at screen centre.
+    - No page errors.
+
+- December 1, 2026 **Siege portrait map: no party strip, map behind the FAB, Back/Close on every tray.**
+  - **Change (`adventure.js?v=199`, `siege-fab.css?v=25`).** On the portrait FAB map (phones and tablets):
+    - **Party strip.** The Siegeling party strip (`.map-bottom`) is gone; the Warband wing shows the same units.
+    - **Full-screen map.** `#mapScroll` now spans the whole screen. The title bar floats over it (absolute, safe-area aware), and the FAB dock sits over its bottom. Padding keeps every encounter reachable: `--sfab-map-top` (64px, or 80px on tablets, plus the top inset) and `--sn-dock-h` + 6px. A mask fades nodes out under the title.
+    - **Map fit.** `renderMap` fits lanes and depth to the scroll box's content area (minus that padding). The focus scroll adds the top padding.
+    - **Wings.** While the Expedition menu or Warband tray is open, the dock shows Back | Close, as the Bag does. On a menu sub-page (War Deck, Help) the left wing reads "‹ Menu" and returns to the Expedition root. `syncMapDockWings` handles the open-menu case, and the menu renderers re-sync it.
+  - **Verification.** Local run in headless Chromium:
+    - 390x844, 320x568 and 820x1180: the scroll box is full screen, the party strip is hidden, and nodes are inside the width.
+    - Scrolled to the start, the lowest node ends above the dock (747 < 764, 471 < 488, 1067 < 1084), and the topmost node starts below the title on a tablet (106 > 79).
+    - Wing flow at 390x844: closed Bag|Warband → Warband Back|Close → Back closes → Expedition Back|Close → War Deck ‹ Menu|Close → ‹ Menu returns to Expedition → Close → Bag Back|Close → Close.
+    - 1920x1080 is unchanged, and battles are unchanged.
+    - No page errors.
+
+- December 1, 2026 **Siege portrait map: full-screen land art, land banner as the title.**
+  - **Change (`adventure.js?v=198`, `siege-fab.css?v=24`).** In the portrait FAB layout (phones and tablets), the map screen now matches the battle.
+    - **Background.** The land art covers the screen edge to edge. `renderLand` mirrors it onto `body` as `--map-land-art`, with `body.map-has-land`.
+    - **Map area.** `#mapScroll` loses its border, radius and background and runs the full screen width, inset only by the safe area. Its top and bottom edges fade over 16px (mask) instead of cutting nodes off. The party strip is translucent with a blur, and the dock fade is lighter.
+    - **Safe encounters.** In portrait, `renderMap` fits the lanes to the screen width with a 46px side margin (`padX`). Depth keeps the 56px pad, and on tall screens it stretches up to `rowGapMax`. Before, a 4-lane map was 400px wide, which put edge nodes off a 320/375px screen.
+    - **Title.** The land banner becomes the map's title. `placeMapLand` moves `#mapLand` into `.siege-topbar` in place of "SIEGE" (and back for other layouts), and the land colour is now also set on the banner. It shows the eyebrow (LAND n · KIND), the name with a ↗, and the summary, beside the mode badge and Menu. Tapping it still opens the land details. Below 400px the badge, Menu and name compact, and the ↗ drops so the name fits.
+  - **Verification.** Local run in headless Chromium:
+    - Every node's box lies inside the screen width: 10-380 at 390x844, 10-310 at 320x568, 105-715 at 820x1180 (where the map fills the height without scrolling).
+    - "Tideglass" fits its line at 320 (82/82px), and tapping the title opens the land detail tray.
+    - Rotating 390x844 → 844x390 → 390x844 moves the banner back to the map card in landscape and into the title bar in portrait.
+    - At 1920x1080 the map is unchanged.
+    - Battle screens are unchanged.
+    - No page errors.
+
+- December 1, 2026 **Siege portrait layout on tablets, scaled up.**
+  - **Change (`adventure.js?v=196`, `siege-fab.css?v=22`).** `SIEGE_FAB_QUERY` widens from `(max-width:767px)` to `(max-width:1199px)` in portrait. iPads in portrait now get the full-screen arena with the shield FAB dock, on both the map and battle screens. Before, they got the old boxed layout with a top bar, knight plate, ledger and HUD row.
+    - A tablet block at the end of `siege-fab.css` scales everything up, in two steps: 600px+ (k 1.3) and 960px+ (k 1.55).
+    - FAB 80/92px, with the flank height/radius/tuck and `--sn-dock-h`/`--sfab-tray-w` restated for that geometry. Wing, pile, rim-chip and hint type are larger, and flanks are up to 300/360px wide.
+    - Hand cards are 150x210 / 180x252.
+    - Unit art is 140/170px, and formation lines are 190/230px.
+    - The tracker and unit plates use `zoom`, because nothing measures them. Art, cards and dock get real sizes, because Safari reports `getBoundingClientRect` of zoomed elements in unzoomed units, and drag targeting, FX and tray fitting all measure those.
+  - **Verification.** Local Siege battle in headless Chromium:
+    - 768x1024, 820x1180 and 1024x1366: FAB layout, tracker 99/118px tall, nothing clipped. At 820x1180 the knight menu tray opens above the dock at full tray width.
+    - The tablet map screen renders with the larger FAB and does not scroll.
+    - Phones are unchanged: 390x844 and 320x568, where the compact-tracker fit still applies.
+    - Landscape 1180x820 and desktop 1920x1080 keep their layouts.
+    - No page errors.
+
+- December 1, 2026 **Siege portrait battle always fits: tracker shrinks first, then the hand.**
+  - **Change (`adventure.js?v=195`, `siege-fab.css?v=21`).** On short portrait phones the enemy plates were clipped at the top of the battlefield. At 320x568 the stage got 254px, but its two formation lines need about 324px.
+    - `fitSiegeBattleHeight` runs at the end of `renderBattle` and on resize. It measures what both lines need (each line's min-height or its tallest unit, plus 8px and the stage padding).
+    - If the stage is short, `body.sfab-compact-track` first drops the tracker from 76px to its 40px one-row layout.
+    - Only if the stage is still short do the hand cards shrink, by exactly the remaining shortfall. `--playcard-h`/`--playcard-w` are set on `#battleScreen`, with a 92px floor.
+    - The fan and the card text are then re-fitted.
+    - Landscape and desktop are not touched.
+  - **Verification.** `node --check`. Local Siege battle (elite-plate foe with a Reap line) in headless Chromium:
+    - 320x568: compact tracker (2-42px), cards at 98px, stage 46-370, and no sprite or plate outside the stage.
+    - 360x640, 375x667 and 390x844: nothing changes (full tracker, normal cards) and nothing is clipped.
+    - 1920x1080 and 844x390: the fit is inactive.
+    - No page errors.
+
+- December 1, 2026 **Siege portrait hand runs off-screen.**
+  - **Change (`siege-fab.css?v=20`).** On a portrait phone, the hand fan's outer cards were cut off by a hard vertical line 10px in from each screen edge. That line was the `.siege-app` side padding, which `#battleScreen` (overflow hidden) clips to.
+    - In the portrait battle the app drops its side padding, and the tracker and stage take it as margins instead.
+    - The hand now spans the whole screen, so the outer cards slide off the glass.
+  - **Verification.** Local Siege battle in headless Chromium:
+    - At 390x844, 430x932 and 320x568, `#handRow` spans 0 to the full viewport width, and the edge cards run past both edges with no cut line.
+    - The tracker and stage keep their 10px insets.
+    - At 1920x1080 nothing changed.
+    - No page errors.
+
+- December 1, 2026 **Siege portrait battle: full-screen arena, taller tracker, no ledger strip.**
+  - **Change (`siege-fab.css?v=19`, `adventure.js?v=194`).** On a portrait phone (`body.siege-fab`), the battle now covers the whole screen, as landscape does.
+    - The map's landscape art is painted on the page itself, edge to edge: under the status bar, the tracker, the hand and the dock. `applyBattleMap` mirrors `--map-landscape` onto `body` for this.
+    - The boxed stage loses its border, radius and gradient. Its own map layer and the synthetic ground are hidden. The dock's fade is lighter, so the art reads through to the bottom.
+    - The speed tracker starts just under the status bar and fills the band down to where the stage always began (76px tall). On the installed app, this is the blur band that used to sit empty. The tracker now always gets the two-row layout: the race full width, with Advantage underneath.
+    - The one-line ledger strip under the arena is gone, because the ledger lives in the FAB's tray. Its height goes back to the arena.
+    - Landscape, tablet and desktop are unchanged.
+  - **Verification.** `node --check`. Local Siege battle (guest run, Squire Bob with Sundile + Ice-Wee) in headless Chromium at 390x844, 430x932, 320x568 and 1920x1080:
+    - On the phones, the body background is the map art, the stage has no background or border, `#battleLog` is `display:none`, and the tracker spans 2-78px with the stage starting at 82px.
+    - The hand follows straight after the stage (562px at 390x844), and the page does not scroll.
+    - At 1920x1080 the layout is unchanged: the ledger chip still shows and the page background is the normal one.
+    - No page errors.
+
 - December 1, 2026 **Siege free cards carry no cost tag.**
   - **Change (`adventure.js?v=193`, `adventure.css?v=133`).** A 0-AP move renders no cost plate at all; the green FREE plate and its styles are removed. Its rows take the whole panel width (`.pcf-panel-wide`, right 11.5%).
   - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080: both Sundile Strike (0 AP) cards show no tag, with "5 dmg / Foe / 20% Burn" across the panel; the 1 and 2 AP cards keep their plates; no page errors.
