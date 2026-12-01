@@ -472,3 +472,24 @@
 @media (max-width:1023px) and (orientation:portrait) {
   .sg-builder-workspace:is([data-build-view="add"], [data-build-view="review"]) > .sg-work-head { display:none; }
 }
+
+/* ---- Decks round the shield FAB (portrait phones) ----
+   My Decks | Presets ride the FAB's wings (shield-navigation.css .sn-dock /
+   .sn-flank) in place of the plates, so the library starts under the top
+   bar and runs down to the dock. The wing for the open panel is lit; the
+   other is dimmed. The dock steps aside while a deck or card sheet is up,
+   whose own buttons sit where the wings would. Same gate as the profile's
+   FAB layout (home-redesign.js PFAB_QUERY). */
+.sg-ddock { display:none !important; }
+@media (max-width:767px) and (orientation:portrait) {
+  .sg-app[data-screen="decks"] .sg-work-nav { display:none; }
+  .sg-app[data-screen="decks"] .sg-ddock { display:grid !important; --sn-dock-fill:rgba(8,9,30,.9); }
+  .sg-app[data-screen="decks"]:has(.sg-sheet.open) .sg-ddock { display:none !important; }
+  .sg-app[data-screen="decks"] > .sg-scroll.sg-deck-workspace {
+    inset:calc(62px + var(--sg-sat,0px)) 10px 0;
+    padding-bottom:calc(var(--sn-dock-h, 88px) + 12px);
+  }
+  .sg-dwing { font-size:15px; }
+  .sg-dwing:not(.on) { filter:saturate(.55) brightness(.78); }
+  .sg-dwing.on { filter:drop-shadow(0 0 8px rgba(255,214,130,.45)); }
+}

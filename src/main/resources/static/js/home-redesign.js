@@ -3875,12 +3875,14 @@
   function decksScreen(opts) {
     opts = opts || {};
     var groups = deckGroups(opts);
-    var tab = opts.deckPanel || 'my';
-    var heading = {my:'My Decks', saved:'Saved Decks', presets:'Presets'};
+    // Saved Decks was the same list My Decks already led to, so it folded into
+    // My Decks; an old 'saved' panel lands there.
+    var tab = opts.deckPanel === 'presets' ? 'presets' : 'my';
+    var heading = {my:'My Decks', presets:'Presets'};
     return topMarkup(opts) +
       '<div class="sg-deck-backdrop" aria-hidden="true">' + hubPanelImage(tab, 'stage') + '</div>' +
       '<nav class="sg-work-nav" aria-label="Deck library">' +
-        panelButton('my','My Decks',tab,'data-deck-panel') + panelButton('saved','Saved Decks',tab,'data-deck-panel') +
+        panelButton('my','My Decks',tab,'data-deck-panel') +
         panelButton('presets','Presets',tab,'data-deck-panel') + '</nav>' +
       '<div class="sg-scroll sg-deck-workspace" data-decks-content aria-busy="' + Boolean(opts.deckPurchasePendingId) + '">' +
         '<header class="sg-work-head"><h2>' + heading[tab] + '</h2><p>' + groups.saved.length + ' saved · ' + groups.owned.length +
@@ -3888,12 +3890,18 @@
         (opts.deckPurchaseNotice ? '<p class="sg-deck-notice" data-deck-notice tabindex="-1" role="status">' + esc(opts.deckPurchaseNotice) + '</p>' : '') +
         (tab === 'my' ? '<div class="sg-deck-launchers">' +
           '<button class="sg-task-card" type="button" data-open-builder>' + hubPanelImage('add', 'card') + '<span><strong>Deck Builder</strong><small>Create a deck from your binder</small></span></button>' +
-          '<button class="sg-task-card" type="button" data-open-auto-builder>' + hubPanelImage('auto', 'card') + '<span><strong>Auto Build</strong><small>Build a starting deck from cards you own</small></span></button>' +
-          '<button class="sg-task-card" type="button" data-deck-panel="saved">' + hubPanelImage('saved-card', 'card') + '<span><strong>Saved Decks</strong><small>' + groups.saved.length + ' decks in your library</small></span></button></div>' :
-          tab === 'saved' ? deckSection('Saved decks',groups.saved,'saved',opts,opts.guest ? 'Sign in to save your own decks.' : 'Create your first deck in Deck Builder.') :
+          '<button class="sg-task-card" type="button" data-open-auto-builder>' + hubPanelImage('auto', 'card') + '<span><strong>Auto Build</strong><small>Build a starting deck from cards you own</small></span></button></div>' +
+          deckSection('Saved decks',groups.saved,'saved',opts,opts.guest ? 'Sign in to save your own decks.' : 'Create your first deck in Deck Builder.') :
           deckSection(opts.guest ? 'Included presets' : 'Owned presets',groups.owned,'owned',opts,'No unlocked presets yet.') +
           deckSection('Unlock presets',groups.shop,'presets',opts,'You have unlocked every available preset.')) +
-      '</div>' + deckSheetHost() + sheetHost() + bottomMarkup('collection',opts);
+      '</div>' + deckSheetHost() + sheetHost() +
+      // Portrait phones: My Decks | Presets ride the shield FAB's wings in
+      // place of the plates above (hub-workspaces.css).
+      '<div class="sn-dock sg-ddock">' +
+        '<button class="sn-flank is-left sg-dwing' + (tab === 'my' ? ' on' : '') + '" type="button" data-deck-panel="my" aria-pressed="' + (tab === 'my') + '">My Decks</button>' +
+        '<button class="sn-flank is-right is-gold sg-dwing' + (tab === 'presets' ? ' on' : '') + '" type="button" data-deck-panel="presets" aria-pressed="' + (tab === 'presets') + '">Presets</button>' +
+      '</div>' +
+      bottomMarkup('collection',opts);
   }
 
   function refreshDecks(opts, announce) {

@@ -18,6 +18,16 @@ Original prompt: Take what we've learned from arena and Siege and create a FAB b
 
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Decks round the shield FAB; Saved Decks folded into My Decks.**
+  - **Change (`home-redesign.js?v=187`, `hub-workspaces.css?v=9`).**
+    - **Saved Decks removed (all layouts).** The owner called the Saved Decks tab redundant. My Decks now shows the Deck Builder and Auto Build launchers and then the saved decks list directly. The Saved Decks tab and launcher card are gone, and an old `deckPanel: 'saved'` lands on My Decks.
+    - **Portrait phones (max-width 767px, portrait; the profile FAB's gate).** On `/decks` the plates are hidden. The library starts under the top bar (62px + inset) and runs to the bottom, padded clear of the dock. A `.sg-ddock` puts My Decks (left) and Presets (right, gold) on the shield FAB's wings, using the existing `data-deck-panel` handler. The open panel's wing is lit and the other is dimmed. The dock steps aside while a deck or card sheet is open (`:has(.sg-sheet.open)`).
+    - Tablets, landscape and desktop keep a two-plate nav.
+  - **Verification.** Static hub (`home-next.html?screen=decks`) with a signed-in player and two saved decks mocked:
+    - 390x844: no plates, the workspace spans 62–844px, wings My Decks (lit) | Presets. My Decks shows the Deck Builder and Auto Build launchers and Saved decks (Ember Rush, Tide Wall). The Presets wing switches to Owned/Unlock presets with Presets lit, and back again.
+    - 1920x1080 and 820x1180: plates "My Decks / Presets", no dock.
+    - No page errors.
+
 - December 1, 2026 **Player tray: Match history, Friends, Messages and a small Lobbies hall live in the FAB.**
   - **Change (`home-redesign.js`, `home-redesign.css`; same unreleased versions as the entry below).**
     - **Tiles.** The player tray now has seven tiles: Profile, Showcase, Customize over History, Friends, Messages and Lobbies (a 3 + 4 grid). Each carries a live count: matches played, friend requests (badge), unread messages (badge) and open tables.
