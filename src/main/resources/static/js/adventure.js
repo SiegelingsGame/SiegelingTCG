@@ -5953,11 +5953,42 @@
     return owner && name.indexOf(owner + ': ') === 0 ? name.slice(owner.length + 2) : name;
   }
 
+  /** The designer's placement for the art, as card-binder-visual.js
+   *  buildArtTransformStyle writes it: % offsets win over legacy px ones. */
+  function cardArtTransform(art) {
+    function num(v) { var n = Number(v); return v != null && isFinite(n) ? n : null; }
+    var xPct = num(art.offsetXPct), yPct = num(art.offsetYPct);
+    var usePct = xPct !== null || yPct !== null;
+    var tx = usePct ? Math.max(-200, Math.min(200, xPct || 0)) + '%' : (num(art.offsetX) || 0) + 'px';
+    var ty = usePct ? Math.max(-200, Math.min(200, yPct || 0)) + '%' : (num(art.offsetY) || 0) + 'px';
+    var scale = num(art.scale); scale = scale === null ? 1 : Math.max(0.25, Math.min(3, scale));
+    var rot = num(art.rotation); rot = rot === null ? 0 : Math.max(-180, Math.min(180, rot));
+    var still = usePct ? (!xPct && !yPct) : (!num(art.offsetX) && !num(art.offsetY));
+    if (still && scale === 1 && !rot) return '';
+    return 'transform:translate(' + tx + ',' + ty + ') scale(' + scale + ') rotate(' + rot + 'deg);transform-origin:center center;';
+  }
+
+  /** The Arena's art window: REPLACE art is the zoomed illustration crop the
+   *  dashboard tunes against, OVERLAY (and anything else) fits inside it. */
+  function cardArtWindow(art, element) {
+    var glyph = '<span>' + icon(element) + '</span>';
+    if (!art) return '<div class="pcf-art pcf-art-fallback">' + glyph + '</div>';
+    var mode = String(art.mode || '').toUpperCase();
+    var style = cardArtTransform(art);
+    var onFail = 'this.parentNode.className=\'pcf-art pcf-art-fallback\';this.outerHTML=\'' + glyph + '\'';
+    return '<div class="pcf-art' + (mode === 'REPLACE' ? ' pcf-art-replace' : '') + '"><img ' + artImgAttrs(art.url, 480, onFail) +
+      ' alt="" decoding="async" draggable="false"' + (style ? ' style="' + style + '"' : '') + '></div>';
+  }
+
   function playCardMarkup(card) {
     var owner = cardOwnerUnit(card);
     var evo = card.effect === 'EVOLVE';
+    // Standard Arena card art (cardArtUrl + its dashboard placement), never the
+    // Siege battle sprite the unit wears on the field. Kit cards have none: the
+    // knight's own full-card art is their frame instead.
     var ownerArt = (owner && owner.artUrl) || '';
-    var art = evo ? (card.evolveToArtUrl || ownerArt) : ownerArt;
+    var ownerCardArt = card.cardArt && card.cardArt.url ? card.cardArt : null;
+    var cardArt = evo ? (card.evolveToCardArt && card.evolveToCardArt.url ? card.evolveToCardArt : null) : ownerCardArt;
     var frameEl = evo ? (card.evolveToElement || card.element) : ((owner && owner.element) || card.element);
     var frameRarity = evo ? card.evolveToRarity : (owner && owner.rarity);
     var held = state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0;
@@ -5966,9 +5997,9 @@
     var costTitle = cost === 0 ? 'Free' : cost + ' AP' + (short ? ' — need ' + (cost - held) + ' more' : '');
     // Top-right notch: the move's element, or on an Evolution card the form it
     // evolves from (the Arena's "Evo" chip), so the precursor is never in doubt.
-    var corner = evo && ownerArt
+    var corner = evo && ownerCardArt
       ? '<div class="pcf-notch pcf-tr pcf-evofrom" title="Evolves from ' + esc(card.ownerName || '') + '">' +
-          '<img ' + artImgAttrs(ownerArt, 96) + ' alt="" decoding="async"></div>'
+          '<img ' + artImgAttrs(ownerCardArt.url, 160) + ' alt="" decoding="async"></div>'
       : '<div class="pcf-notch pcf-tr pcf-el" title="' + esc(card.element || '') + '">' + icon(card.element) + '</div>';
     var title = evo
       ? '<span class="pcf-owner">' + esc(card.ownerName || '') + ' · Evolve</span><span class="pcf-name">' + esc(card.evolveToName || card.name) + '</span>'
@@ -5978,11 +6009,8 @@
     // element frame stays underneath in case that art fails to load.
     var knightCard = !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
     var frameUrl = cardFrameUrl(frameEl, frameRarity);
-    if (knightCard) { frameUrl = ownerArt; art = ''; }
-    var artFallback = 'this.parentNode.className=\'pcf-art pcf-art-fallback\';this.outerHTML=\'<span>' + icon(frameEl) + '</span>\'';
-    return (knightCard ? '<div class="pcf-art"></div>' : art
-      ? '<div class="pcf-art"><img ' + artImgAttrs(art, 240, artFallback) + ' alt="" decoding="async" draggable="false"></div>'
-      : '<div class="pcf-art pcf-art-fallback"><span>' + icon(frameEl) + '</span></div>') +
+    if (knightCard) { frameUrl = ownerArt; cardArt = null; }
+    return (knightCard ? '<div class="pcf-art"></div>' : cardArtWindow(cardArt, frameEl)) +
       '<div class="pcf-title">' + title + '</div>' +
       '<div class="pcf-notch pcf-tl pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         (cost === 0 ? '0' : cost) + '<small>AP</small></div>' +

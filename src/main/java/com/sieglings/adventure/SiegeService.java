@@ -5183,6 +5183,7 @@ public class SiegeService {
             if (advantaged) h.put("advantageText", SiegeAdvantage.riderText(spec.element(), spec.target()));
             h.put("needsTarget", spec.needsExplicitTarget());
             if (signature) h.put("signature", true);
+            putOwnerCardArt(h, owner, knightCard);
             putEvolveTarget(h, spec);
             if ((spec.effect() == Effect.EVOLVE || signature) && owner != null) {
                 h.put("gauge", Math.min(owner.getApSpent(), SiegeBattle.EVOLVE_GAUGE));
@@ -5239,8 +5240,36 @@ public class SiegeService {
         m.put("ownerId", card.getOwnerId());
         m.put("ownerName", knightCard ? run.getKnightName() : (owner == null ? "" : owner.getName()));
         if (SiegeContentService.isSignature(spec)) m.put("signature", true);
+        putOwnerCardArt(m, owner, knightCard);
         putEvolveTarget(m, spec);
         return m;
+    }
+
+    /** The owner's standard Arena card art for a move card (the form it shows now). */
+    private void putOwnerCardArt(Map<String, Object> m, Combatant owner, boolean knightCard) {
+        if (knightCard || owner == null || content == null) return;
+        content.findAnySiegling(owner.getDisplayCardId()).map(this::standardCardArt)
+                .ifPresent(art -> m.put("cardArt", art));
+    }
+
+    /**
+     * The card's standard art as the Arena draws it: the dashboard upload plus
+     * its mode and placement, so the hand frames the illustration exactly as
+     * the card editor tuned it. Null when the card has no uploaded art.
+     */
+    private Map<String, Object> standardCardArt(SieglingCard card) {
+        String url = card.getCardArtUrl();
+        if (url == null || url.isBlank()) return null;
+        Map<String, Object> art = new LinkedHashMap<>();
+        art.put("url", url.trim());
+        art.put("mode", card.getCardArtMode());
+        art.put("offsetX", card.getCardArtOffsetX());
+        art.put("offsetY", card.getCardArtOffsetY());
+        art.put("offsetXPct", card.getCardArtOffsetXPct());
+        art.put("offsetYPct", card.getCardArtOffsetYPct());
+        art.put("scale", card.getCardArtScale());
+        art.put("rotation", card.getCardArtRotation());
+        return art;
     }
 
     /** Spec-id prefix {@link SiegeContentService#evolveCardSpec} stamps on an Evolution card. */
@@ -5256,6 +5285,8 @@ public class SiegeService {
         content.findAnySiegling(spec.id().substring(EVOLVE_SPEC_PREFIX.length())).ifPresent(evo -> {
             m.put("evolveToName", evo.getName());
             m.put("evolveToArtUrl", evo.getCardArtUrl());
+            Map<String, Object> art = standardCardArt(evo);
+            if (art != null) m.put("evolveToCardArt", art);
             m.put("evolveToRarity", evo.getRarity() == null ? null : evo.getRarity().name());
             m.put("evolveToElement", evo.getElement() == null ? null : evo.getElement().name());
         });

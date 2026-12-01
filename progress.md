@@ -1,5 +1,17 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege hand cards show the standard card art, not the battle sprite.**
+  - **Server (`SiegeService`).** Every hand and pile card carries `cardArt`: the owner's current form's standard Arena art (`cardArtUrl`, `cardArtMode` and the dashboard offset/scale/rotation). Evolution cards also carry `evolveToCardArt`. Knight cards still use the knight's full-card art as the frame.
+  - **Client (`adventure.js?v=180`, `adventure.css?v=120`).** `cardArtWindow` draws that art in the Arena's own art window (8.5%/5.6%, 82.8% x 62.8%).
+    - REPLACE art uses the Arena's illustration crop (zoom 2.08, focus 23%, offset 1%).
+    - OVERLAY art fits inside the window.
+    - The designer transform is replayed exactly as `card-binder-visual.js` `buildArtTransformStyle` writes it.
+    - The Evo socket's precursor thumbnail uses the same card art.
+    - A card with no uploaded art shows its element glyph. The unit's battle `artUrl` is never used for a move card.
+  - **Verification.**
+    - `node --check`, compile, and the Siege test classes: 290 run, 0 failures.
+    - Real local run at 390x844 and 1920x1080, with every unit's battle `artUrl` mocked to a different creature (Draco). No card showed Draco. Cards showed their mocked `cardArt` (REPLACE zoom and OVERLAY fit), or the element glyph where none was set. No page errors.
+
 - December 1, 2026 **Siege hand cards use the Arena's Siegeling card template.**
   - **Card face (`adventure.js?v=179`, `adventure.css?v=119`).** `playCardMarkup` paints every move on the Arena's element/rarity frame (`img/frames/frame-*.webp`, the same families as `game.js` `ELEMENT_FRAME_CLASS`).
     - The caster's art sits in the art window, under a title plate that reads "Siegeling / Move".
