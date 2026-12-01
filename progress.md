@@ -1,5 +1,50 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege hand cards rebuilt as the Arena's Siegeling card; ability name only.**
+  - **Client (`adventure.js?v=181`, `adventure.css?v=121`).** The card face now copies the Arena hand card (`game.js` `renderHandCardFace` / `style.css` `.hand-card.element-frame`), using geometry measured off a live Arena render.
+    - 5:7 card on the painted element/rarity frame.
+    - The owner's notches in the perimeter sockets (`img/notches/notch-*`).
+    - Standard card art in the Arena's art window (8.5%/5.6%, 82.8% x 62.8%), with its exact img fit: full width, contain, capped at the window height, then the dashboard `cardArtScale`/offset transform.
+    - The name sits at 10.6% in outlined Cinzel/Georgia and shows the ability name only. The Siegeling name and the dark plate over the art are gone. `fitPlayCards` shrinks a long name to fit.
+    - An Arena-style cost badge under the name, with an AP orb (green when free, red when short).
+    - Evolution cards get the Arena's top-right "Evo" chip with the precursor's card art.
+    - The move details are printed straight on the painted info panel. The effect-glyph and element sockets and the ribbons are gone, because those sockets now show notches.
+  - **Server (`SiegeService`).** Cards carry the owner's `notches`; Evolution cards also carry `evolveToNotches`.
+  - **Verification.**
+    - Reference: `renderHandCardFace` rendered with live Sundile/Raydile/Ice-Wee data from the production card editor API in a throwaway harness (deleted).
+    - Siege battle on local Spring Boot with those cards' live `cardArt` injected, at 390x844 and 1920x1080: the same art placement, notches and title position as the reference. No page errors.
+    - Siege tests: 290 run, 0 failures.
+
+- December 1, 2026 **Siege hand cards show the standard card art, not the battle sprite.**
+  - **Server (`SiegeService`).** Every hand and pile card carries `cardArt`: the owner's current form's standard Arena art (`cardArtUrl`, `cardArtMode` and the dashboard offset/scale/rotation). Evolution cards also carry `evolveToCardArt`. Knight cards still use the knight's full-card art as the frame.
+  - **Client (`adventure.js?v=180`, `adventure.css?v=120`).** `cardArtWindow` draws that art in the Arena's own art window (8.5%/5.6%, 82.8% x 62.8%).
+    - REPLACE art uses the Arena's illustration crop (zoom 2.08, focus 23%, offset 1%).
+    - OVERLAY art fits inside the window.
+    - The designer transform is replayed exactly as `card-binder-visual.js` `buildArtTransformStyle` writes it.
+    - The Evo socket's precursor thumbnail uses the same card art.
+    - A card with no uploaded art shows its element glyph. The unit's battle `artUrl` is never used for a move card.
+  - **Verification.**
+    - `node --check`, compile, and the Siege test classes: 290 run, 0 failures.
+    - Real local run at 390x844 and 1920x1080, with every unit's battle `artUrl` mocked to a different creature (Draco). No card showed Draco. Cards showed their mocked `cardArt` (REPLACE zoom and OVERLAY fit), or the element glyph where none was set. No page errors.
+
+- December 1, 2026 **Siege hand cards use the Arena's Siegeling card template.**
+  - **Card face (`adventure.js?v=179`, `adventure.css?v=119`).** `playCardMarkup` paints every move on the Arena's element/rarity frame (`img/frames/frame-*.webp`, the same families as `game.js` `ELEMENT_FRAME_CLASS`).
+    - The caster's art sits in the art window, under a title plate that reads "Siegeling / Move".
+    - The three top sockets hold the AP cost gem (red when you are short), an effect glyph, and the move's element.
+    - The bottom panel holds only this move, in icon-led rows: effect and value, target, status chance, the Advantage rider, a Signature's gauge and once-per-battle, then the rules text in whole lines only. There is no HP or Speed on the card.
+    - Type scales off the card width (`cqw`), and `fitPlayCards` shrinks a crowded panel.
+    - Evolution cards are drawn as the form they evolve into, with that form's frame and art. The precursor's art sits in the top-right socket, the Arena's "Evo" chip. The panel lists the requirement: the target form, "Use 5 AP of <owner> moves", the progress gauge, and that the form lasts the battle.
+    - Knight kit cards wear the SiegeKnight's own full-card art as the frame. The "<Knight>: " prefix is dropped from the move title.
+    - Children use a new `pcf-` prefix, so the old `.pc-*` phone rules (hidden descriptions, swapping the cost badge for pips) no longer reach them.
+  - **Server (`SiegeService`).** Hand and pile cards for an Evolution carry `evolveToName/ArtUrl/Rarity/Element`, read from the `evo:` spec id. Battle units carry `rarity`, which picks the frame variant.
+  - **Verification.**
+    - `node --check js/adventure.js`, `./mvnw -q -DskipTests compile`, and the Siege test classes: 290 run, 0 failures.
+    - Real run on local Spring Boot, headless Chromium, with art URLs mocked because local Firestore has none:
+      - 390x844 fan: frames resolve per owner (ice-water/fire-metal common, Raydile on fire-metal uncommon).
+      - Panels fit with no overflow, and the Evolve card shows the Raydile art and Sundile's thumb.
+      - 1920x1080 hand sheet: all six cards read in full, including the Pyla knight card.
+      - No page errors.
+
 - November 30, 2026 **Phone HUDs clear the iOS status-bar blur; end screen exits straight to loading.**
   - **Arena (`play-next.css?v=29`).** The phone HUD's name row starts right under the blur-and-darken band an installed iOS 26 web app draws ~40pt below the status bar (`--sn-sat` + 2px). Names and HP bars no longer smear. The thin split HP strip stays up in the status-bar inset.
   - **End screen (`game.js?v=382` on every page that includes it).** "Main Menu" now keeps the end screen up and disables its buttons until the hub replaces the page. Before, `leaveEndScreenToHome` reset the overlay first, so the board sat on screen for the whole navigation ("back to the arena, then loading"). A bfcache `pageshow` re-enables the buttons.
