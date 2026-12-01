@@ -18,6 +18,19 @@ Original prompt: Take what we've learned from arena and Siege and create a FAB b
 
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Desktop uses the FAB too; Lobbies and Tournaments stand on full-screen art.**
+  - **Change (`home-redesign.js?v=190`, `home-redesign.css?v=191`, `hub-workspaces.css?v=11`).** The FAB layouts for Profile, Social, Decks, Lobbies and Tournaments now apply at every size, not only on portrait phones.
+    - **Gates.** `PFAB_QUERY` matches every viewport. The decks and lobby dock rules drop their portrait media query.
+    - **Content area.** On landscape and desktop the plates' left column is gone. The profile/social scroller runs from 18px to the right edge and ends above the dock. The decks workspace spans the width (18px gutters, 10px on phones) under the top bar.
+    - **Tray sizing.** The player tray and the profile editor are sized to the desktop flanks (`--pt-flank: clamp(210px, 20vw, 380px)` at 1024px+ wide and 601px+ tall), with taller tray and editor caps. The editor card is now the tray's width.
+    - **Dock fade.** The fade is lighter on desktop (.45), so the art reads to the bottom edge.
+    - **Art.** Lobbies and Tournaments, which were a plain gradient, get edge-to-edge gallery art: `hubBackdrop('draco-brood')` and `hubBackdrop('skydon-skyreach')`, on the profile's `.sg-profile-backdrop` layer and veil.
+  - **Verification.** Static hub with a signed-in player mocked; Profile, Social, Decks, Lobbies and Tournaments at 1920x1080, 844x390, 820x1180 and 390x844:
+    - Every screen's backdrop spans the full viewport, no plates show, and a dock shows. Profile and Social carry the player face.
+    - At 1920x1080: the profile scroller spans 18–1902 and ends at 992, above the dock. The tray spans 573–1347 between the wing tips (557–1363), and the Customize editor matches it with ‹ Menu | Save.
+    - The phone player-tray flow passes unchanged.
+    - No page errors.
+
 - December 1, 2026 **Deck cards: the Siegeling stands in front of its main element's card back.**
   - **Change (`home-redesign.js?v=189`, `home-redesign.css?v=190`).** Every deck card (My Decks, Owned and Unlock presets) now draws the card back of the deck's main element behind its Siegeling overlay, tilted 8° (`.sg-deckrow-back`). The land backdrop and accent colour follow the same element.
     - `deckSummary` picks the main element by copies per element (`mainEl`). It picks the face as the most-copied Siegeling of that element, or else the first Siegeling. A card with no `type` (the bundled hub catalog) counts as a Siegeling.

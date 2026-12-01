@@ -7633,19 +7633,42 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
 body:not(.sg-pfab) .sg-pdock,
 body:not(.sg-pfab) .sg-ptray { display:none !important; }
 body.sg-pfab {
+  /* A flank's width cap, as shield-navigation.css sets it per screen size, so
+     the tray spans wing tip to wing tip on a desktop too. */
+  --pt-flank:210px;
   --pt-rim:#d9b45f;
   --pt-surface:linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
-  --pt-w:calc(2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, 210px)
+  --pt-w:calc(2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--pt-flank))
     + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+}
+@media (min-width:1024px) and (min-height:601px) {
+  body.sg-pfab { --pt-flank:clamp(210px, 20vw, 380px); }
+  .sg-ptray { max-height:min(70dvh, 560px); }
+  body.sg-pfab .sg-prof-sheet .sg-sheet-card { max-height:min(78dvh, 720px); }
+  .sg-ptile { min-height:96px; }
 }
 /* The plates are in the tray now, so the profile header leads the screen. */
 body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-profile-nav { display:none; }
 /* The plates' block carried the top bar's clearance (62px + inset); the
    scroller takes it over, so the crest starts under the bar and scrolls
    beneath it. */
-body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-scroll {
-  padding-top:calc(62px + var(--sg-sat, 0px));
-  padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
+@media (max-width:1023px) and (orientation:portrait) {
+  body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-scroll {
+    padding-top:calc(62px + var(--sg-sat, 0px));
+    padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
+  }
+}
+/* Landscape and desktop: the plates' left column goes, so the profile and
+   Social fill the width, and their content ends above the dock. */
+@media (min-width:1024px), (orientation:landscape) {
+  body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-profile-nav ~ .sg-scroll { padding-left:0; }
+  body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-profile-nav ~ .sg-scroll:has(.sg-prof-layout) {
+    left:max(18px, env(safe-area-inset-left, 0px));
+    bottom:calc(var(--sn-dock-h, 88px) + 8px);
+  }
+  body.sg-pfab .sg-app[data-screen="social"] .sg-profile-nav ~ .sg-scroll:not(:has(.sg-prof-layout)) {
+    padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
+  }
 }
 
 /* Dock wings */
@@ -7728,6 +7751,9 @@ body.sg-pfab .sg-prof-sheet {
   background:rgba(3,6,12,.25); backdrop-filter:none; -webkit-backdrop-filter:none;
 }
 body.sg-pfab .sg-prof-sheet .sg-sheet-card {
+  /* Tray width at every size; the desktop sheet's own width cap would leave
+     it narrower than the wings it sits on. */
+  width:var(--pt-w); max-width:none;
   max-height:min(72dvh, 600px);
   padding:0 14px 30px;
 }

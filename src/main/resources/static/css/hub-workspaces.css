@@ -473,36 +473,38 @@
   .sg-builder-workspace:is([data-build-view="add"], [data-build-view="review"]) > .sg-work-head { display:none; }
 }
 
-/* ---- Decks round the shield FAB (portrait phones) ----
+/* ---- Decks round the shield FAB (every size) ----
    My Decks | Presets ride the FAB's wings (shield-navigation.css .sn-dock /
    .sn-flank) in place of the plates, so the library starts under the top
    bar and runs down to the dock. The wing for the open panel is lit; the
    other is dimmed. The dock steps aside while a deck or card sheet is up,
-   whose own buttons sit where the wings would. Same gate as the profile's
-   FAB layout (home-redesign.js PFAB_QUERY). */
-.sg-ddock { display:none !important; }
-@media (max-width:767px) and (orientation:portrait) {
-  .sg-app[data-screen="decks"] .sg-work-nav { display:none; }
-  .sg-app[data-screen="decks"] .sg-ddock { display:grid !important; --sn-dock-fill:rgba(8,9,30,.9); }
-  .sg-app[data-screen="decks"]:has(.sg-sheet.open) .sg-ddock { display:none !important; }
-  .sg-app[data-screen="decks"] > .sg-scroll.sg-deck-workspace {
-    inset:calc(62px + var(--sg-sat,0px)) 10px 0;
-    padding-bottom:calc(var(--sn-dock-h, 88px) + 12px);
-  }
-  .sg-dwing { font-size:15px; }
-  .sg-dwing:not(.on) { filter:saturate(.55) brightness(.78); }
-  .sg-dwing.on { filter:drop-shadow(0 0 8px rgba(255,214,130,.45)); }
+   whose own buttons sit where the wings would. */
+/* Every size (owner: desktop uses the FAB as well). */
+.sg-app[data-screen="decks"] .sg-work-nav { display:none; }
+.sg-app[data-screen="decks"] .sg-ddock { display:grid !important; --sn-dock-fill:rgba(8,9,30,.9); }
+.sg-app[data-screen="decks"]:has(.sg-sheet.open) .sg-ddock { display:none !important; }
+.sg-app[data-screen="decks"] > .sg-scroll.sg-deck-workspace {
+  inset:calc(62px + var(--sg-sat,0px)) max(18px, env(safe-area-inset-right,0px)) 0 max(18px, env(safe-area-inset-left,0px));
+  padding-bottom:calc(var(--sn-dock-h, 88px) + 12px);
 }
+@media (max-width:767px) and (orientation:portrait) {
+  .sg-app[data-screen="decks"] > .sg-scroll.sg-deck-workspace { left:10px; right:10px; }
+}
+.sg-dwing { font-size:15px; }
+.sg-dwing:not(.on) { filter:saturate(.55) brightness(.78); }
+.sg-dwing.on { filter:drop-shadow(0 0 8px rgba(255,214,130,.45)); }
 
-/* ---- Lobbies and Tournaments round the shield FAB (portrait phones) ----
+/* ---- Lobbies and Tournaments round the shield FAB (every size) ----
    Lobbies | Tournaments ride the FAB's wings, so each page's own cross-link
    to the other goes, and the page scrolls clear of the dock. */
-.sg-ldock { display:none !important; }
-@media (max-width:767px) and (orientation:portrait) {
-  .sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]) .sg-ldock { display:grid !important; --sn-dock-fill:rgba(8,9,30,.9); }
-  .sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]):has(.sg-sheet.open) .sg-ldock { display:none !important; }
-  .sg-app[data-screen="lobbies"] .sg-hall-cross,
-  .sg-app[data-screen="tournaments"] .sg-arena-cross { display:none; }
-  .sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]) > .sg-scroll { padding-bottom:calc(var(--sn-dock-h, 88px) + 12px); }
-  .sg-ldock .sg-dwing { text-decoration:none; }
+.sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]) .sg-ldock { display:grid !important; --sn-dock-fill:rgba(8,9,30,.9); }
+.sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]):has(.sg-sheet.open) .sg-ldock { display:none !important; }
+.sg-app[data-screen="lobbies"] .sg-hall-cross,
+.sg-app[data-screen="tournaments"] .sg-arena-cross { display:none; }
+.sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]) > .sg-scroll { padding-bottom:calc(var(--sn-dock-h, 88px) + 12px); }
+.sg-ldock .sg-dwing { text-decoration:none; }
+/* On a desktop the content already ends above the dock, so its fade only has
+   to seat the wings: the art reads through to the bottom edge. */
+@media (min-width:1024px) and (min-height:601px) {
+  .sg-app .sg-ddock, .sg-app .sg-ldock, body.sg-pfab .sg-pdock { --sn-dock-fill:rgba(8,9,30,.45); }
 }

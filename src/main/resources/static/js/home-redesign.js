@@ -8110,6 +8110,12 @@
     });
   }
 
+  // Lobbies and Tournaments stand on gallery art edge to edge, as the
+  // profile does (same .sg-profile-backdrop layer and veil).
+  function hubBackdrop(piece) {
+    return '<div class="sg-profile-backdrop sg-hub-backdrop" aria-hidden="true"><img src="' + esc(plate(scene(piece))) + '" alt=""></div>';
+  }
+
   function profileBackdrop() {
     return '<div class="sg-profile-backdrop" aria-hidden="true"><img src="' + esc(crestBackground()) + '" alt=""></div>';
   }
@@ -8211,8 +8217,10 @@
      opens. Opening the tray turns the face into the S, so the next tap on it
      is the main navigation. Showcase and Customize open the profile editor
      in the tray's place, with the wings as Menu and Save. Guarded by
-     PFAB_QUERY; every other layout keeps the plates. */
-  var PFAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
+     PFAB_QUERY, which now matches every size, desktop included. */
+  // Every size now (owner: desktop uses the FAB as well); kept as a media
+  // query so a rotation still re-runs syncProfileFab.
+  var PFAB_QUERY = window.matchMedia ? window.matchMedia('(min-width: 0px)') : null;
   var hubShield = null;          // the hub's shield navigation, once mounted
   var hubScreen = null;          // the screen render() last built
   var pfab = { open: false, editing: false, fromTray: false, faceOn: false, app: null, opts: null, page: 'root', pageFromRoot: false };
@@ -9907,7 +9915,7 @@
   function lobbiesScreen(opts) {
     opts = opts || {};
     var rooms = (opts.live && opts.live.rooms) || [];
-    return topMarkup(opts) +
+    return hubBackdrop('draco-brood') + topMarkup(opts) +
       '<div class="sg-scroll sg-hall" data-lobbies>' +
         '<section class="sg-hall-hero">' +
           '<img class="sg-hall-hero-art" src="/img/gallery/bearnade-payload.webp" alt="" loading="lazy">' +
@@ -9946,7 +9954,7 @@
      wide screen the banner and the schedule sit beside the standings. */
   function tournamentsScreen(opts) {
     opts = opts || {};
-    return topMarkup(opts) +
+    return hubBackdrop('skydon-skyreach') + topMarkup(opts) +
       '<div class="sg-scroll sg-arena-hall" data-tournaments>' +
         '<div class="sg-arena-main">' +
           '<section class="sg-lobbies-tour sg-arena-banner" data-tour>' +
