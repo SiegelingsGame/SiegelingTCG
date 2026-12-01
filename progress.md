@@ -1,5 +1,12 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege battle menu opens without scrolling.**
+  - **Change (`adventure.js?v=203`).** `fitBattleMenuTray` capped the battle menu's root page at the battlefield's lower edge. Once the ledger strip was removed and the arena grew, that left about 210px at 390x844, so the menu's six tiles needed scrolling.
+    - The root page is now sized to its content like the SiegeKnight page: it can rise past the battlefield edge, up to 8px under the speed tracker.
+    - The ceiling now measures `#battleScreen .battle-top`. It used to measure the top bar, which is hidden in battle and measured 0.
+    - List pages (All Cards, ledger, Quick Move) keep the battlefield-edge height and scroll.
+  - **Verification.** Local battle, menu opened from the FAB, at 390x844, 430x932, 375x667, 320x568 and 820x1180: the tray's scrollHeight equals its clientHeight at every size (277/277, …, 305/305 at 320 wide). Its top stays below the tracker (189 vs 42 at 320x568). The screenshot shows all six tiles. No page errors.
+
 - December 1, 2026 **Siege card drag: no dim, the arrow snaps to the nearest valid target in range.**
   - **Change (`adventure.js?v=202`, `siege-fab.css?v=29`).**
     - **No dim (owner).** The portrait drag no longer dims the arena: `.battle-stage::after` is `display:none` under `body.siege-fab`. The arrow and the locked target's glow carry the focus. Landscape and desktop keep their scrim.
