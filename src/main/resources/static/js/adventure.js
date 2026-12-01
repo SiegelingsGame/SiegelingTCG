@@ -6019,7 +6019,7 @@
       (knightCard ? '' : cardNotchesMarkup(evo ? card.evolveToNotches : card.notches)) +
       '<div class="pcf-title"><span class="pcf-name">' + esc(evo ? card.name : moveTitle(card)) + '</span></div>' +
       '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
-        '<i></i><span>' + cost + '</span></div>' +
+        '<span>' + cost + '</span><small>AP</small></div>' +
       evoChip +
       '<div class="pcf-panel">' + (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) + '"></span>';

@@ -3746,26 +3746,36 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   text-shadow:-1px -1px 0 rgba(8,5,2,.9), 1px -1px 0 rgba(8,5,2,.9), -1px 1px 0 rgba(8,5,2,.9), 1px 1px 0 rgba(8,5,2,.9), 0 1px 4px rgba(0,0,0,.85);
 }
 
-/* Cost: the Arena's hand cost badge (game.js renderHandCostBadge), hung under
-   the name, with an AP orb where the Arena shows an energy pip. */
+/* Cost: a big AP gem hung off the left edge, between the top-left and left
+   notch sockets (5.7% / 50%), so it never hides a notch or the name and stays
+   readable on the fan's overlapping cards, whose left edges are on top. */
 .pc-framed .pcf-cost{
-  position:absolute; left:13%; top:16.3%; z-index:3;
-  display:flex; align-items:center; gap:.3em;
-  padding:.1em .34em .1em .24em; border-radius:999px;
-  font-size:9px; font-size:6.5cqw; line-height:1;
-  background:rgba(6,9,18,.78); border:1px solid rgba(255,190,90,.8);
-  box-shadow:0 1px 4px rgba(0,0,0,.55); pointer-events:none;
+  position:absolute; left:-9%; top:12.5%; z-index:4;
+  width:25%; aspect-ratio:1; border-radius:50%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 34% 28%, #fff4cf 0 12%, #ffc24a 42%, #d9731c 74%, #7a3a08);
+  border:2px solid #fff1c4;
+  box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(255,180,60,.55), inset 0 -3px 5px rgba(90,40,0,.45);
+  pointer-events:none;
 }
-.pc-framed .pcf-cost i{
-  width:1.15em; height:1.15em; border-radius:50%;
-  background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.75), #ffb43c 60%, #5a3206);
-  border:1px solid rgba(255,245,220,.5); box-shadow:0 0 4px rgba(255,180,60,.6);
+.pc-framed .pcf-cost span{
+  font-size:15px; font-size:15cqw; font-weight:900; line-height:.9; color:#fff;
+  text-shadow:-1px -1px 0 #5a2a04, 1px -1px 0 #5a2a04, -1px 1px 0 #5a2a04, 1px 1px 0 #5a2a04, 0 2px 3px rgba(0,0,0,.6);
 }
-.pc-framed .pcf-cost span{font-weight:800; color:#fff6dc; letter-spacing:.01em; text-shadow:0 1px 2px rgba(0,0,0,.8);}
-.pc-framed .pcf-cost.free{border-color:rgba(120,240,170,.8);}
-.pc-framed .pcf-cost.free i{background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.75), #3ce08a 60%, #0b3a20);}
-.pc-framed .pcf-cost.short{border-color:rgba(255,120,100,.9);}
-.pc-framed .pcf-cost.short i{background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.7), #e2553e 60%, #3a0c06);}
+.pc-framed .pcf-cost small{
+  font-size:5px; font-size:4.6cqw; font-weight:900; letter-spacing:.08em; line-height:1;
+  color:#fff8e2; text-shadow:0 1px 1px rgba(60,25,0,.9); margin-top:.1em;
+}
+.pc-framed .pcf-cost.free{
+  background:radial-gradient(circle at 34% 28%, #eafff2 0 12%, #6ff0a6 42%, #1f9a57 74%, #0a3d21);
+  border-color:#d6ffe6; box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(60,224,138,.5), inset 0 -3px 5px rgba(0,50,20,.45);
+}
+.pc-framed .pcf-cost.free span{text-shadow:-1px -1px 0 #0a3d21, 1px -1px 0 #0a3d21, -1px 1px 0 #0a3d21, 1px 1px 0 #0a3d21, 0 2px 3px rgba(0,0,0,.6);}
+.pc-framed .pcf-cost.short{
+  background:radial-gradient(circle at 34% 28%, #ffe1d8 0 12%, #ff7a5c 42%, #b8301c 74%, #4a0c04);
+  border-color:#ffc2b3; box-shadow:0 3px 8px rgba(0,0,0,.6), 0 0 10px rgba(255,90,60,.55), inset 0 -3px 5px rgba(60,0,0,.45);
+}
+.pc-framed .pcf-cost.short span{text-shadow:-1px -1px 0 #4a0c04, 1px -1px 0 #4a0c04, -1px 1px 0 #4a0c04, 1px 1px 0 #4a0c04, 0 2px 3px rgba(0,0,0,.6);}
 
 /* Evolution: the Arena's top-right "Evo" chip (style.css .card-corner-evo). */
 .pc-framed .pcf-evo{
@@ -3824,3 +3834,5 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   font-size:7px; font-size:calc(6.2cqw * var(--pcf-fit)); font-weight:700; line-height:1.25; color:#eef1fa;
   display:-webkit-box; -webkit-box-orient:vertical;
 }
+/* Room for the AP gem that hangs off each framed card's left edge. */
+.hand-sheet-grid{padding-left:14px;}
