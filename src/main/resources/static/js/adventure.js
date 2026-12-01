@@ -5936,10 +5936,15 @@
   /** Panel for an Evolution card: only what it takes to play it. */
   function evolveCardPanel(card) {
     // The title names the form it becomes; the panel names who evolves into
-    // it, then the progress toward it. The rules live in the aim tray.
-    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">Evolve<br><b>' +
-        esc(card.ownerName || '') + '</b></span></div>' +
-      cardGaugeRow(card, 'Evolve');
+    // it. The progress bar sits on the panel's top edge (evolveGaugeBadge).
+    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 Evolve<br><b>' +
+        esc(card.ownerName || '') + '</b></span></div>';
+  }
+
+  /** The evolution progress bar in the Arena's badge row — where the Arena
+   *  card prints its HP/SPD pills, along the top edge of the info panel. */
+  function evolveGaugeBadge(card) {
+    return '<div class="pcf-evo-gauge">' + cardGaugeRow(card, 'Evolve') + '</div>';
   }
 
   /** Kit moves are named "<Knight>: <Move>"; the owner line already says who. */
@@ -6032,6 +6037,7 @@
       '<div class="pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         costPlateInner(cost, held) + '</div>' +
       evoChip +
+      (evo ? evolveGaugeBadge(card) : '') +
       '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       finishOverlay(finish) +
