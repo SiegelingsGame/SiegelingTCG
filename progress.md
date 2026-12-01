@@ -1,3 +1,14 @@
+Original prompt: No need to go full vertical with some of these menus. A decent height with some scrolling is ok, or more cell-based "tap to see full item, then tap to confirm" for things like shop pages.
+
+- December 1, 2026 **Dominion trays: capped height, inventory and store as cells.**
+  - **Change (`dominion.js?v=41`, `dominion-fab.css?v=6`).**
+    - **Height.** Every tray and docked dialog stops at `--dfab-tray-h`: `min(62dvh` (300px floor), `560px`, what is left above the dock`)`. Longer content scrolls inside. The paged expedition report uses that height for its pager. Before, inventory, Store and Objectives ran to the top of the screen.
+    - **Cells.** Keep inventory, the Daily Store, market lots and the refinery are now grids of compact cells (`.dm-cells`). Each cell shows an icon, name, count or price, and an ×N lot badge; empty and sold-out cells are dim. Tapping a cell (`inv-pick`) fills a panel pinned to the tray's foot (`.dm-pick`, sticky) with the whole item: kind, tier or source, stock or cap, and blurb. Store and refinery picks add their confirm there (Buy · price, or Make 1 with its inputs) and show the reason when blocked. The right wing mirrors that confirm, so buying is tap a cell, then tap the gold wing. Tapping the cell again deselects; switching tabs clears the pick. `invCard`/`offerRow` are gone.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium at 390×844, 844×390 and 1920×1080:
+    - Height: inventory, Store, Objectives and the Keep tray are 62% of the screen on the phone (523px), 76% in landscape (all that fits above the dock) and 41–52% on desktop. None scrolls sideways.
+    - Cells: picking Timber shows "120 / 300 in storage". Picking a Store offer turns the right wing into "Buy · 🪙 18"; tapping the wing bought it (silver 300 → 282) and the pick stayed. The panel sits 16px above the tray rim.
+    - No page errors.
+
 Original prompt: Check each tray.
 
 - December 1, 2026 **Dominion: every tray checked; inventory tabs, wing mirroring and Back/Menu fixed.**

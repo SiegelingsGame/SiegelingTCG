@@ -21,6 +21,9 @@ body.dfab-on {
      (shield-navigation.css: 210px, wider on big screens); 16px per side leaves the
      pointed tips outside. Every tray and docked dialog uses this one width. */
   --dfab-flank-max: 210px;
+  /* Tray height: a decent share of the screen, never the whole of it; longer content scrolls
+     inside. Short landscape phones get what is left above the dock. */
+  --dfab-tray-h: min(calc(var(--sg-vh, 100dvh) - var(--sn-dock-h) - var(--sn-sat, 0px) - 24px), max(62dvh, 300px), 560px);
   --dfab-tray-w: calc(
     2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--dfab-flank-max))
     + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
@@ -185,7 +188,7 @@ body.dfab-on #ckModal.is-tray .ck-modal-card {
   bottom: calc(var(--sn-dock-h) - 10px);
   z-index: calc(var(--sn-z, 46) - 2);
   width: var(--dfab-tray-w);
-  max-height: min(calc(var(--sg-vh, 100dvh) - var(--sn-dock-h) - var(--sn-sat, 0px) - 24px), 560px);
+  max-height: var(--dfab-tray-h);
   margin: 0 auto;
   padding: 12px 12px 26px;
   display: flex;
@@ -379,7 +382,7 @@ body.dfab-on #ckModal.is-tray {
 }
 body.dfab-on #ckModal.is-tray .ck-modal-card {
   width: var(--dfab-tray-w);
-  max-height: 100%;
+  max-height: var(--dfab-tray-h);
   padding: 16px 14px 30px;
 }
 body.dfab-on #ckModal.is-tray[data-kind] .ck-modal-card { width: var(--dfab-tray-w); }
@@ -432,3 +435,43 @@ body.dfab-on.dm-grounds-on .dm-grounds .archive-hotspot { bottom: calc(var(--sn-
 body.dfab-on.dm-grounds-on .dm-grounds .wall-hotspot { top: calc(var(--dm-top-h, 60px) + 15%); }
 /* A lighter dock fill over the scene, so the meadow still reads beneath the wings. */
 body.dfab-on.dm-grounds-on .dfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }
+
+/* The paged report keeps its pager, sized to the same tray height. */
+body.dfab-on #ckModal.is-tray[data-kind="report"] .ck-modal-card { height: var(--dfab-tray-h); }
+
+/* ---- Inventory and store as cells ---------------------------------------------
+   Tap a cell, see the whole item in the panel pinned to the tray's foot, confirm
+   there or on the right wing. */
+.dm-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; margin: 4px 0 8px; }
+.dm-cell {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0; min-height: 84px; padding: 7px 4px 6px; box-sizing: border-box;
+  border: 1px solid rgba(217, 180, 95, .3); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 240, 200, .07), rgba(255, 240, 200, .02)), rgba(8, 12, 32, .5);
+  color: #f4ecd6; font: inherit; cursor: pointer; touch-action: manipulation;
+}
+.dm-cell .ck-ico.is-sm { width: 34px; height: 34px; }
+.dm-cell-name { max-width: 100%; overflow: hidden; font: 700 10.5px/1.15 ui-rounded, system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.dm-cell-foot { color: rgba(214, 216, 240, .8); font: 800 10.5px/1 ui-rounded, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.dm-cell-foot.is-price { padding: 2px 6px; border-radius: 99px; background: rgba(255, 201, 90, .16); color: #ffe7a8; }
+.dm-cell-badge { position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 99px; background: rgba(5, 8, 16, .75); color: #f1d68f; font: 900 9.5px/1.3 system-ui, sans-serif; }
+.dm-cell.is-empty { opacity: .45; }
+.dm-cell.is-deal { border-color: rgba(255, 138, 82, .7); }
+.dm-cell.is-on { opacity: 1; border-color: #ffd27a; box-shadow: 0 0 0 2px rgba(255, 210, 122, .35), 0 0 14px rgba(255, 201, 90, .3); }
+.dm-cell:active { transform: scale(.97); }
+.dm-cell:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Pinned to the foot of the scrolling tray: sticky offsets count from the card's 30px
+   bottom padding, so -16px seats it 16px above the rim, clear of the FAB's divot. */
+.dm-pick {
+  position: sticky; bottom: -16px; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start;
+  margin: 8px 0 0; padding: 10px; border: 1.5px solid #ffd27a; border-radius: 14px;
+  background: linear-gradient(180deg, #262c66, #14163f); box-shadow: 0 -8px 20px rgba(0, 0, 0, .45);
+}
+.dm-pick.is-hint { position: static; display: block; padding: 8px 10px; border-color: rgba(217, 180, 95, .35); color: rgba(214, 216, 240, .75); font: 700 11.5px/1.3 system-ui, sans-serif; text-align: center; }
+.dm-pick-main { display: grid; gap: 2px; min-width: 0; }
+.dm-pick-main small { color: var(--dfab-rim, #d9b45f); font: 800 9.5px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.dm-pick-main b { font: 800 15px/1.15 ui-rounded, system-ui, sans-serif; }
+.dm-pick-main span { color: rgba(214, 216, 240, .8); font: 700 11px/1.25 system-ui, sans-serif; }
+.dm-pick-main p { margin: 2px 0 0; color: rgba(232, 236, 250, .85); font: 500 11.5px/1.35 system-ui, sans-serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.dm-pick .dm-pick-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 0; }
+.dm-pick .dm-pick-act .ck-btn { flex: 1 1 auto; }
