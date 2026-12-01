@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/css/dominion-keep.css?v=1">
 <link rel="stylesheet" href="/css/shield-navigation.css?v=31">
 <link rel="stylesheet" href="/css/dominion.css?v=30">
+<link rel="stylesheet" href="/css/dominion-fab.css?v=2">
 <script src="/js/viewport-unit.js?v=3"></script>
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=20" data-autoinit></script>
@@ -123,6 +124,17 @@
         <button type="button" data-tab="wilds"><span class="ck-tab-ico" aria-hidden="true">&#127807;</span>Wilds<span class="ck-badge" id="ckWildsBadge" hidden></span></button>
     </nav>
 </div>
+<!-- Inside Dominion everything docks on the shield FAB (dominion.js "FAB dock", css/dominion-fab.css):
+     the knight button opens #dfabTray, the left wing the screen's own menu, the right wing its next action. -->
+<div class="dfab-scrim" id="dfabScrim" hidden></div>
+<section class="dfab-tray" id="dfabTray" hidden aria-label="Dominion menu"></section>
+<footer class="sn-dock dfab-dock" id="dfabDock" hidden>
+    <button class="sn-flank is-left dfab-wing" id="dfabLeft" type="button"></button>
+    <button class="sn-flank is-right dfab-wing" id="dfabRight" type="button"></button>
+    <button class="dfab-rim is-l" id="dfabStored" type="button" data-act="collect-all" hidden></button>
+    <button class="dfab-rim is-r" id="dfabAlerts" type="button" data-act="dfab-menu" hidden></button>
+    <p class="dfab-hint" id="dfabHint" aria-live="polite"></p>
+</footer>
 <!-- Start screen: shown on every visit before the tabs (dominion.js startScreen). -->
 <section class="dm-start" id="dmStart" hidden aria-label="Dominion start"></section>
 <div class="ck-modal" id="ckModal" hidden role="dialog" aria-modal="true" aria-labelledby="ckModalTitle">
@@ -278,6 +290,6 @@
 <script src="/js/dominion-keep-data.js?v=3"></script>
 <script src="/js/shield-navigation.js?v=11"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
-<script src="/js/dominion.js?v=37"></script>
+<script src="/js/dominion.js?v=39"></script>
 </body>
 </html>
