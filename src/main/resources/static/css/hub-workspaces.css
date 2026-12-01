@@ -493,3 +493,16 @@
   .sg-dwing:not(.on) { filter:saturate(.55) brightness(.78); }
   .sg-dwing.on { filter:drop-shadow(0 0 8px rgba(255,214,130,.45)); }
 }
+
+/* ---- Lobbies and Tournaments round the shield FAB (portrait phones) ----
+   Lobbies | Tournaments ride the FAB's wings, so each page's own cross-link
+   to the other goes, and the page scrolls clear of the dock. */
+.sg-ldock { display:none !important; }
+@media (max-width:767px) and (orientation:portrait) {
+  .sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]) .sg-ldock { display:grid !important; --sn-dock-fill:rgba(8,9,30,.9); }
+  .sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]):has(.sg-sheet.open) .sg-ldock { display:none !important; }
+  .sg-app[data-screen="lobbies"] .sg-hall-cross,
+  .sg-app[data-screen="tournaments"] .sg-arena-cross { display:none; }
+  .sg-app:is([data-screen="lobbies"], [data-screen="tournaments"]) > .sg-scroll { padding-bottom:calc(var(--sn-dock-h, 88px) + 12px); }
+  .sg-ldock .sg-dwing { text-decoration:none; }
+}

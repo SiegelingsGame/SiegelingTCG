@@ -18,6 +18,24 @@ Original prompt: Take what we've learned from arena and Siege and create a FAB b
 
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Friends, Messages, Lobbies and Tournaments round the shield FAB.**
+  - **Change (`home-redesign.js?v=188`, `home-redesign.css?v=189`, `hub-workspaces.css?v=10`).** Portrait phones only, behind the same gate as the profile:
+    - **Social (Friends / Messages).**
+      - The Social screen gets the profile's player FAB. `syncProfileFab` covers `social` as well as `profile`, and `socialScreen` renders the dock and tray.
+      - Its wings are Friends | Messages (`data-social-tab`, so mountSocial switches the tab in place). The open tab's wing is lit, and the unread badge rides inside the Messages wing; these wings have no icons so the label fits.
+      - The plates are hidden and the scroller takes the top-bar clearance.
+      - The tray's Profile tile navigates to the profile from here.
+      - `layoutThread` sizes a conversation to end above the dock, so the composer stays clear of it.
+    - **Lobbies / Tournaments.** A `.sg-ldock` puts Lobbies | Tournaments (router links, the current one lit) on the plain S FAB's wings. Each page's cross-link to the other is hidden, and the page scrolls clear of the dock. The dock hides while a sheet is open.
+    - Desktop, landscape and tablets are unchanged.
+  - **Verification.** Static hub with a signed-in player, two friends, an unread thread, a conversation and a room mocked, at 390x844:
+    - Social: player face, no plates, wings Friends | Messages(1). The Friends wing lights and shows Friends. The Messages wing lights and lists Ajax with an unread dot.
+    - Opening Ajax's conversation puts the composer bottom at 756, above the dock top at 764.
+    - FAB → tray (S face, Back | Close). The Profile tile → /profile with wings Friends | Match history.
+    - Lobbies: wings Lobbies* | Tournaments, no cross-link. The Tournaments wing → tournaments (lit), and back.
+    - 1920x1080, 844x390 and 820x1180: no docks, plates and cross-links as before.
+    - No page errors.
+
 - December 1, 2026 **Decks round the shield FAB; Saved Decks folded into My Decks.**
   - **Change (`home-redesign.js?v=187`, `hub-workspaces.css?v=9`).**
     - **Saved Decks removed (all layouts).** The owner called the Saved Decks tab redundant. My Decks now shows the Deck Builder and Auto Build launchers and then the saved decks list directly. The Saved Decks tab and launcher card are gone, and an old `deckPanel: 'saved'` lands on My Decks.

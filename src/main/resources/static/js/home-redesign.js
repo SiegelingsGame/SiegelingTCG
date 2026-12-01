@@ -8210,12 +8210,18 @@
   };
   function pfabSvg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + PFAB_ICON[name] + '</svg>'; }
 
-  function profileDockMarkup(opts) {
-    return '<div class="sn-dock sg-pdock" data-pdock>' +
-      '<button class="sn-flank is-left sg-pwing" type="button" data-pwing="friends">' +
-        pfabSvg('friends') + '<span>Friends</span></button>' +
-      '<button class="sn-flank is-right is-gold sg-pwing" type="button" data-pwing="history">' +
-        pfabSvg('history') + '<span>Match history</span></button>' +
+  function profileDockMarkup(opts, kind) {
+    var tab = kind === 'social' ? socialTab : '';
+    var main = kind === 'social'
+      ? '<button class="sn-flank is-left sg-pwing sg-pwing-main' + (tab === 'friends' ? ' on' : '') + '" type="button" data-social-tab="friends">' +
+          pfabSvg('friends') + '<span>Friends</span></button>' +
+        '<button class="sn-flank is-right is-gold sg-pwing sg-pwing-main' + (tab === 'messages' ? ' on' : '') + '" type="button" data-social-tab="messages">' +
+          pfabSvg('messages') + '<span>Messages</span></button>'
+      : '<button class="sn-flank is-left sg-pwing sg-pwing-main" type="button" data-pwing="friends">' +
+          pfabSvg('friends') + '<span>Friends</span></button>' +
+        '<button class="sn-flank is-right is-gold sg-pwing sg-pwing-main" type="button" data-pwing="history">' +
+          pfabSvg('history') + '<span>Match history</span></button>';
+    return '<div class="sn-dock sg-pdock' + (kind === 'social' ? ' is-social' : '') + '" data-pdock>' + main +
       '<button class="sn-flank is-left sg-pwing sg-pwing-back" type="button" data-pwing="back" hidden>Back</button>' +
       '<button class="sn-flank is-right sg-pwing" type="button" data-pwing="close" hidden>Close</button>' +
     '</div>';
@@ -8364,7 +8370,7 @@
     var dock = app.querySelector('[data-pdock]');
     if (!dock) return;
     var mode = pfab.editing ? 'edit' : pfab.open ? 'tray' : 'main';
-    dock.querySelectorAll('[data-pwing="friends"], [data-pwing="history"]').forEach(function (w) { w.hidden = mode !== 'main'; });
+    dock.querySelectorAll('.sg-pwing-main').forEach(function (w) { w.hidden = mode !== 'main'; });
     var back = dock.querySelector('[data-pwing="back"]'), close = dock.querySelector('[data-pwing="close"]');
     back.hidden = close.hidden = mode === 'main';
     back.textContent = mode === 'edit' ? (pfab.fromTray ? '\u2039 Menu' : 'Cancel')
@@ -8439,7 +8445,7 @@
   /** Called after every render and on rotation: on for the profile screen on a
    *  portrait phone, and fully undone anywhere else. */
   function syncProfileFab() {
-    var on = Boolean(PFAB_QUERY && PFAB_QUERY.matches && hubScreen === 'profile' &&
+    var on = Boolean(PFAB_QUERY && PFAB_QUERY.matches && (hubScreen === 'profile' || hubScreen === 'social') &&
       pfab.app && pfab.app.isConnected);
     document.body.classList.toggle('sg-pfab', on);
     if (!on) {
@@ -8517,6 +8523,8 @@
       var kind = t.getAttribute('data-ptile');
       if (kind === 'profile') {
         e.preventDefault();
+        // From Friends or Messages the Profile tile is a trip to the profile.
+        if (hubScreen !== 'profile') { closePlayerTray(false); if (onNavigate) onNavigate('profile'); return; }
         closePlayerTray();
         if (app.querySelector('.sg-prof-layout.is-history')) setProfileView(app, false, true);
         var scroll = app.querySelector('.sg-scroll');
@@ -9907,6 +9915,11 @@
           '</div>' +
         '</section>' +
       '</div>' +
+      // Portrait phones: Lobbies | Tournaments on the shield FAB's wings.
+      '<div class="sn-dock sg-ldock">' +
+        '<a class="sn-flank is-left sg-dwing on" href="/lobbies" data-screen="lobbies" aria-current="page">Lobbies</a>' +
+        '<a class="sn-flank is-right is-gold sg-dwing" href="/tournaments" data-screen="tournaments">Tournaments</a>' +
+      '</div>' +
       bottomMarkup('play', opts);
   }
 
@@ -9929,6 +9942,11 @@
           '<section class="sg-section sg-tour-board" data-tour-board hidden></section>' +
         '</div>' +
         '<a class="sg-arena-cross" href="/lobbies" data-screen="lobbies">Open tables · Lobbies ›</a>' +
+      '</div>' +
+      // Portrait phones: Lobbies | Tournaments on the shield FAB's wings.
+      '<div class="sn-dock sg-ldock">' +
+        '<a class="sn-flank is-left sg-dwing" href="/lobbies" data-screen="lobbies">Lobbies</a>' +
+        '<a class="sn-flank is-right is-gold sg-dwing on" href="/tournaments" data-screen="tournaments" aria-current="page">Tournaments</a>' +
       '</div>' +
       bottomMarkup('play', opts);
   }
@@ -11077,6 +11095,9 @@
       '</div>' +
       sheetHost() +
       (opts.guest ? '' : profileEditorHost()) +
+      // Portrait phones: the player FAB as on the profile, with Friends |
+      // Messages on its wings switching the tab in place (mountSocial).
+      profileDockMarkup(opts, 'social') + '<section class="sg-ptray" data-ptray hidden aria-label="Player menu"></section>' +
       bottomMarkup('social', opts);
   }
 
@@ -11363,6 +11384,9 @@
     if (!view) return;
     var nav = app.querySelector('.sg-bottom');
     var navH = nav ? nav.getBoundingClientRect().height : 90;
+    // Portrait phones: the composer sits above the FAB dock instead.
+    var dock = app.querySelector('[data-pdock]');
+    if (dock && dock.getClientRects().length && pfabOn()) navH = dock.getBoundingClientRect().height;
     var top = view.getBoundingClientRect().top;
     var glass = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     view.style.height = Math.max(240, glass - top - navH - 8) + 'px';
@@ -12490,9 +12514,9 @@
     if (screen === 'profile' || screen === 'social') mountProfileNavigation(app, opts);
     hubScreen = screen;
     if (screen === 'profile') { mountSheet(app, opts); mountProfile(app, opts); mountProfileHead(app); mountProfileFab(app, opts); }
-    else syncProfileFab();
+    else if (screen !== 'social') syncProfileFab();
     if (screen === 'social') {
-      mountSheet(app, opts); mountProfile(app, opts); mountSocial(app, opts);
+      mountSheet(app, opts); mountProfile(app, opts); mountSocial(app, opts); mountProfileFab(app, opts);
       // Arriving with a conversation already chosen (Home's chat rows) needs
       // the same load and poll a tap inside Social starts.
       if (socialTab === 'messages' && openThread) startThread(app, opts);

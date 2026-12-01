@@ -7639,11 +7639,11 @@ body.sg-pfab {
     + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
 }
 /* The plates are in the tray now, so the profile header leads the screen. */
-body.sg-pfab .sg-app[data-screen="profile"] .sg-profile-nav { display:none; }
+body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-profile-nav { display:none; }
 /* The plates' block carried the top bar's clearance (62px + inset); the
    scroller takes it over, so the crest starts under the bar and scrolls
    beneath it. */
-body.sg-pfab .sg-app[data-screen="profile"] .sg-scroll {
+body.sg-pfab .sg-app:is([data-screen="profile"], [data-screen="social"]) .sg-scroll {
   padding-top:calc(62px + var(--sg-sat, 0px));
   padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
 }
@@ -7790,3 +7790,12 @@ body.sg-pfab .sg-prof-sheet-head h3 { font-family:system-ui, sans-serif; font-si
 .sg-plobby-code { flex:1 1 auto; display:flex; min-width:0; border:1px solid rgba(217,180,95,.4); border-radius:12px; overflow:hidden; background:rgba(5,8,22,.6); }
 .sg-plobby-code input { flex:1 1 auto; min-width:0; padding:0 10px; border:0; background:none; color:#f4ecd6; font:700 14px/1 system-ui, sans-serif; letter-spacing:.12em; text-transform:uppercase; }
 .sg-plobby-code button { flex:0 0 auto; padding:0 14px; border:0; color:#1d1405; font-weight:900; background:linear-gradient(180deg,#ffd98a,#d9a441); }
+
+/* Friends | Messages (Social) switch the tab in place: the open one is lit. */
+.sg-pdock.is-social .sg-pwing-main:not(.on) { filter:saturate(.55) brightness(.78); }
+.sg-pdock.is-social .sg-pwing-main.on { filter:drop-shadow(0 0 8px rgba(255,214,130,.45)); }
+/* The unread badge rides inside the Messages wing (paintSocialTabs), so the
+   Social wings go without icons to keep "Messages" whole. */
+.sg-pdock.is-social .sg-pwing-main svg { display:none; }
+.sg-pdock.is-social .sg-tab-badge { position:static; flex:0 0 auto; min-width:18px; height:18px; padding:0 5px; border-radius:9px;
+  background:#e2554a; color:#fff; font:800 10px/18px system-ui, sans-serif; font-style:normal; text-align:center; }
