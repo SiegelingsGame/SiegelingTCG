@@ -3126,16 +3126,21 @@
             d.innerHTML = '<span aria-hidden="true">💡</span><p>' + esc(hint) + '</p><button type="button" class="ck-pill" data-act="hint-ok" data-arg="' + S.ui.tab + '">Got it</button>';
             main.prepend(d);
         }
-        const fill = S.ui.tab === 'base' && (S.ui.base || 'grounds') === 'grounds' && !S.ui.room;
-        main.classList.toggle('dm-fill', fill);
+        const onGrounds = S.ui.tab === 'base' && (S.ui.base || 'grounds') === 'grounds', fill = onGrounds && !S.ui.room;
+        // A room is one screen too once the FAB carries its panel: the interior fills the page.
+        const roomFull = onGrounds && !!S.ui.room && fabActive();
+        main.classList.toggle('dm-fill', fill || roomFull);
         // The open Grounds run edge to edge under the header and the dock; the HUD clears the header.
         document.body.classList.toggle('dm-grounds-on', fill);
-        if (fill) $('ckShell').style.setProperty('--dm-top-h', document.querySelector('.ck-top').offsetHeight + 'px');
+        document.body.classList.toggle('dm-room-on', roomFull);
+        if (fill || roomFull) { $('ckShell').style.setProperty('--dm-top-h', document.querySelector('.ck-top').offsetHeight + 'px'); main.scrollTop = 0; }
+        stagePage(main, fill || roomFull);
         mountScene();
         decorateRoom();
         setBackdrop(tabScene());
         main.scrollTop = scroll;
         // Stepping into a room brings its stage to the top of the tab.
+        if (scrollToRoom && document.body.classList.contains('dm-room-on')) scrollToRoom = false;
         if (scrollToRoom) { scrollToRoom = false; const r = main.querySelector('.dm-interior'); if (r) main.scrollTop = r.offsetTop - 8; }
         updateLive();
     }
@@ -4280,7 +4285,7 @@
             '<nav class="interior-nav" aria-label="Move between buildings"><button class="interior-arrow arrow-prev" type="button" data-act="room" data-arg="' + prev + '"><span aria-hidden="true">‹</span><small>' + esc(roomTitle(prev)) + '</small></button>' +
             '<button class="interior-arrow arrow-next" type="button" data-act="room" data-arg="' + next + '"><small>' + esc(roomTitle(next)) + '</small><span aria-hidden="true">›</span></button>' +
             '<div class="interior-rail" role="tablist">' + rooms.map((r) => '<button type="button" class="rail-dot' + (r === id ? ' is-current' : '') + '" data-act="room" data-arg="' + r + '" aria-label="' + esc(roomTitle(r)) + '"></button>').join('') + '</div></nav></div></div>' +
-            '<div class="dm-room-actions">' + roomActions(id) + '</div></section>';
+            (fabActive() ? '' : '<div class="dm-room-actions">' + roomActions(id) + '</div>') + '</section>';
     }
     // After the interior is in the DOM: residents, installed tools and displayed decorations.
     function decorateRoom() {
@@ -4881,7 +4886,7 @@
     // it then turns over to the S, and the S opens the Siegelings shield. The left wing opens the
     // current section's own menu, the right wing is that section's next action, and every dialog
     // docks on the wings as a tray (Back | its main button). The tab bar and status pills retire.
-    const FAB = { nav: null, open: '', ret: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
+    const FAB = { nav: null, open: '', ret: '', keepList: false, panels: [], panel: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
     // A dialog's main button, the one its right wing mirrors: in its action row or the report's footer,
     // never a button inside the content (a Store price, a pager arrow).
     // The wing is then the only copy: the dialog's own button is hidden (.is-mirrored) but stays in
@@ -5028,7 +5033,7 @@
     function sectionWing() {
         const tab = S.ui.tab, sec = FAB_SECTIONS.find((x) => x[0] === tab) || FAB_SECTIONS[0];
         let ico = sec[1], label = sec[2];
-        if (tab === 'base') label = S.ui.room ? roomTitle(S.ui.room) : ((BASE_SECS.find((x) => x[0] === (S.ui.base || 'grounds')) || [0, 'Grounds'])[1]);
+        if (tab === 'base') { label = S.ui.room ? roomTitle(S.ui.room) : ((BASE_SECS.find((x) => x[0] === (S.ui.base || 'grounds')) || [0, 'Grounds'])[1]); if (S.ui.room) ico = ROOM_EMOJI[S.ui.room] || ico; }
         else if (tab === 'work') { const sk = workSkill(); ico = SKILL_EMOJI[sk] || ico; label = SKILLS[sk] ? SKILLS[sk].name.replace(/^Elemental Studies$/, 'Studies') : label; }
         else if (tab === 'company') label = joinedIds(S).length + ' Siegeling' + (joinedIds(S).length === 1 ? '' : 's');
         else if (tab === 'expedition') label = S.exp ? 'On the road' : 'Roads';
@@ -5054,6 +5059,85 @@
         btn.disabled = !!w.disabled;
         btn.setAttribute('aria-label', (w.kicker ? w.kicker + ': ' : '') + (w.label || btn.textContent.trim()));
         if (side === 'l' && w.act === 'dfab-sec') btn.setAttribute('aria-expanded', String(FAB.open === 'sec')); else btn.removeAttribute('aria-expanded');
+    }
+
+    // —— One screen per page ——
+    // Every Dominion page shows what fits between the header and the dock and nothing more. The
+    // page is cut into blocks (a section head travels with the list under it); blocks past the
+    // fold leave the page and become panels in the left wing's tray, each opened in the tray.
+    // The header card always stays; if it is the only other content, the one block below it
+    // keeps its place as the page's single scrolling region rather than leaving an empty screen.
+    function blockTitle(b) {
+        for (const sel of ['h3', 'h2', '.ck-prep-title', 'summary', '.ck-kicker', 'b']) {
+            const el = b.map((x) => x.matches(sel) ? x : x.querySelector(sel)).find(Boolean);
+            const t = el && el.textContent.replace(/\s+/g, ' ').trim();
+            if (t) return t.slice(0, 48);
+        }
+        return 'More';
+    }
+    function stagePage(main, full) {
+        const on = fabActive() && !full;
+        main.classList.toggle('dfab-stage', on);
+        main.classList.remove('is-tight');
+        document.body.classList.toggle('dfab-staged', on);
+        FAB.panels = [];
+        if (!on) return;
+        $('ckShell').style.setProperty('--dm-top-h', document.querySelector('.ck-top').offsetHeight + 'px');
+        main.scrollTop = 0;
+        const kids = Array.from(main.children).filter((e) => !e.classList.contains('dm-hint'));
+        // A section head and everything under it, up to the next head, is one block (a whole list:
+        // the roads of a tier, the Chronicle's unread records, a group of builds).
+        const blocks = [];
+        kids.forEach((k) => {
+            if (k.classList.contains('ck-section-head') || !blocks.length || !blocks[blocks.length - 1][0].classList.contains('ck-section-head')) blocks.push([k]);
+            else blocks[blocks.length - 1].push(k);
+        });
+        const limit = main.clientHeight - parseFloat(getComputedStyle(main).paddingBottom);
+        const content = blocks.filter((b) => !b[0].classList.contains('ck-banner'));
+        let cut = false;
+        blocks.forEach((b, i) => {
+            const last = b[b.length - 1];
+            if (!cut && last.offsetTop + last.offsetHeight <= limit + 1) return;
+            // The header card (or a page's first block) never leaves; a tiny screen scrolls instead.
+            if (i === 0) { main.classList.add('is-tight'); return; }
+            if (!cut && content.length === 1 && b === content[0]) {
+                const fillBox = document.createElement('div');
+                fillBox.className = 'dfab-fill';
+                b[0].before(fillBox);
+                b.forEach((x) => fillBox.appendChild(x));
+                return;
+            }
+            cut = true;
+            let title = blockTitle(b);
+            while (FAB.panels.some((p) => p.title === title)) title += ' ·';
+            FAB.panels.push({ title: title, html: b.map((x) => x.outerHTML).join('') });
+            b.forEach((x) => x.remove());
+        });
+        if (FAB.open === 'panel' && !FAB.panels.some((p) => p.title === FAB.panel)) FAB.open = '';
+        // The room left under what stayed becomes the page's own menu of its panels, so a short
+        // page reads as a header card and the sections it holds, not an empty screen.
+        if (FAB.panels.length && !main.classList.contains('is-tight')) {
+            const rest = Array.from(main.children).filter((e) => !e.classList.contains('dm-hint'));
+            const bottom = rest.length ? Math.max(...rest.map((e) => e.offsetTop + e.offsetHeight)) : 0;
+            if (limit - bottom >= 80) {
+                const grid = document.createElement('nav');
+                grid.className = 'dfab-panels';
+                grid.setAttribute('aria-label', 'More on this page');
+                grid.innerHTML = FAB.panels.map((p) => {
+                    const m = p.title.match(/^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*(.*)$/u);
+                    return '<button type="button" class="dfab-panel-tile" data-act="dfab-panel" data-arg="' + esc(p.title) + '"><span class="dfab-panel-ico" aria-hidden="true">' + (m ? m[1] : '📄') + '</span><b>' + esc(m ? m[2] : p.title) + '</b><i aria-hidden="true">›</i></button>';
+                }).join('');
+                main.appendChild(grid);
+            }
+        }
+    }
+    function openPanel(title, sel) {
+        if (!FAB.panels.some((p) => p.title === title)) return false;
+        FAB.panel = title;
+        fabOpen('panel');
+        const t = sel && $('dfabTray').querySelector(sel);
+        if (t) t.scrollIntoView({ block: 'start' });
+        return true;
     }
 
     // —— Tray pages ——
@@ -5086,10 +5170,31 @@
             '<div class="dfab-tools"><button type="button" class="dfab-link dm-pass" data-act="pass" data-arg="4" title="Test control: advances the shared clock by 4 hours">⏩ +4h</button>' +
             '<button type="button" class="dfab-link" data-act="coach" data-arg="0">📖 Guide</button><button type="button" class="dfab-link" data-act="menu">⚙️ Options</button></div>';
     }
+    // The page's panels, listed in whichever tray the left wing opens.
+    function panelRows() {
+        if (!FAB.panels.length) return '';
+        return fabLabel('On this page') + FAB.panels.map((p) => fabRow({ ico: '📄', title: p.title, act: 'dfab-panel', arg: p.title, on: FAB.open === 'panel' && FAB.panel === p.title })).join('');
+    }
+    function panelTray() {
+        const p = FAB.panels.find((x) => x.title === FAB.panel);
+        if (!p) return '';
+        return '<p class="dfab-title">' + esc(p.title) + '</p><div class="dfab-room">' + p.html + '</div>' +
+            '<div class="dfab-tools is-pair"><button type="button" class="dfab-link" data-act="dfab-sec">‹ ' + esc(sectionWing().kicker) + ' menu</button><button type="button" class="dfab-link" data-act="dfab-close">Close</button></div>';
+    }
     function sectionTray() {
+        return sectionTrayBody() + panelRows();
+    }
+    function sectionTrayBody() {
         const tab = S.ui.tab, rows = [];
         if (tab === 'base') {
             const sec = S.ui.base || 'grounds', n = baseCounts(), stored = storedTotal();
+            if (S.ui.room && !FAB.keepList) {
+                // Inside a room the left wing is that room's panel: rank, crafts, residents, builds.
+                const room = S.ui.room;
+                return '<p class="dfab-title">' + (ROOM_EMOJI[room] || '') + ' ' + esc(roomTitle(room)) + '</p>' +
+                    '<div class="dfab-room">' + roomActions(room) + '</div>' +
+                    '<div class="dfab-tools is-pair"><button type="button" class="dfab-link" data-act="room" data-arg="">⟵ Grounds</button><button type="button" class="dfab-link" data-act="dfab-keep">🏰 The whole Keep</button></div>';
+            }
             rows.push('<p class="dfab-title">The Keep</p>');
             rows.push(fabRow({ ico: '🗺️', title: 'Grounds', sub: stored ? stored + ' goods to collect' : 'The whole Keep at a glance', act: 'room', arg: '', on: sec === 'grounds' && !S.ui.room }));
             rows.push(fabLabel('Buildings'));
@@ -5147,10 +5252,6 @@
             rows.push(fabRow({ ico: '✏️', title: 'Edit your knight', sub: 'Name, crest, calling and look', act: 'create' }));
             rows.push(fabRow({ ico: '🤝', title: 'Mentors', sub: knightCardId() ? 'Training with ' + mentorName(knightCardId()) : gateSquire(S) ? 'A squire is at the gate' : 'Meet SiegeKnights and win one over', act: 'mentor-pick', hot: !knightCardId() && !!gateSquire(S) }));
             rows.push(fabRow({ ico: '🎖️', title: 'Keeper’s Journey', sub: c.length ? c.length + ' rank reward' + (c.length > 1 ? 's' : '') + ' to claim' : 'Next reward at Rank ' + (rankLvl(S) + 1), act: 'dfab-go', arg: 'Keeper', badge: c.length || '' }));
-            rows.push(fabLabel('Sections'));
-            [['🛡️', 'Equipment'], ['🌿', 'Gathering'], ['⚒️', 'Crafting'], ['✨', 'Elemental Affinity'], ['⚔️', 'Class Mastery'], ['🏹', 'Weapon Disciplines'], ['🗂️', 'War Room'], ['🎒', 'Storage']].forEach((x) => {
-                rows.push(fabRow({ ico: x[0], title: x[1], act: 'dfab-go', arg: x[1] }));
-            });
         } else if (tab === 'wilds') {
             const list = liveTrails();
             rows.push('<p class="dfab-title">Fresh trails</p>');
@@ -5181,7 +5282,14 @@
             const h = Array.from(main.querySelectorAll('h2, h3, summary')).find((x) => x.textContent.includes(arg));
             el = h && (h.closest('section, details, .ck-card') || h);
         }
-        if (!el) return;
+        if (!el) {
+            // Past the fold it is a panel now: open the one that holds it.
+            const sel = /^[.#]/.test(arg) ? arg.split('|')[0] : '';
+            const cls = sel.slice(1);
+            const p = FAB.panels.find((x) => sel ? new RegExp('class="[^"]*\\b' + cls.replace(/[-.]/g, '\\$&') + '\\b').test(x.html) : x.title.includes(arg) || x.html.includes(arg));
+            if (p) openPanel(p.title, sel);
+            return;
+        }
         el.scrollIntoView({ block: 'start', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         el.classList.remove('dfab-flash');
         void el.offsetWidth;
@@ -5215,12 +5323,12 @@
         document.body.classList.toggle('dfab-open', !!FAB.open || mt);
         // The tray is rebuilt only when its content changed, so scrolling and focus survive the clock.
         if (FAB.open) {
-            const html = FAB.open === 'root' ? rootTray() : sectionTray();
+            const html = FAB.open === 'root' ? rootTray() : FAB.open === 'panel' ? panelTray() : sectionTray();
             tray.dataset.page = FAB.open;
-            tray.setAttribute('aria-label', FAB.open === 'root' ? 'Dominion menu' : sectionWing().kicker + ' menu');
+            tray.setAttribute('aria-label', FAB.open === 'root' ? 'Dominion menu' : FAB.open === 'panel' ? FAB.panel : sectionWing().kicker + ' menu');
             if (html !== FAB.trayHtml || tray.hidden) { const top = tray.hidden ? 0 : tray.scrollTop; FAB.trayHtml = html; tray.innerHTML = html; tray.scrollTop = top; }
             tray.hidden = false; scrim.hidden = false;
-        } else { tray.hidden = true; scrim.hidden = true; FAB.trayHtml = ''; }
+        } else { tray.hidden = true; scrim.hidden = true; FAB.trayHtml = ''; FAB.keepList = false; }
         let L, R;
         if (mt) {
             // As Siege's sheets: Menu returns to the tray that opened the dialog (else Back),
@@ -5307,14 +5415,15 @@
         case 'dfab-menu': if (FAB.open === 'root') fabClose(); else fabOpen('root'); return;
         case 'dfab-sec': if (FAB.open === 'sec') fabClose(); else fabOpen('sec'); return;
         case 'dfab-close': fabClose(); return;
+        case 'dfab-panel': openPanel(arg); return;
+        case 'dfab-keep': FAB.keepList = true; FAB.trayHtml = ''; fabOpen('sec'); return;
         case 'dfab-mirror': { const p = modalPrimary(); if (p && !p.disabled) p.click(); return; }
         case 'dfab-back': { const r = FAB.ret; closeModal(); if (r && !modal) fabOpen(r); return; }
         case 'dfab-go': fabClose(); fabGo(arg); return;
         case 'dfab-comp': openComp = arg; FAB.open = ''; setTab('company'); renderAll(); fabGo('.ck-comp.is-open'); return;
         case 'dfab-prep': {
             s.ui.prepOpen = true; FAB.open = ''; setTab('expedition'); renderAll();
-            const d = $('ckMain').querySelector('.ck-prep');
-            if (d) { d.open = true; fabGo('.ck-prep'); }
+            fabGo('.ck-prep');
             return;
         }
         case 'start-found': startDraft(); openModal('create'); return;
@@ -5603,11 +5712,13 @@
             if (el && !el.disabled) {
                 if (el.tagName === 'SUMMARY') e.preventDefault();
                 // A choice in a FAB tray closes the tray, whatever it then does.
-                const fromTray = !!FAB.open && !!el.closest('#dfabTray'), page = FAB.open;
+                // The room panel stays up while crafting, building or posting in it; moving elsewhere closes it.
+                const stay = (FAB.open === 'panel' || (FAB.open === 'sec' && !!S.ui.room && !FAB.keepList)) && !/^(room|tab|base-sec|building|work-skill|dfab-.*)$/.test(el.dataset.act);
+                const fromTray = !!FAB.open && !!el.closest('#dfabTray') && !stay, page = FAB.open;
                 if (fromTray) FAB.open = '';
                 act(el.dataset.act, el.dataset.arg);
                 // A dialog opened from a tray remembers it, so the left wing can step back to it.
-                if (fromTray && modal) { FAB.ret = page; renderFab(); }
+                if ((fromTray || stay) && modal) { FAB.ret = page || 'sec'; renderFab(); }
                 else if (fromTray) renderFab();
                 return;
             }
@@ -5624,6 +5735,9 @@
             else if (FAB.open) { fabClose(); if (FAB.nav && FAB.nav.fab) FAB.nav.fab.focus({ preventScroll: true }); }
         });
         window.addEventListener('resize', () => { if (modal && modal.kind === 'report') renderModal(); });
+        // What fits on a page depends on the screen: refit after a resize or a turn of the phone.
+        let refit = 0;
+        window.addEventListener('resize', () => { clearTimeout(refit); refit = setTimeout(() => { if (document.body.classList.contains('dfab-staged')) renderView(); }, 180); });
         document.addEventListener('keydown', (e) => {
             const tab = e.target.closest('.dm-report-tabs [role="tab"]');
             if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;

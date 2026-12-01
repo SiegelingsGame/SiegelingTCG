@@ -1,3 +1,33 @@
+Original prompt: Can we do this for all the Dominion pages? To simplify the navigation — right now you start that mode and it's overload. Has me considering removing it and focusing on adventure.
+
+- December 1, 2026 **Dominion: every page is one screen; what does not fit becomes a panel.**
+  - **Change (`dominion.js?v=44`, `dominion-fab.css?v=10`).** One rule now applies to every Dominion page that is not the Grounds or a room (those were already one screen): Work, Company, Expedition, Knight, Wilds, Realm, and the Keep's Visitors, Chronicle, Build, Upkeep and Log. `stagePage()` runs after each render.
+    - **The page.** It fills the screen under the floating header and over the dock (`.dfab-stage`, no page scroll).
+    - **Blocks.** The page is cut into blocks. A section head and everything under it, up to the next head, is one block (a tier of roads, the Chronicle's unread records, a group of builds). Any other child is its own block.
+    - **What stays.** The blocks that fit stay on the page. Every block from the first that does not fit leaves the page and becomes a panel, titled by its heading.
+    - **Panels.** They are listed under "On this page" in the left wing's tray and open inside the tray (`FAB.open = 'panel'`). The tray stays open while you act in a panel, and a dialog opened from one returns to it. The space left on the page becomes a grid of panel tiles (`.dfab-panels`), so a short page reads as its header card plus the sections it holds.
+    - **Fallbacks.** The header card never leaves the page. If it is the only other content, the one block under it keeps its place as the page's single scrolling region (`.dfab-fill`). A screen too short even for the header card lets the page scroll (`.is-tight`).
+    - **Links.** Links that used to scroll to a section (`fabGo`) open its panel instead. The Knight tray's own Sections list is gone, since the panels list replaces it.
+    - **Resize.** A resize or rotation refits the page.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium on a save founded through the creator (Sundile), across all 11 pages:
+    - 390×844: no page scrolls. Leftover pages become tiles: Knight's eleven sections; Expedition's road tiers; Company's Sanctuary; Chronicle's Still buried; Build's groups. Every panel opens in the tray with no overflow.
+    - 1920×1080: everything fits except Expedition's tiers, the Knight's later sections, Chronicle's Still buried and Build's wings.
+    - 844×390: every page fits except Company. Its header card with the formation is taller than the screen, so it falls back to scrolling.
+    - No page errors.
+
+Original prompt: When Dominion Keep pages open they tend to open in the middle instead of at the top of the screen. Would it be possible to display everything on one page without scrolling, with the Keep image full screen? If it would be too small or look bad, just make it load at the top.
+
+- December 1, 2026 **Dominion Keep rooms: one full-screen page, their panel on the left wing.**
+  - **Change (`dominion.js?v=43`, `dominion-fab.css?v=9`).**
+    - **Full screen.** A room was its interior followed by a long panel: rank, banners, favourite, tools and decorations, crafts, builds, rebirth. `scrollToRoom` dropped the page part-way down that panel. Now a room is one screen, like the Grounds (`body.dm-room-on`). The interior fills the viewport under the floating header and over the dock. The resource row and "← Grounds" sit just under the header, the room arrows stay at the sides, and the rail dots sit above the wings. The page never scrolls, and it opens at the top (`scrollTop = 0`).
+    - **Room panel.** The room's panel (`roomActions`) is the left wing's tray. The wing names the room with its emoji. The tray stays open while you craft, build, pick a banner or post a resident (`stay`). Moving elsewhere closes it (room, tab, base-sec and similar acts). A dialog opened from it returns to it on Back/Menu. "⟵ Grounds" and "🏰 The whole Keep" (`dfab-keep`, the buildings and books list) close the tray.
+    - The room's interior art stretches to the screen's shape, which reads well in portrait, landscape and desktop.
+  - **Verification.** Headless Chromium at 390×844, 844×390 and 1920×1080, for the Great Hall, Woodlot, Enclave, Elemental Quarter and Akhar's Wall:
+    - The stage is exactly the viewport and `#ckMain` does not scroll (desktop checked after the open animation).
+    - The rail ends 8px above the dock, and the exit sits under the resource row.
+    - Room panel: nothing overflows the tray. Picking a hall banner kept it open; Back from a dialog reopens it. The whole Keep lists the buildings, Woodlot moves rooms and closes the tray, and ← Grounds returns to the full-screen Grounds.
+    - No page errors.
+
 Original prompt: Two buy buttons not necessary just do the flank button.
 
 - December 1, 2026 **Dominion dialogs: the main action lives only on the right wing.**
