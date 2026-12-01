@@ -1,3 +1,11 @@
+Original prompt: Keep the visual gauges as well on cards that had them the fill up bar.
+
+- November 30, 2026 **Evolution and signature cards keep the fill bar under the move text.**
+  - A card that charges a gauge (an evolution, and a signature ultimate) draws the gold fill bar again at the bottom of the description panel. The requirement lines stay: the bar is the part that fills. A signature bar stays magenta. Cards with no gauge are unchanged.
+  - The description list no longer claims the full panel height, so the bar sits inside the painted box instead of being clipped.
+  - **Pins.** `adventure.css?v=123`, `adventure.js?v=183`.
+  - **Verification.** `node --check`. Live battle at 390×844, 844×390, and 1920×1080 after spending 1 AP on Ice-Wee: Evolve: Raydile shows an empty 0/5 track, Evolve: Ice-Cue-Wee shows a 20% fill, both bars sit inside the panel, and the three requirement lines still end above the bar.
+
 Original prompt: No need to show HP or stamina use that space all for move description. Iconography is welcome here for easy visual identification.
 
 - November 30, 2026 **Siege card panels drop HP and Speed and give the whole box to the move, with icons.**

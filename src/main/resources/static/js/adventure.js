@@ -6072,9 +6072,9 @@
 
   function faceGaugeHtml(card) {
     if (card.gauge == null || !card.gaugeMax) return '';
-    // Evolution states its gauge in the requirement lines. The bar is for a
-    // signature, whose description is the authored ultimate text.
-    if (!card.signature) return '';
+    // The fill bar is the gauge you can see fill: an evolution, and a signature
+    // ultimate. The lines above still say the count.
+    if (card.effect !== 'EVOLVE' && !card.signature) return '';
     var pct = Math.round(100 * card.gauge / Math.max(1, card.gaugeMax));
     return '<div class="sg-face-gauge" title="' + card.gauge + '/' + card.gaugeMax + ' AP">' +
       '<i style="width:' + pct + '%"></i></div>';
