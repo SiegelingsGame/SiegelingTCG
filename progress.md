@@ -60,6 +60,13 @@ Original prompt: Take what we've learned from arena and Siege and create a FAB b
 
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Social opens on Friends; its copy of the profile is gone.**
+  - **Change (`home-redesign.js?v=191`).** Social used to open on a Profile tab that repeated the Profile screen, with neither FAB wing lit. Now:
+    - `socialTab` defaults to `friends`, and `SOCIAL_TABS` is Friends and Messages.
+    - `setSocialTab` maps anything else (an old `profile`) to Friends, and `socialTabBody` falls back to Friends.
+    - The shield's Social link and the old tab bar both set Friends before navigating.
+  - **Verification.** Static hub, signed-in player mocked, at 390x844 and 1920x1080: shield → Social lands on Friends with the Friends wing lit and no crest. The Messages wing switches to Messages. A direct /social opens on Friends. The player tray's Open inbox lands on Messages. No page errors.
+
 - December 1, 2026 **Desktop uses the FAB too; Lobbies and Tournaments stand on full-screen art.**
   - **Change (`home-redesign.js?v=190`, `home-redesign.css?v=191`, `hub-workspaces.css?v=11`).** The FAB layouts for Profile, Social, Decks, Lobbies and Tournaments now apply at every size, not only on portrait phones.
     - **Gates.** `PFAB_QUERY` matches every viewport. The decks and lobby dock rules drop their portrait media query.

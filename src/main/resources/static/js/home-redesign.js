@@ -1358,9 +1358,8 @@
         // already on opens its tray, which is where the sub-destinations live.
         if (screen && !isCurrent && typeof onNavigate === 'function') {
           openTray(null);
-          // The tab itself always lands on Profile; the tray rows are what
-          // address Friends and Messages directly.
-          if (screen === 'social') setSocialTab('profile');
+          // The tab itself lands on Friends; the tray rows address Messages.
+          if (screen === 'social') setSocialTab('friends');
           onNavigate(screen);
           return;
         }
@@ -9850,11 +9849,14 @@
      The tab is module state rather than part of the URL: tapping SOCIAL in the
      tab bar always lands on Profile, which is what makes a second tap on the
      same button a way back rather than a no-op. */
-  var socialTab = 'profile';
-  var SOCIAL_TABS = [['profile', 'Profile'], ['friends', 'Friends'], ['messages', 'Messages']];
+  /* Social is Friends and Messages. It used to open on a copy of the profile,
+     which the Profile screen already is (owner's call: it opens on Friends,
+     the wing that lights). An old 'profile' tab lands on Friends. */
+  var socialTab = 'friends';
+  var SOCIAL_TABS = [['friends', 'Friends'], ['messages', 'Messages']];
 
   function setSocialTab(tab) {
-    socialTab = tab;
+    socialTab = tab === 'messages' ? 'messages' : 'friends';
   }
 
   /* Threads whose last message came from the other person. The server decides
@@ -11165,9 +11167,8 @@
   }
 
   function socialTabBody(opts, tab) {
-    if (tab === 'friends') return socialTitle('Friends') + friendsTab(opts);
     if (tab === 'messages') return socialTitle('Messages') + messagesTab(opts);
-    return profileBody(opts);
+    return socialTitle('Friends') + friendsTab(opts);
   }
 
   /* ---------- friends tab ---------- */
@@ -12861,6 +12862,8 @@
       shieldNavigation = window.SiegelingsShieldNavigation.mount(host, function (screen) {
         // Messages is a tab of Social, so it names the tab before the render.
         if (screen === 'messages') { setSocialTab('messages'); screen = 'social'; }
+        // Social from the shield opens on Friends.
+        else if (screen === 'social') setSocialTab('friends');
         // Swarm and Campaign are separate test-mode pages, not hub screens.
         if (screen === 'swarm') { window.location.href = '/swarm'; return; }
         if (screen === 'campaign') { window.location.href = '/campaign'; return; }
