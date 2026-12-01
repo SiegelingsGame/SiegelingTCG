@@ -1,5 +1,19 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait map: full-screen land art, land banner as the title.**
+  - **Change (`adventure.js?v=198`, `siege-fab.css?v=24`).** In the portrait FAB layout (phones and tablets), the map screen now matches the battle.
+    - **Background.** The land art covers the screen edge to edge. `renderLand` mirrors it onto `body` as `--map-land-art`, with `body.map-has-land`.
+    - **Map area.** `#mapScroll` loses its border, radius and background and runs the full screen width, inset only by the safe area. Its top and bottom edges fade over 16px (mask) instead of cutting nodes off. The party strip is translucent with a blur, and the dock fade is lighter.
+    - **Safe encounters.** In portrait, `renderMap` fits the lanes to the screen width with a 46px side margin (`padX`). Depth keeps the 56px pad, and on tall screens it stretches up to `rowGapMax`. Before, a 4-lane map was 400px wide, which put edge nodes off a 320/375px screen.
+    - **Title.** The land banner becomes the map's title. `placeMapLand` moves `#mapLand` into `.siege-topbar` in place of "SIEGE" (and back for other layouts), and the land colour is now also set on the banner. It shows the eyebrow (LAND n · KIND), the name with a ↗, and the summary, beside the mode badge and Menu. Tapping it still opens the land details. Below 400px the badge, Menu and name compact, and the ↗ drops so the name fits.
+  - **Verification.** Local run in headless Chromium:
+    - Every node's box lies inside the screen width: 10-380 at 390x844, 10-310 at 320x568, 105-715 at 820x1180 (where the map fills the height without scrolling).
+    - "Tideglass" fits its line at 320 (82/82px), and tapping the title opens the land detail tray.
+    - Rotating 390x844 → 844x390 → 390x844 moves the banner back to the map card in landscape and into the title bar in portrait.
+    - At 1920x1080 the map is unchanged.
+    - Battle screens are unchanged.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait layout on tablets, scaled up.**
   - **Change (`adventure.js?v=196`, `siege-fab.css?v=22`).** `SIEGE_FAB_QUERY` widens from `(max-width:767px)` to `(max-width:1199px)` in portrait. iPads in portrait now get the full-screen arena with the shield FAB dock, on both the map and battle screens. Before, they got the old boxed layout with a top bar, knight plate, ledger and HUD row.
     - A tablet block at the end of `siege-fab.css` scales everything up, in two steps: 600px+ (k 1.3) and 960px+ (k 1.55).

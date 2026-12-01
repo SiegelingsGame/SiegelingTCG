@@ -982,6 +982,79 @@ body.siege-fab[data-screen="battleScreen"] .battle-log { display: none !importan
 /* A lighter dock fade lets the arena read through to the bottom edge. */
 body.siege-fab[data-screen="battleScreen"] .sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }
 
+/* ---- Full-screen map ------------------------------------------------------ */
+/* Same deal as the battle: the land art covers the screen edge to edge (under
+   the status bar, the title, the party strip and the dock), and the map is no
+   longer a bordered box. The nodes stay safe: they live in the scroll area
+   between the title and the party strip, inset by the safe area, with soft
+   fade edges instead of a hard cut where they scroll out. */
+body.siege-fab.map-has-land[data-screen="mapScreen"] {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 16, .5), rgba(5, 8, 16, .18) 18%, rgba(5, 8, 16, .22) 70%, rgba(5, 8, 16, .55)),
+    var(--map-land-art, none) center / cover no-repeat,
+    var(--bg);
+}
+body.siege-fab[data-screen="mapScreen"] .siege-app { padding-left: 0; padding-right: 0; }
+body.siege-fab[data-screen="mapScreen"] #mapScroll {
+  min-height: 0;
+  margin: 0;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+}
+body.siege-fab[data-screen="mapScreen"] .map-bottom {
+  margin: 0;
+  background: linear-gradient(180deg, rgba(29, 32, 80, .72), rgba(16, 17, 58, .86));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+body.siege-fab[data-screen="mapScreen"] .sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }
+
+/* Title bar: the land banner takes the place of "SIEGE" (placeMapLand moves it
+   in), with the mode badge and Menu on the right. Tapping it still opens the
+   land's details. */
+body.siege-fab[data-screen="mapScreen"] .siege-topbar {
+  gap: 10px;
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(8, 9, 28, .82), rgba(8, 9, 28, .5) 70%, transparent);
+}
+body.siege-fab[data-screen="mapScreen"] .siege-topbar .siege-title { display: none; }
+body:not(.siege-fab) .siege-topbar #mapLand,
+body:not([data-screen="mapScreen"]) .siege-topbar #mapLand { display: none; }
+.siege-topbar #mapLand {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  gap: 9px;
+  border: 0;
+  background: none;
+}
+.siege-topbar #mapLand .land-emblem { font-size: 24px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .7)); }
+.siege-topbar #mapLand .land-copy { gap: 1px; }
+.siege-topbar #mapLand .land-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.siege-topbar #mapLand .land-eyebrow { font-size: 8.5px; letter-spacing: 1.2px; }
+.siege-topbar #mapLand .land-copy strong { font-size: 18px; line-height: 1.1; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.siege-topbar #mapLand .land-summary { font-size: 10.5px; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.siege-topbar #mapLand .land-copy strong::after { content: ' \2197'; font-size: 11px; color: var(--land-color, var(--accent-2)); vertical-align: 3px; }
+.siege-topbar #mapLand .land-more { display: none; }
+body.siege-fab[data-screen="mapScreen"] .siege-topbar #mapMode,
+body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { flex: 0 0 auto; }
+/* Narrow phones: the badge and Menu give the land's name the room. */
+@media (max-width: 400px) {
+  body.siege-fab[data-screen="mapScreen"] .siege-topbar { gap: 7px; }
+  body.siege-fab[data-screen="mapScreen"] .siege-topbar #mapMode { padding: 3px 7px; font-size: 9.5px; letter-spacing: .04em; }
+  body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { padding: 5px 10px; font-size: 12px; }
+  .siege-topbar #mapLand { gap: 7px; }
+  .siege-topbar #mapLand .land-emblem { font-size: 20px; }
+  .siege-topbar #mapLand .land-copy strong { font-size: 16px; }
+  .siege-topbar #mapLand .land-copy strong::after { content: none; }
+}
+
 /* ---- Tablets in portrait ------------------------------------------------- */
 /* The same full-screen battle, scaled up for an iPad's width rather than left
    at phone size in the middle of it. Two steps: iPad mini/Air/Pro 11 (600px+)
@@ -1020,6 +1093,10 @@ body.siege-fab[data-screen="battleScreen"] .sfab-dock { --sn-dock-fill: rgba(9, 
   .sfab-hint { width: min(70vw, 520px); font-size: 14px; }
 
   body.siege-fab[data-screen="battleScreen"] .battle-top { zoom: var(--sfab-k); }
+  .siege-topbar #mapLand .land-emblem { font-size: 32px; }
+  .siege-topbar #mapLand .land-eyebrow { font-size: 10.5px; }
+  .siege-topbar #mapLand .land-copy strong { font-size: 24px; }
+  .siege-topbar #mapLand .land-summary { font-size: 13px; }
   body.siege-fab[data-screen="battleScreen"] .sprite {
     width: calc(150px * var(--sprite-scale, 1));
     max-width: calc(28vw * var(--sprite-scale, 1));

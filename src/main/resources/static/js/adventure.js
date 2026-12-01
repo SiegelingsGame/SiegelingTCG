@@ -2983,6 +2983,21 @@
   // renderMap() baked. Set by renderMap; a no-op before the first map render.
   var mapFocusScroll = null;
 
+  /** In portrait (the FAB layout) the land banner is the map's title: it moves
+   *  into the top bar in place of "SIEGE", beside the mode badge and Menu.
+   *  Every other layout keeps it as the card above the map. Moving the node
+   *  keeps its click handler and the id renderLand fills. */
+  function placeMapLand(fab) {
+    var banner = $('mapLand'), bar = document.querySelector('.siege-topbar'), screen = $('mapScreen');
+    if (!banner || !bar || !screen) return;
+    if (fab) {
+      var title = bar.querySelector('.siege-title');
+      if (banner.parentNode !== bar) bar.insertBefore(banner, title ? title.nextSibling : bar.firstChild);
+    } else if (banner.parentNode !== screen) {
+      screen.insertBefore(banner, screen.firstChild);
+    }
+  }
+
   function renderLand(run) {
     var land = run.land;
     var banner = $('mapLand');
@@ -2990,12 +3005,20 @@
     banner.classList.toggle('hidden', !land);
     scroll.classList.toggle('has-land', !!land);
     $('mapScreen').classList.toggle('has-land', !!land);
-    if (!land) { scroll.style.removeProperty('--land-art'); return; }
+    document.body.classList.toggle('map-has-land', !!land);
+    if (!land) {
+      scroll.style.removeProperty('--land-art');
+      document.body.style.removeProperty('--map-land-art');
+      return;
+    }
     var color = land.kind === 'BADLANDS' ? '#ff6e6e' : land.kind === 'RARE' ? '#ffd066' : elColor((land.elements || [])[0]);
     $('mapScreen').style.setProperty('--land-color', color);
+    banner.style.setProperty('--land-color', color);   // it may sit in the top bar (placeMapLand)
     // Only server-owned project assets can be used as a map background.
     var art = /^\/img\/lands\/[a-z-]+\.webp$/.test(land.background || '') ? land.background : '';
     scroll.style.setProperty('--land-art', art ? 'url("' + art + '")' : 'none');
+    // The portrait map paints the land on the page itself, edge to edge (siege-fab.css).
+    document.body.style.setProperty('--map-land-art', art ? 'url("' + art + '")' : 'none');
     var icons = (land.elements || []).map(icon).join(' ');
     if (!icons) icons = land.kind === 'BADLANDS' ? '🌋' : '💎';
     banner.innerHTML = '<span class="land-emblem" aria-hidden="true">' + icons + '</span>' +
@@ -3188,7 +3211,26 @@
       if (rows > 1 && availW > 0) rowGap = Math.min(MAP.rowGapMax, Math.max(rowGap, availW / (rows - 1)));
       if (maxCount > 1 && availH > 0) laneGap = Math.min(MAP.laneGapMax, Math.max(laneGap, availH / (maxCount - 1)));
     }
-    var width = pad * 2 + (land ? (rows - 1) * rowGap : (maxCount - 1) * laneGap);
+    // Portrait FAB layout: the map runs edge to edge, so every encounter must
+    // fit the screen's width (a 4-lane map at phone spacing is 400px, wider
+    // than a 320-375px phone). Lanes close up to fit, or spread out on a tablet
+    // so the map is not a strip down the middle; depth also stretches to fill
+    // a tall screen. Depth still scrolls when it cannot fit.
+    // padX is the portrait map's side margin; elsewhere it is just pad.
+    var padX = pad;
+    if (!land && siegeFabActive()) {
+      var fabBox = $('mapScroll');
+      var boxW = fabBox ? fabBox.clientWidth : 0;
+      var boxH = fabBox ? fabBox.clientHeight : 0;
+      if (boxW > 0) {
+        // Half a label's width ("Dream Oracle") keeps edge labels on screen;
+        // top and bottom keep the full pad, clear of the fade edges.
+        padX = Math.min(pad, 46);
+        if (maxCount > 1) laneGap = Math.min(MAP.laneGapMax, (boxW - padX * 2) / (maxCount - 1));
+        if (rows > 1 && boxH > 0) rowGap = Math.min(MAP.rowGapMax, Math.max(rowGap, (boxH - pad * 2) / (rows - 1)));
+      }
+    }
+    var width = (land ? pad * 2 + (rows - 1) * rowGap : padX * 2 + (maxCount - 1) * laneGap);
     var height = pad * 2 + (land ? (maxCount - 1) * laneGap : (rows - 1) * rowGap);
 
     function pos(n) {
@@ -3199,7 +3241,7 @@
         return { x: pad + n.row * rowGap, y: pad + lane * laneGap };
       }
       // depth → Y (row 0 at the bottom, boss on top); lanes centered across X.
-      return { x: pad + lane * laneGap, y: height - pad - n.row * rowGap };
+      return { x: padX + lane * laneGap, y: height - pad - n.row * rowGap };
     }
 
     var svg = $('mapSvg');
@@ -7269,6 +7311,7 @@
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
     $('mapDock').classList.toggle('hidden', screen !== 'mapScreen');
+    placeMapLand(on);
     syncSiegeFabFace();
     syncSiegeDetailWings();
     if (on) redockDetailIfOpen();
