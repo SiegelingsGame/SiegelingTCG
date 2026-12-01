@@ -1,3 +1,12 @@
+Original prompt: New bug: when the app first loads, the FAB appears off centre. Fix that on boot.
+
+- December 1, 2026 **Shield FAB: anchored to the screen bottom, so it can't float above the wings at launch.**
+  - **Change (`shield-navigation.css?v=32` on every page that loads it; `index.html` preloads the emblem).** On an installed iPhone web app, the landing page opened with the FAB about 57pt above the Music | Scroll wings and its emblem blank. The FAB was `position:absolute` at the bottom of `.sn-root`, a `position:fixed; inset:0` layer that iOS can size before the launch viewport settles and then keep at that short height. The docks are `position:fixed; bottom:0` and re-anchor, so only the FAB floated. `.sn-fab` is now `position:fixed` with the same bottom offset, so it anchors to the viewport exactly as the docks do. The landing page also preloads `img/siegelings-icon-256.webp` with the HTML, so the button is not blank while scripts load.
+  - **Verification.** Headless Chromium at 390×844 and 1920×1080 on the landing page, Dominion and Siege. The bug was reproduced by shortening `.sn-root` by 57px:
+    - With the old `absolute` rule, the FAB rose 57px (y 800 → 743 on the phone; 1036 → 979 on desktop).
+    - With the fix, it stays at y 800 / 1036, the same line as the wings' centre, and x stays at the screen centre.
+    - No page errors.
+
 Original prompt: Can we do this for all the Dominion pages? To simplify the navigation — right now you start that mode and it's overload. Has me considering removing it and focusing on adventure.
 
 - December 1, 2026 **Dominion: every page is one screen; what does not fit becomes a panel.**

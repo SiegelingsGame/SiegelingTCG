@@ -100,7 +100,11 @@
 .sn-gem { display:block; width:21px; height:21px; transform:rotate(45deg); border:2px solid #f5d994; background:conic-gradient(from 45deg,#b6eeff,#0878e2,#052951,#6dc8ff,#b6eeff); box-shadow:0 0 12px #2e9fff99,0 0 0 3px #70502b; pointer-events:none; }
 .sn-crown { position:absolute; top:4%; left:calc(50% - 10px); }
 .sn-tip { position:absolute; bottom:7%; left:calc(50% - 10px); width:24px; height:24px; }
-.sn-fab { position:absolute; bottom:var(--sn-fab-bottom); left:50%; transform:translateX(-50%); width:var(--sn-fab-size); height:var(--sn-fab-size); border:0; border-radius:50%; padding:0; background:none; pointer-events:auto; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+/* Fixed, not absolute in .sn-root: an installed iOS web app can size the full-screen
+   root before the launch viewport settles and keep that short height, which floated the
+   FAB ~one top inset above the wings. Fixed to the viewport's bottom, it re-anchors with
+   the docks (themselves fixed at bottom:0). */
+.sn-fab { position:fixed; bottom:var(--sn-fab-bottom); left:50%; transform:translateX(-50%); width:var(--sn-fab-size); height:var(--sn-fab-size); border:0; border-radius:50%; padding:0; background:none; pointer-events:auto; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .sn-emblem { position:absolute; inset:0; display:block; border:2px solid #ebcd89; border-radius:50%; background:radial-gradient(circle at 40% 25%,#233f5c,#07142c 75%); box-shadow:0 0 0 3px #72502c,0 4px 14px #0009; }
 .sn-emblem img { width:100%; height:100%; object-fit:contain; border-radius:50%; }
 .sn-emblem::before { content:''; position:absolute; inset:-5px; border:2px solid #f8cb6d; border-radius:50%; box-shadow:0 0 15px #ffd27088; opacity:.2; animation:sn-breathe 5s ease-in-out infinite; }
