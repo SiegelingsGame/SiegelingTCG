@@ -3022,6 +3022,8 @@
         if (modal.kind === 'create') updateCreateModal(body);
         body.scrollTop = scroll;
         m.hidden = false;
+        // Docked as a tray, the dialog's height is set by the dock, so the pager measures after it.
+        renderFab();
         if (modal.kind === 'report') {
             fitReportPages();
             if (reportFocus) body.querySelector('[data-report-focus="' + reportFocus + '"]')?.focus({ preventScroll: true });
@@ -3033,7 +3035,7 @@
     }
 
     function renderHeader() {
-        $('ckKnightName').textContent = S.knight.name;
+        headerTitle();
         // Rebuilding the avatar every tick reloads its art and makes it flash.
         const av = $('ckAvatar'), key = portraitOf(S.knight);
         if (av.dataset.key !== key) {
@@ -3158,6 +3160,7 @@
         renderStatus();
         renderView();
         if (modal) renderModal();
+        else renderFab();
         if (key) {
             const sel = '[data-act="' + key[0] + '"]' + (key[1] != null ? '[data-arg="' + CSS.escape(key[1]) + '"]' : '');
             const el = document.querySelector('#ckModal:not([hidden]) ' + sel) || document.querySelector(sel);
@@ -3796,7 +3799,8 @@
         el.hidden = true;
         el.innerHTML = '';
         document.body.dataset.screen = 'main';
-        if (startNav) startNav.setHidden(true);
+        // The same FAB stays: inside, it wears the knight and docks Dominion's own menus.
+        renderFab();
     }
 
     // —— Wilds ——
@@ -4759,12 +4763,12 @@
     }
     // First-visit walkthrough, like the Keep's coach: a few cards, each pointing at a real control.
     const COACH = [
-        ['🏰', 'Your Keep, from bare ground', 'This is Base. You start with 30 Timber, exactly enough to raise the Woodlot. Tap the cleared ground by the river, then build the Elemental Quarter piece by piece.', '#ckTabs [data-tab="base"]'],
-        ['⛏️', 'The Knight works while you are away', 'Work runs one task at a time: cutting pine, foraging provisions, mining, crafting. Every weapon and garment you wear is crafted here, starting from a Wooden Sword.', '#ckTabs [data-tab="work"]'],
-        ['🐾', 'Siegelings hold jobs', 'In Company, post Siegelings to rooms for bonus output, let them rest, explore or stand on Akhar’s Wall, and choose who joins your expedition.', '#ckTabs [data-tab="company"]'],
-        ['🧭', 'Expeditions are about preparation', 'Weapon, tool, company and food decide each encounter. Pack raw forage for a small buff, or cooked meals for stronger ones, then watch the squad walk the road.', '#ckTabs [data-tab="expedition"]'],
-        ['🚪', 'Visitors, the Chronicle and more', 'The bar at the bottom of the Keep opens visitors (choices, requests and trust), the Chronicle of recovered records, construction, stores and the log.', '.dm-dock'],
-        ['⏩', 'A test mode', 'Dominion is a test mode on the live server. +4h fast-forwards the shared clock; ⋯ resets your save or reopens this guide.', '.dm-pass']
+        ['🛡️', 'Your knight is the button', 'Tap your knight at the bottom to open the Dominion menu: what is running, and every part of your Dominion — the Keep, Work, Company, Expeditions, the Wilds and the Realm. It turns over to the S; tap the S for the rest of Siegelings.', '.sn-fab'],
+        ['🏰', 'The left wing is this screen’s menu', 'It names where you are and opens what is here: the Keep’s buildings, visitors, Chronicle and construction; the professions in Work; each Siegeling in Company; the roads in Expedition.', '#dfabLeft'],
+        ['✨', 'The right wing does the next thing', 'It changes with the screen: collect the stores, build what is ready, start or rest the Knight’s work, plan a road, tame a trail or claim a reward.', '#dfabRight'],
+        ['⛏️', 'The Knight works while you are away', 'One task at a time: cutting pine, foraging provisions, mining, crafting. The line under your knight always says what it is doing. Every weapon and garment is crafted, starting from a Wooden Sword.', '#dfabHint'],
+        ['🧭', 'Expeditions are about preparation', 'Weapon, tool, company and food decide each encounter. Pack raw forage for a small buff, or cooked meals for stronger ones, then watch the squad walk the road.', '.sn-fab'],
+        ['⏩', 'A test mode', 'Dominion is a test mode on the live server. In the knight’s menu, +4h fast-forwards the shared clock and Options resets your save; Guide reopens this walkthrough.', '.sn-fab']
     ];
     function coachModal(i) {
         const c = COACH[i] || COACH[0];
@@ -4842,6 +4846,379 @@
             '<div class="ck-actions"><button type="button" class="ck-btn" data-act="create">✏️ Edit your knight</button><a class="ck-btn is-glass" href="/home">Back to the hub</a><button type="button" class="ck-btn" data-act="close-modal">Close</button></div>';
     }
 
+    // —— FAB dock (css/dominion-fab.css) ——
+    // Dominion is played around the shield FAB, as Siege's map and battle are. The button wears
+    // the player's knight and opens the Dominion tray (what is running, every section, test tools);
+    // it then turns over to the S, and the S opens the Siegelings shield. The left wing opens the
+    // current section's own menu, the right wing is that section's next action, and every dialog
+    // docks on the wings as a tray (Back | its main button). The tab bar and status pills retire.
+    const FAB = { nav: null, open: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
+    const FAB_SECTIONS = [['base', '🏰', 'Keep'], ['work', '⛏️', 'Work'], ['company', '🐾', 'Company'], ['expedition', '🧭', 'Expedition'],
+        ['knight', '🛡️', 'Knight'], ['wilds', '🌿', 'Wilds'], ['realm', '👑', 'Realm']];
+    const ROOM_EMOJI = { hall: '🏛️', woodlot: '🪓', archive: '📚', quarter: '⚙️', enclave: '🐾', front: '🧱', forge: '🔥', fridge: '❄️', generator: '⚡', garden: '🌱', kitchen: '🍲', quarry: '🪨' };
+    // Dialogs that keep their own full-screen sheet: the knight creator and the pointing guide.
+    const FAB_OWN_SHEET = ['create', 'coach'];
+    const fabActive = () => !!FAB.nav && !starting && !!S.knight.made;
+    const storedTotal = () => ['woodlot'].concat(Object.keys(WS)).reduce((a, id) => a + storedCount(S, id), 0);
+    const fabTray = () => !!modal && !FAB_OWN_SHEET.includes(modal.kind);
+    function claimable() {
+        const top = Math.max(10, rankLvl(S) + 2), ready = [];
+        for (let l = 2; l <= top; l++) if (rankLvl(S) >= l && !S.claims['rank_' + l]) ready.push(l);
+        return ready;
+    }
+    const liveTrails = () => (S.sightings || []).filter((v) => v.expiresAt > S.t);
+    function fabCounts() {
+        const base = visitorsHere(S).length + S.requests.filter((q) => !requestBlock(S, q.id)).length + LORE().entries.filter((e) => loreOpen(S, e.id) && !S.lore[e.id]).length;
+        return { base: base, expedition: S.reports.filter((r) => !r.seen).length, wilds: liveTrails().length, knight: claimable().length };
+    }
+    function mountFab() {
+        if (FAB.nav || !window.SiegelingsShieldNavigation) return;
+        FAB.nav = window.SiegelingsShieldNavigation.mountLinks();
+        if (!startNav) startNav = FAB.nav;
+        if (FAB.nav.setPrimaryClickHandler) FAB.nav.setPrimaryClickHandler(fabPrimary);
+        // The shield also closes from its own × or scrim; the knight comes back once it has gone.
+        if (FAB.nav.fab) new MutationObserver(() => { if (FAB.nav.fab.getAttribute('aria-expanded') === 'false') setTimeout(syncFabFace, 380); })
+            .observe(FAB.nav.fab, { attributes: true, attributeFilter: ['aria-expanded'] });
+    }
+    // Knight → Dominion tray (the button turns to the S); S → the Siegelings shield. With a dialog
+    // or a section tray up, one tap steps back out of it instead.
+    function fabPrimary(info) {
+        if (!fabActive()) return false;
+        if (info && info.shieldOpen) { setTimeout(syncFabFace, 420); return false; }
+        if (modal && !FAB_OWN_SHEET.includes(modal.kind)) { closeModal(); return true; }
+        if (FAB.open === 'root') {
+            FAB.open = '';
+            if (FAB.nav.openShield) FAB.nav.openShield();
+            renderFab();
+            return true;
+        }
+        if (FAB.open) { fabClose(); return true; }
+        fabOpen('root');
+        return true;
+    }
+    function fabOpen(page) {
+        FAB.open = page;
+        renderFab();
+        const tray = $('dfabTray');
+        tray.scrollTop = 0;
+        const first = tray.querySelector('.is-on, button');
+        if (first) first.focus({ preventScroll: true });
+    }
+    function fabClose() {
+        if (!FAB.open) return;
+        FAB.open = '';
+        renderFab();
+    }
+    function syncFabFace() {
+        const nav = FAB.nav;
+        if (!nav || !nav.setFabFace) return;
+        const engaged = !!FAB.open || fabTray() || (nav.isShieldOpen && nav.isShieldOpen());
+        const face = fabActive() && !engaged ? 'knight' : 'siegelings';
+        const k = S.knight, src = portraitSrc(portraitOf(k), true);
+        const apply = () => {
+            if (face === 'knight') nav.setFabFace({ mode: 'knight', src: src, alt: k.name, label: k.name + ': Dominion menu' });
+            else nav.setFabFace({ mode: 'siegelings', label: FAB.open === 'root' ? 'Siegelings menu' : fabActive() && engaged && !(nav.isShieldOpen && nav.isShieldOpen()) ? 'Close' : 'Summon navigation' });
+        };
+        const key = face + '|' + src;
+        if (FAB.face && FAB.face !== key && fabActive() && nav.fab && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+            nav.fab.classList.remove('dfab-flip');
+            void nav.fab.offsetWidth;
+            nav.fab.classList.add('dfab-flip');
+            setTimeout(apply, 150);
+            setTimeout(() => nav.fab.classList.remove('dfab-flip'), 340);
+        } else apply();
+        FAB.face = key;
+    }
+
+    // The right wing: the one thing this screen most wants done next.
+    function smartAction() {
+        const tab = S.ui.tab, stored = storedTotal();
+        const collect = stored ? { ico: '🧺', kicker: 'Collect', label: String(stored), act: 'collect-all', gold: true } : null;
+        const unseen = S.reports.find((r) => !r.seen);
+        if (unseen) return { ico: '📜', kicker: 'New report', label: reportTitle(unseen), act: 'report', arg: unseen.id, gold: true };
+        if (tab === 'base') {
+            if (collect) return collect;
+            const n = baseCounts(), sec = S.ui.base || 'grounds';
+            if (n.visitors && sec !== 'visitors') return { ico: '🚪', kicker: 'Visitors', label: n.visitors + ' waiting', act: 'base-sec', arg: 'visitors' };
+            const ready = projectList(S).find((p) => !buildBlock(S, p.id));
+            if (ready && sec !== 'build') return { ico: '🔨', kicker: 'Ready to build', label: ready.name, act: 'base-sec', arg: 'build' };
+            const obj = currentObjective(S);
+            if (obj) return { ico: '🎯', kicker: 'Next step', label: obj.step.title, act: 'objective' };
+            return { ico: '🎒', kicker: 'The Keep', label: 'Inventory', act: 'inv', arg: 'all' };
+        }
+        if (tab === 'work') {
+            const sk = workSkill(), working = activeSkill();
+            if (S.exp) return { ico: '🧭', kicker: 'On the road', label: expTitle(S.exp), act: 'tab', arg: 'expedition' };
+            if (working && working === sk) return { ico: '💤', kicker: taskLabel(S), label: 'Rest', act: 'task', arg: 'idle:' };
+            if (working) return { ico: SKILL_EMOJI[working] || '✨', kicker: 'Working', label: SKILLS[working].name, act: 'work-skill', arg: working };
+            if (gatherSkills().includes(sk)) {
+                const a = Object.keys(ACTIVITIES).map((x) => ACTIVITIES[x]).filter((x) => x.skillId === sk && !taskBlock(S, x)).sort((x, y) => y.level - x.level)[0];
+                if (a) return { ico: '▶️', kicker: 'Start', label: a.name, act: 'task', arg: 'gather:' + a.id, gold: true };
+            } else {
+                const rows = Object.keys(CRAFTS).map((x) => CRAFTS[x]).filter((r) => r.skillId === sk && !taskBlock(S, r));
+                const r = rows.find((x) => x.id === recipePick && !craftBlock(S, x.id)) || rows.filter((x) => !craftBlock(S, x.id)).sort((x, y) => y.level - x.level)[0];
+                if (r) return r.repeatable ? { ico: '▶️', kicker: 'Work idly', label: recipeName(r), act: 'task', arg: 'craft:' + r.id, gold: true }
+                    : { ico: '⚒️', kicker: 'Make', label: recipeName(r), act: 'craft', arg: r.id, gold: true };
+            }
+            return collect;
+        }
+        if (tab === 'company') {
+            const evo = joinedIds(S).find((id) => C(id).to && SPECIES[C(id).to] && !evolveBlock(S, id));
+            if (evo) return { ico: '✨', kicker: 'Ready to evolve', label: C(evo).name, act: 'evolve', arg: evo, gold: true };
+            const party = prepParty(S), free = !S.exp && party.length < partySlots(S) && joinedIds(S).find((id) => !party.includes(id));
+            if (free) return { ico: '➕', kicker: 'Add to company', label: C(free).name, act: 'party', arg: free };
+            return { ico: '🧭', kicker: S.exp ? 'On the road' : 'Company ready', label: S.exp ? expTitle(S.exp) : 'Choose a road', act: 'tab', arg: 'expedition' };
+        }
+        if (tab === 'expedition') {
+            if (S.exp) return { ico: '⏳', kicker: 'Back in', html: eta(S.exp.endAt), act: 'dfab-go', arg: '.dm-journey' };
+            const dest = S.prep.dest && DEST[S.prep.dest] && !DEST[S.prep.dest].planned && !destBlock(S, S.prep.dest) ? S.prep.dest : fabRoutes().find((id) => !destBlock(S, id));
+            if (dest) return { ico: '🚀', kicker: 'Plan the road', label: destName(dest), act: 'plan', arg: dest, gold: true };
+            return collect;
+        }
+        if (tab === 'knight') {
+            const c = claimable();
+            if (c.length) return { ico: '🎖️', kicker: 'Claim reward', label: 'Rank ' + c[0], act: 'claim', arg: String(c[0]), gold: true };
+            if (gateSquire(S) && !knightCardId()) return { ico: '🤝', kicker: 'At the gate', label: 'A squire', act: 'mentor-pick' };
+            return { ico: '✏️', kicker: 'Your knight', label: 'Edit', act: 'create' };
+        }
+        if (tab === 'wilds') {
+            const sg = liveTrails().find((v) => !tameBlock(S, v.id, ''));
+            if (sg) return { ico: '🪢', kicker: 'Tame · ' + Math.round(tameChance(S, sg, '') * 100) + '%', label: (SPECIES[sg.species] || { name: sg.species }).name, act: 'tame', arg: sg.id + ':', gold: true };
+            return { ico: '🧭', kicker: 'Find trails', label: 'Plan a road', act: 'tab', arg: 'expedition' };
+        }
+        if (tab === 'realm') return collect || { ico: '🔄', kicker: 'The realm', label: 'Refresh', act: 'realm-refresh' };
+        return collect;
+    }
+    const fabRoutes = () => [0, 1, 2, 3, 4].reduce((a, tier) => a.concat(Object.keys(DEST).filter((id) => !DEST[id].special && !DEST[id].planned && (DEST[id].tier || 0) === tier && destVisible(S, id))), []);
+    // The left wing names where you are in this section; it opens that section's tray.
+    function sectionWing() {
+        const tab = S.ui.tab, sec = FAB_SECTIONS.find((x) => x[0] === tab) || FAB_SECTIONS[0];
+        let ico = sec[1], label = sec[2];
+        if (tab === 'base') label = S.ui.room ? roomTitle(S.ui.room) : ((BASE_SECS.find((x) => x[0] === (S.ui.base || 'grounds')) || [0, 'Grounds'])[1]);
+        else if (tab === 'work') { const sk = workSkill(); ico = SKILL_EMOJI[sk] || ico; label = SKILLS[sk] ? SKILLS[sk].name.replace(/^Elemental Studies$/, 'Studies') : label; }
+        else if (tab === 'company') label = joinedIds(S).length + ' Siegeling' + (joinedIds(S).length === 1 ? '' : 's');
+        else if (tab === 'expedition') label = S.exp ? 'On the road' : 'Roads';
+        else if (tab === 'knight') label = 'Rank ' + rankLvl(S);
+        else if (tab === 'wilds') { const n = liveTrails().length; label = n ? n + ' trail' + (n === 1 ? '' : 's') : 'No trails'; }
+        else if (tab === 'realm') label = NET.guild && NET.guild.guild ? NET.guild.guild.name : 'Guild & market';
+        return { ico: ico, kicker: tab === 'work' ? (craftSkills().includes(workSkill()) ? 'Crafting' : 'Gathering') : sec[2], label: label, act: 'dfab-sec', caret: true, cls: 'is-quiet' };
+    }
+    function wingHtml(w, side) {
+        const text = w.html || esc(w.label || '');
+        return (w.ico ? '<span class="dfab-wing-ico" aria-hidden="true">' + w.ico + '</span>' : '') +
+            '<span class="dfab-wing-text">' + (w.kicker ? '<small>' + esc(w.kicker) + '</small>' : '') + '<span>' + text + '</span></span>' +
+            (w.caret && side === 'l' ? '<span class="dfab-wing-caret" aria-hidden="true">▲</span>' : '');
+    }
+    function setWing(btn, w, side) {
+        btn.hidden = !w;
+        if (!w) return;
+        const html = wingHtml(w, side);
+        if (btn.dataset.html !== html) { btn.dataset.html = html; btn.innerHTML = html; }
+        btn.dataset.act = w.act;
+        if (w.arg != null) btn.dataset.arg = w.arg; else delete btn.dataset.arg;
+        btn.className = 'sn-flank dfab-wing is-' + (side === 'l' ? 'left' : 'right') + (w.gold ? ' is-gold' : '') + (w.cls ? ' ' + w.cls : '');
+        btn.setAttribute('aria-label', (w.kicker ? w.kicker + ': ' : '') + (w.label || btn.textContent.trim()));
+        if (side === 'l' && w.act === 'dfab-sec') btn.setAttribute('aria-expanded', String(FAB.open === 'sec')); else btn.removeAttribute('aria-expanded');
+    }
+
+    // —— Tray pages ——
+    function fabRow(o) {
+        return '<button type="button" class="dfab-row' + (o.on ? ' is-on' : '') + (o.hot ? ' is-hot' : '') + '"' + (o.act ? ' data-act="' + o.act + '"' + (o.arg != null ? ' data-arg="' + esc(o.arg) + '"' : '') : '') + (o.off ? ' disabled' : '') + '>' +
+            '<span class="dfab-row-ico" aria-hidden="true">' + (o.ico || '') + '</span><span class="dfab-row-text"><b>' + (o.titleHtml || esc(o.title)) + '</b>' + (o.sub || o.subHtml ? '<small class="' + (o.warn ? 'is-warn' : '') + '">' + (o.subHtml || esc(o.sub)) + '</small>' : '') + '</span>' +
+            (o.badge ? '<span class="dfab-badge">' + o.badge + '</span>' : '') + (o.end ? '<span class="dfab-row-end' + (o.endDim ? ' is-dim' : '') + '">' + o.end + '</span>' : '') +
+            (o.bar ? '<span class="dfab-row-bar">' + o.bar + '</span>' : '') + '</button>';
+    }
+    const fabLabel = (t) => '<p class="dfab-label">' + esc(t) + '</p>';
+    function nowRows() {
+        const rows = [], td = taskDef(S.knight.task), stored = storedTotal();
+        if (S.exp) rows.push(fabRow({ ico: '🧭', title: expTitle(S.exp), subHtml: 'Back in ' + eta(S.exp.endAt), act: 'tab', arg: 'expedition', on: true, bar: '<i data-live="bar" data-start="' + S.exp.startAt + '" data-end="' + S.exp.endAt + '"></i>' }));
+        else if (td) rows.push(fabRow({ ico: SKILL_EMOJI[td.skillId] || '✨', title: taskLabel(S), sub: S.knight.stall || (SKILLS[td.skillId] ? SKILLS[td.skillId].name + ' · Lv ' + skillLvl(S, td.skillId) : ''), warn: !!S.knight.stall, act: 'work-skill', arg: td.skillId, on: true, bar: '<i data-live="action"></i>' }));
+        else rows.push(fabRow({ ico: '💤', title: 'Your knight is resting', sub: 'Choose work: it runs while you are away', act: 'tab', arg: 'work' }));
+        if (stored) rows.push(fabRow({ ico: '🧺', title: 'Collect everything', sub: stored + ' goods wait in the Keep’s stores', act: 'collect-all', hot: true, end: String(stored) }));
+        (S.builds || []).slice(0, 2).forEach((b) => rows.push(fabRow({ ico: '🔨', title: b.name, subHtml: 'Building · ' + eta(b.endAt), act: 'base-sec', arg: 'build', bar: '<i data-live="bar" data-start="' + b.startAt + '" data-end="' + b.endAt + '"></i>' })));
+        return '<div class="dfab-now">' + rows.join('') + '</div>';
+    }
+    function rootTray() {
+        const k = S.knight, n = fabCounts();
+        return '<button type="button" class="dfab-plate" data-act="tab" data-arg="knight" style="--dfab-el:var(--' + portraitOf(k) + ')"><span class="dfab-sigil"><img src="' + esc(portraitSrc(portraitOf(k), true)) + '" alt=""></span>' +
+            '<span class="dfab-plate-text"><b>' + esc(k.name) + '</b><span class="dfab-ribbon"><span>Rank ' + rankLvl(S) + ' · ' + esc(HALL_RANKS[S.b.hall - 1]) + '</span><span>👑 ' + fl(S.inv.crowns) + '</span><span>🪙 ' + fl(S.inv.silver) + '</span></span></span>' +
+            '<span class="dfab-plate-go">Knight ›</span></button>' +
+            fabLabel('Now') + nowRows() +
+            fabLabel('Your Dominion') + '<div class="dfab-tiles">' + FAB_SECTIONS.map((x) =>
+                '<button type="button" class="dfab-tile' + (S.ui.tab === x[0] ? ' is-on' : '') + '" data-act="tab" data-arg="' + x[0] + '"' + (S.ui.tab === x[0] ? ' aria-current="page"' : '') + '><span class="dfab-tile-ico" aria-hidden="true">' + x[1] + '</span><b>' + x[2] + '</b>' +
+                (n[x[0]] ? '<span class="dfab-badge">' + n[x[0]] + '</span>' : '') + '</button>').join('') +
+            '<button type="button" class="dfab-tile" data-act="inv" data-arg="all"><span class="dfab-tile-ico" aria-hidden="true">🎒</span><b>Bag</b></button></div>' +
+            '<div class="dfab-tools"><button type="button" class="dfab-link dm-pass" data-act="pass" data-arg="4" title="Test control: advances the shared clock by 4 hours">⏩ +4h</button>' +
+            '<button type="button" class="dfab-link" data-act="coach" data-arg="0">📖 Guide</button><button type="button" class="dfab-link" data-act="menu">⚙️ Options</button></div>';
+    }
+    function sectionTray() {
+        const tab = S.ui.tab, rows = [];
+        if (tab === 'base') {
+            const sec = S.ui.base || 'grounds', n = baseCounts(), stored = storedTotal();
+            rows.push('<p class="dfab-title">The Keep</p>');
+            rows.push(fabRow({ ico: '🗺️', title: 'Grounds', sub: stored ? stored + ' goods to collect' : 'The whole Keep at a glance', act: 'room', arg: '', on: sec === 'grounds' && !S.ui.room }));
+            rows.push(fabLabel('Buildings'));
+            tourRooms().forEach((id) => {
+                const st = id === 'woodlot' || WS[id] ? storedCount(S, id) : 0, built = roomBuilt(id);
+                rows.push(fabRow({ ico: ROOM_EMOJI[id] || '🏠', title: roomTitle(id), sub: !built ? 'Building site' : st ? st + ' ready to collect' : id === 'quarter' ? 'Arrange the workshops' : 'Step inside',
+                    act: 'room', arg: id, on: S.ui.room === id && sec === 'grounds', end: st ? String(st) : '' }));
+            });
+            rows.push(fabLabel('Keep books'));
+            const icons = { visitors: '🚪', chronicle: '📜', build: '🔨', keep: '🧰', log: '📓' }, subs = { visitors: 'Choices, requests and trust', chronicle: 'Records you have recovered', build: 'Construction and upgrades', keep: 'Stores, repairs and rebirth', log: 'What happened at the Keep' };
+            BASE_SECS.filter((x) => x[0] !== 'grounds').forEach((x) => rows.push(fabRow({ ico: icons[x[0]], title: x[1], sub: subs[x[0]], act: 'base-sec', arg: x[0], on: sec === x[0], badge: n[x[0]] || '' })));
+            rows.push('<div class="dfab-tools"><button type="button" class="dfab-link" data-act="inv" data-arg="all">🎒 Inventory</button><button type="button" class="dfab-link" data-act="inv" data-arg="store">🛍️ Store</button><button type="button" class="dfab-link" data-act="objective">🎯 Goals</button></div>');
+        } else if (tab === 'work') {
+            const sk = workSkill(), working = activeSkill();
+            rows.push('<p class="dfab-title">Professions</p>');
+            [['Gathering', gatherSkills()], ['Crafting', craftSkills()]].forEach((g) => {
+                rows.push(fabLabel(g[0]));
+                g[1].forEach((id) => {
+                    const un = skillUnlocked(S, id);
+                    rows.push(fabRow({ ico: SKILL_EMOJI[id] || '⭐', title: SKILLS[id].name, sub: un ? 'Level ' + skillLvl(S, id) + (id === working ? ' · ' + taskLabel(S) : '') : lockText(S, id), warn: !un,
+                        act: 'work-skill', arg: id, on: id === sk, end: id === working ? '<span class="ck-dot is-on"></span>' : un ? '' : '🔒', bar: id === working ? '<i data-live="action"></i>' : '' }));
+                });
+            });
+        } else if (tab === 'company') {
+            const party = prepParty(S);
+            rows.push('<p class="dfab-title">The Company</p>');
+            rows.push(fabRow({ ico: '⚔️', title: 'Expedition formation', sub: party.length + ' of ' + partySlots(S) + ' places filled' + (S.exp ? ' · on the road' : ''), act: 'dfab-go', arg: '.ck-stage' }));
+            rows.push(fabLabel('Sanctuary · ' + joinedIds(S).length + '/' + rosterCap(S)));
+            joinedIds(S).forEach((id) => {
+                const c = S.comps[id], cc = C(id);
+                rows.push(fabRow({ ico: portrait(id), title: cc.name + (c.legend ? ' ★' : ''), sub: (party.includes(id) ? '⚔️ Company · ' : '') + jobLabel(S, id), act: 'dfab-comp', arg: id, on: openComp === id, end: 'Lv ' + compLevel(c) }));
+            });
+        } else if (tab === 'expedition') {
+            rows.push('<p class="dfab-title">Expeditions</p>');
+            if (S.exp) rows.push(fabRow({ ico: '🧭', title: expTitle(S.exp), subHtml: 'Back in ' + eta(S.exp.endAt), act: 'dfab-go', arg: '.dm-journey', on: true, bar: '<i data-live="bar" data-start="' + S.exp.startAt + '" data-end="' + S.exp.endAt + '"></i>' }));
+            S.reports.filter((r) => !r.seen).forEach((r) => rows.push(fabRow({ ico: '📜', title: reportTitle(r), sub: r.summary, act: 'report', arg: r.id, hot: true })));
+            if (!S.exp) {
+                const wi = weaponItem(S);
+                rows.push(fabRow({ ico: '⚙️', title: 'Loadout & supplies', sub: wi.name + ' · 🥖 ' + fl(S.inv.provisions) + (packedFood(S) ? ' · ' + itemName(packedFood(S)) : ''), act: 'dfab-prep' }));
+                rows.push(fabRow({ ico: '🐾', title: 'Change company', sub: prepParty(S).map((id) => C(id).name).join(', ') || 'Nobody yet', act: 'tab', arg: 'company' }));
+                [0, 1, 2, 3, 4].forEach((tier) => {
+                    const ids = Object.keys(DEST).filter((id) => !DEST[id].special && (DEST[id].tier || 0) === tier && destVisible(S, id));
+                    if (!ids.length) return;
+                    rows.push(fabLabel(TIER_NAMES[tier]));
+                    ids.forEach((id) => {
+                        const d = DEST[id], b = d.planned ? d.blurb : destBlock(S, id);
+                        rows.push(fabRow({ ico: ROUTE_EMOJI[d.type] || '🧭', title: d.name, sub: b || (d.levelMin ? 'Lv ' + d.levelMin + '–' + d.levelMax + ' · ' : '') + '🥖 ' + needProvisions(S, id) + (d.sighting ? ' · sightings' : '') + (d.bossId ? ' · boss' : ''),
+                            warn: !!b, act: d.planned ? '' : 'plan', arg: id, off: !!b || d.planned, end: d.hours ? fmtDur(tripMs(S, id)) : '', endDim: !!b, on: S.prep.dest === id }));
+                    });
+                });
+            }
+        } else if (tab === 'knight') {
+            const c = claimable();
+            rows.push('<p class="dfab-title">' + esc(S.knight.name) + '</p>');
+            rows.push(fabRow({ ico: '✏️', title: 'Edit your knight', sub: 'Name, crest, calling and look', act: 'create' }));
+            rows.push(fabRow({ ico: '🤝', title: 'Mentors', sub: knightCardId() ? 'Training with ' + mentorName(knightCardId()) : gateSquire(S) ? 'A squire is at the gate' : 'Meet SiegeKnights and win one over', act: 'mentor-pick', hot: !knightCardId() && !!gateSquire(S) }));
+            rows.push(fabRow({ ico: '🎖️', title: 'Keeper’s Journey', sub: c.length ? c.length + ' rank reward' + (c.length > 1 ? 's' : '') + ' to claim' : 'Next reward at Rank ' + (rankLvl(S) + 1), act: 'dfab-go', arg: 'Keeper', badge: c.length || '' }));
+            rows.push(fabLabel('Sections'));
+            [['🛡️', 'Equipment'], ['🌿', 'Gathering'], ['⚒️', 'Crafting'], ['✨', 'Elemental Affinity'], ['⚔️', 'Class Mastery'], ['🏹', 'Weapon Disciplines'], ['🗂️', 'War Room'], ['🎒', 'Storage']].forEach((x) => {
+                rows.push(fabRow({ ico: x[0], title: x[1], act: 'dfab-go', arg: x[1] }));
+            });
+        } else if (tab === 'wilds') {
+            const list = liveTrails();
+            rows.push('<p class="dfab-title">Fresh trails</p>');
+            if (!list.length) rows.push('<p class="dfab-empty">Expeditions spot wild Siegelings. Each trail waits 48 hours.</p>');
+            list.forEach((sg, i) => {
+                const sp = SPECIES[sg.species] || { name: sg.species, element: 'EARTH' };
+                rows.push(fabRow({ ico: speciesPortrait(sg.species, sp.element, 'is-sm'), title: sp.name, subHtml: esc(destName(sg.route)) + ' · cold in ' + eta(sg.expiresAt), act: 'dfab-go', arg: '.ck-encounter|' + i }));
+            });
+            rows.push('<div class="dfab-tools is-pair"><button type="button" class="dfab-link" data-act="tab" data-arg="expedition">🧭 Plan a road</button><button type="button" class="dfab-link" data-act="inv" data-arg="all">🪝 Lures</button></div>');
+        } else if (tab === 'realm') {
+            rows.push('<p class="dfab-title">The Realm</p>');
+            const G = NET.guild && NET.guild.guild;
+            rows.push(fabRow({ ico: '🚩', title: G ? G.name : 'Guild', sub: G ? 'Code ' + G.code + ' · ' + G.members.length + ' member' + (G.members.length === 1 ? '' : 's') : 'Join or found one', act: 'dfab-go', arg: G ? '.ck-members' : 'Guild' }));
+            if (G) rows.push(fabRow({ ico: '⚔️', title: 'Siege Operation', sub: G.operation ? G.operation.threat : 'This week’s threat', act: 'dfab-go', arg: '.ck-operation' }));
+            rows.push(fabRow({ ico: '🛒', title: 'Marketplace', sub: 'Trade goods for Crowns', act: 'dfab-go', arg: 'Marketplace' }));
+            rows.push('<div class="dfab-tools is-pair"><button type="button" class="dfab-link" data-act="realm-refresh">🔄 Refresh</button><a class="dfab-link" href="/social">💬 Social</a></div>');
+        }
+        return rows.join('');
+    }
+    // Scroll the open screen to a part of it: a selector, "selector|index", or a heading's words.
+    function fabGo(arg) {
+        const main = $('ckMain');
+        let el = null;
+        if (/^[.#]/.test(arg)) {
+            const parts = arg.split('|'), all = main.querySelectorAll(parts[0]);
+            el = all[Number(parts[1]) || 0] || null;
+        } else {
+            const h = Array.from(main.querySelectorAll('h2, h3, summary')).find((x) => x.textContent.includes(arg));
+            el = h && (h.closest('section, details, .ck-card') || h);
+        }
+        if (!el) return;
+        el.scrollIntoView({ block: 'start', behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        el.classList.remove('dfab-flash');
+        void el.offsetWidth;
+        el.classList.add('dfab-flash');
+        setTimeout(() => el.classList.remove('dfab-flash'), 1300);
+    }
+    // Inside, the header names the screen (the knight is on the FAB); the kicker keeps whose it is.
+    function headerTitle() {
+        const el = $('ckKnightName'), kick = $('ckClock').previousSibling, on = fabActive();
+        const kickText = (on ? S.knight.name : 'Dominion') + ' ';
+        if (kick && kick.textContent !== kickText) kick.textContent = kickText;
+        let key = 'name:' + S.knight.name, html = esc(S.knight.name);
+        if (on) {
+            const sec = FAB_SECTIONS.find((x) => x[0] === S.ui.tab) || FAB_SECTIONS[0];
+            const sub = S.ui.tab === 'base' || S.ui.tab === 'work' ? sectionWing().label : '';
+            key = sec[0] + '|' + sub;
+            html = '<span class="dfab-title-sec"><span class="dfab-title-ico" aria-hidden="true">' + sec[1] + '</span><span>' + esc(sec[2]) + (sub ? ' <span class="dfab-title-sub">· ' + esc(sub) + '</span>' : '') + '</span></span>';
+        }
+        if (el.dataset.key !== key) { el.dataset.key = key; el.innerHTML = html; }
+    }
+    function renderFab() {
+        const on = fabActive(), createUp = !!modal && modal.kind === 'create';
+        if (FAB.nav) FAB.nav.setHidden(!starting && (!S.knight.made || createUp));
+        document.body.classList.toggle('dfab-on', on);
+        document.body.classList.toggle('dfab-hide', on && createUp);
+        const dock = $('dfabDock'), tray = $('dfabTray'), scrim = $('dfabScrim'), mt = on && fabTray();
+        $('ckModal').classList.toggle('is-tray', mt);
+        if (!on) { FAB.open = ''; dock.hidden = true; tray.hidden = true; scrim.hidden = true; headerTitle(); return; }
+        if (mt) FAB.open = '';
+        dock.hidden = false;
+        document.body.classList.toggle('dfab-open', !!FAB.open || mt);
+        // The tray is rebuilt only when its content changed, so scrolling and focus survive the clock.
+        if (FAB.open) {
+            const html = FAB.open === 'root' ? rootTray() : sectionTray();
+            tray.dataset.page = FAB.open;
+            tray.setAttribute('aria-label', FAB.open === 'root' ? 'Dominion menu' : sectionWing().kicker + ' menu');
+            if (html !== FAB.trayHtml || tray.hidden) { const top = tray.hidden ? 0 : tray.scrollTop; FAB.trayHtml = html; tray.innerHTML = html; tray.scrollTop = top; }
+            tray.hidden = false; scrim.hidden = false;
+        } else { tray.hidden = true; scrim.hidden = true; FAB.trayHtml = ''; }
+        let L, R;
+        if (mt) {
+            L = { ico: '‹', label: 'Back', act: 'close-modal', cls: 'dfab-back' };
+            const p = $('ckModalBody').querySelector('.ck-btn.is-primary[data-act]:not(:disabled):not([data-act="close-modal"])');
+            R = p ? { label: p.textContent.trim(), act: 'dfab-mirror', gold: true } : null;
+        } else if (FAB.open === 'root') {
+            L = { ico: '‹', label: 'Close', act: 'dfab-close', cls: 'dfab-back' };
+            R = smartAction();
+        } else {
+            L = sectionWing();
+            R = smartAction();
+        }
+        setWing($('dfabLeft'), L, 'l');
+        setWing($('dfabRight'), R, 'r');
+        // Rims: goods waiting in the stores (one tap collects), and everything asking for you.
+        const stored = storedTotal(), n = fabCounts(), alerts = n.base + n.expedition + n.wilds + n.knight;
+        const lr = $('dfabStored'), rr = $('dfabAlerts');
+        lr.hidden = !stored || mt; lr.innerHTML = '<span aria-hidden="true">🧺</span>' + stored; lr.setAttribute('aria-label', 'Collect ' + stored + ' goods');
+        rr.hidden = !alerts || mt || !!FAB.open; rr.innerHTML = '<span aria-hidden="true">🔔</span>' + alerts; rr.setAttribute('aria-label', alerts + ' things need you: open the Dominion menu');
+        rr.classList.toggle('is-alert', alerts > 0);
+        // The line under the FAB: what the Knight is doing.
+        const td = taskDef(S.knight.task);
+        const hintKey = S.exp ? 'x' + S.exp.endAt : td ? 't' + taskLabel(S) + (S.knight.stall || '') : 'idle';
+        if (FAB.hintKey !== hintKey) {
+            FAB.hintKey = hintKey;
+            $('dfabHint').innerHTML = S.exp ? '<span class="ck-dot is-on"></span>🧭 ' + esc(expTitle(S.exp)) + ' · back in ' + eta(S.exp.endAt)
+                : td ? '<span class="ck-dot is-on"></span>' + (SKILL_EMOJI[td.skillId] || '') + ' ' + esc(S.knight.stall ? S.knight.stall : taskLabel(S))
+                : '<span class="ck-dot"></span>Resting · tap your knight';
+        }
+        headerTitle();
+        syncFabFace();
+    }
+
     // —— Clock ——
     function step() {
         advance(S, now());
@@ -4888,6 +5265,18 @@
         switch (name) {
         case 'tab': if (modal) { modal = null; $('ckModal').hidden = true; } setTab(arg); break;
         case 'close-modal': closeModal(); return;
+        case 'dfab-menu': if (FAB.open === 'root') fabClose(); else fabOpen('root'); return;
+        case 'dfab-sec': if (FAB.open === 'sec') fabClose(); else fabOpen('sec'); return;
+        case 'dfab-close': fabClose(); return;
+        case 'dfab-mirror': { const p = $('ckModalBody').querySelector('.ck-btn.is-primary[data-act]:not(:disabled):not([data-act="close-modal"])'); if (p) p.click(); return; }
+        case 'dfab-go': fabClose(); fabGo(arg); return;
+        case 'dfab-comp': openComp = arg; FAB.open = ''; setTab('company'); renderAll(); fabGo('.ck-comp.is-open'); return;
+        case 'dfab-prep': {
+            s.ui.prepOpen = true; FAB.open = ''; setTab('expedition'); renderAll();
+            const d = $('ckMain').querySelector('.ck-prep');
+            if (d) { d.open = true; fabGo('.ck-prep'); }
+            return;
+        }
         case 'start-found': startDraft(); openModal('create'); return;
         // The start screen already showed the time-away summary, so entering skips that sheet.
         case 'start-enter': leaveStart(); S.away = null; setTab(arg || 'base'); save(); renderAll(); maybeShowReport(); return;
@@ -5164,14 +5553,27 @@
             const tabBtn = e.target.closest('#ckTabs button[data-tab]');
             if (tabBtn) { act('tab', tabBtn.dataset.tab); return; }
             const el = e.target.closest('[data-act]');
-            if (el && !el.disabled) { if (el.tagName === 'SUMMARY') e.preventDefault(); act(el.dataset.act, el.dataset.arg); return; }
+            if (el && !el.disabled) {
+                if (el.tagName === 'SUMMARY') e.preventDefault();
+                // A choice in a FAB tray closes the tray, whatever it then does.
+                const fromTray = !!FAB.open && !!el.closest('#dfabTray');
+                if (fromTray) FAB.open = '';
+                act(el.dataset.act, el.dataset.arg);
+                if (fromTray) renderFab();
+                return;
+            }
+            if (e.target.closest('#dfabScrim')) { fabClose(); return; }
             const b = e.target.closest('[data-building]');
             if (b) act('room', b.dataset.building);
         });
         // A brand-new knight must be made before play: that one sheet does not close on a stray tap.
         const mustCreate = () => modal && modal.kind === 'create' && !S.knight.made;
         $('ckModal').addEventListener('click', (e) => { if (e.target === $('ckModal') && !mustCreate()) closeModal(); });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal) { if (mustCreate()) act('cc-exit'); else closeModal(); } });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (modal) { if (mustCreate()) act('cc-exit'); else closeModal(); }
+            else if (FAB.open) { fabClose(); if (FAB.nav && FAB.nav.fab) FAB.nav.fab.focus({ preventScroll: true }); }
+        });
         window.addEventListener('resize', () => { if (modal && modal.kind === 'report') renderModal(); });
         document.addEventListener('keydown', (e) => {
             const tab = e.target.closest('.dm-report-tabs [role="tab"]');
@@ -5204,6 +5606,7 @@
         window.addEventListener('pagehide', save);
         document.body.dataset.screen = 'main';
         ['ckTabs', 'ckRank', 'ckStatus', 'ckAvatar', 'ckCrowns'].forEach((id) => { $(id).hidden = false; });
+        mountFab();
         renderAll();
         // A new player always gets the start screen. A returning player goes straight in
         // for now; RETURN_START brings back their start-screen overview.

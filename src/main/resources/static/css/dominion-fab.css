@@ -1,0 +1,404 @@
+/* Dominion built around the shield FAB (dominion.js "FAB dock"), the way Siege's
+   map and battle are (siege-fab.css). The seven-tab bar and the status pills are
+   gone once body.dfab-on is set:
+   - the FAB wears the player's knight; tapping it opens the Dominion tray (the
+     sections, what is running, test tools), and the button turns to the S;
+     tapping the S opens the Siegelings shield;
+   - the left wing opens the current section's own menu (the Keep's rooms and
+     books, Work's professions, the Company, the roads, …);
+   - the right wing is the section's next action (collect, rest, plan a road…);
+   - every dialog docks on the wings as a tray, with Back | its main action.
+   Geometry comes from shield-navigation.css (--sn-fab-*, --sn-flank-*,
+   --sn-dock-h). Stacking: scrim (--sn-z - 3) < tray and docked dialogs (- 2)
+   < wings (- 1) < FAB (--sn-z). Toasts (50) stay on top. */
+
+body.dfab-on {
+  --sn-z: 46;
+  --dfab-rim: #d9b45f;
+  --dfab-surface: linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
+  /* Tray width: left wing's pointed tip to the right one's, as in Siege and the Arena. */
+  --dfab-tray-w: calc(
+    2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, 210px)
+    + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+}
+body:not(.dfab-on) .dfab-dock,
+body:not(.dfab-on) .dfab-tray,
+body:not(.dfab-on) .dfab-scrim { display: none !important; }
+body.dfab-hide .dfab-dock, body.dfab-hide .dfab-tray, body.dfab-hide .dfab-scrim { display: none !important; }
+
+/* ---- The shell gives up its bottom bar and status row ---------------------- */
+body.dfab-on .ck-tabs,
+body.dfab-on .ck-status,
+body.dfab-on .ck-back,
+body.dfab-on .dm-menu-btn,
+body.dfab-on .ck-avatar { display: none !important; }
+body.dfab-on .ck-main { padding-bottom: calc(var(--sn-dock-h) + 14px); scroll-padding-bottom: calc(var(--sn-dock-h) + 14px); }
+body.dfab-on .ck-main.dm-fill { padding-bottom: calc(var(--sn-dock-h) - 4px); }
+body.dfab-on .ck-toasts { bottom: calc(var(--sn-dock-h) + 10px); }
+/* With a tray or dialog up, news drops from the top instead of covering it. */
+body.dfab-on.dfab-open .ck-toasts { top: calc(var(--sn-sat, 0px) + 64px); bottom: auto; }
+body.dfab-on .dm-hint { bottom: calc(var(--sn-dock-h) + 8px); }
+body.dfab-on.dfab-open .dm-hint { visibility: hidden; }
+/* The left wing's trays replace each section's own sub-navigation. */
+body.dfab-on .dm-base-nav,
+body.dfab-on .ck-worktype,
+body.dfab-on .ck-skillbar,
+body.dfab-on .dm-grounds .dm-dock { display: none !important; }
+/* With the in-scene dock gone, the Woodlot and Archive sit on the scene's own floor. */
+body.dfab-on .dm-grounds .woodlot-hotspot, body.dfab-on .dm-grounds .archive-hotspot { bottom: 18px; }
+/* Landscape phones turned the tabs into a left rail; without them the shell is one column again. */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.dfab-on .ck-shell { display: flex; }
+}
+
+/* Header: whose Dominion and which screen, with Crowns and the Hall rank. */
+body.dfab-on .ck-top { padding-left: max(16px, var(--sal, 0px)); }
+.dfab-title-sec { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.dfab-title-sec > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dfab-title-ico { flex: 0 0 auto; font-size: .92em; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.dfab-title-sub { color: var(--gold-bright, #f1d68f); font-size: .82em; font-weight: 700; }
+
+/* ---- Dock ------------------------------------------------------------------- */
+.dfab-dock { --sn-dock-fill: rgba(9, 9, 28, .9); }
+.dfab-wing.sn-flank {
+  flex-direction: row;
+  gap: 6px;
+  font: 800 14.5px/1.1 var(--fun, ui-rounded, system-ui, sans-serif);
+  letter-spacing: .01em;
+  text-transform: none;
+  white-space: nowrap;
+}
+.dfab-wing.sn-flank { justify-content: center; }
+.dfab-wing > .dfab-wing-text { flex: 0 1 auto; min-width: 0; overflow: hidden; display: grid; gap: 1px; text-align: left; }
+.dfab-wing.is-right > .dfab-wing-text { text-align: right; }
+/* Labels are names (a room, a road, a Siegeling): two short lines beat one cut-off word. */
+.dfab-wing-text > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.05; }
+.dfab-wing-text small { overflow: hidden; font: 800 9px/1.1 system-ui, sans-serif; letter-spacing: .04em; opacity: .78; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.dfab-wing-ico { flex: 0 0 auto; font-size: 17px; line-height: 1; }
+.dfab-wing-caret { flex: 0 0 auto; font-size: 10px; opacity: .7; transition: transform .2s; }
+body.dfab-open .dfab-wing-caret { transform: rotate(180deg); }
+.dfab-back { --flank-rim: rgba(180, 200, 255, .5); --flank-bg: linear-gradient(180deg, #283458, #101628); --flank-ink: #e6ecff; }
+.dfab-wing.is-quiet { --flank-rim: rgba(217, 180, 95, .55); --flank-bg: linear-gradient(180deg, #2a2f63, #14163f); --flank-ink: #f4ecd6; }
+.dfab-wing[hidden] { display: none; }
+/* Tighter padding than a plain flank: the wings carry an icon and two lines. */
+.dfab-wing.sn-flank.is-left { padding-left: 16px; }
+.dfab-wing.sn-flank.is-right { padding-right: 16px; }
+@media (max-width: 359px) {
+  .dfab-wing.sn-flank { gap: 4px; }
+  .dfab-wing.sn-flank.is-left { padding-left: 12px; }
+  .dfab-wing.sn-flank.is-right { padding-right: 12px; }
+  .dfab-wing-ico { font-size: 14px; }
+  .dfab-wing-text > span { font-size: 12px; }
+}
+
+/* Counts ride the FAB's rim, one each side of the crown, as on the Siege map. */
+.dfab-rim {
+  position: absolute;
+  bottom: calc(var(--sn-fab-bottom) + var(--sn-fab-size) - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--dfab-rim);
+  border-radius: 99px;
+  background: #14163f;
+  color: #f4ecd6;
+  font: 900 11px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dfab-rim.is-l { right: calc(50% + var(--sn-fab-size) / 2 - 8px); }
+.dfab-rim.is-r { left: calc(50% + var(--sn-fab-size) / 2 - 8px); }
+.dfab-rim.is-alert { border-color: #c896ff; background: #2a1748; color: #f1e4ff; animation: dfab-alert 2.4s ease-in-out infinite; }
+@keyframes dfab-alert { 50% { box-shadow: 0 0 0 3px rgba(200, 150, 255, .25), 0 2px 8px rgba(0, 0, 0, .5); } }
+.dfab-rim:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dfab-rim[hidden] { display: none; }
+
+/* One line under the FAB: what the Knight is doing right now. */
+.dfab-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(1px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+  width: min(86vw, 360px);
+  margin: 0;
+  overflow: hidden;
+  transform: translateX(-50%);
+  color: #d6d8f0;
+  font: 700 11px/1.2 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.dfab-hint .ck-dot { display: inline-block; width: 6px; height: 6px; margin-right: 5px; vertical-align: 1px; }
+
+/* The knight face turns over to the S as a tray opens, and back. */
+body.dfab-on .sn-fab.dfab-flip .sn-emblem { animation: dfab-flip .34s ease-in-out; }
+@keyframes dfab-flip { 0% { transform: rotateY(0); } 45%, 55% { transform: rotateY(90deg) scale(.94); } 100% { transform: rotateY(0); } }
+
+/* ---- Trays -------------------------------------------------------------------
+   The Siege/Arena tray frame: gold rim, rounded top, resting on the wings with a
+   divot round the FAB's ring. */
+.dfab-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--sn-z, 46) - 3);
+  background: rgba(3, 6, 14, .42);
+  animation: dfab-fade .2s ease both;
+}
+@keyframes dfab-fade { from { opacity: 0; } }
+.dfab-tray,
+body.dfab-on #ckModal.is-tray .ck-modal-card {
+  --dfab-el: #e6bc70;
+  box-sizing: border-box;
+  border: 2px solid var(--dfab-rim);
+  border-radius: 20px 20px 0 0;
+  background:
+    radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2),
+      transparent calc(var(--sn-flank-r, 36px) + .5px),
+      var(--dfab-rim) calc(var(--sn-flank-r, 36px) + 1px),
+      var(--dfab-rim) calc(var(--sn-flank-r, 36px) + 2px),
+      transparent calc(var(--sn-flank-r, 36px) + 2.5px)) border-box,
+    var(--dfab-surface) border-box;
+  -webkit-mask: radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  mask: radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, .5);
+  animation: dfab-tray-in .3s cubic-bezier(.2, .9, .3, 1) both;
+}
+.dfab-tray {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sn-dock-h) - 10px);
+  z-index: calc(var(--sn-z, 46) - 2);
+  width: var(--dfab-tray-w);
+  max-height: min(calc(var(--sg-vh, 100dvh) - var(--sn-dock-h) - var(--sn-sat, 0px) - 24px), 560px);
+  margin: 0 auto;
+  padding: 12px 12px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: #f4ecd6;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+}
+.dfab-tray > * { flex-shrink: 0; }
+@keyframes dfab-tray-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (min-width: 700px) {
+  body.dfab-on { --dfab-tray-w: min(520px, calc(100vw - 40px)); }
+}
+
+/* Nameplate: the knight's portrait, gold name, ribbon. */
+.dfab-plate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid rgba(217, 180, 95, .4);
+  border-radius: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dfab-el) 26%, transparent), transparent 70%), rgba(8, 12, 32, .45);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.dfab-plate { width: 100%; cursor: pointer; touch-action: manipulation; }
+.dfab-sigil {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 2px solid var(--dfab-rim);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--dfab-el) 55%, #1a1c52), #0a0f28 78%);
+  font-size: 19px;
+}
+.dfab-sigil img { width: 100%; height: 100%; object-fit: cover; object-position: center 16%; transform: scale(1.3); }
+.dfab-plate-text { display: grid; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.dfab-plate-text b { overflow: hidden; color: #fff3d2; font: 700 17px/1.1 Georgia, serif; text-overflow: ellipsis; white-space: nowrap; }
+.dfab-ribbon { display: flex; flex-wrap: wrap; gap: 4px 10px; color: rgba(232, 220, 190, .8); font: 800 10.5px/1.2 system-ui, sans-serif; letter-spacing: .04em; }
+.dfab-plate-go { flex: 0 0 auto; color: var(--dfab-rim); font: 900 11px/1 system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+
+.dfab-label { margin: 4px 2px 0; color: var(--dfab-rim); font: 900 10px/1 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+.dfab-title { color: var(--dfab-rim); font: 900 11px/1 system-ui, sans-serif; letter-spacing: .18em; text-align: center; text-transform: uppercase; }
+
+/* What is running, one row each. */
+.dfab-now { display: grid; gap: 5px; }
+.dfab-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 6px 12px 6px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 180, 95, .32);
+  border-radius: 12px;
+  background: rgba(8, 12, 32, .45);
+  color: #f4ecd6;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dfab-row:disabled { cursor: default; opacity: .55; }
+.dfab-row:not(:disabled):active { transform: scale(.985); }
+.dfab-row:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dfab-row.is-on { border-color: #ffd27a; background: linear-gradient(90deg, rgba(255, 201, 90, .16), rgba(8, 12, 32, .45) 70%); }
+.dfab-row.is-hot { border-color: rgba(255, 210, 122, .8); box-shadow: 0 0 12px rgba(255, 201, 90, .25) inset; }
+.dfab-row-ico { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(255, 240, 200, .07); font-size: 18px; line-height: 1; }
+.dfab-row-ico .ck-portrait, .dfab-row-ico img { width: 32px; height: 32px; border-radius: 10px; object-fit: cover; }
+.dfab-row-ico .ck-portrait { border: 0; box-shadow: none; }
+.dfab-row-ico .ck-ico { width: 32px; height: 32px; }
+.dfab-row-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.dfab-row-text b { overflow: hidden; font: 800 13.5px/1.15 ui-rounded, system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.dfab-row-text small { overflow: hidden; color: rgba(214, 216, 240, .78); font: 700 10.5px/1.2 system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.dfab-row-text small.is-warn { color: #ffc38a; }
+.dfab-row-end { flex: 0 0 auto; color: #f1d68f; font: 900 12px/1 ui-rounded, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.dfab-row-end.is-dim { color: rgba(214, 216, 240, .55); }
+.dfab-row .ck-dot { flex: 0 0 8px; }
+.dfab-row-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, .07); }
+.dfab-row-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6fd59a, #c6f5a1); transition: width .6s linear; }
+.dfab-badge {
+  flex: 0 0 auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #c896ff;
+  color: #1a1030;
+  font: 900 10.5px/18px system-ui, sans-serif;
+  text-align: center;
+}
+
+/* Section tiles: the old tab bar as the tray's map of the Dominion. */
+.dfab-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.dfab-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 72px;
+  padding: 8px 4px 7px;
+  border: 1px solid rgba(217, 180, 95, .42);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 240, 200, .08), rgba(255, 240, 200, .02)), rgba(8, 12, 32, .5);
+  color: #f4ecd6;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dfab-tile b { font: 800 12px/1.1 ui-rounded, system-ui, sans-serif; }
+.dfab-tile-ico {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--tile, var(--dfab-rim));
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, color-mix(in srgb, var(--tile, #2c3374) 45%, #1a1c52), #0a0f28 78%);
+  font-size: 17px;
+  line-height: 1;
+}
+.dfab-tile.is-on { border-color: #ffd27a; background: linear-gradient(180deg, color-mix(in srgb, var(--tile, #ffd27a) 30%, transparent), rgba(8, 12, 32, .5)); box-shadow: 0 0 14px rgba(255, 201, 90, .3); }
+.dfab-tile .dfab-badge { position: absolute; top: 5px; right: 5px; }
+.dfab-tile:active { transform: scale(.97); }
+.dfab-tile:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dfab-tile[data-arg="base"] { --tile: var(--earth, #c9925a); }
+.dfab-tile[data-arg="knight"] { --tile: var(--electric, #f6d24a); }
+.dfab-tile[data-arg="company"] { --tile: var(--poison, #a46bd6); }
+.dfab-tile[data-arg="work"] { --tile: var(--fire, #ff6b3d); }
+.dfab-tile[data-arg="expedition"] { --tile: var(--water, #4aa8ff); }
+.dfab-tile[data-arg="wilds"] { --tile: var(--wind, #7fd8a8); }
+.dfab-tile[data-arg="realm"] { --tile: var(--psychic, #ff6fb1); }
+
+/* Tools: small pills under the tiles. */
+.dfab-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dfab-tools.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dfab-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid rgba(217, 180, 95, .38);
+  border-radius: 12px;
+  background: rgba(8, 12, 32, .45);
+  color: #f4ecd6;
+  font: 800 12px/1.15 ui-rounded, system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dfab-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dfab-link.is-gold { border-color: #ffd27a; background: linear-gradient(180deg, #fff0b8, #ffc95a 48%, #e89a2a); color: #3b2306; }
+.dfab-link.is-danger { border-color: rgba(240, 160, 144, .6); color: #ffd2c8; }
+.dfab-link.is-on { border-color: #ffd27a; color: #ffe7a8; }
+.dfab-note { margin: 0 2px; color: rgba(214, 216, 240, .75); font: 600 11.5px/1.35 system-ui, sans-serif; }
+.dfab-empty { margin: 6px 0; color: #aeb3d8; font: 700 12px/1.4 system-ui, sans-serif; text-align: center; }
+
+@media (max-width: 359px) {
+  .dfab-tiles { gap: 5px; }
+  .dfab-tile { min-height: 64px; }
+  .dfab-tile b { font-size: 11px; }
+}
+/* Landscape phones: the tray gets the height it can and keeps tiles in one row. */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.dfab-on { --dfab-tray-w: min(620px, calc(100vw - 40px)); }
+  .dfab-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .dfab-tile { min-height: 60px; }
+}
+
+/* ---- Dialogs dock on the wings ----------------------------------------------
+   Every dialog but the knight creator and the guide comes up as a tray: Back on
+   the left wing, its main button mirrored on the right. */
+body.dfab-on #ckModal { z-index: calc(var(--sn-z, 46) - 2); }
+body.dfab-on #ckModal.is-tray {
+  place-items: end center;
+  padding: calc(12px + var(--sn-sat, var(--sat, 0px))) 0 calc(var(--sn-dock-h) - 10px);
+  background: rgba(3, 6, 14, .5);
+  backdrop-filter: blur(2px);
+}
+body.dfab-on #ckModal.is-tray .ck-modal-card {
+  width: min(560px, calc(100% - 16px));
+  max-height: 100%;
+  padding: 16px 14px 30px;
+}
+body.dfab-on #ckModal.is-tray[data-kind="report"] .ck-modal-card { width: min(900px, calc(100% - 16px)); }
+body.dfab-on #ckModal.is-tray[data-kind="inv"] .ck-modal-card,
+body.dfab-on #ckModal.is-tray[data-kind="mentor"] .ck-modal-card { width: min(640px, calc(100% - 16px)); }
+/* Back is on the wing, so a dialog's own Close goes. */
+body.dfab-on #ckModal.is-tray .ck-actions > [data-act="close-modal"]:not(.is-primary) { display: none; }
+body.dfab-on #ckModal.is-tray .ck-actions:not(:has(> :not([data-act="close-modal"]))) { display: none; }
+body.dfab-on #ckModal[data-kind="coach"] { z-index: calc(var(--sn-z, 46) - 4); }
+
+/* A tapped row that scrolls to a part of the page lights it briefly. */
+.dfab-flash { animation: dfab-flash 1.2s ease-out; }
+@keyframes dfab-flash { 0%, 30% { box-shadow: 0 0 0 3px rgba(255, 210, 122, .85), 0 0 24px rgba(255, 201, 90, .55); } 100% { box-shadow: none; } }
+
+/* Tablets: a larger FAB (shield-navigation.css's tablet sizes) and a roomier tray. */
+@media (min-width: 600px) and (orientation: portrait) {
+  .dfab-wing-text > span { font-size: 16px; }
+  .dfab-tile { min-height: 84px; }
+  .dfab-tile b { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dfab-tray, body.dfab-on #ckModal.is-tray .ck-modal-card, .dfab-scrim { animation: none; }
+  body.dfab-on .sn-fab.dfab-flip .sn-emblem, .dfab-rim.is-alert, .dfab-flash { animation: none; }
+}
