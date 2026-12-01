@@ -7621,3 +7621,124 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
 }
 .sg-stage-convo-send button svg { width:16px; height:16px; fill:currentColor; }
 .sg-stage-convo-send button:active { transform:translateY(1px); }
+
+/* ==========================================================================
+   Profile round the shield FAB (portrait phones; home-redesign.js
+   syncProfileFab sets body.sg-pfab on the profile screen only).
+   The FAB wears the player's face; Friends | Match history ride its wings;
+   the plates move into the player tray, and Showcase / Customize open the
+   profile editor in the tray's place. Geometry is shield-navigation.css's
+   (--sn-fab-*, --sn-flank-*, --sn-dock-h), as in Siege's siege-fab.css.
+   ========================================================================== */
+body:not(.sg-pfab) .sg-pdock,
+body:not(.sg-pfab) .sg-ptray { display:none !important; }
+body.sg-pfab {
+  --pt-rim:#d9b45f;
+  --pt-surface:linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
+  --pt-w:calc(2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, 210px)
+    + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+}
+/* The plates are in the tray now, so the profile header leads the screen. */
+body.sg-pfab .sg-app[data-screen="profile"] .sg-profile-nav { display:none; }
+/* The plates' block carried the top bar's clearance (62px + inset); the
+   scroller takes it over, so the crest starts under the bar and scrolls
+   beneath it. */
+body.sg-pfab .sg-app[data-screen="profile"] .sg-scroll {
+  padding-top:calc(62px + var(--sg-sat, 0px));
+  padding-bottom:calc(var(--sn-dock-h, 88px) + 14px);
+}
+
+/* Dock wings */
+.sg-pdock { --sn-dock-fill:rgba(8,9,30,.9); }
+.sg-pwing { font-size:14px; gap:6px; flex-direction:row; text-decoration:none; }
+/* "Match history" needs the wing's whole width, so it goes without an icon. */
+.sg-pwing[data-pwing="history"] svg { display:none; }
+.sg-pwing svg { flex:0 0 auto; width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.sg-pwing span { overflow:hidden; text-overflow:ellipsis; }
+.sg-pwing-back { --flank-rim:rgba(180,200,255,.5); --flank-bg:linear-gradient(180deg,#283458,#101628); --flank-ink:#e6ecff; }
+@media (max-width:360px) {
+  .sg-pwing { font-size:13px; gap:5px; } .sg-pwing svg { width:15px; height:15px; }
+  .sg-pwing[data-pwing="history"] { font-size:12px; letter-spacing:0; padding-left:16px; }
+}
+
+/* Player tray: rises from the dock, cut round the FAB like Siege's. */
+.sg-ptray, body.sg-pfab .sg-prof-sheet .sg-sheet-card {
+  box-sizing:border-box;
+  width:var(--pt-w);
+  margin:0 auto;
+  border:2px solid var(--pt-rim);
+  border-radius:20px 20px 0 0;
+  background:
+    radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2),
+      transparent calc(var(--sn-flank-r, 36px) + .5px),
+      var(--pt-rim) calc(var(--sn-flank-r, 36px) + 1px),
+      var(--pt-rim) calc(var(--sn-flank-r, 36px) + 2px),
+      transparent calc(var(--sn-flank-r, 36px) + 2.5px)) border-box,
+    var(--pt-surface) border-box;
+  -webkit-mask:radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  mask:radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  box-shadow:0 -12px 30px rgba(0,0,0,.5);
+  color:#f4ecd6;
+}
+.sg-ptray {
+  position:fixed; left:0; right:0; bottom:calc(var(--sn-dock-h, 88px) - 10px);
+  z-index:calc(var(--sn-z, 75) - 2);
+  max-height:min(66dvh, 470px); overflow-y:auto;
+  padding:12px 12px 26px;
+  display:flex; flex-direction:column; gap:10px;
+}
+.sg-ptray[hidden] { display:none; }
+.sg-ptray.is-in { animation:sgPtrayIn .32s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes sgPtrayIn { from { opacity:0; transform:translateY(18px) scale(.97); } to { opacity:1; transform:none; } }
+.sg-pplate {
+  display:flex; align-items:center; gap:10px; padding:6px 10px 6px 6px;
+  border:1px solid rgba(217,180,95,.4); border-radius:14px;
+  background:linear-gradient(90deg, color-mix(in srgb, var(--el) 26%, transparent), transparent 70%), rgba(8,12,32,.45);
+}
+.sg-pplate .sg-crest-ring { width:46px; height:46px; flex:0 0 46px; }
+.sg-pplate .sg-crest-ring i { font-size:18px; }
+.sg-pplate-text { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; }
+.sg-pplate-text b { font-family:var(--serif); font-size:20px; font-weight:600; color:#ffe9b0; line-height:1.1; }
+.sg-pplate-text small { font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:rgba(214,216,240,.75);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.sg-pplate-text .sg-crest-title { margin:0; }
+.sg-ptiles { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+.sg-ptile {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  min-height:84px; padding:9px 6px;
+  border:1px solid rgba(217,180,95,.45); border-radius:14px;
+  background:linear-gradient(180deg, rgba(255,240,200,.08), rgba(255,240,200,.02)), rgba(8,12,32,.5);
+  color:#f4ecd6; font:inherit; text-decoration:none; cursor:pointer; touch-action:manipulation;
+}
+.sg-ptile b { font-size:13px; font-weight:800; line-height:1.1; }
+.sg-ptile small { font-size:10px; font-weight:600; color:rgba(214,216,240,.75); text-align:center; line-height:1.15; }
+.sg-ptile-ico { display:grid; place-items:center; width:34px; height:34px; border:1.5px solid var(--pt-rim); border-radius:50%;
+  background:radial-gradient(circle at 40% 30%, #2c3374, #0a0f28 78%); }
+.sg-ptile-ico svg { width:18px; height:18px; fill:none; stroke:#f2d48a; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.sg-ptile-badge { position:absolute; top:6px; right:8px; min-width:18px; height:18px; padding:0 5px; border-radius:9px;
+  background:#e2554a; color:#fff; font:800 10px/18px system-ui, sans-serif; font-style:normal; }
+.sg-ptile:active { transform:translateY(1px); filter:brightness(1.15); }
+
+/* The editor opens in the tray's place: same width, rim and FAB cut, no
+   full-screen dim, and the dock's wings (Menu/Cancel | Save) stand in for its
+   own buttons. */
+body.sg-pfab .sg-prof-sheet {
+  position:fixed; inset:0 0 calc(var(--sn-dock-h, 88px) - 10px) 0;
+  z-index:calc(var(--sn-z, 75) - 2);
+  background:rgba(3,6,12,.25); backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+body.sg-pfab .sg-prof-sheet .sg-sheet-card {
+  max-height:min(72dvh, 600px);
+  padding:0 14px 30px;
+}
+body.sg-pfab .sg-prof-sheet .sg-sheet-grab,
+body.sg-pfab .sg-prof-sheet .sg-prof-x,
+body.sg-pfab .sg-prof-sheet .sg-prof-actions { display:none; }
+body.sg-pfab .sg-prof-sheet-head { justify-content:center; padding:12px 0 6px; }
+body.sg-pfab .sg-prof-sheet-head h3 { font-family:system-ui, sans-serif; font-size:11px; font-weight:900; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--pt-rim); }
+
+/* The player's face on the FAB is an avatar or card art, not a knight
+   portrait: shown whole rather than zoomed to a face. */
+.sn-fab.sn-fab-player.sn-fab-knight .sn-emblem > img:not(.sn-face-outgoing),
+.sn-fab.sn-fab-player.sn-fab-knight .sn-emblem > img.sn-face-incoming.is-in { transform:scale(1.05); object-position:center 30%; }

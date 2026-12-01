@@ -1,5 +1,23 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Hub profile built round the shield FAB (portrait phones).**
+  - **Change (`home-redesign.js?v=186`, `home-redesign.css?v=188`, `shield-navigation.js?v=12` in every page that loads it).** On `/profile`, on a portrait phone (`PFAB_QUERY`: max-width 767px, portrait; `body.sg-pfab`), the profile follows Siege's FAB layout:
+    - **Header first.** The Profile / Friends / Messages / Lobbies / Recent matches plates are hidden. The scroller takes their top-bar clearance (62px + inset), so the crest leads under the top bar.
+    - **Dock.** `profileDockMarkup` puts Friends (left, to Social › Friends) and Match history (right, gold) on the FAB's wings. Match history toggles the in-place history view (`data-profile-history`), and the wing relabels to "Profile" while it shows.
+    - **Player FAB.** `syncProfileFab` gives the FAB the player's face (avatar URL, element notch, or the Signature card's art; class `sn-fab-player` shows it whole). Tapping it opens the player tray, and the face morphs into the S. `setFabFace` gained an `animate` option so the morph also runs in the hub, where before it only ran in battle. Tapping the S then summons the main navigation, and when that closes without a trip the face comes back.
+    - **Tray.** `playerTrayMarkup` shows a nameplate plus tiles: Profile, Showcase, Customize, Friends, Messages (unread badge), Lobbies. Guests get Profile, Friends, Messages and Lobbies. The wings over it read Back | Close, and a tap outside closes it.
+    - **Editor in the tray.** Showcase and Customize (and the crest's own Customize) open the existing profile editor in the tray's place. It is restyled to the tray's width, gold rim and FAB cut, with no full-screen dim, and its grab, × and Cancel/Save are hidden. A MutationObserver on the sheet switches the wings to "‹ Menu" (or "Cancel" when opened from the crest) | Save. Those wings proxy the sheet's own close and save, and ‹ Menu returns to the tray.
+    - **Scope.** Every other screen and layout (desktop, landscape, tablets) keeps the plates. Leaving the profile resets the FAB to the S and clears the click handler.
+  - **Verification.** Local `/profile` in headless Chromium at 390x844, both as a guest and with `/api/auth/me` and settings mocked as a signed-in player:
+    - Crest at 62px with no plates; wings Friends | Match history; FAB face = player.
+    - FAB → tray open, face S, six tiles, wings Back | Close.
+    - Showcase → editor in the tray with ‹ Menu | Save. ‹ Menu → tray. Customize → Look tab, ‹ Menu → tray.
+    - Close → face back. Match history → list, wing "Profile"; again → profile, wing "Match history".
+    - FAB → tray → S → main shield opens; closing it → player face.
+    - Friends → /social with the FAB reset.
+    - At 320x568 both wing labels fit. 1920x1080 and 844x390 keep the plates, with no `sg-pfab`.
+    - No page errors.
+
 - December 1, 2026 **Siege battle menu opens without scrolling.**
   - **Change (`adventure.js?v=203`).** `fitBattleMenuTray` capped the battle menu's root page at the battlefield's lower edge. Once the ledger strip was removed and the arena grew, that left about 210px at 390x844, so the menu's six tiles needed scrolling.
     - The root page is now sized to its content like the SiegeKnight page: it can rise past the battlefield edge, up to 8px under the speed tracker.
