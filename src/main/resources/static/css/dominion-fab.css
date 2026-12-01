@@ -402,3 +402,26 @@ body.dfab-on #ckModal[data-kind="coach"] { z-index: calc(var(--sn-z, 46) - 4); }
   .dfab-tray, body.dfab-on #ckModal.is-tray .ck-modal-card, .dfab-scrim { animation: none; }
   body.dfab-on .sn-fab.dfab-flip .sn-emblem, .dfab-rim.is-alert, .dfab-flash { animation: none; }
 }
+
+/* ---- The Keep's Grounds, edge to edge ----------------------------------------
+   On every screen the open Grounds scene fills the whole page: under the header
+   (which floats over a fade), under the dock, and past the shell's safe-area
+   padding (an absolute box covers the padding box). The scene's own HUD and the
+   buildings that sit on its floor move clear of the header and the wings. */
+body.dfab-on.dm-grounds-on .ck-main.dm-fill { position: absolute; inset: 0; z-index: 0; padding: 0; }
+body.dfab-on.dm-grounds-on .ck-top {
+  position: relative; z-index: 2;
+  background: linear-gradient(180deg, rgba(5, 8, 16, .72), rgba(5, 8, 16, .38) 70%, transparent);
+}
+body.dfab-on.dm-grounds-on .dm-grounds { flex: 1 1 auto; }
+body.dfab-on.dm-grounds-on .dm-grounds .dm-scene-box { border: 0; border-radius: 0; box-shadow: none; margin: 0; }
+body.dfab-on.dm-grounds-on .dm-hud-top {
+  top: calc(var(--dm-top-h, 60px) + 6px);
+  left: max(10px, var(--sal, 0px));
+  right: max(10px, var(--sar, 0px));
+}
+body.dfab-on.dm-grounds-on .dm-grounds .woodlot-hotspot,
+body.dfab-on.dm-grounds-on .dm-grounds .archive-hotspot { bottom: calc(var(--sn-dock-h) + 6px); }
+body.dfab-on.dm-grounds-on .dm-grounds .wall-hotspot { top: calc(var(--dm-top-h, 60px) + 15%); }
+/* A lighter dock fill over the scene, so the meadow still reads beneath the wings. */
+body.dfab-on.dm-grounds-on .dfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }

@@ -1,3 +1,9 @@
+Original prompt: The keep view should be end to end on all screens.
+
+- December 1, 2026 **Dominion Keep Grounds: the scene runs edge to edge.**
+  - **Change (`dominion.js?v=39`, `dominion-fab.css?v=2`).** On every screen size, the open Grounds scene no longer sits in a rounded box inset from the page. It fills the whole viewport (`.ck-main.dm-fill` goes absolute to `inset:0`; `body.dm-grounds-on` is set by `renderView`). The scene runs behind the header, which floats over a dark fade, and behind the FAB dock, whose fill is lighter here. It also extends past the safe-area padding. The resource row and objective pill sit just under the header (`--dm-top-h`, measured from `.ck-top`). Akhar's Wall moves down by the header height. The Woodlot and Archive sit just above the wings. Room interiors and the other Keep sections are unchanged.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium at 390×844, 320×568, 820×1180, 1920×1080 and 844×390: `.dm-scene-box` is exactly `0,0` to the window size at all five sizes. The HUD is 6px under the header bottom, and the Woodlot label ends 6px above the dock top. Screenshots show no clipped labels. No page errors.
+
 Original prompt: Take what we've learned from arena and Siege and create a FAB button system for Dominion with a knight and S FAB button. Contextually smart menus in the tray etc. Redesign the full menus and gameplay system of Dominion around the FAB.
 
 - December 1, 2026 **Dominion: the whole mode docks on the shield FAB (knight → S), with context wings and trays.**

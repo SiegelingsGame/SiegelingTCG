@@ -3126,7 +3126,11 @@
             d.innerHTML = '<span aria-hidden="true">💡</span><p>' + esc(hint) + '</p><button type="button" class="ck-pill" data-act="hint-ok" data-arg="' + S.ui.tab + '">Got it</button>';
             main.prepend(d);
         }
-        main.classList.toggle('dm-fill', S.ui.tab === 'base' && (S.ui.base || 'grounds') === 'grounds' && !S.ui.room);
+        const fill = S.ui.tab === 'base' && (S.ui.base || 'grounds') === 'grounds' && !S.ui.room;
+        main.classList.toggle('dm-fill', fill);
+        // The open Grounds run edge to edge under the header and the dock; the HUD clears the header.
+        document.body.classList.toggle('dm-grounds-on', fill);
+        if (fill) $('ckShell').style.setProperty('--dm-top-h', document.querySelector('.ck-top').offsetHeight + 'px');
         mountScene();
         decorateRoom();
         setBackdrop(tabScene());
