@@ -518,3 +518,45 @@ body.dfab-on.dm-room-on .dm-base-head .ck-chip { background: rgba(11, 16, 32, .7
   background: rgba(8, 12, 32, .45); box-shadow: none;
 }
 .dfab-room h3 { margin: 0 0 4px; font-size: 15px; }
+
+/* ---- Every page, one screen ---------------------------------------------------
+   stagePage() keeps what fits between the header and the dock; the rest becomes
+   panels in the left wing's tray. The page itself never scrolls (a lone block
+   under the header card may, as .dfab-fill; a screen too short for the header
+   card scrolls as a last resort, .is-tight). */
+body.dfab-on.dfab-staged .ck-main.dfab-stage {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: calc(var(--dm-top-h, 60px) + 4px) max(14px, var(--sar, 0px), calc((100% - 1400px) / 2)) calc(var(--sn-dock-h) + 8px) max(14px, var(--sal, 0px), calc((100% - 1400px) / 2));
+}
+body.dfab-on.dfab-staged .ck-main.dfab-stage > * { flex: 0 0 auto; margin-top: 0; margin-bottom: 0; }
+body.dfab-on.dfab-staged .ck-main.dfab-stage.is-tight { overflow-y: auto; }
+body.dfab-on.dfab-staged .ck-main.dfab-stage > .dfab-fill {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 10px;
+}
+body.dfab-on.dfab-staged .ck-top {
+  position: relative; z-index: 2;
+  background: linear-gradient(180deg, rgba(5, 8, 16, .72), rgba(5, 8, 16, .38) 70%, transparent);
+}
+/* A panel opened in the tray: the page's own cards on the tray's navy. */
+.dfab-tray[data-page="panel"] .dfab-room .ck-section-head { margin: 0; }
+.dfab-tray[data-page="panel"] .dfab-room .ck-banner { min-height: 0; }
+
+/* The page's own menu of what did not fit: a grid of panel tiles in the space left. */
+body.dfab-on.dfab-staged .ck-main.dfab-stage > .dfab-panels {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px;
+}
+.dfab-panel-tile {
+  display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 52px; padding: 8px 10px; box-sizing: border-box;
+  border: 1px solid rgba(217, 180, 95, .4); border-radius: 14px;
+  background: linear-gradient(180deg, rgba(44, 51, 116, .86), rgba(16, 17, 58, .9));
+  color: #f4ecd6; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .3);
+}
+.dfab-panel-ico { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border: 1.5px solid #d9b45f; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #2c3374, #0a0f28 78%); font-size: 16px; line-height: 1; }
+.dfab-panel-tile b { flex: 1 1 auto; min-width: 0; overflow: hidden; font: 800 13px/1.15 ui-rounded, system-ui, sans-serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.dfab-panel-tile i { flex: 0 0 auto; color: #d9b45f; font: 900 16px/1 system-ui, sans-serif; font-style: normal; }
+.dfab-panel-tile:active { transform: scale(.98); }
+.dfab-panel-tile:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
