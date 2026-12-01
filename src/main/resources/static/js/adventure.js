@@ -5592,20 +5592,15 @@
   /** Mid-flip card face swap during evolution — shows a random evolved move. */
   function applyPreviewToCardNode(node, preview, ownerId, ownerName) {
     if (!preview) return;
-    var effCls = effectClass(preview.effect);
     node.className = 'playcard ' + elClass(preview.element) + ' card-transform';
     node.dataset.owner = ownerId;
-    var statusLine = '';
-    if (preview.status && preview.statusChance) {
-      var meta = STATUS_META[preview.status] || { icon: '', label: preview.status };
-      statusLine = '<div class="pc-status">' + meta.icon + ' ' + preview.statusChance + '% ' + meta.label + '</div>';
-    }
-    node.innerHTML = '<div class="pc-cost' + (preview.actionCost === 0 ? ' free' : '') + '">' + preview.actionCost + '</div>' +
-      '<div class="pc-name">' + esc(preview.name) + '</div>' +
-      '<div class="pc-owner">' + icon(preview.element) + ' ' + esc(ownerName) + '</div>' +
-      '<div class="pc-eff ' + effCls + '">' + effectLabel(preview) + '</div>' +
-      statusLine +
-      '<div class="pc-desc">' + esc(preview.description || '') + '</div>';
+    var face = {};
+    for (var k in preview) { if (Object.prototype.hasOwnProperty.call(preview, k)) face[k] = preview[k]; }
+    face.ownerId = ownerId;
+    face.ownerName = ownerName;
+    node.innerHTML = playCardMarkup(face);
+    applyCardFrame(node);
+    fitPlayCards(node.parentNode);
   }
 
   /** Re-render the hand after evolution, morphing cards into evolved-move previews first. */
@@ -5852,35 +5847,186 @@
       (card.instanceId === state.selectedCardId ? ' selected' : '');
   }
 
-  function playCardMarkup(card) {
-    var statusLine = '';
+  // The hand draws each move on the Arena's painted Siegeling frame
+  // (img/frames/frame-<family>-<rarity>.webp, the same files game.js maps in
+  // ELEMENT_FRAME_CLASS): the caster's art in the window, "Siegeling · Move"
+  // across the top, and the bottom info panel — where the Arena prints HP and
+  // stats — given over entirely to what this one move does.
+  var CARD_FRAME_FAMILY = {
+    FIRE: 'fire-metal', METAL: 'metal', EARTH: 'earth', PSYCHIC: 'psychic',
+    POISON: 'poison', ICE: 'ice-water', WATER: 'water', WIND: 'air-electric',
+    AIR: 'air-electric', ELECTRIC: 'electric', LIGHT: 'light', SHADOW: 'shadow',
+    UNDEAD: 'undead', NEUTRAL: 'neutral'
+  };
+  var CARD_FRAME_RARITIES = { COMMON: 1, UNCOMMON: 1, RARE: 1, EPIC: 1, LEGENDARY: 1 };
+
+  function cardFrameUrl(element, rarity) {
+    var family = CARD_FRAME_FAMILY[String(element || 'NEUTRAL').toUpperCase()] || 'neutral';
+    var tier = String(rarity || 'COMMON').toUpperCase();
+    if (!CARD_FRAME_RARITIES[tier]) tier = 'COMMON';
+    return '/img/frames/frame-' + family + '-' + tier.toLowerCase() + '.webp';
+  }
+
+  /** Who plays the card: an ally on the field, or the Knight for kit cards. */
+  function cardOwnerUnit(card) {
+    var b = state.run && state.run.battle;
+    if (!b || !card) return null;
+    // Kit cards are owned by "knight-<knightId>" (SiegeCombatEngine.KNIGHT_OWNER_PREFIX),
+    // not by the knight unit's own id.
+    if (b.knight && (b.knight.id === card.ownerId || String(card.ownerId || '').indexOf('knight-') === 0)) return b.knight;
+    var all = b.allies || [];
+    for (var i = 0; i < all.length; i++) { if (all[i].id === card.ownerId) return all[i]; }
+    return null;
+  }
+
+  var CARD_TARGET_META = {
+    ENEMY_SINGLE: { icon: '🎯', label: 'Foe' },
+    ALL_ENEMIES: { icon: '💥', label: 'All foes' },
+    ALLY_SINGLE: { icon: '🤝', label: 'Ally' },
+    ALLY_ALL: { icon: '🛡️', label: 'All allies' },
+    SELF: { icon: '🔆', label: 'Self' }
+  };
+  // One glyph per effect for the top-centre notch, so a fanned hand reads by
+  // shape before the text does.
+  var CARD_EFFECT_GLYPH = {
+    DAMAGE: '⚔️', EXECUTE: '☠️', HEAL: '➕', MAX_HP_BOOST: '❤️', SHIELD: '🛡️',
+    BUFF_ATK: '💪', BUFF_SPD: '💨', SLOW: '🐌', STUN: '💫', DRAW: '🃏',
+    GAIN_AP: '⚡', SWAP: '⇄', EVOLVE: '🌟'
+  };
+
+  /** The effect line without effectLabel's " (all)": the target chip says it. */
+  function cardEffectText(card) {
+    return effectLabel(card).replace(/ \(all\)$/, '');
+  }
+
+  function cardGaugeRow(card, verb) {
+    var max = card.gaugeMax || 5;
+    var have = card.gauge == null ? max : Math.min(card.gauge, max);
+    var ready = have >= max;
+    return '<div class="pcf-row pcf-gauge' + (ready ? ' is-ready' : '') + '">' +
+      '<div class="pcf-gaugebar"><i style="width:' + Math.round(100 * have / Math.max(1, max)) + '%"></i>' +
+      '<span>' + (ready ? '✓ ' + verb + ' ready' : '⏳ ' + have + '/' + max + ' AP') + '</span></div></div>';
+  }
+
+  /** Panel for an ordinary move (and a Signature): effect → target, status,
+   *  Advantage rider, then the move's own rules text in whatever room is left. */
+  function moveCardPanel(card) {
+    var tgt = CARD_TARGET_META[card.target];
+    var rows = '<div class="pcf-row pcf-main ' + effectClass(card.effect) + '">' +
+      '<span class="pcf-eff">' + cardEffectText(card) + '</span></div>';
+    if (tgt && card.effect !== 'DRAW' && card.effect !== 'GAIN_AP') {
+      rows += '<div class="pcf-row pcf-tgt">' + tgt.icon + ' ' + esc(tgt.label) + '</div>';
+    }
     if (card.status && card.statusChance) {
       var meta = STATUS_META[card.status] || { icon: '', label: card.status };
-      statusLine = '<div class="pc-status">' + meta.icon + ' ' + card.statusChance + '% ' + meta.label + '</div>';
+      rows += '<div class="pcf-row pcf-status" title="' + esc(meta.tip || '') + '">' + meta.icon + ' ' +
+        card.statusChance + '% ' + esc(meta.label) + '</div>';
     }
-    // A locked evolution or Signature card shows its gauge instead of the description.
-    var gaugeLine = '';
-    if ((card.effect === 'EVOLVE' || card.signature) && card.gauge != null && card.gauge < card.gaugeMax) {
-      gaugeLine = '<div class="pc-gauge"><div class="pc-gaugefill" style="width:' +
-        Math.round(100 * card.gauge / Math.max(1, card.gaugeMax)) + '%"></div>' +
-        '<span>' + (card.signature ? '✦ ' : '🌟 ') + card.gauge + '/' + card.gaugeMax + ' AP</span></div>';
+    if (card.signature) {
+      rows += card.gauge != null ? cardGaugeRow(card, 'Ultimate') : '';
+      rows += '<div class="pcf-row pcf-req">✦ Once per battle</div>';
     }
-    var sigTag = card.signature ? '<div class="pc-sig">✦ ULTIMATE</div>' : '';
-    // Cost as pips against the AP held (lit = covered, hollow = missing); the
-    // phone dock shows these instead of the number badge (siege-fab.css).
+    if (card.advantaged && card.advantageText) {
+      rows += '<div class="pcf-row pcf-adv">◆ ' + esc(card.advantageText) + '</div>';
+    }
+    // The Signature's description restates the gauge rule the rows above
+    // already draw; its effect text is the part after the first sentence.
+    var desc = String(card.description || '');
+    if (card.signature) desc = desc.replace(/^ULTIMATE[^.]*\.\s*/, '');
+    if (desc) rows += '<div class="pcf-desc">' + esc(desc) + '</div>';
+    return rows;
+  }
+
+  /** Panel for an Evolution card: only what it takes to play it. */
+  function evolveCardPanel(card) {
+    var owner = card.ownerName || 'This Siegeling';
+    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 → <b>' +
+        esc(card.evolveToName || 'next form') + '</b></span></div>' +
+      '<div class="pcf-row pcf-req">⚔️ Use ' + (card.gaugeMax || 5) + ' AP of ' + esc(owner) + ' moves</div>' +
+      cardGaugeRow(card, 'Evolve') +
+      '<div class="pcf-desc">⏱ ' + esc(owner) + ' stays evolved for the rest of this battle.</div>';
+  }
+
+  /** Kit moves are named "<Knight>: <Move>"; the owner line already says who. */
+  function moveTitle(card) {
+    var name = String(card.name || ''), owner = String(card.ownerName || '');
+    return owner && name.indexOf(owner + ': ') === 0 ? name.slice(owner.length + 2) : name;
+  }
+
+  function playCardMarkup(card) {
+    var owner = cardOwnerUnit(card);
+    var evo = card.effect === 'EVOLVE';
+    var ownerArt = (owner && owner.artUrl) || '';
+    var art = evo ? (card.evolveToArtUrl || ownerArt) : ownerArt;
+    var frameEl = evo ? (card.evolveToElement || card.element) : ((owner && owner.element) || card.element);
+    var frameRarity = evo ? card.evolveToRarity : (owner && owner.rarity);
     var held = state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0;
     var cost = card.actionCost || 0;
-    var pipHtml = '';
-    for (var pi = 0; pi < Math.min(cost, 6); pi++) pipHtml += '<i class="' + (pi < held ? 'lit' : '') + '"></i>';
-    var pips = '<div class="pc-pips' + (cost === 0 ? ' free' : '') + '">' + (cost === 0 ? 'Free' : pipHtml) +
-      (cost > held ? '<em>Need ' + (cost - held) + ' more</em>' : '') + '</div>';
-    return '<div class="pc-cost' + (card.actionCost === 0 ? ' free' : '') + '">' + card.actionCost + '</div>' + pips +
-      sigTag + '<div class="pc-name">' + esc(card.name) + '</div>' +
-      '<div class="pc-owner">' + icon(card.element) + ' ' + esc(card.ownerName) + '</div>' +
-      '<div class="pc-eff ' + effectClass(card.effect) + '">' + effectLabel(card) + '</div>' +
-      statusLine + gaugeLine +
-      (card.advantaged && card.advantageText ? '<div class="pc-advantage"><b>◆ ADVANTAGE</b> ' + esc(card.advantageText) + '</div>' : '') +
-      '<div class="pc-desc">' + esc(card.description || '') + '</div>';
+    var short = cost > held;
+    var costTitle = cost === 0 ? 'Free' : cost + ' AP' + (short ? ' — need ' + (cost - held) + ' more' : '');
+    // Top-right notch: the move's element, or on an Evolution card the form it
+    // evolves from (the Arena's "Evo" chip), so the precursor is never in doubt.
+    var corner = evo && ownerArt
+      ? '<div class="pcf-notch pcf-tr pcf-evofrom" title="Evolves from ' + esc(card.ownerName || '') + '">' +
+          '<img ' + artImgAttrs(ownerArt, 96) + ' alt="" decoding="async"></div>'
+      : '<div class="pcf-notch pcf-tr pcf-el" title="' + esc(card.element || '') + '">' + icon(card.element) + '</div>';
+    var title = evo
+      ? '<span class="pcf-owner">' + esc(card.ownerName || '') + ' · Evolve</span><span class="pcf-name">' + esc(card.evolveToName || card.name) + '</span>'
+      : '<span class="pcf-owner">' + esc(card.ownerName || '') + '</span><span class="pcf-name">' + esc(moveTitle(card)) + '</span>';
+    // A SiegeKnight's art is already a full card on this same template, so a
+    // kit card wears it whole instead of framing it a second time. The plain
+    // element frame stays underneath in case that art fails to load.
+    var knightCard = !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
+    var frameUrl = cardFrameUrl(frameEl, frameRarity);
+    if (knightCard) { frameUrl = ownerArt; art = ''; }
+    var artFallback = 'this.parentNode.className=\'pcf-art pcf-art-fallback\';this.outerHTML=\'<span>' + icon(frameEl) + '</span>\'';
+    return (knightCard ? '<div class="pcf-art"></div>' : art
+      ? '<div class="pcf-art"><img ' + artImgAttrs(art, 240, artFallback) + ' alt="" decoding="async" draggable="false"></div>'
+      : '<div class="pcf-art pcf-art-fallback"><span>' + icon(frameEl) + '</span></div>') +
+      '<div class="pcf-title">' + title + '</div>' +
+      '<div class="pcf-notch pcf-tl pcf-cost' + (cost === 0 ? ' free' : '') + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
+        (cost === 0 ? '0' : cost) + '<small>AP</small></div>' +
+      '<div class="pcf-notch pcf-tc pcf-kind">' + (CARD_EFFECT_GLYPH[card.effect] || '✦') + '</div>' +
+      corner +
+      (card.signature ? '<div class="pcf-ribbon sig">✦ ULTIMATE</div>' : evo ? '<div class="pcf-ribbon evo">🌟 EVOLUTION</div>' :
+        card.advantaged ? '<div class="pcf-ribbon adv">◆ ADVANTAGE</div>' : '') +
+      '<div class="pcf-panel">' + (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
+      '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) + '"></span>';
+  }
+
+  /** The painted frame rides on the card element itself (it is the card's
+   *  background), so callers stamp it after setting innerHTML. */
+  function applyCardFrame(node) {
+    var src = node.querySelector('.pcf-frame-src');
+    if (!src) return;
+    node.classList.add('pc-framed');
+    node.style.setProperty('--pcf-frame', 'url("' + src.getAttribute('data-frame') + '")');
+    node.style.setProperty('--pcf-frame-base', 'url("' + src.getAttribute('data-base') + '")');
+  }
+
+  /** Shrinks a panel's type until its fixed rows fit; the rules text below
+   *  them only ever takes the room that is left, so it never forces a shrink. */
+  function fitPlayCards(root) {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.pcf-panel'), function (panel) {
+      panel.style.removeProperty('--pcf-fit');
+      if (!panel.clientHeight) return;
+      var fit = 1;
+      while (panel.scrollHeight > panel.clientHeight + 1 && fit > 0.7) {
+        fit -= 0.06;
+        panel.style.setProperty('--pcf-fit', fit.toFixed(2));
+      }
+      // Rules text shows whole lines or none: a sliver of a cut-off line just
+      // reads as a rendering bug on a fanned card.
+      var desc = panel.querySelector('.pcf-desc');
+      if (!desc) return;
+      desc.style.display = '';
+      desc.style.webkitLineClamp = '';
+      var line = parseFloat(getComputedStyle(desc).lineHeight) || 10;
+      var lines = Math.floor((desc.clientHeight + 1) / line);
+      if (lines < 1) desc.style.display = 'none';
+      else desc.style.webkitLineClamp = String(lines);
+    });
   }
 
   // ---- hand sheet ---------------------------------------------------------
@@ -5958,6 +6104,7 @@
       var c = el('div', playCardClass(card) + (live ? '' : ' pile-card'));
       c.dataset.owner = card.ownerId;
       c.innerHTML = playCardMarkup(card);
+      applyCardFrame(c);
       if (live) {
         c.addEventListener('click', function () {
           toggleHandSheet(false);
@@ -5966,6 +6113,7 @@
       }
       grid.appendChild(c);
     });
+    fitPlayCards(grid);
   }
 
   /** Picking a card in the sheet hands it back to the fan focused — the same
@@ -6018,6 +6166,7 @@
       c.dataset.owner = card.ownerId;
       if (deal) c.style.setProperty('--deal-i', i);
       c.innerHTML = playCardMarkup(card);
+      applyCardFrame(c);
       setupCardDrag(c, card);
       hand.appendChild(c);
     });
@@ -6027,6 +6176,7 @@
     hand.scrollLeft = (deal || !wasDealt) ? (hand.scrollWidth - hand.clientWidth) / 2 : prevScrollLeft;
     if (sorted.length) hand.dataset.dealt = '1';
     layoutHandFan(hand);
+    fitPlayCards(hand);
   }
 
   /** Hand cards overflow a single screen, so the hand scrolls horizontally —

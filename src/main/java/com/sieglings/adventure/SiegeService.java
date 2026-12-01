@@ -5183,6 +5183,7 @@ public class SiegeService {
             if (advantaged) h.put("advantageText", SiegeAdvantage.riderText(spec.element(), spec.target()));
             h.put("needsTarget", spec.needsExplicitTarget());
             if (signature) h.put("signature", true);
+            putEvolveTarget(h, spec);
             if ((spec.effect() == Effect.EVOLVE || signature) && owner != null) {
                 h.put("gauge", Math.min(owner.getApSpent(), SiegeBattle.EVOLVE_GAUGE));
                 h.put("gaugeMax", SiegeBattle.EVOLVE_GAUGE);
@@ -5238,7 +5239,26 @@ public class SiegeService {
         m.put("ownerId", card.getOwnerId());
         m.put("ownerName", knightCard ? run.getKnightName() : (owner == null ? "" : owner.getName()));
         if (SiegeContentService.isSignature(spec)) m.put("signature", true);
+        putEvolveTarget(m, spec);
         return m;
+    }
+
+    /** Spec-id prefix {@link SiegeContentService#evolveCardSpec} stamps on an Evolution card. */
+    private static final String EVOLVE_SPEC_PREFIX = "evo:";
+
+    /**
+     * An Evolution card is drawn as the form it evolves into (the Arena's
+     * evolution card), so its face needs that form's name, art and rarity —
+     * the spec only carries the target id.
+     */
+    private void putEvolveTarget(Map<String, Object> m, AbilitySpec spec) {
+        if (spec.effect() != Effect.EVOLVE || spec.id() == null || !spec.id().startsWith(EVOLVE_SPEC_PREFIX)) return;
+        content.findAnySiegling(spec.id().substring(EVOLVE_SPEC_PREFIX.length())).ifPresent(evo -> {
+            m.put("evolveToName", evo.getName());
+            m.put("evolveToArtUrl", evo.getCardArtUrl());
+            m.put("evolveToRarity", evo.getRarity() == null ? null : evo.getRarity().name());
+            m.put("evolveToElement", evo.getElement() == null ? null : evo.getElement().name());
+        });
     }
 
     private Map<String, Object> serializeItem(SiegeItem item) {
@@ -5401,6 +5421,9 @@ public class SiegeService {
         // The form on screen (it changes as the unit evolves): the client keys the
         // player's sprite finish (Shiny / Gold / Gold Aura) to the card it shows.
         m.put("displayCardId", c.getDisplayCardId());
+        // Picks the rarity variant of the painted card frame the hand draws its moves on.
+        m.put("rarity", content.findAnySiegling(c.getDisplayCardId())
+                .map(s -> s.getRarity() == null ? null : s.getRarity().name()).orElse(null));
         m.put("itemId", c.getItemId());
         m.put("item", c.getItemId() == null ? null : serializeItem(content.findItem(c.getItemId())));
         m.put("alive", c.isAlive());

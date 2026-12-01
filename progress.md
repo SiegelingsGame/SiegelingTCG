@@ -1,5 +1,23 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege hand cards use the Arena's Siegeling card template.**
+  - **Card face (`adventure.js?v=179`, `adventure.css?v=119`).** `playCardMarkup` paints every move on the Arena's element/rarity frame (`img/frames/frame-*.webp`, the same families as `game.js` `ELEMENT_FRAME_CLASS`).
+    - The caster's art sits in the art window, under a title plate that reads "Siegeling / Move".
+    - The three top sockets hold the AP cost gem (red when you are short), an effect glyph, and the move's element.
+    - The bottom panel holds only this move, in icon-led rows: effect and value, target, status chance, the Advantage rider, a Signature's gauge and once-per-battle, then the rules text in whole lines only. There is no HP or Speed on the card.
+    - Type scales off the card width (`cqw`), and `fitPlayCards` shrinks a crowded panel.
+    - Evolution cards are drawn as the form they evolve into, with that form's frame and art. The precursor's art sits in the top-right socket, the Arena's "Evo" chip. The panel lists the requirement: the target form, "Use 5 AP of <owner> moves", the progress gauge, and that the form lasts the battle.
+    - Knight kit cards wear the SiegeKnight's own full-card art as the frame. The "<Knight>: " prefix is dropped from the move title.
+    - Children use a new `pcf-` prefix, so the old `.pc-*` phone rules (hidden descriptions, swapping the cost badge for pips) no longer reach them.
+  - **Server (`SiegeService`).** Hand and pile cards for an Evolution carry `evolveToName/ArtUrl/Rarity/Element`, read from the `evo:` spec id. Battle units carry `rarity`, which picks the frame variant.
+  - **Verification.**
+    - `node --check js/adventure.js`, `./mvnw -q -DskipTests compile`, and the Siege test classes: 290 run, 0 failures.
+    - Real run on local Spring Boot, headless Chromium, with art URLs mocked because local Firestore has none:
+      - 390x844 fan: frames resolve per owner (ice-water/fire-metal common, Raydile on fire-metal uncommon).
+      - Panels fit with no overflow, and the Evolve card shows the Raydile art and Sundile's thumb.
+      - 1920x1080 hand sheet: all six cards read in full, including the Pyla knight card.
+      - No page errors.
+
 - November 30, 2026 **Phone HUDs clear the iOS status-bar blur; end screen exits straight to loading.**
   - **Arena (`play-next.css?v=29`).** The phone HUD's name row starts right under the blur-and-darken band an installed iOS 26 web app draws ~40pt below the status bar (`--sn-sat` + 2px). Names and HP bars no longer smear. The thin split HP strip stays up in the status-bar inset.
   - **End screen (`game.js?v=382` on every page that includes it).** "Main Menu" now keeps the end screen up and disables its buttons until the hub replaces the page. Before, `leaveEndScreenToHome` reset the overlay first, so the board sat on screen for the whole navigation ("back to the arena, then loading"). A bfcache `pageshow` re-enables the buttons.
