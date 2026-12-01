@@ -961,6 +961,16 @@ body.siege-fab[data-screen="battleScreen"] .speed-track {
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
+/* The hand runs to the glass on both sides, so cards past the fan's edges
+   slide off-screen instead of stopping at a hard line 10px in. That line was
+   the app's side padding (#battleScreen clips to it), so the padding moves
+   onto the tracker and stage. The fan centres itself with 50% side padding. */
+body.siege-fab[data-screen="battleScreen"] .siege-app { padding-left: 0; padding-right: 0; }
+body.siege-fab[data-screen="battleScreen"] .battle-top,
+body.siege-fab[data-screen="battleScreen"] .battle-stage {
+  margin-left: max(10px, env(safe-area-inset-left, 0px));
+  margin-right: max(10px, env(safe-area-inset-right, 0px));
+}
 /* The ledger lives in the FAB's battle tray, so the on-screen strip goes. */
 body.siege-fab[data-screen="battleScreen"] .battle-log { display: none !important; }
 /* A lighter dock fade lets the arena read through to the bottom edge. */

@@ -1,5 +1,15 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege portrait hand runs off-screen.**
+  - **Change (`siege-fab.css?v=20`).** On a portrait phone, the hand fan's outer cards were cut off by a hard vertical line 10px in from each screen edge. That line was the `.siege-app` side padding, which `#battleScreen` (overflow hidden) clips to.
+    - In the portrait battle the app drops its side padding, and the tracker and stage take it as margins instead.
+    - The hand now spans the whole screen, so the outer cards slide off the glass.
+  - **Verification.** Local Siege battle in headless Chromium:
+    - At 390x844, 430x932 and 320x568, `#handRow` spans 0 to the full viewport width, and the edge cards run past both edges with no cut line.
+    - The tracker and stage keep their 10px insets.
+    - At 1920x1080 nothing changed.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait battle: full-screen arena, taller tracker, no ledger strip.**
   - **Change (`siege-fab.css?v=19`, `adventure.js?v=194`).** On a portrait phone (`body.siege-fab`), the battle now covers the whole screen, as landscape does.
     - The map's landscape art is painted on the page itself, edge to edge: under the status bar, the tracker, the hand and the dock. `applyBattleMap` mirrors `--map-landscape` onto `body` for this.
