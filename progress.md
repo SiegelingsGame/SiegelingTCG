@@ -1,3 +1,19 @@
+Original prompt: Still has a weird pop-in. Give it a smooth transition animation, rising from off the bottom of the screen or fading in.
+
+- December 1, 2026 **Shield FAB row: waits for the safe area, then rises in.**
+  - **Change (`shield-navigation.css?v=33`, `shield-navigation.js?v=13` on all 12 pages).** An installed iOS web app reports the bottom safe-area inset late. The FAB row was drawn low (FAB missing) and then jumped up by the inset.
+    - **Waiting.** Until `html.sn-settled`, the FAB and every `.sn-dock` sit one dock-height below the screen, transparent and not tappable.
+    - **Settling.** `settleArrival()` watches a fixed probe sized by `env(safe-area-inset-bottom)`, together with `innerHeight`. It sets `sn-settled` once the page has loaded and both have held still for 220ms, capped at 1.6s.
+    - **Entrance.** The row then rises (0.6s) and fades in (0.4s), with the FAB a beat after its wings.
+    - **Later changes.** An inset change after that glides (`bottom`, `padding-bottom`, `height`, 0.35s) instead of popping.
+    - **Reduced motion and failsafe.** With reduced motion the row only fades. If the script never runs, a 3s failsafe animation shows it anyway.
+  - **Verification.** Headless Chromium at 390×844, sampling every frame:
+    - Landing, Dominion, Siege and the hub each first paint the FAB with opacity 0 at top 873px (off screen). They settle in 300–460ms and end at opacity 1, top 769px.
+    - A 34px late inset moves the FAB 769 → 735 and the dock 80 → 114px tall over about 15 frames, not in one jump.
+    - With the script blocked, the dock opacity is 0 at 0.8s and 1 at 3.8s.
+    - The earlier stale-root test still holds the FAB on the wings' line.
+    - No page errors.
+
 Original prompt: New bug: when the app first loads, the FAB appears off centre. Fix that on boot.
 
 - December 1, 2026 **Shield FAB: anchored to the screen bottom, so it can't float above the wings at launch.**

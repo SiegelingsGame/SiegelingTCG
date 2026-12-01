@@ -1,5 +1,30 @@
 (function () {
   'use strict';
+  // Arrival (shield-navigation.css "Arrival"): the FAB row waits off screen until the
+  // bottom safe-area inset and the viewport height have held still for a moment after
+  // load, because an installed iOS web app reports the inset late and the row jumped.
+  // The cap keeps a page whose viewport never settles from hiding the row for long.
+  (function settleArrival() {
+    var root = document.documentElement;
+    if (root.classList.contains('sn-settled')) return;
+    var probe = document.createElement('div');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+    (document.body || root).appendChild(probe);
+    var key = '', since = 0, start = 0;
+    function tick(t) {
+      if (!start) start = t;
+      var k = Math.round(probe.getBoundingClientRect().height) + ':' + window.innerHeight;
+      if (k !== key) { key = k; since = t; }
+      if ((document.readyState === 'complete' && t - since >= 220) || t - start >= 1600) {
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+        root.classList.add('sn-settled');
+        return;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
   // One persistent overlay; the hub retains ownership of routing and live state.
   var outline = 'M200 12 C155 65 75 72 17 91 C17 260 17 390 45 428 C70 467 161 484 200 522 C239 484 330 467 355 428 C383 390 383 260 383 91 C325 72 245 65 200 12Z';
   var icons = {
