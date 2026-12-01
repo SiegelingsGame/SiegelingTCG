@@ -1,5 +1,26 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege card drag: no dim, the arrow snaps to the nearest valid target in range.**
+  - **Change (`adventure.js?v=202`, `siege-fab.css?v=29`).**
+    - **No dim (owner).** The portrait drag no longer dims the arena: `.battle-stage::after` is `display:none` under `body.siege-fab`. The arrow and the locked target's glow carry the focus. Landscape and desktop keep their scrim.
+    - **Snap (all layouts).** `setupCardDrag` has `nearestDropTarget(x, y)`. It picks the valid target under the finger, or else the nearest one within 90px of its unit box (plate + art), measured from the box edge, so big and small sprites are equally easy to hit. Both the hover lock and arrow (`updateDropHover`) and the drop (`finish`) use it. A snapped drop plays on that target even if the finger lifted just outside the arena. Without a snap, the old rules apply: a drop off the arena cancels, and a targeted card dropped on the arena with nothing in range shows the "Drop … on a valid target" toast.
+  - **Verification.** Local battle, 390x844, real mouse drag of Sundile Strike to a point 60px below the first foe's box:
+    - Mid-drag: `siege-drag-active`, the foe locked (`.drop-hover`), the arrow layer active, and the scrim's display `none`. The screenshot shows the arrow bending to the foe with no dim.
+    - On release the card played: "Sundile uses Sundile Strike → Gloom Maw takes 5", and the hand went from 6 to 5.
+    - No page errors.
+
+- December 1, 2026 **Siege portrait battle: tracker clear of the blur, closer and bigger formations, no box when casting.**
+  - **Change (`siege-fab.css?v=28`).** Owner feedback from the live deploy:
+    - **Tracker.** The tracker sat partly in the installed app's status-bar blur. The battle's top padding now adds 40% of the band's extra depth (`(--sn-sat - inset) * .4`, about 16px). A Safari tab has no band, so it gets no offset.
+    - **Formations.** Enemies looked far away and small. The stage is now `justify-content: space-evenly`, so the foe and ally lines sit toward the middle instead of at its top and bottom edges. Phone art scales with height, `clamp(64px, 11.5dvh, 104px)`, with sprite width `clamp(104px, 29vw, 124px)`. The tablet block keeps its own sizes.
+    - **Casting.** The full-bleed arena showed a box while a card was dragged: the `.drop-hover` gold inset outline and the drag scrim's dark-edged rectangle. In portrait the outline is gone, and the scrim is a flat dim with a radial mask that fades to nothing at the edges. Target sprites keep their glow.
+  - **Verification.** Local battle in headless Chromium:
+    - 390x844: the lines sit at 119-308 and 349-529 of a 82-562 stage, which before were pinned to the top and bottom.
+    - 375x667 and 820x1180 fit unchanged. At 320x568, the compact tracker plus 92px cards fit with nothing clipped.
+    - With `--sn-sat` forced to 40px, the tracker starts at 18px instead of 2px.
+    - With `siege-drag-active` + `drop-hover` set, the stage's box-shadow is `none` and the scrim is masked, and the screenshot shows a soft dim with no edge.
+    - No page errors.
+
 - December 1, 2026 **Siege portrait map: Expedition Menu (save/restart) removed.**
   - **Change (`adventure.js?v=201`, `siege-fab.css?v=27`).** The owner called the run menu redundant: leaving saves the run. So the Expedition tray's "Save or restart" row, its icon and its handler are removed. On the portrait map the tray's tools are now Music, Help and Return to menu. The top-bar Menu stays hidden there. Landscape and desktop keep the Menu button.
   - **Verification.** Local run at 390x844: the Expedition tray lists Music / Help / Return to menu, `#runMenuBtn` computes `display:none`, and there are no page errors.

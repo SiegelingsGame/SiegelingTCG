@@ -879,7 +879,12 @@ body.siege-fab.sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; 
    the top inset, where the stage always began. A size container picks the
    tracker's layout for the height it gets. */
 body.siege-fab[data-screen="battleScreen"] .siege-topbar { display: none; }
-body.siege-fab[data-screen="battleScreen"] .siege-app { padding-top: env(safe-area-inset-top, 0px); }
+/* In the installed app the tracker drops ~16px (40% of the blur band's extra
+   depth below the status bar) so its top row is not under the blur; a Safari
+   tab has no band (--sn-sat equals the inset) and gets no offset. */
+body.siege-fab[data-screen="battleScreen"] .siege-app {
+  padding-top: calc(env(safe-area-inset-top, 0px) + (var(--sn-sat) - env(safe-area-inset-top, 0px)) * .4);
+}
 body.siege-fab[data-screen="battleScreen"] #battleScreen { padding-top: 2px; }
 body.siege-fab[data-screen="battleScreen"] .battle-top {
   container-type: size;
@@ -977,6 +982,23 @@ body.siege-fab[data-screen="battleScreen"] .battle-stage {
   margin-left: max(10px, env(safe-area-inset-left, 0px));
   margin-right: max(10px, env(safe-area-inset-right, 0px));
 }
+/* Formations: the two lines sit toward the middle of the arena (equal space
+   above, between and below) instead of pinned to its top and bottom edges,
+   and the creatures grow with the screen's height (64px on an SE-class phone,
+   up to 104px). fitSiegeBattleHeight still shrinks the chrome if they do not
+   fit. The tablet block below sets its own sizes. */
+body.siege-fab[data-screen="battleScreen"] .battle-stage { justify-content: space-evenly; }
+body.siege-fab[data-screen="battleScreen"] .sprite .sp-art { height: calc(clamp(64px, 11.5dvh, 104px) * var(--sprite-scale, 1)); }
+body.siege-fab[data-screen="battleScreen"] .sprite .sp-art img { max-height: calc(clamp(64px, 11.5dvh, 104px) * var(--sprite-scale, 1)); }
+body.siege-fab[data-screen="battleScreen"] .sprite .sp-art-fallback span { font-size: calc(clamp(38px, 7dvh, 62px) * var(--sprite-scale, 1)); }
+body.siege-fab[data-screen="battleScreen"] .sprite { width: calc(clamp(104px, 29vw, 124px) * var(--sprite-scale, 1)); }
+
+/* Casting: the arena no longer has a visible edge, so dragging a card over it
+   draws no outline box and no dim; the arrow and the locked target's glow are
+   the focus. */
+body.siege-fab[data-screen="battleScreen"] .battle-stage.drop-hover { box-shadow: none; }
+body.siege-fab[data-screen="battleScreen"] .battle-stage::after { display: none; }
+
 /* The ledger lives in the FAB's battle tray, so the on-screen strip goes. */
 body.siege-fab[data-screen="battleScreen"] .battle-log { display: none !important; }
 /* A lighter dock fade lets the arena read through to the bottom edge. */
