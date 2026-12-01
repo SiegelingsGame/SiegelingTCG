@@ -479,3 +479,42 @@ body.dfab-on #ckModal.is-tray[data-kind="report"] .ck-modal-card { height: var(-
 .dm-pick-main p { margin: 2px 0 0; color: rgba(232, 236, 250, .85); font: 500 11.5px/1.35 system-ui, sans-serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .dm-pick .dm-pick-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 0; }
 .dm-pick .dm-pick-act .ck-btn { flex: 1 1 auto; }
+
+/* ---- A Keep room, one screen ------------------------------------------------
+   Inside a room the interior fills the page as the Grounds do; its panel (rank,
+   crafts, residents, builds) is the left wing's tray, so nothing scrolls here. */
+body.dfab-on.dm-room-on .ck-main.dm-fill { position: absolute; inset: 0; z-index: 0; padding: 0; overflow: hidden; display: flex; }
+body.dfab-on.dm-room-on .ck-top {
+  position: relative; z-index: 2;
+  background: linear-gradient(180deg, rgba(5, 8, 16, .72), rgba(5, 8, 16, .38) 70%, transparent);
+}
+body.dfab-on.dm-room-on .dm-objective-card { display: none; }
+body.dfab-on.dm-room-on .dm-interior { flex: 1 1 auto; display: flex; min-height: 0; margin: 0; }
+body.dfab-on.dm-room-on .dm-interior .keep-interior {
+  flex: 1 1 auto; grid-template-rows: 0 minmax(0, 1fr); border: 0; border-radius: 0; box-shadow: none;
+}
+/* The header names the room; the bar keeps only its way out, under the header. */
+body.dfab-on.dm-room-on .dm-interior .interior-bar {
+  position: absolute; z-index: 9; top: calc(var(--dm-top-h, 60px) + 44px); left: max(12px, var(--sal, 0px));
+  padding: 0; border: 0; background: none;
+}
+body.dfab-on.dm-room-on .dm-interior .interior-heading { display: none; }
+body.dfab-on.dm-room-on .dm-interior .interior-viewport { grid-row: 2; }
+body.dfab-on.dm-room-on .dm-interior .interior-rail { bottom: calc(var(--sn-dock-h) + 8px); }
+body.dfab-on.dm-room-on .dfab-dock { --sn-dock-fill: rgba(9, 9, 28, .62); }
+
+/* The room's panel inside the tray: the page's cards on the tray's navy. */
+.dfab-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.dfab-room > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.dfab-room .ck-pills { flex-wrap: wrap; }
+/* The resource row floats under the header, and the way out under it, as the Grounds HUD does. */
+body.dfab-on.dm-room-on .dm-base-head {
+  position: absolute; z-index: 10; top: calc(var(--dm-top-h, 60px) + 4px);
+  left: max(10px, var(--sal, 0px)); right: max(10px, var(--sar, 0px)); margin: 0;
+}
+body.dfab-on.dm-room-on .dm-base-head .ck-chip { background: rgba(11, 16, 32, .72); }
+.dfab-room .ck-card, .dfab-room section {
+  margin: 0; padding: 10px 11px; border: 1px solid rgba(217, 180, 95, .3); border-radius: 13px;
+  background: rgba(8, 12, 32, .45); box-shadow: none;
+}
+.dfab-room h3 { margin: 0 0 4px; font-size: 15px; }

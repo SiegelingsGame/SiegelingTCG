@@ -3126,16 +3126,20 @@
             d.innerHTML = '<span aria-hidden="true">💡</span><p>' + esc(hint) + '</p><button type="button" class="ck-pill" data-act="hint-ok" data-arg="' + S.ui.tab + '">Got it</button>';
             main.prepend(d);
         }
-        const fill = S.ui.tab === 'base' && (S.ui.base || 'grounds') === 'grounds' && !S.ui.room;
-        main.classList.toggle('dm-fill', fill);
+        const onGrounds = S.ui.tab === 'base' && (S.ui.base || 'grounds') === 'grounds', fill = onGrounds && !S.ui.room;
+        // A room is one screen too once the FAB carries its panel: the interior fills the page.
+        const roomFull = onGrounds && !!S.ui.room && fabActive();
+        main.classList.toggle('dm-fill', fill || roomFull);
         // The open Grounds run edge to edge under the header and the dock; the HUD clears the header.
         document.body.classList.toggle('dm-grounds-on', fill);
-        if (fill) $('ckShell').style.setProperty('--dm-top-h', document.querySelector('.ck-top').offsetHeight + 'px');
+        document.body.classList.toggle('dm-room-on', roomFull);
+        if (fill || roomFull) { $('ckShell').style.setProperty('--dm-top-h', document.querySelector('.ck-top').offsetHeight + 'px'); main.scrollTop = 0; }
         mountScene();
         decorateRoom();
         setBackdrop(tabScene());
         main.scrollTop = scroll;
         // Stepping into a room brings its stage to the top of the tab.
+        if (scrollToRoom && document.body.classList.contains('dm-room-on')) scrollToRoom = false;
         if (scrollToRoom) { scrollToRoom = false; const r = main.querySelector('.dm-interior'); if (r) main.scrollTop = r.offsetTop - 8; }
         updateLive();
     }
@@ -4280,7 +4284,7 @@
             '<nav class="interior-nav" aria-label="Move between buildings"><button class="interior-arrow arrow-prev" type="button" data-act="room" data-arg="' + prev + '"><span aria-hidden="true">‹</span><small>' + esc(roomTitle(prev)) + '</small></button>' +
             '<button class="interior-arrow arrow-next" type="button" data-act="room" data-arg="' + next + '"><small>' + esc(roomTitle(next)) + '</small><span aria-hidden="true">›</span></button>' +
             '<div class="interior-rail" role="tablist">' + rooms.map((r) => '<button type="button" class="rail-dot' + (r === id ? ' is-current' : '') + '" data-act="room" data-arg="' + r + '" aria-label="' + esc(roomTitle(r)) + '"></button>').join('') + '</div></nav></div></div>' +
-            '<div class="dm-room-actions">' + roomActions(id) + '</div></section>';
+            (fabActive() ? '' : '<div class="dm-room-actions">' + roomActions(id) + '</div>') + '</section>';
     }
     // After the interior is in the DOM: residents, installed tools and displayed decorations.
     function decorateRoom() {
@@ -4881,7 +4885,7 @@
     // it then turns over to the S, and the S opens the Siegelings shield. The left wing opens the
     // current section's own menu, the right wing is that section's next action, and every dialog
     // docks on the wings as a tray (Back | its main button). The tab bar and status pills retire.
-    const FAB = { nav: null, open: '', ret: '', face: '', trayHtml: '', hintKey: '', titleKey: '' };
+    const FAB = { nav: null, open: '', ret: '', keepList: false, face: '', trayHtml: '', hintKey: '', titleKey: '' };
     // A dialog's main button, the one its right wing mirrors: in its action row or the report's footer,
     // never a button inside the content (a Store price, a pager arrow).
     // The wing is then the only copy: the dialog's own button is hidden (.is-mirrored) but stays in
@@ -5028,7 +5032,7 @@
     function sectionWing() {
         const tab = S.ui.tab, sec = FAB_SECTIONS.find((x) => x[0] === tab) || FAB_SECTIONS[0];
         let ico = sec[1], label = sec[2];
-        if (tab === 'base') label = S.ui.room ? roomTitle(S.ui.room) : ((BASE_SECS.find((x) => x[0] === (S.ui.base || 'grounds')) || [0, 'Grounds'])[1]);
+        if (tab === 'base') { label = S.ui.room ? roomTitle(S.ui.room) : ((BASE_SECS.find((x) => x[0] === (S.ui.base || 'grounds')) || [0, 'Grounds'])[1]); if (S.ui.room) ico = ROOM_EMOJI[S.ui.room] || ico; }
         else if (tab === 'work') { const sk = workSkill(); ico = SKILL_EMOJI[sk] || ico; label = SKILLS[sk] ? SKILLS[sk].name.replace(/^Elemental Studies$/, 'Studies') : label; }
         else if (tab === 'company') label = joinedIds(S).length + ' Siegeling' + (joinedIds(S).length === 1 ? '' : 's');
         else if (tab === 'expedition') label = S.exp ? 'On the road' : 'Roads';
@@ -5090,6 +5094,13 @@
         const tab = S.ui.tab, rows = [];
         if (tab === 'base') {
             const sec = S.ui.base || 'grounds', n = baseCounts(), stored = storedTotal();
+            if (S.ui.room && !FAB.keepList) {
+                // Inside a room the left wing is that room's panel: rank, crafts, residents, builds.
+                const room = S.ui.room;
+                return '<p class="dfab-title">' + (ROOM_EMOJI[room] || '') + ' ' + esc(roomTitle(room)) + '</p>' +
+                    '<div class="dfab-room">' + roomActions(room) + '</div>' +
+                    '<div class="dfab-tools is-pair"><button type="button" class="dfab-link" data-act="room" data-arg="">⟵ Grounds</button><button type="button" class="dfab-link" data-act="dfab-keep">🏰 The whole Keep</button></div>';
+            }
             rows.push('<p class="dfab-title">The Keep</p>');
             rows.push(fabRow({ ico: '🗺️', title: 'Grounds', sub: stored ? stored + ' goods to collect' : 'The whole Keep at a glance', act: 'room', arg: '', on: sec === 'grounds' && !S.ui.room }));
             rows.push(fabLabel('Buildings'));
@@ -5220,7 +5231,7 @@
             tray.setAttribute('aria-label', FAB.open === 'root' ? 'Dominion menu' : sectionWing().kicker + ' menu');
             if (html !== FAB.trayHtml || tray.hidden) { const top = tray.hidden ? 0 : tray.scrollTop; FAB.trayHtml = html; tray.innerHTML = html; tray.scrollTop = top; }
             tray.hidden = false; scrim.hidden = false;
-        } else { tray.hidden = true; scrim.hidden = true; FAB.trayHtml = ''; }
+        } else { tray.hidden = true; scrim.hidden = true; FAB.trayHtml = ''; FAB.keepList = false; }
         let L, R;
         if (mt) {
             // As Siege's sheets: Menu returns to the tray that opened the dialog (else Back),
@@ -5307,6 +5318,7 @@
         case 'dfab-menu': if (FAB.open === 'root') fabClose(); else fabOpen('root'); return;
         case 'dfab-sec': if (FAB.open === 'sec') fabClose(); else fabOpen('sec'); return;
         case 'dfab-close': fabClose(); return;
+        case 'dfab-keep': FAB.keepList = true; FAB.trayHtml = ''; fabOpen('sec'); return;
         case 'dfab-mirror': { const p = modalPrimary(); if (p && !p.disabled) p.click(); return; }
         case 'dfab-back': { const r = FAB.ret; closeModal(); if (r && !modal) fabOpen(r); return; }
         case 'dfab-go': fabClose(); fabGo(arg); return;
@@ -5603,11 +5615,13 @@
             if (el && !el.disabled) {
                 if (el.tagName === 'SUMMARY') e.preventDefault();
                 // A choice in a FAB tray closes the tray, whatever it then does.
-                const fromTray = !!FAB.open && !!el.closest('#dfabTray'), page = FAB.open;
+                // The room panel stays up while crafting, building or posting in it; moving elsewhere closes it.
+                const stay = FAB.open === 'sec' && !!S.ui.room && !FAB.keepList && !/^(room|tab|base-sec|building|work-skill|plan|dfab-.*)$/.test(el.dataset.act);
+                const fromTray = !!FAB.open && !!el.closest('#dfabTray') && !stay, page = FAB.open;
                 if (fromTray) FAB.open = '';
                 act(el.dataset.act, el.dataset.arg);
                 // A dialog opened from a tray remembers it, so the left wing can step back to it.
-                if (fromTray && modal) { FAB.ret = page; renderFab(); }
+                if ((fromTray || stay) && modal) { FAB.ret = page || 'sec'; renderFab(); }
                 else if (fromTray) renderFab();
                 return;
             }

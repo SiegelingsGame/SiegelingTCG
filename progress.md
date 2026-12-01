@@ -1,3 +1,16 @@
+Original prompt: When Dominion Keep pages open they tend to open in the middle instead of at the top of the screen. Would it be possible to display everything on one page without scrolling, with the Keep image full screen? If it would be too small or look bad, just make it load at the top.
+
+- December 1, 2026 **Dominion Keep rooms: one full-screen page, their panel on the left wing.**
+  - **Change (`dominion.js?v=43`, `dominion-fab.css?v=9`).**
+    - **Full screen.** A room was its interior followed by a long panel: rank, banners, favourite, tools and decorations, crafts, builds, rebirth. `scrollToRoom` dropped the page part-way down that panel. Now a room is one screen, like the Grounds (`body.dm-room-on`). The interior fills the viewport under the floating header and over the dock. The resource row and "← Grounds" sit just under the header, the room arrows stay at the sides, and the rail dots sit above the wings. The page never scrolls, and it opens at the top (`scrollTop = 0`).
+    - **Room panel.** The room's panel (`roomActions`) is the left wing's tray. The wing names the room with its emoji. The tray stays open while you craft, build, pick a banner or post a resident (`stay`). Moving elsewhere closes it (room, tab, base-sec and similar acts). A dialog opened from it returns to it on Back/Menu. "⟵ Grounds" and "🏰 The whole Keep" (`dfab-keep`, the buildings and books list) close the tray.
+    - The room's interior art stretches to the screen's shape, which reads well in portrait, landscape and desktop.
+  - **Verification.** Headless Chromium at 390×844, 844×390 and 1920×1080, for the Great Hall, Woodlot, Enclave, Elemental Quarter and Akhar's Wall:
+    - The stage is exactly the viewport and `#ckMain` does not scroll (desktop checked after the open animation).
+    - The rail ends 8px above the dock, and the exit sits under the resource row.
+    - Room panel: nothing overflows the tray. Picking a hall banner kept it open; Back from a dialog reopens it. The whole Keep lists the buildings, Woodlot moves rooms and closes the tray, and ← Grounds returns to the full-screen Grounds.
+    - No page errors.
+
 Original prompt: Two buy buttons not necessary just do the flank button.
 
 - December 1, 2026 **Dominion dialogs: the main action lives only on the right wing.**
