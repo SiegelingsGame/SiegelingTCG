@@ -1,3 +1,12 @@
+Original prompt: No need to show HP or stamina use that space all for move description. Iconography is welcome here for easy visual identification.
+
+- November 30, 2026 **Siege card panels drop HP and Speed and give the whole box to the move, with icons.**
+  - The arena frame no longer prints HP or SPD. That row is gone, and the description list fills the panel.
+  - A move reads as an icon plus the number you actually get (sword 5, heart 4), then who it hits, then a status row (snowflake 25% Slow, flame 20% Burn). The same glyphs the rest of Siege uses, so the pixel set swaps them for sprites.
+  - An evolution card's three lines lead with an icon: from whom, the gauge, and the AP to become that form. A knight move uses the same treatment in its plate.
+  - **Pins.** `adventure.css?v=122`, `adventure.js?v=182`.
+  - **Verification.** `node --check`. Live battle at 390×844, 844×390, and 1920×1080: no HP/SPD pills, every description line fits (`scrollWidth` within the line), strike cards show the sword and the status icon, evolution cards show the three requirement lines, and the knight card still shows its full-card art with a heart and the target.
+
 Original prompt: Redesign the siege cards to use the Siegeling template and card from arena but the description box has the move details of that move only. The name says the Siegeling name and move name. Evolution cards use the evolution card and have description field with the requirements for that card.
 
 - November 30, 2026 **Siege hand cards are printed on the arena card they belong to.**

@@ -5964,6 +5964,34 @@
    * and any status it can inflict. The board-game sentence on the move is the
    * unscaled printed value, so it is not repeated here.
    */
+  /** Icon in front of the number, so a fanned card reads before its words do.
+   *  The same glyphs the rest of Siege already uses, so the pixel set can
+   *  swap them for sprites. */
+  var MOVE_ICON = {
+    DAMAGE: '⚔', HEAL: '❤', SHIELD: '🛡', MAX_HP_BOOST: '❤', BUFF_ATK: '⚔', BUFF_SPD: '⚡',
+    SLOW: '❄', STUN: '💫', DRAW: '🃏', GAIN_AP: '⚡', EXECUTE: '☠', SWAP: '⇄', EVOLVE: '🌟'
+  };
+  function moveHasNumber(effect) {
+    return effect === 'DAMAGE' || effect === 'HEAL' || effect === 'SHIELD' || effect === 'MAX_HP_BOOST' ||
+      effect === 'BUFF_ATK' || effect === 'BUFF_SPD' || effect === 'DRAW' || effect === 'GAIN_AP';
+  }
+  function moveUnitWord(card) {
+    switch (card.effect) {
+      case 'DAMAGE': return 'damage';
+      case 'HEAL': return 'heal';
+      case 'SHIELD': return 'shield';
+      case 'MAX_HP_BOOST': return 'max HP';
+      case 'BUFF_ATK': return 'attack' + buffWindowText(card);
+      case 'BUFF_SPD': return 'speed' + buffWindowText(card);
+      case 'SLOW': return 'Slow';
+      case 'STUN': return 'Stun';
+      case 'DRAW': return (card.value === 1 ? 'card' : 'cards');
+      case 'GAIN_AP': return 'AP';
+      case 'EXECUTE': return 'Destroy';
+      case 'SWAP': return 'Swap notches';
+      default: return '';
+    }
+  }
   function moveDetailText(card) {
     if (card.face && card.face.kind === 'EVOLUTION') return evolutionRequirementText(card);
     if (card.signature && card.description) {
@@ -5972,32 +6000,49 @@
       return String(card.description) + gaugeNote;
     }
     var who = faceTargetPhrase(card);
-    var n = card.boostedValue != null ? card.boostedValue : card.value;
-    var line;
-    switch (card.effect) {
-      case 'DAMAGE': line = 'Deal ' + n + ' damage' + (who ? ' to ' + who : ''); break;
-      case 'HEAL': line = 'Heal ' + n + (who ? ' on ' + who : ''); break;
-      case 'SHIELD': line = 'Grant ' + n + ' Shield' + (who ? ' to ' + who : ''); break;
-      case 'MAX_HP_BOOST': line = '+' + n + ' max HP' + (who ? ' to ' + who : ''); break;
-      case 'BUFF_ATK': line = '+' + n + ' Attack' + buffWindowText(card) + (who ? ' to ' + who : ''); break;
-      case 'BUFF_SPD': line = '+' + n + ' Speed' + buffWindowText(card) + (who ? ' to ' + who : ''); break;
-      case 'SLOW': line = 'Slow' + (who ? ' ' + who : ''); break;
-      case 'STUN': line = 'Stun' + (who ? ' ' + who : ''); break;
-      case 'DRAW': line = 'Draw ' + (n || 1) + (n === 1 ? ' card' : ' cards'); break;
-      case 'GAIN_AP': line = 'Gain ' + apGain(card) + ' AP'; break;
-      case 'EXECUTE': line = 'Destroy' + (who ? ' ' + who : ' the target'); break;
-      case 'SWAP': line = 'Swap notches' + (who ? ' with ' + who : ''); break;
-      default: line = card.description || card.effect || '';
-    }
-    if (card.effect === 'DAMAGE' && card.boostedValue != null && card.boostedValue !== card.value) {
-      line += ' (printed ' + card.value + ')';
-    }
+    var n = card.effect === 'GAIN_AP' ? apGain(card) : (card.boostedValue != null ? card.boostedValue : card.value);
+    var line = moveUnitWord(card);
+    if (moveHasNumber(card.effect)) line = n + ' ' + line;
+    if (who) line += (line ? ' · ' : '') + who;
     if (card.status && card.statusChance) {
       var meta = STATUS_META[card.status] || { label: card.status };
       line += '. ' + card.statusChance + '% ' + meta.label;
     }
     if (card.advantaged && card.advantageText) line += '. Advantage: ' + card.advantageText;
-    return line;
+    return line || card.description || card.effect || '';
+  }
+  /** The description panel: icon, the number you actually get, who it hits,
+   *  then a status row. No printed HP or Speed — that room is this move. */
+  function moveDetailHtml(card) {
+    if (card.face && card.face.kind === 'EVOLUTION') return evolutionRequirementHtml(card);
+    if (card.signature && card.description) {
+      var gauge = (card.gauge != null && card.gaugeMax) ? ' · ' + card.gauge + '/' + card.gaugeMax : '';
+      return '<div class="sg-move"><div class="sg-move-sig"><span class="sg-move-ico">✦</span> ' +
+        esc(String(card.description) + gauge) + '</div></div>';
+    }
+    var icon = MOVE_ICON[card.effect] || '◇';
+    var n = card.effect === 'GAIN_AP' ? apGain(card) : (card.boostedValue != null ? card.boostedValue : card.value);
+    var numbered = moveHasNumber(card.effect);
+    var boosted = card.effect === 'DAMAGE' && card.boostedValue != null && card.boostedValue !== card.value;
+    var headInner = '<span class="sg-move-ico">' + icon + '</span>' +
+      (numbered ? '<b' + (boosted ? ' title="printed ' + card.value + '"' : '') + '>' + n + '</b>' : '<b>' + esc(moveUnitWord(card)) + '</b>');
+    if (card.advantaged) {
+      headInner += '<span class="sg-move-adv" title="' + esc(card.advantageText || 'Advantage') + '">◆</span>';
+    }
+    var who = faceTargetPhrase(card);
+    // The icon already names the effect, so the line under the number is who
+    // it hits. A draw has no target, so that line says "card" / "cards".
+    var whoLine = who || (card.effect === 'DRAW' ? moveUnitWord(card) : '');
+    var status = '';
+    if (card.status && card.statusChance) {
+      var meta = STATUS_META[card.status] || { icon: '', label: card.status };
+      status = '<div class="sg-move-status"><span class="sg-move-ico">' + (meta.icon || '') + '</span> ' +
+        card.statusChance + '% ' + esc(meta.label) + '</div>';
+    }
+    return '<div class="sg-move">' +
+      '<div class="sg-move-head">' + headInner + '</div>' +
+      (whoLine ? '<div class="sg-move-who">' + esc(whoLine) + '</div>' : '') +
+      status + '</div>';
   }
 
   /** What has to be true before an evolution card can be played. Three short
@@ -6020,9 +6065,9 @@
   function evolutionRequirementHtml(card) {
     var f = evolutionFacts(card);
     return '<div class="card-summary-description sg-req">' +
-      '<span>From ' + esc(f.from) + '</span>' +
-      '<span>Gauge ' + f.gauge + '/' + f.max + ' AP</span>' +
-      '<span>' + f.cost + ' AP to ' + esc(f.into) + '</span></div>';
+      '<span><span class="sg-move-ico">🌟</span> From ' + esc(f.from) + '</span>' +
+      '<span><span class="sg-move-ico">✦</span> ' + f.gauge + '/' + f.max + ' AP</span>' +
+      '<span><span class="sg-move-ico">⚡</span> ' + f.cost + ' AP to ' + esc(f.into) + '</span></div>';
   }
 
   function faceGaugeHtml(card) {
@@ -6069,11 +6114,7 @@
     var art = face.artUrl
       ? '<img ' + artImgAttrs(face.artUrl, 320) + ' alt="" decoding="async" draggable="false"' + knightArtTransform(face) + '>'
       : '';
-    var hp = face.health == null || face.health === '' ? '-' : face.health;
-    var spd = face.speed == null || face.speed === '' ? '-' : face.speed;
-    var detailHtml = face.kind === 'EVOLUTION'
-      ? evolutionRequirementHtml(card)
-      : '<div class="card-summary-description">' + esc(moveDetailText(card)) + '</div>';
+    var detailHtml = moveDetailHtml(card);
     return '<div class="binder-face-scope sg-face">' +
       '<div class="mulligan-card-slot binder-framed-slot">' +
         '<div class="hand-card ' + key + ' card-type-siegling mulligan-showcase binder-grid-showcase element-frame ' + frame + '">' +
@@ -6083,8 +6124,6 @@
               '<div class="card-label">SIEGLING</div></div>' +
             '<div class="card-art card-art-preview' + crop + '">' + art + '</div>' +
             '<div class="hand-card-body">' +
-              '<div class="card-stat-pills"><span class="card-stat-pill card-stat-pill-hp">HP: ' + esc(hp) +
-                '</span><span class="card-stat-pill card-stat-pill-spd">SPD: ' + esc(spd) + '</span></div>' +
               '<div class="card-summary-list card-summary-description-list" style="' + faceInkStyle(element) + '">' +
                 detailHtml + '</div>' +
               faceGaugeHtml(card) +
@@ -6117,7 +6156,7 @@
         '<div class="kart-name">' + esc(who) + '</div>' +
         '<div class="kart-ult-block">' +
           '<div class="kart-ult-name">' + esc(card.name || '') + '</div>' +
-          '<div class="kart-ult-desc">' + esc(moveDetailText(card)) + '</div>' +
+          '<div class="kart-ult-desc">' + moveDetailHtml(card) + '</div>' +
         '</div>' +
         faceGaugeHtml(card) +
       '</div></div>';
@@ -6156,8 +6195,8 @@
       for (var i = 0; i < spans.length; i++) fitFaceLine(spans[i]);
     };
     apply(size);
-    // A short landscape card has almost no panel left under the pills. Step
-    // the lines down once so the last requirement stays inside the frame.
+    // A short landscape card has little panel under the frame's lower rail.
+    // Step the lines down once so the last requirement stays inside it.
     var body = card.querySelector('.hand-card-body');
     var last = spans[spans.length - 1];
     if (last && body && last.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom - 1) {
