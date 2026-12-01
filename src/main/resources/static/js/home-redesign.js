@@ -8189,7 +8189,7 @@
   var PFAB_QUERY = window.matchMedia ? window.matchMedia('(max-width: 767px) and (orientation: portrait)') : null;
   var hubShield = null;          // the hub's shield navigation, once mounted
   var hubScreen = null;          // the screen render() last built
-  var pfab = { open: false, editing: false, fromTray: false, faceOn: false, app: null, opts: null };
+  var pfab = { open: false, editing: false, fromTray: false, faceOn: false, app: null, opts: null, page: 'root', pageFromRoot: false };
 
   var PFAB_ICON = {
     profile: '<circle cx="12" cy="7" r="4"/><path d="M3 22v-4c0-8 18-8 18 0v4z"/>',
@@ -8204,9 +8204,9 @@
 
   function profileDockMarkup(opts) {
     return '<div class="sn-dock sg-pdock" data-pdock>' +
-      '<a class="sn-flank is-left sg-pwing" href="' + pathForScreen('social') + '" data-screen="social" data-social-goto="friends" data-pwing="friends">' +
-        pfabSvg('friends') + '<span>Friends</span></a>' +
-      '<button class="sn-flank is-right is-gold sg-pwing" type="button" data-profile-history data-pwing="history" aria-pressed="false">' +
+      '<button class="sn-flank is-left sg-pwing" type="button" data-pwing="friends">' +
+        pfabSvg('friends') + '<span>Friends</span></button>' +
+      '<button class="sn-flank is-right is-gold sg-pwing" type="button" data-pwing="history">' +
         pfabSvg('history') + '<span>Match history</span></button>' +
       '<button class="sn-flank is-left sg-pwing sg-pwing-back" type="button" data-pwing="back" hidden>Back</button>' +
       '<button class="sn-flank is-right sg-pwing" type="button" data-pwing="close" hidden>Close</button>' +
@@ -8233,20 +8233,106 @@
         '<span class="sg-ptile-ico">' + pfabSvg(kind) + '</span><b>' + label + '</b><small>' + sub + '</small>' +
         (badge ? '<i class="sg-ptile-badge">' + esc(badge) + '</i>' : '') + (isLink ? '</a>' : '</button>');
     }
+    var live = opts.live || {};
     var tiles = [tile('profile', 'Profile', 'Your crest', '')];
     if (!opts.guest) {
       tiles.push(tile('showcase', 'Showcase', 'Pick three', 'data-prof-open="showcase"'));
       tiles.push(tile('customize', 'Customize', 'Look \u00b7 details', 'data-prof-open="look"'));
     }
-    tiles.push(tile('friends', 'Friends', 'Your circle', 'href="' + pathForScreen('social') + '" data-screen="social" data-social-goto="friends"'));
-    tiles.push(tile('messages', 'Messages', unread ? unread + ' unread' : 'Inbox',
-      'href="' + pathForScreen('social') + '" data-screen="social" data-social-goto="messages"', unread));
-    tiles.push(tile('lobbies', 'Lobbies', 'Open tables', 'href="' + pathForScreen('lobbies') + '" data-screen="lobbies"'));
+    // Everything social opens as a page of this tray (playerTrayPage).
+    var hist = (live.matchHistory || []).length + (live.siegeHistory || []).length;
+    var friends = (live.friends || []).length, asks = (live.incomingRequests || []).length;
+    var rooms = (live.rooms || []).length;
+    tiles.push(tile('history', 'History', hist ? hist + ' played' : 'Matches', 'data-ppage="history"'));
+    tiles.push(tile('friends', 'Friends', asks ? asks + ' request' + (asks === 1 ? '' : 's') : friends ? friends + ' friends' : 'Your circle', 'data-ppage="friends"', asks));
+    tiles.push(tile('messages', 'Messages', unread ? unread + ' unread' : 'Inbox', 'data-ppage="messages"', unread));
+    tiles.push(tile('lobbies', 'Lobbies', rooms ? rooms + ' open' : 'Open tables', 'data-ppage="lobbies"'));
     return '<div class="sg-pplate" style="--el:' + color(crestElement()) + '">' + crestAvatar(opts) +
         '<span class="sg-pplate-text"><b>' + esc(name) + '</b>' +
         (p.playerTitle ? '<span class="sg-crest-title">' + esc(p.playerTitle) + '</span>' : '<small>' + esc(profileSubtitle(opts)) + '</small>') +
         '</span></div>' +
-      '<div class="sg-ptiles">' + tiles.join('') + '</div>';
+      '<div class="sg-ptiles' + (tiles.length === 7 ? ' is-seven' : '') + '">' + tiles.join('') + '</div>';
+  }
+
+  /* The tray's pages: Match history, Friends, Messages and a small Lobbies
+     hall, each with a way on to its full screen. Rows that open something
+     bigger (a conversation, a table) are links the hub router already knows. */
+  var PTRAY_TITLES = { history: 'Match history', friends: 'Friends', messages: 'Messages', lobbies: 'Lobbies' };
+  function ptrayPage(page, opts) {
+    var live = opts.live || {};
+    var body = '';
+    var more = '';
+    function full(screen, label, extra) {
+      return '<a class="sg-pmore" href="' + pathForScreen(screen) + '" data-screen="' + screen + '"' + (extra || '') + '>' + label + ' \u203a</a>';
+    }
+    if (page === 'history') {
+      var hist = live.matchHistory || [];
+      var wins = hist.filter(function (m) { return m && (m.won === true || String(m.result).toUpperCase() === 'WIN'); }).length;
+      body = (hist.length ? '<p class="sg-psub">' + esc(wins + 'W \u2013 ' + (hist.length - wins) + 'L') + '</p>' : '') +
+        '<div class="sg-plist">' + recentMarkup(opts, 20) + '</div>';
+    } else if (page === 'friends') {
+      if (opts.guest) body = '<div class="sg-empty-row">Sign in to add friends.</div>';
+      else {
+        var friends = live.friends || [], asks = live.incomingRequests || [];
+        body = (asks.length ? '<a class="sg-pnote" href="' + pathForScreen('social') + '" data-screen="social" data-social-goto="friends">' +
+            esc(asks.length + ' friend request' + (asks.length === 1 ? '' : 's') + ' waiting') + ' \u203a</a>' : '') +
+          '<div class="sg-plist">' + (friends.length ? friends.map(function (f) {
+            var pr = f.presence || {};
+            var id = f.id || f.userId || '';
+            return '<div class="sg-prow' + (pr.online ? ' is-on' : '') + '" style="--el:' + color(friendElement(f)) + '">' +
+              '<span class="sg-friend-crest">' + esc(friendInitial(f)) + '</span>' +
+              '<span class="sg-prow-body"><b>' + esc(friendName(f)) + '</b><em>' + esc(pr.online ? title(pr.status || 'ONLINE') : 'Offline') + '</em></span>' +
+              '<a class="sg-mini-btn" href="' + pathForScreen('social') + '" data-screen="social" data-social-goto="messages" ' +
+                'data-thread-goto="' + esc(id) + '" data-thread-name="' + esc(friendName(f)) + '">Message</a>' +
+            '</div>';
+          }).join('') : '<div class="sg-empty-row">No friends yet. Add someone by their account email.</div>') + '</div>';
+        more = full('social', 'Add a friend \u00b7 All friends', ' data-social-goto="friends"');
+      }
+    } else if (page === 'messages') {
+      if (opts.guest) body = '<div class="sg-empty-row">Sign in to message friends.</div>';
+      else {
+        var threads = live.threads || [];
+        body = '<div class="sg-plist">' + (threads.length ? threads.map(function (t) {
+          var name = threadPeerName(opts, t.peerId);
+          return '<a class="sg-prow is-link' + (t.unread ? ' is-unread' : '') + '" href="' + pathForScreen('social') + '" data-screen="social" ' +
+              'data-social-goto="messages" data-thread-goto="' + esc(t.peerId) + '" data-thread-name="' + esc(name) + '">' +
+            '<span class="sg-friend-crest">' + esc(String(name).charAt(0).toUpperCase()) + '</span>' +
+            '<span class="sg-prow-body"><b>' + esc(name) + '</b><em>' + esc(t.lastMessage || '') + '</em></span>' +
+            (t.unread ? '<i class="sg-thread-dot" aria-label="Unread"></i>' : '<span class="sg-prow-go">\u203a</span>') +
+          '</a>';
+        }).join('') : '<div class="sg-empty-row">No messages yet. Open a friend and say hello.</div>') + '</div>';
+        more = full('social', 'Open inbox', ' data-social-goto="messages"');
+      }
+    } else if (page === 'lobbies') {
+      var rooms = live.rooms || [];
+      var me = live.accountId;
+      body = '<div class="sg-plobby-acts">' +
+          '<a class="sg-plobby-host" href="/room">+ Host a table</a>' +
+          '<form class="sg-plobby-code" data-pjoin-code>' +
+            '<input name="code" maxlength="6" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">' +
+            '<button type="submit">Join</button>' +
+          '</form>' +
+        '</div>' +
+        '<p class="sg-psub" data-plobby-count>' + esc(rooms.length + ' open table' + (rooms.length === 1 ? '' : 's')) + '</p>' +
+        '<div class="sg-plist" data-plobby-list>' + ptrayTables(rooms, me) + '</div>';
+      more = full('lobbies', 'Open the full Lobbies');
+    }
+    return '<div class="sg-ptray-head"><b>' + esc(PTRAY_TITLES[page] || '') + '</b></div>' + body + more;
+  }
+
+  function ptrayTables(rooms, me) {
+    if (!rooms.length) return '<div class="sg-empty-row">Nobody is waiting. Host a table and it shows up for everyone.</div>';
+    return rooms.slice(0, 4).map(function (room) {
+      var code = room.roomId || room.id || '';
+      var host = room.hostName || room.playerName || 'Open table';
+      var full = room.status === 'Started' || Number(room.playerCount) >= 2;
+      var tour = room.tournamentId ? room.tournamentName || 'Tournament' : '';
+      return '<div class="sg-prow">' +
+        '<span class="sg-prow-body"><b>' + esc(host) + '</b><em>' + esc((tour || 'Open 1v1') + ' \u00b7 ' + code) + '</em></span>' +
+        (full ? '<span class="sg-mini-btn is-off">Full</span>'
+              : '<a class="sg-mini-btn is-yes" href="/room/' + encodeURIComponent(code) + '">' + (me && room.hostUserId === me ? 'Open' : 'Join') + '</a>') +
+      '</div>';
+    }).join('');
   }
 
   function pfabOn() { return document.body.classList.contains('sg-pfab'); }
@@ -8273,20 +8359,22 @@
     dock.querySelectorAll('[data-pwing="friends"], [data-pwing="history"]').forEach(function (w) { w.hidden = mode !== 'main'; });
     var back = dock.querySelector('[data-pwing="back"]'), close = dock.querySelector('[data-pwing="close"]');
     back.hidden = close.hidden = mode === 'main';
-    back.textContent = mode === 'edit' ? (pfab.fromTray ? '\u2039 Menu' : 'Cancel') : 'Back';
+    back.textContent = mode === 'edit' ? (pfab.fromTray ? '\u2039 Menu' : 'Cancel')
+      : (pfab.page !== 'root' && pfab.pageFromRoot ? '\u2039 Menu' : 'Back');
     close.textContent = mode === 'edit' ? 'Save' : 'Close';
     close.classList.toggle('is-gold', mode === 'edit');
-    var history = app.querySelector('.sg-prof-layout.is-history');
-    var hist = dock.querySelector('[data-pwing="history"]');
-    hist.setAttribute('aria-pressed', String(Boolean(history)));
-    hist.querySelector('span').textContent = history ? 'Profile' : 'Match history';
   }
 
-  function openPlayerTray() {
+  function openPlayerTray(page, fromRoot) {
     var app = pfab.app;
     var tray = app && app.querySelector('[data-ptray]');
     if (!tray) return;
-    tray.innerHTML = playerTrayMarkup(pfab.opts || {});
+    pfab.page = page || 'root';
+    pfab.pageFromRoot = Boolean(fromRoot);
+    tray.innerHTML = pfab.page === 'root' ? playerTrayMarkup(pfab.opts || {}) : ptrayPage(pfab.page, pfab.opts || {});
+    tray.classList.toggle('is-page', pfab.page !== 'root');
+    tray.scrollTop = 0;
+    if (pfab.page === 'lobbies') refreshTrayTables(tray);
     tray.hidden = false;
     tray.classList.remove('is-in'); void tray.offsetWidth; tray.classList.add('is-in');
     pfab.open = true;
@@ -8294,6 +8382,22 @@
     document.body.classList.add('sg-ptray-open');
     setSiegelingsFace(true);
     syncProfileWings();
+  }
+
+  // The lobby page asks for the live tables each time it opens.
+  function refreshTrayTables(tray) {
+    var api = liveApi();
+    if (!api) return;
+    api.get('/api/match/rooms').then(function (res) {
+      var rooms = (res && res.rooms) || [];
+      var live = pfab.opts && pfab.opts.live;
+      if (live) { live.rooms = rooms; live.lobbies = rooms.length; }
+      var list = tray.querySelector('[data-plobby-list]');
+      if (!list || pfab.page !== 'lobbies') return;
+      list.innerHTML = ptrayTables(rooms, live && live.accountId);
+      var count = tray.querySelector('[data-plobby-count]');
+      if (count) count.textContent = rooms.length + ' open table' + (rooms.length === 1 ? '' : 's');
+    }).catch(function () { /* keep what is shown */ });
   }
 
   // Closes the tray and any editor it opened; the face comes back.
@@ -8372,6 +8476,7 @@
           if (x) x.click();
           return;
         }
+        if (pfab.open && pfab.page !== 'root' && pfab.pageFromRoot) { openPlayerTray('root'); return; }
         closePlayerTray();
         return;
       }
@@ -8384,12 +8489,22 @@
         closePlayerTray();
         return;
       }
-      // The list swaps out with a short animation; relabel once it has.
-      if (kind === 'history') { setTimeout(syncProfileWings, 0); setTimeout(syncProfileWings, PROFILE_VIEW_CLOSE_MS + 40); }
+      // Friends and Match history open the player tray on that page.
+      if (kind === 'friends' || kind === 'history') {
+        e.preventDefault();
+        e.stopPropagation();
+        openPlayerTray(kind, false);
+      }
     });
     var tray = app.querySelector('[data-ptray]');
     if (tray) tray.addEventListener('click', function (e) {
-      var t = e.target.closest && e.target.closest('[data-ptile]');
+      if (!e.target.closest) return;
+      var pageBtn = e.target.closest('[data-ppage]');
+      if (pageBtn) { openPlayerTray(pageBtn.getAttribute('data-ppage'), true); return; }
+      // A link out of the tray (a conversation, the full inbox, a table):
+      // the router or the browser takes it; the FAB goes back to the S.
+      if (e.target.closest('a[href]') && !e.target.closest('[data-ptile]')) { closePlayerTray(false); return; }
+      var t = e.target.closest('[data-ptile]');
       if (!t) return;
       var kind = t.getAttribute('data-ptile');
       if (kind === 'profile') {
@@ -8431,6 +8546,13 @@
         }
       }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
     }
+    if (tray) tray.addEventListener('submit', function (e) {
+      var form = e.target.closest && e.target.closest('[data-pjoin-code]');
+      if (!form) return;
+      e.preventDefault();
+      var code = String(form.code.value || '').trim().toUpperCase();
+      if (code) window.location.href = '/room/' + encodeURIComponent(code);
+    });
     // A tap outside the tray, dock, FAB and editor closes the tray.
     app.addEventListener('click', function (e) {
       if (!pfab.open || pfab.editing || !pfabOn() || !e.target.closest) return;

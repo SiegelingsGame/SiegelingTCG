@@ -1,5 +1,26 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Player tray: Match history, Friends, Messages and a small Lobbies hall live in the FAB.**
+  - **Change (`home-redesign.js`, `home-redesign.css`; same unreleased versions as the entry below).**
+    - **Tiles.** The player tray now has seven tiles: Profile, Showcase, Customize over History, Friends, Messages and Lobbies (a 3 + 4 grid). Each carries a live count: matches played, friend requests (badge), unread messages (badge) and open tables.
+    - **Pages.** History, Friends, Messages and Lobbies open as tray pages (`ptrayPage`) instead of leaving the profile:
+      - **Match history:** W–L line plus the last 20 matches. Rows are the match-review rows when that script is loaded.
+      - **Friends:** a waiting-requests banner, friend rows with online state and a Message button that opens that conversation on Social, and a link to Add a friend / All friends.
+      - **Messages:** thread rows (unread first) that open the conversation on Social, and an Open inbox link.
+      - **Lobbies:** Host a table, join by code, and up to four open tables. The tables are refreshed from `/api/match/rooms` when the page opens, with Join/Open/Full on each row and an "Open the full Lobbies" link.
+    - **Wings.**
+      - Friends and Match history open the tray straight on that page, with Back | Close, where Back closes.
+      - From the menu, a page's left wing is "‹ Menu".
+      - Any link out of the tray closes it and returns the FAB to the S.
+  - **Verification.** Static hub (`home-next.html?screen=profile`) at 390x844 with auth, friends, requests, threads, history and rooms mocked:
+    - **Tiles:** seven, with badges 1/1 and counts "2 played / 1 request / 1 unread / 2 open".
+    - **Pages:** History lists Win vs AI and Loss vs Mira. Friends lists Ajax (online) and Brin. Messages lists Ajax and Brin. Lobbies lists Ajax (Join) and Brin (Full).
+    - **Wings:** each page reads ‹ Menu | Close, and ‹ Menu returns to the root.
+    - **Dock:** the Friends wing opens the page with Back | Close, and Back closes it. The Match history wing works the same way.
+    - **Links:** a thread row goes to /social with the conversation open and the FAB reset. "Open the full Lobbies" goes to /lobbies.
+    - **Other layouts:** 1920x1080 and 844x390 are unchanged.
+    - No page errors.
+
 - December 1, 2026 **Hub profile built round the shield FAB (portrait phones).**
   - **Change (`home-redesign.js?v=186`, `home-redesign.css?v=188`, `shield-navigation.js?v=12` in every page that loads it).** On `/profile`, on a portrait phone (`PFAB_QUERY`: max-width 767px, portrait; `body.sg-pfab`), the profile follows Siege's FAB layout:
     - **Header first.** The Profile / Friends / Messages / Lobbies / Recent matches plates are hidden. The scroller takes their top-bar clearance (62px + inset), so the crest leads under the top bar.
