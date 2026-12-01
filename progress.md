@@ -1,5 +1,11 @@
 Original prompt: The turn ledger should say who used the effect or attack, the damage, and the status effects inflicted.
 
+- December 1, 2026 **Siege Evolve panel: plain "Evolve / <Siegeling>", always fitting.**
+  - **Change (`adventure.js?v=191`, `adventure.css?v=130`).** The panel line is now "Evolve" over the evolving Siegeling's name, with no star and no parentheses.
+    - `fitPlayCards` lets an Evolve panel shrink further (to 0.5 rather than 0.7), so a long name still shows whole.
+    - The overflow check is now strict (no 1px tolerance), which had let the bar clip by a pixel.
+  - **Verification.** `node --check`. Local Siege battle at 390x844 and 1920x1080, including a run that forced the long name "Glaciemperor" onto the Evolve cards: on the phone card the name measures 55px in its 56px line and the panel content fits its 33px height. "Evolve / Sundile" fits at 0.94 scale. No page errors.
+
 - December 1, 2026 **Siege Evolve cards: titled by the evolved form; panel reads "Evolve (Siegeling)".**
   - **Change (`adventure.js?v=190`, `adventure.css?v=129`).** An Evolve card's title is now the evolved Siegeling's name ("Ice-Cue-Wee", from `evolveToName`) instead of "Evolve: Ice-Cue-Wee".
     - The info panel opens with "🌟 Evolve" over "(Ice-Wee)", naming the Siegeling that evolves. The name gets its own line, so it is not cut off beside the AP plate.

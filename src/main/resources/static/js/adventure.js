@@ -5937,8 +5937,8 @@
   function evolveCardPanel(card) {
     // The title names the form it becomes; the panel names who evolves into
     // it, then the progress toward it. The rules live in the aim tray.
-    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">🌟 Evolve<br><b>(' +
-        esc(card.ownerName || '') + ')</b></span></div>' +
+    return '<div class="pcf-row pcf-main evo"><span class="pcf-eff">Evolve<br><b>' +
+        esc(card.ownerName || '') + '</b></span></div>' +
       cardGaugeRow(card, 'Evolve');
   }
 
@@ -6131,10 +6131,12 @@
       if (!panel.clientHeight) return;
       var fit = 1;
       function overflows() {
-        if (panel.scrollHeight > panel.clientHeight + 1) return true;
-        return Array.prototype.some.call(panel.querySelectorAll('.pcf-row'), function (r) { return r.scrollWidth > r.clientWidth + 1; });
+        if (panel.scrollHeight > panel.clientHeight) return true;
+        return Array.prototype.some.call(panel.querySelectorAll('.pcf-row'), function (r) { return r.scrollWidth > r.clientWidth; });
       }
-      while (overflows() && fit > 0.7) {
+      // Evolve panels go further: the evolving Siegeling's name must show whole.
+      var floor = panel.classList.contains('pcf-panel-evo') ? 0.5 : 0.7;
+      while (overflows() && fit > floor) {
         fit -= 0.06;
         panel.style.setProperty('--pcf-fit', fit.toFixed(2));
       }
