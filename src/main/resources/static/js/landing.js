@@ -1566,7 +1566,12 @@
             fab.setAttribute('aria-haspopup', 'true');
             fab.setAttribute('aria-controls', 'landingShelf');
             fab.setAttribute('aria-label', 'Open menu');
-            nav.setPrimaryClickHandler(() => { setOpen(!isOpen); return true; });
+            nav.setPrimaryClickHandler(() => {
+                // With the login tray up, the FAB folds it away like any FAB tray.
+                if (loginTray && loginTray.isOpen()) { loginTray.close(); return true; }
+                setOpen(!isOpen);
+                return true;
+            });
         }
 
         scrim?.addEventListener('click', () => setOpen(false));
@@ -1857,56 +1862,111 @@
         }
     }
 
+    // Set by bindLoginModal so the FAB (bindLandingDock) can close the tray.
+    let loginTray = null;
+
     function bindLoginModal() {
-        const modal = document.getElementById('loginModal');
+        const tray = document.getElementById('loginModal');
         const trigger = document.getElementById('ctaLogin');
         const body = document.getElementById('loginCardBody');
-        if (!modal || !trigger || !body) return;
+        const cancelFlank = document.getElementById('loginTrayCancel');
+        const submitFlank = document.getElementById('loginTraySubmit');
+        const submitLabel = document.getElementById('loginTraySubmitLabel');
+        const submitSub = document.getElementById('loginTraySubmitSub');
+        const scrim = document.getElementById('landingMenuScrim');
+        const title = document.getElementById('loginModalTitle');
+        if (!tray || !trigger || !body || !cancelFlank || !submitFlank) return;
 
         let step = 'credentials';            // 'credentials' | 'display-name'
         let draft = { email: '', password: '' };
         let busy = false;
+        let isOpen = false;
+        let hideTimer = 0;
+        let restoreFocus = null;
 
         const scroller = document.getElementById('landingScroll');
+        const sides = [...document.querySelectorAll('#landingDock .landing-dock-side')];
+        const flanks = [cancelFlank, submitFlank];
+
+        // iOS keeps fixed elements on the layout viewport, so the keyboard would
+        // cover the dock and the tray's lower fields. Lift both by the part of
+        // the layout viewport the keyboard hides.
+        const vv = window.visualViewport;
+        function syncKeyboard() {
+            let lift = 0;
+            if (isOpen && vv) {
+                const hidden = window.innerHeight - vv.height - vv.offsetTop;
+                if (hidden > 80) lift = Math.round(hidden);
+            }
+            document.documentElement.style.setProperty('--login-kb', lift + 'px');
+            document.body.classList.toggle('landing-login-kb', lift > 0);
+        }
+        if (vv) {
+            vv.addEventListener('resize', syncKeyboard);
+            vv.addEventListener('scroll', syncKeyboard);
+        }
+
         function open() {
+            if (isOpen) return;
+            isOpen = true;
+            restoreFocus = document.activeElement;
             step = 'credentials';
             draft = { email: '', password: '' };
             render();
-            modal.classList.remove('hidden');
-            if (scroller) scroller.style.overflow = 'hidden';
+            window.clearTimeout(hideTimer);
+            tray.hidden = false;
+            void tray.offsetHeight;          // commit the closed pose so the tray animates open
+            document.body.classList.add('landing-login-open');
+            flanks.forEach((flank) => { flank.inert = false; });
+            sides.forEach((side) => { side.inert = true; });
+            if (scroller) { scroller.style.overflow = 'hidden'; scroller.inert = true; }
             else document.body.style.overflow = 'hidden';
-            window.setTimeout(() => body.querySelector('input')?.focus(), 30);
+            syncKeyboard();
+            window.setTimeout(() => body.querySelector('input')?.focus({ preventScroll: true }), 60);
         }
         function close() {
-            modal.classList.add('hidden');
-            if (scroller) scroller.style.overflow = '';
+            if (!isOpen) return;
+            isOpen = false;
+            document.body.classList.remove('landing-login-open');
+            flanks.forEach((flank) => { flank.inert = true; });
+            sides.forEach((side) => { side.inert = false; });
+            if (scroller) { scroller.style.overflow = ''; scroller.inert = false; }
             else document.body.style.overflow = '';
+            if (document.activeElement && tray.contains(document.activeElement)) document.activeElement.blur();
+            syncKeyboard();
+            // Stay in the DOM until the tray has folded back into the FAB.
+            hideTimer = window.setTimeout(() => { tray.hidden = true; }, 320);
+            if (restoreFocus && restoreFocus.isConnected && restoreFocus !== document.body) {
+                restoreFocus.focus({ preventScroll: true });
+            }
         }
+        loginTray = { close, isOpen: () => isOpen };
 
         function render() {
             body.innerHTML = step === 'display-name' ? displayNameMarkup() : credentialsMarkup();
+            // The flanks carry the step's two actions; the tray keeps the rest.
+            const naming = step === 'display-name';
+            if (title) title.textContent = naming ? 'Choose your display name' : 'Sign in to save progression';
+            cancelFlank.textContent = naming ? 'Back' : 'Close';
+            if (submitLabel) submitLabel.textContent = naming ? 'Create' : 'Log In';
+            if (submitSub) submitSub.textContent = naming ? 'New account' : 'Welcome back';
             bindCard();
         }
 
         function credentialsMarkup() {
             return `
-                <strong>Sign in to save progression</strong>
-                <span>Starter packs, Siegecoins, Remnants, owned cards, and custom decks require an account. New players start with 100 Siegecoins.</span>
-                <input class="login-input" id="loginEmail" type="email" autocomplete="email" placeholder="Email" value="${escapeAttr(draft.email)}">
-                <input class="login-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="Password" value="${escapeAttr(draft.password)}">
+                <p class="login-copy">Starter packs, Siegecoins, Remnants, owned cards, and custom decks require an account. New players start with 100 Siegecoins.</p>
+                <input class="login-input" id="loginEmail" type="email" autocomplete="email" autocapitalize="off" enterkeyhint="next" placeholder="Email" value="${escapeAttr(draft.email)}">
+                <input class="login-input" id="loginPassword" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="Password" value="${escapeAttr(draft.password)}">
                 <p class="login-error" id="loginError" role="alert"></p>
-                <button class="login-btn login-btn-primary" id="loginSubmitBtn" type="button">Log In</button>
-                <button class="login-btn login-btn-ghost" id="loginRegisterBtn" type="button">Register</button>`;
+                <button class="login-link" id="loginRegisterBtn" type="button">New here? <b>Create an account</b></button>`;
         }
 
         function displayNameMarkup() {
             return `
-                <strong>Choose your display name</strong>
-                <span>Confirm how other duelists will see you (${escapeHtml(draft.email)}).</span>
-                <input class="login-input" id="loginName" maxlength="20" placeholder="Display name" autofocus>
-                <p class="login-error" id="loginError" role="alert"></p>
-                <button class="login-btn login-btn-primary" id="loginConfirmBtn" type="button">Confirm</button>
-                <button class="login-btn login-btn-ghost" id="loginBackBtn" type="button">Back</button>`;
+                <p class="login-copy">This is how other duelists will see you (${escapeHtml(draft.email)}).</p>
+                <input class="login-input" id="loginName" maxlength="20" enterkeyhint="done" placeholder="Display name">
+                <p class="login-error" id="loginError" role="alert"></p>`;
         }
 
         function showError(message) {
@@ -1944,9 +2004,9 @@
                 return showError('Enter your email and password.');
             }
             busy = true;
-            const submitBtn = body.querySelector('#loginSubmitBtn, #loginConfirmBtn');
-            const originalLabel = submitBtn ? submitBtn.textContent : '';
-            if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Please wait…'; }
+            const originalLabel = submitLabel ? submitLabel.textContent : '';
+            submitFlank.disabled = true;
+            if (submitLabel) submitLabel.textContent = 'Please wait…';
             try {
                 const resp = await fetch(`/api/auth/${mode}`, {
                     method: 'POST',
@@ -1972,17 +2032,15 @@
                 showError('Network error. Check your connection and try again.');
             } finally {
                 busy = false;
-                if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalLabel; }
+                submitFlank.disabled = false;
+                if (submitLabel) submitLabel.textContent = originalLabel;
             }
         }
 
         function bindCard() {
-            body.querySelector('#loginSubmitBtn')?.addEventListener('click', () => submit('login'));
             body.querySelector('#loginRegisterBtn')?.addEventListener('click', beginRegister);
-            body.querySelector('#loginConfirmBtn')?.addEventListener('click', () => submit('register'));
-            body.querySelector('#loginBackBtn')?.addEventListener('click', () => {
-                step = 'credentials';
-                render();
+            body.querySelector('#loginEmail')?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); body.querySelector('#loginPassword')?.focus(); }
             });
             body.querySelector('#loginPassword')?.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') submit('login');
@@ -1992,10 +2050,20 @@
             });
         }
 
+        submitFlank.addEventListener('click', () => submit(step === 'display-name' ? 'register' : 'login'));
+        cancelFlank.addEventListener('click', () => {
+            if (step === 'display-name') {
+                step = 'credentials';
+                render();
+                body.querySelector('#loginEmail')?.focus({ preventScroll: true });
+            } else {
+                close();
+            }
+        });
         trigger.addEventListener('click', open);
-        modal.querySelectorAll('[data-close-login]').forEach((el) => el.addEventListener('click', close));
+        scrim?.addEventListener('click', close);
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
+            if (e.key === 'Escape' && isOpen) close();
         });
     }
 
