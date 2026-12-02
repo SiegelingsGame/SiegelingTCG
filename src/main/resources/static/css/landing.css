@@ -1022,129 +1022,135 @@ img { display: block; }
     .cta-pop { animation: none; }
 }
 
-/* ── Login modal (mirrors the in-game auth card) ─────────────────────────── */
-.login-modal {
+/* ── Login tray ───────────────────────────────────────────────────────────
+   The FAB tray every other screen uses (Arena's docked trays, Dominion's
+   .dfab-tray): a navy sheet with a gold rim whose foot rests on the flanks'
+   top edge, spanning the left flank's top corner to the right one's, with a
+   divot on the flanks' circle so tray, flanks and the gap around the FAB read
+   as one ring. It opens as an iris from the FAB. */
+.login-tray {
+    --login-rim: #d9b45f;
+    --login-flank-max: 210px;
+    --login-divot-y: calc(100% + var(--sn-flank-h, 56px) / 2);
+    --login-divot-r: var(--sn-flank-r, 36px);
     position: fixed;
-    inset: 0;
-    z-index: 210;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--sn-dock-h) - 10px + var(--login-kb, 0px));
+    z-index: calc(var(--sn-z) - 2);
+    box-sizing: border-box;
+    width: calc(2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--login-flank-max))
+        + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+    max-height: calc(100dvh - var(--sn-dock-h) - var(--login-kb, 0px) - 16px - var(--device-safe-top, env(safe-area-inset-top, 0px)));
+    margin: 0 auto;
+    padding: 16px 16px 30px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 2px solid var(--login-rim);
+    border-radius: 20px 20px 0 0;
+    background:
+        radial-gradient(circle at 50% var(--login-divot-y),
+            transparent calc(var(--login-divot-r) + .5px),
+            var(--login-rim) calc(var(--login-divot-r) + 1px),
+            var(--login-rim) calc(var(--login-divot-r) + 2px),
+            transparent calc(var(--login-divot-r) + 2.5px)) border-box,
+        linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%) border-box;
+    -webkit-mask: radial-gradient(circle at 50% var(--login-divot-y), transparent calc(var(--login-divot-r) - .5px), #000 var(--login-divot-r));
+    mask: radial-gradient(circle at 50% var(--login-divot-y), transparent calc(var(--login-divot-r) - .5px), #000 var(--login-divot-r));
+    box-shadow: 0 -14px 30px rgba(0, 0, 0, .45);
+    color: #f4ecd6;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    clip-path: circle(var(--login-divot-r) at 50% var(--login-divot-y));
+    opacity: 0;
+    pointer-events: none;
+    transition: clip-path .26s cubic-bezier(.45, 0, .65, 1), opacity .26s cubic-bezier(.45, 0, .65, 1), bottom .6s cubic-bezier(.2, .85, .25, 1);
 }
-.login-modal.hidden { display: none; }
-.login-modal-backdrop {
+.login-tray[hidden] { display: none; }
+.landing-login-open .login-tray {
+    clip-path: circle(150% at 50% var(--login-divot-y));
+    opacity: 1;
+    pointer-events: auto;
+    transition: clip-path .42s cubic-bezier(.24, .72, .28, 1), opacity .2s ease-out, bottom .6s cubic-bezier(.2, .85, .25, 1);
+}
+.login-tray > * { opacity: 0; transition: opacity .14s ease-in; }
+.landing-login-open .login-tray > * { opacity: 1; transition: opacity .23s ease-out .09s; }
+@media (min-width: 1024px) and (min-height: 601px) {
+    .login-tray { --login-flank-max: clamp(210px, 20vw, 380px); }
+}
+
+/* Title in the FAB menu's serif gold over a short rail, as the trays do. */
+.login-tray-head { position: relative; margin: 0 0 14px; padding-bottom: 10px; text-align: center; }
+.login-tray-head::after {
+    content: "";
     position: absolute;
-    inset: 0;
-    background: rgba(5, 8, 18, 0.72);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    left: 50%;
+    bottom: 0;
+    width: 96px;
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(255, 196, 90, .7), transparent);
 }
-.login-modal-inner {
-    position: relative;
-    z-index: 1;
-    width: min(430px, 100%);
-    padding: 26px 24px 24px;
-    border-radius: 18px;
-    background: linear-gradient(180deg, #142048, #0d1733);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55);
-    animation: login-modal-in 0.24s ease;
-}
-@keyframes login-modal-in {
-    from { opacity: 0; transform: translateY(10px) scale(0.97); }
-    to   { opacity: 1; transform: translateY(0)    scale(1); }
-}
-.login-modal-head { margin: 0 36px 16px 2px; }
 .login-eyebrow {
     display: block;
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.18em;
+    color: var(--login-rim);
+    font: 900 10px/1 system-ui, sans-serif;
+    letter-spacing: .18em;
     text-transform: uppercase;
-    color: var(--siegelings-gold);
 }
-.login-modal-title {
-    margin: 4px 0 0;
-    font-family: 'Cinzel', Georgia, serif;
-    font-size: 1.35rem;
-    color: #fff;
+.login-tray-title {
+    margin: 6px 0 0;
+    color: #fff3d2;
+    font: 700 clamp(1.05rem, 4.6vw, 1.3rem)/1.15 Georgia, serif;
+    letter-spacing: .02em;
 }
-.login-close {
-    position: absolute;
-    top: 12px; right: 12px;
-    width: 32px; height: 32px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(0, 0, 0, 0.4);
-    color: #fff;
-    font-size: 1.4rem;
-    line-height: 1;
-    cursor: pointer;
-}
-.login-card { display: grid; gap: 12px; }
-.login-card strong { font-size: 1.05rem; color: #fff; }
-.login-card span {
-    color: rgba(228, 232, 246, 0.74);
-    font-size: 0.82rem;
+.login-card { display: grid; gap: 10px; }
+.login-copy {
+    margin: 0 0 2px;
+    color: rgba(232, 220, 190, .8);
+    font-size: .8rem;
     font-weight: 600;
-    line-height: 1.5;
+    line-height: 1.45;
+    text-align: center;
 }
+.login-copy b { color: #fff3d2; }
 .login-input {
+    box-sizing: border-box;
     width: 100%;
     padding: 12px 14px;
     border-radius: 11px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(7, 14, 33, 0.7);
+    border: 1px solid rgba(217, 180, 95, .32);
+    background: rgba(8, 12, 32, .62);
     color: #f4f6fb;
-    font-size: 0.95rem;
+    font-size: .95rem;
     font-family: inherit;
 }
-.login-input::placeholder { color: rgba(228, 232, 246, 0.4); }
+.login-input::placeholder { color: rgba(232, 220, 190, .45); }
 .login-input:focus {
     outline: none;
-    border-color: var(--siegelings-blue);
-    box-shadow: 0 0 0 2px rgba(30, 144, 255, 0.28);
+    border-color: #ffd98a;
+    box-shadow: 0 0 0 2px rgba(255, 210, 120, .22);
 }
 .login-error {
     margin: -2px 0 0;
     color: #ff8a8a;
-    font-size: 0.82rem;
+    font-size: .8rem;
     font-weight: 700;
-    min-height: 0;
+    text-align: center;
 }
-.login-btn {
-    width: 100%;
-    padding: 13px 18px;
-    border-radius: 12px;
-    border: 1px solid transparent;
-    font-size: 0.95rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+.login-error:empty { display: none; }
+.login-link {
+    justify-self: center;
+    padding: 6px 10px;
+    border: 0;
+    background: none;
+    color: rgba(232, 220, 190, .78);
+    font: 600 .8rem/1.2 inherit;
     cursor: pointer;
-    transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
-    font-family: inherit;
+    touch-action: manipulation;
 }
-.login-btn:active { transform: translateY(1px); }
-.login-btn[disabled] { opacity: 0.6; cursor: progress; }
-.login-btn-primary {
-    color: #081021;
-    background: linear-gradient(135deg, #f8fbff, #76e6ff 48%, #ffd54a);
-    border-color: rgba(255, 255, 255, 0.72);
-    box-shadow: 0 8px 22px rgba(118, 230, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-.login-btn-primary:hover {
-    background: linear-gradient(135deg, #ffffff, #9df1ff 48%, #ffe680);
-}
-.login-btn-ghost {
-    color: #f4f6fb;
-    background: rgba(13, 27, 62, 0.42);
-    border-color: rgba(255, 255, 255, 0.28);
-}
-.login-btn-ghost:hover {
-    background: rgba(30, 144, 255, 0.22);
-    border-color: rgba(255, 255, 255, 0.55);
-}
+.login-link b { color: #ffd98a; font-weight: 800; }
+.login-link:hover b, .login-link:focus-visible b { text-decoration: underline; }
+.login-link:focus-visible { outline: 2px solid #ffe6a3; outline-offset: 2px; border-radius: 8px; }
 
 /* ── Loading Gate (in-game splash) ───────────────────────────────────────── */
 .sgl-loading-gate {
@@ -1930,6 +1936,55 @@ img { display: block; }
     transition: opacity .18s ease .06s, transform .46s cubic-bezier(.2, .9, .25, 1.12) .06s, visibility 0s;
 }
 
+/* Login tray flanks: Close (or Back) on the left, the gold submit on the
+   right. They unfurl from the FAB's edge like the menu's wings, while the
+   music player and scroll cue fold away. */
+.landing-dock > .landing-login-flank {
+    grid-row: 1;
+    align-self: end;
+    gap: 1px;
+    opacity: 0;
+    transform: scaleX(.12);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .14s ease, transform .2s ease-in, visibility 0s linear .2s;
+}
+.landing-dock > .landing-login-flank.is-left { transform-origin: 100% 50%; }
+.landing-dock > .landing-login-flank.is-right { transform-origin: 0 50%; }
+.landing-login-open .landing-dock > .landing-login-flank {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity .18s ease .06s, transform .46s cubic-bezier(.2, .9, .25, 1.12) .06s, visibility 0s;
+}
+.landing-login-flank.is-cancel {
+    --flank-rim: #b9c3dc;
+    --flank-bg: linear-gradient(180deg, #3a4466 0%, #232a46 52%, #151a30 100%);
+    --flank-ink: #e8edf8;
+}
+.landing-login-flank small {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    opacity: .78;
+}
+.landing-login-flank:disabled { cursor: progress; }
+.landing-login-open .landing-dock-side {
+    opacity: 0;
+    transform: scaleX(.12);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .16s ease, transform .2s ease, visibility 0s linear .2s;
+}
+.landing-login-open .landing-menu-scrim { opacity: 1; visibility: visible; transition: opacity .3s ease, visibility 0s; }
+.landing-login-open .sn-root .sn-corona { visibility: visible; }
+/* The keyboard is up (landing.js sets --login-kb): the dock and FAB ride on
+   top of it with the tray (same easing as the dock's arrival). */
+.landing-login-kb .landing-dock,
+.landing-login-kb .sn-fab { translate: 0 calc(-1 * var(--login-kb, 0px)); }
+
 /* The corona is the shield's "open" glow; shield-navigation.css only lights
    it while its own overlay is open, so the landing menu lights it here. */
 .landing-menu-open .sn-root .sn-corona { visibility: visible; }
@@ -2061,7 +2116,10 @@ img { display: block; }
     .landing-dock-side, .landing-dock > .landing-wing, .landing-shelf, .landing-shelf a,
     .landing-menu-tip, .landing-menu-scrim,
     .landing-menu-open :is(.landing-dock-side, .landing-shelf, .landing-shelf a, .landing-menu-tip, .landing-menu-scrim),
-    .landing-menu-open .landing-dock > .landing-wing { transition-duration: .01s; transition-delay: 0s; }
+    .landing-menu-open .landing-dock > .landing-wing,
+    .login-tray, .login-tray > *, .landing-dock > .landing-login-flank,
+    .landing-login-open :is(.login-tray, .login-tray > *, .landing-dock-side, .landing-menu-scrim),
+    .landing-login-open .landing-dock > .landing-login-flank { transition-duration: .01s; transition-delay: 0s; }
 }
 
 .landing-section-heading { width: min(720px, 100%); margin: 0 auto 38px; text-align: center; }

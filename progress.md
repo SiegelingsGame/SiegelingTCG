@@ -1,3 +1,19 @@
+Original prompt: Incorporate the login menu into the Fab Tray design.
+
+- December 2, 2026 **Landing login: a FAB tray instead of a centred modal.**
+  - **Change (`index.html`, `landing.js?v=76`, `landing.css?v=80`; `play.html` also bumped to `landing.css?v=80`).**
+    - **Tray.** The login now rises out of the dock as an iris from the FAB, like the Arena and Dominion trays: a navy sheet with a gold rim, its foot on the flanks, and a divot around the FAB. The old modal printed "Sign in to save progression" twice; the tray shows it once, as the title.
+    - **Flanks.** While the tray is open, Music and Scroll fold away. In their place are **Close** on the left and a gold **Log In** on the right. On the display-name step these become **Back** and **Create**, and the tray title changes to "Choose your display name". "New here? Create an account" is a link inside the tray. Errors and "Please wait…" now show on the flank.
+    - **Closing.** Tapping the FAB, the scrim, or pressing Escape closes the tray. Both the hero Log In button and the menu's Log In wing open it.
+    - **Keyboard.** On iOS the keyboard covers fixed elements. `visualViewport` now sets `--login-kb`, which lifts the dock, the FAB and the tray above the keyboard. Enter in Email moves to Password; Enter in Password logs in.
+  - **Verification.** `node --check js/landing.js`. Headless Chromium on the static page, at 390×844 and 1920×1080:
+    - The menu's Log In wing opens the tray with the menu closed, Email focused, Music hidden, and nothing overflowing. The tray spans the two flanks' outer corners (26–364px on the phone).
+    - An empty submit shows "Enter your email and password."
+    - Create an account switches the flanks to Back | Create and focuses the display name. Back restores the email.
+    - The FAB closes the tray and Music comes back. The hero CTA opens it and Escape closes it.
+    - No page errors.
+    - The keyboard lift was not tested on a real iPhone.
+
 Original prompt: Still has a weird pop-in. Give it a smooth transition animation, rising from off the bottom of the screen or fading in.
 
 - December 1, 2026 **Shield FAB row: waits for the safe area, then rises in.**
