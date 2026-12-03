@@ -496,8 +496,37 @@
         await sleep(prefersReduced ? 40 : 120);
     }
 
+    let damageFlashAnimation;
+    let directHitShakeAnimation;
+
+    function playDamageFeedback(amount, direct = false) {
+        if (!(amount > 0)) return;
+        const flash = document.getElementById('arenaDamageFlash');
+        if (!flash) return;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        flash.classList.toggle('is-direct', direct);
+        damageFlashAnimation?.cancel();
+        damageFlashAnimation = flash.animate([
+            { opacity: reducedMotion ? 0.35 : 1 },
+            { opacity: 0 }
+        ], { duration: direct ? 360 : 240, easing: 'ease-out' });
+
+        if (direct && !reducedMotion) {
+            const distance = Math.min(9, 5 + amount * 0.3);
+            directHitShakeAnimation?.cancel();
+            directHitShakeAnimation = document.getElementById('boardArea')?.animate([
+                { translate: '0 0' },
+                { translate: (-distance) + 'px ' + (distance * 0.35) + 'px' },
+                { translate: (distance * 0.7) + 'px ' + (-distance * 0.25) + 'px' },
+                { translate: (-distance * 0.35) + 'px 0' },
+                { translate: '0 0' }
+            ], { duration: 230, easing: 'ease-out' });
+        }
+    }
+
     function applyAttackImpactVfx(queue, action, target, elColor) {
         if (!target) return;
+        playDamageFeedback(target.amount);
         const boardCard = queue.getHeldBoardCard(target.isPlayer, target.row, target.col);
         if (boardCard) {
             boardCard.style.setProperty('--sgl-impact-color', elColor);
@@ -1659,6 +1688,8 @@
 
         clear() {
             this.queue = [];
+            damageFlashAnimation?.cancel();
+            directHitShakeAnimation?.cancel();
             if (this.activeToast) { this.activeToast.dismiss(); this.activeToast = null; }
             this.toasts.clear();
             if (typeof window.hidePhaseTransitionBanner === 'function') {
@@ -2627,18 +2658,14 @@
             const enqueuePhaseTransitionAction = (force = false) => {
                 if ((!phaseChanged && !force) || phaseTransitionQueued) return;
                 phaseTransitionQueued = true;
-                const battleOrder = nextState.currentPhase === 'BATTLE' && Array.isArray(nextState.battleQueue)
-                    ? nextState.battleQueue
-                    : [];
-                const startingSide = battleOrder[0]?.ownerSide || nextState.activeSide || 'PLAYER';
+                const startingSide = nextState.activeSide || 'PLAYER';
                 this.enqueueAction({
                     kind: 'PHASE',
                     phase: nextState.currentPhase,
                     activeSide: startingSide,
                     side: startingSide,
-                    battleOrder,
                     holdMs: nextState.currentPhase === 'BATTLE'
-                        ? (this.speed === 'fast' ? 2200 : 3200)
+                        ? (this.speed === 'fast' ? 600 : 900)
                         : PHASE_BANNER_MS,
                     gapAfterMs: PHASE_GAP_MS
                 });
@@ -3461,13 +3488,9 @@
                 this.settleAllPendingHealth();
                 this.settleAllPendingDirectHealth();
                 this.settleAllPendingStatuses();
-                // The battle dock held itself in standby for the duration of
-                // playback; bring the acting Siegeling's moves up now that the
-                // last banner has cleared. Runs unconditionally so the dock can
-                // never be stranded in standby by a dropped or throwing action.
-                if (typeof window.renderBattlePanel === 'function') {
-                    try { window.renderBattlePanel(); } catch (_) {}
-                }
+                // Refresh both the dock and portrait move fan when playback
+                // releases the acting Siegeling's controls.
+                try { window.refreshBattleDockAfterPlayback?.(); } catch (_) {}
                 if (typeof window.scheduleBattleAutoAdvance === 'function') {
                     window.scheduleBattleAutoAdvance();
                 }
@@ -3536,8 +3559,7 @@
                     await window.showPhaseTransitionBanner(
                         action.phase,
                         action.activeSide,
-                        holdMs,
-                        action.battleOrder
+                        holdMs
                     );
                 } else {
                     const phaseLabel = formatPhaseLabelFallback(action.phase);
@@ -3853,6 +3875,7 @@
                     await sleep(t.projectileMs);
                     const directHealthKey = action.pendingDirectHealthKey || action.target?.pendingDirectHealthKey;
                     this.applyPendingDirectHealth(directHealthKey);
+                    playDamageFeedback(action.amount, true);
                     this._flashHealthBar(action.target.isPlayer, elColor);
                     if (action.siegeDamage) {
                         this._fractureHealthBar(action.target.isPlayer, elColor);
@@ -3938,6 +3961,7 @@
                 const barCenter = this._getHealthBarCenter(action.target.isPlayer);
                 const directHealthKey = action.pendingDirectHealthKey || action.target?.pendingDirectHealthKey;
                 this.applyPendingDirectHealth(directHealthKey);
+                playDamageFeedback(action.amount, true);
                 this._flashHealthBar(action.target.isPlayer, elColor);
                 if (action.siegeDamage) {
                     this._fractureHealthBar(action.target.isPlayer, elColor);

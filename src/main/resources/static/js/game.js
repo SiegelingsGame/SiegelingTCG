@@ -1159,7 +1159,7 @@ function buildArenaBoardCardMarkup(cell, context = {}) {
     if (context.isClaimable) {
         html += `<div class="claim-prompt" title="Claim" aria-label="Claim" onclick="event.stopPropagation(); openClaimPopup(${row}, ${col})"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.4 1.2v13.6M3.4 2.2h8.7L10.4 5.4l1.7 3.2H3.4"/></svg></div>`;
     }
-    html += renderArenaBoardFrameNotches(cell.notches, { board, row, col, isPlayer, legalPlacements });
+    html += renderArenaBoardFrameNotches(cell.notches, context.board ? { board, row, col, isPlayer, legalPlacements } : null);
     html += `<div class="hand-card-shell arena-board-shell">`;
     html += `<div class="hand-card-header arena-board-header">`;
     html += `<div class="card-title">${escapeHtml(cell.name || '')}</div>`;
@@ -5905,10 +5905,7 @@ function formatPhaseLabel(phase) {
     }
 }
 
-function getPhaseTransitionKicker(phase, activeSide) {
-    if (phase === 'BATTLE') {
-        return 'Clash Begins';
-    }
+function getPhaseTransitionKicker(activeSide) {
     if (activeSide === 'PLAYER') {
         return 'Your Turn';
     }
@@ -5944,32 +5941,17 @@ function setPhaseTransitionScrimVisible(visible) {
 function hidePhaseTransitionBanner() {
     const banner = document.getElementById('phaseTransitionBanner');
     setPhaseTransitionScrimVisible(false);
-    if (!banner) return;
+    document.getElementById('battlePhasePulse')?.classList.add('hidden');
     if (phaseTransitionTimer) {
         clearTimeout(phaseTransitionTimer);
         phaseTransitionTimer = null;
     }
     resolvePhaseTransitionBanner();
-    banner.classList.remove('visible');
-    banner.classList.add('hidden');
+    banner?.classList.remove('visible');
+    banner?.classList.add('hidden');
 }
 
-function renderBattlePhaseOrder(order) {
-    const rows = Array.isArray(order) ? order.filter((entry) => entry?.name) : [];
-    if (rows.length === 0) return '';
-    return rows.map((entry, index) => {
-        const side = entry.ownerSide === 'PLAYER' ? 'player' : 'enemy';
-        const owner = entry.ownerLabel || (side === 'player' ? 'You' : 'Opponent');
-        const speed = Number(entry.speed);
-        return `<span class="phase-order-step phase-order-step-${side}" title="${escapeHtmlAttribute(`${owner} · Speed ${Number.isFinite(speed) ? speed : '—'}`)}">`
-            + `<span class="phase-order-index">${index + 1}</span>`
-            + `<span class="phase-order-name">${escapeHtml(entry.name)}</span>`
-            + `<span class="phase-order-speed">SPD ${Number.isFinite(speed) ? escapeHtml(String(speed)) : '—'}</span>`
-            + `</span>`;
-    }).join('<span class="phase-order-arrow" aria-hidden="true">›</span>');
-}
-
-function showPhaseTransitionBanner(phase, activeSide, durationMs = 2000, battleOrder = null) {
+function showPhaseTransitionBanner(phase, activeSide, durationMs = phase === 'BATTLE' ? 900 : 2000) {
     // The redraw reveal still owns the screen. This banner is fixed at z-index
     // 860 against the mulligan overlay's 70, so it would punch straight through
     // and announce a phase the player has not been let into yet. Queue it behind
@@ -5977,44 +5959,37 @@ function showPhaseTransitionBanner(phase, activeSide, durationMs = 2000, battleO
     // so the board's own animations wait with it.
     if (mulliganRevealHold) {
         return mulliganRevealSettled()
-            .then(() => showPhaseTransitionBanner(phase, activeSide, durationMs, battleOrder));
+            .then(() => showPhaseTransitionBanner(phase, activeSide, durationMs));
     }
     const banner = document.getElementById('phaseTransitionBanner');
     const kicker = document.getElementById('phaseTransitionKicker');
     const title = document.getElementById('phaseTransitionTitle');
-    const starter = document.getElementById('phaseTransitionStarter');
-    const order = document.getElementById('phaseTransitionOrder');
     if (!banner || !kicker || !title || !phase) {
         return Promise.resolve();
     }
 
-    if (phaseTransitionTimer) {
-        clearTimeout(phaseTransitionTimer);
-        phaseTransitionTimer = null;
+    hidePhaseTransitionBanner();
+    if (phase === 'BATTLE') {
+        // The dock introduces the cards while playback holds the move picker.
+        const pulse = document.getElementById('battlePhasePulse');
+        pulse?.style.setProperty('--battle-phase-pulse-duration', durationMs + 'ms');
+        pulse?.classList.remove('hidden');
+        window.SieglingsSounds?.play('phase', 0.5);
+        return new Promise((resolve) => {
+            phaseTransitionResolve = resolve;
+            phaseTransitionTimer = setTimeout(() => {
+                phaseTransitionTimer = null;
+                pulse?.classList.add('hidden');
+                resolvePhaseTransitionBanner();
+                if (!window.SieglingsActionQueue) render();
+            }, durationMs);
+        });
     }
-    // A new banner supersedes any pending one — settle the old promise so its
-    // awaiter (the action queue) is never left hanging.
-    resolvePhaseTransitionBanner();
 
-    const holdMs = Math.max(phase === 'BATTLE' ? 2800 : 1200, Number(durationMs) || 2000);
-    banner.className = `phase-transition-banner ${String(phase).toLowerCase()}`;
-    kicker.textContent = getPhaseTransitionKicker(phase, activeSide);
+    const holdMs = Math.max(1200, Number(durationMs) || 2000);
+    banner.className = 'phase-transition-banner ' + String(phase).toLowerCase();
+    kicker.textContent = getPhaseTransitionKicker(activeSide);
     title.textContent = formatPhaseLabel(phase);
-    const orderedCreatures = Array.isArray(battleOrder) ? battleOrder : [];
-    const first = orderedCreatures[0] || null;
-    if (starter) {
-        const firstOwner = first?.ownerLabel || (first?.ownerSide === 'PLAYER' ? 'You' : 'Opponent');
-        starter.textContent = phase === 'BATTLE' && first
-            ? (first.ownerSide === 'PLAYER'
-                ? 'You start the Battle Phase'
-                : `${firstOwner} starts the Battle Phase`)
-            : '';
-        starter.classList.toggle('hidden', phase !== 'BATTLE' || !first);
-    }
-    if (order) {
-        order.innerHTML = phase === 'BATTLE' ? renderBattlePhaseOrder(orderedCreatures) : '';
-        order.classList.toggle('hidden', phase !== 'BATTLE' || orderedCreatures.length === 0);
-    }
     banner.classList.remove('hidden');
     setPhaseTransitionScrimVisible(true);
     window.SieglingsSounds?.play('phase', 0.5);
@@ -6035,8 +6010,7 @@ function showPhaseTransitionBanner(phase, activeSide, durationMs = 2000, battleO
     });
 }
 
-// True while a phase banner is on screen and still holding its beat. The action
-// queue reads this as half of its "presentation is busy" gate.
+// The battle dock and the other phases' banners share the presentation gate.
 function isPhaseTransitionBannerActive() {
     return phaseTransitionTimer != null || phaseTransitionResolve != null;
 }
@@ -10247,7 +10221,7 @@ function getArenaDockHint() {
     }
     if (phase === 'DRAW') return 'Draw to start your turn.';
     if (phase === 'BATTLE') {
-        if (window.SieglingsActionQueue?.isPresentationBusy?.()) return 'Battle is starting…';
+        if (window.SieglingsActionQueue?.isPresentationBusy?.()) return '';
         if (gameState.pendingBattle && gameState.battleWaitingOn === 'PLAYER') {
             return gameState.pendingBattle.abilities?.some(ability => ability.affordable)
                 ? 'Choose a move or pass.'
@@ -10489,7 +10463,10 @@ function scheduleBattleAutoAdvance() {
     }, BATTLE_AUTO_ADVANCE_DELAY_MS);
 }
 window.scheduleBattleAutoAdvance = scheduleBattleAutoAdvance;
-window.renderBattlePanel = renderBattlePanel;
+window.refreshBattleDockAfterPlayback = () => {
+    renderBattlePanel();
+    if (gameState?.currentPhase === 'BATTLE') applyInteractionState();
+};
 
 // Surface a server/application error to the player as an on-screen toast, so
 // failed actions give visible feedback instead of only a console message.
@@ -11107,14 +11084,8 @@ function openLoadoutSelector() {
     window.SieglingsActionQueue?.clear();
     gameState = null;
     lastRenderedPhase = null;
-    if (phaseTransitionTimer) {
-        clearTimeout(phaseTransitionTimer);
-        phaseTransitionTimer = null;
-    }
-    resolvePhaseTransitionBanner();
-    document.getElementById('phaseTransitionBanner')?.classList.add('hidden');
-    document.getElementById('phaseTransitionBanner')?.classList.remove('visible');
-    setPhaseTransitionScrimVisible(false);
+    document.body.classList.remove('battle-phase-active');
+    hidePhaseTransitionBanner();
     resetGameOverOverlayState();
     if (!gameOptions) {
         loadGameOptions();
@@ -14443,6 +14414,7 @@ function renderDomLegacy() {
     const previousPhase = lastRenderedPhase;
     const phaseChanged = Boolean(previousPhase && previousPhase !== phase);
     lastRenderedPhase = phase;
+    document.body.classList.toggle('battle-phase-active', phase === 'BATTLE' && !gameState.gameOver);
     if (phase !== 'BATTLE' || (phaseChanged && phase === 'BATTLE')) {
         battleHandViewOpen = false;
     }
@@ -14588,6 +14560,9 @@ function renderDomLegacy() {
     renderBoard('enemyGrid', gameState.enemyBoard, false);
     renderBoard('playerGrid', gameState.playerBoard, true);
     applyArenaElementTheme();
+    if (phaseChanged && !window.SieglingsActionQueue) {
+        showPhaseTransitionBanner(phase, gameState.activeSide);
+    }
     renderHand();
     renderDesktopDeckPreview();
     updateHandLiftLayer();
@@ -14612,10 +14587,6 @@ function renderDomLegacy() {
     if (activeDrawer === 'battle' && phase !== 'BATTLE') {
         closeDrawer(true);
     }
-    if (phaseChanged && !window.SieglingsActionQueue) {
-        showPhaseTransitionBanner(phase, gameState.activeSide, 2000, gameState.battleQueue);
-    }
-
     renderGameOverOverlay();
 }
 
@@ -18580,7 +18551,27 @@ function renderBattlePanel() {
     const setPanelHtml = (targets, html) => {
         targets.forEach(panel => {
             if (!panel) return;
+            const previousQueue = panel.querySelector('.battle-card-queue');
+            const queueHadFocus = previousQueue && document.activeElement === previousQueue;
+            const previousScrollLeft = previousQueue?.scrollLeft || 0;
+            const previousCards = Array.from(previousQueue?.children || []);
+            const positions = new Map(previousCards.map(card => [card.dataset.instanceId, card.offsetLeft]));
             panel.innerHTML = html;
+            const queue = panel.querySelector('.battle-card-queue');
+            if (queue && previousQueue) {
+                if (queueHadFocus) queue.focus({ preventScroll: true });
+                if (queue.firstElementChild?.dataset.instanceId === previousCards[0]?.dataset.instanceId) {
+                    queue.scrollLeft = previousScrollLeft;
+                } else if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    for (const card of queue.children) {
+                        const distance = positions.get(card.dataset.instanceId) - card.offsetLeft;
+                        if (distance > 0) {
+                            card.animate([{ transform: 'translateX(' + distance + 'px)' }, { transform: 'none' }],
+                                { duration: 220, easing: 'ease-out' });
+                        }
+                    }
+                }
+            }
             bindBattleAbilityHovers(panel);
         });
     };
@@ -18610,66 +18601,20 @@ function renderBattlePanel() {
         return `<div class="${shellClass}">${headerHtml}${bodyHtml}</div>`;
     };
 
-    // The acting Siegeling's move buttons must not appear before the phase
-    // banner that introduces them. render() paints from authoritative state the
-    // instant it lands, so this panel — and only this panel — waits on the
-    // presentation clock; the board, HP bars and hand keep updating live
-    // because the queue's pending-state layer is built around render() running.
-    // Targeting is exempt: it is player-driven, so playback is never mid-flight.
-    const presentationBusy = Boolean(window.SieglingsActionQueue?.isPresentationBusy?.())
+    // Playback can apply the next authoritative state before its animations
+    // finish. Keep the queue visible until the player can use the move picker.
+    const presentationBusy = (window.SieglingsActionQueue?.isPresentationBusy?.() || isPhaseTransitionBannerActive())
         && !isBattleTargetSelectionActive();
-    const resolvingBodyHtml = renderBattleSpeedTimelineBody();
-
-    // Hold the actionable panels in standby while playback runs. Scoped to the
-    // drawer and hand docks on purpose: the left inspector is only rewritten
-    // below when the landscape dock is in use, so writing standby into it here
-    // would strand "Queue is resolving" on that rail after playback ends.
-    if (pending && presentationBusy) {
-        const holdHtml = buildQueueShell(
-            'Clash',
-            'waiting',
-            resolvingBodyHtml,
-            { modifier: 'battle-queue-resolving' }
-        );
-        setPanelHtml([...drawerPanels, handPanel].filter(Boolean), holdHtml);
+    if (gameState.currentPhase === 'BATTLE' && (!pending || presentationBusy)) {
+        const queueHtml = renderBattleCardQueue();
+        setPanelHtml(panels, queueHtml);
         return;
     }
 
     if (!pending) {
-        let standbyHtml;
-        if (gameState.currentPhase === 'BATTLE' && gameState.battleWaitingOn === 'ENEMY') {
-            standbyHtml = buildQueueShell(
-                'Await Opponent',
-                'waiting',
-                '<div class="battle-attacker"><strong>Queue locked.</strong> The opponent is resolving the current speed action.</div><div class="battle-hint">The hand HUD will reopen your queue prompt as soon as the next acting Siegeling is ready.</div>'
-            );
-        } else if (gameState.currentPhase === 'BATTLE') {
-            standbyHtml = buildQueueShell(
-                'Clash',
-                'waiting',
-                resolvingBodyHtml,
-                { modifier: 'battle-queue-resolving' }
-            );
-        } else {
-            standbyHtml = buildQueueShell(
-                'Battle View',
-                'waiting',
-                renderStandbyBattleAbilityPreview()
-            );
-        }
-        // Standby / waiting preview: drawer + left inspector. Hand dock only
-        // needs content during BATTLE while the queue is idle between actors.
-        setPanelHtml(drawerPanels, standbyHtml);
-        if (inspectPanel) {
-            setPanelHtml([inspectPanel], standbyHtml);
-        }
-        if (handPanel && gameState.currentPhase === 'BATTLE') {
-            setPanelHtml([handPanel], standbyHtml);
-        } else if (handPanel && gameState.currentPhase !== 'BATTLE') {
-            // Keep a lightweight copy for any non-landscape consumers that peek
-            // at the hand battle panel outside combat.
-            setPanelHtml([handPanel], standbyHtml);
-        }
+        setPanelHtml([...panels, inspectPanel], buildQueueShell(
+            'Battle View', 'waiting', renderStandbyBattleAbilityPreview()
+        ));
         return;
     }
 
@@ -18840,87 +18785,39 @@ function formatBattleOwnerLabel(ownerSide) {
     return viewerIsPlayer ? (gameState.enemyName || 'Opponent') : (gameState.playerName || 'Player');
 }
 
-// The phase's actors in speed order with what each has done. The server sends
-// battleTimeline (DONE / ACTING / QUEUED); an older payload only has the
-// remaining battleQueue, which reads as all-queued.
-function getBattleSpeedTimeline() {
+function getRemainingBattleCards() {
     const timeline = gameState?.battleTimeline;
     if (Array.isArray(timeline) && timeline.length > 0) {
-        return timeline.filter((entry) => entry?.name);
+        return timeline.filter(entry => entry?.name && entry.status !== 'DONE');
     }
-    return (gameState?.battleQueue || []).filter((entry) => entry?.name).map((entry) => ({
+    // Older responses omit the active prompt from the remaining queue.
+    const queue = (gameState?.battleQueue || []).filter(entry => entry?.name).map(entry => ({
         ...entry,
-        mine: entry.ownerLabel === 'You',
-        status: 'QUEUED'
+        mine: entry.ownerLabel === 'You' || (!entry.ownerLabel && entry.ownerSide === (gameState.viewerSide || 'PLAYER'))
     }));
+    const pending = gameState?.pendingBattle;
+    if (pending?.name && !queue.some(entry => entry.instanceId === pending.instanceId)) {
+        queue.unshift({ ...pending, mine: true });
+    }
+    return queue;
 }
 
-// Speed Order panel body while the queue resolves, kept to what the player
-// needs: who is up, a countdown chip to their next Siegeling, and the phase
-// order as a track whose nodes fill as actors resolve. The chip's longer
-// reading ("2 actions until Emberfox") is its accessible label, not a line.
-function renderBattleSpeedTimelineBody() {
-    const steps = getBattleSpeedTimeline();
-    if (steps.length === 0) {
-        return '<div class="battle-queue-resolving-content">'
-            + '<div class="battle-queue-resolving-copy"><strong>Queue is resolving</strong></div>'
-            + '</div>';
-    }
-    const currentIndex = steps.findIndex((entry) => entry.status !== 'DONE');
-    const current = currentIndex >= 0 ? steps[currentIndex] : null;
-    const myNextIndex = steps.findIndex((entry) => entry.mine && entry.status !== 'DONE');
-    const before = myNextIndex >= 0
-        ? steps.slice(0, myNextIndex).filter((entry) => entry.status !== 'DONE').length
-        : -1;
-    // Battle-voice copy, short enough for one line in the dock. Whose
-    // Siegeling it is reads from the name's colour (yours green, theirs red),
-    // as on the track, so the owner's name never has to be spelled out.
-    const nameHtml = (entry) => `<span class="speed-name ${entry.mine ? 'is-mine' : 'is-theirs'}">${escapeHtml(entry.name)}</span>`;
-    let headlineHtml;
-    if (!current) {
-        headlineHtml = 'The clash is over';
-    } else if (current.status === 'ACTING') {
-        headlineHtml = current.mine
-            ? `${nameHtml(current)} awaits orders`
-            : `${nameHtml(current)} is striking`;
-    } else {
-        headlineHtml = current.mine
-            ? `${nameHtml(current)} readies to strike`
-            : `${nameHtml(current)} strikes next`;
-    }
-    let detail;
-    if (myNextIndex < 0) {
-        detail = steps.some((entry) => entry.mine)
-            ? 'Your Siegelings have all acted this phase.'
-            : 'You have no Siegelings in this battle phase.';
-    } else if (before === 0) {
-        detail = steps[myNextIndex].status === 'ACTING'
-            ? `Choose a move for ${steps[myNextIndex].name}.`
-            : `${steps[myNextIndex].name} acts next.`;
-    } else {
-        detail = `${before} action${before === 1 ? '' : 's'} until ${steps[myNextIndex].name}.`;
-    }
-
-    const chipLabel = `role="img" aria-label="${escapeHtmlAttribute(detail)}" title="${escapeHtmlAttribute(detail)}"`;
-    const counter = myNextIndex < 0
-        ? `<div class="battle-queue-countdown is-clear" ${chipLabel}><b>✓</b><span>all struck</span></div>`
-        : `<div class="battle-queue-countdown${before === 0 ? ' is-now' : ''}" ${chipLabel}><b>${before === 0 ? 'Now' : before}</b><span>${before === 0 ? 'your move' : (before === 1 ? 'turn away' : 'turns away')}</span></div>`;
-
-    const track = steps.map((entry, index) => {
-        const state = entry.status === 'DONE' ? 'done' : (index === currentIndex ? 'current' : 'queued');
-        const speed = Number(entry.speed);
-        const label = `${entry.mine ? 'You' : (entry.ownerLabel || 'Opponent')} · ${entry.name} · Speed ${Number.isFinite(speed) ? speed : '?'}`;
-        return `<li class="speed-step is-${state} ${entry.mine ? 'is-mine' : 'is-theirs'}" title="${escapeHtmlAttribute(label)}">`
-            + '<i class="speed-step-node"></i>'
-            + `<span class="speed-step-name">${escapeHtml(entry.name)}</span>`
-            + `<span class="speed-step-speed">${Number.isFinite(speed) ? speed : '—'}</span>`
-            + '</li>';
+function renderBattleCardQueue() {
+    const entries = getRemainingBattleCards();
+    const cards = entries.map((entry, index) => {
+        const cell = findBoardCellByInstanceId(entry.instanceId) || entry;
+        const owner = entry.mine ? 'You' : (entry.ownerLabel || 'Opponent');
+        const speed = entry.speed ?? cell.spd;
+        const description = `${entry.name} \u00b7 ${owner}${speed == null ? '' : ` \u00b7 Speed ${speed}`}`;
+        return `<li class="battle-card-queue-item ${entry.mine ? 'is-mine' : 'is-theirs'}" data-instance-id="${escapeHtmlAttribute(entry.instanceId)}"`
+            + ` title="${escapeHtmlAttribute(description)}"${index === 0 ? ' aria-current="step"' : ''}>`
+            + `<span class="battle-card-queue-label">${escapeHtml(description)}</span>`
+            + `<div class="battle-card-queue-face" aria-hidden="true">${buildArenaBoardCardMarkup(cell)}</div></li>`;
     }).join('');
-
-    return '<div class="battle-queue-resolving-content">'
-        + `<div class="battle-queue-resolving-copy"><strong>${headlineHtml}</strong></div>`
-        + counter
-        + `<ol class="battle-speed-track" style="--speed-steps:${steps.length}" aria-label="Battle phase speed order">${track}</ol>`
+    return '<div class="battle-queue-shell battle-queue-flat battle-queue-resolving">'
+        + (cards
+            ? `<ol class="battle-card-queue" aria-label="Remaining cards in battle order" tabindex="0">${cards}</ol>`
+            : '<div class="battle-queue-empty">No cards left to act</div>')
         + '</div>';
 }
 
@@ -20700,13 +20597,16 @@ function renderBattleGameToText() {
         turn: gameState.turnNumber,
         activeSide: gameState.activeSide,
         presentation: {
+            battlePulseActive: document.getElementById('battlePhasePulse')?.classList.contains('hidden') === false,
             phaseBannerActive: !document.getElementById('phaseTransitionBanner')?.classList.contains('hidden'),
             battleCursor: Number(gameState.battleCursor || 0),
-            battleOrder: (gameState.battleQueue || []).map((entry) => ({
-                name: entry?.name,
-                speed: entry?.speed,
-                ownerSide: entry?.ownerSide,
-                ownerLabel: entry?.ownerLabel
+            battleOrder: (gameState.currentPhase === 'BATTLE' ? getRemainingBattleCards() : []).map((entry) => ({
+                instanceId: entry.instanceId,
+                name: entry.name,
+                speed: entry.speed,
+                mine: entry.mine,
+                ownerSide: entry.ownerSide,
+                ownerLabel: entry.ownerLabel
             }))
         },
         player: {

@@ -1202,82 +1202,6 @@ html.play-startup body > :not(#loadoutOverlay):not(#playBoot) {
         0 3px 24px rgba(0, 0, 0, 0.45);
 }
 
-.phase-transition-starter {
-    margin-top: 14px;
-    color: #f5f8ff;
-    font-size: clamp(0.92rem, 2vw, 1.2rem);
-    font-weight: 800;
-    letter-spacing: 0.06em;
-}
-
-.phase-transition-order {
-    width: min(100%, 1120px);
-    display: flex;
-    align-items: center;
-    justify-content: safe center;
-    gap: 7px;
-    margin: 14px auto 0;
-    padding: 2px 4px 7px;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 164, 96, 0.5) transparent;
-}
-
-.phase-order-step {
-    flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: 20px auto;
-    gap: 0 6px;
-    align-items: center;
-    min-width: 112px;
-    padding: 7px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.17);
-    border-radius: 10px;
-    background: rgba(7, 14, 30, 0.74);
-    color: #f7f9ff;
-    text-align: left;
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.05);
-}
-
-.phase-order-step-player { border-color: rgba(65, 160, 255, 0.72); }
-.phase-order-step-enemy { border-color: rgba(255, 94, 78, 0.7); }
-
-.phase-order-index {
-    grid-row: 1 / span 2;
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.12);
-    font-size: 0.68rem;
-    font-weight: 900;
-}
-
-.phase-order-name {
-    max-width: 116px;
-    overflow: hidden;
-    color: #fff;
-    font-size: 0.76rem;
-    font-weight: 800;
-    line-height: 1.1;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.phase-order-speed {
-    color: rgba(215, 226, 255, 0.66);
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-}
-
-.phase-order-arrow {
-    flex: 0 0 auto;
-    color: rgba(255, 194, 126, 0.62);
-    font-size: 1.2rem;
-}
-
 .phase-transition-banner.draw .phase-transition-banner-inner {
     border-color: rgba(80, 160, 255, 0.4);
     box-shadow:
@@ -1294,15 +1218,52 @@ html.play-startup body > :not(#loadoutOverlay):not(#playBoot) {
         inset 0 0 30px rgba(88, 255, 145, 0.1);
 }
 
-.phase-transition-banner.battle .phase-transition-banner-inner {
-    border-color: rgba(255, 119, 72, 0.44);
-    background:
-        linear-gradient(180deg, rgba(16, 8, 7, 0.9), rgba(26, 12, 10, 0.96)),
-        radial-gradient(circle at center, rgba(255, 94, 58, 0.14), transparent 58%);
-    box-shadow:
-        0 18px 44px rgba(0, 0, 0, 0.28),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-        inset 0 0 34px rgba(255, 94, 58, 0.14);
+#battlePhaseGlow,
+#battlePhasePulse,
+#arenaDamageFlash {
+    position: fixed;
+    inset: 0;
+    z-index: 850;
+    pointer-events: none;
+}
+
+#battlePhaseGlow {
+    display: none;
+    box-shadow: inset 0 0 32px rgba(255, 179, 58, 0.19);
+}
+
+body.battle-phase-active #battlePhaseGlow {
+    display: block;
+}
+
+#arenaDamageFlash {
+    z-index: 851;
+    opacity: 0;
+    background: radial-gradient(ellipse 72% 73% at center, transparent 59%, rgba(223, 9, 26, 0.44) 100%);
+    box-shadow: inset 0 0 36px rgba(236, 23, 37, 0.48);
+}
+
+#arenaDamageFlash.is-direct {
+    background: radial-gradient(ellipse 69% 71% at center, transparent 49%, rgba(255, 18, 37, 0.72) 100%);
+    box-shadow: inset 0 0 48px rgba(255, 30, 44, 0.82);
+}
+
+#battlePhasePulse {
+    background: radial-gradient(ellipse 73% 69% at center, transparent 60%, rgba(255, 186, 77, 0.33) 100%);
+    box-shadow: inset 0 0 40px rgba(255, 179, 58, 0.45);
+    animation: battle-phase-pulse var(--battle-phase-pulse-duration, 900ms) ease-out both;
+}
+
+@keyframes battle-phase-pulse {
+    0%, 100% { opacity: 0; }
+    24% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #battlePhasePulse {
+        animation: none;
+        opacity: 0.35;
+    }
 }
 
 /* Brief card reveal for draw abilities. The individual cards use the exact
@@ -1472,25 +1433,6 @@ html.play-startup body > :not(#loadoutOverlay):not(#playBoot) {
     .phase-transition-banner-title {
         letter-spacing: 0.08em;
     }
-
-    .phase-transition-starter {
-        margin-top: 9px;
-        font-size: 0.82rem;
-    }
-
-    .phase-transition-order {
-        gap: 4px;
-        margin-top: 9px;
-        padding-bottom: 3px;
-    }
-
-    .phase-order-step {
-        min-width: 96px;
-        padding: 5px 7px;
-    }
-
-    .phase-order-name { max-width: 92px; font-size: 0.66rem; }
-    .phase-order-speed { font-size: 0.53rem; }
 }
 
 #roomBadge {
@@ -4337,329 +4279,86 @@ body.battle-inline-dock .battle-queue-actions {
 }
 
 .battle-queue-resolving {
-    position: relative;
-    isolation: isolate;
-    width: 100%;
-    box-sizing: border-box;
-    display: block;
-    padding: 11px 14px 12px;
-    overflow: hidden;
-    border: 1px solid rgba(226, 183, 20, 0.4);
-    border-radius: 14px;
-    background:
-        radial-gradient(ellipse at 14% 0%, rgba(255, 196, 66, 0.16), transparent 54%),
-        linear-gradient(105deg, rgba(20, 28, 49, 0.98), rgba(8, 14, 29, 0.98) 58%, rgba(29, 24, 36, 0.98));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 22px rgba(0, 0, 0, 0.3);
-}
-
-.battle-queue-resolving::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background: linear-gradient(180deg, #fff0a0, #e2b714 58%, #ff713c);
-    box-shadow: 0 0 15px rgba(255, 192, 57, 0.52);
-}
-
-.battle-queue-resolving .battle-queue-header {
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-.battle-queue-resolving .battle-queue-header::before {
-    content: "✦  ORDER OF BATTLE";
-    color: #f1cd62;
-    font-size: 0.62em;
-    font-weight: 900;
-    letter-spacing: 0.16em;
-}
-
-.battle-queue-resolving .battle-queue-state.waiting {
-    min-height: 22px;
-    padding: 3px 8px;
-    border-color: rgba(255, 203, 83, 0.4);
-    background: rgba(255, 190, 55, 0.12);
-    color: #ffe49b;
-    font-size: 0.58em;
-}
-
-.battle-queue-resolving-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 14px;
-    row-gap: 5px;
-}
-
-.battle-queue-resolving-copy {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-}
-
-.battle-queue-resolving-copy strong {
-    overflow: hidden;
-    color: #fff7dc;
-    font-size: 0.91em;
-    font-weight: 900;
-    line-height: 1.15;
-    text-overflow: ellipsis;
-}
-
-.battle-queue-resolving-detail {
-    color: rgba(228, 235, 250, 0.76);
-    font-size: 0.68em;
-    line-height: 1.25;
-}
-
-.battle-queue-resolving-track {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(4, 10px);
-    align-items: center;
-    justify-content: end;
-    gap: 7px;
-    padding: 0 2px;
-}
-
-.battle-queue-resolving-track::before {
-    content: "";
-    position: absolute;
-    left: 7px;
-    right: 7px;
-    top: 50%;
-    height: 2px;
-    background: linear-gradient(90deg, rgba(255, 198, 69, 0.85), rgba(255, 198, 69, 0.2));
-    transform: translateY(-50%);
-}
-
-.battle-queue-resolving-track i {
-    position: relative;
-    width: 9px;
-    height: 9px;
-    border: 1px solid rgba(255, 213, 111, 0.55);
-    border-radius: 50%;
-    background: #20263a;
-    box-shadow: 0 0 0 2px rgba(10, 16, 30, 0.86);
-}
-
-.battle-queue-resolving-track i:first-child {
-    border-color: #fff1ae;
-    background: #ffc943;
-    box-shadow: 0 0 10px rgba(255, 201, 67, 0.88), 0 0 0 2px rgba(10, 16, 30, 0.86);
-    animation: battle-queue-pulse 1.35s ease-in-out infinite;
-}
-
-.battle-queue-resolving-footer {
-    grid-column: 1 / -1;
-    color: rgba(222, 231, 250, 0.58);
-    font-size: 0.59em;
-    line-height: 1.2;
-}
-
-/* Live Speed Order: countdown to the player's next Siegeling, and the phase's
-   actors fastest-first. Nodes fill as each actor resolves; the current one
-   pulses. Ownership is the ring colour (mine / theirs). */
-.battle-queue-resolving {
-    --speed-mine: #5ee6a8;
-    --speed-theirs: #ff7d6b;
-}
-
-.battle-queue-resolving-copy strong {
-    white-space: nowrap;
-}
-
-.speed-name.is-mine { color: var(--speed-mine); }
-.speed-name.is-theirs { color: var(--speed-theirs); }
-
-.battle-queue-countdown {
-    display: grid;
-    justify-items: center;
-    min-width: 54px;
-    padding: 4px 8px 5px;
-    border: 1px solid rgba(255, 213, 111, 0.4);
-    border-radius: 10px;
-    background: rgba(255, 190, 55, 0.08);
-    color: #ffe49b;
-    line-height: 1;
-}
-
-.battle-queue-countdown b {
-    font-size: 1.15em;
-    font-weight: 900;
-}
-
-.battle-queue-countdown span {
-    margin-top: 3px;
-    color: rgba(255, 228, 155, 0.72);
-    font-size: 0.5em;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.battle-queue-countdown.is-now {
-    border-color: color-mix(in srgb, var(--speed-mine) 70%, transparent);
-    background: color-mix(in srgb, var(--speed-mine) 16%, transparent);
-    color: var(--speed-mine);
-    animation: battle-queue-glow 1.35s ease-in-out infinite;
-}
-
-.battle-queue-countdown.is-now span {
-    color: color-mix(in srgb, var(--speed-mine) 80%, white);
-}
-
-.battle-queue-countdown.is-clear {
-    border-color: rgba(222, 231, 250, 0.2);
-    background: rgba(222, 231, 250, 0.05);
-    color: rgba(222, 231, 250, 0.7);
-}
-
-.battle-speed-track {
-    grid-column: 1 / -1;
     display: flex;
-    margin: 4px 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.speed-step {
-    position: relative;
-    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
     min-width: 0;
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-}
-
-/* Connector to the previous node, lit once that actor has resolved. */
-.speed-step + .speed-step::before {
-    content: "";
-    position: absolute;
-    top: 6px;
-    right: calc(50% + 8px);
-    left: calc(-50% + 8px);
-    height: 2px;
-    border-radius: 2px;
-    background: rgba(222, 231, 250, 0.16);
-}
-
-.speed-step.is-done + .speed-step::before {
-    background: linear-gradient(90deg, rgba(255, 201, 67, 0.9), rgba(255, 201, 67, 0.55));
-}
-
-.speed-step-node {
-    position: relative;
-    z-index: 1;
-    width: 12px;
-    height: 12px;
     box-sizing: border-box;
-    border: 2px solid var(--speed-ring);
-    border-radius: 50%;
-    background: #141a2c;
 }
 
-.speed-step.is-mine { --speed-ring: var(--speed-mine); }
-.speed-step.is-theirs { --speed-ring: var(--speed-theirs); }
-
-.speed-step.is-done .speed-step-node {
-    background: var(--speed-ring);
-}
-
-.speed-step.is-current .speed-step-node {
-    background: #ffc943;
-    box-shadow: 0 0 0 2px rgba(10, 16, 30, 0.86), 0 0 10px rgba(255, 201, 67, 0.9);
-    animation: battle-queue-pulse 1.35s ease-in-out infinite;
-}
-
-.speed-step-name {
+.battle-card-queue {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
     max-width: 100%;
+    margin: 0;
+    padding: 6px var(--battle-queue-gutter, 6px) 8px;
+    overflow: auto hidden;
+    overscroll-behavior-inline: contain;
+    list-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: #6d6452 transparent;
+}
+
+.battle-card-queue:focus-visible {
+    outline: 1px solid var(--arena-tray-rim, #d9b45f);
+    outline-offset: -2px;
+}
+
+.battle-card-queue-item {
+    position: relative;
+    flex: 0 0 auto;
+    width: clamp(48px, 15vw, 76px);
+    aspect-ratio: 5 / 6;
+    border-radius: 7px;
+    box-shadow: 0 2px 0 var(--queue-owner-color), 0 4px 6px rgba(0, 0, 0, 0.45);
+}
+
+.battle-card-queue-item.is-mine { --queue-owner-color: #589b80; }
+.battle-card-queue-item.is-theirs { --queue-owner-color: #aa6a65; }
+
+.battle-card-queue-item[aria-current] {
+    outline: 1px solid var(--arena-tray-rim, #d9b45f);
+    outline-offset: 2px;
+}
+
+.battle-card-queue-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
-    color: rgba(228, 235, 250, 0.8);
-    font-size: 0.52em;
-    font-weight: 700;
-    line-height: 1.15;
-    text-overflow: ellipsis;
+    clip-path: inset(50%);
     white-space: nowrap;
 }
 
-.speed-step.is-mine .speed-step-name { color: color-mix(in srgb, var(--speed-mine) 75%, white); }
-.speed-step.is-done .speed-step-name { opacity: 0.55; }
-.speed-step.is-current .speed-step-name { color: #fff3c4; opacity: 1; }
-
-.speed-step-speed {
-    color: rgba(222, 231, 250, 0.5);
-    font-size: 0.48em;
-    font-weight: 800;
-    line-height: 1;
+.battle-card-queue-face {
+    width: 100%;
+    height: 100%;
+    container-type: size;
+    overflow: clip;
+    border-radius: inherit;
+    pointer-events: none;
 }
 
-@keyframes battle-queue-glow {
-    0%, 100% { box-shadow: 0 0 0 rgba(94, 230, 168, 0); }
-    50% { box-shadow: 0 0 12px rgba(94, 230, 168, 0.45); }
+.battle-card-queue-face > .board-card.arena-board-card {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
 }
 
-@keyframes battle-queue-pulse {
-    0%, 100% { transform: scale(0.9); }
-    50% { transform: scale(1.2); }
+.battle-queue-empty {
+    padding: 8px var(--battle-queue-gutter, 6px);
+    color: var(--text-dim);
+    font-size: 0.8rem;
 }
 
-@media (max-width: 767px) {
-    .battle-queue-resolving {
-        width: 100vw;
-        margin-left: calc(50% - 50vw);
-        padding: 10px 16px 11px;
-        border-right: 0;
-        border-left: 0;
-        border-radius: 0;
-    }
-
-    .battle-queue-resolving-content {
-        column-gap: 10px;
-    }
-
-    /* The resolving strip lives inside the padded hand tray and battle
-       inspector. Break those two containers out as well, so their clipping
-       and horizontal gutters cannot leave a band of page background beside
-       the full-bleed status surface. This selector only applies during the
-       short resolving state; the regular hand and queue inspector retain
-       their normal dock spacing. */
-    body.battle-inline-dock .hand-tray.battle-queue-mode:has(.battle-queue-resolving) {
-        padding-left: 0;
-        padding-right: 0;
-        overflow-x: visible;
-    }
-
-    body.battle-inline-dock .hand-tray.battle-queue-mode:has(.battle-queue-resolving) .desktop-hand-battle-panel {
-        width: 100vw;
-        max-width: 100vw;
-        margin-left: calc(50% - 50vw);
-        padding-left: 0;
-        padding-right: 0;
-        border: 0;
-        border-radius: 0;
-        overflow: visible;
-        box-sizing: border-box;
-    }
-
-    body.battle-inline-dock .desktop-hand-battle-panel .battle-queue-resolving {
-        width: 100%;
-        margin-left: 0;
-    }
-}
-
-/* Portrait battle dock: one fixed height for every battle panel (an acting
-   Siegeling's moves, the Speed Order while the queue resolves, Await
-   Opponent). Content-sized, the dock swapped between ~120px (two moves),
-   ~160px (Speed Order) and ~250px (five moves), and the arena above resized
-   on every swap. Two or three moves stretch to fill the box, four or more go
-   two-up and scroll inside it if they must; the Speed Order is laid out to
-   the same box. Landscape keeps its full-height side rail. */
+/* Keep the same dock height for the card queue and the move picker in
+   portrait so the arena stays in place as they alternate. */
 @media (max-width: 979px) and (orientation: portrait) {
     body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode {
         flex: 1 1 auto;
@@ -4711,75 +4410,6 @@ body.battle-inline-dock .battle-queue-actions {
     body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode .battle-queue-actions:has(> .battle-ability-btn:nth-of-type(3)) .battle-ability-btn {
         max-height: none;
         padding: 5px 8px;
-    }
-
-    /* While the queue resolves, the Order of Battle spans the dock edge to
-       edge but keeps the move menu's exact box vertically: the same top gutter
-       and divider line, the same height. It never runs up into the arena, and
-       the arena never moves when the two views swap. */
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .desktop-menu-hand:has(.battle-queue-resolving) {
-        padding-left: 0;
-        padding-right: 0;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode:has(.battle-queue-resolving) {
-        width: 100%;
-        margin: 0;
-        padding-left: 0;
-        padding-right: 0;
-        border-left: 0;
-        border-right: 0;
-        border-radius: 0;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode:has(.battle-queue-resolving) .desktop-hand-battle-panel {
-        width: 100%;
-        max-width: none;
-        margin: 0;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode .battle-queue-resolving {
-        width: 100%;
-        margin: 0;
-        flex: 1 1 auto;
-        height: 100%;
-        min-height: 0;
-        overflow: hidden;
-        padding: 10px clamp(12px, 4.6vw, 18px) 8px;
-        border: 0;
-        border-radius: 0;
-        box-shadow: none;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode .battle-queue-resolving .battle-queue-header {
-        margin-bottom: 4px;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode .battle-queue-resolving-content {
-        flex: 1 1 auto;
-        align-content: center;
-        row-gap: 10px;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode .speed-step-node {
-        width: 14px;
-        height: 14px;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode .speed-step + .speed-step::before {
-        top: 6px;
-    }
-
-    body.battle-inline-dock:not(.mobile-battle-targeting-camera) .hand-tray.battle-queue-mode .speed-step-name {
-        font-size: 0.6em;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .battle-queue-resolving-track i:first-child,
-    .speed-step.is-current .speed-step-node,
-    .battle-queue-countdown.is-now {
-        animation: none;
     }
 }
 
@@ -21854,7 +21484,7 @@ body.gameplay-active .battlefield::after {
 
 
 /* ── One bottom dock for every portrait step ──
-   Draw, Setup (the hand), Battle (moves and the Order of Battle) and
+   Draw, Setup (the hand), Battle (moves and the card queue) and
    targeting all use the same dock box above the action bar, and the HP bar
    stays up throughout, so the arena keeps one size for the whole match. The
    hand cards are sized from the dock height; battle panels lay out to it;
@@ -21902,10 +21532,6 @@ body.gameplay-active .battlefield::after {
 }
 
 @media (max-width: 979px) and (orientation: portrait) and (max-height: 720px) {
-    body.battle-inline-dock .hand-tray.battle-queue-mode .battle-queue-resolving .battle-queue-header {
-        display: none;
-    }
-
     body.battle-inline-dock .hand-tray.battle-queue-mode {
         padding-top: 4px;
     }
@@ -23743,6 +23369,51 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
    haze the plates' lower rim. Chained on .arena-fab-battle to outrank
    shield-navigation.css, which loads after this file. */
 body.arena-fab-battle.battle-center-hud .arena-fab-dock::before { top: 8px; border-top: 0; box-shadow: none; }
+/* The card queue sits on the hand dock's surface. In portrait its foot
+   meets the fixed SiegeKnight dock, with a single seam along the arena. */
+#desktopHandBattlePanel:has(> .battle-queue-resolving) {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+@media (max-width: 979px) and (orientation: portrait) {
+    #desktopHandSection:has(.battle-queue-mode .battle-queue-resolving) {
+        --battle-queue-gutter: max(10px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+        padding: 0;
+        background: linear-gradient(180deg, #101832 0%, #0c1228 100%);
+        box-shadow: inset 0 1px rgba(217, 180, 95, 0.42);
+    }
+
+    #desktopHandSection > .hand-tray.battle-queue-mode:has(.battle-queue-resolving) {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    #desktopHandBattlePanel > .battle-queue-resolving {
+        padding: 5px 0 4px;
+    }
+
+    #desktopHandBattlePanel .battle-card-queue {
+        flex: 1 1 0;
+        container-type: size;
+    }
+
+    #desktopHandBattlePanel .battle-card-queue-item {
+        width: clamp(30px, min(83.333cqh, 21vw), 88px);
+    }
+
+    body.arena-fab-battle:not(.arena-fab-tray-open, .arena-fab-menu-open, .arena-fab-results):has(#desktopHandSection .battle-queue-mode .battle-queue-resolving) .arena-fab-dock::before {
+        border-top: 0;
+        box-shadow: none;
+        background: linear-gradient(180deg, #0c1228, rgba(8, 10, 24, 0.96) 58%);
+    }
+}
 /* --- Music tray -------------------------------------------------------------
    The hub soundtrack player (hub-music.js) built into the FAB's docked tray.
    The player *is* the tray: no inner card, the song's land bleeds to the gold
