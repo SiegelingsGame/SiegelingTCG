@@ -92,7 +92,7 @@ Firestore.
 
 **Images**: raster art ships as `.webp` (PNG originals are kept only where code
 still names the `.png` path as a fallback). Size art to its largest rendered box
-at 3x — e.g. `img/siegelings-icon-256.webp`, `img/elements/element-*-96.webp`,
+at 3x — e.g. `img/siegelings-icon-256.webp`, `img/notches/notch-*.webp`,
 `img/lands/thumbs/*.webp`. The `sgPreferWebp`/`preferWebp`/`landingImgAttrs`
 helpers detect WebP by *decoding* a probe image: Safari decodes WebP but cannot
 encode it, so a canvas `toDataURL('image/webp')` check wrongly fails on iPhones.
