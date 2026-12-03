@@ -5859,6 +5859,7 @@ function syncActionBarMenuAttention(activeTab = desktopInspectTab) {
 }
 
 function closeDrawer(immediate = false) {
+    if (activeDrawer === 'claim') pendingClaimTarget = null;
     _drawerCloseTimers.forEach(t => clearTimeout(t));
     _drawerCloseTimers = [];
     setDesktopBattleDrawerOpen(false);
@@ -6921,9 +6922,10 @@ function renderClaimPopup() {
     }
     const card = getPendingClaimCard();
     if (!card) {
-        closeClaimPopup();
+        if (pendingClaimTarget || activeDrawer === 'claim') closeClaimPopup();
         return;
     }
+    if (activeDrawer === 'claim') renderClaimTray();
 
     const title = document.getElementById('claimConfirmTitle');
     const tier = document.getElementById('claimConfirmTier');
@@ -6949,12 +6951,43 @@ function renderClaimPopup() {
     }
 }
 
+/** Docked gameplay: the claim reads as one more page of the FAB tray, with
+ *  Cancel | FAB | Claim on the flanks (getArenaFabTrayAction). */
+function renderClaimTray() {
+    const panel = document.getElementById('claimTrayPanel');
+    const card = getPendingClaimCard();
+    if (!panel || !card) return;
+    const element = formatElementLabel(card.element);
+    const accent = getElementColorForCard(String(card.element || 'NEUTRAL').toUpperCase());
+    const hp = card.currentHealth ?? card.health;
+    const ribbon = [`${element} Siegeling`, hp != null ? `${hp} HP` : '']
+        .filter(Boolean).map((v) => `<span>${escapeHtml(v)}</span>`).join('');
+    panel.innerHTML = `<div class="claim-tray" style="--pv-el:${accent}">`
+        + `<div class="pv-nameplate"><span class="pv-sigil" aria-hidden="true">${elementEmoji(card.element)}</span>`
+        + `<div class="pv-nameplate-text"><div class="pv-name">Claim ${escapeHtml(card.name)}?</div>`
+        + `<div class="pv-ribbon">${ribbon}</div></div></div>`
+        + `<div class="claim-tray-gain"><span class="claim-tray-gain-num">+1</span>`
+        + `<span class="claim-tray-gain-copy"><b>${escapeHtml(element)} energy</b><em>temporary, this setup turn</em></span></div>`
+        + `<div class="pv-move"><div class="pv-move-head"><span class="pv-move-name">Removes it from the board</span></div>`
+        + `<div class="pv-move-desc">${escapeHtml(card.name)} leaves your board. Claiming can break its links and lower your `
+        + `permanent network energy, but the claim energy applies right away.</div></div>`
+        + `</div>`;
+}
+
 function openClaimPopup(row, col) {
     const overlay = document.getElementById('claimConfirmOverlay');
     const cell = gameState?.playerBoard?.[row]?.[col] || null;
-    if (!overlay || !isClaimableBoardCell(cell, true)) {
+    if (!isClaimableBoardCell(cell, true)) {
         return;
     }
+    if (isArenaFabDockedGameplay() && document.getElementById('drawerClaim')) {
+        pendingClaimTarget = { row, col };
+        renderClaimTray();
+        openDrawer('claim');
+        syncArenaFabPlayFlanks();
+        return;
+    }
+    if (!overlay) return;
     pendingClaimTarget = { row, col };
     renderClaimPopup();
     overlay.classList.remove('hidden');
@@ -6968,6 +7001,9 @@ function closeClaimPopup(event) {
     const overlay = document.getElementById('claimConfirmOverlay');
     if (overlay) {
         overlay.classList.add('hidden');
+    }
+    if (activeDrawer === 'claim') {
+        closeDrawer();
     }
 }
 
@@ -11400,6 +11436,17 @@ document.addEventListener('sg-hub-music-change', () => {
  *  the single source of truth. Null when the tray only shows a card. */
 function getArenaFabTrayAction() {
     if (!document.body.classList.contains('arena-fab-tray-open')) return null;
+    if (activeDrawer === 'claim') {
+        const card = getPendingClaimCard();
+        return {
+            title: claimFxInFlight ? 'Claiming' : 'Claim',
+            sub: '',
+            disabled: !card || claimFxInFlight,
+            cancelLabel: 'Cancel',
+            confirm: () => { if (getPendingClaimCard() && !claimFxInFlight) confirmClaimFromPopup(); },
+            cancel: () => closeClaimPopup()
+        };
+    }
     if (activeDrawer === 'targets') {
         const picked = getBattleTargetPick();
         return {

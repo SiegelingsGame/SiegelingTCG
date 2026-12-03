@@ -1,5 +1,19 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 3, 2026 **Arena: claiming a Siegeling asks in the FAB tray, with Cancel | Claim on the flanks.**
+  - **What changed.** In docked gameplay (`isArenaFabDockedGameplay`), `openClaimPopup` now renders a new `drawerClaim` (play.html), which the Arena turns into a FAB tray, instead of the centred `claimConfirmOverlay`.
+    - The tray uses the Knight tray's `pv-*` parts: a "Claim X?" nameplate with the element ribbon, a "+1 <Element> energy · temporary, this setup turn" gain chip, and the links/network warning.
+    - `getArenaFabTrayAction` gains a `claim` case, so the dock's wings read Cancel | Claim. Claim is greyed while a claim's motes are in flight. Both run through `closeClaimPopup`/`confirmClaimFromPopup`.
+    - `closeDrawer` drops the pending claim when the tray is dismissed any other way, and `renderClaimPopup` keeps the tray current or closes it once the card stops being claimable.
+    - Desktop (no docked FAB) keeps the old modal.
+  - Verification:
+    - `node --check`.
+    - Local Spring Boot solo match at 390x844, turn 2 Setup, with a claimable Siegling:
+      - `openClaimPopup` opened `drawerClaim` as a FAB tray with the overlay hidden and the flanks Cancel | Claim.
+      - Cancel closed it, cleared the pending claim and gave back Knight | End Turn.
+      - Reopening and tapping Claim removed the Siegling (board 1 → 0).
+      - No page errors; screenshot checked.
+
 - December 3, 2026 **Arena hand: ready evolutions wear a faint gold aura.**
   - **What changed.** `renderHand` adds `evolve-ready` to an evolution card when it is your turn, its lock reason is empty and `getLegalPlacementsForCard` finds a base to place it on. Those are the same checks the placement preview and the lock text use, so energy, the setup budget, a base that hasn't finished a battle phase and Curse all keep it dark.
     - `style.css` gives the card a steady gold rim and a breathing inner glow on `::after` (2.4s, static under reduced motion).

@@ -23630,3 +23630,41 @@ body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 26px; }
 @media (prefers-reduced-motion: reduce) {
     :is(#playerHand, .hand-lift-layer) .hand-card.evolve-ready::after { animation: none; opacity: 0.8; }
 }
+
+/* --- Claim tray ------------------------------------------------------------
+   Claiming a Siegeling asks in the FAB tray (the Knight tray's shell and pv-*
+   parts); Cancel | Claim ride the dock's flanks, so no buttons live here. */
+#drawerClaim.is-fab-tray > h3 { display: none; }
+#drawerClaim.is-fab-tray {
+    height: auto;
+    max-height: min(56vh, 420px);
+    display: flex;
+    flex-direction: column;
+}
+#drawerClaim.is-fab-tray .drawer-content {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 0.9em;
+}
+.claim-tray { display: flex; flex-direction: column; gap: 10px; }
+.claim-tray-gain {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--pv-el, #d9b45f) 55%, transparent);
+    background:
+        radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--pv-el, #d9b45f) 30%, transparent), transparent 70%),
+        rgba(8, 12, 32, 0.5);
+    animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both;
+}
+.claim-tray-gain-num {
+    font: 900 1.7em/1 system-ui, sans-serif;
+    color: color-mix(in srgb, var(--pv-el, #d9b45f) 55%, #fff);
+    text-shadow: 0 0 14px color-mix(in srgb, var(--pv-el, #d9b45f) 70%, transparent);
+}
+.claim-tray-gain-copy { display: flex; flex-direction: column; gap: 2px; }
+.claim-tray-gain-copy b { font-size: 1em; color: #f6e7bc; }
+.claim-tray-gain-copy em { font-style: normal; font-size: 0.78em; color: rgba(246, 231, 188, 0.7); }
