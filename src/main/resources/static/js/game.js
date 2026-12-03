@@ -18434,9 +18434,42 @@ function renderBattleCenterEnergy(ability) {
         + `<span class="bc-pips">${pips}${more}</span>${label}</span>`;
 }
 
+// A free move has no cost element, so it takes the acting Siegling's element:
+// every plate then reads as that creature's power rather than a generic gold.
 function battleCenterSlotColor(ability) {
-    const element = ability?.requiredElement || ability?.costElement || '';
-    return element ? getElementCssVar(String(element).toUpperCase()) : '#e6bc70';
+    const element = ability?.requiredElement || ability?.costElement || gameState?.pendingBattle?.element || '';
+    const css = element ? getElementCssVar(String(element).toUpperCase()) : '';
+    return css || '#e6bc70';
+}
+
+// Who a move lands on, coarse enough to colour: foes, friends, self, or the player.
+function getBattleMoveTargetKind(ability) {
+    const type = String(ability?.targetType || '').toUpperCase();
+    const effect = String(ability?.effectType || '').toLowerCase();
+    if (type === 'ENEMY_PLAYER' || effect === 'player_damage') return 'player';
+    // Self-targeted "connected allies" moves aim at the caster but land on its links.
+    if (type === 'SELF') return /allies/.test(effect) ? 'ally' : 'self';
+    if (/ALL(Y|IES)/.test(type)) return 'ally';
+    if (/ENEM|SPREAD/.test(type)) return 'enemy';
+    return 'neutral';
+}
+
+const BATTLE_MOVE_TARGET_CHIPS = {
+    enemy: { icon: '\u2694\uFE0E', label: 'Enemy' },
+    ally: { icon: '\u271A\uFE0E', label: 'Ally' },
+    self: { icon: '\u25C9\uFE0E', label: 'Self' },
+    player: { icon: '\u2738\uFE0E', label: 'Player' }
+};
+
+function renderBattleMoveTargetChip(ability) {
+    const kind = getBattleMoveTargetKind(ability);
+    const chip = BATTLE_MOVE_TARGET_CHIPS[kind];
+    if (!chip) return '';
+    const type = String(ability?.targetType || '');
+    const plural = /^(ALL|ROW|SPREAD)/.test(type) || (type === 'SELF' && kind === 'ally')
+        ? (kind === 'ally' ? 'Allies' : 'Enemies') : chip.label;
+    return `<span class="bc-slot-target" aria-label="Targets ${escapeHtmlAttribute(plural)}">`
+        + `<i aria-hidden="true">${chip.icon}</i>${escapeHtml(plural)}</span>`;
 }
 
 function renderBattleCenterFan(abilities) {
@@ -18464,11 +18497,14 @@ function renderBattleCenterFan(abilities) {
         const energy = getBattleCenterEnergy(ability);
         // The plate fills from the hub with the cost's element as far as the
         // energy held covers it; a ready move is full and shimmers.
-        html += `<button class="battle-ability-btn bc-slot bc-slot-${slot}${ability.affordable ? ' is-ready' : ' is-locked'}" type="button"`
+        const targetKind = getBattleMoveTargetKind(ability);
+        html += `<button class="battle-ability-btn bc-slot bc-slot-${slot} bc-tgt-${targetKind}${ability.affordable ? ' is-ready' : ' is-locked'}" type="button"`
             + ` data-ability-index="${ability.index}" ${disabled} title="${escapeHtmlAttribute(tip)}"`
             + ` style="--slot-el:${battleCenterSlotColor(ability)};--charge:${energy.charge.toFixed(3)};--slot-i:${slot}">`
             + '<span class="bc-slot-charge" aria-hidden="true"></span>'
+            + '<span class="bc-slot-aura" aria-hidden="true"></span>'
             + '<span class="bc-slot-body">'
+            + renderBattleMoveTargetChip(ability)
             + `<span class="bc-slot-name">${escapeHtml(moveName)}</span>`
             + `<span class="bc-slot-effect">${escapeHtml(effectLine)}</span>`
             + renderBattleCenterEnergy(ability)
