@@ -163,19 +163,19 @@ const DECK_ART_ASSETS = {
     },
     UNDEAD: {
         back: versionedDeckArtAsset('/img/decks/card-back-undead.png'),
-        icon: versionedDeckArtAsset('/img/elements/element-undead.svg')
+        icon: versionedDeckArtAsset('/img/notches/notch-undead.webp')
     },
     PSYCHIC: {
         back: versionedDeckArtAsset('/img/decks/card-back-psychic.png'),
-        icon: versionedDeckArtAsset('/img/elements/element-psychic.svg')
+        icon: versionedDeckArtAsset('/img/notches/notch-psychic.webp')
     },
     SHADOW: {
         back: versionedDeckArtAsset('/img/decks/card-back-shadow.png'),
-        icon: versionedDeckArtAsset('/img/elements/element-shadow.svg')
+        icon: versionedDeckArtAsset('/img/notches/notch-shadow.webp')
     },
     LIGHT: {
         back: versionedDeckArtAsset('/img/decks/card-back-light.png'),
-        icon: versionedDeckArtAsset('/img/elements/element-light.svg')
+        icon: versionedDeckArtAsset('/img/notches/notch-light.webp')
     }
 };
 const SIEGEKNIGHT_CARD_BACK = '/img/knights/card-back-siegeknight.png';
@@ -15879,21 +15879,21 @@ function buildNexusHubGraphics(hx, hy, hubR, distinctElements) {
         + `<circle cx="${hx}" cy="${hy}" r="${hubR + 3}" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" />`;
 }
 
-// Legend chips render at 18px; the painted elements ship a 96px cut (the
-// 1254px originals were 2.5-3.1 MB each).
+// Element icons everywhere are the notch medallions, so a legend chip matches the card's notches.
 const ELEMENT_KEY_ICON_PATHS = {
-    FIRE: '/img/elements/element-fire-96.webp',
-    EARTH: '/img/elements/element-earth-96.webp',
-    WIND: '/img/elements/element-wind-96.webp',
-    WATER: '/img/elements/element-water.svg',
-    ICE: '/img/elements/element-ice-96.webp',
-    SHADOW: '/img/elements/element-shadow.svg',
-    ELECTRIC: '/img/elements/element-electric.svg',
-    METAL: '/img/elements/element-metal.svg',
-    UNDEAD: '/img/elements/element-undead.svg',
-    PSYCHIC: '/img/elements/element-psychic.svg',
-    POISON: '/img/elements/element-poison.svg',
-    LIGHT: '/img/elements/element-light.svg'
+    FIRE: '/img/notches/notch-fire.webp',
+    EARTH: '/img/notches/notch-earth.webp',
+    WIND: '/img/notches/notch-wind.webp',
+    WATER: '/img/notches/notch-water.webp',
+    ICE: '/img/notches/notch-ice.webp',
+    SHADOW: '/img/notches/notch-shadow.webp',
+    ELECTRIC: '/img/notches/notch-electric.webp',
+    METAL: '/img/notches/notch-metal.webp',
+    UNDEAD: '/img/notches/notch-undead.webp',
+    PSYCHIC: '/img/notches/notch-psychic.webp',
+    POISON: '/img/notches/notch-poison.webp',
+    LIGHT: '/img/notches/notch-light.webp',
+    NEUTRAL: '/img/notches/notch-neutral.webp'
 };
 
 // Elemental weakness chart — mirrors EffectService.isWeakTo (attacker hits these for +1 damage;
@@ -16934,7 +16934,7 @@ function renderNotches(notches, options = {}) {
 
 function notchIconPath(element) {
     const normalized = String(element || '').toUpperCase();
-    return NOTCH_ICON_PATHS[normalized] || `/img/elements/element-${normalized.toLowerCase()}.svg`;
+    return NOTCH_ICON_PATHS[normalized] || `/img/notches/notch-${(normalized || 'NEUTRAL').toLowerCase()}.webp`;
 }
 
 function notchIconStyle(element) {

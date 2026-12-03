@@ -6,19 +6,19 @@
         NEUTRAL: '#95a5a6'
     };
     const ELEMENT_ICON_PATHS = {
-        FIRE: '/img/elements/element-fire.png',
-        EARTH: '/img/elements/element-earth.png',
-        WIND: '/img/elements/element-wind.png',
-        WATER: '/img/elements/element-water.svg',
-        ICE: '/img/elements/element-ice.png',
-        SHADOW: '/img/elements/element-shadow.svg',
-        ELECTRIC: '/img/elements/element-electric.svg',
-        METAL: '/img/elements/element-metal.svg',
-        UNDEAD: '/img/elements/element-undead.svg',
-        PSYCHIC: '/img/elements/element-psychic.svg',
-        POISON: '/img/elements/element-poison.svg',
-        LIGHT: '/img/elements/element-light.svg',
-        NEUTRAL: '/img/elements/element-neutral.svg'
+        FIRE: '/img/notches/notch-fire.webp',
+        EARTH: '/img/notches/notch-earth.webp',
+        WIND: '/img/notches/notch-wind.webp',
+        WATER: '/img/notches/notch-water.webp',
+        ICE: '/img/notches/notch-ice.webp',
+        SHADOW: '/img/notches/notch-shadow.webp',
+        ELECTRIC: '/img/notches/notch-electric.webp',
+        METAL: '/img/notches/notch-metal.webp',
+        UNDEAD: '/img/notches/notch-undead.webp',
+        PSYCHIC: '/img/notches/notch-psychic.webp',
+        POISON: '/img/notches/notch-poison.webp',
+        LIGHT: '/img/notches/notch-light.webp',
+        NEUTRAL: '/img/notches/notch-neutral.webp'
     };
     const NOTCH_ICON_PATHS = {
         FIRE: '/img/notches/notch-fire.png?v=2',

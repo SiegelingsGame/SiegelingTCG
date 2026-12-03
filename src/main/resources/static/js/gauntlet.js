@@ -10,7 +10,6 @@
   var COOKIE_SESSION_VALUE = 'cookie';
   var API_TIMEOUT_MS = 60000;
 
-  var ICON_WEBP = { FIRE: 1, EARTH: 1, ICE: 1, WIND: 1 };
   var TYPE_LABEL = { SIEGLING: 'Siegeling', SPELL: 'Strategy', TRAP: 'Deception' };
   var SELECT_TO_VIEW = 'Select to view moves';
   var KIND_LABEL = { WILD: 'Wild fight', PACK: 'Pack fight', ELITE: 'Elite', KNIGHT: 'SiegeKnight boss' };
@@ -132,9 +131,7 @@
 
   function elementIcon(element) {
     var el = String(element || 'NEUTRAL').toLowerCase();
-    return ICON_WEBP[String(element || '').toUpperCase()]
-      ? '/img/elements/element-' + el + '-96.webp'
-      : '/img/elements/element-' + el + '.svg';
+    return '/img/notches/notch-' + el + '.webp';
   }
 
   // Last-resort art when the shared renderer is missing: the creature image, and the

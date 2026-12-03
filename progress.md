@@ -1,3 +1,19 @@
+Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
+
+- December 3, 2026 **Element icons: the notch medallions everywhere, no more old element art.**
+  - **Change.** Every reference to `/img/elements/element-*` (the painted 96px webp/png squares and the flat SVGs) now points to `/img/notches/notch-*.webp`. That covers:
+    - `game.js`: `ELEMENT_KEY_ICON_PATHS`, which feeds the Card View sigil, the dock's "View card" flank, the nameplates and the legend chips, and which now also has NEUTRAL. It also covers the deck card-back icons and the `notchIconPath` fallback.
+    - `home.js` and `card-binder-visual.js` element icon maps.
+    - The `elementIcon` helpers in `gauntlet.js`, `campaign.js`, `chronicles.js` and `dominion.js`. Their raster/SVG switch tables were removed.
+    - The campaign map canvas icon in `campaign-adventure-map.js`.
+    
+    No static code now names `img/elements`; the image files are left on disk. Pins: `game.js?v=384`, `card-binder-visual.js?v=38`, `home.js?v=190`, `gauntlet.js?v=14`, `campaign.js?v=25`, `campaign-adventure-map.js?v=4`, `chronicles.js?v=11`, `dominion.js?v=45`.
+  - **Verification.**
+    - `node --check` on all eight files.
+    - `grep` finds no `img/elements` outside dev fixtures and previews.
+    - Headless Chromium at 390x844 on the static server. `trayPreviewElementSigil` for Fire, Water, Psychic, Neutral, Ice and Light loads the 256px notch medallions, with no image 404s.
+    - chronicles, gauntlet, campaign and dominion load with no page errors and no failed icon requests.
+
 Original prompt: Give some color and aura to the move buttons based on element and target type.
 
 - December 3, 2026 **Battle center move plates: element colour, aura, and a target-type rim and chip.**
