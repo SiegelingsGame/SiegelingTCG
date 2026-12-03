@@ -22,6 +22,13 @@ Original prompt: Give some color and aura to the move buttons based on element a
 
 Original prompt: Incorporate the login menu into the Fab Tray design.
 
+- December 2, 2026 **Arena Battle Phase uses a card queue and gold edge pulse.**
+  - The hand dock shows the remaining cards in battle order. The first card is highlighted. When it resolves, the remaining cards advance left.
+  - A brief gold vignette announces battle entry and leaves a faint gold edge until the phase ends. The dock hands off to the move picker when playback ends.
+  - Card damage flashes red at impact. Direct damage uses a brighter red and shakes the battlefield. Reduced motion softens the flash and skips the battlefield shake.
+  - The queue uses the hand dock's surface and the portrait tray blends into the SiegeKnight dock. Removing the inner frame and heading gives the cards the full row.
+  - Verified with a battle fixture in Chromium at 390x844, 1920x1080, and 320x568 with reduced motion. Checked the card order, playback handoff, empty queue, and return to Setup.
+
 - December 2, 2026 **Landing login: a FAB tray instead of a centred modal.**
   - **Change (`index.html`, `landing.js?v=76`, `landing.css?v=80`; `play.html` also bumped to `landing.css?v=80`).**
     - **Tray.** The login now rises out of the dock as an iris from the FAB, like the Arena and Dominion trays: a navy sheet with a gold rim, its foot on the flanks, and a divot around the FAB. The old modal printed "Sign in to save progression" twice; the tray shows it once, as the title.
