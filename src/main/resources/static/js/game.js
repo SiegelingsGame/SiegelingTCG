@@ -1994,7 +1994,7 @@ function handleBoardCardLongPressStart(event, row, col) {
         _boardLongPressTimer = null;
         if (gameState?.currentPhase === 'BATTLE'
             && gameState?.pendingBattle
-            && gameState?.battleWaitingOn === 'PLAYER') {
+            && gameState?.battleWaitingOn !== 'ENEMY') {
             openBattlePanel(true);
         }
     }, 500);
@@ -10262,7 +10262,9 @@ function getArenaDockHint() {
     if (phase === 'DRAW') return 'Draw to start your turn.';
     if (phase === 'BATTLE') {
         if (window.SieglingsActionQueue?.isPresentationBusy?.()) return '';
-        if (gameState.pendingBattle && gameState.battleWaitingOn === 'PLAYER') {
+        // The server sends pendingBattle only for the viewer's own Siegeling, with
+        // battleWaitingOn null; 'ENEMY' is the only value it ever names.
+        if (gameState.pendingBattle && gameState.battleWaitingOn !== 'ENEMY') {
             return gameState.pendingBattle.abilities?.some(ability => ability.affordable)
                 ? 'Choose a move or pass.'
                 : 'No moves available. You can pass.';
@@ -11796,6 +11798,23 @@ function knightFabArtUrl(trainer) {
     return typeof sgPreferWebp === 'function' ? sgPreferWebp(url) : url;
 }
 
+function getArenaFabActingSiegeling() {
+    const pending = gameState?.pendingBattle;
+    if (gameState?.currentPhase !== 'BATTLE' || gameState?.gameOver || !pending
+        || gameState.battleWaitingOn === 'ENEMY') {
+        return null;
+    }
+    const cell = findBoardCellByInstanceId(pending.instanceId);
+    // Only your own Siegelings take the FAB: it is your control.
+    if (!cell || !(gameState.playerBoard || []).some(row => (row || []).includes(cell))) return null;
+    const meta = getCardArtMeta(cell);
+    if (!meta?.url) return null;
+    return {
+        name: pending.name || cell.name || 'Siegeling',
+        src: meta.fullCard ? sgPreferWebp(meta.url) : sgArtThumbSrc(meta.url, 256)
+    };
+}
+
 function syncArenaBattleFabFace() {
     const nav = arenaShieldNav;
     if (!nav?.setFabFace) return;
@@ -11808,6 +11827,18 @@ function syncArenaBattleFabFace() {
         nav.setFabFace({
             mode: 'siegelings',
             label: arenaFabMenuOpen ? 'Open Siegelings menu' : 'Recall navigation'
+        });
+        return;
+    }
+    // While one of your Siegelings waits on orders, the FAB wears its face so
+    // the dock reads as that Siegeling's turn; the knight returns after.
+    const acting = getArenaFabActingSiegeling();
+    if (acting) {
+        nav.setFabFace({
+            mode: 'knight',
+            src: acting.src,
+            alt: acting.name,
+            label: `${acting.name}'s turn`
         });
         return;
     }
@@ -14518,7 +14549,7 @@ function renderDomLegacy() {
 
     const playerBattlePending = phase === 'BATTLE'
         && gameState.pendingBattle
-        && gameState.battleWaitingOn === 'PLAYER';
+        && gameState.battleWaitingOn !== 'ENEMY';
     const enemyBattlePending = phase === 'BATTLE' && gameState.battleWaitingOn === 'ENEMY';
     let battleLabel = 'Queue';
     let battleTitle = 'Battle starts automatically after both players finish Setup. Use this to review the action queue.';
@@ -14622,6 +14653,7 @@ function renderDomLegacy() {
     renderLog();
     renderBattlePanel();
     renderBattlePassButton();
+    if (document.body.classList.contains('arena-fab-docked')) syncArenaBattleFabFace();
     renderRowSelectBattleOverlay();
     scheduleBattleAutoAdvance();
     if (usesInlineBattleDock() && isHandHiddenForPhase() && activeDrawer === 'battle') {
