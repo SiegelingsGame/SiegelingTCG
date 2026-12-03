@@ -8621,6 +8621,10 @@ function showMatchNoticeToast(message) {
         return;
     }
     toast.textContent = message;
+    // Below the phone HUD's names and HP bars, wherever the inset puts them.
+    const hudBottom = window.SieglingsTopHudBottom?.() || 0;
+    if (hudBottom > 0) toast.style.top = `${Math.round(hudBottom + 8)}px`;
+    else toast.style.removeProperty('top');
     toast.hidden = false;
     toast.classList.add('visible');
     if (matchNoticeToastTimer) {

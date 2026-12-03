@@ -8557,6 +8557,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## 2026-12-03 — In-match messages clear the phone HUD's life bars
+
+Toasts (`#sieglingsToastStack`), the match notice banner (`.match-notice-toast`), the opponent "is thinking…" pill and the AI chat bubble used fixed `top` values. On phones the HUD grows with the status-bar inset and the iOS 26 installed-app blur band, so these messages covered the names and HP bars. `action-queue.js` now exposes `SieglingsTopHudBottom()`, which measures `#mobileHud`'s bottom. Each message is placed 8px below it, and the chat bubble's origin is clamped 44px below it. When the HUD is hidden (desktop), the old CSS positions apply unchanged. `action-queue.js?v=52` and `game.js` (already at v386 in this PR) were bumped.
+
+Verification: `node --check` on both files. Headless Chromium at 390x844 against local Spring Boot ran a solo match with simulated insets (`--device-safe-top:59px`, `--sn-sat:99px`), giving a HUD bottom of 153px. The notice, toast stack and thinking pill top were all 161px, and the chat bubble's top was 158px. No page errors.
+
 ## 2026-11-28 — Card Preview guidance moves into the dock's message line
 
 The docked Card Preview no longer prints guidance banners. Hidden inside `#drawerSelected.is-fab-tray`:
