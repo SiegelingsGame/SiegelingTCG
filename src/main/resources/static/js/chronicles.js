@@ -11,7 +11,6 @@
   var apiBase = String((window.SIEGLINGS_CONFIG && window.SIEGLINGS_CONFIG.apiBaseUrl) || '').replace(/\/$/, '');
   var STORAGE_ART_PREFIX = 'https://firebasestorage.googleapis.com/v0/b/siegelingstcgtesting.firebasestorage.app/o/';
   var ART_THUMB_WIDTHS = [160, 240, 320, 480, 640, 960];
-  var RASTER_ELEMENTS = { FIRE: 1, EARTH: 1, ICE: 1, WIND: 1 };
 
   var state = {
     snap: null,
@@ -86,8 +85,7 @@
 
   function elementIcon(el, size) {
     var key = elKey(el);
-    var src = RASTER_ELEMENTS[String(el || '').toUpperCase()]
-      ? '/img/elements/element-' + key + '-96.webp' : '/img/elements/element-' + key + '.svg';
+    var src = '/img/notches/notch-' + key + '.webp';
     return '<img class="ck-el-ico" src="' + src + '" alt="" width="' + (size || 16) + '" height="' + (size || 16) + '">';
   }
 

@@ -444,10 +444,9 @@
 
   // ---- Formation (Arena preset on a 3x3 board half) -------------------------
 
-  var RASTER_ICONS = { fire: 1, earth: 1, ice: 1, wind: 1 };
   function elementIcon(el) {
     var k = String(el || 'neutral').toLowerCase();
-    return RASTER_ICONS[k] ? '/img/elements/element-' + k + '-96.webp' : '/img/elements/element-' + k + '.svg';
+    return '/img/notches/notch-' + k + '.webp';
   }
 
   function rosterCard(id) {

@@ -708,8 +708,7 @@
         ctx.drawImage(image, x - w / 2, y - h, w, h);
       } else {
         const element = (card.element || 'neutral').toLowerCase();
-        const icon = this.image('/img/elements/element-' + element +
-          (['earth', 'ice', 'wind', 'fire'].includes(element) ? '-96.webp' : '.svg'));
+        const icon = this.image('/img/notches/notch-' + element + '.webp');
         ctx.fillStyle = '#203533';
         ctx.beginPath();
         ctx.arc(x, y - 16, 15, 0, 2 * Math.PI);

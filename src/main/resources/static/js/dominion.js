@@ -2564,10 +2564,9 @@
     const OLD_TAB = { keep: 'base', activities: 'expedition', companions: 'company' };
 
     const elKey = (el) => String(el || 'NEUTRAL').toLowerCase();
-    const RASTER_ELEMENTS = { FIRE: 1, EARTH: 1, ICE: 1, WIND: 1 };
     function elementIcon(el, size) {
         const key = elKey(el);
-        const src = RASTER_ELEMENTS[String(el || '').toUpperCase()] ? '/img/elements/element-' + key + '-96.webp' : '/img/elements/element-' + key + '.svg';
+        const src = '/img/notches/notch-' + key + '.webp';
         return '<img class="ck-el-ico" src="' + src + '" alt="" width="' + (size || 16) + '" height="' + (size || 16) + '">';
     }
     const chip = (text, cls) => '<span class="ck-chip' + (cls ? ' ' + cls : '') + '">' + esc(text) + '</span>';
