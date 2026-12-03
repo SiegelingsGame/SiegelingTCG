@@ -17127,6 +17127,11 @@ function renderHand() {
         const openingLocked = isOpeningPlacementOnlyTurn() && card.type !== 'SIEGLING';
         const placementLocked = isPlacementBudgetLockedForCard(card) && card.type === 'SIEGLING';
         const dragPlaceable = canHandCardDragPlace(handIndex);
+        // An evolution whose base form is ready on the board: the gold aura
+        // tells the player this card can go down now (same legality the
+        // placement preview and lock reason use).
+        const evolveReady = Boolean(card.evolvesFromId) && !lockReason && !opponentTurn
+            && getLegalPlacementsForCard(card).length > 0;
         const interactionClass = [
             isSelected ? ' selected' : '',
             opponentTurn ? ' opponent-turn' : '',
@@ -17134,7 +17139,8 @@ function renderHand() {
             openingLocked ? ' opening-locked' : '',
             placementLocked ? ' placement-locked' : '',
             targetMode ? ' target-lock' : '',
-            dragPlaceable ? ' drag-placeable' : ''
+            dragPlaceable ? ' drag-placeable' : '',
+            evolveReady ? ' evolve-ready' : ''
         ].join('');
         const onclick = `onclick="handleHandCardClick(event, ${handIndex})"`;
         const pointerEvents = dragPlaceable

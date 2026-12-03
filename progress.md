@@ -1,5 +1,18 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 3, 2026 **Arena hand: ready evolutions wear a faint gold aura.**
+  - **What changed.** `renderHand` adds `evolve-ready` to an evolution card when it is your turn, its lock reason is empty and `getLegalPlacementsForCard` finds a base to place it on. Those are the same checks the placement preview and the lock text use, so energy, the setup budget, a base that hasn't finished a battle phase and Curse all keep it dark.
+    - `style.css` gives the card a steady gold rim and a breathing inner glow on `::after` (2.4s, static under reduced motion).
+    - The glow is drawn inside the card edge because the hand row clips anything outside a card.
+    - The selectors are scoped `:is(#playerHand, .hand-lift-layer)` because the element-frame rule there zeroes box-shadow.
+    - `game.js?v=386` and `style.css?v=337` are bumped on every page that includes them.
+  - Verification:
+    - `node --check`.
+    - Local Spring Boot solo match at 390x844, past turn 1 (where the one setup action was spent, so the evolution correctly stayed locked):
+      - The base was set to `battlePhasesSeen = 1`; a hand Siegling was made its evolution and another was pointed at a missing base.
+      - Only the ready card got `evolve-ready`, with the rim and inset glow computed. The missing-base card and an unaffordable one stayed unlit.
+      - Screenshot checked.
+
 - December 3, 2026 **Binder round the shield FAB: search face, Collection Style | Filters wings, title in the top bar.**
   - **Behaviour (`home-redesign.js`/`.css?v=192`).** On the Binder (`/cards`), `syncBinderFab` sets `body.sg-bfab`, gives the FAB a magnifier face and takes its primary click.
     - Tapping the FAB opens a search tray in the profile's `sg-ptray` frame, with the field, the card count and Clear. The face turns into the S, so the next tap closes the tray and summons the main navigation; closing the shield gives the magnifier back.
