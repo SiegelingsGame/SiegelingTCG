@@ -23542,6 +23542,88 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
     border-radius: 50%;
 }
 
+/* Move colour and aura: the plate is tinted by the move's element and wears
+   a rim in the colour of who it lands on (red foes, green allies, gold self,
+   ember the enemy player), so a glance tells "hit" from "help". */
+.bc-fan .bc-slot.battle-ability-btn {
+    --tgt: transparent;
+    background:
+        linear-gradient(180deg,
+            color-mix(in srgb, var(--slot-el) 24%, #141c42) 0%,
+            #0f1636 55%,
+            color-mix(in srgb, var(--slot-el) 34%, #0a1029) 100%);
+}
+.bc-fan .bc-slot.bc-tgt-enemy { --tgt: #ff5a5a; }
+.bc-fan .bc-slot.bc-tgt-ally { --tgt: #5ee38e; }
+.bc-fan .bc-slot.bc-tgt-self { --tgt: #ffd36b; }
+.bc-fan .bc-slot.bc-tgt-player { --tgt: #ff8a3d; }
+/* Each plate is the full fan box, clipped; the aura is centred and sized on
+   its visible part, and past the ellipse the rim colour fills the plate's edges. */
+.bc-slot-1 { --ax: 21%; --ay: 77%; --rx: 24%; --ry: 30%; }
+.bc-slot-2 { --ax: 17%; --ay: 28%; --rx: 19%; --ry: 34%; }
+.bc-slot-3 { --ax: 50%; --ay: 30%; --rx: 18%; --ry: 40%; }
+.bc-slot-4 { --ax: 83%; --ay: 28%; --rx: 19%; --ry: 34%; }
+.bc-slot-5 { --ax: 79%; --ay: 77%; --rx: 24%; --ry: 30%; }
+.bc-slot-aura {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 34% 30% at var(--ax) var(--ay),
+            color-mix(in srgb, var(--slot-el) 45%, #fff 10%) 0%,
+            color-mix(in srgb, var(--slot-el) 16%, transparent) 55%,
+            transparent 100%),
+        radial-gradient(ellipse var(--rx) var(--ry) at var(--ax) var(--ay),
+            transparent 62%,
+            color-mix(in srgb, var(--tgt) 22%, transparent) 88%,
+            color-mix(in srgb, var(--tgt) 42%, transparent) 100%);
+    animation: bc-aura-breathe 3.2s ease-in-out infinite;
+    animation-delay: calc(var(--slot-i, 1) * -.6s);
+}
+/* Offence flickers a little hotter; support breathes slowly. */
+.bc-tgt-enemy .bc-slot-aura,
+.bc-tgt-player .bc-slot-aura { animation-name: bc-aura-flare; animation-duration: 2.1s; }
+@keyframes bc-aura-breathe {
+    0%, 100% { opacity: .7; }
+    50% { opacity: 1; }
+}
+@keyframes bc-aura-flare {
+    0%, 100% { opacity: .75; }
+    35% { opacity: 1; }
+    45% { opacity: .82; }
+    60% { opacity: 1; }
+}
+.bc-fan .bc-slot.is-locked .bc-slot-aura { animation: none; opacity: .35; filter: saturate(.5); }
+.bc-fan .bc-slot .bc-slot-name {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 10px color-mix(in srgb, var(--slot-el) 80%, transparent);
+}
+.bc-slot-target {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+    padding: 1px 6px 1px 4px;
+    border: 1px solid color-mix(in srgb, var(--tgt) 70%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tgt) 16%, rgba(6, 10, 25, .75));
+    color: color-mix(in srgb, var(--tgt) 85%, #fff);
+    font: 800 8.5px/1.25 system-ui, sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--tgt) 40%, transparent);
+}
+.bc-slot-target i { font-style: normal; font-size: 9.5px; line-height: 1; }
+.bc-fan .bc-slot.is-locked .bc-slot-target { opacity: .55; box-shadow: none; }
+@media (max-height: 700px) {
+    .bc-slot-1 .bc-slot-target,
+    .bc-slot-5 .bc-slot-target { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bc-slot-aura { animation: none !important; }
+}
+
 /* Energy readout: lit pips for energy held, hollow for what is missing. */
 .bc-energy {
     display: inline-flex;
