@@ -2536,7 +2536,7 @@
 
   function binderLookMarkup(look, tab) {
     return '<div class="sg-look-grab"></div>' +
-      '<div class="sg-look-head"><h3>Dress the binder</h3>' +
+      '<div class="sg-look-head"><h3>Collection Style</h3>' +
         '<button class="sg-look-x" type="button" data-look-close aria-label="Close">×</button></div>' +
       '<div class="sg-look-tabs" role="tablist" aria-label="Binder part">' + BINDER_LOOK_TABS.map(function (t) {
         var on = t[0] === tab;
@@ -2572,7 +2572,7 @@
       // Filled by open(): every swatch is a full gallery backdrop, and the sheet
       // stays closed for most visits, so rendering it up front downloaded ~25
       // backdrops (~9 MB) alongside the binder's card art.
-      '<div class="sg-look-card" role="dialog" aria-modal="true" aria-label="Dress the binder" data-look-card></div>' +
+      '<div class="sg-look-card" role="dialog" aria-modal="true" aria-label="Collection Style" data-look-card></div>' +
     '</div>';
   }
 
@@ -2827,6 +2827,49 @@
     'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
     '<rect x="5" y="3" width="14" height="18" rx="2.2"/><path d="M8.6 12.2l2.4 2.4 4.4-4.8"/></svg>';
 
+  /* ---------- binder round the shield FAB ----------
+     The FAB wears a magnifier and opens the search tray; Collection Style
+     (the binder's cover, pages and sleeves) and Filters ride its wings. The
+     tray is the profile's (sg-ptray), with a search page and a filters page.
+     syncBinderFab sets body.sg-bfab on this screen only. */
+  var BFAB_ICON = {
+    style: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"/>',
+    filters: '<path d="M4 6h16M7 12h10M10 18h4"/>'
+  };
+  function bfabSvg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + BFAB_ICON[name] + '</svg>'; }
+  var SEARCH_FACE = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-linecap="round">' +
+    '<circle cx="28" cy="28" r="13" stroke="#ffe39a" stroke-width="5"/>' +
+    '<path d="M38 38l11 11" stroke="#ffe39a" stroke-width="6.5"/>' +
+    '<circle cx="23.5" cy="23.5" r="4" fill="#fff6d6" stroke="none" opacity=".55"/></svg>');
+
+  function binderDockMarkup(filterRows) {
+    return '<div class="sn-dock sg-bdock" data-bdock>' +
+        '<button class="sn-flank is-left sg-pwing" type="button" data-look-toggle aria-label="Collection Style">' +
+          bfabSvg('style') + '<span>Collection Style</span></button>' +
+        '<button class="sn-flank is-right is-gold sg-pwing sg-bwing-filters" type="button" data-bwing="filters" aria-expanded="false">' +
+          bfabSvg('filters') + '<span>Filters</span>' +
+          '<span class="sg-filter-fab-badge" data-filter-fab-badge hidden>0</span></button>' +
+      '</div>' +
+      '<section class="sg-ptray sg-btray" data-btray hidden aria-label="Search the binder">' +
+        '<div class="sg-btray-page" data-bpage="search">' +
+          '<div class="sg-ptray-head"><b>Search</b></div>' +
+          '<label class="sg-filter-glass-search sg-btray-search">' +
+            '<span aria-hidden="true">\u2315</span>' +
+            '<input type="search" placeholder="Search the binder\u2026" data-glass-search enterkeyhint="search" aria-label="Search the binder">' +
+          '</label>' +
+          '<div class="sg-btray-foot"><span data-glass-count></span>' +
+            '<button class="sg-filter-glass-clear" type="button" data-filter-clear hidden>Clear</button></div>' +
+        '</div>' +
+        '<div class="sg-btray-page" data-bpage="filters" hidden>' +
+          '<div class="sg-ptray-head"><b>Filters</b></div>' +
+          '<div class="sg-filter-glass-body sg-btray-filters" data-glass-filters>' + filterRows + '</div>' +
+          '<div class="sg-btray-foot"><span data-glass-count></span>' +
+            '<button class="sg-filter-glass-clear" type="button" data-filter-clear hidden>Clear</button></div>' +
+        '</div>' +
+      '</section>';
+  }
+
   function galleryScreen(opts) {
     opts = opts || {};
     // Keep in sync with LiveElementCatalogService.DEFAULT_GAMEPLAY_ELEMENT_ORDER.
@@ -2838,74 +2881,17 @@
     // distinct cards on both sides of the "of".
     var counts = collectionCounts(opts.live);
     var filterRows = binderFilterRowsMarkup(elements, rarities, Boolean(binderOwnership(opts.live)));
-    return topMarkup(opts) +
+    var countText = counts ? esc(counts.held) + ' of ' + esc(counts.total) + ' cards' : esc(total) + ' cards';
+    // The title rides the top bar beside the coins and music; search, the
+    // filters and the binder's styling hang off the shield FAB (binderDock).
+    return topMarkup(opts, { afterLogo: '<div class="sg-top-title"><h2>The Binder</h2><p>' + countText + '</p></div>' }) +
       binderSkinMarkup() +
       '<div class="sg-scroll" data-gal-scroll>' +
-        // Title and tools share one row so the binder page starts higher; the
-        // tools drop to their own row only while search or the pills are open.
-        '<div class="sg-gal-headrow" data-gal-headrow>' +
-        '<div class="sg-gal-head"><h2>The Binder</h2><p>' +
-          (counts ? esc(counts.held) + ' of ' + esc(counts.total) + ' cards collected'
-                  : esc(total) + ' cards — every Siegeling, Strategy, Deception and SiegeKnight') +
-        '</p></div>' +
-        '<div class="sg-filter-chrome" data-filter-chrome>' +
-          '<div class="sg-filter-chrome-inner">' +
-            '<div class="sg-gal-tools" data-tools>' +
-              '<button class="sg-icon-btn" type="button" data-search-toggle aria-label="Search">⌕</button>' +
-              '<label class="sg-search"><input type="text" placeholder="Search the binder…" data-search-input></label>' +
-              '<button class="sg-icon-btn sg-filter-toggle" type="button" data-filter-toggle aria-label="Filters">≡' +
-                '<span class="sg-filter-toggle-badge" data-filter-toggle-badge hidden>0</span></button>' +
-              '<button class="sg-icon-btn" type="button" data-look-toggle aria-label="Dress the binder">\u2756</button>' +
-              (binderOwnership(opts.live)
-                ? '<button class="sg-icon-btn sg-owned-toggle on" type="button" data-owned-toggle aria-pressed="true" ' +
-                  'aria-label="Owned cards only" title="Owned cards only">' + OWNED_GLYPH + '</button>'
-                : '') +
-              '<span class="sg-count" data-count></span>' +
-            '</div>' +
-            '<div class="sg-filters" data-filters><div>' + filterRows + '</div></div>' +
-          '</div>' +
-        '</div>' +
-        '</div>' +
         '<div class="sg-binder-page"><div class="sg-gal-grid" data-grid></div></div>' +
         '<div class="sg-gal-more" data-more hidden><button type="button">Show more</button></div>' +
         '<div style="height:96px"></div>' +
       '</div>' +
-      // Docks to the shield FAB as its right flank (shield-navigation.css), so
-      // the binder's one tool reads as part of the bottom control, not a second FAB.
-      '<button class="sg-filter-fab sn-flank is-right is-gold" type="button" data-filter-fab aria-label="Open filters and search" hidden>' +
-        '<span class="sg-filter-fab-row">' +
-        '<span class="sg-filter-fab-ico" aria-hidden="true">' +
-          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none">' +
-            '<path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
-            '<circle cx="18.5" cy="6" r="2.2" fill="currentColor"/>' +
-            '<circle cx="8.5" cy="12" r="2.2" fill="currentColor"/>' +
-            '<circle cx="13.5" cy="18" r="2.2" fill="currentColor"/>' +
-          '</svg>' +
-        '</span>' +
-        '<span>Filters</span>' +
-        '<span class="sg-filter-fab-badge" data-filter-fab-badge hidden>0</span>' +
-        '</span>' +
-      '</button>' +
-      '<div class="sg-filter-glass" data-filter-glass aria-hidden="true">' +
-        '<button class="sg-filter-glass-scrim" type="button" data-filter-glass-close aria-label="Close filters"></button>' +
-        '<div class="sg-filter-glass-card" role="dialog" aria-modal="true" aria-label="Filters and search">' +
-          '<div class="sg-filter-glass-head">' +
-            '<div>' +
-              '<strong>Find cards</strong>' +
-              '<span data-glass-count></span>' +
-            '</div>' +
-            '<div class="sg-filter-glass-actions">' +
-              '<button class="sg-filter-glass-clear" type="button" data-filter-clear hidden>Clear</button>' +
-              '<button class="sg-filter-glass-x" type="button" data-filter-glass-close aria-label="Close">✕</button>' +
-            '</div>' +
-          '</div>' +
-          '<label class="sg-filter-glass-search">' +
-            '<span aria-hidden="true">⌕</span>' +
-            '<input type="search" placeholder="Search the binder…" data-glass-search enterkeyhint="search">' +
-          '</label>' +
-          '<div class="sg-filter-glass-body" data-glass-filters>' + filterRows + '</div>' +
-        '</div>' +
-      '</div>' +
+      binderDockMarkup(filterRows) +
       binderLookHost(readBinderLook()) +
       sheetHost() +
       bottomMarkup('collection', opts);
@@ -3114,31 +3100,22 @@
   function mountGallery(app, opts) {
     opts = opts || {};
     var scroll = app.querySelector('[data-gal-scroll]') || app.querySelector('.sg-scroll');
-    var tools = app.querySelector('[data-tools]');
-    var filters = app.querySelector('[data-filters]');
-    var headrow = app.querySelector('[data-gal-headrow]');
-    var glass = app.querySelector('[data-filter-glass]');
     var glassFilters = app.querySelector('[data-glass-filters]');
     var glassSearch = app.querySelector('[data-glass-search]');
-    var glassCount = app.querySelector('[data-glass-count]');
-    var fab = app.querySelector('[data-filter-fab]');
+    var glassCounts = app.querySelectorAll('[data-glass-count]');
+    var fab = app.querySelector('[data-bwing="filters"]');
     var fabBadge = app.querySelector('[data-filter-fab-badge]');
-    var filterToggle = app.querySelector('[data-filter-toggle]');
-    var filterToggleBadge = app.querySelector('[data-filter-toggle-badge]');
-    var clearBtn = app.querySelector('[data-filter-clear]');
+    var clearBtns = app.querySelectorAll('[data-filter-clear]');
     var grid = app.querySelector('[data-grid]');
-    var count = app.querySelector('[data-count]');
     var more = app.querySelector('[data-more]');
     var openSheet = mountSheet(app, opts) || function () {};
     mountBinderLook(app);
     var reveal = makeTileReveal(grid, scroll);
-    var ownedToggle = app.querySelector('[data-owned-toggle]');
     var isOwned = binderOwnership(opts.live);
     // Owned is the default view whenever the payload can tell what is owned;
     // the Collection pills also offer every card, or only the unowned ones.
-    var ownership = isOwned && ownedToggle ? 'OWNED' : 'ALL';
+    var ownership = isOwned ? 'OWNED' : 'ALL';
     var activeEl = 'ALL', activeRarity = 'ALL', activeType = 'ALL', query = '';
-    var COMPACT_AFTER = 72;
     // The binder loads one element section at a time: a section is appended as
     // the reader nears the end of the last one, so a phone never paints ~200
     // art-heavy tiles up front.
@@ -3190,36 +3167,20 @@
     }
 
     function syncChrome() {
-      syncPills(filters, 'data-el', activeEl);
-      syncPills(filters, 'data-type', activeType);
-      syncPills(filters, 'data-rarity', activeRarity);
       syncPills(glassFilters, 'data-el', activeEl);
       syncPills(glassFilters, 'data-type', activeType);
       syncPills(glassFilters, 'data-rarity', activeRarity);
-      syncPills(filters, 'data-owned', ownership);
       syncPills(glassFilters, 'data-owned', ownership);
-      if (ownedToggle) {
-        ownedToggle.classList.toggle('on', ownership === 'OWNED');
-        ownedToggle.setAttribute('aria-pressed', String(ownership === 'OWNED'));
-      }
-      var inlineSearch = app.querySelector('[data-search-input]');
-      if (inlineSearch && inlineSearch.value !== query) inlineSearch.value = query;
       if (glassSearch && glassSearch.value !== query) glassSearch.value = query;
+      // The Filters wing carries the count, so a closed tray never hides a
+      // narrowed grid.
       var n = activeFilterCount();
       if (fabBadge) {
         fabBadge.hidden = n === 0;
         fabBadge.textContent = String(n);
       }
-      if (clearBtn) clearBtn.hidden = n === 0;
+      clearBtns.forEach(function (b) { b.hidden = n === 0; });
       if (fab) fab.classList.toggle('has-filters', n > 0);
-      // The rows start collapsed, so the toggle is the only thing on screen
-      // that can say the grid is already narrowed. It carries the same count
-      // the FAB does rather than leaving a filtered binder looking unfiltered.
-      if (filterToggle) filterToggle.classList.toggle('has-filters', n > 0);
-      if (filterToggleBadge) {
-        filterToggleBadge.hidden = n === 0;
-        filterToggleBadge.textContent = String(n);
-      }
     }
 
     function emptyMarkup() {
@@ -3264,49 +3225,13 @@
       showNextSection();
       if (!rows.length) syncMore();
       var label = rows.length + (rows.length === 1 ? ' card' : ' cards');
-      if (count) count.textContent = label;
-      if (glassCount) glassCount.textContent = label;
+      glassCounts.forEach(function (c) { c.textContent = label; });
       syncChrome();
     }
 
     var sentinel = more && window.IntersectionObserver ? new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) { if (entry.isIntersecting) showNextSection(); });
     }, { root: scroll || null, rootMargin: '0px 0px 900px 0px' }) : null;
-
-    // The inline tools are too narrow beside the title for a search field or
-    // the pill rows, so either one widens the chrome to a full row.
-    function syncHeadrow() {
-      if (!headrow) return;
-      headrow.classList.toggle('is-wide',
-        filters.classList.contains('open') || tools.classList.contains('searching'));
-    }
-
-    function setCompact(on) {
-      app.classList.toggle('is-filter-compact', on);
-      if (fab) fab.hidden = !on;
-      if (!on) closeGlass();
-    }
-
-    function openGlass() {
-      if (!glass) return;
-      app.classList.add('is-filter-glass-open');
-      glass.setAttribute('aria-hidden', 'false');
-      if (fab) fab.setAttribute('aria-expanded', 'true');
-      if (glassSearch) {
-        setTimeout(function () { try { glassSearch.focus(); } catch (e) {} }, 280);
-      }
-    }
-
-    function closeGlass() {
-      if (!glass) return;
-      app.classList.remove('is-filter-glass-open');
-      glass.setAttribute('aria-hidden', 'true');
-      if (fab) fab.setAttribute('aria-expanded', 'false');
-    }
-
-    function onScroll() {
-      setCompact((scroll && scroll.scrollTop || 0) > COMPACT_AFTER);
-    }
 
     function bindPillGroup(root, attr, apply) {
       if (!root) return;
@@ -3318,88 +3243,29 @@
       });
     }
 
-    bindPillGroup(filters, 'data-el', function (v) { activeEl = v; });
-    bindPillGroup(filters, 'data-type', function (v) { activeType = v; });
-    bindPillGroup(filters, 'data-rarity', function (v) { activeRarity = v; });
     bindPillGroup(glassFilters, 'data-el', function (v) { activeEl = v; });
     bindPillGroup(glassFilters, 'data-type', function (v) { activeType = v; });
     bindPillGroup(glassFilters, 'data-rarity', function (v) { activeRarity = v; });
-    bindPillGroup(filters, 'data-owned', function (v) { ownership = v; });
     bindPillGroup(glassFilters, 'data-owned', function (v) { ownership = v; });
 
-    // (looked up above, beside the other chrome handles)
-    if (filterToggle) {
-      filterToggle.addEventListener('click', function () {
-        filters.classList.toggle('open');
-        this.classList.toggle('on', filters.classList.contains('open'));
-        syncHeadrow();
-      });
-    }
-    var searchToggle = app.querySelector('[data-search-toggle]');
-    if (searchToggle) {
-      searchToggle.addEventListener('click', function () {
-        tools.classList.toggle('searching');
-        this.classList.toggle('on', tools.classList.contains('searching'));
-        syncHeadrow();
-        if (tools.classList.contains('searching')) {
-          var input = app.querySelector('[data-search-input]');
-          if (input) input.focus();
-        }
-      });
-    }
-    var inlineSearch = app.querySelector('[data-search-input]');
-    if (inlineSearch) {
-      inlineSearch.addEventListener('input', function () {
-        query = this.value.trim().toLowerCase(); repaint();
-      });
-    }
     if (glassSearch) {
       glassSearch.addEventListener('input', function () {
         query = this.value.trim().toLowerCase(); repaint();
       });
     }
-    if (fab) {
-      fab.addEventListener('click', openGlass);
-      fab.setAttribute('aria-expanded', 'false');
-    }
-    app.querySelectorAll('[data-filter-glass-close]').forEach(function (btn) {
-      btn.addEventListener('click', closeGlass);
-    });
-    if (clearBtn) {
-      clearBtn.addEventListener('click', function () {
+    clearBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
         activeEl = 'ALL'; activeType = 'ALL'; activeRarity = 'ALL'; query = '';
         if (ownership === 'MISSING') ownership = 'OWNED';
         repaint();
       });
-    }
+    });
+    mountBinderFab(app);
     if (more) {
       var moreBtn = more.querySelector('button');
       if (moreBtn) moreBtn.addEventListener('click', showNextSection);
     }
-    if (ownedToggle) {
-      ownedToggle.addEventListener('click', function () {
-        ownership = ownership === 'OWNED' ? 'ALL' : 'OWNED';
-        repaint();
-      });
-    }
-    if (scroll) scroll.addEventListener('scroll', onScroll, { passive: true });
-    app.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && app.classList.contains('is-filter-glass-open')) {
-        ev.preventDefault();
-        closeGlass();
-      }
-    });
-
-    // The binder opens on the cards, not on its controls: three rows of pills
-    // cost most of the first screen of artwork before a player has asked to
-    // narrow anything. The filter rows start collapsed behind the tools row's
-    // toggle (and the FAB, once the page is scrolled); search is optional the
-    // same way. Any filter a player does set stays visible in the toggle's
-    // active state and the FAB badge, so a collapsed row never hides a
-    // narrowed grid.
-    setCompact(false);
     repaint();
-    onScroll();
     if (opts.openCard) openSheet(byId(opts.openCard));
   }
 
@@ -8378,12 +8244,19 @@
 
   function setPlayerFace(animate) {
     if (!hubShield) return;
+    hubShield.fab.classList.remove('sn-fab-search');
     hubShield.fab.classList.add('sn-fab-player');
     hubShield.setFabFace({ mode: 'knight', src: playerFaceSrc(), alt: '', label: 'Player menu', animate: animate });
   }
-  function setSiegelingsFace(animate) {
+  function setSearchFace(animate) {
     if (!hubShield) return;
     hubShield.fab.classList.remove('sn-fab-player');
+    hubShield.fab.classList.add('sn-fab-search');
+    hubShield.setFabFace({ mode: 'knight', src: SEARCH_FACE, alt: '', label: 'Search the binder', animate: animate });
+  }
+  function setSiegelingsFace(animate) {
+    if (!hubShield) return;
+    hubShield.fab.classList.remove('sn-fab-player', 'sn-fab-search');
     hubShield.setFabFace({ mode: 'siegelings', animate: animate });
   }
 
@@ -8467,9 +8340,102 @@
     return true;
   }
 
+  /* The binder's FAB (binderDockMarkup): the magnifier opens the search tray
+     and turns into the S, so the next tap is the main navigation, as on the
+     profile. Filters opens the same tray on its filters page. */
+  var bfab = { app: null, open: null, faceOn: false };
+  function bfabOn() { return document.body.classList.contains('sg-bfab'); }
+
+  function openBinderTray(page) {
+    var app = bfab.app;
+    var tray = app && app.querySelector('[data-btray]');
+    if (!tray) return;
+    bfab.open = page;
+    tray.querySelectorAll('[data-bpage]').forEach(function (p) { p.hidden = p.getAttribute('data-bpage') !== page; });
+    tray.scrollTop = 0;
+    tray.hidden = false;
+    tray.classList.remove('is-in'); void tray.offsetWidth; tray.classList.add('is-in');
+    document.body.classList.add('sg-btray-open');
+    var filters = app.querySelector('[data-bwing="filters"]');
+    if (filters) {
+      filters.classList.toggle('on', page === 'filters');
+      filters.setAttribute('aria-expanded', String(page === 'filters'));
+    }
+    setSiegelingsFace(true);
+    if (page === 'search') {
+      var input = tray.querySelector('[data-glass-search]');
+      // After the tray's rise, so iOS does not scroll the page to the field.
+      if (input) setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) {} }, 300);
+    }
+  }
+
+  function closeBinderTray(animate) {
+    var app = bfab.app;
+    var wasOpen = bfab.open;
+    bfab.open = null;
+    var tray = app && app.querySelector('[data-btray]');
+    if (tray) tray.hidden = true;
+    document.body.classList.remove('sg-btray-open');
+    var filters = app && app.querySelector('[data-bwing="filters"]');
+    if (filters) { filters.classList.remove('on'); filters.setAttribute('aria-expanded', 'false'); }
+    var input = tray && tray.querySelector('[data-glass-search]');
+    if (input && document.activeElement === input) input.blur();
+    if (wasOpen && bfabOn()) setSearchFace(animate !== false);
+  }
+
+  function onBinderFab(state) {
+    if (!bfabOn() || state.shieldOpen) return false;
+    if (bfab.open) { closeBinderTray(false); setSiegelingsFace(false); return false; }
+    openBinderTray('search');
+    return true;
+  }
+
+  function syncBinderFab() {
+    var on = Boolean(hubScreen === 'collection' && bfab.app && bfab.app.isConnected);
+    document.body.classList.toggle('sg-bfab', on);
+    if (!on) {
+      if (bfab.open) closeBinderTray(false);
+      document.body.classList.remove('sg-btray-open');
+      if (bfab.faceOn && hubShield) {
+        hubShield.setPrimaryClickHandler(null);
+        setSiegelingsFace(false);
+      }
+      bfab.faceOn = false;
+      return;
+    }
+    if (!hubShield) return;
+    hubShield.setPrimaryClickHandler(onBinderFab);
+    if (!bfab.open) setSearchFace(bfab.faceOn);
+    bfab.faceOn = true;
+  }
+
+  function mountBinderFab(app) {
+    bfab.app = app;
+    bfab.open = null;
+    document.body.classList.remove('sg-btray-open');
+    var dock = app.querySelector('[data-bdock]');
+    if (dock) dock.addEventListener('click', function (e) {
+      var w = e.target.closest && e.target.closest('[data-bwing="filters"], [data-look-toggle]');
+      if (!w) return;
+      if (w.hasAttribute('data-look-toggle')) { if (bfab.open) closeBinderTray(); return; }
+      if (bfab.open === 'filters') closeBinderTray(); else openBinderTray('filters');
+    });
+    // A tap anywhere off the tray, the dock and the FAB puts the tray away.
+    app.addEventListener('click', function (e) {
+      if (!bfab.open || !e.target.closest) return;
+      if (e.target.closest('[data-btray], [data-bdock], .sn-root')) return;
+      closeBinderTray();
+    });
+    app.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && bfab.open) { e.preventDefault(); closeBinderTray(); }
+    });
+    syncBinderFab();
+  }
+
   /** Called after every render and on rotation: on for the profile screen on a
    *  portrait phone, and fully undone anywhere else. */
   function syncProfileFab() {
+    syncBinderFab();
     var on = Boolean(PFAB_QUERY && PFAB_QUERY.matches && (hubScreen === 'profile' || hubScreen === 'social') &&
       pfab.app && pfab.app.isConnected);
     document.body.classList.toggle('sg-pfab', on);
@@ -8481,6 +8447,8 @@
         setSiegelingsFace(false);
       }
       pfab.faceOn = false;
+      // Leaving the profile cleared the FAB's handler; the binder takes it back.
+      syncBinderFab();
       return;
     }
     if (!hubShield) return;
@@ -12874,6 +12842,7 @@
       // back its player face.
       if (window.MutationObserver) new MutationObserver(function () {
         if (shieldNavigation.element.dataset.state === 'closed' && pfabOn() && !pfab.open) setPlayerFace(true);
+        if (shieldNavigation.element.dataset.state === 'closed' && bfabOn() && !bfab.open) setSearchFace(true);
       }).observe(shieldNavigation.element, { attributes: true, attributeFilter: ['data-state'] });
       syncProfileFab();
     }

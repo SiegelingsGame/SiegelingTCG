@@ -7631,8 +7631,10 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
    (--sn-fab-*, --sn-flank-*, --sn-dock-h), as in Siege's siege-fab.css.
    ========================================================================== */
 body:not(.sg-pfab) .sg-pdock,
-body:not(.sg-pfab) .sg-ptray { display:none !important; }
-body.sg-pfab {
+body:not(.sg-pfab) .sg-ptray:not(.sg-btray) { display:none !important; }
+body:not(.sg-bfab) .sg-bdock,
+body:not(.sg-bfab) .sg-btray { display:none !important; }
+body.sg-pfab, body.sg-bfab {
   /* A flank's width cap, as shield-navigation.css sets it per screen size, so
      the tray spans wing tip to wing tip on a desktop too. */
   --pt-flank:210px;
@@ -7642,7 +7644,7 @@ body.sg-pfab {
     + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
 }
 @media (min-width:1024px) and (min-height:601px) {
-  body.sg-pfab { --pt-flank:clamp(210px, 20vw, 380px); }
+  body.sg-pfab, body.sg-bfab { --pt-flank:clamp(210px, 20vw, 380px); }
   .sg-ptray { max-height:min(70dvh, 560px); }
   body.sg-pfab .sg-prof-sheet .sg-sheet-card { max-height:min(78dvh, 720px); }
   .sg-ptile { min-height:96px; }
@@ -7840,3 +7842,74 @@ body.sg-pfab .sg-prof-sheet-head h3 { font-family:system-ui, sans-serif; font-si
 .sg-deckrow-back::after { content:''; position:absolute; inset:0; background:linear-gradient(200deg, rgba(255,255,255,.18), transparent 40%, rgba(0,0,0,.25)); }
 .sg-deckrow-art { z-index:1; }
 .sg-deckrow-body { z-index:2; }
+
+/* ==========================================================================
+   Binder round the shield FAB (home-redesign.js syncBinderFab sets
+   body.sg-bfab on the collection screen). The FAB is a magnifier that opens
+   the search tray; Collection Style | Filters ride its wings. The title and
+   count moved into the top bar, so the binder page starts under the bar.
+   ========================================================================== */
+.sg-top-title { min-width:0; display:flex; flex-direction:column; justify-content:center; line-height:1; }
+.sg-top-title h2 {
+  margin:0; font-family:var(--serif); font-weight:600; font-size:21px; line-height:1.05; white-space:nowrap;
+  text-shadow:0 2px 8px rgba(0,0,0,.6);
+}
+.sg-top-title p {
+  margin:3px 0 0; font-size:10.5px; letter-spacing:.03em; color:var(--muted); white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis;
+}
+@media (min-width:768px) {
+  .sg-top-title h2 { font-size:26px; }
+  .sg-top-title p { font-size:12px; }
+}
+.sg-app[data-screen="collection"] > .sg-scroll { padding-top:calc(58px + max(6px, var(--sg-sat, 0px))); }
+body.sg-bfab .sg-app[data-screen="collection"] > .sg-scroll { padding-bottom:calc(var(--sn-dock-h, 88px) + 8px); }
+
+/* The magnifier face: drawn whole on the knight emblem's dark disc. */
+.sn-fab.sn-fab-search.sn-fab-knight .sn-emblem {
+  background:radial-gradient(circle at 35% 25%, #3a3f86, #12133e 78%);
+}
+.sn-fab.sn-fab-search.sn-fab-knight .sn-emblem > img:not(.sn-face-outgoing),
+.sn-fab.sn-fab-search.sn-fab-knight .sn-emblem > img.sn-face-incoming.is-in {
+  object-fit:contain; object-position:center; transform:scale(.62);
+}
+
+.sg-bdock { --sn-dock-fill:rgba(8,9,30,.9); }
+.sg-bdock .sg-pwing { position:relative; }
+.sg-bdock .sg-pwing span:not(.sg-filter-fab-badge) { white-space:nowrap; }
+.sg-bdock [data-look-toggle].on { filter:drop-shadow(0 0 8px rgba(180,200,255,.55)); }
+.sg-bwing-filters.on { filter:drop-shadow(0 0 8px rgba(255,214,130,.5)); }
+.sg-bwing-filters .sg-filter-fab-badge {
+  position:static; flex:0 0 auto; display:inline-grid; place-items:center;
+  min-width:18px; height:18px; padding:0 5px; border-radius:9px; box-sizing:border-box;
+  background:#2b0d02; color:#ffd98a; font:900 10.5px/1 system-ui, sans-serif;
+}
+.sg-bwing-filters .sg-filter-fab-badge[hidden] { display:none; }
+/* "Collection Style" needs the whole wing on a phone, so it goes without its
+   icon there and sets a little tighter. */
+@media (max-width:480px) {
+  .sg-bdock [data-look-toggle] svg { display:none; }
+  .sg-bdock [data-look-toggle] { font-size:13px; letter-spacing:0; }
+}
+@media (max-width:360px) {
+  .sg-bdock [data-look-toggle] { font-size:11.5px; }
+}
+
+.sg-btray { gap:8px; }
+.sg-btray-page { display:flex; flex-direction:column; gap:8px; min-height:0; }
+.sg-btray-page[hidden] { display:none; }
+.sg-btray .sg-btray-search { margin:2px 0 0; height:44px; border-color:rgba(217,180,95,.5); background:rgba(8,10,34,.6); }
+.sg-btray .sg-btray-search input { font-size:16px; color:#f4ecd6; }
+.sg-btray .sg-btray-search input::-webkit-search-cancel-button { filter:invert(.8); }
+.sg-btray-foot {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; padding:0 4px;
+  font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:rgba(244,236,214,.7);
+}
+.sg-btray-filters { margin:0 -12px; }
+.sg-btray-filters .sg-filter-label { padding:8px 14px 2px; }
+.sg-btray-filters .sg-filter-row { padding:8px 14px 4px; }
+/* A signed-in bar (coins, music, crest, bell) leaves a 360px phone ~100px for the title. */
+@media (max-width:375px) {
+  .sg-top-title h2 { font-size:18px; }
+  .sg-top-title p { font-size:10px; }
+}

@@ -1,5 +1,23 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 3, 2026 **Binder round the shield FAB: search face, Collection Style | Filters wings, title in the top bar.**
+  - **Behaviour (`home-redesign.js`/`.css?v=192`).** On the Binder (`/cards`), `syncBinderFab` sets `body.sg-bfab`, gives the FAB a magnifier face and takes its primary click.
+    - Tapping the FAB opens a search tray in the profile's `sg-ptray` frame, with the field, the card count and Clear. The face turns into the S, so the next tap closes the tray and summons the main navigation; closing the shield gives the magnifier back.
+    - The left wing, "Collection Style", opens the binder styling sheet (renamed from "Dress the binder").
+    - The right wing, "Filters", opens the same tray on its filter page (Collection, Element, Type, Rarity) and carries the active-filter badge.
+  - **Removed and moved.** The old tools row (search, filter, style and owned-only buttons), its inline pill rows, the scroll-revealed filter flank and the glass sheet are gone. Owned-only lives in the Collection pills, still the default.
+    - "The Binder" and the card count now ride the top bar beside the coins and music, through `topMarkup`'s `afterLogo`.
+    - The grid starts under the bar.
+  - Verification:
+    - `node --check`.
+    - Local Spring Boot with headless Chromium at 390x844:
+      - The magnifier face loads with the wings `Collection Style | Filters` and no old tools.
+      - The FAB opens the search tray with the field focused; typing "drac" narrows the grid to 3 and badges Filters with 1.
+      - Filters switches the tray to its filter page; Fire narrows the grid; Clear restores all 541 cards.
+      - Collection Style closes the tray and opens the styling sheet.
+      - With the tray open, the S opens the main navigation, and closing it hands the face back.
+    - At 360x740 and 1920x1080: the wing label isn't truncated, the title shares the coin chip's row, and the page doesn't scroll. No page errors.
+
 - December 3, 2026 **Element icons: the notch medallions everywhere, no more old element art.**
   - **Change.** Every reference to `/img/elements/element-*` (the painted 96px webp/png squares and the flat SVGs) now points to `/img/notches/notch-*.webp`. That covers:
     - `game.js`: `ELEMENT_KEY_ICON_PATHS`, which feeds the Card View sigil, the dock's "View card" flank, the nameplates and the legend chips, and which now also has NEUTRAL. It also covers the deck card-back icons and the `notchIconPath` fallback.
