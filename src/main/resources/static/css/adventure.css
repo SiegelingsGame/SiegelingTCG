@@ -3410,7 +3410,10 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   /* The remaining (page-scrolling) screens keep a readable column rather than
      stretching prose across 2000px — only their grids spend the new width. */
   body:not([data-screen="mapScreen"]):not([data-screen="battleScreen"]):not([data-screen="recruitScreen"]) .siege-screen{
-    max-width:1280px; margin:0 auto;
+    /* width:100%: auto margins cancel the flex column's stretch, and a stop's
+       stage is all absolutely positioned, so without it the section shrank to
+       0px and every camp/broker/smith/cache/event stop rendered blank here. */
+    width:100%; max-width:1280px; margin:0 auto;
   }
 }
 
@@ -3867,3 +3870,23 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 
 /* A free move has no cost plate, so its rows run the full panel width. */
 .pc-framed .pcf-panel.pcf-panel-wide{right:11.5%;}
+
+/* Stop stages (siege-stage.js): the lit pixel centrepiece behind the warband, its
+   light pool screen-blended over figures and ground, and the Land's particles.
+   Godot-style layering: props < figures (z 3) < light < particles < overlay (z 8). */
+.location-stage .stage-fx{
+  position:absolute; left:0; top:0; pointer-events:none;
+  image-rendering:pixelated; image-rendering:crisp-edges;
+}
+.location-stage .stage-fx-props{z-index:2;}
+.location-stage .stage-fx-light{z-index:4; mix-blend-mode:screen;}
+.location-stage .stage-fx-motes{z-index:5;}
+/* The centrepiece replaces the glyph-in-a-bubble props; their boxes stay in
+   the layout because siege-stage.js anchors the dig site and stone to them. */
+.location-stage.has-stage-fx .cache-focus,
+.location-stage.has-stage-fx .event-focus{opacity:0;}
+
+/* Battle: the Land's motes drift over the painted map but behind the units
+   and their plates (siege-stage.js). */
+.battle-stage .stage-fx{position:absolute;left:0;top:0;z-index:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;}
+.battle-stage .stage-fx-props,.battle-stage .stage-fx-light{display:none;}

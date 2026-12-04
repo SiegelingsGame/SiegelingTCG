@@ -1,5 +1,22 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 4, 2026 **Siege battles carry the Land's motes.**
+  - **What changed.** `siege-stage.js` also runs on `battleScreen`: only the Land's particle layer (embers, snow, spores…), drawn in `#battleStage` above the painted map and below the unit lines and plates (`z-index:0`; the prop and light canvases are hidden there). Pins: `adventure.css?v=135`, `siege-stage.js?v=2`.
+  - Verification: `node --check`; tutorial battle (node 0) at 390x844 and 1920x1080 against the live site with the changed files routed locally. The motes canvas is present (`has-stage-fx`, z-index 0), embers drift behind the units, and plates stay readable. The only page error was the pre-existing progression 500.
+
+- December 4, 2026 **Siege stops get a lit pixel-art centrepiece, a light pool and Land motes; desktop stops no longer render blank.**
+  - **What changed.** New `js/siege-stage.js` (ES5 IIFE, `window.SiegeStage.show(screenId, run)`) paints three canvases over `.location-stage` on the camp, caravan, broker, smith, cache and event screens. `adventure.js` calls it from `showScreen`; it only reads the run, so the server stays authoritative.
+    - Props, drawn in a low-res buffer with per-pixel lit shapes and upscaled crisp: a ring-of-stones campfire with a heat-field flame, a covered wagon tinted by the Land with a swinging lantern, a broker stall with a swaying awning, a forge (smoking chimney, glowing coal bed, anvil with a hot ingot and sparks), a standing stone with pulsing runes and mist.
+    - The cache dig follows state: a lit mound with a half-buried shovel and an X at dig 0, a chest rising out of the hole with each dig and opening on gold at dig 3, cracks and falling pebbles that grow with the bust chance. Chest and wheel caches draw three chests or a small wheel. The emoji cache/event focus is hidden only when the stage is drawn.
+    - A warm light pool (screen blend) sits under each prop, and the Land's element sends its own motes (embers rise, snow falls, spores drift…). Static under `prefers-reduced-motion`.
+    - Bug fix: on screens ≥980px wide every stop screen was blank (also live): `margin:0 auto` on `.siege-screen` inside the flex column cancelled the stretch and the section collapsed to 0 width. It now has `width:100%`.
+    - Pins: `adventure.css?v=134`, `adventure.js?v=204`, `siege-stage.js?v=1` (all only in `adventure.html`).
+  - Verification: `node --check` on both scripts. Headless Chromium at 390x844 and 1920x1080 against the live site with the four changed files routed from this checkout, opening each stop through the tutorial harness (`/api/siege/node/enter` for rest, caravan, broker, smith, cache, event; cache also at digs 1 and 3, chests and wheel variants). Every stop rendered its prop in place under the party, desktop stops now show their scene, and the only page error was the pre-existing `/api/player/progression` 500. Screenshots checked by eye.
+
+- December 4, 2026 **Tooling: the pixelcore skill is vendored in `.claude/skills/pixelcore`.**
+  - **What changed.** pixelcore 0.1.0 (MIT, xikhar/pixelcore) is now in the repo, so every session can use it for lit pixel art (computed light on height fields, ramp snapping, glow). It covers the engine, references and scripts; the 11 MB example gallery is left out and a README links to it. The same copy is in AnimeVsPlus2 and GenerationsRPG. Nothing the game serves changes; no `?v=` bumps.
+  - Verification: the skill's selftest passed (headless Chrome, SwiftShader WebGL2) before it was copied; `git status` shows only the new skill folder and this entry.
+
 - December 3, 2026 **Arena: claiming a Siegeling asks in the FAB tray, with Cancel | Claim on the flanks.**
   - **What changed.** In docked gameplay (`isArenaFabDockedGameplay`), `openClaimPopup` now renders a new `drawerClaim` (play.html), which the Arena turns into a FAB tray, instead of the centred `claimConfirmOverlay`.
     - The tray uses the Knight tray's `pv-*` parts: a "Claim X?" nameplate with the element ribbon, a "+1 <Element> energy · temporary, this setup turn" gain chip, and the links/network warning.

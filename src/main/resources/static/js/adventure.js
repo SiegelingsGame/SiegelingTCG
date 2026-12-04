@@ -418,6 +418,8 @@
     // only their own internal regions, like the map canvas, scroll).
     document.body.dataset.screen = id;
     applyLandLocation(id);
+    // The stops' lit centrepiece, light pool and Land particles (siege-stage.js).
+    if (window.SiegeStage) window.SiegeStage.show(id, state.run);
     syncSiegeMusic(id);
     // Every screen opens at its top. Arriving from a scrolled screen used to
     // carry that offset over, which on the puzzle screen meant landing halfway
