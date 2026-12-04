@@ -1,5 +1,39 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 4, 2026 **Siege warband step: the FAB wears a search face that opens the filters, then turns into the S.**
+  - **What changed.** New `img/siege/fab-search.webp` is the S emblem's frame (the four element quadrants, a gold ring with gem studs, a navy well) with a gold magnifier in place of the S.
+    - `shield-navigation.js` gains an `icon` face mode for `setFabFace`: another emblem shown like the S, not cropped like a knight portrait. Pinned to `?v=14` on every page that loads it; the preview fixtures keep 13.
+    - On the warband step (portrait), `syncSiegeFabFace` shows the search face while the filter tray is closed.
+    - A tap opens the tray and the button turns into the S. The next tap opens the shield.
+    - Closing the tray or the shield brings the search face back.
+    - `adventure.js?v=207`.
+  - Verification: `node --check` on both scripts. Live site with local files routed, guest setup at 390x844:
+    - start: face `icon` / `fab-search.webp`, label "Filter Siegelings"
+    - tap 1: tray open, face `siegelings`
+    - tap 2: shield open, tray closed
+    - outside tap after reopening: tray closed, search face back
+    - no page errors; screenshots checked
+
+- December 4, 2026 **Siege warband step (portrait phone): filters and notes move onto the FAB; the grid shows 9 Siegelings instead of 2.**
+  - **What changed.** On `body.siege-fab` (portrait up to 1199px), `syncWarbandTray` moves `#warbandStatusFilter`, `#elementFilter`, `#warbandMeta` and `#warbandHelp` into the new `#warbandTray` (an `sfab-tray`, with the account line and Refresh mirrored in). It moves them back when the layout or step changes, so their handlers keep working.
+    - The tray opens from the FAB (first tap; the next tap opens the shield, as on the map) or from the new `#warbandFilterBar` pill (`⚙ Fire · Ready  2`). Done (`Show N Siegelings`), an outside tap or Escape closes it.
+    - The account bar is hidden on this step, and `#warbandSub` shows a short line (`Pick 2 · Squire Bob musters +1`).
+    - Siegeling cards drop chips, stats and lock notes to art + name, three to a row. The ⓘ sheet keeps the numbers.
+    - The dock's summary line and fade hide while the tray is open, so they don't cover Done.
+    - Desktop and landscape are unchanged.
+    - Pins: `adventure.css?v=137`, `adventure.js?v=206`, `siege-fab.css?v=30` (`siege-fab.css` is only in `adventure.html`).
+  - Verification: `node --check`. Live site with local static files routed, guest setup Mode → Knight → Warband.
+    - 390x844: 9 cards visible above the dock (2 before). The FAB opened the tray, Fire filtered the grid to 2 behind it, Done closed it and the pill read `Fire · Ready 2`.
+    - 844x390 and 1920x1080 keep the old layout. No page errors.
+
+- December 4, 2026 **Rest Camp: the artist's Checkpoint healing cart stands behind the fire.**
+  - **What changed.** The original artist's Checkpoint cart sheets (a nurse at a pink healing/shop cart) are now `img/siege/checkpoint-up.webp` (4 frames) and `checkpoint-loop.webp` (6 frames). Each frame is cropped to the cart and is 363x450.
+    - `adventure.html` adds `#campCheckpoint` to the camp stage. The CSS animates the sheets with `steps(n, jump-none)`: the stand-up plays once each time the camp opens, then the idle loop runs. Under reduced motion only the idle loop's first frame is shown.
+    - The cart sits back-right (z-index 1), so the fire and the warband draw in front of it, and the fire's light warms it. On phones the fire moved from 77% to 60% of the width (`siege-stage.js`).
+    - The cart is the trader's stall: when the camp has shop offers, tapping it opens the Wandering Trader (`can-shop`). Otherwise it is decoration only.
+    - Pins: `adventure.css?v=136`, `adventure.js?v=205`, `siege-stage.js?v=3`.
+  - Verification: `node --check`. Tutorial camp at 390x844, 844x390 and 1920x1080 against the live site, with the changed files and the new images routed locally. A shot 300ms in shows a stand-up frame; later shots show the loop. Tapping the cart switched the title to Wandering Trader, and Back to Camp returned to Rest Camp with the cart tappable again. The only page error was the pre-existing progression 500.
+
 - December 4, 2026 **Siege battles carry the Land's motes.**
   - **What changed.** `siege-stage.js` also runs on `battleScreen`: only the Land's particle layer (embers, snow, spores…), drawn in `#battleStage` above the painted map and below the unit lines and plates (`z-index:0`; the prop and light canvases are hidden there). Pins: `adventure.css?v=135`, `siege-stage.js?v=2`.
   - Verification: `node --check`; tutorial battle (node 0) at 390x844 and 1920x1080 against the live site with the changed files routed locally. The motes canvas is present (`has-stage-fx`, z-index 0), embers drift behind the units, and plates stay readable. The only page error was the pre-existing progression 500.

@@ -3890,3 +3890,30 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
    and their plates (siege-stage.js). */
 .battle-stage .stage-fx{position:absolute;left:0;top:0;z-index:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;}
 .battle-stage .stage-fx-props,.battle-stage .stage-fx-light{display:none;}
+
+/* Rest Camp: the Checkpoint healing cart, from the artist's sheets (img/siege).
+   It stands back from the fire, so the fire and party draw in front of it. The
+   stand-up sheet plays once each time the camp opens (the screen leaves
+   display:none, which restarts the animations), then the idle loop takes over. */
+.camp-checkpoint{
+  position:absolute; z-index:1; right:9%; bottom:45%; height:33%; aspect-ratio:363/450;
+  padding:0; border:0; background:none; cursor:default; pointer-events:none;
+  filter:drop-shadow(0 10px 8px rgba(0,0,0,.45)) brightness(.9) saturate(.94);
+}
+.camp-checkpoint.can-shop{pointer-events:auto; cursor:pointer;}
+.camp-checkpoint.can-shop:hover,.camp-checkpoint.can-shop:focus-visible{filter:drop-shadow(0 10px 8px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(255,120,200,.7)) brightness(1);outline:none;}
+.camp-checkpoint::before{content:""; position:absolute; left:4%; right:8%; bottom:-2%; height:7%; border-radius:50%; background:radial-gradient(closest-side,rgba(0,0,0,.5),transparent);}
+.camp-checkpoint span{position:absolute; inset:0; background-repeat:no-repeat;}
+.camp-checkpoint .cp-up{background-image:url(/img/siege/checkpoint-up.webp); background-size:400% 100%;
+  animation:cp-frames .72s steps(4,jump-none) 1 both, cp-out 0s .72s both;}
+.camp-checkpoint .cp-loop{background-image:url(/img/siege/checkpoint-loop.webp); background-size:600% 100%; opacity:0;
+  animation:cp-in 0s .72s both, cp-frames 1.9s steps(6,jump-none) .72s infinite;}
+@keyframes cp-frames{from{background-position-x:0%;} to{background-position-x:100%;}}
+@keyframes cp-out{to{opacity:0;}}
+@keyframes cp-in{to{opacity:1;}}
+@media (prefers-reduced-motion:reduce){
+  .camp-checkpoint .cp-up{display:none;}
+  .camp-checkpoint .cp-loop{opacity:1; animation:none;}
+}
+@media (max-width:760px){ .camp-checkpoint{right:1%; bottom:54%; height:17%;} }
+@media (max-width:900px) and (max-height:520px){ .camp-checkpoint{right:6%; bottom:56%; height:26%;} }

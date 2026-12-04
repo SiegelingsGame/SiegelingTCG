@@ -1163,3 +1163,61 @@ body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { display: non
   body.siege-fab[data-screen="battleScreen"] .foe-line,
   body.siege-fab[data-screen="battleScreen"] .ally-line { min-height: 230px; }
 }
+
+/* ---- Warband step (portrait): filters on the FAB -------------------------
+   The availability and element filters, the roster counts, the account line
+   and the help note move into #warbandTray (adventure.js syncWarbandTray), so
+   the screen above the dock is the Siegelings. Cards drop their chips and stats
+   to art + name, three to a row; the ⓘ sheet still has every number. */
+.warband-filter-bar { display: none; }
+body.siege-fab .warband-filter-bar {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  margin: 2px 0 10px; padding: 7px 8px 7px 12px; border-radius: 999px;
+  border: 1.5px solid var(--sfab-rim); background: rgba(16, 17, 58, .82); color: #f4ecd6;
+  font: 800 13px/1 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; cursor: pointer;
+}
+body.siege-fab .warband-filter-bar[aria-expanded="true"] { background: #2c3374; }
+.warband-filter-bar .wfb-ico { color: var(--sfab-rim); font-size: 14px; }
+.warband-filter-bar .wfb-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.warband-filter-bar .wfb-count {
+  min-width: 24px; padding: 4px 7px; border-radius: 999px; background: var(--sfab-rim); color: #1a1c52;
+  font-size: 12px; text-align: center;
+}
+#warbandSub .ws-short { display: none; }
+body.siege-fab #warbandSub .ws-long { display: none; }
+body.siege-fab #warbandSub .ws-short { display: inline; }
+body.siege-fab #warbandSub { margin: 0 0 6px; font-size: 14px; }
+body.siege-fab #setupStepParty h1 { font-size: 26px; margin-bottom: 2px; }
+body.siege-fab[data-screen="setupScreen"]:has(#setupStepParty:not(.hidden)) .siege-account { display: none; }
+
+body.siege-fab #sieglingGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body.siege-fab #sieglingGrid .sgl-card { padding: 6px 6px 7px; }
+body.siege-fab #sieglingGrid .sgl-card .schips,
+body.siege-fab #sieglingGrid .sgl-card .sstats,
+body.siege-fab #sieglingGrid .sgl-card .slock-note { display: none; }
+body.siege-fab #sieglingGrid .sgl-card .sart { height: 82px; margin: 0 -2px 4px; }
+body.siege-fab #sieglingGrid .sgl-card .sname {
+  font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.siege-fab #sieglingGrid .sgl-card .evo-tag { font-size: 9px; padding: 1px 4px; }
+body.siege-fab #sieglingGrid .sgl-card .info-btn { transform: scale(.85); transform-origin: top left; }
+body.siege-fab #sieglingGrid .sgl-card .sgl-lock { top: 4px; right: 5px; font-size: 13px; }
+body.siege-fab #sieglingGrid .sgl-card .sunlock-btn { margin-top: 4px; padding: 3px 4px; font-size: 10px; }
+body.siege-fab #sieglingGrid .sgl-card.sgl-more { min-height: 0; }
+
+.warband-tray .wtray-slot .filter-row { margin: 0; flex-wrap: wrap; gap: 6px; }
+.warband-tray .filter-chip { padding: 6px 10px; font-size: 12px; min-height: 0; }
+.warband-tray .filter-chip.active { border-color: var(--sfab-rim); color: #1a1c52; background: var(--sfab-rim); }
+.warband-tray .wtray-meta .warband-meta,
+.warband-tray .wtray-help .warband-help { margin: 0; font-size: 11.5px; line-height: 1.35; color: #c9c3e6; }
+.warband-tray .wtray-meta .warband-meta { color: #f4ecd6; font-weight: 700; }
+.warband-tray .wtray-account { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #c9c3e6; }
+.warband-tray .wtray-account span { flex: 1 1 auto; min-width: 0; }
+.warband-tray .wtray-account .siege-btn { flex: 0 0 auto; padding: 5px 10px; font-size: 12px; }
+.warband-tray .wtray-done { width: 100%; min-height: 40px; margin-top: 2px; }
+/* The setup dock's summary line and its fade sit above the wings; with the
+   tray open they would cover its Done button. */
+body.warband-tray-open #setupScreen .setup-footer.sn-dock .setup-summary,
+body.warband-tray-open #setupScreen .setup-footer.sn-dock::before { visibility: hidden; }
+body.siege-fab #sieglingGrid .sgl-more .sgl-more-title { font-size: 13px; }
+body.siege-fab #sieglingGrid .sgl-more .sgl-more-sub { font-size: 10px; }

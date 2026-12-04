@@ -607,6 +607,7 @@
     var filtered = list.filter(visibleWarbandSiegling).length;
     meta.textContent = filtered + ' shown · ' + list.length + ' total · ' + starters + ' ready'
       + (locked > 0 ? (' · ' + locked + ' locked') : '');
+    syncWarbandFilterBar(filtered);
   }
 
   function renderSiegeAccount() {
@@ -616,6 +617,7 @@
     status.textContent = !roster.loggedIn ? 'Guest · sign in for your collection and unlocks'
       : roster.accountReady === false ? 'Account data could not load. Refresh to restore your unlocks.'
       : (roster.accountName || 'Signed in') + ' · ' + Number(roster.gold || 0).toLocaleString() + ' Siegecoins';
+    if ($('wtrayAccount')) $('wtrayAccount').textContent = status.textContent;
   }
 
   function visibleWarbandSiegling(s) {
@@ -1147,6 +1149,24 @@
     $('caravanLeaveBtn').addEventListener('click', function () { simplePost('/api/siege/caravan/leave'); });
     $('resultBtn').addEventListener('click', function () { setToken(null); location.href = SIEGE_EXIT_PATH; });
     $('campLeaveBtn').addEventListener('click', campPrimaryAction);
+    $('warbandFilterBar').addEventListener('click', function () { setWarbandTray(!wbTray.open); });
+    $('warbandTrayDone').addEventListener('click', function () { setWarbandTray(false); });
+    $('wtrayRefresh').addEventListener('click', function () { var r = $('siegeAccountRefresh'); if (r) r.click(); });
+    document.addEventListener('click', function (e) {
+      if (!wbTray.open || wbTray.suppress) return;
+      var t = e.target;
+      if (!document.contains(t)) return;
+      if (t.closest && (t.closest('#warbandTray') || t.closest('.sn-fab') || t.closest('#warbandFilterBar'))) return;
+      setWarbandTray(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && wbTray.open) setWarbandTray(false);
+    });
+    $('campCheckpoint').addEventListener('click', function () {
+      if (!this.classList.contains('can-shop')) return;
+      state.campMenu = 'SHOP';
+      renderCamp();
+    });
     $('cacheDigBtn').addEventListener('click', cacheDig);
     $('cacheTakeBtn').addEventListener('click', cacheTake);
     $('riftCrossBtn').addEventListener('click', riftCross);
@@ -1483,6 +1503,7 @@
     if (onMode) renderModeStep();
     else if (onKnight) renderKnightStep();
     else renderPartyStep();
+    syncWarbandTray();
   }
 
   function setSetupStepState(id, step, order) {
@@ -2695,10 +2716,12 @@
     var sub = $('warbandSub');
     if (sub) {
       var kn = selectedKnight();
-      sub.textContent = need > 1
+      // Phones show only the short line (siege-fab.css); the rest is in the tray.
+      sub.innerHTML = '<span class="ws-long">' + esc(need > 1
         ? 'Select ' + need + ' starter siegelings — ' + (kn ? kn.name : 'your knight')
           + ' musters an extra one. You will find more along the path.'
-        : 'Select your starter siegeling. You will find more along the path.';
+        : 'Select your starter siegeling. You will find more along the path.') + '</span>' +
+        '<span class="ws-short">' + esc('Pick ' + need + (need > 1 && kn ? ' · ' + kn.name + ' musters +1' : '')) + '</span>';
     }
     var ready = state.knightId && state.party.length === need;
     $('startRunBtn').disabled = !ready;
@@ -3608,6 +3631,12 @@
     $('campScreen').classList.toggle('camp-menu-open', !!state.campMenu);
 
     renderLocationParty('campParty', displayParty(run));
+    // the Checkpoint cart is the trader's stall: tapping it opens the shop
+    var cart = $('campCheckpoint');
+    if (cart) {
+      cart.classList.toggle('can-shop', !!shopOptions.length && !state.campMenu);
+      cart.setAttribute('aria-label', shopOptions.length ? 'Checkpoint healing cart: open the shop' : 'Checkpoint healing cart');
+    }
 
     var grid = $('campGrid'); grid.innerHTML = '';
     if (inShop || inBroker) {
@@ -7334,6 +7363,76 @@
     syncSiegeFabFace();
     syncSiegeDetailWings();
     if (on) redockDetailIfOpen();
+    syncWarbandTray();
+  }
+
+  // ---- warband step: filters on the FAB (phone portrait) --------------------
+  /* The element and availability filters, the roster counts, the account line
+     and the help note take most of a phone screen above the Siegelings. On a
+     portrait phone they move into #warbandTray, opened by the FAB or the
+     filter pill; the grid keeps the room. */
+  var wbTray = { open: false, suppress: false };
+  var WARBAND_TRAY_PARTS = ['warbandMeta', 'warbandHelp', 'warbandStatusFilter', 'elementFilter'];
+  var ROSTER_FILTER_LABEL = { READY: 'Ready', OWNED: 'Owned', ALL: 'All' };
+
+  function warbandTrayActive() {
+    var step = $('setupStepParty');
+    return siegeFabActive() && document.body.dataset.screen === 'setupScreen'
+      && Boolean(step) && !step.classList.contains('hidden');
+  }
+
+  function syncWarbandTray() {
+    var tray = $('warbandTray');
+    if (!tray) return;
+    var on = warbandTrayActive();
+    if (on) {
+      WARBAND_TRAY_PARTS.forEach(function (id) {
+        var n = $(id), slot = tray.querySelector('[data-slot="' + id + '"]');
+        if (n && slot && n.parentNode !== slot) slot.appendChild(n);
+      });
+    } else {
+      // Back to their place above the grid, in their original order.
+      var step = $('setupStepParty'), anchor = $('warbandLoadPanel');
+      WARBAND_TRAY_PARTS.forEach(function (id) {
+        var n = $(id);
+        if (n && step && anchor && n.parentNode !== step) step.insertBefore(n, anchor);
+      });
+      wbTray.open = false;
+    }
+    var open = on && wbTray.open;
+    tray.classList.toggle('hidden', !open);
+    document.body.classList.toggle('warband-tray-open', open);
+    var bar = $('warbandFilterBar');
+    if (bar) bar.setAttribute('aria-expanded', String(open));
+    var shieldUp = Boolean(siegeNav && siegeNav.isShieldOpen && siegeNav.isShieldOpen());
+    if (on && !shieldUp && siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', String(open));
+    syncSiegeFabFace();
+  }
+
+  function setWarbandTray(open) {
+    wbTray.open = Boolean(open);
+    if (open) {
+      // the opening tap is still bubbling: it must not count as an outside tap
+      wbTray.suppress = true;
+      setTimeout(function () { wbTray.suppress = false; }, 0);
+      renderSiegeAccount();
+    }
+    syncWarbandTray();
+  }
+
+  /** The pill over the grid and the tray's Done button name what is showing. */
+  function syncWarbandFilterBar(filtered) {
+    var bar = $('warbandFilterBar');
+    var elm = state.elementFilter || 'ALL';
+    var elLabel = elm === 'ALL' ? 'All elements' : icon(elm) + ' ' + elm.charAt(0) + elm.slice(1).toLowerCase();
+    if (bar) {
+      bar.innerHTML = '<span class="wfb-ico" aria-hidden="true">⚙</span>' +
+        '<span class="wfb-text">' + esc(elLabel) + ' · ' + esc(ROSTER_FILTER_LABEL[state.rosterFilter] || 'All') + '</span>' +
+        '<span class="wfb-count">' + filtered + '</span>';
+      bar.setAttribute('aria-label', 'Filters: ' + elLabel + ', ' + (ROSTER_FILTER_LABEL[state.rosterFilter] || 'All') + ', ' + filtered + ' shown');
+    }
+    var done = $('warbandTrayDone');
+    if (done) done.textContent = 'Show ' + filtered + ' Siegeling' + (filtered === 1 ? '' : 's');
   }
 
   /** The FAB wears the knight in battle (its menu is the knight's), the Siegelings mark elsewhere. */
@@ -7348,17 +7447,24 @@
     // then it turns over to the Siegelings mark, as the Arena's battle FAB does.
     var engaged = Boolean(sfab.menu || sfab.detail);
     var face = (battle || onMap) && k && k.artUrl && !engaged && !shieldOpen ? 'knight' : 'siegelings';
+    // Warband step: the search face opens the filters; once they are open the
+    // button turns back into the S, which opens the shield.
+    var warband = warbandTrayActive();
+    if (warband && !wbTray.open && !shieldOpen) face = 'search';
     var apply = function () {
-      if (face === 'knight') {
+      if (face === 'search') {
+        siegeNav.setFabFace({ mode: 'icon', src: '/img/siege/fab-search.webp', alt: '', label: 'Filter Siegelings' });
+      } else if (face === 'knight') {
         siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
       } else {
-        siegeNav.setFabFace({ mode: 'siegelings', label: battle && engaged ? 'Close menu' : (onMap && engaged ? 'Siegelings menu' : 'Summon navigation') });
+        siegeNav.setFabFace({ mode: 'siegelings', label: battle && engaged ? 'Close menu' : (onMap && engaged ? 'Siegelings menu'
+          : (warbandTrayActive() ? (wbTray.open ? 'Summon navigation' : 'Filter Siegelings') : 'Summon navigation')) });
       }
     };
     var fab = siegeNav.fab;
     var ready = Boolean(battle && k && k.ultReady && !sfab.menu && b.phase === 'PLAYER_INPUT');
     if (fab) fab.classList.toggle('sfab-ult-ready', ready);
-    if (sfab.face && sfab.face !== face && fab && (battle || onMap) && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    if (sfab.face && sfab.face !== face && fab && (battle || onMap || warband) && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       fab.classList.remove('sfab-flip');
       void fab.offsetWidth;
       fab.classList.add('sfab-flip');
@@ -7372,6 +7478,18 @@
 
   /** FAB taps on the map and in battle open this page's own menu; elsewhere the shield. */
   function onSiegeFabPrimary(info) {
+    if (warbandTrayActive()) {
+      if (info && info.shieldOpen) return false;
+      // Same rhythm as the map: first tap opens the filters, the next the shield.
+      if (wbTray.open) {
+        wbTray.open = false;
+        if (siegeNav && siegeNav.openShield) siegeNav.openShield();
+        syncWarbandTray();
+        return true;
+      }
+      setWarbandTray(true);
+      return true;
+    }
     if (!siegeFabActive()) return false;
     var screen = siegeFabScreen();
     if (!screen) return false;

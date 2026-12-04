@@ -265,7 +265,7 @@
       fab.dataset.face = mode;
       fab.classList.toggle('sn-fab-knight', mode === 'knight');
       if (!img) return;
-      if (mode === 'knight' && src) {
+      if ((mode === 'knight' || mode === 'icon') && src) {
         img.src = src;
         img.alt = alt || '';
         fab.setAttribute('aria-label', label || 'Battle options');
@@ -277,9 +277,11 @@
     }
     function setFabFace(opts) {
       opts = opts || {};
-      var mode = opts.mode === 'knight' ? 'knight' : 'siegelings';
-      var src = (mode === 'knight' && opts.src) ? opts.src : SIEGELINGS_ICON;
-      var alt = (mode === 'knight') ? (opts.alt || '') : '';
+      // 'icon': another emblem in the S's frame (e.g. Siege's search face),
+      // shown like the S rather than as a cropped knight portrait.
+      var mode = opts.mode === 'knight' ? 'knight' : (opts.mode === 'icon' && opts.src ? 'icon' : 'siegelings');
+      var src = (mode !== 'siegelings' && opts.src) ? opts.src : SIEGELINGS_ICON;
+      var alt = (mode !== 'siegelings') ? (opts.alt || '') : '';
       var label = opts.label || (mode === 'knight' ? 'Battle options' : 'Summon navigation');
       var emblem = fab.querySelector('.sn-emblem');
       var img = emblem && emblem.querySelector('img:not(.sn-face-outgoing)');
