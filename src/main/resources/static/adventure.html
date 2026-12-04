@@ -26,7 +26,7 @@
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=30">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=31">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=20" data-autoinit></script>
 </head>
@@ -227,6 +227,9 @@
   <!-- Phone portrait: the warband step's filters dock on the shield FAB. The
        filter rows, counts and help are MOVED in here (syncWarbandTray), so
        their handlers keep working; they go back when the layout changes. -->
+  <!-- Phone portrait: the SiegeKnight step's details (kit, XP, unlock, account)
+       open here from the FAB's search face, or by tapping the picked knight again. -->
+  <section class="sfab-tray sfab-menu knight-tray hidden" id="knightTray" aria-label="SiegeKnight details" aria-live="polite"></section>
   <section class="sfab-tray sfab-menu warband-tray hidden" id="warbandTray" aria-label="Filter Siegelings">
     <div class="sfab-menu-title">Find Siegelings</div>
     <div class="sfab-menu-label">Availability</div>
@@ -876,6 +879,6 @@
 <script src="/js/shield-navigation.js?v=14"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
 <script src="/js/siege-stage.js?v=3"></script>
-<script src="/js/adventure.js?v=207"></script>
+<script src="/js/adventure.js?v=208"></script>
 </body>
 </html>

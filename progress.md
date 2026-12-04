@@ -1,5 +1,24 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 4, 2026 **SiegeKnight step on phones: compact cards with details on the FAB; the binder's FAB uses the shared search emblem.**
+  - **What changed.**
+    - The search emblem moved to `img/fab-search.webp` so the hub can use it. `home-redesign.js` `SEARCH_FACE` now points at it through the `icon` face mode, replacing the old magnifier-only SVG.
+    - Siege knight step (`body.siege-fab`): the account bar and subtitle are hidden. Knight cards show art and name only, three to a row, with the group headers across the full width.
+    - The new `#knightTray` (`renderKnightTray`) holds the shown knight's class, flavour, XP bar, Active/Passive/Ultimate, the unlock or lock reason, and the account line with Refresh.
+      - It opens from the FAB's search face, or by tapping the picked knight or any locked knight.
+      - Its button reads Done, Close (locked), or Pick <name>.
+    - `setupTrayStep()` generalises the warband tray logic to both steps. Changing step closes the open tray.
+    - Pins: `adventure.js?v=208`, `siege-fab.css?v=31`, `home-redesign.js?v=193` (`home-next.html`).
+  - Verification: `node --check` on both scripts. Live site with local files routed:
+    - Knight step at 390x844 (guest):
+      - 7 knight cards are on screen, up from 1, and the FAB shows `icon` / `fab-search.webp`.
+      - FAB tap opened the tray for Squire Bob.
+      - A locked tap showed Aldera's kit and "Sign in to unlock".
+      - Approve Knight reached Warband with the search face.
+    - 1920x1080 and 844x390 are unchanged.
+    - `/cards` at 390x844: the FAB is `icon` with the new emblem, labelled "Search the binder". A tap opened the search tray and the face turned into the S.
+    - No page errors.
+
 - December 4, 2026 **Siege warband step: the FAB wears a search face that opens the filters, then turns into the S.**
   - **What changed.** New `img/siege/fab-search.webp` is the S emblem's frame (the four element quadrants, a gold ring with gem studs, a navy well) with a gold magnifier in place of the S.
     - `shield-navigation.js` gains an `icon` face mode for `setFabFace`: another emblem shown like the S, not cropped like a knight portrait. Pinned to `?v=14` on every page that loads it; the preview fixtures keep 13.

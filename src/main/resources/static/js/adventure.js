@@ -1156,7 +1156,8 @@
       if (!wbTray.open || wbTray.suppress) return;
       var t = e.target;
       if (!document.contains(t)) return;
-      if (t.closest && (t.closest('#warbandTray') || t.closest('.sn-fab') || t.closest('#warbandFilterBar'))) return;
+      if (t.closest && (t.closest('#warbandTray') || t.closest('#knightTray') || t.closest('#knightLockModal')
+          || t.closest('.sn-fab') || t.closest('#warbandFilterBar') || t.closest('#knightGrid'))) return;
       setWarbandTray(false);
     });
     document.addEventListener('keydown', function (e) {
@@ -1877,6 +1878,7 @@
       });
       if (!locked) {
         c.addEventListener('click', function () {
+          if (knightCardTapOnPhone(k)) return;
           // First tap picks the knight and opens its notes; tapping it again folds them.
           var reselect = state.knightId === k.id;
           state.knightId = k.id;
@@ -1897,6 +1899,7 @@
         // First tap brings the card forward (its unlock sits on the art); a
         // second tap explains what the lock needs.
         c.addEventListener('click', function () {
+          if (knightCardTapOnPhone(k)) return;
           if (state.knightDetailId !== k.id) setKnightDetail(k.id);
           else showKnightLockModal(k);
         });
@@ -1906,6 +1909,7 @@
     kg.scrollLeft = keepX;
     refreshKnightFooter();
     scheduleFitKartBoxes();
+    if (wbTray.open && setupTrayStep() === 'knight') renderKnightTray();
   }
 
   function refreshKnightFooter() {
@@ -1940,6 +1944,13 @@
 
   /* One knight's notes open at a time: the cards are art-first and the
    * Active/Passive/Ultimate text only unfolds on the card being looked at. */
+  /** Pick a knight without rebuilding the grid (phone tray path). */
+  function pickKnight(id) {
+    state.knightId = id;
+    trimPartyToNeed();
+    refreshKnightFooter();
+  }
+
   function setKnightDetail(id) {
     state.knightDetailId = id;
     railRevealKnight(id);
@@ -7375,15 +7386,22 @@
   var WARBAND_TRAY_PARTS = ['warbandMeta', 'warbandHelp', 'warbandStatusFilter', 'elementFilter'];
   var ROSTER_FILTER_LABEL = { READY: 'Ready', OWNED: 'Owned', ALL: 'All' };
 
-  function warbandTrayActive() {
-    var step = $('setupStepParty');
-    return siegeFabActive() && document.body.dataset.screen === 'setupScreen'
-      && Boolean(step) && !step.classList.contains('hidden');
+  /** 'party' or 'knight' while that setup step is on a portrait phone. */
+  function setupTrayStep() {
+    if (!siegeFabActive() || document.body.dataset.screen !== 'setupScreen') return null;
+    var party = $('setupStepParty'), knight = $('setupStepKnight');
+    if (party && !party.classList.contains('hidden')) return 'party';
+    if (knight && !knight.classList.contains('hidden') && state.roster && state.roster.knights) return 'knight';
+    return null;
   }
+  function warbandTrayActive() { return setupTrayStep() === 'party'; }
 
   function syncWarbandTray() {
     var tray = $('warbandTray');
     if (!tray) return;
+    // A tray belongs to its step: moving between Knight and Warband closes it.
+    var curStep = setupTrayStep();
+    if (curStep !== wbTray.step) { wbTray.open = false; wbTray.knightId = null; wbTray.step = curStep; }
     var on = warbandTrayActive();
     if (on) {
       WARBAND_TRAY_PARTS.forEach(function (id) {
@@ -7397,20 +7415,95 @@
         var n = $(id);
         if (n && step && anchor && n.parentNode !== step) step.insertBefore(n, anchor);
       });
-      wbTray.open = false;
     }
+    var step = setupTrayStep();
+    if (!step) wbTray.open = false;
     var open = on && wbTray.open;
     tray.classList.toggle('hidden', !open);
-    document.body.classList.toggle('warband-tray-open', open);
+    var kTray = $('knightTray');
+    var kOpen = step === 'knight' && wbTray.open;
+    if (kTray) {
+      if (kOpen) renderKnightTray();
+      kTray.classList.toggle('hidden', !kOpen);
+    }
+    document.body.classList.toggle('warband-tray-open', open || kOpen);
+    open = open || kOpen;
     var bar = $('warbandFilterBar');
     if (bar) bar.setAttribute('aria-expanded', String(open));
     var shieldUp = Boolean(siegeNav && siegeNav.isShieldOpen && siegeNav.isShieldOpen());
-    if (on && !shieldUp && siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', String(open));
+    if (step && !shieldUp && siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', String(open));
     syncSiegeFabFace();
+  }
+
+  /**
+   * The knight step's tray: the shown knight's kit, XP and unlock, which the
+   * compact phone cards leave out. It follows the picked knight unless a
+   * locked one was tapped to read.
+   */
+  function renderKnightTray() {
+    var tray = $('knightTray'), r = state.roster;
+    if (!tray || !r || !r.knights) return;
+    var k = r.knights.find(function (x) { return x.id === wbTray.knightId; })
+      || r.knights.find(function (x) { return x.id === state.knightId; }) || r.knights[0];
+    if (!k) { tray.innerHTML = ''; return; }
+    var gold = r.gold || 0;
+    var locked = !k.selectable;
+    var pm = PASSIVE_META[k.passiveKind];
+    var row = function (tag, cls, name, desc) {
+      return desc ? '<div class="ktray-row"><span class="kdesc-tag' + cls + '">' + tag + '</span>' +
+        (name ? '<b>' + esc(name) + '</b> ' : '') + esc(desc) + '</div>' : '';
+    };
+    var lock = '';
+    if (locked) {
+      var canAfford = k.canUnlock && gold >= (k.unlockCost || 0);
+      lock = '<div class="ktray-lock">' + (k.canUnlock
+        ? '<span>Owned · unlock for raids</span><button class="siege-btn primary ktray-unlock" type="button"' +
+          (canAfford ? '' : ' data-short="1"') + '>Unlock · 🪙 ' + (k.unlockCost || 0) + '</button>'
+        : '<span>🔒 ' + (!r.loggedIn ? 'Sign in to unlock this SiegeKnight' : !k.owned ? 'Own this SiegeKnight card first' : 'Locked for expeditions') + '</span>') +
+        '</div>';
+    }
+    tray.innerHTML =
+      '<div class="ktray-head ' + elClass(k.element) + '"><span class="ktray-el">' + icon(k.element) + '</span>' +
+        '<span class="ktray-name">' + esc(k.name) + knightLevelHtml(k) + '</span>' +
+        (pm ? '<span class="kpassive-chip pk-' + k.passiveKind + '">' + pm.icon + ' ' + esc(k.passiveName || pm.name) + '</span>' : '') +
+      '</div>' +
+      '<p class="ktray-flavor">' + esc(knightFlavor(k)) + (k.startingParty > 1 ? ' · warband of ' + k.startingParty : '') + '</p>' +
+      knightXpHtml(k) +
+      row('Active', '', k.activeName, k.activeDesc) +
+      row('Passive', '', k.passiveName, k.passive) +
+      row('Ultimate', ' kdesc-ult', k.ultimateName, k.ultimateDesc) +
+      lock +
+      '<div class="wtray-account"><span>' + esc(($('siegeAccountStatus') || {}).textContent || '') + '</span>' +
+        '<button class="siege-btn" type="button" data-ktray="refresh">Refresh</button></div>' +
+      '<button class="siege-btn primary wtray-done" type="button" data-ktray="done">' +
+        (locked ? 'Close' : (k.id === state.knightId ? 'Done' : 'Pick ' + esc(k.name))) + '</button>';
+    var unlock = tray.querySelector('.ktray-unlock');
+    if (unlock) unlock.addEventListener('click', function () {
+      if (k.canUnlock && gold >= (k.unlockCost || 0)) unlockKnight(k); else showKnightLockModal(k);
+    });
+    tray.querySelector('[data-ktray="refresh"]').addEventListener('click', function () { var b = $('siegeAccountRefresh'); if (b) b.click(); });
+    tray.querySelector('[data-ktray="done"]').addEventListener('click', function () {
+      if (!locked && k.id !== state.knightId) pickKnight(k.id);
+      setWarbandTray(false);
+    });
+  }
+
+  /** Phone knight cards: a tap picks; tapping the picked (or a locked) knight reads it in the tray. */
+  function knightCardTapOnPhone(k) {
+    if (setupTrayStep() !== 'knight') return false;
+    if (!k.selectable || state.knightId === k.id) {
+      wbTray.knightId = k.id;
+      setWarbandTray(true);
+    } else {
+      pickKnight(k.id);
+      if (wbTray.open) { wbTray.knightId = k.id; renderKnightTray(); }
+    }
+    return true;
   }
 
   function setWarbandTray(open) {
     wbTray.open = Boolean(open);
+    if (!open) wbTray.knightId = null;
     if (open) {
       // the opening tap is still bubbling: it must not count as an outside tap
       wbTray.suppress = true;
@@ -7449,11 +7542,13 @@
     var face = (battle || onMap) && k && k.artUrl && !engaged && !shieldOpen ? 'knight' : 'siegelings';
     // Warband step: the search face opens the filters; once they are open the
     // button turns back into the S, which opens the shield.
-    var warband = warbandTrayActive();
+    var setupStep = setupTrayStep();
+    var warband = Boolean(setupStep);
     if (warband && !wbTray.open && !shieldOpen) face = 'search';
     var apply = function () {
       if (face === 'search') {
-        siegeNav.setFabFace({ mode: 'icon', src: '/img/siege/fab-search.webp', alt: '', label: 'Filter Siegelings' });
+        siegeNav.setFabFace({ mode: 'icon', src: '/img/fab-search.webp', alt: '',
+          label: setupStep === 'knight' ? 'SiegeKnight details' : 'Filter Siegelings' });
       } else if (face === 'knight') {
         siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
       } else {
@@ -7478,7 +7573,7 @@
 
   /** FAB taps on the map and in battle open this page's own menu; elsewhere the shield. */
   function onSiegeFabPrimary(info) {
-    if (warbandTrayActive()) {
+    if (setupTrayStep()) {
       if (info && info.shieldOpen) return false;
       // Same rhythm as the map: first tap opens the filters, the next the shield.
       if (wbTray.open) {

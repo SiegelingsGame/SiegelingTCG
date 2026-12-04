@@ -2837,11 +2837,8 @@
     filters: '<path d="M4 6h16M7 12h10M10 18h4"/>'
   };
   function bfabSvg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + BFAB_ICON[name] + '</svg>'; }
-  var SEARCH_FACE = 'data:image/svg+xml,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-linecap="round">' +
-    '<circle cx="28" cy="28" r="13" stroke="#ffe39a" stroke-width="5"/>' +
-    '<path d="M38 38l11 11" stroke="#ffe39a" stroke-width="6.5"/>' +
-    '<circle cx="23.5" cy="23.5" r="4" fill="#fff6d6" stroke="none" opacity=".55"/></svg>');
+  // Same emblem as Siege's warband filters: the S's frame with a gold magnifier.
+  var SEARCH_FACE = '/img/fab-search.webp';
 
   function binderDockMarkup(filterRows) {
     return '<div class="sn-dock sg-bdock" data-bdock>' +
@@ -8252,7 +8249,8 @@
     if (!hubShield) return;
     hubShield.fab.classList.remove('sn-fab-player');
     hubShield.fab.classList.add('sn-fab-search');
-    hubShield.setFabFace({ mode: 'knight', src: SEARCH_FACE, alt: '', label: 'Search the binder', animate: animate });
+    // The shared search emblem (the S's frame with a magnifier), shown whole like the S.
+    hubShield.setFabFace({ mode: 'icon', src: SEARCH_FACE, alt: '', label: 'Search the binder', animate: animate });
   }
   function setSiegelingsFace(animate) {
     if (!hubShield) return;
