@@ -1,5 +1,9 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 4, 2026 **Tooling: the pixelcore skill is vendored in `.claude/skills/pixelcore`.**
+  - **What changed.** pixelcore 0.1.0 (MIT, xikhar/pixelcore) is now in the repo, so every session can use it for lit pixel art (computed light on height fields, ramp snapping, glow). It covers the engine, references and scripts; the 11 MB example gallery is left out and a README links to it. The same copy is in AnimeVsPlus2 and GenerationsRPG. Nothing the game serves changes; no `?v=` bumps.
+  - Verification: the skill's selftest passed (headless Chrome, SwiftShader WebGL2) before it was copied; `git status` shows only the new skill folder and this entry.
+
 - December 3, 2026 **Arena: claiming a Siegeling asks in the FAB tray, with Cancel | Claim on the flanks.**
   - **What changed.** In docked gameplay (`isArenaFabDockedGameplay`), `openClaimPopup` now renders a new `drawerClaim` (play.html), which the Arena turns into a FAB tray, instead of the centred `claimConfirmOverlay`.
     - The tray uses the Knight tray's `pv-*` parts: a "Claim X?" nameplate with the element ribbon, a "+1 <Element> energy · temporary, this setup turn" gain chip, and the links/network warning.
