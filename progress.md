@@ -8557,6 +8557,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## 2026-12-04 — Battle FAB wears the acting Siegeling; Pass wing no longer vanishes
+
+When one of your Siegelings waits on orders in BATTLE, the arena shield FAB now shows that Siegeling's art (`getArenaFabActingSiegeling` → `syncArenaBattleFabFace`, refreshed on every render). The knight returns once the move resolves, or when the card has no art. Fixed a vanished right flank: tapping a board card while aiming a move called `clearTargetMode()` without re-rendering. Cancel Move hid, but Pass stayed hidden from the aim, so the dock fell back to Knight only. `onArenaCardClick` now re-renders when it drops an aim. The status line and the Battle button label compared `battleWaitingOn === 'PLAYER'`, which the server never sends (it sends null on your turn), so "Choose a move or pass." never showed. Both now test `!== 'ENEMY'`. The long-press battle panel keeps its old comparison on purpose, since switching it on would change behavior. `game.js?v=388`.
+
+Verification: `node --check`. Headless Chromium at 390x844 on a local Spring Boot solo match. 357 fan-up samples all had Card View | Pass docked. Aim a move, then tap your own card: before the fix the wings were `[btnTrainerAbility]`, after it `[btnBattleCardView, btnBattlePass]` with the move fan back. The FAB showed Sundile's art on Sundile's turn, and the status line read "Choose a move or pass."
+
 ## 2026-12-03 — In-match messages clear the phone HUD's life bars
 
 Toasts (`#sieglingsToastStack`), the match notice banner (`.match-notice-toast`), the opponent "is thinking…" pill and the AI chat bubble used fixed `top` values. On phones the HUD grows with the status-bar inset and the iOS 26 installed-app blur band, so these messages covered the names and HP bars. `action-queue.js` now exposes `SieglingsTopHudBottom()`, which measures `#mobileHud`'s bottom. Each message is placed 8px below it, and the chat bubble's origin is clamped 44px below it. When the HUD is hidden (desktop), the old CSS positions apply unchanged. `action-queue.js?v=52` and `game.js` (already at v386 in this PR) were bumped.

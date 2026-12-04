@@ -1942,6 +1942,7 @@ function onArenaCardClick(isPlayer, row, col, event) {
         syncArenaSelectionHighlight();
         return;
     }
+    const wasTargeting = Boolean(targetMode);
     arenaSelection = { isPlayer, row, col, instanceId: cell.instanceId };
     selectedHandIndex = null;
     selectedCard = null;
@@ -1950,6 +1951,12 @@ function onArenaCardClick(isPlayer, row, col, event) {
     updateSelectedInfo(boardCellToPreviewCard(cell));
     syncFocusedCardUi();
     syncArenaSelectionHighlight();
+    // Aiming hides Pass and the move fan; dropping the aim here must bring them
+    // back, or the dock is left with only the Knight wing.
+    if (wasTargeting) {
+        clearTargetingPreview();
+        render();
+    }
 }
 
 /** Mobile: inspect board cell; Claim control uses stopPropagation + openClaimPopup. */
@@ -1994,7 +2001,7 @@ function handleBoardCardLongPressStart(event, row, col) {
         _boardLongPressTimer = null;
         if (gameState?.currentPhase === 'BATTLE'
             && gameState?.pendingBattle
-            && gameState?.battleWaitingOn !== 'ENEMY') {
+            && gameState?.battleWaitingOn === 'PLAYER') {
             openBattlePanel(true);
         }
     }, 500);
