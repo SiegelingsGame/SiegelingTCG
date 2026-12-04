@@ -1,5 +1,9 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 4, 2026 **Siege battles carry the Land's motes.**
+  - **What changed.** `siege-stage.js` also runs on `battleScreen`: only the Land's particle layer (embers, snow, spores…), drawn in `#battleStage` above the painted map and below the unit lines and plates (`z-index:0`; the prop and light canvases are hidden there). Pins: `adventure.css?v=135`, `siege-stage.js?v=2`.
+  - Verification: `node --check`; tutorial battle (node 0) at 390x844 and 1920x1080 against the live site with the changed files routed locally. The motes canvas is present (`has-stage-fx`, z-index 0), embers drift behind the units, and plates stay readable. The only page error was the pre-existing progression 500.
+
 - December 4, 2026 **Siege stops get a lit pixel-art centrepiece, a light pool and Land motes; desktop stops no longer render blank.**
   - **What changed.** New `js/siege-stage.js` (ES5 IIFE, `window.SiegeStage.show(screenId, run)`) paints three canvases over `.location-stage` on the camp, caravan, broker, smith, cache and event screens. `adventure.js` calls it from `showScreen`; it only reads the run, so the server stays authoritative.
     - Props, drawn in a low-res buffer with per-pixel lit shapes and upscaled crisp: a ring-of-stones campfire with a heat-field flame, a covered wagon tinted by the Land with a swinging lantern, a broker stall with a swaying awning, a forge (smoking chimney, glowing coal bed, anvil with a hot ingot and sparks), a standing stone with pulsing runes and mist.

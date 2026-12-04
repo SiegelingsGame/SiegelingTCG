@@ -3885,3 +3885,8 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
    the layout because siege-stage.js anchors the dig site and stone to them. */
 .location-stage.has-stage-fx .cache-focus,
 .location-stage.has-stage-fx .event-focus{opacity:0;}
+
+/* Battle: the Land's motes drift over the painted map but behind the units
+   and their plates (siege-stage.js). */
+.battle-stage .stage-fx{position:absolute;left:0;top:0;z-index:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;}
+.battle-stage .stage-fx-props,.battle-stage .stage-fx-light{display:none;}

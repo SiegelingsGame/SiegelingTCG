@@ -18,7 +18,9 @@
 
   var STOPS = {
     campScreen: 'camp', caravanScreen: 'caravan', brokerScreen: 'broker',
-    smithScreen: 'smith', cacheScreen: 'cache', eventScreen: 'event'
+    smithScreen: 'smith', cacheScreen: 'cache', eventScreen: 'event',
+    // battles get only the Land's motes, drifting between the map and the units
+    battleScreen: 'battle'
     // riftScreen keeps its own painted portal (no Land scene is applied there)
   };
   // Colour of each stop's light (screen-blended), and how far it reaches in
@@ -30,7 +32,8 @@
     smith: { rgb: [255, 118, 40], reach: 230, a: 0.5 },
     cache: { rgb: [255, 206, 90], reach: 150, a: 0.0 },
     event: { rgb: [96, 236, 214], reach: 220, a: 0.45 },
-    rift: { rgb: [140, 160, 255], reach: 240, a: 0.42 }
+    rift: { rgb: [140, 160, 255], reach: 240, a: 0.42 },
+    battle: { rgb: [0, 0, 0], reach: 0, a: 0 }
   };
   // Land particles by element. kind: rise | fall | drift | flicker.
   var MOTES = {
@@ -58,7 +61,7 @@
   // Art pixels per prop: the small centrepieces (fire, dig, stone, rift) are
   // drawn chunkier so they hold their own beside the warband; the wagon, stall
   // and forge are wide and stay at the base size.
-  var PROP_ART = { camp: 210, cache: 200, event: 220, rift: 220, caravan: 290, broker: 290, smith: 290 }; // shared ink outline, as on the pixel NPC sprites
+  var PROP_ART = { camp: 210, cache: 200, event: 220, rift: 220, caravan: 290, broker: 290, smith: 290, battle: 290 }; // shared ink outline, as on the pixel NPC sprites
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cur = null; // { screenId, kind, stage, back, light, motes, run, ... }
@@ -140,6 +143,7 @@
   // Each draws upward from a ground anchor (ax, ay) in low-res pixels, s = scale
   // multiplier (1 at a phone stage), t = seconds, S = per-stop state.
   var PROPS = {};
+  PROPS.battle = function () {}; // the battle map is already painted
 
   PROPS.camp = function (g, ax, ay, t, S) {
     var lx = ax, ly = ay - 6;
@@ -498,7 +502,7 @@
     var g = st.layers.back.getContext('2d');
     g.clearRect(0, 0, pw, ph);
     // the prop's contact shadow sits on the ground under everything it draws
-    var shadowW = { camp: 16, caravan: 34, broker: 32, smith: 26, cache: 0, event: 9, rift: 14 }[st.kind];
+    var shadowW = { camp: 16, caravan: 34, broker: 32, smith: 26, cache: 0, event: 9, rift: 14, battle: 0 }[st.kind];
     if (shadowW) { ell(g, ax, ay + 1, shadowW + 2, 2, 'rgba(0,0,0,0.14)'); ell(g, ax, ay + 1, shadowW, 1, 'rgba(0,0,0,0.18)'); }
     S.light = null; S.lightA = null; S.sparkFrom = null; S.sparkBurst = false;
     PROPS[st.kind](g, ax, ay, t, S);
@@ -597,7 +601,7 @@
     var kind = STOPS[screenId];
     if (!kind) { hide(); return; }
     var screen = document.getElementById(screenId);
-    var stage = screen && screen.querySelector('.location-stage');
+    var stage = screen && screen.querySelector(kind === 'battle' ? '.battle-stage' : '.location-stage');
     if (!stage) { hide(); return; }
     var same = cur && cur.stage === stage;
     if (!same) {
