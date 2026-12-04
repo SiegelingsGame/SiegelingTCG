@@ -439,7 +439,7 @@
     var ground = party ? party.b - H * 0.035 : H * 0.55;
     var portrait = H > W;
     switch (kind) {
-      case 'camp': return { x: portrait ? W * 0.77 : W * 0.6, y: ground };
+      case 'camp': return { x: portrait ? W * 0.6 : W * 0.6, y: ground }; // left of the Checkpoint cart
       case 'caravan': return npc ? { x: npc.cx - (portrait ? 26 : 70), y: npc.b - 4 } : { x: W * 0.7, y: ground };
       case 'broker': return npc ? { x: npc.cx - (portrait ? 14 : 40), y: npc.b - 2 } : { x: W * 0.7, y: ground };
       case 'smith': return npc ? { x: npc.cx - (portrait ? 30 : 60), y: npc.b - 2 } : { x: W * 0.7, y: ground };

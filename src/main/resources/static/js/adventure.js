@@ -1147,6 +1147,11 @@
     $('caravanLeaveBtn').addEventListener('click', function () { simplePost('/api/siege/caravan/leave'); });
     $('resultBtn').addEventListener('click', function () { setToken(null); location.href = SIEGE_EXIT_PATH; });
     $('campLeaveBtn').addEventListener('click', campPrimaryAction);
+    $('campCheckpoint').addEventListener('click', function () {
+      if (!this.classList.contains('can-shop')) return;
+      state.campMenu = 'SHOP';
+      renderCamp();
+    });
     $('cacheDigBtn').addEventListener('click', cacheDig);
     $('cacheTakeBtn').addEventListener('click', cacheTake);
     $('riftCrossBtn').addEventListener('click', riftCross);
@@ -3608,6 +3613,12 @@
     $('campScreen').classList.toggle('camp-menu-open', !!state.campMenu);
 
     renderLocationParty('campParty', displayParty(run));
+    // the Checkpoint cart is the trader's stall: tapping it opens the shop
+    var cart = $('campCheckpoint');
+    if (cart) {
+      cart.classList.toggle('can-shop', !!shopOptions.length && !state.campMenu);
+      cart.setAttribute('aria-label', shopOptions.length ? 'Checkpoint healing cart: open the shop' : 'Checkpoint healing cart');
+    }
 
     var grid = $('campGrid'); grid.innerHTML = '';
     if (inShop || inBroker) {
