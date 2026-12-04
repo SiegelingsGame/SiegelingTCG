@@ -7404,7 +7404,8 @@
     document.body.classList.toggle('warband-tray-open', open);
     var bar = $('warbandFilterBar');
     if (bar) bar.setAttribute('aria-expanded', String(open));
-    if (on && siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', String(open));
+    var shieldUp = Boolean(siegeNav && siegeNav.isShieldOpen && siegeNav.isShieldOpen());
+    if (on && !shieldUp && siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', String(open));
     syncSiegeFabFace();
   }
 
@@ -7446,8 +7447,14 @@
     // then it turns over to the Siegelings mark, as the Arena's battle FAB does.
     var engaged = Boolean(sfab.menu || sfab.detail);
     var face = (battle || onMap) && k && k.artUrl && !engaged && !shieldOpen ? 'knight' : 'siegelings';
+    // Warband step: the search face opens the filters; once they are open the
+    // button turns back into the S, which opens the shield.
+    var warband = warbandTrayActive();
+    if (warband && !wbTray.open && !shieldOpen) face = 'search';
     var apply = function () {
-      if (face === 'knight') {
+      if (face === 'search') {
+        siegeNav.setFabFace({ mode: 'icon', src: '/img/siege/fab-search.webp', alt: '', label: 'Filter Siegelings' });
+      } else if (face === 'knight') {
         siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
       } else {
         siegeNav.setFabFace({ mode: 'siegelings', label: battle && engaged ? 'Close menu' : (onMap && engaged ? 'Siegelings menu'
@@ -7457,7 +7464,7 @@
     var fab = siegeNav.fab;
     var ready = Boolean(battle && k && k.ultReady && !sfab.menu && b.phase === 'PLAYER_INPUT');
     if (fab) fab.classList.toggle('sfab-ult-ready', ready);
-    if (sfab.face && sfab.face !== face && fab && (battle || onMap) && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    if (sfab.face && sfab.face !== face && fab && (battle || onMap || warband) && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       fab.classList.remove('sfab-flip');
       void fab.offsetWidth;
       fab.classList.add('sfab-flip');
@@ -7475,8 +7482,9 @@
       if (info && info.shieldOpen) return false;
       // Same rhythm as the map: first tap opens the filters, the next the shield.
       if (wbTray.open) {
-        setWarbandTray(false);
+        wbTray.open = false;
         if (siegeNav && siegeNav.openShield) siegeNav.openShield();
+        syncWarbandTray();
         return true;
       }
       setWarbandTray(true);

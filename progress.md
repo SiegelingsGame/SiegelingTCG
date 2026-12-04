@@ -1,5 +1,19 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 4, 2026 **Siege warband step: the FAB wears a search face that opens the filters, then turns into the S.**
+  - **What changed.** New `img/siege/fab-search.webp` is the S emblem's frame (the four element quadrants, a gold ring with gem studs, a navy well) with a gold magnifier in place of the S.
+    - `shield-navigation.js` gains an `icon` face mode for `setFabFace`: another emblem shown like the S, not cropped like a knight portrait. Pinned to `?v=14` on every page that loads it; the preview fixtures keep 13.
+    - On the warband step (portrait), `syncSiegeFabFace` shows the search face while the filter tray is closed.
+    - A tap opens the tray and the button turns into the S. The next tap opens the shield.
+    - Closing the tray or the shield brings the search face back.
+    - `adventure.js?v=207`.
+  - Verification: `node --check` on both scripts. Live site with local files routed, guest setup at 390x844:
+    - start: face `icon` / `fab-search.webp`, label "Filter Siegelings"
+    - tap 1: tray open, face `siegelings`
+    - tap 2: shield open, tray closed
+    - outside tap after reopening: tray closed, search face back
+    - no page errors; screenshots checked
+
 - December 4, 2026 **Siege warband step (portrait phone): filters and notes move onto the FAB; the grid shows 9 Siegelings instead of 2.**
   - **What changed.** On `body.siege-fab` (portrait up to 1199px), `syncWarbandTray` moves `#warbandStatusFilter`, `#elementFilter`, `#warbandMeta` and `#warbandHelp` into the new `#warbandTray` (an `sfab-tray`, with the account line and Refresh mirrored in). It moves them back when the layout or step changes, so their handlers keep working.
     - The tray opens from the FAB (first tap; the next tap opens the shield, as on the map) or from the new `#warbandFilterBar` pill (`⚙ Fire · Ready  2`). Done (`Show N Siegelings`), an outside tap or Escape closes it.
