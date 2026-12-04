@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>document.documentElement.classList.add('play-startup');</script>
-    <link rel="stylesheet" href="/css/style.css?v=336">
+    <link rel="stylesheet" href="/css/style.css?v=337">
     <style>
         html.gauntlet-navigation-pending::after {
             content: "";
@@ -633,6 +633,14 @@
     <div id="targetPickerPanel" class="drawer-content"></div>
 </div>
 
+<!-- Claim: docked gameplay asks here, in the FAB tray, with Cancel | Claim on
+     the flanks (game.js openClaimPopup). Desktop keeps claimConfirmOverlay. -->
+<div class="drawer hidden" id="drawerClaim" data-drawer="claim">
+    <div class="drawer-handle" onclick="closeDrawer()"></div>
+    <h3>Claim Siegeling</h3>
+    <div id="claimTrayPanel" class="drawer-content"></div>
+</div>
+
 <div class="drawer hidden" id="drawerKnight" data-drawer="knight">
     <div class="drawer-handle" onclick="closeDrawer()"></div>
     <h3>SiegeKnight</h3>
@@ -1047,7 +1055,7 @@
     <script src="/js/arena-tutorial.js?v=53"></script>
     <script src="/js/knight-tutorial.js?v=2"></script>
 <script src="/js/shield-navigation.js?v=13"></script>
-<script src="/js/game.js?v=385"></script>
+<script src="/js/game.js?v=388"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,
@@ -1056,7 +1064,7 @@
     <script src="/js/card-binder-visual.js?v=38"></script>
     <script src="/js/sounds.js?v=4"></script>
     <script src="/js/fx.js?v=6"></script>
-    <script src="/js/action-queue.js?v=51"></script>
+    <script src="/js/action-queue.js?v=52"></script>
     <script src="/js/loading-gate.js?v=9"></script>
     <script src="/js/sw-register.js?v=1"></script>
 <!-- Emoji stand-in sprites: scans the page and watches re-renders, so it can load last. -->

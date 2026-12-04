@@ -23601,3 +23601,70 @@ body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 26px; }
 @media (prefers-reduced-motion: reduce) {
     .edx-el.is-overcharged { animation: none; }
 }
+
+/* Evolution ready to place (renderHand's evolve-ready): a faint gold aura that
+   breathes, so the player notices the card can go on its base form now. The
+   hand row clips anything outside a card, so the glow is drawn inside its edge
+   on an overlay above the art (evolutions are Siegelings, whose ::after is
+   free), with a steady gold rim as the box-shadow. */
+:is(#playerHand, .hand-lift-layer) .hand-card.evolve-ready {
+    box-shadow: 0 0 0 1.5px rgba(255, 214, 102, 0.8), 0 0 12px 2px rgba(255, 200, 70, 0.35);
+}
+:is(#playerHand, .hand-lift-layer) .hand-card.evolve-ready::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 232, 150, 0.55),
+        inset 0 0 16px 3px rgba(255, 204, 74, 0.55);
+    background: radial-gradient(120% 70% at 50% 0%, rgba(255, 214, 102, 0.14), transparent 60%);
+    animation: handEvolveAura 2.4s ease-in-out infinite;
+}
+@keyframes handEvolveAura {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(#playerHand, .hand-lift-layer) .hand-card.evolve-ready::after { animation: none; opacity: 0.8; }
+}
+
+/* --- Claim tray ------------------------------------------------------------
+   Claiming a Siegeling asks in the FAB tray (the Knight tray's shell and pv-*
+   parts); Cancel | Claim ride the dock's flanks, so no buttons live here. */
+#drawerClaim.is-fab-tray > h3 { display: none; }
+#drawerClaim.is-fab-tray {
+    height: auto;
+    max-height: min(56vh, 420px);
+    display: flex;
+    flex-direction: column;
+}
+#drawerClaim.is-fab-tray .drawer-content {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 0.9em;
+}
+.claim-tray { display: flex; flex-direction: column; gap: 10px; }
+.claim-tray-gain {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--pv-el, #d9b45f) 55%, transparent);
+    background:
+        radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--pv-el, #d9b45f) 30%, transparent), transparent 70%),
+        rgba(8, 12, 32, 0.5);
+    animation: pv-rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both;
+}
+.claim-tray-gain-num {
+    font: 900 1.7em/1 system-ui, sans-serif;
+    color: color-mix(in srgb, var(--pv-el, #d9b45f) 55%, #fff);
+    text-shadow: 0 0 14px color-mix(in srgb, var(--pv-el, #d9b45f) 70%, transparent);
+}
+.claim-tray-gain-copy { display: flex; flex-direction: column; gap: 2px; }
+.claim-tray-gain-copy b { font-size: 1em; color: #f6e7bc; }
+.claim-tray-gain-copy em { font-style: normal; font-size: 0.78em; color: rgba(246, 231, 188, 0.7); }

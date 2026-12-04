@@ -151,6 +151,15 @@
         }
     }
 
+    /** Bottom edge of the visible phone match HUD (names + HP bars), or 0. */
+    function topHudBottom() {
+        const hud = document.getElementById('mobileHud');
+        if (!hud || getComputedStyle(hud).display === 'none') return 0;
+        const rect = hud.getBoundingClientRect();
+        return rect.height > 0 && rect.bottom > 0 ? rect.bottom : 0;
+    }
+    window.SieglingsTopHudBottom = topHudBottom;
+
     // ── Toast Renderer ────────────────────────────────────────────────────────
     class ToastRenderer {
         constructor() {
@@ -168,8 +177,17 @@
             }
             this.container = c;
         }
+        // The phone HUD's height moves with the status-bar inset (and the
+        // installed app's blur band), so a fixed top put the toasts over the
+        // names and HP bars. Measured each time, they start just under it.
+        _clearTopHud() {
+            const bottom = topHudBottom();
+            if (bottom > 0) this.container.style.top = `${Math.round(bottom + 8)}px`;
+            else this.container.style.removeProperty('top');
+        }
         show(toast, holdMs) {
             this._ensureContainer();
+            this._clearTopHud();
             const knightHex = elementHex(toast.knightElement);
             const elHex = elementHex(toast.elementColor || toast.knightElement);
             const sideClass = toast.side === 'ENEMY' ? 'enemy' : 'player';
@@ -3416,6 +3434,10 @@
                 window.innerWidth * 0.28,
                 window.innerHeight * 0.76
             );
+            // The bubble grows from the opponent's side of the phone HUD, but
+            // below it, so the HP bars it came from stay readable.
+            const hudBottom = topHudBottom();
+            if (hudBottom > 0) source.y = Math.max(source.y, hudBottom + 44);
             const node = document.createElement('div');
             node.className = 'sgl-ai-chat-bubble';
             node.setAttribute('role', 'status');
@@ -3451,6 +3473,8 @@
                     <span class="sgl-thinking-dot"></span>
                     <span class="sgl-thinking-text">${escapeHtml(enemyName)} is thinking…</span>
                 `;
+                const hudBottom = topHudBottom();
+                if (hudBottom > 0) node.style.top = `${Math.round(hudBottom + 8)}px`;
                 document.body.appendChild(node);
                 requestAnimationFrame(() => node.classList.add('visible'));
                 this.thinkingNode = node;

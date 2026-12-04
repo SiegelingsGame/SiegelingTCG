@@ -1,5 +1,50 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 3, 2026 **Arena: claiming a Siegeling asks in the FAB tray, with Cancel | Claim on the flanks.**
+  - **What changed.** In docked gameplay (`isArenaFabDockedGameplay`), `openClaimPopup` now renders a new `drawerClaim` (play.html), which the Arena turns into a FAB tray, instead of the centred `claimConfirmOverlay`.
+    - The tray uses the Knight tray's `pv-*` parts: a "Claim X?" nameplate with the element ribbon, a "+1 <Element> energy · temporary, this setup turn" gain chip, and the links/network warning.
+    - `getArenaFabTrayAction` gains a `claim` case, so the dock's wings read Cancel | Claim. Claim is greyed while a claim's motes are in flight. Both run through `closeClaimPopup`/`confirmClaimFromPopup`.
+    - `closeDrawer` drops the pending claim when the tray is dismissed any other way, and `renderClaimPopup` keeps the tray current or closes it once the card stops being claimable.
+    - Desktop (no docked FAB) keeps the old modal.
+  - Verification:
+    - `node --check`.
+    - Local Spring Boot solo match at 390x844, turn 2 Setup, with a claimable Siegling:
+      - `openClaimPopup` opened `drawerClaim` as a FAB tray with the overlay hidden and the flanks Cancel | Claim.
+      - Cancel closed it, cleared the pending claim and gave back Knight | End Turn.
+      - Reopening and tapping Claim removed the Siegling (board 1 → 0).
+      - No page errors; screenshot checked.
+
+- December 3, 2026 **Arena hand: ready evolutions wear a faint gold aura.**
+  - **What changed.** `renderHand` adds `evolve-ready` to an evolution card when it is your turn, its lock reason is empty and `getLegalPlacementsForCard` finds a base to place it on. Those are the same checks the placement preview and the lock text use, so energy, the setup budget, a base that hasn't finished a battle phase and Curse all keep it dark.
+    - `style.css` gives the card a steady gold rim and a breathing inner glow on `::after` (2.4s, static under reduced motion).
+    - The glow is drawn inside the card edge because the hand row clips anything outside a card.
+    - The selectors are scoped `:is(#playerHand, .hand-lift-layer)` because the element-frame rule there zeroes box-shadow.
+    - `game.js?v=386` and `style.css?v=337` are bumped on every page that includes them.
+  - Verification:
+    - `node --check`.
+    - Local Spring Boot solo match at 390x844, past turn 1 (where the one setup action was spent, so the evolution correctly stayed locked):
+      - The base was set to `battlePhasesSeen = 1`; a hand Siegling was made its evolution and another was pointed at a missing base.
+      - Only the ready card got `evolve-ready`, with the rim and inset glow computed. The missing-base card and an unaffordable one stayed unlit.
+      - Screenshot checked.
+
+- December 3, 2026 **Binder round the shield FAB: search face, Collection Style | Filters wings, title in the top bar.**
+  - **Behaviour (`home-redesign.js`/`.css?v=192`).** On the Binder (`/cards`), `syncBinderFab` sets `body.sg-bfab`, gives the FAB a magnifier face and takes its primary click.
+    - Tapping the FAB opens a search tray in the profile's `sg-ptray` frame, with the field, the card count and Clear. The face turns into the S, so the next tap closes the tray and summons the main navigation; closing the shield gives the magnifier back.
+    - The left wing, "Collection Style", opens the binder styling sheet (renamed from "Dress the binder").
+    - The right wing, "Filters", opens the same tray on its filter page (Collection, Element, Type, Rarity) and carries the active-filter badge.
+  - **Removed and moved.** The old tools row (search, filter, style and owned-only buttons), its inline pill rows, the scroll-revealed filter flank and the glass sheet are gone. Owned-only lives in the Collection pills, still the default.
+    - "The Binder" and the card count now ride the top bar beside the coins and music, through `topMarkup`'s `afterLogo`.
+    - The grid starts under the bar.
+  - Verification:
+    - `node --check`.
+    - Local Spring Boot with headless Chromium at 390x844:
+      - The magnifier face loads with the wings `Collection Style | Filters` and no old tools.
+      - The FAB opens the search tray with the field focused; typing "drac" narrows the grid to 3 and badges Filters with 1.
+      - Filters switches the tray to its filter page; Fire narrows the grid; Clear restores all 541 cards.
+      - Collection Style closes the tray and opens the styling sheet.
+      - With the tray open, the S opens the main navigation, and closing it hands the face back.
+    - At 360x740 and 1920x1080: the wing label isn't truncated, the title shares the coin chip's row, and the page doesn't scroll. No page errors.
+
 - December 3, 2026 **Element icons: the notch medallions everywhere, no more old element art.**
   - **Change.** Every reference to `/img/elements/element-*` (the painted 96px webp/png squares and the flat SVGs) now points to `/img/notches/notch-*.webp`. That covers:
     - `game.js`: `ELEMENT_KEY_ICON_PATHS`, which feeds the Card View sigil, the dock's "View card" flank, the nameplates and the legend chips, and which now also has NEUTRAL. It also covers the deck card-back icons and the `notchIconPath` fallback.
@@ -8511,6 +8556,18 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+
+## 2026-12-04 — Battle FAB wears the acting Siegeling; Pass wing no longer vanishes
+
+When one of your Siegelings waits on orders in BATTLE, the arena shield FAB now shows that Siegeling's art (`getArenaFabActingSiegeling` → `syncArenaBattleFabFace`, refreshed on every render). The knight returns once the move resolves, or when the card has no art. Fixed a vanished right flank: tapping a board card while aiming a move called `clearTargetMode()` without re-rendering. Cancel Move hid, but Pass stayed hidden from the aim, so the dock fell back to Knight only. `onArenaCardClick` now re-renders when it drops an aim. The status line and the Battle button label compared `battleWaitingOn === 'PLAYER'`, which the server never sends (it sends null on your turn), so "Choose a move or pass." never showed. Both now test `!== 'ENEMY'`. The long-press battle panel keeps its old comparison on purpose, since switching it on would change behavior. `game.js?v=388`.
+
+Verification: `node --check`. Headless Chromium at 390x844 on a local Spring Boot solo match. 357 fan-up samples all had Card View | Pass docked. Aim a move, then tap your own card: before the fix the wings were `[btnTrainerAbility]`, after it `[btnBattleCardView, btnBattlePass]` with the move fan back. The FAB showed Sundile's art on Sundile's turn, and the status line read "Choose a move or pass."
+
+## 2026-12-03 — In-match messages clear the phone HUD's life bars
+
+Toasts (`#sieglingsToastStack`), the match notice banner (`.match-notice-toast`), the opponent "is thinking…" pill and the AI chat bubble used fixed `top` values. On phones the HUD grows with the status-bar inset and the iOS 26 installed-app blur band, so these messages covered the names and HP bars. `action-queue.js` now exposes `SieglingsTopHudBottom()`, which measures `#mobileHud`'s bottom. Each message is placed 8px below it, and the chat bubble's origin is clamped 44px below it. When the HUD is hidden (desktop), the old CSS positions apply unchanged. `action-queue.js?v=52` and `game.js` (already at v386 in this PR) were bumped.
+
+Verification: `node --check` on both files. Headless Chromium at 390x844 against local Spring Boot ran a solo match with simulated insets (`--device-safe-top:59px`, `--sn-sat:99px`), giving a HUD bottom of 153px. The notice, toast stack and thinking pill top were all 161px, and the chat bubble's top was 158px. No page errors.
 
 ## 2026-11-28 — Card Preview guidance moves into the dock's message line
 
