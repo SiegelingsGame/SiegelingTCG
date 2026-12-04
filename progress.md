@@ -1,5 +1,17 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 4, 2026 **Siege warband step (portrait phone): filters and notes move onto the FAB; the grid shows 9 Siegelings instead of 2.**
+  - **What changed.** On `body.siege-fab` (portrait up to 1199px), `syncWarbandTray` moves `#warbandStatusFilter`, `#elementFilter`, `#warbandMeta` and `#warbandHelp` into the new `#warbandTray` (an `sfab-tray`, with the account line and Refresh mirrored in). It moves them back when the layout or step changes, so their handlers keep working.
+    - The tray opens from the FAB (first tap; the next tap opens the shield, as on the map) or from the new `#warbandFilterBar` pill (`⚙ Fire · Ready  2`). Done (`Show N Siegelings`), an outside tap or Escape closes it.
+    - The account bar is hidden on this step, and `#warbandSub` shows a short line (`Pick 2 · Squire Bob musters +1`).
+    - Siegeling cards drop chips, stats and lock notes to art + name, three to a row. The ⓘ sheet keeps the numbers.
+    - The dock's summary line and fade hide while the tray is open, so they don't cover Done.
+    - Desktop and landscape are unchanged.
+    - Pins: `adventure.css?v=137`, `adventure.js?v=206`, `siege-fab.css?v=30` (`siege-fab.css` is only in `adventure.html`).
+  - Verification: `node --check`. Live site with local static files routed, guest setup Mode → Knight → Warband.
+    - 390x844: 9 cards visible above the dock (2 before). The FAB opened the tray, Fire filtered the grid to 2 behind it, Done closed it and the pill read `Fire · Ready 2`.
+    - 844x390 and 1920x1080 keep the old layout. No page errors.
+
 - December 4, 2026 **Rest Camp: the artist's Checkpoint healing cart stands behind the fire.**
   - **What changed.** The original artist's Checkpoint cart sheets (a nurse at a pink healing/shop cart) are now `img/siege/checkpoint-up.webp` (4 frames) and `checkpoint-loop.webp` (6 frames). Each frame is cropped to the cart and is 363x450.
     - `adventure.html` adds `#campCheckpoint` to the camp stage. The CSS animates the sheets with `steps(n, jump-none)`: the stand-up plays once each time the camp opens, then the idle loop runs. Under reduced motion only the idle loop's first frame is shown.

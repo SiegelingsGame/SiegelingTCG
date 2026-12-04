@@ -21,12 +21,12 @@
 <link rel="stylesheet" href="/css/hub-music.css?v=9">
 <!-- Card finishes (Holo/HSP/Gold/Carat overlays), shared with the Arena and binder. -->
 <link rel="stylesheet" href="/css/holographic.css?v=11">
-<link rel="stylesheet" href="/css/adventure.css?v=136">
+<link rel="stylesheet" href="/css/adventure.css?v=137">
   <!-- Art-first re-skin. After adventure.css on purpose: it restates the same
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=29">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=30">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=20" data-autoinit></script>
 </head>
@@ -184,8 +184,11 @@
     <div id="setupStepParty" class="hidden">
       <h1>Assemble the warband</h1>
       <p class="siege-sub" id="warbandSub">Select your starter siegeling. You will find more along the path.</p>
+      <!-- Phone portrait: the filters, counts and notes live in #warbandTray on the
+           shield FAB; this pill says what is showing and opens it too. -->
+      <button class="warband-filter-bar" id="warbandFilterBar" type="button" aria-haspopup="dialog" aria-controls="warbandTray"></button>
       <div class="warband-meta" id="warbandMeta"></div>
-      <p class="warband-help">Ready Siegelings can join this run. Cards you own may still need a Siege unlock; others are recruited along the expedition path.</p>
+      <p class="warband-help" id="warbandHelp">Ready Siegelings can join this run. Cards you own may still need a Siege unlock; others are recruited along the expedition path.</p>
       <div class="filter-row" id="warbandStatusFilter" aria-label="Siegeling availability"></div>
       <div class="filter-row" id="elementFilter"></div>
       <div id="warbandLoadPanel" class="warband-load hidden">
@@ -220,6 +223,20 @@
         <button class="sn-flank is-right is-gold" id="startRunBtn" type="button" disabled>Begin Expedition</button>
       </div>
     </div>
+  </section>
+  <!-- Phone portrait: the warband step's filters dock on the shield FAB. The
+       filter rows, counts and help are MOVED in here (syncWarbandTray), so
+       their handlers keep working; they go back when the layout changes. -->
+  <section class="sfab-tray sfab-menu warband-tray hidden" id="warbandTray" aria-label="Filter Siegelings">
+    <div class="sfab-menu-title">Find Siegelings</div>
+    <div class="sfab-menu-label">Availability</div>
+    <div class="wtray-slot" data-slot="warbandStatusFilter"></div>
+    <div class="sfab-menu-label">Element</div>
+    <div class="wtray-slot" data-slot="elementFilter"></div>
+    <div class="wtray-slot wtray-meta" data-slot="warbandMeta"></div>
+    <div class="wtray-account"><span id="wtrayAccount"></span><button class="siege-btn" id="wtrayRefresh" type="button">Refresh</button></div>
+    <div class="wtray-slot wtray-help" data-slot="warbandHelp"></div>
+    <button class="siege-btn primary wtray-done" id="warbandTrayDone" type="button">Done</button>
   </section>
 
   <!-- Map (the map fills the screen; team info + HUD live at the bottom) -->
@@ -859,6 +876,6 @@
 <script src="/js/shield-navigation.js?v=13"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
 <script src="/js/siege-stage.js?v=3"></script>
-<script src="/js/adventure.js?v=205"></script>
+<script src="/js/adventure.js?v=206"></script>
 </body>
 </html>
