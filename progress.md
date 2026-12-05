@@ -1,4 +1,17 @@
-Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
+Original prompt: Adventure mode siege battle fab missing
+
+- December 5, 2026 **Siege portrait battle: restore the missing FAB dock (AP | knight | End Turn).**
+  - **Cause.** On phones the battle/map shells set `body { overflow:hidden; height: var(--siege-vh) }`, and the fixed `#battleDock` / trays lived inside `#battleScreen` (`overflow:hidden`). On iOS that clips `position:fixed` descendants when the visual viewport and layout viewport disagree, so the dock band was empty — no AP wing, no End Turn, no knight button — while `body.siege-fab` still hid the old HUD. Re-renders that set the same `data-screen` also skipped the MutationObserver sync, so a missed first sync could leave the dock `.hidden` for the whole fight.
+  - **Fix.**
+    - Battle/map: `body` overflow is visible (`overscroll-behavior:none`); clipping stays on `.siege-app` / the screen.
+    - `#battleDock`, `#mapDock`, aim/knight/map trays sit at body level (and `parkSiegeFabChrome()` re-parents them on boot).
+    - `renderBattle` / `renderMap` always call `syncSiegeFabVisibility` + `syncSiegeFab`.
+    - `syncSiegeFab` no longer bails if `#knightUltBtn` is missing.
+    - Knight FAB art falls back to the Siegelings mark on image error; battle emblem keeps a light gold ring.
+    - Pins: `adventure.css?v=138`, `siege-fab.css?v=32`, `adventure.js?v=210`, `shield-navigation.js?v=15` + `shield-navigation.css?v=34` (every page that loads them).
+  - **Verification.** `node --check` on `adventure.js` and `shield-navigation.js`. Headless Chromium, static `adventure.html` with `SiegeClient.applyRun` mock battle:
+    - 390×844: dock is a body child, not `.hidden`; FAB at y≈769 opacity 1; End Turn on `#battleDock`; thousands of gold emblem pixels; body `overflow:visible`; re-apply keeps the dock. Screenshots: `/opt/cursor/artifacts/siege-battle-fab-fixed.png`.
+    - 1920×1080: `siege-fab` off, End Turn stays in `#battleHud`, dock hidden.
 
 - December 5, 2026 **SiegeKnight step (phone): the left wing reads Close Preview while a knight's tray is open.**
   - **What changed.** `syncWarbandTray` sets `#modeBackBtn` to "Close Preview" while `#knightTray` is open and back to "Back" when it closes. Its click handler closes the tray instead of returning to the Mode step while the preview is open. `adventure.js?v=209`.

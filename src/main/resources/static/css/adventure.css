@@ -97,8 +97,15 @@ body:not([data-screen="mapScreen"]) .siege-topbar #mapMode{display:none;}
    pins the bottom HUD/team-info blocks in place instead of letting page
    scroll shove them around or clip them under mobile browser chrome. */
 html{height:100%;}
+/* Battle/map shells size to the visual viewport (--siege-vh). Overflow is kept
+   on .siege-app / the screen, NOT on body: body overflow:hidden clips the
+   position:fixed shield FAB and Siege docks on iOS when --siege-vh is shorter
+   than the layout viewport, which left the portrait battle with a blank dock
+   band and no End Turn / knight button. */
 body[data-screen="battleScreen"], body[data-screen="mapScreen"]{
-  height:var(--siege-vh,100dvh); overflow:hidden;
+  height:var(--siege-vh,100dvh);
+  overflow:visible;
+  overscroll-behavior:none;
 }
 body[data-screen="battleScreen"] .siege-app,
 body[data-screen="mapScreen"] .siege-app{

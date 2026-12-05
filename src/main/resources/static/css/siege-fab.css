@@ -230,8 +230,11 @@ body.siege-fab[data-screen="battleScreen"] #knightPlate { display: none !importa
 .sfab-gauge.is-low .sfab-gauge-hp { stroke: #ff6a5c; filter: drop-shadow(0 0 4px rgba(255, 106, 92, .9)); }
 .sfab-gauge.is-ready .sfab-gauge-charge { stroke: #fff1c4; animation: sfab-ready 1.4s ease-in-out infinite; }
 @keyframes sfab-ready { 0%, 100% { filter: drop-shadow(0 0 3px #ffc95a); } 50% { filter: drop-shadow(0 0 9px #ffd27a) drop-shadow(0 0 2px #fff); } }
-/* The emblem's own brown ring would sit over the gauges, so it goes. */
-body.siege-fab[data-screen="battleScreen"] .sn-fab .sn-emblem { box-shadow: 0 4px 14px rgba(0, 0, 0, .6); }
+/* Soft ring so a late knight portrait (or a failed art URL mid-fallback) still
+   reads as the dock's centre button against the arena. */
+body.siege-fab[data-screen="battleScreen"] .sn-fab .sn-emblem {
+  box-shadow: 0 0 0 2px rgba(248, 203, 109, .55), 0 4px 14px rgba(0, 0, 0, .6);
+}
 
 /* Crown chips: helmet + HP on the left hemisphere, bolt + charge on the right. */
 .sfab-hp-chip, .sfab-charge-chip { gap: 4px; padding: 0 8px; cursor: pointer; touch-action: manipulation; }
