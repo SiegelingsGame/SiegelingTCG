@@ -1,5 +1,12 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Arena: End Turn glows red when setup is done, even with the Knight ready.**
+  - **Change (`game.js?v=393`, same PR as the deck-strip fix).** `renderArenaDockHint` turns on End Turn's red nudge (`.ab-end-turn-nudge`) when the dock hint ends "End Turn to continue." With no playable cards and nothing to claim but the Knight's ability still ready, the hint reads "Knight ready · End Turn available", so the glow stayed off (reported at T1 with the counter at 0). The Knight is optional, so that hint now turns the glow on too.
+  - **Verification.** `node --check js/game.js`. In headless Chromium on `play.html`, `getArenaDockHint` was stubbed and `renderArenaDockHint` run for each case:
+    - "Knight ready · End Turn available" and "Setup actions spent. End Turn to continue." add the class.
+    - "Knight ready · 2 cards playable" and the claim hint do not.
+    - No page errors.
+
 - December 5, 2026 **Play menu: picking a deck no longer throws the deck strip back to the start.**
   - **Change (`game.js?v=393` on every page that loads it; `main` had pages at both 391 and 392).**
     - **The bug.** On phones the Deck step is a sideways strip. A pick rebuilds it (`renderLoadoutOptions` replaces `#deckOptions`' children), and on iOS Safari the strip then snapped back to its first card. Reported: picking Aquatic Overflow (third card) left the view on Blazing Core, with the pick off-screen. The selection itself was saved correctly.

@@ -10443,8 +10443,9 @@ function renderArenaDockHint() {
     hint.hidden = !message;
     if (hint.textContent !== message) hint.textContent = message;
     // Nothing left to do this setup: End Turn glows from within to guide the
-    // player to it (shield-navigation.css .ab-end-turn-nudge).
-    const nudge = /End Turn to continue\.$/.test(message);
+    // player to it (shield-navigation.css .ab-end-turn-nudge). A ready Knight
+    // ability is optional, so it does not hold the glow back.
+    const nudge = /End Turn (to continue\.|available)$/.test(message);
     document.getElementById('btnDraw')?.classList.toggle('ab-end-turn-nudge', nudge);
 }
 
