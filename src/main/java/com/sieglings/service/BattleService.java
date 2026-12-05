@@ -142,9 +142,11 @@ public class BattleService {
                 .map(CardInstance::getInstanceId)
                 .toList();
 
-        for (int i = 0; i < ordered.size(); i++) {
-            queue.set(cursor + i, ordered.get(i));
-        }
+        // Replace the whole tail: Siegelings that left the board drop out, so the sorted list can be
+        // shorter than the slots it replaces. Overwriting slot by slot left the old last id behind,
+        // which gave the slowest Siegeling a second turn whenever an earlier one was destroyed.
+        queue.subList(cursor, queue.size()).clear();
+        queue.addAll(ordered);
     }
 
     /** Battle order is descending effective Speed. */
