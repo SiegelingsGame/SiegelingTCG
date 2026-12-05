@@ -3500,7 +3500,8 @@ const arenaVoidField = {
         }
         let last = performance.now();
         const step = (now) => {
-            if (!document.body.classList.contains('ally-target-zoom')) {
+            if (!document.body.classList.contains('ally-target-zoom')
+                && !document.body.classList.contains('ally-target-zoom-out')) {
                 this.raf = null;
                 return;
             }
@@ -3637,31 +3638,56 @@ function scheduleAllyTargetZoomSettle() {
         if (isAllyTargetZoomActive()) syncAllyTargetZoomGeometry();
     });
     clearTimeout(allyTargetZoomSettleTimer);
+    // Past the 0.4s glide (style.css), so the arrow lands on the settled cells.
     allyTargetZoomSettleTimer = setTimeout(() => {
         allyTargetZoomSettleTimer = null;
         if (!isAllyTargetZoomActive()) return;
         syncAllyTargetZoomGeometry();
+        scheduleBoardLinkConnectorRefresh();
         refreshTargetingPreviewOnLayoutChange();
-    }, 360);
+    }, 430);
 }
+
+let allyTargetZoomOutTimer = null;
+const ALLY_TARGET_ZOOM_OUT_MS = 430;
 
 function syncAllyTargetZoom() {
     const on = isAllyTargetZoomActive();
-    const was = document.body.classList.contains('ally-target-zoom');
-    document.body.classList.toggle('ally-target-zoom', on);
+    const body = document.body;
+    const was = body.classList.contains('ally-target-zoom');
     const grid = document.getElementById('playerGrid');
     if (!on) {
         if (was) {
-            arenaVoidField.stop();
+            // Glide back rather than snap: the zoom-out class keeps the
+            // transition, the void and the unclipped half while the grid eases
+            // to identity, then everything is released together.
+            body.classList.remove('ally-target-zoom');
+            body.classList.add('ally-target-zoom-out');
             if (grid) {
-                grid.style.removeProperty('--ally-zoom-scale');
-                grid.style.removeProperty('--ally-zoom-shift');
+                grid.style.setProperty('--ally-zoom-scale', '1');
+                grid.style.setProperty('--ally-zoom-shift', '0px');
             }
-            scheduleBoardLinkConnectorRefresh();
-            refreshTargetingPreviewOnLayoutChange();
+            clearTimeout(allyTargetZoomOutTimer);
+            allyTargetZoomOutTimer = setTimeout(() => {
+                allyTargetZoomOutTimer = null;
+                if (body.classList.contains('ally-target-zoom')) return;
+                body.classList.remove('ally-target-zoom-out');
+                arenaVoidField.stop();
+                if (grid) {
+                    grid.style.removeProperty('--ally-zoom-scale');
+                    grid.style.removeProperty('--ally-zoom-shift');
+                }
+                scheduleBoardLinkConnectorRefresh();
+                refreshTargetingPreviewOnLayoutChange();
+            }, ALLY_TARGET_ZOOM_OUT_MS);
         }
         return;
     }
+    // Re-aiming mid glide-back picks the grid up from where it is.
+    clearTimeout(allyTargetZoomOutTimer);
+    allyTargetZoomOutTimer = null;
+    body.classList.remove('ally-target-zoom-out');
+    body.classList.add('ally-target-zoom');
     syncAllyTargetZoomGeometry();
     scheduleAllyTargetZoomSettle();
     arenaVoidField.resize();

@@ -22320,48 +22320,49 @@ body.arena-desk .desktop-menu > .top-bar .energy-detail-dropdown {
     transition: opacity 0.35s ease;
 }
 body.ally-target-zoom .arena-void { opacity: 1; }
-body.ally-target-zoom .battlefield {
-    background: #04050d;
-    transition: background 0.35s ease;
+/* Entering and leaving are one glide: the enemy half fades rather than
+   collapsing (height:auto -> 0 cannot animate, so the old fold snapped and
+   threw your half into the freed room before the zoom began), and your grid
+   eases from where it sits to the measured fit, which game.js measures
+   against the whole battlefield, so nothing has to reflow. While it eases
+   back, body.ally-target-zoom-out (game.js, ~0.4s) keeps the void, the black
+   floor and the unclipped half, so the board settles onto the stone instead
+   of being cut off and repainted mid-flight. */
+body:is(.ally-target-zoom, .ally-target-zoom-out) .battlefield { background: #04050d; }
+body:is(.ally-target-zoom, .ally-target-zoom-out) .bf-enemy,
+body:is(.ally-target-zoom, .ally-target-zoom-out) .bf-player .bf-skin-layer,
+body:is(.ally-target-zoom, .ally-target-zoom-out) .board-label {
+    transition: opacity 0.32s ease;
 }
-/* The enemy half folds out of the way rather than merely fading, so the room
-   it frees is real and your board has somewhere to grow into. */
 body.ally-target-zoom .bf-enemy {
-    flex: 0 0 0 !important;
-    height: 0 !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.25s ease, height 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-body.ally-target-zoom .bf-player {
-    /* The half stretches into the freed room; the grid inside it is what
-       scales, so the half must stop clipping it. */
+body:is(.ally-target-zoom, .ally-target-zoom-out) .bf-player {
+    /* The grid scales past its half; the half must stop clipping it. */
     overflow: visible;
     z-index: 1;
 }
-body.ally-target-zoom #playerGrid {
+body:is(.ally-target-zoom, .ally-target-zoom-out) #playerGrid {
     transform: translateY(var(--ally-zoom-shift, 0px)) scale(var(--ally-zoom-scale, 1));
     transform-origin: center center;
-    transition: transform 0.38s cubic-bezier(0.2, 0.9, 0.3, 1);
+    transition: transform 0.4s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
-/* The half stretches to fill the battlefield, so its skin would paint over
-   the whole void. Drop it: what is left is the board floating on the void,
-   which is the point. */
+/* Your half's skin would paint over the void. Drop it: what is left is the
+   board floating on the void, which is the point. */
 body.ally-target-zoom .bf-player .bf-skin-layer { opacity: 0; }
 body.ally-target-zoom .board-label { opacity: 0.4; }
 /* Empty cells become windows onto the void rather than lit stone. */
+body:is(.ally-target-zoom, .ally-target-zoom-out) #playerGrid .board-cell:not(.has-card) {
+    transition: background-color 0.32s ease, border-color 0.32s ease, box-shadow 0.32s ease;
+}
 body.ally-target-zoom #playerGrid .board-cell:not(.has-card) {
     background: rgba(8, 10, 26, 0.34);
     border-color: rgba(190, 160, 255, 0.3);
     box-shadow: inset 0 0 18px rgba(140, 110, 255, 0.12);
 }
 @media (prefers-reduced-motion: reduce) {
-    body.ally-target-zoom #playerGrid,
-    body.ally-target-zoom .bf-enemy,
-    body.ally-target-zoom .battlefield,
+    body:is(.ally-target-zoom, .ally-target-zoom-out) :is(#playerGrid, .bf-enemy, .bf-skin-layer, .board-label, .board-cell),
     .arena-void { transition: none; }
 }
 
