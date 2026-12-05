@@ -23151,7 +23151,8 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
     max-width: 100%;
     overflow: hidden;
     color: rgba(230, 236, 255, .86);
-    font: 650 9.5px/1.12 system-ui, sans-serif;
+    padding: 1px 2px;
+    font: 650 9.5px/12.5px system-ui, sans-serif;
     text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
     text-wrap: balance;
     -webkit-line-clamp: 2;
@@ -23159,13 +23160,15 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
 }
 /* Every plate gets two lines; long move names step down a size instead of clipping. */
 .bc-slot-name.is-long { font-size: 11px; }
+/* The centre wedge narrows toward the hub: keep its copy inside the seams. */
+.bc-slot-3 .bc-slot-effect { max-width: 86%; }
 @media (max-height: 700px) {
-    .bc-slot .bc-slot-title { flex-direction: row; gap: 4px; }
-    .bc-slot .bc-slot-target { flex: none; padding: 1px 4px; }
-    .bc-slot .bc-tgt-label { display: none; }
     .bc-slot-name { font-size: 11px; }
     .bc-slot-name.is-long { font-size: 10px; }
-    .bc-slot-effect { font-size: 9px; }
+    .bc-slot-effect { font-size: 9px; line-height: 11px; padding-top: 0; padding-bottom: 0; }
+    .bc-num { font-size: 10.5px; }
+    .bc-slot-1 .bc-slot-body,
+    .bc-slot-5 .bc-slot-body { top: 55%; height: 44%; }
 }
 /* Chip over the name on the tall top plates; on the shallow bottom plates the
    chip shrinks to its icon and sits beside the name so the effect keeps two lines. */
@@ -23177,12 +23180,11 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
     max-width: 100%;
     min-width: 0;
 }
-.bc-slot-1 .bc-slot-title,
-.bc-slot-5 .bc-slot-title { flex-direction: row; gap: 4px; }
-.bc-slot-1 .bc-slot-target,
-.bc-slot-5 .bc-slot-target { flex: none; padding: 1px 4px; }
-.bc-slot-1 .bc-tgt-label,
-.bc-slot-5 .bc-tgt-label { display: none; }
+@media (max-width: 600px) {
+    .bc-slot .bc-slot-title { flex-direction: row; gap: 4px; }
+    .bc-slot .bc-slot-target { flex: none; padding: 1px 4px; }
+    .bc-slot .bc-tgt-label { display: none; }
+}
 .bc-energy { white-space: nowrap; }
 @media (max-width: 360px) {
     .bc-energy { gap: 3px; font-size: 9px; }
@@ -23194,20 +23196,18 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
 }
 /* Stat numerals: a move's numbers glow in the colour of who it lands on. */
 .bc-num {
-    display: inline-block;
-    line-height: .8;
+    display: inline;
     margin: 0 1px;
     color: color-mix(in srgb, var(--tgt, #ffd36b) 55%, #fff);
     font-weight: 900;
-    font-size: 12.5px;
+    font-size: 11.5px;
     font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
-    vertical-align: -1px;
     text-shadow: 0 1px 0 rgba(0, 0, 0, .9), 0 0 8px color-mix(in srgb, var(--tgt, #ffd36b) 85%, transparent);
 }
 .bc-slot.is-ready .bc-num { animation: bc-num-pulse 2.4s ease-in-out infinite; animation-delay: calc(var(--slot-i, 1) * -.4s); }
 @keyframes bc-num-pulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.12); }
+    0%, 100% { text-shadow: 0 1px 0 rgba(0, 0, 0, .9), 0 0 6px color-mix(in srgb, var(--tgt, #ffd36b) 60%, transparent); }
+    50% { text-shadow: 0 1px 0 rgba(0, 0, 0, .9), 0 0 12px var(--tgt, #ffd36b); }
 }
 .bc-fan .bc-slot.bc-tgt-neutral { --tgt: #ffd36b; }
 .bc-slot-empty {

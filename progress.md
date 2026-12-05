@@ -4,7 +4,12 @@ Original prompt: Update the tutorials with the new fab layout for all modes
   - **Change (`game.js?v=389`, `style.css?v=338` on every page that loads them).**
     - **Text.** The two bottom plates were limited to 1 line (all plates on short phones), so text was cut ("Deal 4 Fire Damage to an…"). The new `getBattleFanEffectText` drops the target phrase the chip already shows ("to an enemy", "to enemy Player") for enemy and player moves, and writes element names in title case ("FIRE" → "Fire"). The full sentence stays in the tooltip and the targeting screen. Every plate now gets 2 balanced lines.
     - **Chip and name.** On the shallow bottom plates, and on all plates on phones under 700px tall, the target chip shrinks to its icon and sits beside the move name in a new `.bc-slot-title` row. Names over 14 characters step down a size.
-    - **Stat numerals.** Numbers render as `.bc-num`, glowing in the target colour (red for enemy, green for ally, gold for self, ember for player). They pulse gently while the move is affordable and hold still under reduced motion.
+    - **Stat numerals.** Numbers render as `.bc-num`, glowing in the target colour (red for enemy, green for ally, gold for self, ember for player). Their glow pulses while the move is affordable and holds still under reduced motion.
+    - **Numeral clipping (follow-up, reported from the first screenshot).** The first version used a scale pulse and an inline-block numeral taller than the line, so the 2-line clip cut off the numeral tops.
+      - Numerals are now inline at 11.5px inside a fixed 12.5px line box with 1px padding, and the pulse is glow only.
+      - On phones (≤600px wide), every plate uses the inline icon chip beside the name, which frees a row. Desktop keeps the labelled chip.
+      - The centre plate's copy stays at 86% width so it stays inside the seams.
+      - Short screens use 9px/11px text and taller bottom plate bodies.
     - **Cost label.** At 360px wide and below, "Need 3 more" reads "+3".
   - **Verification.** `node --check js/game.js` and the JavaScript regression tests. Headless Chromium on the static server rendered `renderBattleCenterFan` with the reported moves plus a locked and an all-allies move. The HUD was sized to the real `#desktopHandSection` height (131px at 390×844, 112px at 375×667 and 320×568). At all three sizes every effect line is fully visible, with no overlap with the cost row. Before the change, every plate clipped. No page errors. Not checked on a real iPhone.
 
