@@ -1475,7 +1475,14 @@
   }
 
   function quitRun() {
-    if (state.busy || !confirm('Save this expedition and return to Play?')) return;
+    if (state.busy) return;
+    if (campaignBattle) {
+      if (confirm('Return to Adventure? You can resume this wild encounter there.')) {
+        window.location.replace(CAMPAIGN_PATH);
+      }
+      return;
+    }
+    if (!confirm('Save this expedition and return to Play?')) return;
     state.busy = true;
     setRunMenuBusy(true, 'Saving before exit...');
     api('/api/siege/run/save', { method: 'POST', body: { token: token() } })
@@ -4481,6 +4488,10 @@
       ult.classList.toggle('hidden', over);
       ult.disabled = !(b.knight && b.knight.ultReady && canAct);
     }
+    var aimedCard = sfab && sfab.aimCardId && (b.hand || []).find(function (card) {
+      return card.instanceId === sfab.aimCardId;
+    });
+    if (aimedCard) syncAimPlayButton(aimedCard, b);
   }
 
   // ---- battle stage ----------------------------------------------------
@@ -6417,6 +6428,7 @@
         b.phase === 'WON' ? 'Victory!' : 'Defeat'));
       var cont = el('button', 'siege-btn primary',
         campaignBattle ? 'Return to Adventure' : (b.phase === 'WON' ? 'Claim Rewards' : 'End Expedition'));
+      cont.disabled = state.busy;
       cont.addEventListener('click', continueRun);
       wrap.appendChild(cont);
       hand.appendChild(wrap);
@@ -8008,7 +8020,9 @@
         '<button type="button" class="sfab-tile" data-go="quick"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quick + '</span><b>Quick Move</b><small>' + (b.hand || []).length + ' cards by cost</small></button>' +
         '<button type="button" class="sfab-tile" data-act="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>Soundtrack</small></button>' +
         '<button type="button" class="sfab-tile" data-go="help"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.help + '</span><b>Help</b><small>How battles work</small></button>' +
-        '<button type="button" class="sfab-tile is-danger" data-act="quit"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quit + '</span><b>Quit</b><small>Saves the run</small></button>' +
+        '<button type="button" class="sfab-tile' + (campaignBattle ? '' : ' is-danger') + '" data-act="quit"><span class="sfab-tile-ico">' +
+        SFAB_TILE_ICON.quit + '</span><b>' + (campaignBattle ? 'Return to Adventure' : 'Quit') + '</b><small>' +
+        (campaignBattle ? 'Resume this encounter later' : 'Saves the run') + '</small></button>' +
       '</div>';
     } else if (page === 'knight') {
       html = battleMenuPlate(k) +
@@ -8534,17 +8548,26 @@
         (cost ? '<div class="sfab-move-cost">' + pips + '<span>' + (short ? 'Need ' + short + ' more' : ap + ' AP held') + '</span></div>' : '') +
       '</div>';
     panel.classList.remove('hidden');
-    var play = $('aimPlayBtn');
-    var ready = card.playable && (!needsTarget || Boolean(sfab.aimTargetId));
-    play.textContent = !card.playable ? (short ? 'Need ' + short + ' AP' : 'Can\'t play')
-      : needsTarget && !sfab.aimTargetId ? 'Pick a target'
-      : 'Play' + (cost ? ' · ' + cost + ' AP' : '');
-    play.classList.toggle('is-gold', ready);
-    play.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    syncAimPlayButton(card, b);
     if (needsTarget) highlightTargets(card);
     Array.prototype.forEach.call(document.querySelectorAll('.sprite'), function (n) {
       n.classList.toggle('sfab-picked', n.dataset.id === sfab.aimTargetId);
     });
+  }
+
+  function syncAimPlayButton(card, b) {
+    var play = $('aimPlayBtn');
+    var cost = card.actionCost || 0;
+    var short = Math.max(0, cost - (b.actionPoints || 0));
+    var waiting = state.busy || b.phase !== 'PLAYER_INPUT';
+    var needsPick = aimNeedsTarget(card, b) && !sfab.aimTargetId;
+    var ready = !waiting && card.playable && !needsPick;
+    play.textContent = waiting ? 'Wait for battle'
+      : !card.playable ? (short ? 'Need ' + short + ' AP' : 'Can\'t play')
+      : needsPick ? 'Pick a target'
+      : 'Play' + (cost ? ' · ' + cost + ' AP' : '');
+    play.classList.toggle('is-gold', ready);
+    play.setAttribute('aria-disabled', ready ? 'false' : 'true');
   }
 
   // ---- map: rim counts, hint, node preview ---------------------------------
