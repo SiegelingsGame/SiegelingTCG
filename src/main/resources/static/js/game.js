@@ -92,6 +92,10 @@ let phaseTransitionTimer = null;
 let phaseTransitionResolve = null;
 let drawAbilityRevealTimer = null;
 let drawAbilityRevealRun = 0;
+// The phase the turn's own draw just moved the player into. The draw reveal
+// names it in its eyebrow, so the full-screen banner for that phase is skipped
+// rather than stacked behind the drawn card.
+let drawRevealPhase = null;
 let coinFlipDismissedRoomId = null;
 let handTouchGesture = null;
 /** @type {null | { handIndex: number, pointerId: number, startX: number, startY: number, active: boolean, ghost: HTMLElement | null, sourceEl: HTMLElement | null, captureEl: HTMLElement | null }} */
@@ -6094,6 +6098,19 @@ function showPhaseTransitionBanner(phase, activeSide, durationMs = phase === 'BA
     }
 
     const holdMs = Math.max(1200, Number(durationMs) || 2000);
+    if (drawRevealPhase && phase === drawRevealPhase) {
+        // The draw reveal already says which phase this is. Keep the banner's
+        // hold so queued board animations stay paced, but show nothing.
+        drawRevealPhase = null;
+        window.SieglingsSounds?.play('phase', 0.5);
+        return new Promise((resolve) => {
+            phaseTransitionResolve = resolve;
+            phaseTransitionTimer = setTimeout(() => {
+                phaseTransitionTimer = null;
+                resolvePhaseTransitionBanner();
+            }, holdMs);
+        });
+    }
     banner.className = 'phase-transition-banner ' + String(phase).toLowerCase();
     kicker.textContent = getPhaseTransitionKicker(activeSide);
     title.textContent = formatPhaseLabel(phase);
@@ -10745,6 +10762,12 @@ async function api(endpoint, method = 'POST', body = null, timeoutMs = DEFAULT_R
 
     const prevState = gameState;
     const drawAbilityUsed = didRequestUsePlayerDrawAbility(endpoint, body, prevState);
+    // Set before the diff is enqueued: the queue may reach the phase banner
+    // before the reveal itself is shown.
+    drawRevealPhase = endpoint === 'draw'
+        && data?.currentPhase && data.currentPhase !== 'BATTLE'
+        && data.currentPhase !== prevState?.currentPhase
+        ? data.currentPhase : null;
     gameState = data;
     // Server state is authoritative for the hand; any optimistic slot hide is
     // superseded by it (whether the action landed or was rejected).
@@ -10790,7 +10813,8 @@ async function api(endpoint, method = 'POST', body = null, timeoutMs = DEFAULT_R
         throw e;
     }
     if (drawAbilityUsed) {
-        showDrawAbilityReveal(prevState, data);
+        showDrawAbilityReveal(prevState, data,
+            endpoint === 'draw' && data?.currentPhase ? formatPhaseLabel(data.currentPhase) : 'Ability resolved');
     }
     // Setup-entry effects are resolved by the server before it returns this
     // snapshot. Do not reopen placement until their queued destruction and
@@ -10840,7 +10864,7 @@ function getNewDrawnHandIndices(previousState, nextState) {
     return drawn;
 }
 
-function showDrawAbilityReveal(previousState, nextState) {
+function showDrawAbilityReveal(previousState, nextState, kickerText = 'Ability resolved') {
     const drawnIndices = getNewDrawnHandIndices(previousState, nextState);
     if (drawnIndices.length === 0) return;
     const reveal = document.getElementById('drawAbilityReveal');
@@ -10873,6 +10897,8 @@ function showDrawAbilityReveal(previousState, nextState) {
     // in, so shrink/overlap scales with the count instead of a fixed offset.
     cards.dataset.count = String(Math.min(count, 6));
     title.textContent = `${count} card${count === 1 ? '' : 's'} drawn`;
+    const kicker = reveal.querySelector('.draw-ability-reveal-kicker');
+    if (kicker) kicker.textContent = kickerText;
     reveal.className = 'draw-ability-reveal';
     requestAnimationFrame(() => {
         reveal.classList.add('visible');

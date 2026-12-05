@@ -1,5 +1,11 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **The turn's draw reveal names the phase, and the duplicate Setup Phase banner is gone.**
+  - **What.** Drawing at the start of a turn showed the card reveal ("Ability resolved · 1 card drawn") with the full-screen SETUP PHASE banner stacked behind it. `game.js?v=392` changes two things:
+    - For the draw-phase draw, the reveal's eyebrow now shows the phase the draw moved into ("Setup Phase"). Ability draws keep "Ability resolved".
+    - A `drawRevealPhase` flag, set before the state diff is enqueued, makes `showPhaseTransitionBanner` skip that one banner's visuals and scrim. It keeps the sound and the hold time, so queued board animations stay paced as before.
+  - **Verified.** `node --check`. On the local app in headless Chromium at 390x844, I kept the mulligan and pressed Draw. A MutationObserver on `#phaseTransitionBanner` recorded no visible banner over the next 3s. The reveal's kicker read "Setup Phase" and the screenshot shows only the reveal over the board.
+
 - December 5, 2026 **Arena match loading screen now covers the mulligan, so the splash plays once instead of a second time over a screen already in view.**
   - **What.** The match loading gate (`.sgl-loading-gate`, z-index 1100 in `landing.css`) sat under the Arena's docked layers: `--sn-z` is 2050 on `/play`, which puts the docked mulligan at 2048 (and the loadout at 1900). So the gate was "visible" but hidden beneath the mulligan while the first state loaded. About 2s later its `SgTransition.splashOut` exit ran a page-wide splash/burn effect over the mulligan the player was already looking at.
     - `play-next.css?v=31` lifts the gate to z-index 3000 on the Arena page. That is above the HUD dialogs (2200) and the shield FAB, and below the boot cover (20001).
