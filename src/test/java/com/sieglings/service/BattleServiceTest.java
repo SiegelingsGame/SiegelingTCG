@@ -174,6 +174,34 @@ class BattleServiceTest {
     }
 
     @Test
+    void sieglingRemovedBeforeItsTurnDoesNotGiveTheLastActorASecondTurn() throws Exception {
+        BattleService battleService = createBattleService();
+
+        GameState state = new GameState();
+        state.setPlayer(new Player("Player", true));
+        state.setEnemy(new Player("AI", false));
+        state.setCurrentPhase(Phase.BATTLE);
+
+        CardInstance fast = new CardInstance(new SieglingCard("fast-test", "Quickfin", Element.WATER, Rarity.COMMON, 10, 9, List.of(), Row.FRONT), 0, 0, false);
+        CardInstance doomed = new CardInstance(new SieglingCard("doomed-test", "Doomfin", Element.WATER, Rarity.COMMON, 10, 6, List.of(), Row.FRONT), 1, 0, false);
+        CardInstance slow = new CardInstance(new SieglingCard("slow-test", "Slowpoke", Element.FIRE, Rarity.COMMON, 10, 4, List.of(), Row.FRONT), 2, 0, false);
+        state.setAt(false, 0, 0, fast);
+        state.setAt(false, 1, 0, doomed);
+        state.setAt(false, 2, 0, slow);
+
+        battleService.initializeBattle(state);
+        // Destroyed before its slot comes up, as when an earlier attacker knocks it out.
+        state.setAt(false, 1, 0, null);
+
+        for (int i = 0; i < 10 && !state.getBattleQueue().isEmpty(); i++) {
+            battleService.advanceBattle(state);
+        }
+
+        long slowTurns = state.getGameLog().stream().filter(line -> line.contains("] Slowpoke ")).count();
+        assertEquals(1, slowTurns, "The slowest Siegling must act once per battle phase: " + state.getGameLog());
+    }
+
+    @Test
     void lastAutomaticBattleActionPausesBeforeBattleFinishes() throws Exception {
         BattleService battleService = createBattleService();
 
