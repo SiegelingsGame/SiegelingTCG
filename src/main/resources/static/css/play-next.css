@@ -397,6 +397,7 @@
         padding: 12px var(--loadout-padding) 14px;
         scroll-snap-type: x mandatory;
         scroll-padding-inline: var(--loadout-padding);
+        container-type: size;
         overscroll-behavior-x: contain;
         touch-action: pan-x;
         -webkit-overflow-scrolling: touch;
@@ -408,13 +409,31 @@
         display: none;
     }
 
-    /* Height-driven cards: as tall as the strip allows, capped so one card never
-       outgrows the screen width (78vw at 5:7 is the height that caps it). */
+    /* Two rows of height-driven cards. One full-height card per screen meant a
+       swipe for every option; two rows show four or so at once with the next
+       column peeking. The strip is a size container so a card's height can be
+       half of it (cqh is its content box); the 42vw cap keeps a sliver of the
+       third column in view on tall phones, the cue that it swipes. */
+    :is(.loadout-overlay[data-loadout-step="deck"] .loadout-box:not(.loadout-mode-builder),
+        .loadout-overlay[data-loadout-step="knight"] .loadout-box) .loadout-options {
+        display: grid;
+        grid-auto-flow: column;
+        /* style.css's phone grid sets two explicit 1fr columns; drop them or
+           the auto-flowed cards pile into those two narrow tracks. */
+        grid-template-columns: none;
+        grid-template-rows: repeat(2, auto);
+        grid-auto-columns: max-content;
+        align-content: center;
+        justify-content: start;
+        align-items: center;
+    }
+
     :is(.loadout-overlay[data-loadout-step="deck"] .loadout-box:not(.loadout-mode-builder),
         .loadout-overlay[data-loadout-step="knight"] .loadout-box) .loadout-options > :is(.deck-card, .knight-card) {
         flex: 0 0 auto;
-        height: min(100%, calc(78vw * 7 / 5));
-        width: auto !important;
+        --pick-card-h: min(calc((100cqh - var(--pick-card-gap)) / 2), calc(42vw * 7 / 5));
+        height: var(--pick-card-h);
+        width: calc(var(--pick-card-h) * 5 / 7) !important;
         max-width: none;
         min-width: 0;
         aspect-ratio: 5 / 7;

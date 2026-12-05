@@ -591,6 +591,29 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
   font-weight:800;
 }
 
+/* Row moves name the row and, under it, who stands in it ("Target Middle
+   Row" / "Spoutyl"), so the flank stacks two lines that each truncate. */
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick.has-sub {
+  flex-direction:column;
+  gap:1px;
+  line-height:1.1;
+  font-size:12px;
+  letter-spacing:0;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick .tp-flank-title,
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick .tp-flank-sub {
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick .tp-flank-sub {
+  font-size:.82em;
+  font-weight:700;
+  opacity:.78;
+}
+
 .arena-fab-dock .arena-fab-play-flank.ab-pass,
 .arena-fab-dock .arena-fab-play-flank.ab-cancel-move {
   --flank-rim:rgba(180,200,255,.42);
@@ -1054,6 +1077,39 @@ body.gameplay-active .action-bar-aux.is-fab-hosted {
   .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge,
   .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge::after { animation:none; }
   .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-drawn.ab-end-turn-nudge::after { opacity:.6; }
+}
+/* Draw phase, player's turn: Draw is the only move, so it breathes a blue
+   aura from inside the flank, with a brighter rim and a reflective sweep.
+   Painted on ::after like the End Turn nudge above, because the flank's
+   clip-path hides box-shadow (the static glow on .ab-draw never showed). */
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-active:not(.ab-drawn):not(:disabled) {
+  --flank-rim:#7cc4ff;
+  --flank-ink:#bfe3ff;
+  animation:ab-draw-nudge-ink 1.8s ease-in-out infinite;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-draw.ab-active:not(.ab-drawn):not(:disabled)::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    linear-gradient(105deg, transparent 38%, rgba(210,236,255,.32) 50%, transparent 62%) -160% 0 / 60% 100% no-repeat,
+    radial-gradient(ellipse 75% 95% at 50% 55%, rgba(90,180,255,.85), rgba(50,120,255,.34) 58%, transparent 86%);
+  animation:ab-draw-nudge-glow 1.8s ease-in-out infinite, ab-end-nudge-sweep 3.6s ease-in-out .6s infinite;
+}
+@keyframes ab-draw-nudge-glow {
+  0%, 100% { opacity:.25; }
+  50% { opacity:1; }
+}
+@keyframes ab-draw-nudge-ink {
+  0%, 100% { text-shadow:0 0 2px rgba(120,190,255,.35); filter:brightness(1); }
+  50% { text-shadow:0 0 12px rgba(150,210,255,.95), 0 0 22px rgba(80,160,255,.55); filter:brightness(1.3) saturate(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-active:not(.ab-drawn):not(:disabled),
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-active:not(.ab-drawn):not(:disabled)::after { animation:none; }
+  .arena-fab-dock .arena-fab-play-flank.ab-draw.ab-active:not(.ab-drawn):not(:disabled)::after { opacity:.75; }
 }
 /* Hand view mid-battle: the way back to the battle dock (game.js
    syncReturnToBattleFlank), gold like the other forward actions. */

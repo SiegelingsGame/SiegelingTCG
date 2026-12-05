@@ -3500,7 +3500,8 @@ const arenaVoidField = {
         }
         let last = performance.now();
         const step = (now) => {
-            if (!document.body.classList.contains('ally-target-zoom')) {
+            if (!document.body.classList.contains('ally-target-zoom')
+                && !document.body.classList.contains('ally-target-zoom-out')) {
                 this.raf = null;
                 return;
             }
@@ -3637,31 +3638,56 @@ function scheduleAllyTargetZoomSettle() {
         if (isAllyTargetZoomActive()) syncAllyTargetZoomGeometry();
     });
     clearTimeout(allyTargetZoomSettleTimer);
+    // Past the 0.4s glide (style.css), so the arrow lands on the settled cells.
     allyTargetZoomSettleTimer = setTimeout(() => {
         allyTargetZoomSettleTimer = null;
         if (!isAllyTargetZoomActive()) return;
         syncAllyTargetZoomGeometry();
+        scheduleBoardLinkConnectorRefresh();
         refreshTargetingPreviewOnLayoutChange();
-    }, 360);
+    }, 430);
 }
+
+let allyTargetZoomOutTimer = null;
+const ALLY_TARGET_ZOOM_OUT_MS = 430;
 
 function syncAllyTargetZoom() {
     const on = isAllyTargetZoomActive();
-    const was = document.body.classList.contains('ally-target-zoom');
-    document.body.classList.toggle('ally-target-zoom', on);
+    const body = document.body;
+    const was = body.classList.contains('ally-target-zoom');
     const grid = document.getElementById('playerGrid');
     if (!on) {
         if (was) {
-            arenaVoidField.stop();
+            // Glide back rather than snap: the zoom-out class keeps the
+            // transition, the void and the unclipped half while the grid eases
+            // to identity, then everything is released together.
+            body.classList.remove('ally-target-zoom');
+            body.classList.add('ally-target-zoom-out');
             if (grid) {
-                grid.style.removeProperty('--ally-zoom-scale');
-                grid.style.removeProperty('--ally-zoom-shift');
+                grid.style.setProperty('--ally-zoom-scale', '1');
+                grid.style.setProperty('--ally-zoom-shift', '0px');
             }
-            scheduleBoardLinkConnectorRefresh();
-            refreshTargetingPreviewOnLayoutChange();
+            clearTimeout(allyTargetZoomOutTimer);
+            allyTargetZoomOutTimer = setTimeout(() => {
+                allyTargetZoomOutTimer = null;
+                if (body.classList.contains('ally-target-zoom')) return;
+                body.classList.remove('ally-target-zoom-out');
+                arenaVoidField.stop();
+                if (grid) {
+                    grid.style.removeProperty('--ally-zoom-scale');
+                    grid.style.removeProperty('--ally-zoom-shift');
+                }
+                scheduleBoardLinkConnectorRefresh();
+                refreshTargetingPreviewOnLayoutChange();
+            }, ALLY_TARGET_ZOOM_OUT_MS);
         }
         return;
     }
+    // Re-aiming mid glide-back picks the grid up from where it is.
+    clearTimeout(allyTargetZoomOutTimer);
+    allyTargetZoomOutTimer = null;
+    body.classList.remove('ally-target-zoom-out');
+    body.classList.add('ally-target-zoom');
     syncAllyTargetZoomGeometry();
     scheduleAllyTargetZoomSettle();
     arenaVoidField.resize();
@@ -3843,6 +3869,20 @@ function confirmBattleTargetPick() {
 /** Select opens the list; an armed flank strikes. */
 function onBattleTargetPickFlank() {
     if (!isBattleTargetSelectionActive()) return;
+    if (isRowSelectBattleTargetContext()) {
+        const action = getRowSelectFlankAction();
+        if (!action) return;
+        if (action.confirm) {
+            confirmRowSelectBattleTarget();
+            return;
+        }
+        // Mark the row the way a tap on one of its cards would.
+        const isPlayer = targetContext.side === 'row-ally';
+        const board = isPlayer ? gameState.playerBoard : gameState.enemyBoard;
+        const col = (board?.[action.row] || []).findIndex(Boolean);
+        if (col >= 0) onTargetSelected(action.row, col, isPlayer);
+        return;
+    }
     if (getBattleTargetPick()) {
         confirmBattleTargetPick();
         return;
@@ -3850,9 +3890,62 @@ function onBattleTargetPickFlank() {
     openBattleTargetPicker();
 }
 
+/** Rows a row-select move can hit right now: those holding at least one card
+ *  on the targeted side, the same rows isTargetCell lights. */
+function getRowSelectViableRows(context = targetContext) {
+    const out = [];
+    for (let row = 0; row < 3; row++) {
+        if (getRowSelectTargets(row, context).length) out.push(row);
+    }
+    return out;
+}
+
+/** What the right flank offers while a row move is aimed: Confirm once a row is
+ *  marked, or Target when only one row can be hit (a single tap instead of
+ *  hunting for it on the board). Null when several rows are open: the board is
+ *  the picker then. */
+function getRowSelectFlankAction() {
+    if (!isRowSelectBattleTargetContext()) return null;
+    const selected = getRowSelectSelectedRow();
+    const viable = getRowSelectViableRows();
+    const row = selected >= 0 ? selected : (viable.length === 1 ? viable[0] : -1);
+    if (row < 0) return null;
+    const names = getRowSelectTargets(row).map((cell) => cell?.name).filter(Boolean).join(', ');
+    const rowLabel = `${ROW_NAMES[row] || `Row ${row + 1}`} Row`;
+    // "Confirm Middle Row" outgrows a phone flank, so Confirm moves the row
+    // down into the subline with the names; Target keeps the row as its title.
+    return selected >= 0
+        ? { row, confirm: true, title: 'Confirm', sub: names ? `${rowLabel} · ${names}` : rowLabel }
+        : { row, confirm: false, title: `Target ${rowLabel}`, sub: names };
+}
+
+function setTargetPickFlankText(btn, title, sub) {
+    const sig = `${title}|${sub || ''}`;
+    if (btn.dataset.tpSig === sig) return;
+    btn.dataset.tpSig = sig;
+    btn.classList.toggle('has-sub', Boolean(sub));
+    btn.innerHTML = sub
+        ? `<span class="tp-flank-title">${escapeHtml(title)}</span><span class="tp-flank-sub">${escapeHtml(sub)}</span>`
+        : escapeHtml(title);
+}
+
 function syncBattleTargetPickFlank() {
     const btn = document.getElementById('btnBattleTargetPick');
     if (!btn) return;
+    if (isRowSelectBattleTargetContext() && !usesLandscapeInspectorMenuDock()) {
+        const action = getRowSelectFlankAction();
+        btn.hidden = !action;
+        btn.classList.toggle('hidden', !action);
+        btn.classList.toggle('is-armed', Boolean(action));
+        if (!action) return;
+        btn.disabled = Boolean(targetContext?.confirming);
+        setTargetPickFlankText(btn, targetContext?.confirming ? 'Confirming…' : action.title, action.sub);
+        const label = action.sub ? `${action.title}: ${action.sub}` : action.title;
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        return;
+    }
+    btn.disabled = false;
     const usable = isBattleTargetSelectionActive()
         && !usesLandscapeInspectorMenuDock()
         && getBattleTargetCandidates().length > 0;
@@ -3864,7 +3957,7 @@ function syncBattleTargetPickFlank() {
     }
     const picked = getBattleTargetPick();
     btn.classList.toggle('is-armed', Boolean(picked));
-    btn.textContent = picked ? `Target ${picked.cell?.name || 'target'}` : 'Select';
+    setTargetPickFlankText(btn, picked ? `Target ${picked.cell?.name || 'target'}` : 'Select', '');
     btn.setAttribute('aria-label', picked
         ? `Strike ${picked.cell?.name || 'the chosen target'}`
         : 'Choose a target from a list');
@@ -3892,6 +3985,12 @@ function cancelSetupTargetSelection() {
 function cancelActiveTargetSelection() {
     if (isSetupTargetSelectionActive()) {
         cancelSetupTargetSelection();
+        return;
+    }
+    // A marked row backs out one step, to choosing the row; Cancel Move is
+    // the flank again from there.
+    if (isRowSelectBattleTargetContext() && getRowSelectSelectedRow() >= 0) {
+        clearRowSelectBattleTarget();
         return;
     }
     cancelBattleTargetSelection();
@@ -7195,12 +7294,14 @@ function syncActionBarAttention() {
 
     if (cancelMoveButton) {
         const show = targetingCamera || setupTargeting;
-        const label = setupTargeting ? 'Cancel' : 'Cancel Move';
+        const rowMarked = !setupTargeting && isRowSelectBattleTargetContext() && getRowSelectSelectedRow() >= 0;
+        const label = setupTargeting ? 'Cancel' : rowMarked ? 'Change Row' : 'Cancel Move';
         const changed = cancelMoveButton.hidden === show || cancelMoveButton.textContent !== label;
         cancelMoveButton.classList.toggle('hidden', !show);
         cancelMoveButton.hidden = !show;
         cancelMoveButton.textContent = label;
-        cancelMoveButton.setAttribute('aria-label', setupTargeting ? 'Cancel targeting' : 'Cancel move');
+        cancelMoveButton.disabled = rowMarked && Boolean(targetContext?.confirming);
+        cancelMoveButton.setAttribute('aria-label', setupTargeting ? 'Cancel targeting' : rowMarked ? 'Change row' : 'Cancel move');
         // The docked FAB picks its left flank (Cancel > Pass > Knight) from this
         // button's visibility, so re-seat the flanks when aiming starts or ends.
         if (changed && document.body.classList.contains('arena-fab-docked')) syncArenaFabPlayFlanks();
@@ -10417,7 +10518,14 @@ function applyInteractionState() {
     body.classList.toggle('targeting-active', targetingActive);
     body.classList.toggle('placement-active', placementActive);
     body.classList.toggle('battle-phase-active', battlePhaseActive);
+    const cameraChanged = body.classList.contains('mobile-battle-targeting-camera') !== mobileTargetingCamera;
     body.classList.toggle('mobile-battle-targeting-camera', mobileTargetingCamera);
+    // That class hides the parked Pass (display:none), and the dock reads
+    // visibility to pick its flanks. A flank sync that ran while the class was
+    // still on (leaving aiming) saw no Pass and seated the Knight alone, and
+    // nothing re-ran it once the class came off, so Pass stayed missing. Re-seat
+    // the flanks whenever the class flips.
+    if (cameraChanged && body.classList.contains('arena-fab-docked')) syncArenaFabPlayFlanks();
 
     boardArea?.classList.toggle('targeting-active', targetingActive);
     boardArea?.classList.toggle('placement-active', placementActive);
@@ -12643,9 +12751,11 @@ function loadoutStepBack() {
 // every step except the final review) repurposes the footer primary button as a
 // "next" control. On review, the button keeps the start/lock label that
 // applyLoadoutSummary assigned.
-// On a phone the deck/knight options are a sideways strip, so the current pick
-// can sit off-screen to the right. Entering the step brings it to the leading
-// edge; later re-renders (a pick) leave the strip where the player put it.
+// On a phone the deck/knight options are a sideways two-row strip, so the
+// current pick can sit off-screen to the right. Entering the step scrolls only
+// as far as it takes to show it: a pick already in view stays put, so the
+// options before it stay visible too. Later re-renders (a pick) leave the
+// strip where the player put it.
 function revealSelectedLoadoutOption(step) {
     const stripId = step === 'deck'
         ? (loadoutMode === 'saved' ? 'savedDeckOptions' : 'deckOptions')
@@ -12656,9 +12766,13 @@ function revealSelectedLoadoutOption(step) {
         if (strip.scrollWidth <= strip.clientWidth) return;
         const selected = strip.querySelector('.selected');
         if (!selected) return;
-        const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
-        const offset = selected.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-        strip.scrollLeft += offset - pad;
+        const style = getComputedStyle(strip);
+        const padL = parseFloat(style.paddingLeft) || 0;
+        const padR = parseFloat(style.paddingRight) || 0;
+        const card = selected.getBoundingClientRect();
+        const box = strip.getBoundingClientRect();
+        if (card.left < box.left + padL - 1) strip.scrollLeft += card.left - box.left - padL;
+        else if (card.right > box.right - padR + 1) strip.scrollLeft += card.right - box.right + padR;
     });
 }
 
@@ -18649,7 +18763,9 @@ function renderBattleCenterTargeting(ability, options = {}) {
         html += `<div class="bc-target-prompt" role="status" aria-label="${escapeHtmlAttribute(`${instructions.headline}. ${instructions.arrowHint}`)}">`
             + `<span>${escapeHtml(instructions.arrowHint)}</span></div>`;
     }
-    if (isRowSelectBattleTargetContext()) {
+    // On the docked phone layout the wings carry Confirm (right) and Change Row
+    // (left), so the panel does not repeat them as a second pair of buttons.
+    if (isRowSelectBattleTargetContext() && !usesBattleCenterLayout()) {
         html += options.inHud ? renderRowSelectBattleConfirm() : renderRowSelectBattleConfirm(true);
     }
     html += '</div>';
