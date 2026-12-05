@@ -350,14 +350,14 @@
     }
 
     const DEST = {
-        rootwild: { name: 'Rootwild Trail', hours: 4, provisions: 2, element: 'EARTH', blurb: 'The old forest road west of the Keep. Gathering and exploration.',
+        rootwild: { name: 'Rootwild Trail', hours: 0.75, lvHours: 4, provisions: 2, element: 'EARTH', blurb: 'The old forest road west of the Keep. Gathering and exploration.',
             loot: { timber: 40, fiber: 10, produce: 4, sunleaf: 6 }, xp: 120, prof: 40, bond: 30,
             encounters: ['pack', 'trail', 'ironwood', 'ambush', 'grove'] },
-        ruins: { name: 'Covenant Ruins', hours: 8, provisions: 4, element: 'METAL', blurb: 'Collapsed halls of the first Covenant. Ruins and materials.',
+        ruins: { name: 'Covenant Ruins', hours: 2, lvHours: 8, provisions: 4, element: 'METAL', blurb: 'Collapsed halls of the first Covenant. Ruins and materials.',
             loot: { stone: 30, ore: 20, timber: 20, relic: 1, fossil: 3, rune_stone: 1 }, xp: 240, prof: 80, bond: 40,
             encounters: ['rubble', 'hazard', 'seam', 'pack', 'sealed', 'ambush'] },
         // The first Covenant's flooded vault under the Ruins: the payoff of "The Sealed Door".
-        vault: { name: 'Sunken Vault', hours: 10, provisions: 4, element: 'WATER', blurb: 'Beneath the Covenant Ruins the first Covenant sealed a vault and let the river in. The map shows the way; its wards need Elemental Studies 10.',
+        vault: { name: 'Sunken Vault', hours: 8, provisions: 4, element: 'WATER', blurb: 'Beneath the Covenant Ruins the first Covenant sealed a vault and let the river in. The map shows the way; its wards need Elemental Studies 10.',
             loot: { relic: 4, rune_stone: 3, tide_pearl: 2, glass: 2, fossil: 2 }, xp: 400, prof: 120, bond: 60, levelMin: 10, levelMax: 16, bossLevel: 16, sighting: 0.12,
             encounters: ['hazard_tide', 'sealed', 'rubble', 'elite', 'boss'] },
         trial: { name: 'Legendary Bond Trial', special: true, hours: 8, provisions: 0, element: 'LIGHT', encounters: [], loot: {}, blurb: 'A solo journey with one Bond 100 companion.' },
@@ -365,8 +365,9 @@
     };
 
     // —— Chronicles routes as Dominion destinations ——
-    // Route minutes become hours at 8x (clamped 2–24h) so a 15-minute Chronicles patrol is a
-    // two-hour outing on the Keep's clock. Encounters come from the route's type, hazard,
+    // Route minutes map onto the Keep's clock along a curve: the first 15-minute patrol is a
+    // 10-minute outing so a new Keep sees results at once, and the long dungeons and grand
+    // circuits stretch to 8, 12, 15 and 24 hours. Encounters come from the route's type, hazard,
     // twists and boss instead of turn-based combat.
     const HAZARD_ENC = { heat: 'hazard_heat', storm: 'hazard_storm', tide: 'hazard_tide', forge: 'hazard_forge', maze: 'maze' };
     function routeEncounters(r) {
@@ -382,13 +383,21 @@
         if (r.bossId) add('boss');
         return out;
     }
+    // [Chronicles route minutes, Keep hours]; interpolated between points.
+    const ROUTE_CURVE = [[15, 1 / 6], [20, 0.25], [25, 1 / 3], [30, 0.5], [40, 0.75], [45, 1], [50, 1.5], [60, 2], [75, 3], [90, 4], [100, 5], [120, 6], [130, 8], [150, 10], [160, 12], [180, 15]];
+    const GRAND_HOURS = [8, 8, 12, 24, 24];
+    const curve = (pts, x) => {
+        if (x <= pts[0][0]) return pts[0][1];
+        for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); }
+        return pts[pts.length - 1][1];
+    };
     Object.keys(CH.routes || {}).forEach((id) => {
         const r = CH.routes[id];
-        const hours = Math.max(2, Math.min(24, Math.round(r.minutes / 7.5)));
+        const hours = r.type === 'GRAND' ? GRAND_HOURS[Math.min(4, r.tier || 1)] : curve(ROUTE_CURVE, r.minutes);
         const loot = {};
         (r.loot || []).forEach((l) => { loot[al(l.item)] = (loot[al(l.item)] || 0) + Math.max(1, Math.round((l.min + l.max) / 2 * l.chance * r.encounters / 3)); });
         DEST[id] = {
-            name: r.name, hours: hours, provisions: Math.max(1, Math.ceil(hours / 3)), element: r.element, blurb: r.blurb, region: r.region, type: r.type, tier: r.tier,
+            name: r.name, hours: hours, provisions: Math.max(1, Math.ceil(hours / 3)), lvHours: Math.max(2, Math.min(24, Math.round(r.minutes / 7.5))), element: r.element, blurb: r.blurb, region: r.region, type: r.type, tier: r.tier,
             loot: loot, lootTable: r.loot || [], xp: 20 * r.encounters, prof: 10 * r.encounters, bond: 20 + 3 * r.encounters, encounters: routeEncounters(r),
             rankReq: r.rankReq, reqs: r.requirements || [], hidden: r.hidden, levelMin: r.levelMin, levelMax: r.levelMax, bossId: r.bossId, bossLevel: r.bossLevel,
             sighting: r.sightingChance, hazardKind: r.hazard, twists: r.twists || [], chronicles: true,
@@ -572,10 +581,10 @@
             schema: SCHEMA, t: t, offset: 0, rev: 0, runs: 0, seq: 0,
             inv: inv,
             reserve: { ember: 0, frost: 0, storm: 0, ore: 0, produce: 0, provisions: 2 },
-            b: { hall: 1, woodlot: 0, archive: 0, storehouse: 0, yard: 0, front: 0, crews: 0 },
+            b: { hall: 1, woodlot: 0, archive: 0, storehouse: 0, yard: 0, front: 0, crews: 0, depot: 0 },
             siege: { nextAt: 0, n: 0, won: 0, last: null }, mentors: {},
             // Workshop level 0 = not built yet; each one is a construction project.
-            wsl: { forge: 0, fridge: 0, generator: 0, garden: 0, kitchen: 0, quarry: 0 }, annex: {},
+            wsl: { forge: 0, fridge: 0, generator: 0, garden: 0, kitchen: 0, quarry: 0 }, annex: {}, bins: {},
             wings: { sanctuary: 0, forge: 0, garden: 0, war_room: 0, stable: 0, library: 0 },
             stored: {}, loreOpen: { charter_three_promises: true }, visitors: { active: [], npc: {}, nextAt: t + 10 * MIN }, requests: [], tasks: {}, rapport: {}, placed: {}, placedEver: {},
             builds: [], rebirths: 0, events: [], nextEventAt: t + 12 * HOUR, market: null, crafted: {}, theme: 'covenant', biome: 'woodland', starter: '',
@@ -1187,7 +1196,18 @@
     const costMul = (s) => 1 + rebirths(s) * 0.15;
     const timeMul = (s) => Math.max(0.4, 1 - rebirths(s) * 0.1);
     const scaleCost = (s, m) => { const o = {}; Object.keys(m).forEach((k) => { o[k] = Math.round(m[k] * costMul(s)); }); return o; };
-    const timberCap = (s) => Math.round((300 + 300 * (s.b.storehouse || 0) + (s.crafted && s.crafted.covenant_crates ? 75 : 0)) * (1 + rebirths(s) * 0.2));
+    // Early storage: the Stockpile ladder needs no Storehouse, so a new Keep can bank more Timber and
+    // let every room fill longer before the Storehouse (Woodlot 2) and annexes (Builder's Yard) open.
+    // [name, timber, materials, seconds, hall level, Timber store added].
+    const DEPOT = { 1: ['Clear a Timber Stockpile', 40, {}, 900, 1, 100], 2: ['Roof the Stockpile', 90, { stone: 8 }, 3600, 1, 150], 3: ['Raise the Covenant Depot', 160, { stone: 16 }, 10800, 2, 200] };
+    const DEPOT_MAX = 3;
+    const depotLvl = (s) => Math.min(DEPOT_MAX, s.b.depot || 0);
+    const depotTimber = (s) => { let n = 0; for (let i = 1; i <= depotLvl(s); i++) n += DEPOT[i][5]; return n; };
+    // Per-room store bins: each level lets that one room hold 25% longer. [name, timber, materials, seconds, hall level].
+    const BINS = { 1: ['Stack store bins in the', 25, {}, 600, 1], 2: ['Raise store racks in the', 60, { stone: 6 }, 2400, 1], 3: ['Dig a store cellar under the', 120, { stone: 14 }, 7200, 2] };
+    const BINS_MAX = 3;
+    const binsLvl = (s, id) => Math.min(BINS_MAX, (s.bins && s.bins[id]) || 0);
+    const timberCap = (s) => Math.round((300 + 300 * (s.b.storehouse || 0) + depotTimber(s) + (s.crafted && s.crafted.covenant_crates ? 75 : 0)) * (1 + rebirths(s) * 0.2));
     const crews = (s) => 1 + ((s.b.yard || 0) >= 1 ? 1 : 0) + Math.min(2, s.b.crews || 0);
     // [name, timber, materials, seconds, hall level] for the third and fourth construction crews.
     const CREW_PROJECTS = { 3: ['Hire a Third Crew', 300, { stone: 40, silver: 1500, crowns: 1000 }, 43200, 4], 4: ['Hire a Fourth Crew', 600, { living_mortar: 8, silver: 4000, crowns: 3000 }, 86400, 6] };
@@ -1243,11 +1263,15 @@
     const defenders = (s) => Object.keys(s.comps).filter((id) => s.comps[id].joined && s.comps[id].job.kind === 'front' && !onExpedition(s, id));
 
     // Every buildable project, generated from current levels; finished ones drop out.
+    // Project tables keep their original durations; this curve compresses them so early builds take
+    // 10–30 minutes and the deepest tiers top out at 24 hours. [original hours, hours now].
+    const BUILD_CURVE = [[0.25, 1 / 6], [0.5, 0.25], [0.75, 1 / 3], [1, 0.5], [1.5, 0.75], [2, 1], [3, 1.5], [4, 2], [6, 3], [8, 4], [12, 6], [16, 8], [24, 12], [36, 15], [48, 18], [72, 24]];
+    const buildSecs = (secs) => Math.round(curve(BUILD_CURVE, secs / 3600) * 3600);
     function projectList(s) {
         const P = [];
         const push = (id, group, name, timber, mats, secs, effect, block) => {
             const cost = scaleCost(s, Object.assign(timber ? { timber: timber } : {}, ka(mats)));
-            P.push({ id: id, group: group, name: name, cost: cost, ms: Math.round(secs * 1000 * timeMul(s)), effect: effect, block: block || '' });
+            P.push({ id: id, group: group, name: name, cost: cost, ms: Math.round(buildSecs(secs) * 1000 * timeMul(s)), rank: Math.round(secs / 3600 * 30), effect: effect, block: block || '' });
         };
         const busy = (id) => (s.builds || []).some((b) => b.id === id);
         if (s.b.archive < 1) push('archive', 'Archive', 'Restore the Living Archive', 60, { tempered_glass: 3 }, 8 * 3600, 'Opens Elemental Studies and Runecrafting for the Knight, and the Archive’s lore.');
@@ -1267,6 +1291,16 @@
             const n = s.b.storehouse + 1, d = STORE_DEEP[n];
             push('storehouse_' + n, 'Storehouse', d[0], d[1], d[2], d[3], 'Timber store +300 more; every room’s stores hold 25% longer.', s.b.hall < d[4] ? 'Needs ' + HALL_RANKS[d[4] - 1] + ' (Hall ' + d[4] + ').' : '');
         }
+        if (depotLvl(s) < DEPOT_MAX) {
+            const n = depotLvl(s) + 1, d = DEPOT[n];
+            push('depot_' + n, 'Storehouse', d[0], d[1], d[2], d[3], 'Timber store +' + d[5] + '; every room’s stores hold 10% longer.', s.b.hall < d[4] ? 'Needs ' + HALL_RANKS[d[4] - 1] + ' (Hall ' + d[4] + ').' : '');
+        }
+        ['woodlot'].concat(Object.keys(WS)).forEach((r) => {
+            const built = r === 'woodlot' ? s.b.woodlot >= 1 : wsBuilt(s, r);
+            if (!built || binsLvl(s, r) >= BINS_MAX) return;
+            const n = binsLvl(s, r) + 1, d = BINS[n], nm = r === 'woodlot' ? 'Woodlot' : WS[r].name;
+            push('bins_' + r + '_' + n, r === 'woodlot' ? 'Woodlot' : 'Workshops', d[0] + ' ' + nm, d[1], d[2], d[3], nm + ' stores hold 25% longer (' + n + '/' + BINS_MAX + ').', s.b.hall < d[4] ? 'Needs ' + HALL_RANKS[d[4] - 1] + ' (Hall ' + d[4] + ').' : '');
+        });
         if (s.b.yard && (s.b.crews || 0) < 2) {
             const n = 3 + (s.b.crews || 0), d = CREW_PROJECTS[n];
             push('crew_' + n, 'Builder’s Yard', d[0], d[1], d[2], d[3], 'Construction crew ' + n + ': one more build at a time.', s.b.hall < d[4] ? 'Needs ' + HALL_RANKS[d[4] - 1] + ' (Hall ' + d[4] + ').' : '');
@@ -1316,6 +1350,8 @@
         else if ((m = id.match(/^front_(\d)$/))) s.b.front = Math.max(s.b.front || 0, +m[1]);
         else if ((m = id.match(/^ws_(\w+)_([2-8])$/))) s.wsl[m[1]] = Math.max(s.wsl[m[1]] || 0, +m[2]);
         else if ((m = id.match(/^annex_(\w+)$/))) s.annex[m[1]] = true;
+        else if ((m = id.match(/^depot_(\d)$/))) s.b.depot = Math.max(s.b.depot || 0, +m[1]);
+        else if ((m = id.match(/^bins_(\w+)_(\d)$/))) { s.bins = s.bins || {}; s.bins[m[1]] = Math.max(s.bins[m[1]] || 0, +m[2]); }
         else if ((m = id.match(/^wing_(\w+)_(\d)$/))) s.wings[m[1]] = Math.max(s.wings[m[1]] || 0, +m[2]);
     }
     function projectLabel(id) { const p = (S && projectList(Object.assign({}, S, { builds: [] }))).find((x) => x.id === id); return p ? p.name : titleCase(id); }
@@ -1332,7 +1368,7 @@
         if (buildBlock(s, id)) return false;
         const p = projectList(s).find((x) => x.id === id);
         spend(s, p.cost);
-        s.builds.push({ id: id, name: p.name, startAt: s.t, endAt: s.t + p.ms });
+        s.builds.push({ id: id, name: p.name, startAt: s.t, endAt: s.t + p.ms, rank: p.rank });
         logEvent(s, 'Construction started: ' + p.name + '.');
         s.rev++;
         return true;
@@ -1344,7 +1380,8 @@
         keepEvent(s, 'CONSTRUCTION');
         logEvent(s, bd.name + ' is complete.');
         FRESH.push(bd.name + ' is complete.');
-        grantRank(s, Math.round((bd.endAt - bd.startAt) / HOUR * 30));
+        // Rank follows the project's original length so shorter builds do not slow Knight Rank gates.
+        grantRank(s, bd.rank != null ? bd.rank : Math.round((bd.endAt - bd.startAt) / HOUR * 30));
         s.rev++;
     }
 
@@ -1754,8 +1791,8 @@
             st[k] = Math.min(cap, (st[k] || 0) + rates[k] * h);
         });
     }
-    // Hours a room holds before it stops filling: Storehouse levels, an annex and each tool tier deepen it.
-    const storeHours = (s, id) => STORE_HOURS * (1 + 0.25 * (s.b.storehouse || 0)) * (s.annex[id] ? 1.5 : 1) * (1 + 0.25 * toolTiers(s, id));
+    // Hours a room holds before it stops filling: Storehouse and Stockpile levels, the room's bins, an annex and each tool tier deepen it.
+    const storeHours = (s, id) => STORE_HOURS * (1 + 0.25 * (s.b.storehouse || 0) + 0.1 * depotLvl(s)) * (1 + 0.25 * binsLvl(s, id)) * (s.annex[id] ? 1.5 : 1) * (1 + 0.25 * toolTiers(s, id));
     const storedOf = (s, id) => s.stored[id] || {};
     const storedCount = (s, id) => Object.keys(storedOf(s, id)).reduce((a, k) => a + fl(storedOf(s, id)[k]), 0);
     function storeFill(s, id) {
@@ -1849,7 +1886,7 @@
         spend(s, r.cost);
         s.rebirths = r.n;
         // Rapport, lore, voices, crafts and the Knight carry over; the Keep's buildings start again.
-        s.b.hall = 1; s.b.woodlot = 1; s.b.storehouse = 0; s.b.yard = 0; s.b.front = 0; s.b.crews = 0;
+        s.b.hall = 1; s.b.woodlot = 1; s.b.storehouse = 0; s.b.yard = 0; s.b.front = 0; s.b.crews = 0; s.b.depot = 0; s.bins = {};
         Object.keys(WS).forEach((w) => { s.wsl[w] = s.wsl[w] ? 1 : 0; s.annex[w] = false; });
         s.inv.timber = Math.max(s.inv.timber, 80 + 120 * r.n);
         RAW.forEach((k) => { s.inv[k] = 0; });
@@ -2170,7 +2207,7 @@
         const ess = 'essence_' + d.element.toLowerCase();
         total[ess] = (total[ess] || 0) + 2;
         x.party.forEach((id) => { const e = 'essence_' + C(id).el; total[e] = (total[e] || 0) + 1; });
-        const avgLevel = d.levelMin ? (d.levelMin + d.levelMax) / 2 : 2 + (d.hours || 4) / 4;
+        const avgLevel = d.levelMin ? (d.levelMin + d.levelMax) / 2 : 2 + (d.lvHours || d.hours || 4) / 4;
         total.crowns = (total.crowns || 0) + Math.round(((CH.realm && CH.realm.crownsPerLevel) || 2) * avgLevel * okN);
         add(s, total);
         const minutes = Math.round((x.endAt - x.startAt) / MIN);
@@ -4533,7 +4570,7 @@
     function produceCard(id) {
         const rates = id === 'woodlot' ? { timber: woodlotRate(S) } : workshopRates(S, id), st = storedOf(S, id), helper = helperOf(S, id), n = storedCount(S, id), bm = biomeMul(S, id), bio = biomeOf(S);
         const keys = Object.keys(rates).filter((k) => rates[k] > 0);
-        return '<section class="ck-card"><div class="ck-row"><h3>🧺 Stores</h3>' + chip(Math.round(storeFill(S, id) * 100) + '% full') + '</div>' +
+        return '<section class="ck-card"><div class="ck-row"><h3>🧺 Stores</h3>' + chip(Math.round(storeFill(S, id) * 100) + '% full · holds ' + (Math.round(storeHours(S, id) * 10) / 10) + 'h') + '</div>' +
             barP(storeFill(S, id) * 100, 'is-fat') + '<p class="ck-small">' + (keys.length ? keys.map((k) => fmtRate(rates[k]) + ' ' + esc(itemName(k)) + '/h').join(' · ') : 'Not producing.') + (damaged(S, id === 'hall' ? 'great_hall' : id) ? ' <span class="ck-warn">Damaged: repair it in Upkeep.</span>' : '') + '</p>' +
             '<p class="ck-small ' + (bm > 1 ? 'ck-good' : bm < 1 ? 'ck-warn' : 'ck-muted') + '">' + bio.icon + ' ' + esc(bio.name) + ': ' + (bm === 1 ? 'no location modifier' : (bm > 1 ? '+' : '−') + Math.round(Math.abs(bm - 1) * 100) + '% output') + '.</p>' +
             (Object.keys(st).length ? lootRow(Object.fromEntries(Object.keys(st).map((k) => [k, fl(st[k])]))) : '') +
@@ -4596,7 +4633,7 @@
         if (id === 'woodlot') {
             return produceCard('woodlot') + '<section class="ck-card"><h3>🪓 The Knight</h3><p class="ck-small">' + (S.exp ? 'Away on the road.' : S.knight.task.kind === 'gather' && S.knight.task.id === 'chop_pine' ? 'Cutting pine here: ' + fmtRate(knightRates(S).gain.timber || 0) + ' Timber/h straight to storage.' : 'Working elsewhere.') + '</p>' +
                 (!S.exp && !(S.knight.task.kind === 'gather' && S.knight.task.id === 'chop_pine') ? '<div class="ck-actions"><button type="button" class="ck-btn is-sm" data-act="task" data-arg="gather:chop_pine">Cut pine here</button></div>' : '') + '</section>' +
-                roomCrafts('woodlot') + projects(/^(woodlot_[2-6]|wing_stable)/);
+                roomCrafts('woodlot') + projects(/^(woodlot_[2-6]|bins_woodlot_\d|wing_stable)/);
         }
         if (WS[id]) {
             const rs = Object.keys(RECIPES).filter((r) => RECIPES[r].pair.includes(id));
@@ -4605,7 +4642,7 @@
                 const on = activeRecipes(S).includes(r);
                 return '<li class="' + (on ? 'is-on' : '') + '"><b>' + esc(RECIPES[r].name) + '</b> <span class="ck-small">' + esc(WS[RECIPES[r].pair[0]].name + ' + ' + WS[RECIPES[r].pair[1]].name) + '</span><span class="ck-small ck-muted">' + (on ? 'Linked and refining.' : 'Face the two sockets at each other in the Quarter.') + '</span></li>';
             }).join('') + '</ul><div class="ck-actions"><button type="button" class="ck-btn is-sm" data-act="room" data-arg="quarter">Arrange the Quarter</button></div></section>' +
-                roomCrafts(id) + projects(new RegExp('^(ws_' + id + '_[2-8]|annex_' + id + ')$'));
+                roomCrafts(id) + projects(new RegExp('^(ws_' + id + '_[2-8]|annex_' + id + '|bins_' + id + '_\\d)$'));
         }
         if (id === 'archive') {
             if (S.b.archive < 1) return '<section class="ck-card"><p class="ck-small">' + esc(BUILDINGS.archive.blurb) + '</p></section>' + projects(/^archive$/);
@@ -4635,7 +4672,7 @@
         return '<section class="ck-card"><h3>🏛️ ' + esc(HALL_RANKS[S.b.hall - 1]) + '</h3><p class="ck-small">Keep rank ' + S.b.hall + ' of 8. Each rank adds 5% to Keep production and opens new projects.</p>' +
             '<p class="ck-small ck-muted">' + esc(S.exp ? 'The Knight is away on ' + expTitle(S.exp) + '.' : S.knight.task.kind === 'idle' ? 'The Knight rests by the hearth.' : 'The Knight is working: ' + taskLabel(S) + '.') + '</p>' +
             '<h4>Hall banners</h4><div class="ck-pills">' + HALL_THEMES.map((t) => { const lock = S.b.hall < t[3]; return '<button type="button" class="ck-pill' + (S.theme === t[0] ? ' is-on' : '') + '" data-act="theme" data-arg="' + t[0] + '"' + (lock ? ' disabled' : '') + ' style="box-shadow:inset 3px 0 ' + t[2] + '">' + esc(t[1]) + (lock ? ' · Hall ' + t[3] : '') + '</button>'; }).join('') + '</div></section>' +
-            favorCard() + roomCrafts('great_hall') + projects(/^(hall_|yard|storehouse|wing_war_room)/) + rebirthCard();
+            favorCard() + roomCrafts('great_hall') + projects(/^(hall_|yard|storehouse|depot_|wing_war_room)/) + rebirthCard();
     }
     function quarterActions() {
         let h = '<section class="ck-card"><p class="ck-small">' + (arranging ? 'Tap a workshop, then an empty plot to move it. Rotate turns all of its notches; two notches facing each other make a link.' : 'Every workshop produces on its own. Two notches facing each other on neighbouring plots make a link, and linked pairs refine automatically from storage. Upgrade a workshop to open more notches. Tap a workshop to step inside.') + '</p>' +
@@ -4968,6 +5005,26 @@
         FAB.face = key;
     }
 
+    // The project that builds a room from nothing (Restore the Archive, Raise the Woodlot, Build a workshop…).
+    function roomBuildId(room) {
+        if (room === 'archive') return S.b.archive < 1 ? 'archive' : '';
+        if (room === 'woodlot') return S.b.woodlot < 1 ? 'woodlot_1' : '';
+        if (room === 'front') return (S.b.front || 0) < 1 ? 'front_1' : '';
+        if (WS[room]) return wsBuilt(S, room) ? '' : 'ws_' + room + '_1';
+        return '';
+    }
+    // A blocked build keeps its wing, greyed out; the room panel says why in full.
+    function roomBuildWing(room) {
+        const id = roomBuildId(room);
+        if (!id) return null;
+        const on = (S.builds || []).find((b) => b.id === id);
+        if (on) return { ico: '⏳', kicker: room === 'archive' ? 'Restoring' : 'Building', html: eta(on.endAt), act: 'dfab-sec', wait: true };
+        const p = projectList(S).find((x) => x.id === id);
+        if (!p) return null;
+        const block = buildBlock(S, id), verb = room === 'archive' ? 'Restore' : 'Build';
+        const why = !block ? verb : /crew is busy/.test(block) ? verb + ' · crews busy' : /materials/.test(block) ? verb + ' · needs materials' : /Storehouse/.test(block) ? verb + ' · needs storage' : verb + ' · locked';
+        return { ico: '🔨', kicker: why, label: room === 'archive' ? 'Living Archive' : roomTitle(room), act: 'build', arg: id, gold: !block, disabled: !!block };
+    }
     // The right wing: the one thing this screen most wants done next.
     function smartAction() {
         const tab = S.ui.tab, stored = storedTotal();
@@ -4975,7 +5032,11 @@
         const unseen = S.reports.find((r) => !r.seen);
         if (unseen) return { ico: '📜', kicker: 'New report', label: reportTitle(unseen), act: 'report', arg: unseen.id, gold: true };
         if (tab === 'base') {
+            // Inside a room that is not built yet, building it is the point of being there, so it outranks Collect.
+            const rb = S.ui.room && roomBuildWing(S.ui.room);
+            if (rb && !rb.wait) return rb;
             if (collect) return collect;
+            if (rb) return rb;
             const n = baseCounts(), sec = S.ui.base || 'grounds';
             if (n.visitors && sec !== 'visitors') return { ico: '🚪', kicker: 'Visitors', label: n.visitors + ' waiting', act: 'base-sec', arg: 'visitors' };
             const ready = projectList(S).find((p) => !buildBlock(S, p.id));
