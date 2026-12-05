@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -59,6 +60,53 @@ class CampaignServiceTest {
         assertEquals(List.of("sundile"), run.arenaPreset);
         assertTrue(run.unlockedLandIds.contains("fire"));
         assertEquals("fire", run.currentLandId);
+    }
+
+    @Test
+    void roomsSaveTheInteriorWithoutChangingTheOutdoorArea() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        campaign.visitRoom(run.token, "forge");
+        assertEquals("forge", campaign.runView(run).get("interior"));
+        assertEquals("sanctuary", run.area);
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "lodge"));
+        campaign.visitRoom(run.token, null);
+        assertNull(run.interior);
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "forge"));
+    }
+
+    @Test
+    void shopValidatesStockAndFundsBeforeCharging() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "vital-seed"));
+        campaign.visitRoom(run.token, "provisions");
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "ironbark-plate"));
+        campaign.buyRoomItem(run.token, "vital-seed");
+        assertEquals(8, run.gold);
+        assertTrue(run.items.contains("vital-seed"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "swift-feather"));
+        assertEquals(8, run.gold);
+        assertEquals(List.of("oak-charm", "vital-seed"), run.items);
+    }
+
+    @Test
+    void sideQuestRequiresAnOutdoorObjectiveAndPaysOnlyOnce() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        String questId = "missing-supplies";
+        campaign.visitRoom(run.token, "lodge");
+        campaign.advancePlaceQuest(run.token, questId, "accept");
+        assertThrows(IllegalArgumentException.class, () -> campaign.advancePlaceQuest(run.token, questId, "claim"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.advancePlaceQuest(run.token, questId, "inspect"));
+        campaign.visitRoom(run.token, null);
+        campaign.setArea(run.token, "wildlands");
+        campaign.advancePlaceQuest(run.token, questId, "inspect");
+        campaign.setArea(run.token, "sanctuary");
+        campaign.visitRoom(run.token, "lodge");
+        campaign.advancePlaceQuest(run.token, questId, "claim");
+        assertEquals(CampaignPlaces.QuestStage.COMPLETE, run.placeQuests.get(questId));
+        assertEquals(44, run.gold);
+        assertThrows(IllegalArgumentException.class, () -> campaign.advancePlaceQuest(run.token, questId, "claim"));
+        assertEquals(44, run.gold);
     }
 
     @Test

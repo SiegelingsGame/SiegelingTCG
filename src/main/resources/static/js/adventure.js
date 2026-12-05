@@ -798,11 +798,11 @@
     guardViewportZoom();
     wireStaticButtons();
     bindSiegeFab();
+    mountShieldNavigation();
     if (campaignBattle) {
       bootCampaignBattle();
       return;
     }
-    mountShieldNavigation();
     // Prefer the account checkpoint over this device's old token so phone and
     // desktop always resume the same signed-in expedition. Guests retain the
     // local token fallback, and a transient account lookup failure does not
@@ -1475,7 +1475,14 @@
   }
 
   function quitRun() {
-    if (state.busy || !confirm('Save this expedition and return to Play?')) return;
+    if (state.busy) return;
+    if (campaignBattle) {
+      if (confirm('Return to Adventure? You can resume this wild encounter there.')) {
+        window.location.replace(CAMPAIGN_PATH);
+      }
+      return;
+    }
+    if (!confirm('Save this expedition and return to Play?')) return;
     state.busy = true;
     setRunMenuBusy(true, 'Saving before exit...');
     api('/api/siege/run/save', { method: 'POST', body: { token: token() } })
@@ -4481,6 +4488,10 @@
       ult.classList.toggle('hidden', over);
       ult.disabled = !(b.knight && b.knight.ultReady && canAct);
     }
+    var aimedCard = sfab && sfab.aimCardId && (b.hand || []).find(function (card) {
+      return card.instanceId === sfab.aimCardId;
+    });
+    if (aimedCard) syncAimPlayButton(aimedCard, b);
   }
 
   // ---- battle stage ----------------------------------------------------
@@ -6417,6 +6428,7 @@
         b.phase === 'WON' ? 'Victory!' : 'Defeat'));
       var cont = el('button', 'siege-btn primary',
         campaignBattle ? 'Return to Adventure' : (b.phase === 'WON' ? 'Claim Rewards' : 'End Expedition'));
+      cont.disabled = state.busy;
       cont.addEventListener('click', continueRun);
       wrap.appendChild(cont);
       hand.appendChild(wrap);
@@ -6531,7 +6543,7 @@
     EVOLVE: { source: '#ffe9a8', target: '#ffd066', glow: '#ffe080' },
     default: { source: '#ffd28a', target: '#ff9a3c', glow: '#ffbd70' }
   };
-  var dragArrowState = { active: false, raf: 0, palette: null, ghost: null, snapEl: null, startedAt: 0 };
+  var dragArrowState = { active: false, raf: 0, source: null, target: null, path: null, startedAt: 0 };
 
   function dragArrowPalette(card) {
     return DRAG_ARROW_PALETTES[card.effect] || DRAG_ARROW_PALETTES.default;
@@ -6545,6 +6557,10 @@
       layer.classList.add('siege-target-arrow-layer');
       layer.setAttribute('aria-hidden', 'true');
       layer.setAttribute('focusable', 'false');
+      layer.innerHTML = '<path fill="none" stroke-width="10" stroke-linecap="round" opacity="0.2"/>' +
+        '<path fill="none" stroke-width="2.5" stroke-linecap="round" opacity="0.95"/>' +
+        '<path fill="none" pathLength="1" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.06 0.106" opacity="0.65"/>' +
+        '<polygon opacity="0.92"/><circle fill="none" stroke-width="2"/>';
       document.body.appendChild(layer);
     }
     return layer;
@@ -6580,72 +6596,41 @@
     };
   }
 
-  function dragArrowGhostCenter() {
-    var ghost = dragArrowState.ghost;
-    if (!ghost) return null;
-    var rect = ghost.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    return { x: rect.left + (rect.width / 2), y: rect.top + (rect.height / 2) };
-  }
-
-  function dragArrowSnapCenter() {
-    var el = dragArrowState.snapEl;
+  function dragArrowPoint(el, verticalFraction) {
     if (!el) return null;
     var rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    return { x: rect.left + (rect.width / 2), y: rect.top + (rect.height * 0.42) };
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height * verticalFraction };
   }
 
   function drawDragArrow(timestamp) {
+    dragArrowState.raf = 0;
     if (!dragArrowState.active) return;
+    var source = dragArrowState.source;
+    var target = dragArrowState.target;
+    if (!source || !target) return;
     var svg = ensureDragArrowLayer();
-    var w = window.innerWidth;
-    var h = window.innerHeight;
-    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-    svg.setAttribute('width', String(w));
-    svg.setAttribute('height', String(h));
-
-    var source = dragArrowGhostCenter();
-    var target = dragArrowSnapCenter();
-    if (!target && dragArrowState.pointerX != null) {
-      target = { x: dragArrowState.pointerX, y: dragArrowState.pointerY };
-    }
-    if (!source || !target) {
-      svg.innerHTML = '';
-      if (dragArrowState.active) dragArrowState.raf = window.requestAnimationFrame(drawDragArrow);
-      return;
-    }
-
-    var palette = dragArrowState.palette || DRAG_ARROW_PALETTES.default;
-    var control = dragArrowControlPoint(source, target, h / 2);
+    var shapes = svg.children;
+    var control = dragArrowControlPoint(source, target, window.innerHeight / 2);
     var path = dragArrowPath(source, control, target);
+    if (path !== dragArrowState.path) {
+      dragArrowState.path = path;
+      for (var i = 0; i < 3; i++) shapes[i].setAttribute('d', path);
+      var tail = dragArrowQuadPoint(source, control, target, 0.965);
+      var angle = Math.atan2(target.y - tail.y, target.x - tail.x);
+      var leftX = target.x - Math.cos(angle - 0.52) * 14;
+      var leftY = target.y - Math.sin(angle - 0.52) * 14;
+      var rightX = target.x - Math.cos(angle + 0.52) * 14;
+      var rightY = target.y - Math.sin(angle + 0.52) * 14;
+      shapes[3].setAttribute('points', target.x + ',' + target.y + ' ' + leftX + ',' + leftY + ' ' + rightX + ',' + rightY);
+      shapes[4].setAttribute('cx', target.x);
+      shapes[4].setAttribute('cy', target.y);
+    }
     var elapsed = Math.max(0, timestamp - dragArrowState.startedAt);
-    var dashPhase = (elapsed * 0.0006) % 1;
-    var tail = dragArrowQuadPoint(source, control, target, 0.965);
-    var angle = Math.atan2(target.y - tail.y, target.x - tail.x);
-    var size = 14;
-    var spread = 0.52;
-    var left = {
-      x: target.x - (Math.cos(angle - spread) * size),
-      y: target.y - (Math.sin(angle - spread) * size)
-    };
-    var right = {
-      x: target.x - (Math.cos(angle + spread) * size),
-      y: target.y - (Math.sin(angle + spread) * size)
-    };
-    var shapes = [];
-    shapes.push('<path d="' + path + '" fill="none" stroke="' + palette.glow + '" stroke-width="10" stroke-linecap="round" opacity="0.2"/>');
-    shapes.push('<path d="' + path + '" fill="none" stroke="' + palette.source + '" stroke-width="2.5" stroke-linecap="round" opacity="0.95"/>');
-    shapes.push('<path d="' + path + '" fill="none" pathLength="1" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.06 0.106" stroke-dashoffset="' + (-dashPhase).toFixed(3) + '" opacity="0.65"/>');
-    shapes.push('<polygon points="' + target.x.toFixed(1) + ',' + target.y.toFixed(1) + ' ' +
-      left.x.toFixed(1) + ',' + left.y.toFixed(1) + ' ' +
-      right.x.toFixed(1) + ',' + right.y.toFixed(1) + '" fill="' + palette.target + '" opacity="0.92"/>');
-    var pulse = Math.sin(elapsed * 0.01);
-    var ringRadius = 8 + (4 * ((pulse + 1) / 2));
-    shapes.push('<circle cx="' + target.x.toFixed(1) + '" cy="' + target.y.toFixed(1) + '" r="' + ringRadius.toFixed(1) + '" fill="none" stroke="' + palette.target + '" stroke-width="2" opacity="' + (0.22 + (0.2 * ((pulse + 1) / 2))).toFixed(3) + '"/>');
-    shapes.push('<circle cx="' + source.x.toFixed(1) + '" cy="' + source.y.toFixed(1) + '" r="12" fill="' + palette.source + '" opacity="0.16"/>');
-    shapes.push('<circle cx="' + source.x.toFixed(1) + '" cy="' + source.y.toFixed(1) + '" r="5" fill="' + palette.source + '" opacity="0.55"/>');
-    svg.innerHTML = shapes.join('');
+    shapes[2].setAttribute('stroke-dashoffset', -((elapsed * 0.0006) % 1));
+    var pulse = (Math.sin(elapsed * 0.01) + 1) / 2;
+    shapes[4].setAttribute('r', 8 + 4 * pulse);
+    shapes[4].setAttribute('opacity', 0.22 + 0.2 * pulse);
     svg.classList.add('is-active');
     dragArrowState.raf = window.requestAnimationFrame(drawDragArrow);
   }
@@ -6670,39 +6655,44 @@
     return true;
   }
 
-  function startDragArrow(card, ghostEl) {
-    if (!card.needsTarget) return;
-    if (dragArrowState.raf) window.cancelAnimationFrame(dragArrowState.raf);
+  function startDragArrow(card, ghostEl, clientX, clientY) {
+    clearDragArrow();
+    var source = dragArrowPoint(ghostEl, 0.5);
+    if (!source) return;
+    // The ghost translates with the pointer. Measure once and carry its
+    // centre along with each move instead of measuring the card every frame.
+    dragArrowState.offsetX = source.x - clientX;
+    dragArrowState.offsetY = source.y - clientY;
+    var svg = ensureDragArrowLayer();
+    var palette = dragArrowPalette(card);
+    var shapes = svg.children;
+    svg.setAttribute('viewBox', '0 0 ' + window.innerWidth + ' ' + window.innerHeight);
+    shapes[0].setAttribute('stroke', palette.glow);
+    shapes[1].setAttribute('stroke', palette.source);
+    shapes[3].setAttribute('fill', palette.target);
+    shapes[4].setAttribute('stroke', palette.target);
     dragArrowState.active = true;
-    dragArrowState.palette = dragArrowPalette(card);
-    dragArrowState.ghost = ghostEl;
-    dragArrowState.snapEl = null;
-    dragArrowState.pointerX = null;
-    dragArrowState.pointerY = null;
     dragArrowState.startedAt = performance.now();
-    dragArrowState.raf = window.requestAnimationFrame(drawDragArrow);
   }
 
   function updateDragArrow(clientX, clientY, snapEl) {
     if (!dragArrowState.active) return;
-    dragArrowState.pointerX = clientX;
-    dragArrowState.pointerY = clientY;
-    dragArrowState.snapEl = snapEl || null;
+    dragArrowState.source = { x: clientX + dragArrowState.offsetX, y: clientY + dragArrowState.offsetY };
+    dragArrowState.target = dragArrowPoint(snapEl, 0.42) || { x: clientX, y: clientY };
+    if (!dragArrowState.raf) dragArrowState.raf = window.requestAnimationFrame(drawDragArrow);
   }
 
   function clearDragArrow() {
     dragArrowState.active = false;
-    dragArrowState.ghost = null;
-    dragArrowState.snapEl = null;
+    dragArrowState.source = null;
+    dragArrowState.target = null;
+    dragArrowState.path = null;
     if (dragArrowState.raf) {
       window.cancelAnimationFrame(dragArrowState.raf);
       dragArrowState.raf = 0;
     }
     var svg = document.getElementById('siegeDragArrowLayer');
-    if (svg) {
-      svg.classList.remove('is-active');
-      svg.innerHTML = '';
-    }
+    if (svg) svg.classList.remove('is-active');
   }
 
   /** Tear down any in-flight card drag (ghost, arrow, hover rings). Safe to
@@ -6757,7 +6747,7 @@
       // Targeted drag: dim the arena behind the overlays so the lock-on ring +
       // trajectory arc read as the focus (CSS scrim keyed off this body class).
       if (cardNeedsSpriteTarget(card, state.run.battle)) {
-        startDragArrow(card, ghost);
+        startDragArrow(card, ghost, clientX, clientY);
         document.body.classList.add('siege-drag-active');
       }
     }
@@ -8030,7 +8020,9 @@
         '<button type="button" class="sfab-tile" data-go="quick"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quick + '</span><b>Quick Move</b><small>' + (b.hand || []).length + ' cards by cost</small></button>' +
         '<button type="button" class="sfab-tile" data-act="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>Soundtrack</small></button>' +
         '<button type="button" class="sfab-tile" data-go="help"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.help + '</span><b>Help</b><small>How battles work</small></button>' +
-        '<button type="button" class="sfab-tile is-danger" data-act="quit"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quit + '</span><b>Quit</b><small>Saves the run</small></button>' +
+        '<button type="button" class="sfab-tile' + (campaignBattle ? '' : ' is-danger') + '" data-act="quit"><span class="sfab-tile-ico">' +
+        SFAB_TILE_ICON.quit + '</span><b>' + (campaignBattle ? 'Return to Adventure' : 'Quit') + '</b><small>' +
+        (campaignBattle ? 'Resume this encounter later' : 'Saves the run') + '</small></button>' +
       '</div>';
     } else if (page === 'knight') {
       html = battleMenuPlate(k) +
@@ -8556,17 +8548,26 @@
         (cost ? '<div class="sfab-move-cost">' + pips + '<span>' + (short ? 'Need ' + short + ' more' : ap + ' AP held') + '</span></div>' : '') +
       '</div>';
     panel.classList.remove('hidden');
-    var play = $('aimPlayBtn');
-    var ready = card.playable && (!needsTarget || Boolean(sfab.aimTargetId));
-    play.textContent = !card.playable ? (short ? 'Need ' + short + ' AP' : 'Can\'t play')
-      : needsTarget && !sfab.aimTargetId ? 'Pick a target'
-      : 'Play' + (cost ? ' · ' + cost + ' AP' : '');
-    play.classList.toggle('is-gold', ready);
-    play.setAttribute('aria-disabled', ready ? 'false' : 'true');
+    syncAimPlayButton(card, b);
     if (needsTarget) highlightTargets(card);
     Array.prototype.forEach.call(document.querySelectorAll('.sprite'), function (n) {
       n.classList.toggle('sfab-picked', n.dataset.id === sfab.aimTargetId);
     });
+  }
+
+  function syncAimPlayButton(card, b) {
+    var play = $('aimPlayBtn');
+    var cost = card.actionCost || 0;
+    var short = Math.max(0, cost - (b.actionPoints || 0));
+    var waiting = state.busy || b.phase !== 'PLAYER_INPUT';
+    var needsPick = aimNeedsTarget(card, b) && !sfab.aimTargetId;
+    var ready = !waiting && card.playable && !needsPick;
+    play.textContent = waiting ? 'Wait for battle'
+      : !card.playable ? (short ? 'Need ' + short + ' AP' : 'Can\'t play')
+      : needsPick ? 'Pick a target'
+      : 'Play' + (cost ? ' · ' + cost + ' AP' : '');
+    play.classList.toggle('is-gold', ready);
+    play.setAttribute('aria-disabled', ready ? 'false' : 'true');
   }
 
   // ---- map: rim counts, hint, node preview ---------------------------------

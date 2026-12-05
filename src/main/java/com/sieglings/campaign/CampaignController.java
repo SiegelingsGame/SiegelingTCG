@@ -91,6 +91,24 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.setArea(token, str(req, "area"))));
     }
 
+    @PostMapping("/api/campaign/room")
+    public Map<String, Object> room(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                    @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.visitRoom(token, str(req, "roomId"))));
+    }
+
+    @PostMapping("/api/campaign/room/buy")
+    public Map<String, Object> buyRoomItem(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                           @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.buyRoomItem(token, str(req, "itemId"))));
+    }
+
+    @PostMapping("/api/campaign/quest")
+    public Map<String, Object> quest(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                     @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.advancePlaceQuest(token, str(req, "id"), str(req, "action"))));
+    }
+
     @GetMapping("/api/campaign/codex")
     public Map<String, Object> codex(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.codex(token));

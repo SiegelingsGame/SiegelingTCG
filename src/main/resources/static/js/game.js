@@ -8705,6 +8705,12 @@ function handleQuitOrNewGame() {
 window.handleQuitOrNewGame = handleQuitOrNewGame;
 
 async function confirmQuitMatch() {
+    if (gameState?.campaign) {
+        if (window.confirm('Return to Adventure? You can resume or withdraw from this duel there.')) {
+            returnToCampaign();
+        }
+        return;
+    }
     const isOnline = Boolean(gameState?.multiplayer && multiplayerSession?.roomId);
     const message = isOnline
         ? 'Quit this match? Your opponent will be notified and wins by forfeit.'
@@ -8889,7 +8895,7 @@ function renderGameOverOverlay() {
     if (subtext && gauntlet) {
         subtext.textContent = `Gauntlet floor ${gauntlet.floor}: ${gauntlet.encounter || 'the next fight'}`;
     } else if (subtext && campaign) {
-        subtext.textContent = `Campaign: ${campaign.encounter || 'duel'}`;
+        subtext.textContent = campaign.encounter || 'Adventure duel';
     } else if (subtext) {
         subtext.textContent = isOnline
             ? `Match vs ${endScreen.opponentName || gameState.enemyName || 'opponent'}`
@@ -11044,13 +11050,17 @@ async function loadGameOptions() {
         loadoutMode = 'preset';
         applyPendingHomeLoadout();
         ensureOwnedTrainerSelected();
-        await applyLobbyIntent();
-        hydrateOnlineStateFromUrl();
+        if (!CAMPAIGN_ENTRY) {
+            await applyLobbyIntent();
+            hydrateOnlineStateFromUrl();
+        }
         hydrateSavedPlayerName();
     syncPlayAuthViews();
         renderLoadoutOptions();
         updateLoadoutSummary();
-        const resumed = await resumeMultiplayerSession() || await resumeGauntletBattle() || await resumeCampaignBattle();
+        const resumed = CAMPAIGN_ENTRY
+            ? await resumeCampaignBattle()
+            : await resumeMultiplayerSession() || await resumeGauntletBattle();
         if (!resumed) {
             syncEntryOverlays();
         }
@@ -11706,8 +11716,9 @@ function syncArenaFabTrayAction(trayOpen) {
         closeBtn.setAttribute('aria-label', action.sub ? `${action.title} ${action.sub}` : action.title);
         return;
     }
-    quit.textContent = 'Quit Battle';
-    quit.classList.add('is-danger');
+    const campaign = Boolean(gameState?.campaign);
+    quit.textContent = campaign ? 'Return to Adventure' : 'Quit Battle';
+    quit.classList.toggle('is-danger', !campaign);
     quit.classList.remove('is-tray-cancel');
     closeBtn.classList.remove('is-gold', 'is-tray-action', 'is-tray-action-off');
     closeBtn.removeAttribute('aria-disabled');
@@ -11725,8 +11736,9 @@ function syncArenaResultFlanks(active) {
         'btnGameOverGauntlet', 'btnGameOverCampaign', 'btnGameOverMainMenu'
     ].map(id => document.getElementById(id)).filter(Boolean);
     const mainMenu = document.getElementById('btnGameOverMainMenu');
-    const left = active ? entries.find(btn => btn !== mainMenu && !btn.hidden) : null;
-    const right = active && mainMenu && !mainMenu.hidden ? mainMenu : null;
+    const campaignReturn = document.getElementById('btnGameOverCampaign');
+    const left = active ? entries.find(btn => btn !== mainMenu && btn !== campaignReturn && !btn.hidden) : null;
+    const right = active ? [campaignReturn, mainMenu].find(btn => btn && !btn.hidden) : null;
     entries.forEach(btn => {
         if (btn === left || btn === right) {
             if (btn.parentElement !== dock) {
@@ -12522,6 +12534,12 @@ async function resumeCampaignBattle() {
     if (!CAMPAIGN_ENTRY) {
         return false;
     }
+    // This tab belongs to the Adventure duel. Leave any saved lobby available
+    // to the ordinary Play entry without letting its token drive duel actions.
+    multiplayerSession = null;
+    currentRoomStatus = null;
+    clearRoomPolling();
+    clearRoomExpiryTimer();
     const backToRun = () => {
         window.location.replace('/campaign');
         return true;
@@ -14845,6 +14863,8 @@ function renderDomLegacy() {
     syncFocusedCardUi();
     renderMulliganOverlay();
     renderLog();
+    // The battle panel reads the dock class to choose its move layout on the first render.
+    syncEntryOverlays();
     renderBattlePanel();
     renderBattlePassButton();
     if (document.body.classList.contains('arena-fab-docked')) syncArenaBattleFabFace();
@@ -14857,7 +14877,6 @@ function renderDomLegacy() {
     applyInteractionState();
     renderElementKey();
     syncMobileInfoTab();
-    syncEntryOverlays();
     maybeRefreshProfileAfterGame();
     updateQuitOrNewGameButton();
 

@@ -122,19 +122,26 @@
     citizen('guard', 59, 1.1, [[684, 898], [684, 984, 1.5], [757, 984], [757, 898, .8]])
   ];
 
-  function sanctuary() {
+  function sanctuary(run) {
     const gate = { ...prop(720, 996, 'sanctuary-gate', 394, 180), passage: 64 };
     return {
       id: 'sanctuary', name: 'Sanctuary City', palette: 'city', width: 1440, height: 1120,
       spawn: [720, 905], citizens: SANCTUARY_TOWNSFOLK,
       actors: [
         trainer(720, 1015, 'The Wildlands', 'woods', { portal: true, entrance: true }),
-        trainer(720, 270, 'Manage ArenaTeam', 'preset', { portal: true })
+        trainer(720, 270, 'Manage ArenaTeam', 'preset', { portal: true }),
+        ...(run.rooms || []).filter(room => room.area === 'sanctuary' && CampaignRooms.doors[room.id])
+          .map(room => {
+            const door = CampaignRooms.doors[room.id];
+            return trainer(door.x, door.y, room.name, 'enter-room',
+              { roomId: room.id, portal: true, entrance: true, doorway: true });
+          })
       ],
       roads: [
         [[720, 1120], [720, 220]], [[270, 470], [1170, 470]],
         [[420, 470], [420, 755], [1020, 755], [1020, 470]]
       ],
+      lanes: [[[420, 642], [252, 642]], [[1020, 650], [1186, 650]], [[1020, 755], [1020, 871], [1151, 871]]],
       props: [
         prop(720, 228, 'arena', 362, 240, true),
         prop(437, 355, 'house', 205, 175, true),
@@ -155,12 +162,23 @@
   }
 
   function describeArea(run) {
+    const interior = CampaignRooms.room(run);
+    if (interior) return interior;
     const id = run.area || 'sanctuary';
     if (id === 'wildlands') {
       const entrants = [
         trainer(560, 746, 'Sanctuary City', 'exit', { portal: true, entrance: true }),
         trainer(823, 242, 'Caravan post', 'realms', { portal: true })
       ];
+      const objectives = {
+        'missing-supplies': [277, 447, 'Supply crate', 'crate'],
+        'trail-beacon': [616, 260, 'Trail beacon', 'waystone']
+      };
+      for (const quest of run.placeQuests || []) {
+        if (quest.stage !== 'ACTIVE' || !objectives[quest.id]) continue;
+        const [x, y, label, objective] = objectives[quest.id];
+        entrants.push(trainer(x, y, label, 'quest-find', { questId: quest.id, objective }));
+      }
       ROADS.forEach(road => {
         entrants.push(trainer(road.x, road.y, road.city, 'travel', { landId: road.id, portal: true }));
         if (!(run.clearedRivalLandIds || []).includes(road.id)) {
@@ -183,7 +201,7 @@
       };
     }
 
-    if (id === 'sanctuary') return sanctuary();
+    if (id === 'sanctuary') return sanctuary(run);
     const land = run.currentLand || {};
     const road = ROADS.find(item => item.id === id);
     const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true })];
@@ -219,10 +237,13 @@
       this.root = document.createElement('div');
       this.root.className = 'cm-road-map';
       this.root.innerHTML = '<canvas class="cm-road-view" aria-label="Adventure map"></canvas>' +
+        '<div class="cm-road-labels" aria-hidden="true"></div>' +
         '<div class="cm-road-hud"><strong></strong><span></span><p role="status"></p></div>' +
         '<div class="cm-road-stick" role="group" aria-label="Move Squire Bob"><i></i></div>';
       this.canvas = this.root.querySelector('canvas');
       this.ctx = this.canvas.getContext('2d', { alpha: false });
+      this.labelLayer = this.root.querySelector('.cm-road-labels');
+      this.labels = new Map();
       this.terrain = document.createElement('canvas');
       this.terrainCtx = this.terrain.getContext('2d', { alpha: false });
       this.keys = new Set();
@@ -360,7 +381,7 @@
       this.previous = now;
       this.step(Math.min(milliseconds / 1000, .055));
       this.paint();
-      if (this.area.id === 'wildlands' || this.area.citizens?.length || this.keys.size || this.pointer != null) this.invalidate();
+      if (this.area.id === 'wildlands' || this.area.indoor || this.area.citizens?.length || this.keys.size || this.pointer != null) this.invalidate();
       else this.previous = 0;
     }
 
@@ -428,6 +449,10 @@
     }
 
     blocked(x, y) {
+      if (this.area.indoor) {
+        if (x < 76 || x > 564 || y < 132 || y > 572) return true;
+        return this.area.props.some(p => Math.abs(x - p.x) < p.w / 2 + 8 && y > p.y - p.d && y < p.y + 9);
+      }
       return this.area.props.some(p => {
         const distance = Math.abs(x - p.x);
         if (p.passage) return distance > p.passage && distance < p.w / 2 && Math.abs(y - p.y) < 17;
@@ -436,6 +461,8 @@
     }
 
     actionLabel(actor) {
+      if (actor.doorway) return 'Enter ' + actor.label;
+      if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
       if (actor.act === 'wild-foe' || actor.act === 'knight' || actor.act === 'rival' || actor.act === 'road-rival') {
         return 'Challenge ' + actor.label;
       }
@@ -487,6 +514,17 @@
       const [ground, light, road, dark] = PALETTES[this.area.palette] || PALETTES.city;
       const wild = this.area.id === 'wildlands';
       const { width, height } = this.area;
+      if (this.area.indoor) {
+        ctx.fillStyle = '#181821';
+        ctx.fillRect(0, 0, this.terrain.width, this.terrain.height);
+        ctx.save();
+        ctx.translate(TERRAIN_MARGIN, TERRAIN_MARGIN);
+        CampaignRooms.ground(ctx, this.area.theme);
+        ctx.restore();
+        this.groves = [];
+        this.terrainDirty = false;
+        return;
+      }
       let seed = 917;
       const random = () => {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -532,6 +570,18 @@
           ctx.stroke(routes);
         });
 
+      if (this.area.lanes) {
+        const lanes = new Path2D();
+        this.area.lanes.forEach(points => {
+          points.forEach(([x, y], i) => i ? lanes.lineTo(x, y) : lanes.moveTo(x, y));
+        });
+        ctx.lineWidth = 43;
+        ctx.strokeStyle = '#675646a8';
+        ctx.stroke(lanes);
+        ctx.lineWidth = 35;
+        ctx.strokeStyle = road;
+        ctx.stroke(lanes);
+      }
       if (wild) {
         // Sparse dust and stones break up open road surfaces and leave forks clear.
         for (let i = 0; i < 2700; i++) {
@@ -565,7 +615,8 @@
         for (let x = -64; x < width + 70; x += 25) {
           const gx = x + random() * 24;
           const gy = y + random() * 22;
-          if (random() < .36 || isOnRoad(this.area.roads, gx, gy, roadWidth / 2 + 11)) continue;
+          if (random() < .36 || isOnRoad(this.area.roads, gx, gy, roadWidth / 2 + 11)
+              || (this.area.lanes && isOnRoad(this.area.lanes, gx, gy, 23))) continue;
           const accent = (wild ? trailAt(gx, gy) : null)?.colors[1] || light;
           const size = .45 + random() * .65;
           const lean = random() * 8 - 4;
@@ -652,13 +703,16 @@
       const width = Math.floor(this.root.clientWidth);
       const height = Math.floor(this.root.clientHeight);
       if (!width || !height) return;
-      const pixels = Math.min(window.devicePixelRatio || 1, 1.5);
+      // One art pixel spans two CSS pixels, independent of the device's DPI.
+      const pixels = .5;
       const canvas = this.canvas;
       const mapHeight = Math.max(220, height - 78);
       const baseScale = Math.min(1.42, Math.max(.84, Math.min(1.23, mapHeight / (HEIGHT * PITCH)),
         Math.min(width / 930, mapHeight / 560)));
       // Bound the visible world on wide displays so the projected terrain fills every corner.
-      const scale = Math.max(baseScale, width / 1560, height / 780);
+      const scale = this.area.indoor
+        ? Math.min(1.88, Math.max(.78, Math.min(width / 595, mapHeight / 440)))
+        : Math.max(baseScale, width / 1560, height / 780);
       if (canvas.width !== Math.floor(width * pixels) || canvas.height !== Math.floor(height * pixels)) {
         canvas.width = Math.floor(width * pixels);
         canvas.height = Math.floor(height * pixels);
@@ -673,21 +727,29 @@
         : clamp(px - viewW / 2, left, right - viewW);
       const depth = projectY(this.area.height);
       const spare = Math.max(74, (viewH - depth) / 2 + 20);
-      const y = clamp(py - viewH * .56, -spare, depth + spare - viewH);
+      const y = this.area.indoor ? (depth - 75 - viewH) / 2
+        : clamp(py - viewH * .56, -spare, depth + spare - viewH);
       if (this.terrainDirty) this.paintTerrain();
       const ctx = this.ctx;
       ctx.setTransform(pixels, 0, 0, pixels, 0, 0);
-      ctx.fillStyle = (PALETTES[this.area.palette] || PALETTES.city)[3];
+      ctx.fillStyle = this.area.indoor ? '#181821' : (PALETTES[this.area.palette] || PALETTES.city)[3];
       ctx.fillRect(0, 0, width, height);
       ctx.save();
       ctx.scale(scale, scale);
       ctx.translate(-x, -y);
-      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingEnabled = false;
       ctx.save();
       ctx.transform(1, 0, SKEW, PITCH, -HEIGHT * SKEW / 2, 0);
       ctx.drawImage(this.terrain, -TERRAIN_MARGIN, -TERRAIN_MARGIN);
       ctx.restore();
-      const actors = this.area.actors.map(actor => ({ ...actor, ...this.actorPosition(actor), marked: actor === this.near }));
+      if (this.area.indoor) {
+        CampaignRooms.shell(ctx, this.area.theme, projectX, projectY);
+        CampaignRooms.accents(ctx, this.clock, projectX, projectY);
+      }
+      const actors = this.area.actors.map(actor => {
+        const { x, y } = this.actorPosition(actor);
+        return { ...actor, x, y: actor.actorY ?? y, labelKey: actor, marked: actor === this.near };
+      });
       if (this.area.citizens) this.area.citizens.forEach(person => {
         actors.push({ ...this.citizenPosition(person), citizen: person.name });
       });
@@ -708,11 +770,9 @@
         else if (!actor.portal) this.paintShadow(ctx, sx, sy, actor.card ? 29 : 23, 8, .64);
       });
       visible.sort((a, b) => a.y - b.y).forEach(actor => this.paintActor(ctx, actor));
-      visible.forEach(actor => {
-        if (actor.label) this.paintActorLabel(ctx, actor);
-      });
       ctx.restore();
-      if (!document.documentElement.classList.contains('cm-no-minimap')) this.paintMinimap(ctx, width);
+      this.placeLabels(visible, x, y, scale);
+      if (!this.area.indoor && !document.documentElement.classList.contains('cm-no-minimap')) this.paintMinimap(ctx, width);
     }
 
     paintActor(ctx, actor) {
@@ -722,7 +782,25 @@
         return;
       }
       if (actor.drawProp) {
-        this.paintProp(ctx, actor, x, y);
+        if (this.area.indoor) CampaignRooms.prop(ctx, actor, x, y, this.area.theme, this.clock);
+        else this.paintProp(ctx, actor, x, y);
+        return;
+      }
+      if (actor.keeper) {
+        const id = actor.roomId === 'provisions' ? 'merchant' : actor.roomId === 'forge' ? 'guard' : 'courier';
+        const image = this.image(SCENERY + id + '.webp');
+        if (image) this.paintSprite(ctx, image, x, y, 65, 81);
+        return;
+      }
+      if (actor.objective) {
+        if (actor.objective === 'crate') CampaignRooms.prop(ctx, { art: 'crate', w: 46 }, x, y, null, this.clock);
+        else this.paintProp(ctx, { art: 'waystone', w: 48, h: 52 }, x, y);
+        return;
+      }
+      if (actor.doorway) {
+        ctx.fillStyle = actor.marked ? '#fff2ba' : '#ead29c';
+        ctx.fillRect(x - 5, y - 14, 10, 3);
+        ctx.fillRect(x - 3, y - 11, 6, 3);
         return;
       }
       if (actor.citizen) {
@@ -787,18 +865,29 @@
       ctx.restore();
     }
 
-    paintActorLabel(ctx, actor) {
-      const x = projectX(actor.x, actor.y);
-      const y = projectY(actor.y) + (actor.portal ? 23 : 20);
-      ctx.font = 'bold 15px sans-serif';
-      ctx.textAlign = 'center';
-      const width = ctx.measureText(actor.label).width + 17;
-      ctx.fillStyle = actor.marked ? '#ffe3a9' : '#172327e8';
-      ctx.beginPath();
-      ctx.roundRect(x - width / 2, y - 17, width, 23, 5);
-      ctx.fill();
-      ctx.fillStyle = actor.marked ? '#2d2518' : '#fff0d2';
-      ctx.fillText(actor.label, x, y);
+    placeLabels(actors, cameraX, cameraY, scale) {
+      const visible = new Set();
+      for (const actor of actors) {
+        if (!actor.labelKey) continue;
+        const key = actor.labelKey;
+        visible.add(key);
+        let label = this.labels.get(key);
+        if (!label) {
+          label = document.createElement('span');
+          label.textContent = actor.label;
+          this.labelLayer.appendChild(label);
+          this.labels.set(key, label);
+        }
+        label.classList.toggle('is-near', actor.marked);
+        const x = Math.round((projectX(actor.x, actor.y) - cameraX) * scale);
+        const y = Math.round((projectY(actor.y) - cameraY + (actor.keeper ? -82 : 22)) * scale);
+        label.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)';
+      }
+      for (const [key, label] of this.labels) {
+        if (visible.has(key)) continue;
+        label.remove();
+        this.labels.delete(key);
+      }
     }
 
     paintCreature(ctx, card, x, y) {
@@ -845,7 +934,7 @@
 
     snapshot() {
       return {
-        projection: 'oblique 2.5D', area: this.area.id, trail: this.trail?.name || null, player: { x: Math.round(this.player.x), y: Math.round(this.player.y) },
+        projection: 'oblique 2.5D', area: this.area.id, indoors: !!this.area.indoor, trail: this.trail?.name || null, player: { x: Math.round(this.player.x), y: Math.round(this.player.y) },
         near: this.near?.label || null, running: this.active && !document.hidden, frameScheduled: !!this.frame,
         citizens: (this.area.citizens || []).map(person => {
           const { x, y, walking } = this.citizenPosition(person);
