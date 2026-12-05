@@ -1,10 +1,10 @@
-/* Oblique overworld with baked ground, raised scenery, and upright sprites. */
+/* Oblique ground plane with foot-anchored, depth-sorted scenery and characters. */
 (function () {
   'use strict';
 
   const WIDTH = 1120;
   const HEIGHT = 820;
-  const TERRAIN_MARGIN = 192;
+  const TERRAIN_MARGIN = 420;
   const PITCH = .62;
   const SKEW = .22;
   const projectX = (x, y) => x + (y - HEIGHT / 2) * SKEW;
@@ -15,24 +15,25 @@
   const BOB_SCALE = .46;
   const BOB_COLUMNS = { down: 0, up: 1, left: 2, right: 3 };
   const cleanBobFrames = new WeakMap();
-  const ART = '/img/campaign/sanctuary/';
+  const SCENERY = '/img/campaign/overworld/';
   const ROADS = [
     { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 560, y: 94 },
     { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 98, y: 384 },
     { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 1022, y: 384 }
   ];
   const PALETTES = {
-    city: ['#927859', '#9a805e', '#d3b184', '#70513d'],
-    wild: ['#435647', '#4b604b', '#a48762', '#35433b'],
-    ice: ['#637d88', '#738d98', '#b9c8cd', '#465e6d'],
-    wind: ['#4c685e', '#577469', '#ccb995', '#3b594e'],
-    fire: ['#755047', '#85594a', '#c4956a', '#583d38']
+    city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],
+    wild: ['#566c4b', '#9ba773', '#bca17c', '#344639'],
+    ice: ['#748e93', '#c2d9d9', '#b7c9c8', '#465e6d'],
+    wind: ['#607e62', '#a0ad78', '#c4b798', '#385949'],
+    fire: ['#7d5d48', '#bc915f', '#bd936c', '#4d3730']
   };
   const TRAILS = {
-    north: { name: 'Frostpine Trail', colors: ['#5d7878', '#78918d', '#415d62'] },
-    west: { name: 'Galegrass Vale', colors: ['#56674a', '#6d8052', '#40543b'] },
-    east: { name: 'Cinderwood Road', colors: ['#6b5545', '#846349', '#503f36'] }
+    north: { name: 'Frostpine Trail', colors: ['#6a8884', '#abc2b8', '#465e63'], tree: 'fir' },
+    west: { name: 'Galegrass Vale', colors: ['#5e7649', '#a4b671', '#3b5540'], tree: 'oak' },
+    east: { name: 'Cinderwood Road', colors: ['#795e46', '#c49b63', '#503d35'], tree: 'ember-tree' }
   };
+  const REALM_TREES = { ice: 'fir', fire: 'ember-tree' };
   const DIRECTIONS = {
     ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1],
     ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0]
@@ -105,11 +106,59 @@
     return null;
   }
 
+  function citizen(name, speed, offset, waypoints) {
+    const segments = waypoints.map(([x, y, pause = 0], i) => {
+      const [nextX, nextY] = waypoints[(i + 1) % waypoints.length];
+      const dx = nextX - x, dy = nextY - y;
+      return { x, y, dx, dy, pause, travel: Math.hypot(dx, dy) / speed };
+    });
+    const duration = segments.reduce((time, segment) => time + segment.pause + segment.travel, 0);
+    return { name, offset, segments, duration };
+  }
+
+  const SANCTUARY_TOWNSFOLK = [
+    citizen('courier', 77, .6, [[690, 800], [690, 470], [420, 470, .9], [420, 755], [690, 755]]),
+    citizen('merchant', 53, 1.2, [[772, 755], [1020, 755], [1020, 470, 1.8], [772, 470, 1.1]]),
+    citizen('guard', 59, 1.1, [[684, 898], [684, 984, 1.5], [757, 984], [757, 898, .8]])
+  ];
+
+  function sanctuary() {
+    const gate = { ...prop(720, 996, 'sanctuary-gate', 394, 180), passage: 64 };
+    return {
+      id: 'sanctuary', name: 'Sanctuary City', palette: 'city', width: 1440, height: 1120,
+      spawn: [720, 905], citizens: SANCTUARY_TOWNSFOLK,
+      actors: [
+        trainer(720, 1015, 'The Wildlands', 'woods', { portal: true, entrance: true }),
+        trainer(720, 270, 'Manage ArenaTeam', 'preset', { portal: true })
+      ],
+      roads: [
+        [[720, 1120], [720, 220]], [[270, 470], [1170, 470]],
+        [[420, 470], [420, 755], [1020, 755], [1020, 470]]
+      ],
+      props: [
+        prop(720, 228, 'arena', 362, 240, true),
+        prop(437, 355, 'house', 205, 175, true),
+        prop(1005, 355, 'house', 220, 184, true),
+        prop(252, 615, 'house', 203, 174, true),
+        prop(1186, 624, 'house', 219, 180, true),
+        prop(283, 833, 'house', 219, 182, true),
+        prop(1151, 844, 'house', 203, 169, true),
+        prop(870, 655, 'fountain', 94, 68, true),
+        gate
+      ],
+      trees: [[95, 140], [250, 165], [429, 123], [1039, 155], [1205, 180], [1341, 97],
+        [539, 643, .59], [606, 619, .44], [924, 631, .60], [836, 592, .42],
+        [140, 375], [262, 320], [1181, 336], [1290, 409], [81, 585], [1331, 625],
+        [150, 799], [1305, 805], [96, 1024], [253, 1058], [399, 969], [505, 1068],
+        [930, 1058], [1034, 961], [1217, 1054], [1354, 1032]]
+    };
+  }
+
   function describeArea(run) {
     const id = run.area || 'sanctuary';
     if (id === 'wildlands') {
       const entrants = [
-        trainer(560, 746, 'Sanctuary City', 'exit', { portal: true }),
+        trainer(560, 746, 'Sanctuary City', 'exit', { portal: true, entrance: true }),
         trainer(823, 242, 'Caravan post', 'realms', { portal: true })
       ];
       ROADS.forEach(road => {
@@ -127,39 +176,38 @@
       return {
         id, name: 'The Wildlands', palette: 'wild', spawn: [560, 654], actors: entrants.concat(wilds),
         roads: [[[560, 820], [560, 384], [560, 0]], [[0, 384], [1120, 384]], [[560, 384], [700, 384], [823, 242]]],
-        props: [prop(823, 207, 'props/waystone', 68, 74)]
+        props: [
+          prop(823, 207, 'waystone', 68, 74),
+          { ...prop(560, 736, 'sanctuary-gate', 322, 150), passage: 52 }
+        ]
       };
     }
 
-    const city = id === 'sanctuary';
+    if (id === 'sanctuary') return sanctuary();
     const land = run.currentLand || {};
     const road = ROADS.find(item => item.id === id);
     const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true })];
-    if (city) {
-      actors.push(trainer(560, 225, 'Manage ArenaTeam', 'preset', { portal: true }));
-    } else {
-      if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
-        actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'squire-bob' }));
-      }
-      const rallied = (run.ralliedLandIds || []).includes(id);
-      actors.push(trainer(560, 248, road ? road.knight : 'Realm SiegeKnight', rallied ? 'talk' : 'knight',
-        { person: road ? road.sprite : 'squire-bob' }));
-      if (land.shrineOpen && land.legendary && !land.sigilEarned) {
-        actors.push(trainer(807, 370, land.legendary.name, 'legendary', { card: land.legendary }));
-      }
+    if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
+      actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'squire-bob' }));
+    }
+    const rallied = (run.ralliedLandIds || []).includes(id);
+    actors.push(trainer(560, 248, road ? road.knight : 'Realm SiegeKnight', rallied ? 'talk' : 'knight',
+      { person: road ? road.sprite : 'squire-bob' }));
+    if (land.shrineOpen && land.legendary && !land.sigilEarned) {
+      actors.push(trainer(807, 370, land.legendary.name, 'legendary', { card: land.legendary }));
     }
     return {
-      id, name: city ? 'Sanctuary City' : land.name || 'Realm City', palette: city ? 'city' : id,
-      spawn: city ? [560, 546] : [560, 639], actors,
-      roads: [[[560, 820], [560, 180]], [[215, 455], [905, 455]], ...(!city ? [[[685, 455], [807, 370]]] : [])],
+      id, name: land.name || 'Realm City', palette: id,
+      spawn: [560, 639], actors,
+      roads: [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
       props: [
-        prop(560, 192, 'props/arena', 226, 151, true),
-        prop(388, 326, 'props/house', 128, 116, true),
-        prop(745, 326, city ? 'props/house' : 'props/pyramid', 145, 125, true),
-        prop(372, 590, 'props/house', 133, 110, true),
-        prop(755, 591, 'props/house', 133, 110, true),
-        prop(686, 475, 'props/fountain', 90, 69, true),
-        prop(518, 717, 'props/pillar', 43, 65), prop(602, 717, 'props/pillar', 43, 65)
+        prop(560, 192, 'arena', 226, 151, true),
+        prop(388, 326, 'house', 128, 116, true),
+        prop(745, 326, 'shrine', 145, 125, true),
+        prop(372, 590, 'house', 133, 110, true),
+        prop(755, 591, 'house', 133, 110, true),
+        prop(686, 475, 'fountain', 90, 69, true),
+        prop(518, 717, 'pillar', 43, 65), prop(602, 717, 'pillar', 43, 65)
       ]
     };
   }
@@ -176,8 +224,6 @@
       this.canvas = this.root.querySelector('canvas');
       this.ctx = this.canvas.getContext('2d', { alpha: false });
       this.terrain = document.createElement('canvas');
-      this.terrain.width = WIDTH + 2 * TERRAIN_MARGIN;
-      this.terrain.height = HEIGHT + 2 * TERRAIN_MARGIN;
       this.terrainCtx = this.terrain.getContext('2d', { alpha: false });
       this.keys = new Set();
       this.stick = [0, 0];
@@ -196,15 +242,19 @@
     load(host, run, follower, arrival) {
       if (this.root.parentNode !== host) host.appendChild(this.root);
       const next = describeArea(run);
+      next.width ??= WIDTH;
+      next.height ??= HEIGHT;
       const changedArea = !this.area || next.id !== this.area.id || this.token !== run.token || arrival;
       if (changedArea) {
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
         if (arrival) {
-          this.player.x = clamp(arrival.x, 26, WIDTH - 26);
-          this.player.y = clamp(arrival.y, 26, HEIGHT - 26);
+          this.player.x = clamp(arrival.x, 26, next.width - 26);
+          this.player.y = clamp(arrival.y, 26, next.height - 26);
         }
         this.companion = { x: this.player.x - 38, y: this.player.y + 22 };
         this.clock = 0;
+        this.terrain.width = next.width + 2 * TERRAIN_MARGIN;
+        this.terrain.height = next.height + 2 * TERRAIN_MARGIN;
         this.images.clear();
         this.terrainDirty = true;
       }
@@ -310,7 +360,7 @@
       this.previous = now;
       this.step(Math.min(milliseconds / 1000, .055));
       this.paint();
-      if (this.area.id === 'wildlands' || this.keys.size || this.pointer != null) this.invalidate();
+      if (this.area.id === 'wildlands' || this.area.citizens?.length || this.keys.size || this.pointer != null) this.invalidate();
       else this.previous = 0;
     }
 
@@ -328,8 +378,8 @@
       if (this.moving) {
         const step = dt * 215 / Math.max(1, magnitude);
         p.facing = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-        const x = clamp(p.x + dx * step, 26, WIDTH - 26);
-        const y = clamp(p.y + dy * step, 26, HEIGHT - 26);
+        const x = clamp(p.x + dx * step, 26, this.area.width - 26);
+        const y = clamp(p.y + dy * step, 26, this.area.height - 26);
         if (!this.blocked(x, p.y)) p.x = x;
         if (!this.blocked(p.x, y)) p.y = y;
         const f = this.companion;
@@ -378,8 +428,11 @@
     }
 
     blocked(x, y) {
-      return this.area.props.some(p => p.solid && Math.abs(x - p.x) < p.w * .36 &&
-        y > p.y - p.h * .46 && y < p.y - 7);
+      return this.area.props.some(p => {
+        const distance = Math.abs(x - p.x);
+        if (p.passage) return distance > p.passage && distance < p.w / 2 && Math.abs(y - p.y) < 17;
+        return p.solid && distance < p.w * .36 && y > p.y - p.h * .46 && y < p.y - 7;
+      });
     }
 
     actionLabel(actor) {
@@ -401,6 +454,22 @@
       };
     }
 
+    citizenPosition(person) {
+      let time = (this.clock + person.offset) % person.duration;
+      for (const { x, y, dx, dy, travel, pause } of person.segments) {
+        if (time < pause + travel) {
+          const walking = time >= pause;
+          const progress = walking ? (time - pause) / travel : 0;
+          return {
+            x: x + dx * progress, y: y + dy * progress, walking,
+            flip: dx + dy * SKEW < 0, stride: walking ? (time - pause) * 11 : 0
+          };
+        }
+        time -= pause + travel;
+      }
+      return person.segments[0];
+    }
+
     image(url) {
       if (!url) return null;
       if (!this.images.has(url)) {
@@ -415,165 +484,168 @@
 
     paintTerrain() {
       const ctx = this.terrainCtx;
-      const [ground, fleck, road, rim] = PALETTES[this.area.palette] || PALETTES.city;
+      const [ground, light, road, dark] = PALETTES[this.area.palette] || PALETTES.city;
+      const wild = this.area.id === 'wildlands';
+      const { width, height } = this.area;
+      let seed = 917;
+      const random = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
       ctx.save();
       ctx.translate(TERRAIN_MARGIN, TERRAIN_MARGIN);
       ctx.fillStyle = ground;
       ctx.fillRect(-TERRAIN_MARGIN, -TERRAIN_MARGIN, this.terrain.width, this.terrain.height);
-      const wild = this.area.id === 'wildlands';
-      for (let y = -TERRAIN_MARGIN; y < HEIGHT + TERRAIN_MARGIN; y += 24) {
-        for (let x = -TERRAIN_MARGIN; x < WIDTH + TERRAIN_MARGIN; x += 32) {
-          const hash = ((x * 131 + y * 89) ^ (x * y + 21)) >>> 0;
-          const trail = wild && trailAt(x, y);
-          if (trail) {
-            ctx.fillStyle = trail.colors[0];
-            ctx.fillRect(x, y, 32, 24);
-          }
-          ctx.fillStyle = hash % 3 ? (trail ? trail.colors[1] : fleck) : (trail ? trail.colors[2] : rim);
-          ctx.globalAlpha = wild ? .32 : .20;
-          ctx.fillRect(x + hash % 10, y + hash % 7, wild ? 12 : 29, wild ? 5 : 16);
-          ctx.globalAlpha = 1;
+
+      // Overlapping brush patches blend the biome boundaries into the ground plane.
+      for (let y = -TERRAIN_MARGIN; y < height + TERRAIN_MARGIN; y += 48) {
+        for (let x = -TERRAIN_MARGIN; x < width + TERRAIN_MARGIN; x += 56) {
+          const gx = x + random() * 44;
+          const gy = y + random() * 42;
+          const colors = (wild ? trailAt(gx, gy) : null)?.colors || [ground, light, dark];
+          const radius = 60 + random() * 64;
+          const wash = ctx.createRadialGradient(gx, gy, 0, gx, gy, radius);
+          const color = colors[random() < .67 ? 0 : random() < .6 ? 1 : 2];
+          wash.addColorStop(0, color + 'bb');
+          wash.addColorStop(1, color + '00');
+          ctx.fillStyle = wash;
+          ctx.fillRect(gx - radius, gy - radius, radius * 2, radius * 2);
         }
       }
-      ctx.globalAlpha = 1;
-      ctx.lineJoin = ctx.lineCap = 'round';
-      const roadWidth = wild ? 103 : 148;
-      [[rim, roadWidth], [road, roadWidth - 12]].forEach(([color, lineWidth]) => {
-        ctx.lineWidth = lineWidth;
-        ctx.strokeStyle = color;
-        this.area.roads.forEach(points => {
-          ctx.beginPath();
-          points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-          ctx.stroke();
-        });
+      for (let i = 0; i < 31000; i++) {
+        const x = random() * this.terrain.width - TERRAIN_MARGIN;
+        const y = random() * this.terrain.height - TERRAIN_MARGIN;
+        ctx.fillStyle = i % 2 ? '#ffedc414' : '#23291e19';
+        ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 2);
+      }
+
+      const routes = new Path2D();
+      this.area.roads.forEach(points => {
+        points.forEach(([x, y], i) => i ? routes.lineTo(x, y) : routes.moveTo(x, y));
       });
-      if (!wild) {
-        ctx.fillStyle = '#7c634f24';
-        for (let cy = 199; cy < 820; cy += 23) {
-          const offset = cy % 2 * 13;
-          for (let cx = 510 + offset; cx < 615; cx += 27) ctx.fillRect(cx, cy, 20, 2);
+      ctx.lineJoin = ctx.lineCap = 'round';
+      const roadWidth = wild ? 103 : this.area.id === 'sanctuary' ? 132 : 148;
+      [[dark + '60', roadWidth + 22], [dark + '90', roadWidth + 8], [road, roadWidth], ['#ffecd02b', roadWidth - 16]]
+        .forEach(([color, lineWidth]) => {
+          ctx.lineWidth = lineWidth;
+          ctx.strokeStyle = color;
+          ctx.stroke(routes);
+        });
+
+      if (wild) {
+        // Sparse dust and stones break up open road surfaces and leave forks clear.
+        for (let i = 0; i < 2700; i++) {
+          const x = random() * width;
+          const y = random() * height;
+          if (!isOnRoad(this.area.roads, x, y, 46)) continue;
+          ctx.fillStyle = i % 3 ? '#f5d8a64d' : '#71584050';
+          ctx.fillRect(x, y, 1 + random() * 6, 1 + random() * 3);
+        }
+      } else {
+        // Stagger the paving across the full road network, including intersections.
+        for (let y = 174; y < height + 95; y += 17) {
+          for (let x = 142 + (y % 2) * 13; x < width - 110; x += 28) {
+            if (!isOnRoad(this.area.roads, x + 13, y + 7, roadWidth / 2 - 15)) continue;
+            const sy = y + random() * 2;
+            ctx.fillStyle = '#604e3d38';
+            ctx.beginPath();
+            ctx.roundRect(x, sy + 2, 26, 15, 3);
+            ctx.fill();
+            ctx.fillStyle = road;
+            ctx.beginPath();
+            ctx.roundRect(x, sy, 26, 14, 3);
+            ctx.fill();
+            ctx.fillStyle = random() < .65 ? '#fff2db26' : '#3c3a2819';
+            ctx.fill();
+          }
         }
       }
-      if (wild) this.paintGrass(ctx);
-      const groves = [[55, 85], [241, 96], [441, 69], [695, 74], [896, 100], [1053, 75],
-        [64, 775], [246, 791], [436, 795], [693, 774], [875, 795], [1030, 791]];
-      if (wild) groves.push([170, 211], [310, 130], [407, 653], [757, 644], [908, 160], [1029, 625],
-        [140, 680], [356, 595], [938, 510], [207, 504], [881, 682]);
-      for (let i = 0; i < 8; i++) {
-        const x = 47 + i * 147;
-        groves.push([x, HEIGHT + 39 + i % 2 * 39], [x, -35 - i % 3 * 24]);
+
+      for (let y = -65; y < height + 80; y += 24) {
+        for (let x = -64; x < width + 70; x += 25) {
+          const gx = x + random() * 24;
+          const gy = y + random() * 22;
+          if (random() < .36 || isOnRoad(this.area.roads, gx, gy, roadWidth / 2 + 11)) continue;
+          const accent = (wild ? trailAt(gx, gy) : null)?.colors[1] || light;
+          const size = .45 + random() * .65;
+          const lean = random() * 8 - 4;
+          ctx.fillStyle = accent + (wild ? '7a' : '61');
+          ctx.beginPath();
+          ctx.moveTo(gx - 4 * size, gy);
+          ctx.quadraticCurveTo(gx - 6 * size, gy - 5 * size, gx - 8 * size + lean, gy - 12 * size);
+          ctx.lineTo(gx - 2 * size, gy - 5 * size);
+          ctx.lineTo(gx + lean, gy - 15 * size);
+          ctx.quadraticCurveTo(gx + 3 * size, gy - 9 * size, gx + 2 * size, gy - 5 * size);
+          ctx.lineTo(gx + 7 * size + lean, gy - 9 * size);
+          ctx.lineTo(gx + 4 * size, gy);
+          ctx.fill();
+        }
       }
       ctx.restore();
-      this.groves = groves.map(([x, y], i) => ({ x, y, tree: .75 + i % 3 * .18 }));
+
+      const groves = this.area.trees?.slice() || [[55, 85], [241, 112], [411, 101], [695, 111], [896, 126], [1053, 89],
+        [64, 745], [246, 782], [417, 800], [706, 792], [875, 768], [1030, 778]];
+      if (wild) {
+        groves.push([170, 239], [310, 143], [425, 657], [736, 658], [908, 181], [1029, 625],
+          [140, 681], [356, 606], [950, 513], [207, 517], [881, 692], [55, 542], [1089, 235]);
+      } else if (!this.area.trees) {
+        groves.push([125, 252], [226, 303], [909, 282], [1010, 332], [208, 576], [948, 585],
+          [72, 493], [1059, 455]);
+      }
+      for (let x = 47, i = 0; x < width + 65; x += 147, i++) {
+        if (!this.area.trees || Math.abs(x - width / 2) > 125) groves.push([x, height + 58 + i % 2 * 40]);
+        groves.push([x, -34 - i % 3 * 19]);
+      }
+      this.groves = groves.map(([x, y, size], i) => ({
+        x, y, tree: (wild ? trailAt(x, y) : null)?.tree || REALM_TREES[this.area.palette] || 'oak',
+        size: size ?? (.79 + random() * .43), flip: i % 2 !== 0
+      }));
       this.terrainDirty = false;
     }
 
-    paintGrass(ctx) {
-      for (let y = 28; y < HEIGHT - 16; y += 24) {
-        for (let x = 23; x < WIDTH - 14; x += 27) {
-          const offset = ((x * 73) ^ (y * 41)) & 15;
-          const gx = x + offset;
-          if (isOnRoad(this.area.roads, gx, y, 61)) continue;
-          const trail = trailAt(gx, y);
-          ctx.fillStyle = trail === TRAILS.north ? '#b5c4aa72' : trail === TRAILS.east ? '#c0996578' : '#a1a86a78';
-          ctx.fillRect(gx, y, 2, 7);
-          ctx.fillRect(gx + 3, y + 3, 2, 5);
-          ctx.fillRect(gx - 3, y + 2, 2, 4);
-        }
-      }
+    paintShadow(ctx, x, y, w, h, opacity) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(w, h);
+      const shade = ctx.createRadialGradient(0, 0, .16, 0, 0, 1);
+      shade.addColorStop(0, 'rgba(25, 31, 24, ' + opacity + ')');
+      shade.addColorStop(1, 'rgba(25, 31, 24, 0)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
     }
 
-    face(ctx, vertices, color) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      vertices.forEach(([x, y, z], i) => {
-        const px = projectX(x, y), py = projectY(y, z);
-        if (i) ctx.lineTo(px, py);
-        else ctx.moveTo(px, py);
-      });
-      ctx.closePath();
-      ctx.fill();
+    paintSprite(ctx, image, x, y, maxW, maxH) {
+      const scale = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight);
+      const w = image.naturalWidth * scale;
+      const h = image.naturalHeight * scale;
+      ctx.drawImage(image, x - w / 2, y - h, w, h);
     }
 
-    box(ctx, x, y, w, depth, base, height, colors) {
-      const left = x - w / 2, right = x + w / 2, back = y - depth, top = base + height;
-      this.face(ctx, [[left, back, top], [right, back, top], [right, y, top], [left, y, top]], colors[0]);
-      this.face(ctx, [[left, back, top], [left, y, top], [left, y, base], [left, back, base]], colors[1]);
-      this.face(ctx, [[left, y, top], [right, y, top], [right, y, base], [left, y, base]], colors[2]);
+    paintTree(ctx, actor, x, y) {
+      const image = this.image(SCENERY + actor.tree + '.webp');
+      if (!image) return;
+      ctx.save();
+      ctx.translate(x, y);
+      if (actor.flip) ctx.scale(-1, 1);
+      // A nearby canopy may overlap the hero as they walk behind the trunk.
+      const dx = Math.abs(projectX(this.player.x, this.player.y) - x);
+      const dy = y - projectY(this.player.y);
+      if (dy > 0 && dy < 133 * actor.size && dx < 57 * actor.size) ctx.globalAlpha = .48;
+      this.paintSprite(ctx, image, 0, 0, 129 * actor.size, 142 * actor.size);
+      ctx.restore();
     }
 
-    paintTree(ctx, actor) {
-      const { x, y, tree: size } = actor;
-      const trail = this.area.id === 'wildlands' && trailAt(x, y);
-      const cold = this.area.id === 'ice' || trail === TRAILS.north;
-      const ember = this.area.id === 'fire' || trail === TRAILS.east;
-      const leaves = cold ? ['#9faeb0', '#475f66', '#738f96']
-        : ember ? ['#ba9c6d', '#634738', '#91694f'] : ['#8a9d68', '#355341', '#506f51'];
-      this.paintShadow(ctx, projectX(x, y), projectY(y), 38 * size, 12 * size);
-      this.box(ctx, x, y, 13 * size, 13 * size, 0, 49 * size, ['#a78765', '#493a31', '#694d3f']);
-      this.box(ctx, x - 3, y + 12, 66 * size, 52 * size, 34 * size, 24 * size, leaves);
-      this.box(ctx, x + 2, y + 2, 53 * size, 39 * size, 55 * size, 20 * size, leaves);
-      this.box(ctx, x + 3, y - 3, 36 * size, 28 * size, 72 * size, 15 * size, leaves);
-    }
-
-    paintBuilding(ctx, p) {
-      const { x, y, w, h } = p;
-      const depth = h * .46;
-      const wall = h * .54;
-      const left = x - w * .41, right = x + w * .41, back = y - depth;
-      const center = y - depth / 2;
-      const roof = wall + h * .30;
-      const ice = this.area.id === 'ice';
-      const wind = this.area.id === 'wind';
-      const tile = ice ? ['#a7c4c9', '#5d8998', '#426e80']
-        : wind ? ['#94ac8d', '#658974', '#3e6c57'] : ['#cd8a56', '#aa5d45', '#7f443c'];
-      this.paintShadow(ctx, projectX(x + 12, center), projectY(center), w * .58, depth * .46);
-      this.box(ctx, x, y + 5, w * .91, depth + 10, 0, 9, ['#c0ab81', '#756651', '#97866c']);
-      this.box(ctx, x, y, w * .82, depth, 9, wall - 9, ['#dbc292', '#a68764', '#c4a477']);
-      this.face(ctx, [[left - 7, back - 7, wall], [right + 7, back - 7, wall],
-        [right + 7, center, roof], [left - 7, center, roof]], tile[0]);
-      this.face(ctx, [[left - 7, y + 7, wall], [right + 7, y + 7, wall],
-        [right + 7, center, roof], [left - 7, center, roof]], tile[1]);
-      this.face(ctx, [[left - 7, y + 7, wall], [left - 7, center, roof],
-        [left - 7, back - 7, wall]], tile[2]);
-      const facade = projectX(x, y + 1);
-      const ground = projectY(y);
-      ctx.fillStyle = '#42382e';
-      ctx.fillRect(facade - w * .10, ground - wall * .62, w * .20, wall * .62);
-      ctx.fillStyle = '#eec884';
-      for (const direction of [-1, 1]) {
-        const wx = facade + direction * w * .25;
-        ctx.fillRect(wx - 7, ground - wall * .69, 14, 13);
-        ctx.fillStyle = '#544b3c';
-        ctx.fillRect(wx - 1, ground - wall * .69, 2, 13);
-        ctx.fillStyle = '#eec884';
-      }
-      ctx.strokeStyle = tile[0];
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(projectX(left - 7, center), projectY(center, roof));
-      ctx.lineTo(projectX(right + 7, center), projectY(center, roof));
-      ctx.stroke();
-    }
-
-    paintShadow(ctx, x, y, w, h) {
-      ctx.fillStyle = '#1b211b56';
-      ctx.beginPath();
-      ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    paintProp(ctx, p) {
-      if (/props\/(arena|house|pyramid)$/.test(p.art)) {
-        this.paintBuilding(ctx, p);
-        return;
-      }
-      const image = this.image(ART + p.art + '.webp');
-      const x = projectX(p.x, p.y), y = projectY(p.y);
-      if (image) {
-        this.paintShadow(ctx, x, y, p.w * .42, p.w * .09);
-        ctx.drawImage(image, x - p.w / 2, y - p.h, p.w, p.h);
-      }
+    paintProp(ctx, p, x, y) {
+      const image = this.image(SCENERY + p.art + '.webp');
+      if (!image) return;
+      ctx.save();
+      const aboveFoot = (p.y - this.player.y) * PITCH;
+      const offset = Math.abs(projectX(this.player.x, this.player.y) - x);
+      const behindGateStone = p.passage && (offset > p.passage * .72 || aboveFoot + 62 > p.h * .66);
+      if ((p.solid || behindGateStone) && aboveFoot > 0 && aboveFoot < p.h && offset < p.w * .42) ctx.globalAlpha = .62;
+      this.paintSprite(ctx, image, x, y, p.w, p.h);
+      ctx.restore();
     }
 
     paint() {
@@ -583,8 +655,10 @@
       const pixels = Math.min(window.devicePixelRatio || 1, 1.5);
       const canvas = this.canvas;
       const mapHeight = Math.max(220, height - 78);
-      const scale = Math.min(1.42, Math.max(.84, Math.min(1.23, mapHeight / (HEIGHT * PITCH)),
+      const baseScale = Math.min(1.42, Math.max(.84, Math.min(1.23, mapHeight / (HEIGHT * PITCH)),
         Math.min(width / 930, mapHeight / 560)));
+      // Bound the visible world on wide displays so the projected terrain fills every corner.
+      const scale = Math.max(baseScale, width / 1560, height / 780);
       if (canvas.width !== Math.floor(width * pixels) || canvas.height !== Math.floor(height * pixels)) {
         canvas.width = Math.floor(width * pixels);
         canvas.height = Math.floor(height * pixels);
@@ -593,10 +667,11 @@
       const viewH = mapHeight / scale;
       const px = projectX(this.player.x, this.player.y);
       const py = projectY(this.player.y);
-      const border = HEIGHT * SKEW / 2;
-      const x = viewW >= WIDTH + border * 2 ? (WIDTH - viewW) / 2
-        : clamp(px - viewW / 2, -border, WIDTH + border - viewW);
-      const depth = HEIGHT * PITCH;
+      const left = projectX(0, 0);
+      const right = projectX(this.area.width, this.area.height);
+      const x = viewW >= right - left ? (left + right - viewW) / 2
+        : clamp(px - viewW / 2, left, right - viewW);
+      const depth = projectY(this.area.height);
       const spare = Math.max(74, (viewH - depth) / 2 + 20);
       const y = clamp(py - viewH * .56, -spare, depth + spare - viewH);
       if (this.terrainDirty) this.paintTerrain();
@@ -607,12 +682,15 @@
       ctx.save();
       ctx.scale(scale, scale);
       ctx.translate(-x, -y);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
       ctx.save();
       ctx.transform(1, 0, SKEW, PITCH, -HEIGHT * SKEW / 2, 0);
       ctx.drawImage(this.terrain, -TERRAIN_MARGIN, -TERRAIN_MARGIN);
       ctx.restore();
       const actors = this.area.actors.map(actor => ({ ...actor, ...this.actorPosition(actor), marked: actor === this.near }));
+      if (this.area.citizens) this.area.citizens.forEach(person => {
+        actors.push({ ...this.citizenPosition(person), citizen: person.name });
+      });
       actors.push(...this.groves, ...this.area.props.map(p => ({ ...p, drawProp: true })));
       actors.push({ ...this.player, person: 'squire-bob', player: true });
       if (this.follower) actors.push({ ...this.companion, card: this.follower, follower: true });
@@ -621,6 +699,13 @@
         const sy = projectY(actor.y);
         const radius = actor.w ? actor.w / 2 + 24 : 130;
         return sx + radius >= x && sx - radius <= x + viewW && sy >= y - 35 && sy <= y + viewH + 165;
+      });
+      visible.forEach(actor => {
+        const sx = projectX(actor.x, actor.y);
+        const sy = projectY(actor.y);
+        if (actor.tree) this.paintShadow(ctx, sx + 14 * actor.size, sy, 69 * actor.size, 15 * actor.size, .44);
+        else if (actor.drawProp) this.paintShadow(ctx, sx + actor.w * .09, sy - 4, actor.w * .57, actor.w * .15, .50);
+        else if (!actor.portal) this.paintShadow(ctx, sx, sy, actor.card ? 29 : 23, 8, .64);
       });
       visible.sort((a, b) => a.y - b.y).forEach(actor => this.paintActor(ctx, actor));
       visible.forEach(actor => {
@@ -631,35 +716,56 @@
     }
 
     paintActor(ctx, actor) {
+      const x = projectX(actor.x, actor.y), y = projectY(actor.y);
       if (actor.tree) {
-        this.paintTree(ctx, actor);
+        this.paintTree(ctx, actor, x, y);
         return;
       }
       if (actor.drawProp) {
-        this.paintProp(ctx, actor);
+        this.paintProp(ctx, actor, x, y);
         return;
       }
-      const x = projectX(actor.x, actor.y), y = projectY(actor.y);
-      ctx.fillStyle = actor.marked ? '#ffe49e' : '#1e222562';
-      ctx.beginPath();
-      ctx.ellipse(x, y, actor.portal ? 26 : 15, actor.portal ? 8 : 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      if (actor.portal) {
-        ctx.fillStyle = actor.marked ? '#ffe4a4' : '#d6b577';
-        ctx.fillRect(x - 4, y - 35, 8, 35);
-        ctx.fillRect(x - 19, y - 40, 38, 19);
-        ctx.fillStyle = '#392a24';
+      if (actor.citizen) {
+        const image = this.image(SCENERY + actor.citizen + '.webp');
+        if (image) {
+          const sway = Math.sin(actor.stride);
+          ctx.save();
+          ctx.translate(x, y - Math.abs(sway) * 2.5);
+          ctx.rotate(sway * .065);
+          if (actor.flip) ctx.scale(-1, 1);
+          this.paintSprite(ctx, image, 0, 0, 54, 61);
+          ctx.restore();
+        }
+        return;
+      }
+      if (actor.marked || (actor.portal && !actor.entrance)) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, actor.portal ? 25 : 23, 8, 0, 0, Math.PI * 2);
+        ctx.fillStyle = actor.marked ? '#f9d9774f' : '#243d3780';
+        ctx.strokeStyle = actor.marked ? '#ffeab0' : '#d9bd89ba';
+        ctx.lineWidth = 1.5;
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (actor.portal && !actor.entrance) {
+        ctx.fillStyle = '#65482f';
+        ctx.fillRect(x - 3, y - 33, 6, 33);
+        ctx.beginPath();
+        ctx.roundRect(x - 19, y - 42, 38, 22, 5);
+        ctx.fillStyle = actor.marked ? '#ffe4a4' : '#433c30';
+        ctx.fill();
+        ctx.strokeStyle = '#dcc28d';
+        ctx.stroke();
+        ctx.fillStyle = actor.marked ? '#392a24' : '#ffe6af';
         ctx.font = 'bold 15px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(actor.x < 180 ? '←' : actor.x > 920 ? '→' : actor.y < 180 ? '↑' : actor.y > 650 ? '↓' : '◆', x, y - 25);
+        ctx.fillText(actor.x < 180 ? '←' : actor.x > 920 ? '→' : actor.y < 180 ? '↑' : actor.y > 650 ? '↓' : '◆', x, y - 26);
       } else if (actor.person === 'squire-bob') {
         this.paintBob(ctx, actor, x, y);
       } else if (actor.person) {
         const image = this.image('/img/sprites/' + actor.person + '/' + (actor.facing || 'down') + '-idle.webp');
         if (image) {
-          ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(image, x - 38, y - 90, 76, 92);
-          ctx.imageSmoothingEnabled = false;
+          this.paintSprite(ctx, image, x, y + 2, 78, 92);
         }
       } else if (actor.card) {
         this.paintCreature(ctx, actor.card, x, y);
@@ -688,7 +794,9 @@
       ctx.textAlign = 'center';
       const width = ctx.measureText(actor.label).width + 17;
       ctx.fillStyle = actor.marked ? '#ffe3a9' : '#172327e8';
-      ctx.fillRect(x - width / 2, y - 17, width, 23);
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - 17, width, 23, 5);
+      ctx.fill();
       ctx.fillStyle = actor.marked ? '#2d2518' : '#fff0d2';
       ctx.fillText(actor.label, x, y);
     }
@@ -703,9 +811,7 @@
         const frame = Math.floor(this.clock * 6) % sheet.frames.idle;
         ctx.drawImage(image, frame * sheet.w, 0, sheet.w, sheet.h, x - w / 2, y - h + h * sheet.base, w, h);
       } else if (image) {
-        const h = 56;
-        const w = Math.min(78, h * image.naturalWidth / image.naturalHeight);
-        ctx.drawImage(image, x - w / 2, y - h, w, h);
+        this.paintSprite(ctx, image, x, y, 78, 61);
       } else {
         const element = (card.element || 'neutral').toLowerCase();
         const icon = this.image('/img/notches/notch-' + element + '.webp');
@@ -720,8 +826,8 @@
     paintMinimap(ctx, width) {
       const x = width - 103;
       const y = Math.max(78, this.root.querySelector('.cm-road-hud').offsetHeight + 8);
-      const sx = 88 / WIDTH;
-      const sy = 65 / HEIGHT;
+      const sx = 88 / this.area.width;
+      const sy = 65 / this.area.height;
       ctx.fillStyle = '#182528db';
       ctx.fillRect(x, y, 88, 65);
       ctx.strokeStyle = '#cfac7b';
@@ -741,6 +847,10 @@
       return {
         projection: 'oblique 2.5D', area: this.area.id, trail: this.trail?.name || null, player: { x: Math.round(this.player.x), y: Math.round(this.player.y) },
         near: this.near?.label || null, running: this.active && !document.hidden, frameScheduled: !!this.frame,
+        citizens: (this.area.citizens || []).map(person => {
+          const { x, y, walking } = this.citizenPosition(person);
+          return { name: person.name, x: Math.round(x), y: Math.round(y), walking };
+        }),
         points: this.area.actors.map(actor => {
           const { x, y } = this.actorPosition(actor);
           return { label: actor.label, act: actor.act, x: Math.round(x), y: Math.round(y) };
