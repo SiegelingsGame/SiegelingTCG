@@ -115,18 +115,24 @@ class SiegeAdvantageTutorialJavaScriptTest {
         // straight on, so the sheet it was describing never opened and the two
         // effects it named were never seen. It waits for the tap, and the lesson
         // that explains them rings the effect cards inside the sheet.
-        assertTrue(tutorial.contains("{ id: 'passive', hint: 'Tap your <b>SiegeKnight</b>'"),
-                "The knight step must ask for the tap, not just mention it.");
-        int passiveStart = tutorial.indexOf("{ id: 'passive', hint: 'Tap your <b>SiegeKnight</b>'");
+        int passiveStart = tutorial.indexOf("{ id: 'passive', title: 'Passive and Ultimate',");
+        assertTrue(passiveStart >= 0, "The knight step must still exist.");
         int passiveEnd = tutorial.indexOf("{ id: 'passive-cards'", passiveStart);
         String passiveStep = tutorial.substring(passiveStart, passiveEnd);
         int passiveCardsEnd = tutorial.indexOf("{ id: 'ap'", passiveEnd);
         String passiveCardsStep = tutorial.substring(passiveEnd, passiveCardsEnd);
-        assertTrue(passiveStep.contains("target: '#knightPlate'")
-                        && passiveStep.contains("until: function () { return !hidden('unitModal'); }"),
+        assertTrue(passiveStep.contains("'Tap your <b>SiegeKnight</b>'")
+                        && passiveStep.contains("'Tap your <b>Knight</b>, then <b>SiegeKnight</b>'"),
+                "The knight step must ask for the tap, not just mention it, in both layouts.");
+        // Portrait phones have no plate: the Knight is the shield FAB and his
+        // page opens from the battle menu's SiegeKnight wing.
+        assertTrue(passiveStep.contains("return '#knightPlate';")
+                        && passiveStep.contains("trayOpen('knightMenu', 'root') ? '#menuLeftBtn' : '.sn-fab'"),
+                "The knight step must ring the plate on desktop and the FAB, then its wing, on phones.");
+        assertTrue(passiveStep.contains("until: function () { return !hidden('unitModal') || trayOpen('knightMenu', 'knight'); }"),
                 "It must WAIT for the sheet to open — without the wait, Got it skips the lesson that "
                         + "explains what the tap was for.");
-        assertTrue(passiveCardsStep.contains("target: '.um-effects', highlight: ['.um-effects'], avoid: '#unitModalClose',"),
+        assertTrue(passiveCardsStep.contains("'#knightMenu .sfab-kblock' : '.um-effects'"),
                 "The explanation must ring the two effect cards themselves. The sheet also lists the "
                         + "knight's own cards, so spotlighting the whole sheet points at the wrong half.");
         assertTrue(passiveCardsStep.contains("esc(k.passiveName)")

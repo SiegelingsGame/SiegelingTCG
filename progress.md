@@ -1,3 +1,30 @@
+Original prompt: Update the tutorials with the new fab layout for all modes
+
+- December 5, 2026 **Tutorials follow the shield-FAB layout: Arena, its Knight tour, Siege, and the Help copy.**
+  - **Why.** Since the FAB rework, many tutorial steps pointed at controls that are hidden or gone on the docked layout, so the ring circled nothing and the copy named buttons that don't exist (◈, ?, ≡, 🗝️ Key, 🎒 Items, the Knight's plate, ⚡ ULT!).
+  - **Arena (`arena-tutorial.js?v=54`).**
+    - Energy, Hints, Log, Card View and the rest live in the options fan the Knight opens. Steps about them ring the Knight first, then the option once the fan is up ("Tap your Knight, then Energy"). `t3-energy` now waits for the Energy tray (its old release was already true on arrival, so the tip vanished unread), and a new `t3-energy-close` step folds the tray before the Ashfall lesson.
+    - The action counter lesson rings the badge on the Knight. The phase lessons ring the top bar's phase chip when `#phaseBadge` isn't shown.
+    - End Turn steps (`endturn`, `t2-end`, `t3-end`, `adv-start-battle`) ring the tray's way out first when a tray covers End Turn ("Tap Cancel, then End Turn"). Opening the Knight in round one did exactly that.
+    - Battle Phase: on phones the moves are plates under the board (`#mobileTargetingHud .bc-fan`) and the old queue panel sits under them. The actor, Health, Speed and badge lessons now ring the acting card on the board, and the move lessons ring the fan. `#mobileTargetingHud` joins `MOVE_PANELS`, so the row and Burn lessons can find their move buttons there too.
+    - Advanced tour: "Battle controls" rings the dock and explains the wings. "SiegeKnight menu" waits for the Knight tap, then the option steps run with the fan up, followed by Quit Battle and a new "Close the menu" step.
+  - **Knight tour (`knight-tutorial.js?v=3`).** The Knight opens as a FAB tray now, and the tour stopped on its first frame because it only knew the centred popup. It has a second script for the tray: card, rank/element/rarity ribbon, passive, active, and the wings (Use on the right, Cancel on the left).
+  - **Siege (`siege-tutorial.js?v=29`), portrait FAB layout only; desktop and landscape keep their old targets.**
+    - Map key: "Tap your Knight, then Map key" (Expedition tray). Warband: the Warband wing, then a row. Bag: the 🎒 Bag wing; the bag, key and sheets close on the Close wing.
+    - Map travel: a node tap only previews, so every travel step says "Tap …, then Travel" and rings Travel once it shows.
+    - Battle: the Knight is the FAB (HP left of its ring, charge right). The passive lesson opens the battle menu, then the SiegeKnight wing, and rings the Passive/Ultimate blocks on that page. The Ultimate is "Tap your glowing Knight, then Unleash". The AP lesson names the AP wing, and Targeting mentions tap-to-aim with Play.
+  - **Coach (`coach.js?v=12` on play, adventure and keep).** A collapsed hint written as a function re-renders when its text changes, so a two-tap hint updates after the first tap.
+  - **Help.** The Tutorials line in the hub Help (`home-redesign.js?v=194`) and `help.html` now says Dominion's Guide is in its knight's menu instead of a "⋯ menu". Dominion's own guide was already written for the FAB; its targets (`.sn-fab`, `#dfabLeft`, `#dfabRight`, `#dfabHint`) still exist. The legacy Keep tour (`keep.html`) has no FAB and is unchanged.
+  - `SiegeAdvantageTutorialJavaScriptTest` follows the knight step's new shape: it still asserts that the step waits for the sheet and rings the effect cards, and it now also asserts the FAB targets.
+  - Verification:
+    - `node --check` on all four scripts.
+    - `mvn -Dtest=SiegeAdvantageTutorialJavaScriptTest,SiegeLandsTutorialJavaScriptTest,TutorialRuleParityTest,ExternalSocketParityTest,MulliganRedrawRevealTest test`: green.
+    - Headless walkers at 390x844 tapped whatever the ring marked and logged each step's ring.
+      - Siege (static server): the steps from welcome through the first fight's End Turn and Ultimate, with the hints changing in place: "Tap your Knight, then Map key" → "Tap Map key", "Tap Warband, then a Siegeling", "Tap the Ruined Gate, then Travel" → "Tap Travel", "Tap your Knight, then SiegeKnight" → the Passive/Ultimate blocks, "Tap your glowing Knight, then Unleash". Screenshots checked.
+      - Arena (local Spring Boot tutorial match): from the mulligan through round two. The Knight tray tour walked its 5 parts with rings on each, End Turn read "Tap Cancel, then End Turn" → "Tap End Turn", and the battle lessons ringed the acting card's HP, Speed and badge and the move fan.
+    - Desktop Siege at 1920x1080 still rings `#mapKeyBtn`, `#partyStrip` and the node.
+    - Not run headlessly: Dominion's guide, because the create flow did not yield to a generic driver; it is unchanged. The walkers' "stuck" skips were their own misses (a turn's playback outlasting their wait, a lost fight), not steps without a target.
+
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
 - December 5, 2026 **SiegeKnight step (phone): the left wing reads Close Preview while a knight's tray is open.**
