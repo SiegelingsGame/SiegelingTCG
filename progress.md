@@ -1,5 +1,15 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Arena match loading screen now covers the mulligan, so the splash plays once instead of a second time over a screen already in view.**
+  - **What.** The match loading gate (`.sgl-loading-gate`, z-index 1100 in `landing.css`) sat under the Arena's docked layers: `--sn-z` is 2050 on `/play`, which puts the docked mulligan at 2048 (and the loadout at 1900). So the gate was "visible" but hidden beneath the mulligan while the first state loaded. About 2s later its `SgTransition.splashOut` exit ran a page-wide splash/burn effect over the mulligan the player was already looking at.
+    - `play-next.css?v=31` lifts the gate to z-index 3000 on the Arena page. That is above the HUD dialogs (2200) and the shield FAB, and below the boot cover (20001).
+    - It uses `html body .sgl-loading-gate`, because `landing.css` loads after `play-next.css` and would otherwise win on equal specificity.
+    - The VS screen now shows over the loadout, and its single splash reveals the mulligan.
+  - **Verified.** On the local app in headless Chromium at 390x844, I wrapped `document.startViewTransition` and started a PvE match from the loadout.
+    - Before: the topmost element at screen centre was `#mulliganOverlay` (z 2048) while the gate reported opacity 1. Screenshots showed the mulligan for ~2.2s before the gate's transition fired over it.
+    - After: the topmost element is the gate (z 3000) until its exit. Screenshots show the VS screen, then the splash revealing the mulligan.
+    - Two transitions remain by design: the boot cover onto the loadout, and the gate onto the mulligan.
+
 - December 5, 2026 **Tutorial tip cards stay above the shield dock and flip above their target when there is no room below.**
   - **What.** The coach (`coach.js?v=13`) measured the room below a highlighted item to the screen's bottom edge. On the Arena's "The active Siegeling" step the card "fit" between the acting card and the bottom of the screen, so on iPhones, where the card's text sets a few lines taller, it slid under the shield dock and hid its own Got it button behind the Pass wing.
     - A new `floor` option names bottom-docked chrome. The top of the highest visible bar in the lower half of the screen becomes the floor, for both the room-below test and the lowest place the card may sit.

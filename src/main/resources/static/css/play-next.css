@@ -1616,6 +1616,11 @@
    shield FAB; the box's own bottom padding keeps content clear of the dock. */
 /* The loadout overlay stacks at 1900 and the HUD's dialogs at 2200. */
 :root { --sn-z: 2050; }
+/* The match loading gate (landing.css, z 1100) must cover the docked mulligan,
+   which stacks just under --sn-z here: below it, the mulligan showed through
+   while the gate was still up and the gate's splash exit then played over a
+   screen the player was already looking at. */
+html body .sgl-loading-gate { z-index: 3000; }
 
 .arena-dock-hint { display: none; }
 
