@@ -798,11 +798,11 @@
     guardViewportZoom();
     wireStaticButtons();
     bindSiegeFab();
+    mountShieldNavigation();
     if (campaignBattle) {
       bootCampaignBattle();
       return;
     }
-    mountShieldNavigation();
     // Prefer the account checkpoint over this device's old token so phone and
     // desktop always resume the same signed-in expedition. Guests retain the
     // local token fallback, and a transient account lookup failure does not
