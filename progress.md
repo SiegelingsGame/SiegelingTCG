@@ -13,6 +13,11 @@ Original prompt: Update the tutorials with the new fab layout for all modes
     - **Cost label.** At 360px wide and below, "Need 3 more" reads "+3".
   - **Verification.** `node --check js/game.js` and the JavaScript regression tests. Headless Chromium on the static server rendered `renderBattleCenterFan` with the reported moves plus a locked and an all-allies move. The HUD was sized to the real `#desktopHandSection` height (131px at 390×844, 112px at 375×667 and 320×568). At all three sizes every effect line is fully visible, with no overlap with the cost row. Before the change, every plate clipped. No page errors. Not checked on a real iPhone.
 
+- December 5, 2026 **Battle Table: a Siegling destroyed before its turn no longer gives the slowest Siegling a second turn.**
+  - **Change (`BattleService.reorderRemainingBattleQueue`).** Before each actor, the rest of the queue is re-sorted by Speed. Siegelings that have left the board drop out of the sorted list. That list was written back slot by slot, so the queue's tail kept the last old id. Whoever was last in Speed order (for example Sundile at Speed 4) then acted twice in the round. The fix replaces the whole tail with the sorted list. This bug was reported from a live game where Sundile took two moves in one battle phase.
+  - **Verification.** New `BattleServiceTest.sieglingRemovedBeforeItsTurnDoesNotGiveTheLastActorASecondTurn` (Speed 9 / 6 / 4; the Speed 6 one is removed after the queue is built). It fails on the old code with 2 turns for the Speed 4 Siegling, and passes with 1.
+    - `./mvnw test`: 976 tests. 3 pre-existing failures, which are identical on `main` without this change: `TutorialRuleParityTest.tutorialCopyMatchesThoseRules` and the 2 tests in `PlayerProgressionControllerStarterPackTest`.
+
 - December 5, 2026 **Tutorials follow the shield-FAB layout: Arena, its Knight tour, Siege, and the Help copy.**
   - **Why.** Since the FAB rework, many tutorial steps pointed at controls that are hidden or gone on the docked layout, so the ring circled nothing and the copy named buttons that don't exist (◈, ?, ≡, 🗝️ Key, 🎒 Items, the Knight's plate, ⚡ ULT!).
   - **Arena (`arena-tutorial.js?v=54`).**
