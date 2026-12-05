@@ -1509,6 +1509,9 @@ const SG_ART_THUMB_WIDTHS = [160, 240, 320, 480, 640, 960];
 // Hand, board and mulligan cards; `selected` (the large inspect view) asks for more.
 const SG_CARD_ART_WIDTH = 640;
 const SG_SELECTED_ART_WIDTH = 960;
+// Knight cards (loadout, HUD, VS gate) share one cut so the gate's preload
+// is already cached when the HUD paints the same knight.
+const SG_KNIGHT_ART_WIDTH = 480;
 
 // [ready-made thumbnail, art mirror, original] for Storage art; [] otherwise.
 function sgArtThumbChain(url, width) {
@@ -11139,6 +11142,15 @@ function normalizeDashboardCardId(id) {
  * in-match trainer serializes them as ability objects. Normalise here, next to
  * the data, so the gate stays a renderer.
  */
+function knightSplashArtChain(url) {
+    const u = String(url || '');
+    if (!u) return [];
+    const chain = sgArtThumbChain(u, SG_KNIGHT_ART_WIDTH);
+    if (chain.length) return chain;
+    const preferred = sgPreferWebp(u);
+    return preferred === u ? [u] : [preferred, u];
+}
+
 function knightSplashInfo(trainer, fallbackName) {
     const text = (v) => (typeof v === 'string' ? v : (v && v.description) || '');
     return {
@@ -11146,6 +11158,8 @@ function knightSplashInfo(trainer, fallbackName) {
         trainerName: trainer?.name || fallbackName || 'SiegeKnight',
         tier: trainer?.tier || '',
         art: trainer?.cardArtUrl || '',
+        artChain: knightSplashArtChain(trainer?.cardArtUrl),
+        artStyle: trainer ? knightArtTransformStyle(trainer) : '',
         artMode: trainer?.cardArtMode || '',
         cardTemplate: trainer?.cardTemplate || '',
         passive: text(trainer?.passive),
@@ -13171,7 +13185,7 @@ function renderLoadoutOptionsContent() {
             return `<button type="button" class="knight-card knight-full-card-art${holoClass}${selected}${recommended} rarity-frame-${rarityClass} el-${trainer.element.toLowerCase()}" data-trainer-id="${escapeHtmlAttribute(trainer.id)}" style="--knight-color:${elHex};--knight-glow:${hexToRgba(elHex, 0.36)}" onclick="selectTrainerOption('${trainer.id}')" aria-pressed="${trainer.id === selectedTrainerId ? 'true' : 'false'}">
                 ${topRibbon}
                 ${levelBadge}
-                <img ${webpImgAttrs(fullCardArtUrl)} alt="${escapeHtmlAttribute(trainer.name || 'SiegeKnight card')}" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}>
+                <img ${webpImgAttrs(fullCardArtUrl, SG_KNIGHT_ART_WIDTH)} alt="${escapeHtmlAttribute(trainer.name || 'SiegeKnight card')}" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}>
                 ${holoOverlay}
                 ${knightCardBody}
             </button>`;
@@ -13187,7 +13201,7 @@ function renderLoadoutOptionsContent() {
             return `<button type="button" class="knight-card knight-full-card-art knight-overlay-art${knightTemplateClass(trainer)}${holoClass}${selected}${recommended} rarity-frame-${rarityClass} el-${trainer.element.toLowerCase()}" data-trainer-id="${escapeHtmlAttribute(trainer.id)}" style="--knight-color:${elHex};--knight-glow:${hexToRgba(elHex, 0.36)};${siegeknightCardBackStyle()}" onclick="selectTrainerOption('${trainer.id}')" aria-pressed="${trainer.id === selectedTrainerId ? 'true' : 'false'}">
                 ${topRibbon}
                 ${levelBadge}
-                <div class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(fullCardArtUrl)} alt="" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}></div>
+                <div class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(fullCardArtUrl, SG_KNIGHT_ART_WIDTH)} alt="" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}></div>
                 <div class="knight-card-template" aria-hidden="true"></div>
                 ${holoOverlay}
                 ${knightCardBody}
@@ -13376,7 +13390,7 @@ function renderLoadoutCommanderArt(trainer) {
 
     if (artUrl && artMode === 'FULL_CARD') {
         return `<div class="preview-knight-icon has-knight-art has-knight-fullart">
-            <img class="preview-knight-art-img" ${webpImgAttrs(artUrl)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" loading="lazy"${knightArtStyleAttr(trainer)}>
+            <img class="preview-knight-art-img" ${webpImgAttrs(artUrl, SG_SELECTED_ART_WIDTH)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" loading="lazy"${knightArtStyleAttr(trainer)}>
         </div>`;
     }
     if (artUrl && artMode === 'OVERLAY') {
@@ -15522,7 +15536,7 @@ function knightHudCardInnerHtml(trainer) {
         // The HUD frame is a fixed 5:7 box shared with overlay art so both modes
         // size identically; the dashboard crop/scale transform — tuned for the
         // framed loadout/binder — is intentionally not applied here.
-        return `<img class="hud-knight-art-img" ${webpImgAttrs(url)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" decoding="async">${details}`;
+        return `<img class="hud-knight-art-img" ${webpImgAttrs(url, SG_KNIGHT_ART_WIDTH)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" decoding="async">${details}`;
     }
     return `<img class="hud-knight-art-img hud-knight-art-template" ${webpImgAttrs(SIEGEKNIGHT_CARD_TEMPLATE)} alt="" aria-hidden="true"><span class="hud-knight-art-sigil">${elementEmoji(trainer?.element)}</span>${details}`;
 }
@@ -15532,7 +15546,7 @@ function knightHudOverlayCardInnerHtml(trainer, url) {
     const elementHex = getElementHex(element);
     const cardStyle = `--knight-color:${elementHex};--knight-glow:${hexToRgba(elementHex, 0.36)};${siegeknightCardBackStyle()}`;
     return `<span class="hud-knight-art-card hud-knight-art-overlay${knightTemplateClass(trainer)}" role="img" aria-label="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" style="${escapeHtmlAttribute(cardStyle)}">
-        <span class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(url)} alt="" loading="lazy"${knightArtStyleAttr(trainer)}></span>
+        <span class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(url, SG_KNIGHT_ART_WIDTH)} alt="" loading="lazy"${knightArtStyleAttr(trainer)}></span>
         <span class="knight-card-template" aria-hidden="true"></span>
     </span>`;
 }
