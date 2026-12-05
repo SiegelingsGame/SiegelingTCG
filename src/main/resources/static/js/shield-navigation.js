@@ -260,12 +260,21 @@
     // shield opens (knight → options menu; Siegelings center → shield).
     var faceSwapTimer = 0;
     var faceSwapToken = 0;
-    function applyFabFace(mode, src, alt, label) {
+    function applyFabFace(mode, src, alt, label, onErrorFace) {
       var img = fab.querySelector('.sn-emblem > img:not(.sn-face-outgoing)');
       fab.dataset.face = mode;
       fab.classList.toggle('sn-fab-knight', mode === 'knight');
       if (!img) return;
+      img.onerror = null;
       if ((mode === 'knight' || mode === 'icon') && src) {
+        // Knight/icon art can 404 on a stale URL; fall back so the medallion is
+        // never a blank disc on the battle/map dock.
+        if (onErrorFace === 'siegelings') {
+          img.onerror = function () {
+            img.onerror = null;
+            applyFabFace('siegelings', SIEGELINGS_ICON, '', label || 'Summon navigation');
+          };
+        }
         img.src = src;
         img.alt = alt || '';
         fab.setAttribute('aria-label', label || 'Battle options');
@@ -283,12 +292,13 @@
       var src = (mode !== 'siegelings' && opts.src) ? opts.src : SIEGELINGS_ICON;
       var alt = (mode !== 'siegelings') ? (opts.alt || '') : '';
       var label = opts.label || (mode === 'knight' ? 'Battle options' : 'Summon navigation');
+      var onErrorFace = opts.onErrorFace === 'siegelings' ? 'siegelings' : null;
       var emblem = fab.querySelector('.sn-emblem');
       var img = emblem && emblem.querySelector('img:not(.sn-face-outgoing)');
       var prevMode = fab.dataset.face || 'siegelings';
       var prevSrc = img ? img.getAttribute('src') : '';
       if (!img) {
-        applyFabFace(mode, src, alt, label);
+        applyFabFace(mode, src, alt, label, onErrorFace);
         return;
       }
       // Same face — only refresh label / aria.
@@ -308,7 +318,7 @@
         var stale = emblem.querySelector('.sn-face-outgoing');
         if (stale) stale.remove();
         img.classList.remove('sn-face-incoming', 'is-in');
-        applyFabFace(mode, src, alt, label);
+        applyFabFace(mode, src, alt, label, onErrorFace);
         return;
       }
       // Crossfade: keep the old portrait as an absolute overlay while the new
@@ -324,7 +334,7 @@
       outgoing.removeAttribute('id');
       emblem.insertBefore(outgoing, img);
 
-      applyFabFace(mode, src, alt, label);
+      applyFabFace(mode, src, alt, label, onErrorFace);
       img.classList.add('sn-face-incoming');
       fab.classList.add('sn-fab-face-swap');
       // Pin the incoming face at its "from" styles without transitioning from the

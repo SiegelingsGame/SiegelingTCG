@@ -17,16 +17,16 @@
 <link rel="icon" type="image/png" href="/favicon-192x192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/coach.css?v=7">
-<link rel="stylesheet" href="/css/shield-navigation.css?v=33">
+<link rel="stylesheet" href="/css/shield-navigation.css?v=34">
 <link rel="stylesheet" href="/css/hub-music.css?v=9">
 <!-- Card finishes (Holo/HSP/Gold/Carat overlays), shared with the Arena and binder. -->
 <link rel="stylesheet" href="/css/holographic.css?v=11">
-<link rel="stylesheet" href="/css/adventure.css?v=137">
+<link rel="stylesheet" href="/css/adventure.css?v=138">
   <!-- Art-first re-skin. After adventure.css on purpose: it restates the same
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=30">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=31">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=32">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=20" data-autoinit></script>
 </head>
@@ -263,24 +263,8 @@
       </div>
       <div class="party-strip" id="partyStrip"></div>
     </div>
-    <!-- Phone portrait (body.siege-fab, siege-fab.css): the map's bottom half
-         docks on the shield FAB — Items | FAB | Key, gold and deck on the FAB
-         rim, and a tapped node previews here before Back | Travel. -->
-    <div class="sn-dock sfab-dock hidden" id="mapDock">
-      <button class="sn-flank is-left sfab-wing" id="sfabItemsBtn" type="button"><span class="sfab-wing-ico" aria-hidden="true">🎒</span>Bag</button>
-      <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button" aria-haspopup="dialog"><span class="sfab-wing-ico" aria-hidden="true">🛡️</span>Warband</button>
-      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="nodeBackBtn" type="button">Back</button>
-      <button class="sn-flank is-right is-gold sfab-wing hidden" id="nodeTravelBtn" type="button">Travel</button>
-      <!-- Bag, map key, land details and a Siegeling sheet take the tray; these
-           wings step back to the menu that opened it, or close it. -->
-      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="detailBackBtn" type="button">Back</button>
-      <button class="sn-flank is-right sfab-wing hidden" id="detailCloseBtn" type="button">Close</button>
-      <span class="sfab-rim is-l" id="sfabGold" title="Gold"></span>
-      <span class="sfab-rim is-r" id="sfabDeck" title="Cards in your deck"></span>
-      <p class="sfab-hint" id="sfabMapHint" aria-live="polite"></p>
-    </div>
-    <section class="sfab-tray hidden" id="nodePreview" aria-live="polite"></section>
-    <section class="sfab-tray sfab-menu hidden" id="mapMenu" aria-label="Expedition menu"></section>
+    <!-- Map FAB dock + trays live outside this overflow:hidden screen (see
+         the body-level block after .siege-app) so iOS cannot clip them. -->
   </section>
 
   <div class="unit-modal hidden" id="landModal" role="dialog" aria-modal="true" aria-labelledby="landModalTitle">
@@ -433,36 +417,8 @@
       <button class="siege-btn ult hidden" id="knightUltBtn" type="button">⚡ Ultimate</button>
       <button class="siege-btn" id="endTurnBtn" type="button">End Turn</button>
     </div>
-    <!-- Phone portrait (body.siege-fab): AP | knight FAB | End Turn. #apDisplay,
-         #endTurnBtn and #knightUltBtn are moved in here by syncSiegeFab() so
-         their handlers and animations stay the ones the HUD already uses. -->
-    <div class="sn-dock sfab-dock hidden" id="battleDock">
-      <div class="sn-flank is-left sfab-wing sfab-ap-wing" id="sfabApWing">
-        <span class="sfab-piles"><button class="sfab-pile" id="sfabDrawBadge" type="button" title="Draw pile"></button><button class="sfab-pile" id="sfabDiscardBadge" type="button" title="Discard pile"></button></span>
-      </div>
-      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="aimCancelBtn" type="button">Cancel</button>
-      <button class="sn-flank is-right is-gold sfab-wing hidden" id="aimPlayBtn" type="button">Play</button>
-      <!-- Wings while the knight button's menu is open: Back/Close, or on the
-           Ultimate page Knight menu | Unleash. -->
-      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="menuLeftBtn" type="button">Back</button>
-      <button class="sn-flank is-right sfab-wing hidden" id="menuRightBtn" type="button">Close</button>
-      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="battleDetailBackBtn" type="button">Back</button>
-      <button class="sn-flank is-right sfab-wing hidden" id="battleDetailCloseBtn" type="button">Close</button>
-      <!-- The knight's vitals as two half-rings on the FAB: HP fills the left
-           hemisphere, Ultimate charge the right (bottom to top), with the
-           numbers on chips at the crown. Replaces the top knight plate. -->
-      <svg class="sfab-gauge" id="sfabGauge" viewBox="0 0 72 72" aria-hidden="true">
-        <path class="sfab-gauge-track" d="M33 69.4A33.5 33.5 0 0 1 33 2.6"/>
-        <path class="sfab-gauge-track" d="M39 69.4A33.5 33.5 0 0 0 39 2.6"/>
-        <path class="sfab-gauge-hp" id="sfabGaugeHp" pathLength="1" d="M33 69.4A33.5 33.5 0 0 1 33 2.6"/>
-        <path class="sfab-gauge-charge" id="sfabGaugeCharge" pathLength="1" d="M39 69.4A33.5 33.5 0 0 0 39 2.6"/>
-      </svg>
-      <button class="sfab-rim is-l sfab-hp-chip" id="sfabHpChip" type="button"></button>
-      <button class="sfab-rim is-r sfab-charge-chip" id="sfabChargeChip" type="button"></button>
-      <p class="sfab-hint" id="sfabBattleHint" aria-live="polite"></p>
-    </div>
-    <section class="sfab-tray hidden" id="aimPanel" aria-live="polite"></section>
-    <section class="sfab-tray sfab-menu hidden" id="knightMenu" aria-label="Knight menu"></section>
+    <!-- Battle FAB dock + trays live outside this overflow:hidden screen (see
+         the body-level block after .siege-app) so iOS cannot clip them. -->
   </section>
 
   <!-- Broker stall (recruit or swap Siegelings) -->
@@ -864,6 +820,60 @@
 
   <div class="siege-toast hidden" id="siegeToast"></div>
 </div>
+
+<!-- Siege FAB chrome (body-level). These are position:fixed and must NOT sit
+     inside .siege-app / #battleScreen / #mapScreen (overflow:hidden) — on iOS
+     that clips the dock and the End Turn / AP wings, leaving a blank band
+     under the hand. parkSiegeFabChrome() also re-parents them on boot. -->
+<!-- Phone portrait (body.siege-fab): AP | knight FAB | End Turn. #apDisplay,
+     #endTurnBtn and #knightUltBtn are moved in here by syncSiegeFab() so
+     their handlers and animations stay the ones the HUD already uses. -->
+<div class="sn-dock sfab-dock hidden" id="battleDock">
+  <div class="sn-flank is-left sfab-wing sfab-ap-wing" id="sfabApWing">
+    <span class="sfab-piles"><button class="sfab-pile" id="sfabDrawBadge" type="button" title="Draw pile"></button><button class="sfab-pile" id="sfabDiscardBadge" type="button" title="Discard pile"></button></span>
+  </div>
+  <button class="sn-flank is-left sfab-wing sfab-back hidden" id="aimCancelBtn" type="button">Cancel</button>
+  <button class="sn-flank is-right is-gold sfab-wing hidden" id="aimPlayBtn" type="button">Play</button>
+  <!-- Wings while the knight button's menu is open: Back/Close, or on the
+       Ultimate page Knight menu | Unleash. -->
+  <button class="sn-flank is-left sfab-wing sfab-back hidden" id="menuLeftBtn" type="button">Back</button>
+  <button class="sn-flank is-right sfab-wing hidden" id="menuRightBtn" type="button">Close</button>
+  <button class="sn-flank is-left sfab-wing sfab-back hidden" id="battleDetailBackBtn" type="button">Back</button>
+  <button class="sn-flank is-right sfab-wing hidden" id="battleDetailCloseBtn" type="button">Close</button>
+  <!-- The knight's vitals as two half-rings on the FAB: HP fills the left
+       hemisphere, Ultimate charge the right (bottom to top), with the
+       numbers on chips at the crown. Replaces the top knight plate. -->
+  <svg class="sfab-gauge" id="sfabGauge" viewBox="0 0 72 72" aria-hidden="true">
+    <path class="sfab-gauge-track" d="M33 69.4A33.5 33.5 0 0 1 33 2.6"/>
+    <path class="sfab-gauge-track" d="M39 69.4A33.5 33.5 0 0 0 39 2.6"/>
+    <path class="sfab-gauge-hp" id="sfabGaugeHp" pathLength="1" d="M33 69.4A33.5 33.5 0 0 1 33 2.6"/>
+    <path class="sfab-gauge-charge" id="sfabGaugeCharge" pathLength="1" d="M39 69.4A33.5 33.5 0 0 0 39 2.6"/>
+  </svg>
+  <button class="sfab-rim is-l sfab-hp-chip" id="sfabHpChip" type="button"></button>
+  <button class="sfab-rim is-r sfab-charge-chip" id="sfabChargeChip" type="button"></button>
+  <p class="sfab-hint" id="sfabBattleHint" aria-live="polite"></p>
+</div>
+<section class="sfab-tray hidden" id="aimPanel" aria-live="polite"></section>
+<section class="sfab-tray sfab-menu hidden" id="knightMenu" aria-label="Knight menu"></section>
+<!-- Phone portrait (body.siege-fab, siege-fab.css): the map's bottom half
+     docks on the shield FAB — Items | FAB | Key, gold and deck on the FAB
+     rim, and a tapped node previews here before Back | Travel. -->
+<div class="sn-dock sfab-dock hidden" id="mapDock">
+  <button class="sn-flank is-left sfab-wing" id="sfabItemsBtn" type="button"><span class="sfab-wing-ico" aria-hidden="true">🎒</span>Bag</button>
+  <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button" aria-haspopup="dialog"><span class="sfab-wing-ico" aria-hidden="true">🛡️</span>Warband</button>
+  <button class="sn-flank is-left sfab-wing sfab-back hidden" id="nodeBackBtn" type="button">Back</button>
+  <button class="sn-flank is-right is-gold sfab-wing hidden" id="nodeTravelBtn" type="button">Travel</button>
+  <!-- Bag, map key, land details and a Siegeling sheet take the tray; these
+       wings step back to the menu that opened it, or close it. -->
+  <button class="sn-flank is-left sfab-wing sfab-back hidden" id="detailBackBtn" type="button">Back</button>
+  <button class="sn-flank is-right sfab-wing hidden" id="detailCloseBtn" type="button">Close</button>
+  <span class="sfab-rim is-l" id="sfabGold" title="Gold"></span>
+  <span class="sfab-rim is-r" id="sfabDeck" title="Cards in your deck"></span>
+  <p class="sfab-hint" id="sfabMapHint" aria-live="polite"></p>
+</div>
+<section class="sfab-tray hidden" id="nodePreview" aria-live="polite"></section>
+<section class="sfab-tray sfab-menu hidden" id="mapMenu" aria-label="Expedition menu"></section>
+
 <script src="/js/loading-art.js?v=6"></script>
 <script>
   // Paint before adventure.js boots, so the expedition's first frame is art
@@ -876,9 +886,9 @@
 <script src="/js/coach.js?v=11"></script>
 <script src="/js/siege-tutorial.js?v=28"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
-<script src="/js/shield-navigation.js?v=14"></script>
+<script src="/js/shield-navigation.js?v=15"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
 <script src="/js/siege-stage.js?v=3"></script>
-<script src="/js/adventure.js?v=209"></script>
+<script src="/js/adventure.js?v=210"></script>
 </body>
 </html>

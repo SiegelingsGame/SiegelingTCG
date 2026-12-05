@@ -823,9 +823,8 @@
     });
   }
 
-  // The shield FAB belongs to the launch screens (loading, resume, setup), the
-  // same as the Arena loadout; a run's map, stops and battles keep their own
-  // bottom HUD, so it hides as soon as the run is under way.
+  // Launch screens always show the shield FAB. On a portrait phone the map and
+  // battle dock on it too (siegeFabActive); other mid-run stops hide it.
   var LAUNCH_SCREENS = { loadingScreen: 1, resumeScreen: 1, setupScreen: 1 };
   function mountShieldNavigation() {
     if (!window.SiegelingsShieldNavigation) return;
@@ -837,7 +836,6 @@
     if (nav.fab) new MutationObserver(function () {
       if (nav.fab.getAttribute('aria-expanded') === 'false') setTimeout(syncSiegeFabFace, 380);
     }).observe(nav.fab, { attributes: true, attributeFilter: ['aria-expanded'] });
-    // On a portrait phone the map and battle dock on the FAB too (syncSiegeFab).
     function sync() {
       var screen = document.body.dataset.screen || 'loadingScreen';
       nav.setHidden(!LAUNCH_SCREENS[screen] && !(siegeFabActive() && siegeFabScreen()));
@@ -845,6 +843,13 @@
     }
     new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
     sync();
+  }
+
+  /** Show/hide the shield FAB for the current screen (same rule as mount sync). */
+  function syncSiegeFabVisibility() {
+    if (!siegeNav || !siegeNav.setHidden) return;
+    var screen = document.body.dataset.screen || 'loadingScreen';
+    siegeNav.setHidden(!LAUNCH_SCREENS[screen] && !(siegeFabActive() && siegeFabScreen()));
   }
 
   /** Boot check, also re-run after abandoning one save: show what is still saved. */
@@ -3183,6 +3188,8 @@
 
   function renderMap() {
     showScreen('mapScreen');
+    syncSiegeFabVisibility();
+    syncSiegeFab();
     clearBattleMap();
     var run = state.run;
     renderLand(run);
@@ -4572,6 +4579,12 @@
 
   function renderBattle() {
     showScreen('battleScreen');
+    // showScreen's data-screen mutation usually runs syncSiegeFab via the
+    // observer, but re-renders that set the same screen do not — and a missed
+    // sync leaves body.siege-fab on with the dock still .hidden (blank band,
+    // no End Turn). Always re-assert the portrait chrome here.
+    syncSiegeFabVisibility();
+    syncSiegeFab();
     var b = state.run.battle;
     if (!b) { renderMap(); return; }
 
@@ -7353,9 +7366,11 @@
     document.body.classList.toggle('siege-fab', on);
     var hud = $('battleHud'), wing = $('sfabApWing'), dock = $('battleDock');
     var ap = $('apDisplay'), endBtn = $('endTurnBtn'), ult = $('knightUltBtn');
-    if (!hud || !wing || !dock || !ap || !endBtn || !ult) return;
+    // Ult is optional here: a missing node must not skip un-hiding the dock, or
+    // portrait battle keeps body.siege-fab (HUD gone) with End Turn still hidden.
+    if (!hud || !wing || !dock || !ap || !endBtn) return;
     if (on) {
-      if (ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
+      if (ult && ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
       if (ap.parentNode !== wing) wing.insertBefore(ap, wing.firstChild);
       if (endBtn.parentNode !== dock) dock.insertBefore(endBtn, $('aimCancelBtn'));
       endBtn.classList.add('sn-flank', 'is-right', 'sfab-wing', 'sfab-end');
@@ -7363,20 +7378,34 @@
     } else {
       endBtn.classList.remove('sn-flank', 'is-right', 'sfab-wing', 'sfab-end');
       if (ap.parentNode !== hud) hud.insertBefore(ap, hud.firstChild);
-      if (ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
+      if (ult && ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
       if (endBtn.parentNode !== hud) hud.appendChild(endBtn);
       // Leave an open sheet up as the centred modal this layout uses.
       stripDetailTrayChrome();
       closeSiegeFabPanels();
     }
     var screen = on ? siegeFabScreen() : null;
-    $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
-    $('mapDock').classList.toggle('hidden', screen !== 'mapScreen');
+    dock.classList.toggle('hidden', screen !== 'battleScreen');
+    var mapDock = $('mapDock');
+    if (mapDock) mapDock.classList.toggle('hidden', screen !== 'mapScreen');
     placeMapLand(on);
     syncSiegeFabFace();
     syncSiegeDetailWings();
     if (on) redockDetailIfOpen();
     syncWarbandTray();
+  }
+
+  /** Keep fixed FAB docks/trays as body children so overflow:hidden shells cannot
+   *  clip them (iOS Safari clips position:fixed descendants of overflow hidden). */
+  var SFAB_BODY_CHROME = [
+    'battleDock', 'mapDock', 'aimPanel', 'knightMenu', 'nodePreview', 'mapMenu',
+    'warbandTray', 'knightTray'
+  ];
+  function parkSiegeFabChrome() {
+    SFAB_BODY_CHROME.forEach(function (id) {
+      var n = $(id);
+      if (n && n.parentNode !== document.body) document.body.appendChild(n);
+    });
   }
 
   // ---- warband step: filters on the FAB (phone portrait) --------------------
@@ -7554,7 +7583,12 @@
         siegeNav.setFabFace({ mode: 'icon', src: '/img/fab-search.webp', alt: '',
           label: setupStep === 'knight' ? 'SiegeKnight details' : 'Filter Siegelings' });
       } else if (face === 'knight') {
-        siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
+        siegeNav.setFabFace({
+          mode: 'knight', src: k.artUrl, alt: k.name,
+          label: k.name + (onMap ? ': expedition menu' : ': knight menu'),
+          // A dead knight art URL must not leave a blank medallion on the dock.
+          onErrorFace: 'siegelings'
+        });
       } else {
         siegeNav.setFabFace({ mode: 'siegelings', label: battle && engaged ? 'Close menu' : (onMap && engaged ? 'Siegelings menu'
           : (warbandTrayActive() ? (wbTray.open ? 'Summon navigation' : 'Filter Siegelings') : 'Summon navigation')) });
@@ -8637,6 +8671,7 @@
   }
 
   function bindSiegeFab() {
+    parkSiegeFabChrome();
     $('aimCancelBtn').addEventListener('click', function () { cancelSiegeAim(); });
     $('aimPlayBtn').addEventListener('click', playSiegeAim);
     $('menuLeftBtn').addEventListener('click', function () {
