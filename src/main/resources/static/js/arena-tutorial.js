@@ -2384,6 +2384,8 @@
     window.TutorialCoach.start({
       steps: stepsFn(),
       playAreas: PLAY_AREAS,
+      // The shield dock (wings + FAB) is the floor the tip card stays above.
+      floor: ['.sn-dock:not([hidden])'],
       // The dim means "not this step", and a dimmed card that still answers a
       // tap says the opposite. Hand cards (and the draw reveal's copies of
       // them) stop taking taps while they sit under it; a step that wants them

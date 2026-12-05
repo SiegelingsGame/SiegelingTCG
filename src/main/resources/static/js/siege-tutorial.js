@@ -1866,6 +1866,8 @@
     window.TutorialCoach.start({
       steps: buildSteps(),
       playAreas: PLAY_AREAS,
+      // The shield dock (wings + FAB) is the floor the tip card stays above.
+      floor: ['.sn-dock:not([hidden])'],
       detour: eventDetour,
       onDetourContinue: function () {
         var cont = $('interactionResultBtn');
