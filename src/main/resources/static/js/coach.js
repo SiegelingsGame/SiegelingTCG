@@ -726,6 +726,10 @@
     // Cheap re-layout: only touch the DOM when the copy or the target moved.
     var det = detour();
     var key = idx + (det ? '|detour' : '|step');
+    // A collapsed hint can name a two-tap path through the FAB ("Tap your
+    // Knight, then Map key"); once the first tap lands it has to say what is
+    // left, so a live hint's text is part of the key.
+    if (!det && collapsed && typeof s.hint === 'function') key += '|' + text(s.hint);
     if (key !== renderedKey) { renderedKey = key; renderStep(); return; }
     // Watch the whole spotlight, not just the target: a step highlighting the
     // legal cells has to re-light when the set of lit cells changes.

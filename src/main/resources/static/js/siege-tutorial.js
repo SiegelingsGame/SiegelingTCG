@@ -53,6 +53,34 @@
   function hidden(id) { var n = $(id); return !n || n.classList.contains('hidden'); }
   function screenIs(id) { return document.body.dataset.screen === id; }
 
+  /* Portrait phones (and portrait tablets) build the map and the battle round
+   * the shield FAB (adventure.js syncSiegeFab): the Key, the party strip, the
+   * Items button and the Knight's plate are hidden there, and their jobs move
+   * to the FAB's trays and wings. A step that names one of those controls has
+   * to name the FAB's instead, or the ring points at nothing. Read per render,
+   * because the layout follows the device's rotation mid-tutorial. */
+  function fab() { return document.body.classList.contains('siege-fab'); }
+  function onScreen(sel) {
+    var n = null;
+    try { n = document.querySelector(sel); } catch (e) { return false; }
+    return !!n && n.getClientRects().length > 0;
+  }
+  function trayOpen(id, page) {
+    var n = $(id);
+    return !!n && !n.classList.contains('hidden') && (!page || n.getAttribute('data-page') === page);
+  }
+  /** Map stops: a tap on a node only previews it in FAB mode; Travel goes. */
+  function travelHint(what) {
+    return fab() && !onScreen('#nodeTravelBtn') ? 'Tap ' + what + ', then <b>Travel</b>' : fab() ? 'Tap <b>Travel</b>' : 'Tap ' + what;
+  }
+  function travelTarget(sel) {
+    return function () { return fab() && onScreen('#nodeTravelBtn') ? '#nodeTravelBtn' : sel; };
+  }
+  var TRAVEL_LIT = ['.map-node-g.reachable', '#nodeTravelBtn'];
+  /** "Close with ✕" on desktop; the FAB's sheets close on their Close wing. */
+  function closeHint() { return fab() ? 'Tap <b>Close</b>' : 'Close with <b>✕</b>'; }
+  function closeWord() { return fab() ? 'tap <b>Close</b> on the right wing' : 'close it with the ✕'; }
+
   var MAX_AP = 5;
   var HAND_MAX = 5;
   var ULT_COST = 6;      // lower than a real run's 20: the tutorial has to reach it
@@ -1482,21 +1510,54 @@
       { id: 'map', title: 'The expedition map', target: '#mapSvg',
         body: 'A Siege run is a branching path: read it <b>bottom to top</b> in portrait, or <b>left to right</b> in landscape — either way you start at the near end and the boss waits at the far one.' +
           '<span class="tut-p">You travel one node at a time, and every node you clear is gone for good — the route you pick <em>is</em> the run.</span>' },
-      { id: 'key', hint: 'Tap <b>🗝️ Key</b>', title: 'What the emblems mean', target: '#mapKeyBtn',
-        body: 'Each node type has its own emblem. Tap <b>🗝️ Key</b> to read them.',
+      // FAB layout: the Key lives in the Expedition tray the Knight opens.
+      { id: 'key', title: 'What the emblems mean',
+        hint: function () {
+          if (!fab()) return 'Tap <b>🗝️ Key</b>';
+          return trayOpen('mapMenu') ? 'Tap <b>Map key</b>' : 'Tap your <b>Knight</b>, then <b>Map key</b>';
+        },
+        target: function () {
+          if (!fab()) return '#mapKeyBtn';
+          return onScreen('#mapMenu [data-act="key"]') ? '#mapMenu [data-act="key"]' : '.sn-fab';
+        },
+        body: function () {
+          return fab()
+            ? 'Each node type has its own emblem. Tap your <b>Knight</b> at the bottom to open the <b>Expedition</b> tray, then <b>Map key</b>. The same tray holds Land details, your War Deck, music and Help.'
+            : 'Each node type has its own emblem. Tap <b>🗝️ Key</b> to read them.';
+        },
         until: function () { return !hidden('legendOverlay'); } },
-      { id: 'key-read', hint: 'Close the key with <b>✕</b>', title: 'Read the key', target: '.legend-panel', avoid: '#legendClose',
-        body: 'Fights, camps, caches, Rifts, shops and the Siegelord all live on this list, along with what the ring around a node means. Close it with the ✕ when you are done.',
+      { id: 'key-read', hint: closeHint, title: 'Read the key', target: '.legend-panel', avoid: '#legendClose',
+        body: function () {
+          return 'Fights, camps, caches, Rifts, shops and the Siegelord all live on this list, along with what the ring around a node means. When you are done, ' + closeWord() + '.';
+        },
         until: function () { return hidden('legendOverlay'); } },
-      { id: 'warband', hint: 'Tap a <b>Siegeling</b>', title: 'Your warband', target: '#partyStrip',
-        body: esc(knightName()) + ' is a <b>' + esc(k.passiveName) + '</b>: ' + esc(k.passive) +
-          ' That is why two Siegelings stand with him. <b>Tap one</b> to read its cards.',
+      // FAB layout: no party strip; the Warband wing opens the roster tray.
+      { id: 'warband', title: 'Your warband',
+        hint: function () {
+          if (!fab()) return 'Tap a <b>Siegeling</b>';
+          return trayOpen('mapMenu') && onScreen('#mapMenu .sfab-wrow') ? 'Tap a <b>Siegeling</b>' : 'Tap <b>Warband</b>, then a <b>Siegeling</b>';
+        },
+        target: function () {
+          if (!fab()) return '#partyStrip';
+          return onScreen('#mapMenu .sfab-wrow') ? '#mapMenu .sfab-qlist' : '#sfabKeyBtn';
+        },
+        body: function () {
+          return esc(knightName()) + ' is a <b>' + esc(k.passiveName) + '</b>: ' + esc(k.passive) +
+            ' That is why two Siegelings stand with him. ' +
+            (fab() ? 'Open <b>🛡️ Warband</b> on the right wing and <b>tap one</b> to read its cards.' : '<b>Tap one</b> to read its cards.');
+        },
         until: function () { return !hidden('unitModal'); } },
-      { id: 'warband-cards', hint: 'Close with <b>✕</b>', title: 'Cards come from Siegelings', target: '#unitModalCard', avoid: '#unitModalClose',
-        body: 'These are the moves this Siegeling puts into the shared deck. Lose the Siegeling and its cards go dead — protecting your line is protecting your hand. Close this with the ✕ when you have looked.',
+      { id: 'warband-cards', hint: closeHint, title: 'Cards come from Siegelings', target: '#unitModalCard', avoid: '#unitModalClose',
+        body: function () {
+          return 'These are the moves this Siegeling puts into the shared deck. Lose the Siegeling and its cards go dead — protecting your line is protecting your hand. When you have looked, ' + closeWord() + '.';
+        },
         until: function () { return hidden('unitModal'); } },
-      { id: 'navigate', hint: 'Tap the <b>⚔️ Ruined Gate</b>', title: 'Navigate', target: '.map-node-g.reachable', highlight: ['.map-node-g.reachable'],
-        body: 'A pulsing ring means you can travel there. <b>Tap the ⚔️ Ruined Gate</b> to start the first fight.',
+      { id: 'navigate', hint: function () { return travelHint('the <b>⚔️ Ruined Gate</b>'); }, title: 'Navigate',
+        target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
+        body: function () {
+          return 'A pulsing ring means you can travel there. <b>Tap the ⚔️ Ruined Gate</b>' +
+            (fab() ? ' to read what waits there, then <b>Travel</b> on the right wing' : '') + ' to start the first fight.';
+        },
         until: function () { return screenIs('battleScreen'); } },
 
       { id: 'speed', title: 'Who moves first', target: '#speedTrack',
@@ -1518,38 +1579,76 @@
       // the sheet it was describing never opened and the two effects it named
       // were never seen. It waits for the tap now, and the lesson that explains
       // them rings the effect cards themselves.
-      { id: 'passive', hint: 'Tap your <b>SiegeKnight</b>', title: 'Passive and Ultimate', target: '#knightPlate',
-        body: 'Your SiegeKnight does not attack. He gives a <b>passive</b> that is always running, and charges an <b>Ultimate</b> on the bar under his HP. <b>Tap the plate</b> to read both.',
-        until: function () { return !hidden('unitModal'); } },
+      // FAB layout: the plate is gone; the Knight IS the FAB (HP on the left
+      // of its ring, charge on the right) and its page sits in the battle menu.
+      { id: 'passive', title: 'Passive and Ultimate',
+        hint: function () {
+          if (!fab()) return 'Tap your <b>SiegeKnight</b>';
+          return trayOpen('knightMenu', 'root') ? 'Tap <b>SiegeKnight</b>' : 'Tap your <b>Knight</b>, then <b>SiegeKnight</b>';
+        },
+        target: function () {
+          if (!fab()) return '#knightPlate';
+          return trayOpen('knightMenu', 'root') ? '#menuLeftBtn' : '.sn-fab';
+        },
+        body: function () {
+          return fab()
+            ? 'Your SiegeKnight does not attack. He is the button at the bottom: the ring round him shows his <b>HP</b> on the left and his <b>Ultimate</b> charge on the right. He gives a <b>passive</b> that is always running. <b>Tap him</b> to open the battle menu, then <b>SiegeKnight</b> on the left wing to read both.'
+            : 'Your SiegeKnight does not attack. He gives a <b>passive</b> that is always running, and charges an <b>Ultimate</b> on the bar under his HP. <b>Tap the plate</b> to read both.';
+        },
+        until: function () { return !hidden('unitModal') || trayOpen('knightMenu', 'knight'); } },
       // Title is NOT esc()'d — the coach escapes titles itself, so a name with
       // an apostrophe would come out as an entity.
-      { id: 'passive-cards', hint: 'Close with <b>✕</b>', title: knightName() + '’s two effects',
+      { id: 'passive-cards', title: knightName() + '’s two effects',
         // Ring the effect cards, not the whole sheet: the sheet also lists his
         // own cards, and the lesson is about the two above them.
-        target: '.um-effects', highlight: ['.um-effects'], avoid: '#unitModalClose',
-        body: 'Under <b>Active effects</b> sit the two. <b>' + esc(k.passiveName) + '</b> is the <b>passive</b> — ' +
-          esc(k.passive) + ' It costs nothing and never runs out. <b>' + esc(k.ultimateName) +
-          '</b> is the <b>Ultimate</b>: it fills the charge bar as the fight goes on, and once full it ' +
-          esc(String(k.ultimateDesc || '').charAt(0).toLowerCase() + String(k.ultimateDesc || '').slice(1)) +
-          ' Close this with the ✕ when you have read them.',
-        until: function () { return hidden('unitModal'); } },
+        target: function () { return trayOpen('knightMenu', 'knight') ? '#knightMenu .sfab-kblock' : '.um-effects'; },
+        highlight: function () { return trayOpen('knightMenu', 'knight') ? ['#knightMenu .sfab-kblock'] : ['.um-effects']; },
+        avoid: '#unitModalClose',
+        hint: closeHint,
+        body: function () {
+          return (trayOpen('knightMenu', 'knight') ? 'Here sit the two. ' : 'Under <b>Active effects</b> sit the two. ') +
+            '<b>' + esc(k.passiveName) + '</b> is the <b>passive</b> — ' +
+            esc(k.passive) + ' It costs nothing and never runs out. <b>' + esc(k.ultimateName) +
+            '</b> is the <b>Ultimate</b>: it fills the charge bar as the fight goes on, and once full it ' +
+            esc(String(k.ultimateDesc || '').charAt(0).toLowerCase() + String(k.ultimateDesc || '').slice(1)) +
+            ' When you have read them, ' + closeWord() + '.';
+        },
+        until: function () { return hidden('unitModal') && !trayOpen('knightMenu', 'knight'); } },
       { id: 'ap', title: 'Action Points', target: '#apDisplay',
-        body: 'You get ' + MAX_AP + ' AP a turn, and a card costs whatever is printed in its corner. AP does not carry over — but it is never wasted either, and the next steps show where it goes.' },
+        body: function () {
+          return 'You get ' + MAX_AP + ' AP a turn, and a card costs whatever is printed in its corner. AP does not carry over — but it is never wasted either, and the next steps show where it goes.' +
+            (fab() ? '<span class="tut-p">The left wing holds your AP, with the draw and discard piles under it.</span>' : '');
+        } },
       { id: 'hand', title: 'Your hand', target: '#handRow',
         body: 'The fan is your hand. Each card belongs to one Siegeling — its owner is the one who swings, so buffs on that Siegeling change what the card does.' },
       { id: 'intents', title: 'Foes telegraph their attacks', target: '#enemyRow',
         body: 'These are corrupted Siegelings — <b>shades</b>. Each shows its <b>intent</b>: the move it will use and the notch it will hit. A ▼ over one of your Siegelings means that blow is aimed at it — heal it, or kill the attacker first.' },
       { id: 'targeting', hint: 'Drag an attack card <b>onto a foe</b>', title: 'Targeting', target: '#handRow', highlight: ['#handRow', '#enemyRow', '#allyRow'],
-        body: '<b>Drag an attack card onto a foe</b> to play it. Cards that need a target draw an arrow while you drag; drop it on the enemy you want.',
+        body: function () {
+          return '<b>Drag an attack card onto a foe</b> to play it. Cards that need a target draw an arrow while you drag; drop it on the enemy you want.' +
+            (fab() ? '<span class="tut-p">Or tap the card, tap a glowing foe, then <b>Play</b> on the right wing.</span>' : '');
+        },
         until: settled(function () { return flags.played > 0; }) },
       { id: 'endturn', hint: 'Tap <b>End Turn</b>', title: 'End the turn', target: '#endTurnBtn',
         body: 'Spend what is worth spending, then <b>End Turn</b>: the foes act on the intents they showed you, and a fresh hand is dealt.' +
-          '<span class="tut-p">Watch <b>⚡ Charge</b> on the Knight\'s plate. It comes from three places — <b>unspent AP</b> at end of turn, <b>+1 every turn</b> whatever you do, and <b>+1 per Knight card</b>. Banking AP buys the Ultimate sooner.</span>',
+          '<span class="tut-p">Watch <b>⚡ Charge</b> on the Knight. It comes from three places — <b>unspent AP</b> at end of turn, <b>+1 every turn</b> whatever you do, and <b>+1 per Knight card</b>. Banking AP buys the Ultimate sooner.</span>',
         until: settled(function () { return M.battle && M.battle.roundNumber > 1; }) },
-      { id: 'ultimate', hint: 'Tap <b>⚡ ULT!</b>', title: 'The Ultimate', target: '#knightUltBtn',
-        body: 'The charge bar is full. <b>Tap ⚡ ULT!</b> — ' + esc(k.ultimateName) + ' ' +
-          esc(String(k.ultimateDesc || '').charAt(0).toLowerCase() + String(k.ultimateDesc || '').slice(1)) +
-          ' Watch your line when it lands.',
+      // FAB layout: a ready Knight glows; its tap opens the Ultimate page with
+      // Unleash on the right wing.
+      { id: 'ultimate', title: 'The Ultimate',
+        hint: function () {
+          if (!fab()) return 'Tap <b>⚡ ULT!</b>';
+          return trayOpen('knightMenu', 'ult') ? 'Tap <b>Unleash</b>' : 'Tap your glowing <b>Knight</b>, then <b>Unleash</b>';
+        },
+        target: function () {
+          if (!fab()) return '#knightUltBtn';
+          return trayOpen('knightMenu', 'ult') ? '#menuRightBtn' : '.sn-fab';
+        },
+        body: function () {
+          return 'The charge bar is full. ' + (fab() ? '<b>Tap your glowing Knight</b>, then <b>Unleash</b>' : '<b>Tap ⚡ ULT!</b>') + ' — ' + esc(k.ultimateName) + ' ' +
+            esc(String(k.ultimateDesc || '').charAt(0).toLowerCase() + String(k.ultimateDesc || '').slice(1)) +
+            ' Watch your line when it lands.';
+        },
         until: settled(function () { return flags.ulted; }),
         skipIf: function () { return !M.battle; } },
       { id: 'evolved', title: 'Evolution', target: '#allyRow',
@@ -1577,8 +1676,10 @@
         skipIf: function () { return !(M.pendingRewards && M.pendingRewards.length) && !flags.rewarded; } },
 
       // ---- first branch ----------------------------------------------------
-      { id: 'branch-1', hint: 'Tap <b>either</b> node', title: 'The path forks', target: '#mapSvg',
-        body: 'Two routes open out of the gate, and you may only walk one. <b>In this tutorial both lanes reach the same two stops in the opposite order</b>, so you will see everything either way — in a real run they hold different things, and choosing is the game. <b>Tap either node.</b>',
+      { id: 'branch-1', hint: function () { return travelHint('<b>either</b> node'); }, title: 'The path forks',
+        target: travelTarget('#mapSvg'), highlight: TRAVEL_LIT,
+        body: function () { return 'Two routes open out of the gate, and you may only walk one. <b>In this tutorial both lanes reach the same two stops in the opposite order</b>, so you will see everything either way — in a real run they hold different things, and choosing is the game. <b>Tap either node.</b>' +
+          (fab() ? ' A tap shows what the stop holds; <b>Travel</b> on the right wing goes there.' : ''); },
         until: function () { return screenIs('campScreen') || screenIs('caravanScreen'); } },
       { id: 'branch-1-route', route: function () { return lane1(); } },
 
@@ -1596,28 +1697,37 @@
         body: 'Bought goods go straight into the backpack. <b>Move On</b> when you are done shopping.',
         until: function () { return screenIs('mapScreen'); }, next: 'equip-a' },
 
-      { id: 'equip-a', hint: 'Open <b>🎒 Items</b>', title: 'Equipping', target: '#inventoryBtn',
-        body: 'Items do nothing in the backpack. Open <b>🎒 Items</b>.',
+      // FAB layout: the backpack is the Bag wing, and it closes on Close.
+      { id: 'equip-a', title: 'Equipping',
+        hint: function () { return fab() ? 'Tap <b>🎒 Bag</b>' : 'Open <b>🎒 Items</b>'; },
+        target: function () { return fab() ? '#sfabItemsBtn' : '#inventoryBtn'; },
+        body: function () {
+          return fab() ? 'Items do nothing in the backpack. Tap <b>🎒 Bag</b> on the left wing.' : 'Items do nothing in the backpack. Open <b>🎒 Items</b>.';
+        },
         until: function () { return !hidden('invOverlay'); }, next: 'equip-b' },
       { id: 'equip-b', hint: 'Tap an item, then a <b>Siegeling</b>', title: 'One item per Siegeling', target: '#invBag',
         highlight: ['#invBag', '#invParty'],
         body: '<b>Tap an item in the backpack, then tap a Siegeling</b> to equip it. Each Siegeling holds one item at a time; the ✕ on a filled slot returns it to the bag. The Knight\'s Bag above holds consumables you can use here or mid-battle.',
         until: function () { return flags.equipped; }, next: 'equip-c' },
-      { id: 'equip-c', hint: 'Tap <b>✕</b> to close the bag', title: 'Close the bag', target: '#invClose',
+      { id: 'equip-c', title: 'Close the bag',
+        hint: function () { return fab() ? 'Tap <b>Close</b>' : 'Tap <b>✕</b> to close the bag'; },
+        target: function () { return fab() && onScreen('#detailCloseBtn') ? '#detailCloseBtn' : '#invClose'; },
         body: 'Equipped. Close the inventory to carry on.',
         until: function () { return hidden('invOverlay'); }, next: 'stop-1-done' },
 
       { id: 'stop-1-done', route: function () {
         return (visited['camp-a'] && visited['caravan-a']) ? 'branch-2' : 'other-lane-1';
       } },
-      { id: 'other-lane-1', hint: 'Tap the <b>open node</b>', title: 'The other lane', target: '.map-node-g.reachable', highlight: ['.map-node-g.reachable'],
+      { id: 'other-lane-1', hint: function () { return travelHint('the <b>open node</b>'); }, title: 'The other lane',
+        target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'This lane rejoins the other one — the stop ahead is the type you did not just visit. <b>Travel there.</b>',
         until: function () { return screenIs('campScreen') || screenIs('caravanScreen'); },
         next: 'other-lane-1-route' },
       { id: 'other-lane-1-route', route: function () { return lane1(); } },
 
       // ---- second branch ---------------------------------------------------
-      { id: 'branch-2', hint: 'Pick <b>either</b> lane', title: 'Another fork', target: '#mapSvg',
+      { id: 'branch-2', hint: function () { return travelHint('<b>either</b> lane'); }, title: 'Another fork',
+        target: travelTarget('#mapSvg'), highlight: TRAVEL_LIT,
         body: 'The path splits again, this time between a <b>🐾 broker</b> and a <b>🔨 smith</b>. Same deal: both lanes visit both, in opposite order. <b>Pick one.</b>',
         until: function () { return screenIs('brokerScreen') || screenIs('smithScreen'); } },
       { id: 'branch-2-route', route: function () { return lane2(); } },
@@ -1636,14 +1746,16 @@
       { id: 'stop-2-done', route: function () {
         return (visited['broker-a'] && visited['smith-a']) ? 'branch-3' : 'other-lane-2';
       } },
-      { id: 'other-lane-2', hint: 'Tap the <b>open node</b>', title: 'The other lane', target: '.map-node-g.reachable', highlight: ['.map-node-g.reachable'],
+      { id: 'other-lane-2', hint: function () { return travelHint('the <b>open node</b>'); }, title: 'The other lane',
+        target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'And this lane carries the stop you skipped. <b>Travel there.</b>',
         until: function () { return screenIs('brokerScreen') || screenIs('smithScreen'); },
         next: 'other-lane-2-route' },
       { id: 'other-lane-2-route', route: function () { return lane2(); } },
 
       // ---- cache / rift fork -----------------------------------------------
-      { id: 'branch-3', hint: 'Pick <b>either</b> lane', title: 'Cache or Rift', target: '#mapSvg',
+      { id: 'branch-3', hint: function () { return travelHint('<b>either</b> lane'); }, title: 'Cache or Rift',
+        target: travelTarget('#mapSvg'), highlight: TRAVEL_LIT,
         body: 'The path splits one last time between a <b>💎 cache</b> and a rare <b>🌀 Rift</b>. Same deal as Merc Post → Ember Forge: each lane visits both, in opposite order — Buried Cache leads to a Rift, and the Rift leads to a Cache. <b>Pick one.</b>',
         until: function () { return screenIs('cacheScreen') || screenIs('riftScreen'); } },
       { id: 'branch-3-route', route: function () { return lane3(); } },
@@ -1662,14 +1774,16 @@
       { id: 'stop-3-done', route: function () {
         return (visited['cache-a'] && visited['rift-a']) ? 'event-a' : 'other-lane-3';
       } },
-      { id: 'other-lane-3', hint: 'Tap the <b>open node</b>', title: 'The other stop', target: '.map-node-g.reachable', highlight: ['.map-node-g.reachable'],
+      { id: 'other-lane-3', hint: function () { return travelHint('the <b>open node</b>'); }, title: 'The other stop',
+        target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'This lane carries the stop you have not visited yet — just like Ember Forge after Merc Post. <b>Travel there.</b>',
         until: function () { return screenIs('cacheScreen') || screenIs('riftScreen'); },
         next: 'other-lane-3-route' },
       { id: 'other-lane-3-route', route: function () { return lane3(); } },
 
       // ---- the shared tail --------------------------------------------------
-      { id: 'event-a', hint: 'Travel to the <b>❔ stone</b>', title: 'Events', target: '.map-node-g.reachable', highlight: ['.map-node-g.reachable'],
+      { id: 'event-a', hint: function () { return fab() ? travelHint('the <b>❔ stone</b>') : 'Travel to the <b>❔ stone</b>'; }, title: 'Events',
+        target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'The lanes have rejoined. <b>Travel to the ❔ Standing Stone.</b>',
         until: function () { return screenIs('eventScreen'); } },
       { id: 'event-b', hint: 'Choose an <b>option</b>', title: 'Choices with a price', target: '#eventChoices',
