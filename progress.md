@@ -1,5 +1,15 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 5, 2026 **Dominion Keep: early storage upgrades per building and a Keep-wide Stockpile.**
+  - **Change (`dominion.js?v=46`).** Before this, storage only grew through the Storehouse (needs Woodlot 2), annexes (need the Builder's Yard) and tool tiers. Two new build ladders are available from the start:
+    - **Store bins** for the Woodlot and each built workshop (`bins_<room>_1..3`, save field `s.bins`): 25 Timber/10 min, 60 Timber + 6 Stone/40 min, 120 Timber + 14 Stone/2h (level 3 needs Hall 2). Each level makes that room's stores hold 25% longer. They are listed in the room's panel and on the Build page (Woodlot / Workshops groups).
+    - **Stockpile** (`depot_1..3`, `s.b.depot`): 40 Timber/15 min, 90 Timber + 8 Stone/1h, 160 Timber + 16 Stone/3h (level 3 needs Hall 2). Each level raises the Timber store (+100/+150/+200) and makes every room hold 10% longer. Listed in the Great Hall and in the Build page's Storehouse group.
+    - `timberCap` and `storeHours` include both. A rebirth resets them with the other buildings. A room's Stores card now shows how many hours it holds. Old saves get the new fields through the default merge.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium on the static server, using a founded save with the Woodlot and Forge built:
+    - Timber cap goes from 300 to 400 after Stockpile 1. With 2 bins, the Woodlot holds 8h → 13.2h; the Forge holds 8.8h.
+    - Bins 3 is blocked with "Needs Timber Outpost (Hall 2)". Unbuilt rooms offer no bins.
+    - At 390×844 and 1920×1080, the Woodlot, Forge and Great Hall panels show the new projects and the "holds Nh" chip. No page errors.
+
 - December 5, 2026 **SiegeKnight step (phone): the left wing reads Close Preview while a knight's tray is open.**
   - **What changed.** `syncWarbandTray` sets `#modeBackBtn` to "Close Preview" while `#knightTray` is open and back to "Back" when it closes. Its click handler closes the tray instead of returning to the Mode step while the preview is open. `adventure.js?v=209`.
   - Verification: `node --check`. Live site with local files routed, guest knight step at 390x844:
