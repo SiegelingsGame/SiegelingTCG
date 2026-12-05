@@ -1,5 +1,17 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 5, 2026 **Dominion: shorter expeditions and building times, especially early.**
+  - **Change (`dominion.js?v=48`).**
+    - **Building times.** The project tables keep their old durations. `buildSecs` maps them onto `BUILD_CURVE`: up to 15 min → 10 min, 1h → 30m, 2h → 1h, 4h → 2h, 8h → 4h (Restore the Archive), 12h → 6h, 24h → 12h, 48h → 18h, and 72h → 24h (the longest Wall, Woodlot and Storehouse tiers).
+    - **Rank from builds.** A build now records its rank reward from the original length, so Knight Rank gates are not slowed. In-flight builds in old saves fall back to the old formula.
+    - **Expeditions.** Chronicles route minutes map through `ROUTE_CURVE`: Mossroot Patrol 15 → 10 min, 30 → 30m, 45 → 1h, 60 → 2h, 90 → 4h, 120 → 6h, 130 → 8h, 150 → 10h, 160 → 12h, 180 → 15h. Grand circuits run 8h (tier 1), 12h (tier 2) and 24h (tier 3).
+    - **Built-in trails.** Rootwild 4h → 45m, Covenant Ruins 8h → 2h, Sunken Vault 10h → 8h. Trial and Operation are unchanged.
+    - **Unchanged.** Encounter levels for the built-in trails still use their old lengths (`lvHours`). Loot and XP per trip are the same.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium on the static server:
+    - Woodlot 10m (rank 5), Timber Outpost 10m (rank 8), Garden 15m (rank 15, the same as before).
+    - The expedition list reads 10m, 15m, 20m, 30m, 45m, 1h, 1h 30m … up to 8h.
+    - No page errors.
+
 - December 5, 2026 **Dominion: inside an unbuilt building, the right wing offers its build instead of Collect.**
   - **Change (`dominion.js?v=47`).** In the Ruined Archive, an unbuilt Woodlot or workshop, or an unbuilt Akhar's Wall, the right FAB wing used to show Collect.
     - It now shows that building's own project: "Restore · Living Archive", or "Build · <room>". Tapping it starts the build.

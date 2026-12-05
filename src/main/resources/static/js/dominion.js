@@ -350,14 +350,14 @@
     }
 
     const DEST = {
-        rootwild: { name: 'Rootwild Trail', hours: 4, provisions: 2, element: 'EARTH', blurb: 'The old forest road west of the Keep. Gathering and exploration.',
+        rootwild: { name: 'Rootwild Trail', hours: 0.75, lvHours: 4, provisions: 2, element: 'EARTH', blurb: 'The old forest road west of the Keep. Gathering and exploration.',
             loot: { timber: 40, fiber: 10, produce: 4, sunleaf: 6 }, xp: 120, prof: 40, bond: 30,
             encounters: ['pack', 'trail', 'ironwood', 'ambush', 'grove'] },
-        ruins: { name: 'Covenant Ruins', hours: 8, provisions: 4, element: 'METAL', blurb: 'Collapsed halls of the first Covenant. Ruins and materials.',
+        ruins: { name: 'Covenant Ruins', hours: 2, lvHours: 8, provisions: 4, element: 'METAL', blurb: 'Collapsed halls of the first Covenant. Ruins and materials.',
             loot: { stone: 30, ore: 20, timber: 20, relic: 1, fossil: 3, rune_stone: 1 }, xp: 240, prof: 80, bond: 40,
             encounters: ['rubble', 'hazard', 'seam', 'pack', 'sealed', 'ambush'] },
         // The first Covenant's flooded vault under the Ruins: the payoff of "The Sealed Door".
-        vault: { name: 'Sunken Vault', hours: 10, provisions: 4, element: 'WATER', blurb: 'Beneath the Covenant Ruins the first Covenant sealed a vault and let the river in. The map shows the way; its wards need Elemental Studies 10.',
+        vault: { name: 'Sunken Vault', hours: 8, provisions: 4, element: 'WATER', blurb: 'Beneath the Covenant Ruins the first Covenant sealed a vault and let the river in. The map shows the way; its wards need Elemental Studies 10.',
             loot: { relic: 4, rune_stone: 3, tide_pearl: 2, glass: 2, fossil: 2 }, xp: 400, prof: 120, bond: 60, levelMin: 10, levelMax: 16, bossLevel: 16, sighting: 0.12,
             encounters: ['hazard_tide', 'sealed', 'rubble', 'elite', 'boss'] },
         trial: { name: 'Legendary Bond Trial', special: true, hours: 8, provisions: 0, element: 'LIGHT', encounters: [], loot: {}, blurb: 'A solo journey with one Bond 100 companion.' },
@@ -365,8 +365,9 @@
     };
 
     // —— Chronicles routes as Dominion destinations ——
-    // Route minutes become hours at 8x (clamped 2–24h) so a 15-minute Chronicles patrol is a
-    // two-hour outing on the Keep's clock. Encounters come from the route's type, hazard,
+    // Route minutes map onto the Keep's clock along a curve: the first 15-minute patrol is a
+    // 10-minute outing so a new Keep sees results at once, and the long dungeons and grand
+    // circuits stretch to 8, 12, 15 and 24 hours. Encounters come from the route's type, hazard,
     // twists and boss instead of turn-based combat.
     const HAZARD_ENC = { heat: 'hazard_heat', storm: 'hazard_storm', tide: 'hazard_tide', forge: 'hazard_forge', maze: 'maze' };
     function routeEncounters(r) {
@@ -382,13 +383,21 @@
         if (r.bossId) add('boss');
         return out;
     }
+    // [Chronicles route minutes, Keep hours]; interpolated between points.
+    const ROUTE_CURVE = [[15, 1 / 6], [20, 0.25], [25, 1 / 3], [30, 0.5], [40, 0.75], [45, 1], [50, 1.5], [60, 2], [75, 3], [90, 4], [100, 5], [120, 6], [130, 8], [150, 10], [160, 12], [180, 15]];
+    const GRAND_HOURS = [8, 8, 12, 24, 24];
+    const curve = (pts, x) => {
+        if (x <= pts[0][0]) return pts[0][1];
+        for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); }
+        return pts[pts.length - 1][1];
+    };
     Object.keys(CH.routes || {}).forEach((id) => {
         const r = CH.routes[id];
-        const hours = Math.max(2, Math.min(24, Math.round(r.minutes / 7.5)));
+        const hours = r.type === 'GRAND' ? GRAND_HOURS[Math.min(4, r.tier || 1)] : curve(ROUTE_CURVE, r.minutes);
         const loot = {};
         (r.loot || []).forEach((l) => { loot[al(l.item)] = (loot[al(l.item)] || 0) + Math.max(1, Math.round((l.min + l.max) / 2 * l.chance * r.encounters / 3)); });
         DEST[id] = {
-            name: r.name, hours: hours, provisions: Math.max(1, Math.ceil(hours / 3)), element: r.element, blurb: r.blurb, region: r.region, type: r.type, tier: r.tier,
+            name: r.name, hours: hours, provisions: Math.max(1, Math.ceil(hours / 3)), lvHours: Math.max(2, Math.min(24, Math.round(r.minutes / 7.5))), element: r.element, blurb: r.blurb, region: r.region, type: r.type, tier: r.tier,
             loot: loot, lootTable: r.loot || [], xp: 20 * r.encounters, prof: 10 * r.encounters, bond: 20 + 3 * r.encounters, encounters: routeEncounters(r),
             rankReq: r.rankReq, reqs: r.requirements || [], hidden: r.hidden, levelMin: r.levelMin, levelMax: r.levelMax, bossId: r.bossId, bossLevel: r.bossLevel,
             sighting: r.sightingChance, hazardKind: r.hazard, twists: r.twists || [], chronicles: true,
@@ -1254,11 +1263,15 @@
     const defenders = (s) => Object.keys(s.comps).filter((id) => s.comps[id].joined && s.comps[id].job.kind === 'front' && !onExpedition(s, id));
 
     // Every buildable project, generated from current levels; finished ones drop out.
+    // Project tables keep their original durations; this curve compresses them so early builds take
+    // 10–30 minutes and the deepest tiers top out at 24 hours. [original hours, hours now].
+    const BUILD_CURVE = [[0.25, 1 / 6], [0.5, 0.25], [0.75, 1 / 3], [1, 0.5], [1.5, 0.75], [2, 1], [3, 1.5], [4, 2], [6, 3], [8, 4], [12, 6], [16, 8], [24, 12], [36, 15], [48, 18], [72, 24]];
+    const buildSecs = (secs) => Math.round(curve(BUILD_CURVE, secs / 3600) * 3600);
     function projectList(s) {
         const P = [];
         const push = (id, group, name, timber, mats, secs, effect, block) => {
             const cost = scaleCost(s, Object.assign(timber ? { timber: timber } : {}, ka(mats)));
-            P.push({ id: id, group: group, name: name, cost: cost, ms: Math.round(secs * 1000 * timeMul(s)), effect: effect, block: block || '' });
+            P.push({ id: id, group: group, name: name, cost: cost, ms: Math.round(buildSecs(secs) * 1000 * timeMul(s)), rank: Math.round(secs / 3600 * 30), effect: effect, block: block || '' });
         };
         const busy = (id) => (s.builds || []).some((b) => b.id === id);
         if (s.b.archive < 1) push('archive', 'Archive', 'Restore the Living Archive', 60, { tempered_glass: 3 }, 8 * 3600, 'Opens Elemental Studies and Runecrafting for the Knight, and the Archive’s lore.');
@@ -1355,7 +1368,7 @@
         if (buildBlock(s, id)) return false;
         const p = projectList(s).find((x) => x.id === id);
         spend(s, p.cost);
-        s.builds.push({ id: id, name: p.name, startAt: s.t, endAt: s.t + p.ms });
+        s.builds.push({ id: id, name: p.name, startAt: s.t, endAt: s.t + p.ms, rank: p.rank });
         logEvent(s, 'Construction started: ' + p.name + '.');
         s.rev++;
         return true;
@@ -1367,7 +1380,8 @@
         keepEvent(s, 'CONSTRUCTION');
         logEvent(s, bd.name + ' is complete.');
         FRESH.push(bd.name + ' is complete.');
-        grantRank(s, Math.round((bd.endAt - bd.startAt) / HOUR * 30));
+        // Rank follows the project's original length so shorter builds do not slow Knight Rank gates.
+        grantRank(s, bd.rank != null ? bd.rank : Math.round((bd.endAt - bd.startAt) / HOUR * 30));
         s.rev++;
     }
 
@@ -2193,7 +2207,7 @@
         const ess = 'essence_' + d.element.toLowerCase();
         total[ess] = (total[ess] || 0) + 2;
         x.party.forEach((id) => { const e = 'essence_' + C(id).el; total[e] = (total[e] || 0) + 1; });
-        const avgLevel = d.levelMin ? (d.levelMin + d.levelMax) / 2 : 2 + (d.hours || 4) / 4;
+        const avgLevel = d.levelMin ? (d.levelMin + d.levelMax) / 2 : 2 + (d.lvHours || d.hours || 4) / 4;
         total.crowns = (total.crowns || 0) + Math.round(((CH.realm && CH.realm.crownsPerLevel) || 2) * avgLevel * okN);
         add(s, total);
         const minutes = Math.round((x.endAt - x.startAt) / MIN);
