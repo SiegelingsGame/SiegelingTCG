@@ -1,5 +1,17 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 5, 2026 **Dominion: inside an unbuilt building, the right wing offers its build instead of Collect.**
+  - **Change (`dominion.js?v=47`).** In the Ruined Archive, an unbuilt Woodlot or workshop, or an unbuilt Akhar's Wall, the right FAB wing used to show Collect.
+    - It now shows that building's own project: "Restore · Living Archive", or "Build · <room>". Tapping it starts the build.
+    - When the build is blocked, the wing stays greyed out and disabled, with a short reason ("crews busy", "needs materials"). The room panel still gives the full reason.
+    - While the build runs, Collect takes the wing back if there is anything to collect; otherwise the wing shows the countdown. The stored count is still on the left wing's badge.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium at 390×844, with 672 Timber stored:
+    - Archive while the crew is busy: disabled "Restore · crews busy / Living Archive". Unbuilt Garden: disabled "Build · crews busy".
+    - Built Woodlot: still "Collect 672".
+    - Archive with a free crew and the glass: gold "Restore". Tapping it started the `archive` build, and the wing went back to Collect.
+    - With nothing stored, the wing shows "Restoring 7h 59m".
+    - Screenshot checked. No page errors.
+
 - December 5, 2026 **Dominion Keep: early storage upgrades per building and a Keep-wide Stockpile.**
   - **Change (`dominion.js?v=46`).** Before this, storage only grew through the Storehouse (needs Woodlot 2), annexes (need the Builder's Yard) and tool tiers. Two new build ladders are available from the start:
     - **Store bins** for the Woodlot and each built workshop (`bins_<room>_1..3`, save field `s.bins`): 25 Timber/10 min, 60 Timber + 6 Stone/40 min, 120 Timber + 14 Stone/2h (level 3 needs Hall 2). Each level makes that room's stores hold 25% longer. They are listed in the room's panel and on the Build page (Woodlot / Workshops groups).

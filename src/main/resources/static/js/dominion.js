@@ -4991,6 +4991,26 @@
         FAB.face = key;
     }
 
+    // The project that builds a room from nothing (Restore the Archive, Raise the Woodlot, Build a workshop…).
+    function roomBuildId(room) {
+        if (room === 'archive') return S.b.archive < 1 ? 'archive' : '';
+        if (room === 'woodlot') return S.b.woodlot < 1 ? 'woodlot_1' : '';
+        if (room === 'front') return (S.b.front || 0) < 1 ? 'front_1' : '';
+        if (WS[room]) return wsBuilt(S, room) ? '' : 'ws_' + room + '_1';
+        return '';
+    }
+    // A blocked build keeps its wing, greyed out; the room panel says why in full.
+    function roomBuildWing(room) {
+        const id = roomBuildId(room);
+        if (!id) return null;
+        const on = (S.builds || []).find((b) => b.id === id);
+        if (on) return { ico: '⏳', kicker: room === 'archive' ? 'Restoring' : 'Building', html: eta(on.endAt), act: 'dfab-sec', wait: true };
+        const p = projectList(S).find((x) => x.id === id);
+        if (!p) return null;
+        const block = buildBlock(S, id), verb = room === 'archive' ? 'Restore' : 'Build';
+        const why = !block ? verb : /crew is busy/.test(block) ? verb + ' · crews busy' : /materials/.test(block) ? verb + ' · needs materials' : /Storehouse/.test(block) ? verb + ' · needs storage' : verb + ' · locked';
+        return { ico: '🔨', kicker: why, label: room === 'archive' ? 'Living Archive' : roomTitle(room), act: 'build', arg: id, gold: !block, disabled: !!block };
+    }
     // The right wing: the one thing this screen most wants done next.
     function smartAction() {
         const tab = S.ui.tab, stored = storedTotal();
@@ -4998,7 +5018,11 @@
         const unseen = S.reports.find((r) => !r.seen);
         if (unseen) return { ico: '📜', kicker: 'New report', label: reportTitle(unseen), act: 'report', arg: unseen.id, gold: true };
         if (tab === 'base') {
+            // Inside a room that is not built yet, building it is the point of being there, so it outranks Collect.
+            const rb = S.ui.room && roomBuildWing(S.ui.room);
+            if (rb && !rb.wait) return rb;
             if (collect) return collect;
+            if (rb) return rb;
             const n = baseCounts(), sec = S.ui.base || 'grounds';
             if (n.visitors && sec !== 'visitors') return { ico: '🚪', kicker: 'Visitors', label: n.visitors + ' waiting', act: 'base-sec', arg: 'visitors' };
             const ready = projectList(S).find((p) => !buildBlock(S, p.id));
