@@ -1,5 +1,8 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Battle Table ally-target freeze.** Newt’s Charger exposed a loop where the Arena FAB’s body-class observer called the ally zoom again, and the zoom rewrote the observed class on every call. Zoom now writes the class only on entry and remeasures when the target picker closes. Bumped `game.js?v=395` on all seven pages that load it.
+  - Reproduced the stalled tap before the fix. At 390×844 in Chromium and WebKit, the class mutations now settle. Cancel and re-aim work, selecting Newt sends one Charger action, and the mock response shows +2 Electric overcharge and advances to Setup. Tested both the target tray and tapping the board.
+
 - December 5, 2026 **Battle Table: the VS loading screen is rebuilt as a Versus face-off, and it loads faster.**
   - **Change (`loading-gate.js?v=10`, new `css/versus-gate.css?v=1` in `play.html`, `game.js?v=394` on every page that loads it).**
     - **Why the enemy image went missing.**
