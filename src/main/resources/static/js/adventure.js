@@ -6643,12 +6643,14 @@
     return true;
   }
 
-  function startDragArrow(card, originEl) {
+  function startDragArrow(card, ghostEl, clientX, clientY) {
     clearDragArrow();
-    var owner = Array.prototype.find.call(document.querySelectorAll('#battleStage .sprite'),
-      function (sprite) { return sprite.dataset.id === card.ownerId; });
-    var source = dragArrowPoint(owner, 0.52) || dragArrowPoint(originEl, 0.24);
+    var source = dragArrowPoint(ghostEl, 0.5);
     if (!source) return;
+    // The ghost translates with the pointer. Measure once and carry its
+    // centre along with each move instead of measuring the card every frame.
+    dragArrowState.offsetX = source.x - clientX;
+    dragArrowState.offsetY = source.y - clientY;
     var svg = ensureDragArrowLayer();
     var palette = dragArrowPalette(card);
     var shapes = svg.children;
@@ -6658,12 +6660,12 @@
     shapes[3].setAttribute('fill', palette.target);
     shapes[4].setAttribute('stroke', palette.target);
     dragArrowState.active = true;
-    dragArrowState.source = source;
     dragArrowState.startedAt = performance.now();
   }
 
   function updateDragArrow(clientX, clientY, snapEl) {
     if (!dragArrowState.active) return;
+    dragArrowState.source = { x: clientX + dragArrowState.offsetX, y: clientY + dragArrowState.offsetY };
     dragArrowState.target = dragArrowPoint(snapEl, 0.42) || { x: clientX, y: clientY };
     if (!dragArrowState.raf) dragArrowState.raf = window.requestAnimationFrame(drawDragArrow);
   }
@@ -6733,7 +6735,7 @@
       // Targeted drag: dim the arena behind the overlays so the lock-on ring +
       // trajectory arc read as the focus (CSS scrim keyed off this body class).
       if (cardNeedsSpriteTarget(card, state.run.battle)) {
-        startDragArrow(card, cardEl);
+        startDragArrow(card, ghost, clientX, clientY);
         document.body.classList.add('siege-drag-active');
       }
     }

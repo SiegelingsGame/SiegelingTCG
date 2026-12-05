@@ -5,6 +5,8 @@ Original prompt: Update the tutorials with the new fab layout for all modes
 
 - December 5, 2026 **Siege drag targeting lines.** The old line started inside the dragged card and painted behind it, so the card could cover the entire arc. The SVG faded in over 120 ms and rebuilt its children each frame. Now it starts at the caster, paints over the card, and updates persistent SVG nodes at full opacity on its first frame. Verified Adventure wild and regular Siege at 390×844 in Chromium and WebKit, including locked target, exactly one action request, and cleanup after drop. `adventure.js?v=211`, `adventure.css?v=138`.
 
+- December 5, 2026 **Siege drag arrow origin.** The arrow follows the centre of the floating card in both regular Siege and Adventure wild battles. Measure the ghost once, then reuse its pointer offset as it moves. The SVG stays above the ghost and appears at full opacity on the first drag frame. `adventure.js?v=212`.
+
 - December 5, 2026 **Adventure Siege battle FAB.** Mount the shared shield navigation before the campaign wild-battle boot branch so portrait battles have the knight menu, AP, and End Turn. Reproduced the missing FAB against production and checked the patched script using a captured campaign battle response in Chromium and WebKit at 390×844, plus the stock landscape HUD at 844×390. `adventure.js?v=210`.
 
 - December 5, 2026 **Battle Table ally-target freeze.** Newt’s Charger exposed a loop where the Arena FAB’s body-class observer called the ally zoom again, and the zoom rewrote the observed class on every call. Zoom now writes the class only on entry and remeasures when the target picker closes. Bumped `game.js?v=395` on all seven pages that load it.
