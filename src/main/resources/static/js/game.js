@@ -3690,6 +3690,10 @@ function syncAllyTargetZoom() {
         }
         return;
     }
+    // The FAB observes body classes and calls this sync again. Only write the
+    // zoom class on entry so the observer can settle and the browser can paint.
+    if (was) return;
+
     // Re-aiming mid glide-back picks the grid up from where it is.
     clearTimeout(allyTargetZoomOutTimer);
     allyTargetZoomOutTimer = null;
@@ -3698,7 +3702,7 @@ function syncAllyTargetZoom() {
     syncAllyTargetZoomGeometry();
     scheduleAllyTargetZoomSettle();
     arenaVoidField.resize();
-    if (!was) arenaVoidField.seed();
+    arenaVoidField.seed();
     arenaVoidField.start();
     // Links and the aiming arrow read cell centres, which the transform moved.
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
@@ -5972,6 +5976,7 @@ function syncActionBarMenuAttention(activeTab = desktopInspectTab) {
 }
 
 function closeDrawer(immediate = false) {
+    const closingTargetPicker = activeDrawer === 'targets';
     if (activeDrawer === 'claim') pendingClaimTarget = null;
     _drawerCloseTimers.forEach(t => clearTimeout(t));
     _drawerCloseTimers = [];
@@ -6002,6 +6007,7 @@ function closeDrawer(immediate = false) {
     });
     activeDrawer = null;
     syncArenaFabTrayFromDrawer();
+    if (closingTargetPicker) scheduleAllyTargetZoomSettle();
 }
 
 function formatPhaseLabel(phase) {
