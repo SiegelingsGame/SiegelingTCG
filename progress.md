@@ -1,5 +1,13 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Ally aim zoom glides in and out instead of jumping.**
+  - **What.** Aiming at your own side (heal/buff, `SINGLE_ALLY`/`ROW_SELECT_ALLIES`) folds the enemy half away and zooms your board. The fold collapsed the enemy half (`height:auto → 0` cannot animate), so it snapped away and your half leapt into the freed room before the zoom transition began. Every transition also lived only on the zoomed state, so leaving it snapped back.
+    - The enemy half now only fades. The grid's translate/scale is measured against the whole battlefield, so nothing reflows, and the grid eases from where it sits to the fit (0.4s).
+    - A new `body.ally-target-zoom-out` class (`game.js` `syncAllyTargetZoom`, about 430ms) keeps the transition, the spark void, the black floor and the unclipped half while the grid eases back to identity. The void loop keeps drawing through that fade.
+    - Arrows and links re-measure after the glide lands. Reduced motion keeps the instant switch.
+    - `style.css?v=338`, `game.js?v=391`.
+  - **Verified.** `node --check`. The frame-by-frame motion check in a live headless match was not completed: local matches in this container ran with the renderer pegged at 100% CPU (the committed code too), and no player action came up before release. The change was released on request without a runtime sample; check it on a phone.
+
 - December 5, 2026 **Arena row moves aim from the dock wings, and Pass no longer goes missing after aiming.**
   - **Row moves (`game.js?v=390`, `shield-navigation.css?v=35`).** The right wing (`#btnBattleTargetPick`) only handled single-target moves, so a row move such as Flameburst left the right wing empty. Confirm / Change Row sat inside the panel, so the wings and panel offered different controls.
     - While a row move is aimed and exactly one row can be hit, the right wing reads "Target Middle Row" with the names in that row underneath ("Spoutyl"). Tapping it marks the row, like tapping one of its cards. When several rows are open the board stays the picker and the right wing stays empty.
