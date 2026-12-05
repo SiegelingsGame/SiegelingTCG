@@ -18491,7 +18491,7 @@ function renderBattleCenterEnergy(ability) {
         // Ready: the pips are the cost; name the element it is paid in.
         label = `<span class="bc-energy-label">${escapeHtml(formatElementLabel(element ? element.toUpperCase() : 'energy'))}</span>`;
     } else if (short > 0) {
-        label = `<span class="bc-energy-label is-short">Need ${short} more</span>`;
+        label = `<span class="bc-energy-label is-short"><span class="bc-need-word">Need </span>${short}<span class="bc-need-word"> more</span></span>`;
     } else {
         label = '<span class="bc-energy-label is-short">Unavailable</span>';
     }
@@ -18536,7 +18536,28 @@ function renderBattleMoveTargetChip(ability) {
     const plural = /^(ALL|ROW|SPREAD)/.test(type) || (type === 'SELF' && kind === 'ally')
         ? (kind === 'ally' ? 'Allies' : 'Enemies') : chip.label;
     return `<span class="bc-slot-target" aria-label="Targets ${escapeHtmlAttribute(plural)}">`
-        + `<i aria-hidden="true">${chip.icon}</i>${escapeHtml(plural)}</span>`;
+        + `<i aria-hidden="true">${chip.icon}</i><span class="bc-tgt-label">${escapeHtml(plural)}</span></span>`;
+}
+
+// The fan's plates are small, so their effect line drops what the target chip
+// already says ("to an enemy", "to enemy Player") and reads element names in
+// title case; the full sentence stays in the tooltip and the targeting screen.
+function getBattleFanEffectText(ability) {
+    let text = getBattleAbilityEffectLine(ability);
+    const kind = getBattleMoveTargetKind(ability);
+    if (kind === 'enemy' || kind === 'player') {
+        text = text
+            .replace(/\s+(?:to|at|on)\s+(?:an?|one|the|any|target|a single)?\s*(?:opposing|enemy)(?:\s+(?:player|siegl\w*|creature|target|unit))?(?=$|[\s.,;])/i, '')
+            .replace(/\s+(?:to|at|on)\s+(?:an?|one|the|any)\s*(?:opposing\s+)?(?:enemy|foe|target)(?=$|[\s.,;])/i, '');
+    }
+    text = text.replace(/\b(FIRE|WATER|EARTH|WIND|ICE|ELECTRIC|METAL|POISON|SHADOW|PSYCHIC|LIGHT|UNDEAD|NEUTRAL)\b/g,
+        (w) => w.charAt(0) + w.slice(1).toLowerCase());
+    return text.replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').replace(/[.]$/, '').trim();
+}
+
+// Numbers are the move's punch: they render as stat numerals lit in the target colour.
+function renderBattleFanEffectHtml(ability) {
+    return escapeHtml(getBattleFanEffectText(ability)).replace(/(\d+)/g, '<b class="bc-num">$1</b>');
 }
 
 function renderBattleCenterFan(abilities) {
@@ -18571,9 +18592,11 @@ function renderBattleCenterFan(abilities) {
             + '<span class="bc-slot-charge" aria-hidden="true"></span>'
             + '<span class="bc-slot-aura" aria-hidden="true"></span>'
             + '<span class="bc-slot-body">'
+            + '<span class="bc-slot-title">'
             + renderBattleMoveTargetChip(ability)
-            + `<span class="bc-slot-name">${escapeHtml(moveName)}</span>`
-            + `<span class="bc-slot-effect">${escapeHtml(effectLine)}</span>`
+            + `<span class="bc-slot-name${moveName.length > 14 ? ' is-long' : ''}">${escapeHtml(moveName)}</span>`
+            + '</span>'
+            + `<span class="bc-slot-effect">${renderBattleFanEffectHtml(ability)}</span>`
             + renderBattleCenterEnergy(ability)
             + '</span></button>';
     }

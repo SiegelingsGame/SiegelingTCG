@@ -23127,15 +23127,15 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 1px;
     min-width: 0;
     overflow: hidden;
 }
-.bc-slot-1 .bc-slot-body { left: 3%; top: 57%; width: 36%; height: 41%; }
+.bc-slot-1 .bc-slot-body { left: 2%; top: 56%; width: 38%; height: 43%; }
 .bc-slot-2 .bc-slot-body { left: 3%; top: 4%; width: 29%; height: 48%; }
 .bc-slot-3 .bc-slot-body { left: 36%; top: 4%; width: 28%; height: 46%; }
 .bc-slot-4 .bc-slot-body { left: 68%; top: 4%; width: 29%; height: 48%; }
-.bc-slot-5 .bc-slot-body { left: 61%; top: 57%; width: 36%; height: 41%; }
+.bc-slot-5 .bc-slot-body { left: 60%; top: 56%; width: 38%; height: 43%; }
 
 .bc-slot-name {
     max-width: 100%;
@@ -23150,17 +23150,66 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
     display: -webkit-box;
     max-width: 100%;
     overflow: hidden;
-    color: rgba(230, 236, 255, .8);
-    font: 600 10px/1.15 system-ui, sans-serif;
+    color: rgba(230, 236, 255, .86);
+    padding: 1px 2px;
+    font: 650 9.5px/12.5px system-ui, sans-serif;
     text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+    text-wrap: balance;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
 }
-.bc-slot-1 .bc-slot-effect,
-.bc-slot-5 .bc-slot-effect { -webkit-line-clamp: 1; }
+/* Every plate gets two lines; long move names step down a size instead of clipping. */
+.bc-slot-name.is-long { font-size: 11px; }
+/* The centre wedge narrows toward the hub: keep its copy inside the seams. */
+.bc-slot-3 .bc-slot-effect { max-width: 86%; }
 @media (max-height: 700px) {
-    .bc-slot-effect { -webkit-line-clamp: 1; }
+    .bc-slot-name { font-size: 11px; }
+    .bc-slot-name.is-long { font-size: 10px; }
+    .bc-slot-effect { font-size: 9px; line-height: 11px; padding-top: 0; padding-bottom: 0; }
+    .bc-num { font-size: 10.5px; }
+    .bc-slot-1 .bc-slot-body,
+    .bc-slot-5 .bc-slot-body { top: 55%; height: 44%; }
 }
+/* Chip over the name on the tall top plates; on the shallow bottom plates the
+   chip shrinks to its icon and sits beside the name so the effect keeps two lines. */
+.bc-slot-title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    max-width: 100%;
+    min-width: 0;
+}
+@media (max-width: 600px) {
+    .bc-slot .bc-slot-title { flex-direction: row; gap: 4px; }
+    .bc-slot .bc-slot-target { flex: none; padding: 1px 4px; }
+    .bc-slot .bc-tgt-label { display: none; }
+}
+.bc-energy { white-space: nowrap; }
+@media (max-width: 360px) {
+    .bc-energy { gap: 3px; font-size: 9px; }
+    .bc-pips { gap: 2px; }
+    .bc-pip { width: 7px; height: 7px; }
+    /* "Need 3 more" shortens to "+3" on the narrowest phones. */
+    .bc-need-word { display: none; }
+    .bc-energy-label.is-short::before { content: "+"; }
+}
+/* Stat numerals: a move's numbers glow in the colour of who it lands on. */
+.bc-num {
+    display: inline;
+    margin: 0 1px;
+    color: color-mix(in srgb, var(--tgt, #ffd36b) 55%, #fff);
+    font-weight: 900;
+    font-size: 11.5px;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .9), 0 0 8px color-mix(in srgb, var(--tgt, #ffd36b) 85%, transparent);
+}
+.bc-slot.is-ready .bc-num { animation: bc-num-pulse 2.4s ease-in-out infinite; animation-delay: calc(var(--slot-i, 1) * -.4s); }
+@keyframes bc-num-pulse {
+    0%, 100% { text-shadow: 0 1px 0 rgba(0, 0, 0, .9), 0 0 6px color-mix(in srgb, var(--tgt, #ffd36b) 60%, transparent); }
+    50% { text-shadow: 0 1px 0 rgba(0, 0, 0, .9), 0 0 12px var(--tgt, #ffd36b); }
+}
+.bc-fan .bc-slot.bc-tgt-neutral { --tgt: #ffd36b; }
 .bc-slot-empty {
     width: 16px;
     height: 16px;
@@ -23242,12 +23291,10 @@ body.battle-center-hud .desktop-menu-hand > * { visibility: hidden; }
 }
 .bc-slot-target i { font-style: normal; font-size: 9.5px; line-height: 1; }
 .bc-fan .bc-slot.is-locked .bc-slot-target { opacity: .55; box-shadow: none; }
-@media (max-height: 700px) {
-    .bc-slot-1 .bc-slot-target,
-    .bc-slot-5 .bc-slot-target { display: none; }
-}
+
 @media (prefers-reduced-motion: reduce) {
-    .bc-slot-aura { animation: none !important; }
+    .bc-slot-aura,
+    .bc-num { animation: none !important; }
 }
 
 /* Energy readout: lit pips for energy held, hollow for what is missing. */
