@@ -1,5 +1,13 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Battle move plates: full effect text on every plate, plus glowing stat numerals.**
+  - **Change (`game.js?v=389`, `style.css?v=338` on every page that loads them).**
+    - **Text.** The two bottom plates were limited to 1 line (all plates on short phones), so text was cut ("Deal 4 Fire Damage to an…"). The new `getBattleFanEffectText` drops the target phrase the chip already shows ("to an enemy", "to enemy Player") for enemy and player moves, and writes element names in title case ("FIRE" → "Fire"). The full sentence stays in the tooltip and the targeting screen. Every plate now gets 2 balanced lines.
+    - **Chip and name.** On the shallow bottom plates, and on all plates on phones under 700px tall, the target chip shrinks to its icon and sits beside the move name in a new `.bc-slot-title` row. Names over 14 characters step down a size.
+    - **Stat numerals.** Numbers render as `.bc-num`, glowing in the target colour (red for enemy, green for ally, gold for self, ember for player). They pulse gently while the move is affordable and hold still under reduced motion.
+    - **Cost label.** At 360px wide and below, "Need 3 more" reads "+3".
+  - **Verification.** `node --check js/game.js` and the JavaScript regression tests. Headless Chromium on the static server rendered `renderBattleCenterFan` with the reported moves plus a locked and an all-allies move. The HUD was sized to the real `#desktopHandSection` height (131px at 390×844, 112px at 375×667 and 320×568). At all three sizes every effect line is fully visible, with no overlap with the cost row. Before the change, every plate clipped. No page errors. Not checked on a real iPhone.
+
 - December 5, 2026 **Tutorials follow the shield-FAB layout: Arena, its Knight tour, Siege, and the Help copy.**
   - **Why.** Since the FAB rework, many tutorial steps pointed at controls that are hidden or gone on the docked layout, so the ring circled nothing and the copy named buttons that don't exist (◈, ?, ≡, 🗝️ Key, 🎒 Items, the Knight's plate, ⚡ ULT!).
   - **Arena (`arena-tutorial.js?v=54`).**
