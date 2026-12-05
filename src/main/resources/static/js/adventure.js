@@ -1093,6 +1093,8 @@
     var modeBackBtn = $('modeBackBtn');
     if (modeBackBtn) {
       modeBackBtn.addEventListener('click', function () {
+        // With a knight's preview open on the phone, this wing closes it.
+        if (wbTray.open && setupTrayStep() === 'knight') { setWarbandTray(false); return; }
         state.setupStep = 'mode';
         renderSetup();
       });
@@ -7427,6 +7429,8 @@
       kTray.classList.toggle('hidden', !kOpen);
     }
     document.body.classList.toggle('warband-tray-open', open || kOpen);
+    var back = $('modeBackBtn');
+    if (back) back.textContent = kOpen ? 'Close Preview' : 'Back';
     open = open || kOpen;
     var bar = $('warbandFilterBar');
     if (bar) bar.setAttribute('aria-expanded', String(open));

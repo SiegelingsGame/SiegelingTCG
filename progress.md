@@ -1,5 +1,14 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 5, 2026 **SiegeKnight step (phone): the left wing reads Close Preview while a knight's tray is open.**
+  - **What changed.** `syncWarbandTray` sets `#modeBackBtn` to "Close Preview" while `#knightTray` is open and back to "Back" when it closes. Its click handler closes the tray instead of returning to the Mode step while the preview is open. `adventure.js?v=209`.
+  - Verification: `node --check`. Live site with local files routed, guest knight step at 390x844:
+    - start: "Back", tray closed
+    - FAB tap: "Close Preview", tray open
+    - Close Preview: tray closed, still on the knight step, "Back"
+    - Back: Mode step
+    - no page errors; screenshot checked
+
 - December 4, 2026 **SiegeKnight step on phones: compact cards with details on the FAB; the binder's FAB uses the shared search emblem.**
   - **What changed.**
     - The search emblem moved to `img/fab-search.webp` so the hub can use it. `home-redesign.js` `SEARCH_FACE` now points at it through the `icon` face mode, replacing the old magnifier-only SVG.
