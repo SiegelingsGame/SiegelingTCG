@@ -13021,8 +13021,34 @@ function renderLoadoutAuthGate(kind) {
     </div>`;
 }
 
+// The deck and knight pickers are sideways strips rebuilt on every pick. iOS
+// Safari snaps a strip back to its start when its children are replaced, which
+// threw the card just picked off-screen; keep each strip where the player left it.
+const LOADOUT_STRIP_IDS = ['deckOptions', 'savedDeckOptions', 'trainerOptions'];
+
 function renderLoadoutOptions() {
     if (!gameOptions) return;
+    const kept = LOADOUT_STRIP_IDS.map((id) => {
+        const el = document.getElementById(id);
+        return el ? [el, el.scrollLeft, el.scrollTop] : null;
+    }).filter((k) => k && (k[1] || k[2]));
+    const overlay = document.getElementById('loadoutOverlay');
+    const stepBefore = overlay?.dataset.loadoutStep;
+    renderLoadoutOptionsContent();
+    // Entering a step scrolls to its pick (revealSelectedLoadoutOption); only a
+    // re-render within the same step keeps the old position.
+    if (!kept.length || overlay?.dataset.loadoutStep !== stepBefore) return;
+    const restore = () => kept.forEach(([el, left, top]) => {
+        if (!el.isConnected) return;
+        if (Math.abs(el.scrollLeft - left) > 1) el.scrollLeft = left;
+        if (Math.abs(el.scrollTop - top) > 1) el.scrollTop = top;
+    });
+    restore();
+    // Again once the new cards have laid out (their art can widen the strip late).
+    requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
+}
+
+function renderLoadoutOptionsContent() {
     const accountNote = document.getElementById('loadoutAccountNote');
     if (accountNote) {
         const profile = authState.profile;

@@ -1,5 +1,13 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Play menu: picking a deck no longer throws the deck strip back to the start.**
+  - **Change (`game.js?v=393` on every page that loads it; `main` had pages at both 391 and 392).**
+    - **The bug.** On phones the Deck step is a sideways strip. A pick rebuilds it (`renderLoadoutOptions` replaces `#deckOptions`' children), and on iOS Safari the strip then snapped back to its first card. Reported: picking Aquatic Overflow (third card) left the view on Blazing Core, with the pick off-screen. The selection itself was saved correctly.
+    - **The fix.** `renderLoadoutOptions` is now a wrapper around `renderLoadoutOptionsContent`. It records the scroll of `#deckOptions`, `#savedDeckOptions` and `#trainerOptions`, then restores it right after the rebuild and again on the next two frames. It skips the restore when the step changed, so `revealSelectedLoadoutOption` still brings the pick into view on entering a step.
+  - **Verification.** `node --check js/game.js`. WebKit is not installed here, so this used headless Chromium at 390×844 with the live `/api/game/options` deck list and every preset unlocked.
+    - The strip was scrolled to the end (329px). `renderLoadoutOptionsContent` was wrapped to force `scrollLeft = 0` after each rebuild, as Safari does.
+    - Clicking a deck: the simulated reset ran once and hit 0, the strip ended at 329, and the selected card was fully in view. No page errors.
+
 - December 5, 2026 **The turn's draw reveal names the phase, and the duplicate Setup Phase banner is gone.**
   - **What.** Drawing at the start of a turn showed the card reveal ("Ability resolved · 1 card drawn") with the full-screen SETUP PHASE banner stacked behind it. `game.js?v=392` changes two things:
     - For the draw-phase draw, the reveal's eyebrow now shows the phase the draw moved into ("Setup Phase"). Ability draws keep "Ability resolved".
