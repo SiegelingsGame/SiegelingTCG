@@ -591,6 +591,29 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
   font-weight:800;
 }
 
+/* Row moves name the row and, under it, who stands in it ("Target Middle
+   Row" / "Spoutyl"), so the flank stacks two lines that each truncate. */
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick.has-sub {
+  flex-direction:column;
+  gap:1px;
+  line-height:1.1;
+  font-size:12px;
+  letter-spacing:0;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick .tp-flank-title,
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick .tp-flank-sub {
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.arena-fab-dock .arena-fab-play-flank.ab-target-pick .tp-flank-sub {
+  font-size:.82em;
+  font-weight:700;
+  opacity:.78;
+}
+
 .arena-fab-dock .arena-fab-play-flank.ab-pass,
 .arena-fab-dock .arena-fab-play-flank.ab-cancel-move {
   --flank-rim:rgba(180,200,255,.42);

@@ -380,11 +380,13 @@ class TutorialRuleParityTest {
                     stepId + " must mark the Deception and lock the rest of the hand, so the "
                             + "Strategy still cannot be cast before the claim.");
         }
-        // The bottom dock is the ONLY move panel on a phone. Leaving it out of
-        // the move-button selector made every battle lesson name a move it then
-        // failed to mark, ring or lock ("Tap Lavaburst", with nothing lit).
+        // The bottom dock is the ONLY move panel on a phone, and on the docked
+        // FAB layout the moves are the battle-center fan in #mobileTargetingHud.
+        // Leaving either out of the move-button selector made every battle
+        // lesson name a move it then failed to mark, ring or lock ("Tap
+        // Lavaburst", with nothing lit).
         assertTrue(tutorial.contains("var MOVE_PANELS = ['#battleActionPanel', '#desktopHandBattlePanel', "
-                        + "'#desktopBattleActionPanel'];")
+                        + "'#desktopBattleActionPanel', '#mobileTargetingHud'];")
                         && tutorial.contains("var MOVE_BTNS = MOVE_PANELS.map("),
                 "The move-button selector must cover every panel renderBattlePanel() writes into, "
                         + "the phone's bottom dock included.");

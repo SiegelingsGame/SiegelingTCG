@@ -704,12 +704,14 @@
     try { return !!(b && b.battleRowPicked && b.battleRowPicked()); } catch (e) { return false; }
   }
 
-  /** Both layouts render the confirm pair; the overlay copy is the one on
-   *  screen on a phone, the panel copy on desktop. */
-  var ROW_CONFIRM_BTNS = '.battle-row-confirm-btn';
+  /** The confirm pair. On the docked phone layout it is the dock's wings
+   *  (Confirm on the right, Change Row on the left) and the panel drops its
+   *  own pair; the overlay and panel copies serve the other layouts. */
+  var ROW_CONFIRM_BTNS = '.battle-row-confirm-btn, #arenaFabDock #btnBattleTargetPick, #arenaFabDock #btnCancelBattleMove';
 
   function rowConfirmButton() {
-    return firstOf2(['#battleRowConfirmOverlay .battle-row-confirm-primary',
+    return firstOf2(['#arenaFabDock #btnBattleTargetPick',
+                     '#battleRowConfirmOverlay .battle-row-confirm-primary',
                      '.battle-row-confirm-primary']);
   }
 
