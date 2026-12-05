@@ -1,5 +1,15 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Tutorial tip cards stay above the shield dock and flip above their target when there is no room below.**
+  - **What.** The coach (`coach.js?v=13`) measured the room below a highlighted item to the screen's bottom edge. On the Arena's "The active Siegeling" step the card "fit" between the acting card and the bottom of the screen, so on iPhones, where the card's text sets a few lines taller, it slid under the shield dock and hid its own Got it button behind the Pass wing.
+    - A new `floor` option names bottom-docked chrome. The top of the highest visible bar in the lower half of the screen becomes the floor, for both the room-below test and the lowest place the card may sit.
+    - So a card that would cross the dock now takes the other side of its target, sized to the target, and a card squeezed by a tall target is clamped above the dock rather than over it.
+    - Arena (`arena-tutorial.js?v=56`) and Siege (`siege-tutorial.js?v=30`) pass `.sn-dock:not([hidden])`. The Keep tour has no dock and is unchanged.
+  - **Verified.** `node --check` on all three files; `TutorialRuleParityTest` and the static-asset JS tests pass. In headless Chromium at 390x844, on `arena-fab-color-preview.html` with the coach loaded, the target sat where the acting card sits (430–530), and the card got the step's copy plus 0, 2, 4 or 7 padding lines.
+    - Without `floor`, the 4- and 7-line cards ended at 770 and 808 with the Got it button at 759 and 797, under the dock (top 764). That is the reported bug.
+    - With `floor`, the shorter cards stayed below the target (ending 714 and 751, clear of the dock), and the taller ones flipped above it (ending 416, 14px above the target).
+    - The dock's box starts 8px above the wings (dock 764 vs wing 772 at 390x844; 852 vs 860 at 430x932).
+
 - December 5, 2026 **Sanctuary City fountain.** Moved the fountain and its collision footprint into the east grass plot and reduced the sprite slightly to clear the surrounding walkway. Verified the placement in local Chromium and reran the desktop and phone travel checks. `campaign-adventure-map.js?v=7`.
 
 - December 5, 2026 **Sanctuary City village scale, townsfolk, and entrance.**

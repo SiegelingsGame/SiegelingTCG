@@ -572,7 +572,12 @@
     // 150px guess, so every card taller than that hung off the bottom edge.
     var h = cardEl.offsetHeight || 160;
     var minTop = safe.top + 10;
-    var maxTop = vh - safe.bottom - h - 10;
+    // The usable room stops at the page's bottom-docked chrome (cfg.floor),
+    // not the screen edge: measured to the edge, a card that "fit" below its
+    // target slid under the shield dock and hid its own Got it button there,
+    // on phones whose type sets the card a few lines taller.
+    var floor = Math.min(vh - safe.bottom, floorTop(vh));
+    var maxTop = floor - h - 10;
     if (maxTop < minTop) maxTop = minTop;   // card taller than the viewport: pin it high
     function place(top) {
       cardEl.style.bottom = 'auto';
@@ -618,7 +623,7 @@
     // button at the top, so hugging the top buried the only control that could
     // dismiss it. A step names that control with `avoid` and the card takes the
     // first placement that clears it.
-    var below = (vh - safe.bottom) - r.bottom;
+    var below = floor - r.bottom;
     var above = r.top - safe.top;
     var roomier = below >= above;
     var options = [];
@@ -673,6 +678,26 @@
       }
       return sum;
     }
+  }
+
+  /** Top of the highest visible bottom-docked bar named by cfg.floor (the
+   *  shield dock), or the viewport height when none is showing. Only bars in
+   *  the lower half count, so a docked sheet stretched up the screen cannot
+   *  squeeze the card out entirely. */
+  function floorTop(vh) {
+    var top = vh;
+    (cfg && cfg.floor || []).forEach(function (sel) {
+      var nodes = [];
+      try { nodes = document.querySelectorAll(sel); } catch (e) { return; }
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        if (!n || !n.getClientRects || !n.getClientRects().length) continue;
+        if (window.getComputedStyle(n).visibility === 'hidden') continue;
+        var r = n.getBoundingClientRect();
+        if (r.height > 0 && r.top > vh * 0.5 && r.top < top) top = r.top;
+      }
+    });
+    return top;
   }
 
   /** The regions a player touches to actually play, which a read hint must clear. */
@@ -786,8 +811,9 @@
   // ---- lifecycle ----------------------------------------------------------
 
   /**
-   * @param options {steps, playAreas, detour, onDetourContinue, onFinale, onAlt,
-   *                 onStop, bodyClass}
+   * @param options {steps, playAreas, floor, detour, onDetourContinue, onFinale,
+   *                 onAlt, onStop, bodyClass}
+   *   floor: selectors for bottom-docked chrome the card must stay above.
    */
   function start(options) {
     if (ACTIVE) return;
