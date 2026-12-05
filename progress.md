@@ -1,5 +1,39 @@
 Original prompt: I don't want to use the old element icons anywhere, only the notch icons please.
 
+- December 5, 2026 **Dominion: shorter expeditions and building times, especially early.**
+  - **Change (`dominion.js?v=48`).**
+    - **Building times.** The project tables keep their old durations. `buildSecs` maps them onto `BUILD_CURVE`: up to 15 min → 10 min, 1h → 30m, 2h → 1h, 4h → 2h, 8h → 4h (Restore the Archive), 12h → 6h, 24h → 12h, 48h → 18h, and 72h → 24h (the longest Wall, Woodlot and Storehouse tiers).
+    - **Rank from builds.** A build now records its rank reward from the original length, so Knight Rank gates are not slowed. In-flight builds in old saves fall back to the old formula.
+    - **Expeditions.** Chronicles route minutes map through `ROUTE_CURVE`: Mossroot Patrol 15 → 10 min, 30 → 30m, 45 → 1h, 60 → 2h, 90 → 4h, 120 → 6h, 130 → 8h, 150 → 10h, 160 → 12h, 180 → 15h. Grand circuits run 8h (tier 1), 12h (tier 2) and 24h (tier 3).
+    - **Built-in trails.** Rootwild 4h → 45m, Covenant Ruins 8h → 2h, Sunken Vault 10h → 8h. Trial and Operation are unchanged.
+    - **Unchanged.** Encounter levels for the built-in trails still use their old lengths (`lvHours`). Loot and XP per trip are the same.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium on the static server:
+    - Woodlot 10m (rank 5), Timber Outpost 10m (rank 8), Garden 15m (rank 15, the same as before).
+    - The expedition list reads 10m, 15m, 20m, 30m, 45m, 1h, 1h 30m … up to 8h.
+    - No page errors.
+
+- December 5, 2026 **Dominion: inside an unbuilt building, the right wing offers its build instead of Collect.**
+  - **Change (`dominion.js?v=47`).** In the Ruined Archive, an unbuilt Woodlot or workshop, or an unbuilt Akhar's Wall, the right FAB wing used to show Collect.
+    - It now shows that building's own project: "Restore · Living Archive", or "Build · <room>". Tapping it starts the build.
+    - When the build is blocked, the wing stays greyed out and disabled, with a short reason ("crews busy", "needs materials"). The room panel still gives the full reason.
+    - While the build runs, Collect takes the wing back if there is anything to collect; otherwise the wing shows the countdown. The stored count is still on the left wing's badge.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium at 390×844, with 672 Timber stored:
+    - Archive while the crew is busy: disabled "Restore · crews busy / Living Archive". Unbuilt Garden: disabled "Build · crews busy".
+    - Built Woodlot: still "Collect 672".
+    - Archive with a free crew and the glass: gold "Restore". Tapping it started the `archive` build, and the wing went back to Collect.
+    - With nothing stored, the wing shows "Restoring 7h 59m".
+    - Screenshot checked. No page errors.
+
+- December 5, 2026 **Dominion Keep: early storage upgrades per building and a Keep-wide Stockpile.**
+  - **Change (`dominion.js?v=46`).** Before this, storage only grew through the Storehouse (needs Woodlot 2), annexes (need the Builder's Yard) and tool tiers. Two new build ladders are available from the start:
+    - **Store bins** for the Woodlot and each built workshop (`bins_<room>_1..3`, save field `s.bins`): 25 Timber/10 min, 60 Timber + 6 Stone/40 min, 120 Timber + 14 Stone/2h (level 3 needs Hall 2). Each level makes that room's stores hold 25% longer. They are listed in the room's panel and on the Build page (Woodlot / Workshops groups).
+    - **Stockpile** (`depot_1..3`, `s.b.depot`): 40 Timber/15 min, 90 Timber + 8 Stone/1h, 160 Timber + 16 Stone/3h (level 3 needs Hall 2). Each level raises the Timber store (+100/+150/+200) and makes every room hold 10% longer. Listed in the Great Hall and in the Build page's Storehouse group.
+    - `timberCap` and `storeHours` include both. A rebirth resets them with the other buildings. A room's Stores card now shows how many hours it holds. Old saves get the new fields through the default merge.
+  - **Verification.** `node --check js/dominion.js`. Headless Chromium on the static server, using a founded save with the Woodlot and Forge built:
+    - Timber cap goes from 300 to 400 after Stockpile 1. With 2 bins, the Woodlot holds 8h → 13.2h; the Forge holds 8.8h.
+    - Bins 3 is blocked with "Needs Timber Outpost (Hall 2)". Unbuilt rooms offer no bins.
+    - At 390×844 and 1920×1080, the Woodlot, Forge and Great Hall panels show the new projects and the "holds Nh" chip. No page errors.
+
 - December 5, 2026 **SiegeKnight step (phone): the left wing reads Close Preview while a knight's tray is open.**
   - **What changed.** `syncWarbandTray` sets `#modeBackBtn` to "Close Preview" while `#knightTray` is open and back to "Back" when it closes. Its click handler closes the tray instead of returning to the Mode step while the preview is open. `adventure.js?v=209`.
   - Verification: `node --check`. Live site with local files routed, guest knight step at 390x844:
