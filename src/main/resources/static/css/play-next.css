@@ -1621,6 +1621,10 @@
    while the gate was still up and the gate's splash exit then played over a
    screen the player was already looking at. */
 html body .sgl-loading-gate { z-index: 3000; }
+/* The docked mulligan stacks just under --sn-z (with the dock at +2), far
+   above the coach's default 200, so the tutorial's welcome and mulligan tips
+   were drawn underneath it. Lift the coach over both while it is up. */
+body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
 
 .arena-dock-hint { display: none; }
 

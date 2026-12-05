@@ -1,5 +1,16 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Arena tutorial tips show over the mulligan again, and the redraw lesson spotlights the card and then the button.**
+  - **What.** The docked mulligan stacks just under `--sn-z` (2050 on `/play`), far above the coach layer's default z-index of 200. So the tutorial's "Learn to play Arena" welcome and the mulligan tip were drawn underneath it, and the player saw no tutorial message at the opening hand.
+    - `play-next.css?v=32` lifts `.tut-layer` to `--sn-z + 6` while `body.mulligan-active` is set, above the mulligan and its dock.
+    - The coach's shade follows the layer's z-index, so the spotlight hole still lights the target.
+    - `arena-tutorial.js?v=57` splits the mulligan lesson in two. First, `mulligan` rings only the swappable card (read live from `mulligan.allowedIndices`) until it is marked. Then `mulligan-redraw` rings `#btnMulliganRedraw` and holds through the redraw reveal, keeping the `until` that `MulliganRedrawRevealTest` pins.
+  - **Verified.** `node --check`; `MulliganRedrawRevealTest` and `TutorialRuleParityTest` pass. I ran a tutorial match on the local app in headless Chromium at 390x844:
+    - Once the loading gate cleared, the welcome card was the topmost element (layer z 2056) over the mulligan.
+    - The mulligan step ringed Pylook, and tapping it advanced to `mulligan-redraw` with the ring on "Redraw 1 card".
+    - After the redraw, the tutorial moved on to the `hud` step in the DRAW phase.
+    - `tests/arena-tutorial-copy-check.cjs` hard-codes `/workspace` and old pins (v7/v3/v258), so it is stale on main. Its mulligan checks pass when it is pointed at this checkout.
+
 - December 5, 2026 **The turn's draw reveal names the phase, and the duplicate Setup Phase banner is gone.**
   - **What.** Drawing at the start of a turn showed the card reveal ("Ability resolved · 1 card drawn") with the full-screen SETUP PHASE banner stacked behind it. `game.js?v=392` changes two things:
     - For the draw-phase draw, the reveal's eyebrow now shows the phase the draw moved into ("Setup Phase"). Ability draws keep "Ability resolved".

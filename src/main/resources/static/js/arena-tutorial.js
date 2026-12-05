@@ -861,6 +861,15 @@
   /** The card the scripted mulligan lets you swap, by name. Read live rather
    *  than baked into the copy: the tip used to say "Pylook" while the slot held
    *  whatever the deal put there. */
+  /** The hand slot the scripted mulligan allows, as a selector. */
+  function mulliganSwapSlot() {
+    var g = gs();
+    var h = (g && g.player && g.player.hand) || [];
+    var allowed = g && g.mulligan && g.mulligan.allowedIndices;
+    var i = (allowed && allowed.length) ? Number(allowed[0]) : h.length - 1;
+    return '#mulliganHandPreview .mulligan-card-slot[data-index="' + Math.max(0, i) + '"]';
+  }
+
   function swapCardName() {
     var g = gs();
     var h = (g && g.player && g.player.hand) || [];
@@ -1214,16 +1223,34 @@
       { id: 'mulligan',
         hint: function () {
           var n = swapCardName();
-          return n ? 'Tap <b>' + esc(n) + '</b>, then <b>Redraw selected</b>' : 'Tap the marked card, then <b>Redraw selected</b>';
+          return n ? 'Tap <b>' + esc(n) + '</b> to mark it' : 'Tap the marked card';
         },
+        kicker: 'Opening hand',
         title: 'Redraw your opening hand',
-        target: '#mulliganHandPreview .mulligan-card-slot[data-index="4"]',
-        highlight: ['#mulliganHandPreview', '#mulliganActions'],
+        // Spotlight the one card the scripted mulligan lets you swap, not the
+        // whole hand: the lesson is "pick this card", and a hand-wide ring read
+        // as "look at your cards".
+        target: mulliganSwapSlot,
         body: function () {
           var n = swapCardName();
           return 'A <b>mulligan</b> lets you replace cards in your opening hand once before the first round. ' +
-            'For this tutorial, tap ' + (n ? '<b>' + esc(n) + '</b>' : 'the marked card') +
-            ', then <b>Redraw selected</b> to draw its replacement.';
+            'Tap ' + (n ? '<b>' + esc(n) + '</b>' : 'the marked card') + ' to mark it for a redraw.';
+        },
+        skipIf: function () { return phase() !== 'MULLIGAN' && !revealingMulligan(); },
+        until: function () {
+          return (phase() !== 'MULLIGAN' && !revealingMulligan()) ||
+            !!document.querySelector('#mulliganHandPreview .mulligan-card-slot.is-selected');
+        } },
+
+      { id: 'mulligan-redraw',
+        hint: 'Tap <b>Redraw selected</b>',
+        kicker: 'Opening hand',
+        title: 'Draw its replacement',
+        target: '#btnMulliganRedraw',
+        body: function () {
+          var n = swapCardName();
+          return (n ? '<b>' + esc(n) + '</b> is' : 'The card is') +
+            ' marked <b>Redraw</b>. Tap <b>Redraw selected</b> to shuffle it back and draw a new card.';
         },
         skipIf: function () { return phase() !== 'MULLIGAN' && !revealingMulligan(); },
         // Hold through the reveal as well as the phase: the redraw ends MULLIGAN
