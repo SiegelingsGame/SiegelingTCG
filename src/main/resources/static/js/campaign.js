@@ -312,8 +312,39 @@
     });
   }
 
+  function visitRoom(roomId) {
+    var leaving = state.run.interior && CampaignRooms.doors[state.run.interior];
+    setOverworldActive(false);
+    busy(function () {
+      return api('/api/campaign/room', { method: 'POST', body: { roomId: roomId } }).then(function (run) {
+        if (leaving && !run.interior) state.arrival = { x: leaving.x, y: leaving.y + 28 };
+        applyRun(run);
+      }).catch(function (error) {
+        setOverworldActive(true);
+        throw error;
+      });
+    });
+  }
+
+  function updatePlace(path, payload, panel) {
+    busy(function () {
+      return api(path, { method: 'POST', body: payload }).then(function (run) {
+        applyRun(run);
+        if (panel && menuOpen() && state.menuPanel === panel) menuPanel(panel);
+        toast(run.lastMessage);
+      });
+    });
+  }
+
   function handleOverworldAct(act, actor) {
-    if (act === 'exit' || act === 'woods') {
+    if (state.busy) return;
+    if (act === 'enter-room' || act === 'leave-room') {
+      visitRoom(act === 'enter-room' ? actor.roomId : null);
+    } else if (act === 'room-keeper') {
+      openMenu('room:' + actor.roomId);
+    } else if (act === 'quest-find') {
+      updatePlace('/api/campaign/quest', { id: actor.questId, action: 'inspect' });
+    } else if (act === 'exit' || act === 'woods') {
       busy(function () { return walkToArea(act === 'exit' ? 'sanctuary' : 'wildlands'); });
     } else if (act === 'realms') {
       showRealmOverlay(true);
@@ -337,7 +368,8 @@
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     legendary: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
-    talk: '\u275D', preset: '\u25A6'
+    talk: '\u275D', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
+    'room-keeper': '\u275D', 'quest-find': '\u2726'
   };
   function syncActButton(near, text) {
     state.actNear = near || null;
@@ -418,7 +450,7 @@
     var ow = state.overworld;
     if (!ow) return;
     if (ow.near) ow.tryInteract();
-    else ow.setBanner('Walk up to a sign, trainer, or wild Siegeling, then tap the action button.');
+    else ow.setBanner('Walk up to a door, sign, or character, then tap the action button.');
   }
 
   function renderWalking(run) {
@@ -953,7 +985,12 @@
     var run = state.run || {};
     var html = '';
     var tabs = '';
-    if (id === 'home') {
+    if (id.indexOf('room:') === 0) {
+      var room = (run.rooms || []).find(function (entry) { return entry.id === id.slice(5); });
+      title.textContent = room ? room.keeper : 'Conversation';
+      eyebrow.textContent = room ? room.name + ' · ' + run.gold + ' gold' : '';
+      html = room ? roomPanel(run, room) : '';
+    } else if (id === 'home') {
       title.textContent = 'SiegelinQ';
       eyebrow.textContent = squireName(run) + ' · Lv ' + (run.level || 1) + ' · ' + (run.gold || 0) + ' gold';
       html = fanHtml(run);
@@ -1270,6 +1307,25 @@
       '<span><b>' + (run.ralliedLandIds || []).length + '</b>Realms</span><span><b>' + sig + '</b>Sigils</span></div></div>';
   }
 
+  function roomPanel(run, room) {
+    var rows = room.stock.map(function (stock) {
+      var def = (run.itemDefs || []).find(function (item) { return item.id === stock.itemId; });
+      if (!def) return '';
+      return '<div class="cm-room-action"><div><b>' + esc(def.name) + '</b><small>' + esc(def.effect) +
+        '</small></div><button class="siege-btn cm-menu-cta" type="button" data-room-buy="' + esc(def.id) + '"' +
+        (run.gold < stock.price ? ' disabled' : '') + '>Buy · ' + stock.price + ' gold</button></div>';
+    });
+    (run.placeQuests || []).filter(function (quest) { return quest.room === room.id; }).forEach(function (quest) {
+      var action = quest.stage === 'AVAILABLE' ? 'accept' : quest.stage === 'FOUND' ? 'claim' : '';
+      var text = quest.stage === 'COMPLETE' ? 'Completed' : quest.stage === 'FOUND' ? quest.found : quest.brief;
+      rows.push('<div class="cm-room-action"><div><b>' + esc(quest.title) + '</b><small>' + esc(text) + '</small></div>' +
+        (action ? '<button class="siege-btn cm-menu-cta" type="button" data-place-quest="' + esc(quest.id) +
+          '" data-quest-action="' + action + '">' + (action === 'accept' ? 'Accept' : 'Claim · ' + quest.reward + ' gold') + '</button>' : '') +
+        '</div>');
+    });
+    return '<div class="cm-room-actions">' + rows.join('') + '</div>';
+  }
+
   function journalPanel(run, tab) {
     var lands = run.lands || [];
     var quests = [];
@@ -1283,6 +1339,11 @@
       var next = !l.rivalCleared ? 'Beat the rival at the Rival Arena.' : !l.rallied ? 'Challenge the realm’s SiegeKnight.'
         : !(sig && sig.earned) ? 'Defeat ' + ((sig && sig.legendary && sig.legendary.name) || 'the Legendary') + ' at the shrine.' : 'Realm complete.';
       quests.push({ done: step >= 3, title: l.name, text: next, pct: step / 3, el: (l.elements || [])[0] });
+    });
+    (run.placeQuests || []).filter(function (quest) { return quest.stage !== 'AVAILABLE'; }).forEach(function (quest) {
+      quests.push({ title: quest.title, done: quest.stage === 'COMPLETE',
+        text: quest.stage === 'COMPLETE' ? 'Completed' : quest.stage === 'FOUND' ? quest.found : quest.brief,
+        pct: quest.stage === 'COMPLETE' ? 1 : quest.stage === 'FOUND' ? .75 : .25 });
     });
     var log = (run.journal || []).slice().reverse();
     if (tab === 'log') {
@@ -1357,6 +1418,16 @@
 
   function menuClick(ev) {
     var t = ev.target;
+    var buy = t.closest('[data-room-buy]'), quest = t.closest('[data-place-quest]');
+    if (buy) {
+      updatePlace('/api/campaign/room/buy', { itemId: buy.getAttribute('data-room-buy') }, state.menuPanel);
+      return;
+    }
+    if (quest) {
+      updatePlace('/api/campaign/quest', { id: quest.getAttribute('data-place-quest'),
+        action: quest.getAttribute('data-quest-action') }, state.menuPanel);
+      return;
+    }
     if (t.closest('[data-menu-close]')) { closeMenu(); return; }
     if (state.menuPanel === 'squad' && squadTap(t)) return;
     var fol = t.closest('[data-follow]');
@@ -1426,7 +1497,8 @@
     var id = state.menuPanel || 'home';
     state.squadDraft = null;
     state.squadSlot = null;
-    if (id.indexOf('mon:') === 0) menuPanel('box');
+    if (id.indexOf('room:') === 0) closeMenu();
+    else if (id.indexOf('mon:') === 0) menuPanel('box');
     else if (id.indexOf('dex:') === 0) { menuPanel('codex'); }
     else menuPanel('home');
   }

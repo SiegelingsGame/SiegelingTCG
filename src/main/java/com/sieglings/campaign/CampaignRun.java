@@ -67,6 +67,8 @@ public class CampaignRun {
 
     /** Where Bob is walking: "sanctuary", "wildlands", or a Land id. Battles return here. */
     public String area = "sanctuary";
+    public String interior;
+    public Map<String, CampaignPlaces.QuestStage> placeQuests = new LinkedHashMap<>();
 
     /** Squire Bob's SiegeKnight level and experience toward the next one. */
     public int level = 1;
