@@ -1,5 +1,29 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 5, 2026 **Battle Table: the VS loading screen is rebuilt as a Versus face-off, and it loads faster.**
+  - **Change (`loading-gate.js?v=10`, new `css/versus-gate.css?v=1` in `play.html`, `game.js?v=394` on every page that loads it).**
+    - **Why the enemy image went missing.**
+      - The gate rebuilt its whole DOM on the second `show()` (when the real opponent arrived), then `hide()` faded it out about 240ms later, before the opponent's 2–3 MB original PNG had downloaded.
+      - It also ran 28 glowing particles and several looping box-shadow animations.
+    - **The new layout.**
+      - On phones: the opponent sits on top (info left, card right), a VS clash line runs through the middle, and you sit below. Each half is tinted with that knight's element.
+      - On wide screens the two sides stand side by side.
+      - The opponent's card starts face down (S crest, "?", skeleton ability rows) and flips over only once its art has actually decoded (`new Image()` + `decode()`).
+    - **Timing.** `hide()` waits for the reveal (up to 1.6s) and holds it for 0.9s.
+    - **Updating in place.** A second `show()` updates each side in place, so the player's `<img>` is never re-requested.
+    - **Smaller art.** Art comes from `knightSplashInfo`'s new `artChain` (the w480 WebP thumbnail → art mirror → original), and `artStyle` carries the dashboard art offset/scale.
+    - **Shared cache.** Loadout knight cards and the HUD now ask for the same w480 cut (`SG_KNIGHT_ART_WIDTH`), so the gate's preload is already cached when the match paints. The knight preview uses w960.
+    - **Motion.** Animations are transform/opacity only. Reduced motion makes them instant.
+  - **Verification.**
+    - `node --check` on `game.js` and `loading-gate.js`.
+    - A headless-Chromium harness at 390×844, 375×667, 320×568 and 1920×1080, with the opponent art delayed by 900ms:
+      - The mystery opponent stayed face down, then gained `is-revealed` once its image had loaded (naturalWidth 720).
+      - The player's `<img>` node was the same element after the second `show()`.
+      - No side, footer or brand overflowed the viewport.
+      - The gate hid about 2.06s after `hide()`.
+    - `play.html` booted with no page errors.
+    - `knightSplashInfo` returned the w480 thumbnail chain and the transform style for a Storage-hosted OVERLAY knight.
+
 - December 5, 2026 **Arena: End Turn glows red when setup is done, even with the Knight ready.**
   - **Change (`game.js?v=393`, same PR as the deck-strip fix).** `renderArenaDockHint` turns on End Turn's red nudge (`.ab-end-turn-nudge`) when the dock hint ends "End Turn to continue." With no playable cards and nothing to claim but the Knight's ability still ready, the hint reads "Knight ready · End Turn available", so the glow stayed off (reported at T1 with the counter at 0). The Knight is optional, so that hint now turns the glow on too.
   - **Verification.** `node --check js/game.js`. In headless Chromium on `play.html`, `getArenaDockHint` was stubbed and `renderArenaDockHint` run for each case:
