@@ -307,7 +307,7 @@
     var from = state.run.area;
     return api('/api/campaign/area', { method: 'POST', body: { area: area } }).then(function (run) {
       var gates = { ice: { x: 560, y: 175 }, wind: { x: 182, y: 384 }, fire: { x: 938, y: 384 } };
-      state.arrival = area === 'wildlands' ? gates[from] : { x: 560, y: 678 };
+      state.arrival = area === 'wildlands' ? gates[from] : null;
       applyRun(run);
     });
   }
