@@ -296,6 +296,52 @@
     return firstOf(['#btnEndTurn', '#btnDraw']);
   }
 
+  /* In a match the HUD docks on the SiegeKnight FAB (game.js
+   * ensureArenaFabHosts): Knight and Draw/End Turn ride its wings, the action
+   * badge rides the button itself, and Card View, Battle View, Log, Energy,
+   * Hints, Speed and Mute move into the options fan the Knight opens. Those
+   * buttons are hidden until the fan is up, so a step about one of them names
+   * the Knight first and the button once it is on screen. */
+  var FAB = '.sn-fab';
+  /** The desktop phase pill, or the phone top bar's phase chip. */
+  function phaseTarget() { return firstOf(['#phaseBadge', '#mobilePhaseBadge']); }
+  function fabMenuOpen() { return document.body.classList.contains('arena-fab-menu-open'); }
+  /** The option itself when it is on screen, else the Knight that opens it. */
+  function fabOption(sel) {
+    return function () { return visible(sel) ? sel : FAB; };
+  }
+  /** "Tap your Knight, then Energy" until the fan is open, then "Tap Energy". */
+  function fabOptionHint(label) {
+    return function () {
+      return fabMenuOpen() ? 'Tap <b>' + label + '</b>' : 'Tap your <b>Knight</b>, then <b>' + label + '</b>';
+    };
+  }
+  /** While a FAB tray (the Knight, a card preview, Energy…) or the options fan
+   *  is up, the wings belong to it and End Turn is parked out of sight. The way
+   *  back is Cancel on the left wing when the tray offers an action, otherwise
+   *  Close on the right. */
+  function dockCloser() {
+    if (!document.body.classList.contains('arena-fab-tray-open') && !fabMenuOpen()) return null;
+    var quit = document.getElementById('arenaFabQuit');
+    if (quit && /cancel/i.test(quit.textContent || '') && visible('#arenaFabQuit')) return '#arenaFabQuit';
+    return visible('#arenaFabClose') ? '#arenaFabClose' : null;
+  }
+  function dockCloserLabel() {
+    var sel = dockCloser();
+    var n = sel && document.querySelector(sel);
+    return n ? String(n.textContent || '').trim() : '';
+  }
+  /** End Turn, or the wing that closes whatever tray is covering it. */
+  function endTurnTarget() { return dockCloser() || actionBtn(); }
+  function endTurnHint() {
+    var close = dockCloserLabel();
+    return close ? 'Tap <b>' + esc(close) + '</b>, then <b>End Turn</b>' : 'Tap <b>End Turn</b>';
+  }
+  function energyOpen() {
+    var n = document.getElementById('drawerKey');
+    return !!n && n.classList.contains('visible') && n.getClientRects().length > 0;
+  }
+
   // ---- recommending the opening cell ---------------------------------------
 
   /**
@@ -410,6 +456,35 @@
     return Math.max(0, Number(data.remaining));
   }
 
+  /** The acting Siegeling's board cell. On the docked phone layout there is no
+   *  queue panel naming it, so the lessons about the actor read its card. */
+  function actingCellSel() {
+    var g = gs();
+    var p = g && g.pendingBattle;
+    if (!p || p.row == null || p.col == null) return null;
+    var sel = '#playerGrid .board-cell[data-row="' + p.row + '"][data-col="' + p.col + '"]';
+    return visible(sel) ? sel : null;
+  }
+  /** The phone's battle-center HUD is up: move plates under the board. The
+   *  old queue panel still measures as on screen there, but sits under the
+   *  plates, so a ring on it would point at nothing the player can see. */
+  function centerHud() { return document.body.classList.contains('battle-center-hud'); }
+  /** A field of the actor: from the queue panel if one is up, else its card. */
+  function actingField(field) {
+    var fromPanel = centerHud() ? null : firstBattleField(field);
+    if (fromPanel) return fromPanel;
+    var cell = actingCellSel();
+    return cell && visible(cell + ' ' + field) ? cell + ' ' + field : null;
+  }
+  function actorTarget(panelField) {
+    return (centerHud() ? null : firstBattleField(panelField)) || actingCellSel();
+  }
+  /** The acting Siegeling's move list: the queue's actions, or the phone fan. */
+  function movesTarget() {
+    if (centerHud() && visible('#mobileTargetingHud .bc-fan')) return '#mobileTargetingHud .bc-fan';
+    return firstBattleField('.battle-queue-actions') || firstBattleField('.bc-fan');
+  }
+
   // Scope every action-bar tip to the visible layout, never a hidden duplicate.
   function firstBattleField(field) {
     var panels = MOVE_PANELS;
@@ -520,7 +595,7 @@
 
   /** Battle-panel badge copy — separate from the opponent-Burn lesson above. */
   function actingBadgeCopy() {
-    var selector = firstBattleField('.sb-badge');
+    var selector = actingField('.sb-badge');
     var badge = selector && document.querySelector(selector);
     var detail = badge && badge.getAttribute('title');
     return (detail ? '<b>' + esc(detail) + '</b><br>' : '') +
@@ -681,8 +756,11 @@
      #desktopHandBattlePanel is the bottom dock, and on a phone it is the only
      one on screen — leaving it out meant every move-button lookup came back
      null there, so the row and Burn lessons named a move ("Tap Lavaburst")
-     they then failed to mark, highlight or lock. */
-  var MOVE_PANELS = ['#battleActionPanel', '#desktopHandBattlePanel', '#desktopBattleActionPanel'];
+     they then failed to mark, highlight or lock.
+     #mobileTargetingHud is the phone's battle-center fan: with the HUD docked
+     on the FAB, the acting Siegeling's moves are plates under the board
+     (game.js renderBattleCenterFan), and the queue panel above is not shown. */
+  var MOVE_PANELS = ['#battleActionPanel', '#desktopHandBattlePanel', '#desktopBattleActionPanel', '#mobileTargetingHud'];
 
   var MOVE_BTNS = MOVE_PANELS.map(function (id) { return id + ' .battle-ability-btn'; }).join(', ');
 
@@ -1154,7 +1232,7 @@
       { id: 'hud', title: 'The board', target: '#boardArea',
         body: 'Your <b>3×3 board</b> is below the opponent’s. The bars show each player’s <b>HP</b>, remaining deck and energy.' },
 
-      { id: 'phases', kicker: 'The round', title: 'Draw → Setup → Battle', target: '#phaseBadge',
+      { id: 'phases', kicker: 'The round', title: 'Draw → Setup → Battle', target: phaseTarget,
         body: 'Each round has three phases: <b>Draw</b> a card, <b>Setup</b> your board, then <b>Battle</b>. Siegelings act in Speed order, fastest first.' },
 
       { id: 'draw', hint: 'Tap <b>Draw</b>', title: 'Draw a card', target: '#btnDraw',
@@ -1162,7 +1240,7 @@
         skipIf: function () { return phase() !== 'DRAW'; },
         until: function () { return phase() !== 'DRAW'; } },
 
-      { id: 'setup', title: 'Setup actions', target: '#phaseBadge',
+      { id: 'setup', title: 'Setup actions', target: phaseTarget,
         body: 'During <b>Setup</b>, you can place Siegelings, evolve them, cast cards and claim survivors. You get one Setup action plus one for each unit of energy in your pool.',
         until: function () { return phase() === 'SETUP' || phase() === 'BATTLE'; } },
 
@@ -1224,7 +1302,7 @@
         },
         until: function () { return seen.knightSpent || visible('#trainerAbilityOverlay') || seen.knightOpened; } },
 
-      { id: 'endturn', hint: 'Tap <b>End Turn</b>', title: 'Finish Setup', target: actionBtn,
+      { id: 'endturn', hint: endTurnHint, title: 'Finish Setup', target: endTurnTarget,
         // Last chance to build the board: once the turn ends the round is spent
         // and the battle chapter has nothing to teach on.
         requires: function () { return mine() > 0; },
@@ -1234,7 +1312,7 @@
           return 'Ending the turn now would send an empty board into <b>Battle</b>. ' +
             'Place ' + (c ? '<b>' + esc(c.name) + '</b>' : 'a Siegeling') + ' first — then End Turn.';
         },
-        body: 'Tap <b>End Turn</b> when you have finished Setup. Battle begins after both players finish.',
+        body: 'Tap <b>End Turn</b> on the right wing when you have finished Setup. If a tray is open over it, close the tray first. Battle begins after both players finish.',
         until: function () { return !myTurn() || phase() === 'BATTLE'; } },
 
       { id: 'battle', title: 'Battle order', target: '#boardArea',
@@ -1246,23 +1324,26 @@
         gate: function () { return !!actingCard() || phase() !== 'BATTLE'; } },
 
       { id: 'first-actor', title: 'The active Siegeling',
-        target: function () { return firstBattleField('.battle-queue-card-title'); },
-        body: 'This is the <b>Siegeling taking its turn</b>. It is marked <b>Acting</b> on the board, and its abilities appear below.',
+        target: function () { return actorTarget('.battle-queue-card-title'); },
+        body: function () {
+          return 'This is the <b>Siegeling taking its turn</b>. It is marked <b>Acting</b> on the board, and its abilities appear below.' +
+            (visible('#btnBattleCardView') ? ' Its name rides the left wing: <b>View Card</b> opens its full card.' : '');
+        },
         skipIf: function () { return !actingCard(); } },
       { id: 'first-health', title: 'Current health',
-        target: function () { return firstBattleField('.card-stat-pill-hp'); },
+        target: function () { return actingField('.card-stat-pill-hp'); },
         body: 'The heart shows this Siegeling’s <b>current Health</b>. Damage lowers Health. At zero, the Siegeling is knocked out.',
         skipIf: function () { return !actingCard(); } },
       { id: 'first-speed', title: 'Current speed',
-        target: function () { return firstBattleField('.card-stat-pill-spd'); },
+        target: function () { return actingField('.card-stat-pill-spd'); },
         body: 'The lightning symbol shows <b>Speed</b>, including any effects changing it. Higher Speed lets a Siegeling act earlier in battle.',
         skipIf: function () { return !actingCard(); } },
       { id: 'first-action-badges', title: 'Active effects',
-        target: function () { return firstBattleField('.sb-badge'); },
+        target: function () { return actingField('.sb-badge'); },
         body: actingBadgeCopy,
-        skipIf: function () { return !firstBattleField('.sb-badge'); } },
+        skipIf: function () { return !actingField('.sb-badge'); } },
       { id: 'first-options', title: 'Available abilities',
-        target: function () { return firstBattleField('.battle-queue-actions'); },
+        target: movesTarget,
         body: 'Each ability shows its effect, target and energy cost. <b>Free</b> abilities use zero energy. The weakness preview includes any bonus damage.',
         skipIf: function () { return !actingCard(); } },
       { id: 'first-pass', title: 'Passing', target: '#btnBattlePass',
@@ -1272,7 +1353,7 @@
         body: 'The <b>Next</b> line shows which Siegeling acts after this one and who owns it.',
         skipIf: function () { return !visible('#btnBattlePassNext'); } },
       { id: 'first-choose', title: 'Choose an ability',
-        target: function () { return firstBattleField('.battle-queue-actions'); },
+        target: movesTarget,
         hint: 'Tap an <b>ability</b>',
         body: 'Tap an ability that targets an enemy Siegeling. The board will highlight valid targets. Abilities aimed at the opponent directly resolve when selected.',
         skipIf: function () { return !actingCard(); },
@@ -1453,7 +1534,7 @@
         skipIf: function () { return turn() < 2 || !seen.sawBattle; },
         until: function () { return phase() !== 'DRAW'; } },
 
-      { id: 't2-setup', title: 'Use your energy', target: '#phaseBadge',
+      { id: 't2-setup', title: 'Use your energy', target: phaseTarget,
         body: 'Your energy gives you more Setup actions. This round, you will connect two Siegelings and evolve one.',
         skipIf: function () { return turn() < 2 || !seen.sawBattle; },
         until: function () { return phase() === 'SETUP' || phase() === 'BATTLE'; } },
@@ -1649,7 +1730,7 @@
           return !evolutionInHand() || phase() !== 'SETUP';
         } },
 
-      { id: 't2-end', hint: 'Tap <b>End Turn</b>', title: 'Finish Setup', target: actionBtn,
+      { id: 't2-end', hint: endTurnHint, title: 'Finish Setup', target: endTurnTarget,
         body: 'Tap <b>End Turn</b> to finish Setup and continue to the next battle.',
         skipIf: function () { return turn() < 2 || phase() === 'BATTLE' || seen.sawBattle2; },
         until: function () { return !myTurn() || phase() === 'BATTLE' || seen.sawBattle2; } },
@@ -1880,7 +1961,7 @@
         skipIf: function () { return turn() < 3 || !seen.sawBattle2 || comboCount() > 0; },
         until: function () { return comboCount() > 0 || phase() !== 'SETUP'; } },
 
-      { id: 't3-energy', hint: 'Tap <b>◈</b>', title: 'Your energy pool', target: '#btnEnergyDetail',
+      { id: 't3-energy', hint: fabOptionHint('Energy'), title: 'Your energy pool', target: fabOption('#btnEnergyDetail'),
         // The pool and combo tips are about a link this round was meant to
         // build; without it they describe energy the player does not have.
         requires: function () { return turn() < 3 || comboCount() > 0 || mine() >= 3; },
@@ -1892,14 +1973,25 @@
             ' next to one of yours, with their notches facing.';
         },
         lock: HAND_LOCKED, lockAll: true,
-        body: 'The coloured dots show your available energy. Tap <b>◈</b> to see which links and sockets generated it.',
+        body: 'The coloured dots show your available energy. Tap your <b>Knight</b> at the bottom, then <b>Energy</b>, to see which links and sockets generated it.',
         skipIf: function () { return turn() < 3 || !seen.sawBattle2; },
-        until: function () { return seen.hadLinkEnergy || comboCount() > 0 || phase() === 'BATTLE'; } },
+        // Waits for the Energy tray itself: the old release (any link energy
+        // at all) was already true on arrival, so the tip vanished unread.
+        until: function () { return energyOpen() || phase() === 'BATTLE'; } },
 
-      { id: 't3-combo', title: 'Combo points', target: '#btnEnergyDetail',
+      { id: 't3-combo', title: 'Combo points',
+        target: function () { return energyOpen() ? '#drawerKey' : FAB; },
+        highlight: function () { return energyOpen() ? ['#drawerKey'] : [FAB]; },
         lock: HAND_LOCKED, lockAll: true,
         body: 'Links between different elements generate <b>combo points</b>, shown in both colours. Check a card’s requirements to see which combo it uses.',
         skipIf: function () { return turn() < 3 || !seen.sawBattle2; } },
+
+      // The Energy tray sits on the FAB over the hand the next lesson needs.
+      { id: 't3-energy-close', hint: 'Tap <b>Close menu</b>', title: 'Back to your hand',
+        target: function () { return firstOf(['#arenaFabClose', FAB]); },
+        body: 'Tap <b>Close menu</b> to fold the tray back into your Knight.',
+        skipIf: function () { return !energyOpen() && !fabMenuOpen(); },
+        until: function () { return !energyOpen() && !fabMenuOpen(); } },
 
       { id: 't3-strategy', hint: 'Tap <b>Ashfall</b> to inspect it', title: 'Inspect a Strategy',
         target: ashfallTarget, recommend: ashfallTarget,
@@ -2078,9 +2170,10 @@
           return actsRemaining() <= 0 || !placeableSieglingInHand() || phase() !== 'SETUP';
         } },
 
-      { id: 't3-acts', title: 'The action counter', target: actionBtn,
-        highlight: function () { return [actionBtn()]; },
-        body: 'The <b>action counter</b> shows your remaining Setup actions. Each Setup gives you one action plus one for each unit of energy in your pool.' },
+      { id: 't3-acts', title: 'The action counter',
+        target: function () { return firstOf(['#setupActionsCounter', FAB]); },
+        highlight: function () { return [firstOf(['#setupActionsCounter', FAB])]; },
+        body: 'The <b>badge on your Knight</b> counts your remaining Setup actions. Each Setup gives you one action plus one for each unit of energy in your pool. Tap the badge to see where they come from.' },
 
       // The knight has been READY since round one and never been used; with the
       // board cleared there is nothing to lose by spending it.
@@ -2089,18 +2182,18 @@
         body: function () {
           var k = knightName();
           return (k ? '<b>' + esc(k) + '</b>' : 'Your SiegeKnight') +
-            ' has an active ability available. Tap <b>Knight</b> to use it. Your Setup action count stays the same.';
+            ' has an active ability available. Tap <b>Knight</b>, then <b>Use Ability</b> on the right wing. Your Setup action count stays the same.';
         },
         skipIf: function () { return turn() < 3 || seen.knightSpent; },
         until: function () { return seen.knightSpent || seen.knightOpened || phase() !== 'SETUP'; } },
 
-      { id: 't3-end', hint: 'Tap <b>End Turn</b>', title: 'Finish Setup', target: actionBtn,
+      { id: 't3-end', hint: endTurnHint, title: 'Finish Setup', target: endTurnTarget,
         body: 'Tap <b>End Turn</b> to continue to battle.',
         skipIf: function () { return turn() < 3 || phase() === 'BATTLE'; },
         until: function () { return !myTurn() || phase() === 'BATTLE'; } },
 
-      { id: 'tools', title: 'Help during a match', target: '#btnHint',
-        body: 'Tap <b>?</b> for guidance on your next action, <b>≡</b> for the game log, or <b>👁</b> to inspect the selected card.' },
+      { id: 'tools', title: 'Help during a match', target: fabOption('#btnHint'),
+        body: 'Tap your <b>Knight</b> for battle options: <b>Hints</b> for your next action, <b>Log</b> for what has happened, <b>Card View</b> to inspect the selected card, and <b>Energy</b>. Tap it again for the Siegelings menu.' },
 
       { id: 'done', kicker: 'Tutorial complete', title: 'Arena basics complete', finish: true, finale: true,
         altLabel: 'Advanced Tutorial',
@@ -2129,16 +2222,16 @@
         body: 'Tap <b>Shatter Seal</b> and check its energy requirement. The opponent has enough Ice energy, so you can cast it on a highlighted enemy.',
         skipIf: function () { return !hand().some(function(c) { return c.id === 'trap13'; }); },
         until: function () { return !hand().some(function(c) { return c.id === 'trap13'; }) || phase() !== 'SETUP'; } },
-      { id: 'adv-start-battle', title: 'Begin battle', target: actionBtn,
+      { id: 'adv-start-battle', title: 'Begin battle', target: endTurnTarget, hint: endTurnHint,
         body: 'Tap <b>End Turn</b> to finish Setup. After the opponent finishes, the battle panel shows the active Siegeling and its abilities.',
         until: function () { return phase() === 'BATTLE' || seen.ended; } },
       { id: 'adv-wait-action', hint: 'Wait for your next Siegeling to act', skipTo: 'adv-hud',
         gate: function () { return !!actingCard() || seen.ended; } },
       { id: 'adv-action-preview', title: 'The active Siegeling',
-        target: function () { return firstBattleField('.battle-queue-topbar'); },
+        target: function () { return actorTarget('.battle-queue-topbar'); },
         body: 'The header shows the Siegeling taking its turn, along with its current <b>Health</b>, <b>Speed</b> and effect badges.' },
       { id: 'adv-action-moves', title: 'Choose an ability',
-        target: function () { return firstBattleField('.battle-queue-actions'); },
+        target: movesTarget,
         body: 'Each ability shows its effect, energy cost and damage preview. Select an ability, then choose a highlighted target if prompted. <b>Pass</b> moves to the next Siegeling.' },
 
       { id: 'adv-shield', title: 'Shields and badges',
@@ -2153,9 +2246,10 @@
       // once.
 
       { id: 'adv-hud', kicker: 'Controls', title: 'Battle controls',
-        target: '#actionBar', highlight: ['#actionBar'],
-        body: 'The bar at the bottom holds your match controls. The next steps explain each button.',
-        skipIf: function () { return !visible('#actionBar'); } },
+        target: function () { return firstOf(['#arenaFabDock', '#actionBar']); },
+        highlight: function () { return [firstOf(['#arenaFabDock', '#actionBar'])]; },
+        body: 'Your match controls dock round your <b>Knight</b> at the bottom: the <b>left wing</b> is Knight, Pass or Cancel Move, the <b>right wing</b> is Draw, End Turn or the next battle step, and the Knight opens everything else. The next steps explain each one.',
+        skipIf: function () { return !visible('#arenaFabDock') && !visible('#actionBar'); } },
 
       { id: 'adv-hud-knight', title: 'Knight', target: '#btnTrainerAbility',
         body: 'Opens your SiegeKnight’s abilities. The <b>passive</b> stays active throughout the match. The <b>active</b> can be used once and shows <b>Ready</b> while available.',
@@ -2190,13 +2284,17 @@
         body: 'Clears your current ability selection so you can choose another move.',
         skipIf: function () { return !visible('#btnCancelBattleMove'); } },
 
-      { id: 'adv-hud-fab', title: 'SiegeKnight menu', target: '.sn-fab',
-        body: 'Opens battle options (Card View, Battle View, Log, Music, Mute). The badge shows your remaining Setup actions — tap it for the breakdown.',
-        skipIf: function () { return !visible('.sn-fab'); } },
-
       { id: 'adv-hud-act', title: 'Setup actions', target: '#setupActionsCounter',
-        body: 'Shows how many <b>Setup actions</b> you have left. Tap or hover for where they come from.',
+        body: 'The badge on your Knight shows how many <b>Setup actions</b> you have left. Tap or hover for where they come from.',
         skipIf: function () { return !visible('#setupActionsCounter'); } },
+
+      // The options below live in the fan the Knight opens, so this step waits
+      // for the tap and the tour reads them with the fan up.
+      { id: 'adv-hud-fab', hint: 'Tap your <b>Knight</b>', title: 'SiegeKnight menu', target: FAB,
+        body: 'Tap your <b>Knight</b> to open the battle options: Card View, Battle View, Log, Energy, Hints, Speed, Mute and Music. With the fan open, a second tap on the button opens the Siegelings menu.',
+        skipIf: function () { return !visible(FAB); },
+        skipTo: 'adv-read',
+        until: function () { return fabMenuOpen(); } },
 
       { id: 'adv-hud-preview', title: 'Card View', target: '#btnSelectedPreview',
         body: 'Opens the selected card’s art, stats, abilities and costs.',
@@ -2227,11 +2325,16 @@
         skipIf: function () { return !visible('#btnMuteSound'); } },
 
       { id: 'adv-hud-quit', title: 'Quit Battle', target: '#arenaFabQuit',
-        body: 'Leaves this match and opens setup for a new one.',
+        body: 'While the menu is open the left wing becomes <b>Quit Battle</b>: it leaves this match and opens setup for a new one.',
         skipIf: function () { return !visible('#arenaFabQuit'); } },
 
-      { id: 'adv-read', title: 'Check an effect or action', target: '#btnHint',
-        body: 'Use <b>Hints</b> for the next action and <b>All Effects</b> to look up a badge’s rules during play.' },
+      { id: 'adv-hud-close', hint: 'Tap <b>Close menu</b>', title: 'Close the menu', target: '#arenaFabClose',
+        body: 'The right wing becomes <b>Close menu</b>. Tap it to fold the options back into your Knight and get your controls back.',
+        skipIf: function () { return !fabMenuOpen(); },
+        until: function () { return !fabMenuOpen() && !document.body.classList.contains('arena-fab-tray-open'); } },
+
+      { id: 'adv-read', title: 'Check an effect or action', target: fabOption('#btnHint'),
+        body: 'Your Knight’s menu holds <b>Hints</b> for the next action, and a badge’s <b>All Effects</b> link looks up its rules during play.' },
 
       { id: 'adv-done', kicker: 'Advanced complete', title: 'Advanced tutorial complete', finish: true, finale: true,
         body: 'You have reviewed Deceptions, shields, effect badges and battle controls. Continue this practice match or start another Arena match.' }
