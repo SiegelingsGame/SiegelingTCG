@@ -12643,9 +12643,11 @@ function loadoutStepBack() {
 // every step except the final review) repurposes the footer primary button as a
 // "next" control. On review, the button keeps the start/lock label that
 // applyLoadoutSummary assigned.
-// On a phone the deck/knight options are a sideways strip, so the current pick
-// can sit off-screen to the right. Entering the step brings it to the leading
-// edge; later re-renders (a pick) leave the strip where the player put it.
+// On a phone the deck/knight options are a sideways two-row strip, so the
+// current pick can sit off-screen to the right. Entering the step scrolls only
+// as far as it takes to show it: a pick already in view stays put, so the
+// options before it stay visible too. Later re-renders (a pick) leave the
+// strip where the player put it.
 function revealSelectedLoadoutOption(step) {
     const stripId = step === 'deck'
         ? (loadoutMode === 'saved' ? 'savedDeckOptions' : 'deckOptions')
@@ -12656,9 +12658,13 @@ function revealSelectedLoadoutOption(step) {
         if (strip.scrollWidth <= strip.clientWidth) return;
         const selected = strip.querySelector('.selected');
         if (!selected) return;
-        const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
-        const offset = selected.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-        strip.scrollLeft += offset - pad;
+        const style = getComputedStyle(strip);
+        const padL = parseFloat(style.paddingLeft) || 0;
+        const padR = parseFloat(style.paddingRight) || 0;
+        const card = selected.getBoundingClientRect();
+        const box = strip.getBoundingClientRect();
+        if (card.left < box.left + padL - 1) strip.scrollLeft += card.left - box.left - padL;
+        else if (card.right > box.right - padR + 1) strip.scrollLeft += card.right - box.right + padR;
     });
 }
 
