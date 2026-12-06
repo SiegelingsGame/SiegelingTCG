@@ -1798,13 +1798,15 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
    the startup cover (style.css, z-index 20000) and fades in. */
 .play-boot { position:fixed; inset:0; z-index:20001; overflow:hidden; background:#061020;
   opacity:0; visibility:hidden; transition:opacity .35s ease, visibility 0s linear .35s; pointer-events:none; }
+.play-boot, html.play-startup body::before { min-height:max(100dvh, var(--sg-vh, 0px)); }
 .play-boot.is-on { opacity:1; visibility:visible; transition:opacity .35s ease; pointer-events:auto; }
 .play-boot.is-gone { opacity:0; }
 .play-boot-plate { position:absolute; inset:0; background-size:cover; background-position:center;
   filter:saturate(1.15) brightness(.82); transform:scale(1.04); animation:playBootDrift 18s ease-in-out infinite alternate; }
 .play-boot-veil { position:absolute; inset:0;
   background:linear-gradient(180deg, rgba(6,16,32,.42) 0%, rgba(6,16,32,.2) 38%, rgba(6,16,32,.78) 78%, #061020 100%); }
-.play-boot-foot { position:absolute; left:0; right:0; bottom:0; padding:0 22px calc(38px + env(safe-area-inset-bottom, 0px));
+.play-boot-foot { position:absolute; left:0; right:0;
+  bottom:max(0px, calc(var(--sg-vh, 0px) - 100dvh)); padding:0 22px calc(38px + env(safe-area-inset-bottom, 0px));
   display:flex; flex-direction:column; align-items:center; gap:13px; text-align:center; }
 .play-boot-brand { display:flex; flex-direction:column; align-items:center; gap:7px; }
 .play-boot-mark { width:52px; height:52px; border-radius:14px; }

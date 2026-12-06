@@ -559,6 +559,10 @@
      loader still covers it until the transition captures the old state. */
   function splashOut(el, done) {
     if (!el || !refresh() || document.hidden) return false;
+    var box = el.getBoundingClientRect();
+    // An installed iOS app can paint past the height used for the snapshot.
+    // Fade the live cover in that case so the whole screen reveals together.
+    if (box.bottom > window.innerHeight + 2) return false;
     if (document.startViewTransition) {
       setOrigin(0.5, 0.5);
       run(function () { if (done) done(); });
@@ -567,7 +571,6 @@
     // No View Transitions: dissolve the loader itself with the water ripple.
     if (!(window.CSS && CSS.registerProperty)) return false;
     var w = window.innerWidth || 1, h = window.innerHeight || 1;
-    var box = el.getBoundingClientRect();
     var reach = Math.ceil(Math.sqrt(w * w + h * h) / 2 + 90) + 'px';
     el.style.setProperty('--sp-x', (w / 2 - box.left) + 'px');
     el.style.setProperty('--sp-y', (h / 2 - box.top) + 'px');
@@ -595,13 +598,23 @@
     return true;
   }
 
+  function loadingFromLanding() {
+    if (!root.hasAttribute('data-page-boot')) return false;
+    var from = window.navigation?.activation?.from?.url || document.referrer;
+    if (!from) return false;
+    var source = new URL(from);
+    return source.origin === location.origin && ['/', '/landing', '/index.html'].indexOf(source.pathname) !== -1;
+  }
+
   // A page arriving through a cross-document transition picks its effect and
   // adds the overlay before its first frame, which is when the browser
   // captures the new state.
   window.addEventListener('pagereveal', function (e) {
     if (!e.viewTransition) return;
-    // The previous page opted in, but this player has the effect off.
-    if (!enabled()) { e.viewTransition.skipTransition(); return; }
+    e.viewTransition.ready.catch(function () { /* skipped */ });
+    // The boot screen takes over from the landing page immediately. A native
+    // snapshot can leave the old dock on screen below the new page's viewport.
+    if (!enabled() || loadingFromLanding()) { e.viewTransition.skipTransition(); return; }
     var r = prepare();
     attach(r);
     var judge = watchFrames(r);

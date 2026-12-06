@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-page-boot>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="/js/page-transitions.js?v=10"></script>
+<script src="/js/page-transitions.js?v=11"></script>
 <title>Siegelings TCG</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -50,6 +50,7 @@
      two libraries of artwork for exactly this moment. It now carries one piece
      from the gallery scenes plus the original site's loading library. */
   .boot { position:fixed; inset:0; z-index:80; background:#092434;
+          min-height:max(100dvh, var(--sg-vh, 0px));
           transition:opacity .4s ease; overflow:hidden; }
   .boot.gone { opacity:0; pointer-events:none; }
   .boot-plate { position:absolute; inset:0; background-size:cover; background-position:center;
@@ -58,7 +59,8 @@
   .boot-veil { position:absolute; inset:0;
     background:linear-gradient(180deg, rgba(9,36,52,.42) 0%, rgba(9,36,52,.20) 38%,
                rgba(9,36,52,.78) 78%, #092434 100%); }
-  .boot-foot { position:absolute; left:0; right:0; bottom:0;
+  .boot-foot { position:absolute; left:0; right:0;
+    bottom:max(0px, calc(var(--sg-vh, 0px) - 100dvh));
     padding:0 22px calc(38px + env(safe-area-inset-bottom,0px));
     display:flex; flex-direction:column; align-items:center; gap:13px; text-align:center; }
   /* Brand block: the icon alone left the boot screen unlabelled, so the
@@ -88,6 +90,7 @@
                          to   { transform:scale(1.10) translateY(-10px); } }
   @media (prefers-reduced-motion:reduce) {
     .boot-plate { animation:none; }
+    .boot { transition:none; }
   }
 </style>
     <!-- Sets --sg-vh before first paint; every fixed shell measures off it. -->
