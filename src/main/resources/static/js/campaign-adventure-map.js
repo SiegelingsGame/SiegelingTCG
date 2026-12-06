@@ -299,6 +299,7 @@
       next.height ??= HEIGHT;
       const changedArea = !this.area || next.id !== this.area.id || this.token !== run.token || arrival;
       if (changedArea) {
+        this.ambushInside = undefined;
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
         if (arrival) {
           const b = this.walkBounds(next);
@@ -466,7 +467,23 @@
         this.near = nearest;
         this.onPrompt(nearest, nearest && this.actionLabel(nearest));
       }
+      this.checkAmbush();
       this.maybeRandomEncounter(Math.hypot(p.x - fromX, p.y - fromY));
+    }
+
+    /** Caves: crossing into the ambush zone sometimes springs a trainer (once per entry; the page runs the duel). */
+    checkAmbush() {
+      const zone = this.area.ambush;
+      if (!zone || zone.fired) return;
+      const inside = Math.hypot(this.player.x - zone.x, this.player.y - zone.y) < zone.r;
+      if (this.ambushInside === undefined) this.ambushInside = inside; // loaded already inside: wait until they step out
+      if (inside && !this.ambushInside) {
+        this.ambushInside = true;
+        if (Math.random() < .6) {
+          zone.fired = true;
+          this.onInteract('cave-ambush', { act: 'cave-ambush', label: 'Cave raider', x: zone.x, y: zone.y });
+        }
+      } else if (!inside) this.ambushInside = false;
     }
 
     resetEncounterDistance() {

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -91,6 +92,17 @@ class CampaignServiceTest {
         assertEquals(gold + 30, run.gold);
         campaign.visitRoom(run.token, null);
         assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "hollow-gaze-a"));
+    }
+
+    @Test
+    void caveAmbushNeedsTheCaveAndStopsOnceTheRaiderIsBeaten() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
+        campaign.visitRoom(run.token, "cinder-maw");
+        run.ambushCleared.add("cinder-maw");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
     }
 
     @Test

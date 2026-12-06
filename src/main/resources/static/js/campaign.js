@@ -269,7 +269,7 @@
   function battleArrival(run) {
     try {
       var saved = JSON.parse(sessionStorage.getItem(BATTLE_LOCATION_KEY));
-      if (saved && saved.token === run.token && saved.area === run.area) {
+      if (saved && saved.token === run.token && saved.area === (run.interior || run.area)) {
         sessionStorage.removeItem(BATTLE_LOCATION_KEY);
         return saved.player;
       }
@@ -358,6 +358,13 @@
       openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label);
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
+    } else if (act === 'cave-ambush') {
+      var ow = state.overworld;
+      if (ow.clearInput) ow.clearInput();
+      ow.setBanner('A trainer leaps out of the shadows!');
+      if (ow.showAmbusher) ow.showAmbusher();
+      state.busy = true;
+      setTimeout(function () { state.busy = false; openPreBattle({ kind: 'ambush' }, 'the cave raider'); }, 1100);
     } else if (act === 'cave-chest') {
       updatePlace('/api/campaign/cave/loot', { chestId: actor.chestId });
     } else if (act === 'villager') {

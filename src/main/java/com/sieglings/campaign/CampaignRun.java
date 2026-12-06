@@ -33,7 +33,9 @@ public class CampaignRun {
         /** A roaming wild Siegeling met in the open world; winning captures it. */
         WILD,
         /** A Land's elemental Legendary at its shrine; winning earns that element's Sigil. */
-        LEGENDARY
+        LEGENDARY,
+        /** A trainer who jumps out in a Wildlands cave; winning pays gold and clears that cave's ambush. */
+        AMBUSH
     }
 
     /** ArenaTeam: most Siegelings placed on the Battle Table board. */
@@ -97,6 +99,8 @@ public class CampaignRun {
 
     /** Cave chests already opened this run (ids from {@link CampaignPlaces}). */
     public Set<String> lootedChests = new LinkedHashSet<>();
+    /** Caves whose ambushing trainer has been beaten. */
+    public Set<String> ambushCleared = new LinkedHashSet<>();
 
     public int gold;
     public String lastMessage = "";

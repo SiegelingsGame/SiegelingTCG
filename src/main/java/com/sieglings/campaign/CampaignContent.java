@@ -127,6 +127,6 @@ public final class CampaignContent {
     }
 
     public static int playerHpFor(CampaignRun.ArenaKind kind) {
-        return kind == CampaignRun.ArenaKind.RIVAL ? RIVAL_HP : OFFICIAL_HP;
+        return kind == CampaignRun.ArenaKind.RIVAL || kind == CampaignRun.ArenaKind.AMBUSH ? RIVAL_HP : OFFICIAL_HP;
     }
 }

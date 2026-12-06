@@ -664,6 +664,7 @@
     this.popups = [];
     this.paperSpin = [];
     this.npcs = [];
+    this._ambush = null;
     this.spray = null;
     this.water = null;
     this.motes = null;
@@ -2646,7 +2647,9 @@
     rockCells.forEach(function (c, i) {
       var edge = 0;
       for (var k = 0; k < 8; k++) { var nx = c[0] + [1, -1, 0, 0, 1, -1, 1, -1][k], nz = c[1] + [0, 0, 1, -1, 1, 1, -1, -1][k]; if (nx >= 0 && nz >= 0 && nx < W && nz < H && open(nx, nz)) edge++; }
-      var h = (edge ? 2.0 + rnd() * 1.4 : 1.2 + rnd() * 0.9), sc = 0.9 + rnd() * 0.5;
+      // rock south of open floor stays low, so it never hides the player from the camera behind it
+      var low = open(c[0], c[1] - 1) || open(c[0], c[1] - 2) || open(c[0] - 1, c[1] - 1) || open(c[0] + 1, c[1] - 1);
+      var h = low ? 0.8 + rnd() * 0.6 : (edge ? 2.0 + rnd() * 1.4 : 1.2 + rnd() * 0.9), sc = 0.9 + rnd() * 0.5;
       q.setFromEuler(new THREE.Euler(rnd() * 0.5, rnd() * 6, rnd() * 0.5));
       m4.compose(V3(c[0] + 0.5 + (rnd() - 0.5) * 0.3, h * 0.45, c[1] + 0.5 + (rnd() - 0.5) * 0.3), q, V3(sc, h / 1.5, sc));
       rm.setMatrixAt(i, m4); rm.setColorAt(i, rc[i % 3]);
@@ -2718,9 +2721,28 @@
       if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8' });
       else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
     });
+    var cwilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
+    if (cwilds.length) this._wildRoamers(cwilds.map(function (a) { return a.card; }), cwilds.map(function (a) { return [a.x / S, a.y / S, 2.0]; }));
     this._motes();
     this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
     this.setFollower(cfg.followerId, cfg.follower);
+  };
+
+  /** Cave ambush: a red-tinted trainer pops in at (x,z) with an alert bubble. */
+  World3D.prototype.ambusher = function (x, z) {
+    if (!this.scene || !this.bobTex || this._ambush) return;
+    var a = this._actorMesh(1.28, 1.6, true);
+    a.mesh.material.color.set('#ff8a8a');
+    this._setActorTex(a, this.bobTex['down-idle']);
+    a.mesh.position.set(x, 0, z); a.shadow.position.set(x, 0.012, z);
+    var tex = canvasTex(32, 32, function (g) {
+      g.fillStyle = '#2b2233'; g.beginPath(); g.arc(16, 13, 12, 0, 6.3); g.fill();
+      g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(16, 13, 10, 0, 6.3); g.fill();
+      g.fillStyle = '#2b2233'; g.fillRect(14, 6, 4, 9); g.fillRect(14, 17, 4, 4);
+    });
+    var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    bubble.scale.set(0.7, 0.7, 1); bubble.position.set(x, 2.0, z); this.scene.add(bubble);
+    this._ambush = { a: a, bubble: bubble };
   };
 
   World3D.prototype.getBuildings = function () {

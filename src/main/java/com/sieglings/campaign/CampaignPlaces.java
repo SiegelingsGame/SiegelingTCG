@@ -44,6 +44,15 @@ final class CampaignPlaces {
             new Chest("whisper-hollow-c", "whisper-hollow", 40, "sigil-aegis")
     );
 
+    /** The element Land each cave belongs to: its wild Siegelings and its ambushing trainers draw from it. */
+    private static final Map<String, String> CAVE_LANDS = Map.of(
+            "hollow-gaze", "wind", "cinder-maw", "fire", "frozen-gullet", "ice",
+            "mossroot", "earth", "whisper-hollow", "wind");
+
+    static String caveLand(String roomId) {
+        return roomId == null ? null : CAVE_LANDS.get(roomId);
+    }
+
     static Chest chest(String id) {
         return CHESTS.stream().filter(chest -> chest.id().equals(id)).findFirst().orElse(null);
     }

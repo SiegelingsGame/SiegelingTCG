@@ -80,9 +80,17 @@
     return {
       id, name: door.name, palette: 'city', indoor: true, cave, theme, width: cave.width, height: cave.height,
       spawn: [cave.exit[0], cave.exit[1] - 70], roads: [], props: [],
+      // A trainer may leap out when the player first reaches the middle chamber, until that cave's raider is beaten
+      ambush: (run.ambushCleared || []).includes(id) ? null : { x: cave.chambers[1][0], y: cave.chambers[1][1], r: 95 },
       actors: [{ x: cave.exit[0], y: cave.exit[1], label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true }]
         .concat(cave.chests.filter(chest => !chest.opened).map(chest =>
           ({ x: chest.x, y: chest.y + 34, label: 'Treasure chest', act: 'cave-chest', chestId: chest.id, portal: false })))
+        // wild Siegelings of the cave's element guard the chambers
+        .concat(((run.wilds || {}).cave || []).slice(0, 3).map((card, i) => {
+          const [cx, cy] = [[cave.chambers[1][0], cave.chambers[1][1] + 20], [cave.chambers[3][0], cave.chambers[3][1] + 55],
+            [cave.chambers[4][0], cave.chambers[4][1] + 75]][i];
+          return { x: cx, y: cy, label: card.name, act: 'wild-foe', card, cardId: card.id, roam: i + 1 };
+        }))
     };
   }
 

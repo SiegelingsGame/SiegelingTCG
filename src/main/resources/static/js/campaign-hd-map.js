@@ -75,6 +75,13 @@
       return this.world3d.isBlocked((x + pad.l) / TILE, (y + pad.t) / TILE);
     }
 
+    /** A trainer pops out of the dark ahead of the player (cave ambush): a red-tinted Bob with an alert bubble. */
+    showAmbusher() {
+      if (!this.hd || !this.world3d || !this.world3d.ambusher) return;
+      var pad = this.padFor(this.area);
+      this.world3d.ambusher((this.player.x + pad.l) / TILE, (this.player.y + pad.t) / TILE - 1.9);
+    }
+
     actorPosition(actor) {
       if (this.hd && actor.act === 'villager' && this.world3d) {
         var vn = (this.world3d.npcs || []).filter(function (n) { return n.knightId === actor.person; })[0];
