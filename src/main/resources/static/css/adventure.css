@@ -41,7 +41,6 @@ button{font-family:inherit;}
 /* The enemy shade filter's <defs> carrier. It has no visual output of its own,
    but a 0x0 inline SVG still takes part in layout on some engines — on the
    battle screen, where the page must never scroll, that is a real hazard. */
-.siege-svg-defs{position:absolute; width:0; height:0; overflow:hidden; pointer-events:none;}
 
 /* app shell — viewport-fit=cover + env(safe-area-inset-*) keeps chrome out
    from under the notch / status bar on phones. */
@@ -1127,31 +1126,26 @@ body[data-battle-node="BOSS"] .battle-stage::before{
    the box grows, the creature fills it, the aspect ratio never changes. */
 .sprite .sp-art img{height:100%; max-height:calc(110px * var(--sprite-scale,1)); max-width:100%; object-fit:contain; pointer-events:none; user-select:none;}
 .sprite.enemy .sp-art img{transform:scaleX(-1);}
-/* Siege foes are corrupted Siegelings — the server hands them real card art
-   (SiegeContentService#shadeCard) and this crushes it to the violet-black
-   cutout Akhar's raiders wear in the Keep, so the two surfaces read as the
-   same enemy. The declaration order matches keep.css `.front-raiders i
-   .raider-art img`: the drop-shadow chain is the fallback for browsers with no
-   SVG-filter support, and where the filter resolves it replaces the chain
-   outright rather than stacking with it. The rim shadows are the die-cut edge,
-   not decoration — without them a dark cutout disappears into a dark arena. */
-.sprite.enemy .sp-art img{
+/* Foes keep their own card colours and wear a thin red outline instead of the
+   old violet-black SVG "shade" filter: that filter (three dilations and a
+   colour matrix, applied to every foe and to animated foes' whole sprite-sheet
+   strip) is rendered in software on iPhones and was the main per-frame cost of
+   a battle. Four 1px offsets stay GPU-accelerated and read as a crisp pixel
+   edge on any arena. */
+.sprite.enemy .sp-art img,
+.sprite.enemy.has-anim .sp-anim{
   filter:
-    brightness(.26) saturate(.5) contrast(1.2)
-    drop-shadow(0 0 4px rgba(168, 107, 255, .55))
-    drop-shadow(1px 0 0 #120b1d) drop-shadow(-1px 0 0 #120b1d);
+    drop-shadow(1.5px 0 0 #ff3b3b) drop-shadow(-1.5px 0 0 #ff3b3b)
+    drop-shadow(0 1.5px 0 #ff3b3b) drop-shadow(0 -1.5px 0 #ff3b3b);
 }
-@supports (filter: url("#paper-siegling-shadow")) {
-  .sprite.enemy .sp-art img{ filter:url("#paper-siegling-shadow"); }
 }
 .sprite .sp-art-fallback span{
   font-size:calc(56px * var(--sprite-scale,1)); opacity:.8;
   filter:drop-shadow(0 0 14px var(--el));
 }
-/* No art on the card the shade was drawn from (or an empty catalog): the glyph
-   still has to read as corrupted rather than as a bright elemental icon. */
+/* No art on the card (or an empty catalog): the glyph takes the same red edge. */
 .sprite.enemy .sp-art-fallback span{
-  filter:brightness(.42) saturate(.55) drop-shadow(0 0 12px rgba(168, 107, 255, .6));
+  filter:drop-shadow(0 0 3px #ff3b3b) drop-shadow(0 0 1px #ff3b3b);
 }
 @keyframes idlebob{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
 .sprite .sp-shadow{
@@ -1278,14 +1272,8 @@ body[data-battle-node="BOSS"] .battle-stage::before{
   background:var(--sa-idle) 0 0/100% 100% no-repeat;
   animation:sa-loop 1s steps(var(--n)) infinite;
 }
-/* Shades wear the same die-cut silhouette as static foe art (.sp-art img). */
-.sprite.enemy.has-anim .sp-anim-strip{
-  filter:brightness(.26) saturate(.5) contrast(1.2) drop-shadow(0 0 4px rgba(168, 107, 255, .55))
-    drop-shadow(1px 0 0 #120b1d) drop-shadow(-1px 0 0 #120b1d);
-}
-@supports (filter: url("#paper-siegling-shadow")) {
-  .sprite.enemy.has-anim .sp-anim-strip{ filter:url("#paper-siegling-shadow"); }
-}
+/* Animated foes take their red outline on the one-frame clip (.sp-anim, with
+   the static foe rule above), not on the many-frame strip. */
 @keyframes sa-loop{from{transform:translateX(0);} to{transform:translateX(-100%);}}
 @keyframes sa-walk{from{transform:translateX(0);} to{transform:translateX(-100%);}}
 @keyframes sa-cheer{from{transform:translateX(0);} to{transform:translateX(-100%);}}

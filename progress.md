@@ -9,6 +9,12 @@ Original prompt: Update the tutorials with the new fab layout for all modes
     - Over an enemy turn, script time fell from 282ms to 222ms and forced layouts from 121 to 97. Compositor time fell ~18% with the blur removed (headless).
     - Screenshots match: plates, speed track and motes look the same, and there were no page errors.
     - Not measurable here: iPhone GPU and compositing cost, because no WebKit is installed. The remaining GPU-heavy candidates are the SVG `#paper-siegling-shadow` filter on foes (on the full sprite-sheet strip for animated foes), the blurred shield-FAB corona layers, and the box-shadow/filter glow pulses.
+  - **Follow-up, same day: foes lose the shade filter and get a red outline.** The owner reports the lag only in Adventure/Siege, where every foe carried the SVG `#paper-siegling-shadow` filter.
+    - That filter is three `feMorphology` dilations plus a colour matrix. Safari renders `url()` filters in software, and on animated foes it covered the whole multi-frame sprite strip.
+    - `adventure.css?v=140` replaces it, along with its CSS fallback chain and the fallback glyph's darkening, with four 1.5px `#ff3b3b` `drop-shadow` offsets. Foes keep their card colours.
+    - On animated foes the outline sits on the one-frame clip (`.sp-anim`), not the strip.
+    - The now-unused `<svg class="siege-svg-defs">` filter block is gone from `adventure.html`. `keep.html` keeps its own copy for Keep raiders.
+    - Verified on the live wild battle with the patched files routed in: both foes (Sleaf, Mossy) render in full colour with a crisp red edge, there were no page errors, and an enemy turn showed 34 forced layouts against 121 live.
 
 - December 6, 2026 **Arena tutorial: every action in the second half advances the coach again (walked end to end on a phone viewport).**
   - **What.** Several round-two and round-three lessons waited on UI that the docked FAB layout no longer renders, so the player did the asked-for action and the coach did not move. Fixed in `arena-tutorial.js?v=58` and `coach.js?v=14`:
