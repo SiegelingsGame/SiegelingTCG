@@ -318,8 +318,28 @@
     if (node === recommended) { applyLock(s, node); return; }
     if (recommended) recommended.classList.remove('tut-pick');
     recommended = node;
-    if (recommended) recommended.classList.add('tut-pick');
+    if (recommended) { recommended.classList.add('tut-pick'); revealSideways(recommended); }
     applyLock(s, node);
+  }
+
+  /** The hand is a sideways scroller wider than a phone, so the card a tip
+   *  names ("Tap Squire Bud") can sit past the screen edge with nothing to say
+   *  it is there. Scroll only the nearest horizontal scroller: scrollIntoView
+   *  would also move the page's overflow:hidden columns and shift the board. */
+  function revealSideways(node) {
+    var box = node.getBoundingClientRect();
+    for (var p = node.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (p.scrollWidth <= p.clientWidth + 1) continue;
+      var ox = window.getComputedStyle(p).overflowX;
+      if (ox !== 'auto' && ox !== 'scroll') continue;
+      var view = p.getBoundingClientRect();
+      var left = Math.max(view.left, 0), right = Math.min(view.right, window.innerWidth);
+      var shift = box.left < left + 8 ? box.left - left - 12 : box.right > right - 8 ? box.right - right + 12 : 0;
+      if (shift) {
+        try { p.scrollBy({ left: shift, behavior: 'smooth' }); } catch (e) { p.scrollLeft += shift; }
+      }
+      return;
+    }
   }
 
   var locked = [];

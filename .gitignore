@@ -27,3 +27,6 @@ functions/functions.yaml
 
 # Firebase deploy hash-cache (local artifact; committing it breaks incremental hosting deploys)
 .firebase/
+
+# Screenshots from tests/arena-tutorial-walk.cjs
+tutorial-walk-shots/

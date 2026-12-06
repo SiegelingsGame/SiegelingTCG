@@ -116,6 +116,7 @@
    *  view is closed or the card is wearing nothing. */
   function previewChipSelector() {
     return firstOf2([
+      TRAY_CHIP,
       '.selected-copy-buffs .buff-pill:not(.buff-pill-all)',
       '.desktop-preview-effect-pill'
     ]);
@@ -125,8 +126,14 @@
    *  The desktop panel's pills are spans, so this is null there and the lesson
    *  that asks for a tap steps aside for the one that does not. */
   function chipButton() {
-    return firstOf2(['.selected-copy-buffs .buff-pill:not(.buff-pill-all)']);
+    return firstOf2([TRAY_CHIP, '.selected-copy-buffs .buff-pill:not(.buff-pill-all)']);
   }
+
+  // The docked Card Preview tray (phones in a match) renders its chips as
+  // .pv-badge-buffs and hides the older .selected-copy-buffs block, so every
+  // card-view lesson has to look there first or it never sees the view open.
+  var TRAY_CHIP = '#drawerSelected .pv-badge-buffs .buff-pill:not(.buff-pill-all)';
+  var TRAY_ALL = '#drawerSelected .pv-badge-buffs .buff-pill-all';
 
   /** firstOf, but null rather than the last entry when nothing is on screen —
    *  a step that must SKIP when its subject is absent cannot be handed a
@@ -140,14 +147,16 @@
    *  block rather than the drawer, because that block is what the next two
    *  lessons point at, and it is the same class in both layouts' markup. */
   function cardViewOpen() {
-    return visible('.selected-copy-buffs') || visible('.desktop-preview-effects-body');
+    return visible('#drawerSelected.is-fab-tray .pv-badges') || visible('.selected-copy-buffs') ||
+      visible('.desktop-preview-effects-body');
   }
 
   /** The control that opens the full reference. Inside the effect sheet once
    *  that is open, otherwise the one sitting in the card view. */
   function allEffectsSelector() {
     if (effectKeyOpen()) return firstOf(['#btnEffectKeyAll', '#effectKeyOverlay']);
-    return firstOf(['.buff-pill-all', '.desktop-preview-effects-all', '.selected-copy-buffs', '#boardArea']);
+    return firstOf([TRAY_ALL, '.selected-copy-buffs .buff-pill-all', '.desktop-preview-effects-all',
+      '#drawerSelected .pv-badges', '.selected-copy-buffs', '#boardArea']);
   }
 
   function effectKeyOpen() {
@@ -430,6 +439,43 @@
     });
     if (!best) return null;
     var sel = '#playerGrid .board-cell[data-row="' + best[0] + '"][data-col="' + best[1] + '"]';
+    return visible(sel) ? sel : null;
+  }
+
+  /** The legal cell where the selected Siegeling would face a notch of a
+   *  DIFFERENT element — the combo the round-three lesson asks for. linkCell
+   *  prefers matching elements, so it would steer this lesson the wrong way,
+   *  and with no mark at all the player had to work out the notch geometry
+   *  alone (round two's Pylook is often gone by now, leaving one partner). */
+  function comboCell() {
+    var b = bridge();
+    var card = b && b.selected ? b.selected() : null;
+    var cells = (b && b.legalPlacements) ? (b.legalPlacements() || []) : [];
+    var g = gs();
+    var board = (g && g.playerBoard) || [];
+    if (!card || !cells.length) return null;
+    var hit = null;
+    cells.forEach(function (p) {
+      if (hit) return;
+      (card.notches || []).forEach(function (notch) {
+        if (hit || !notch || !notch.direction || !notch.element) return;
+        var mine = String(notch.element).toUpperCase();
+        if (mine === 'NEUTRAL') return;
+        var d = playerDelta(notch.direction);
+        var nr = p[0] + d[0], nc = p[1] + d[1];
+        if (nr < 0 || nr > 2 || nc < 0 || nc > 2) return;
+        var neighbour = board[nr] && board[nr][nc];
+        if (!neighbour) return;
+        var wanted = OPPOSITE_DIR[notch.direction];
+        (neighbour.notches || []).forEach(function (n) {
+          if (hit || !n || n.direction !== wanted || !n.element) return;
+          var theirs = String(n.element).toUpperCase();
+          if (theirs !== 'NEUTRAL' && theirs !== mine) hit = p;
+        });
+      });
+    });
+    if (!hit) return null;
+    var sel = '#playerGrid .board-cell[data-row="' + hit[0] + '"][data-col="' + hit[1] + '"]';
     return visible(sel) ? sel : null;
   }
 
@@ -861,6 +907,15 @@
   /** The card the scripted mulligan lets you swap, by name. Read live rather
    *  than baked into the copy: the tip used to say "Pylook" while the slot held
    *  whatever the deal put there. */
+  /** The hand slot the scripted mulligan allows, as a selector. */
+  function mulliganSwapSlot() {
+    var g = gs();
+    var h = (g && g.player && g.player.hand) || [];
+    var allowed = g && g.mulligan && g.mulligan.allowedIndices;
+    var i = (allowed && allowed.length) ? Number(allowed[0]) : h.length - 1;
+    return '#mulliganHandPreview .mulligan-card-slot[data-index="' + Math.max(0, i) + '"]';
+  }
+
   function swapCardName() {
     var g = gs();
     var h = (g && g.player && g.player.hand) || [];
@@ -1041,11 +1096,48 @@
    *  the round-three lessons run with Ashfall's preview up on purpose. */
   var CAST_BTNS = '.spell-confirm-btn';
 
+  /** In a match on a phone the preview's Cast / Set (and the Claim tray's
+   *  Claim) ride the dock's right wing instead; the tray's own buttons are
+   *  hidden behind the card art. Lessons have to ring and lock this one. */
+  var CAST_FLANK = '#arenaFabDock #arenaFabClose.is-tray-action';
+  function castControl() { return firstOf2([CAST_FLANK, CAST_BTNS]); }
+  /** The wing is up and actually offers its action (not the greyed "Select"
+   *  it shows while a target is still to be picked). */
+  function knightUsableNow() {
+    var g = gs();
+    var tr = g && g.player && g.player.trainer;
+    return !!(tr && tr.active && tr.canUseActive !== false);
+  }
+  function knightTrayOpen() {
+    return visible('#drawerKnight.visible') || visible('#trainerAbilityOverlay:not(.hidden)');
+  }
+  function castControlLive() {
+    return visible(CAST_FLANK) && !document.querySelector(CAST_FLANK + '.is-tray-action-off');
+  }
+  /** A targeted Deception is waiting for its enemy. */
+  function trapAiming() { return visible('#enemyGrid .board-cell.targetable'); }
+  /** Where the Set lesson points right now: the wing while it offers the next
+   *  move, otherwise the enemies the trap can be aimed at. */
+  function trapSetStage() {
+    if (castControlLive()) return CAST_FLANK;
+    if (trapAiming()) return '#enemyGrid .board-cell.targetable';
+    return firstOf2([CAST_BTNS]);
+  }
+  /** The claim is waiting on the right wing. On a phone, tapping your own
+   *  Siegeling opens its preview with Claim on the wing (the Claim tray is the
+   *  other route), so the lesson has to follow either one there. */
+  function claimTrayOpen() {
+    if (!castControlLive()) return false;
+    var n = document.getElementById('drawerClaim');
+    if (n && n.classList.contains('visible')) return true;
+    return !!document.querySelector('#drawerSelected.visible .selected-claim-btn:not([disabled])');
+  }
+
   /** Nothing in hand is playable: no card can be picked, and nothing already
    *  previewed can be cast. Round three uses this from the combo pick through
    *  the claim, because every lesson in that stretch is spending-the-pool
    *  arithmetic that casting early invalidates. */
-  var HAND_LOCKED = HAND_CARDS + ', ' + CAST_BTNS;
+  var HAND_LOCKED = HAND_CARDS + ', ' + CAST_BTNS + ', ' + CAST_FLANK;
 
   var OPPOSITE_DIR = {
     TOP: 'BOTTOM', TOP_RIGHT: 'BOTTOM_LEFT', RIGHT: 'LEFT', BOTTOM_RIGHT: 'TOP_LEFT',
@@ -1196,8 +1288,13 @@
       });
     });
 
-    var btn = document.getElementById('btnTrainerAbility');
-    if (btn && (btn.disabled || /used/i.test(btn.textContent || ''))) seen.knightSpent = true;
+    // Ask the server, not the button: the button is also disabled on turn one,
+    // on the enemy's turn and through Battle, and reading that as "spent"
+    // skipped the round-three Knight lesson for every player.
+    var tr = g.player && g.player.trainer;
+    if (tr && tr.active && tr.canUseActive === false && phase() === 'SETUP' && myTurn() && turn() > 1) {
+      seen.knightSpent = true;
+    }
   }
 
   // ---- the script ---------------------------------------------------------
@@ -1214,16 +1311,34 @@
       { id: 'mulligan',
         hint: function () {
           var n = swapCardName();
-          return n ? 'Tap <b>' + esc(n) + '</b>, then <b>Redraw selected</b>' : 'Tap the marked card, then <b>Redraw selected</b>';
+          return n ? 'Tap <b>' + esc(n) + '</b> to mark it' : 'Tap the marked card';
         },
+        kicker: 'Opening hand',
         title: 'Redraw your opening hand',
-        target: '#mulliganHandPreview .mulligan-card-slot[data-index="4"]',
-        highlight: ['#mulliganHandPreview', '#mulliganActions'],
+        // Spotlight the one card the scripted mulligan lets you swap, not the
+        // whole hand: the lesson is "pick this card", and a hand-wide ring read
+        // as "look at your cards".
+        target: mulliganSwapSlot,
         body: function () {
           var n = swapCardName();
           return 'A <b>mulligan</b> lets you replace cards in your opening hand once before the first round. ' +
-            'For this tutorial, tap ' + (n ? '<b>' + esc(n) + '</b>' : 'the marked card') +
-            ', then <b>Redraw selected</b> to draw its replacement.';
+            'Tap ' + (n ? '<b>' + esc(n) + '</b>' : 'the marked card') + ' to mark it for a redraw.';
+        },
+        skipIf: function () { return phase() !== 'MULLIGAN' && !revealingMulligan(); },
+        until: function () {
+          return (phase() !== 'MULLIGAN' && !revealingMulligan()) ||
+            !!document.querySelector('#mulliganHandPreview .mulligan-card-slot.is-selected');
+        } },
+
+      { id: 'mulligan-redraw',
+        hint: 'Tap <b>Redraw selected</b>',
+        kicker: 'Opening hand',
+        title: 'Draw its replacement',
+        target: '#btnMulliganRedraw',
+        body: function () {
+          var n = swapCardName();
+          return (n ? '<b>' + esc(n) + '</b> is' : 'The card is') +
+            ' marked <b>Redraw</b>. Tap <b>Redraw selected</b> to shuffle it back and draw a new card.';
         },
         skipIf: function () { return phase() !== 'MULLIGAN' && !revealingMulligan(); },
         // Hold through the reveal as well as the phase: the redraw ends MULLIGAN
@@ -1953,7 +2068,9 @@
         until: function () { return selectedType() === 'SIEGLING' || comboCount() > 0 || phase() !== 'SETUP'; } },
 
       { id: 't3-link-combo', hint: 'Now face two <b>different</b> elements at each other',
-        title: 'Create a combo link', target: '#playerGrid',
+        title: 'Create a combo link',
+        target: function () { return comboCell() || '#playerGrid'; },
+        recommend: comboCell,
         highlight: ['#playerGrid .board-cell.legal', '#playerGrid'],
         lock: HAND_LOCKED, lockAll: true,
         body: 'Place the Siegeling so two notches of <b>different elements</b> face each other. This creates a <b>combo point</b>, shown in both colours. Some cards require combo points.',
@@ -2006,11 +2123,11 @@
         body: 'The preview shows <b>Ashfall’s</b> card art, name and cost symbol.',
         skipIf: function () { return !ashfallPreviewOpen(); } },
       { id: 'ashfall-cost', title: 'Ashfall’s energy cost', lock: HAND_LOCKED, lockAll: true,
-        target: function () { return previewField('.selected-copy-cost', '.desktop-preview-stats'); },
+        target: function () { return firstOf2(['#drawerSelected .pv-medal.is-cost']) || previewField('.selected-copy-cost', '.desktop-preview-stats'); },
         body: '<b>Play Cost: 3 Fire</b> means you need three Fire energy to cast Ashfall. The availability message shows how much more Fire you need.',
         skipIf: function () { return !ashfallPreviewOpen(); } },
       { id: 'ashfall-effect', title: 'Read the effect', lock: HAND_LOCKED, lockAll: true,
-        target: function () { return previewField('.selected-copy-detail', '.desktop-preview-description'); },
+        target: function () { return firstOf2(['#drawerSelected .pv-move']) || previewField('.selected-copy-detail', '.desktop-preview-description'); },
         body: 'Ashfall <b>destroys every enemy Siegeling</b> when cast. You will use it after claiming a Siegeling for more Fire energy.',
         skipIf: function () { return !ashfallPreviewOpen(); } },
       { id: 'ashfall-pages', title: 'Preview pages', lock: HAND_LOCKED, lockAll: true,
@@ -2070,22 +2187,30 @@
         skipIf: function () { return turn() < 3 || !trapCardInHand(); } },
 
       { id: 't3-deception-set', title: 'Set the Deception',
-        target: function () { return firstOf([CAST_BTNS]) || trapTarget() || '#playerHand'; },
-        highlight: function () { return [firstOf([CAST_BTNS]) || trapTarget() || '#playerHand']; },
+        // Shatter Seal is a TARGETED trap: the wing reads "Choose Target", and
+        // after it the game waits for an enemy. The ring used to fall back to
+        // the hand card there, so the player was pointed away from the one tap
+        // the game wanted and the step never finished.
+        target: function () { return trapSetStage() || trapTarget() || '#playerHand'; },
+        highlight: function () { return [trapSetStage() || trapTarget() || '#playerHand']; },
         // The trap stays tappable (it may have been deselected) and the Set
         // control is deliberately NOT in the lock set — this is the one step in
         // the stretch before the claim that is meant to play a card. It costs
         // no Fire, so it takes nothing from the Ashfall arithmetic to come.
-        recommend: trapTarget,
+        recommend: function () { return trapAiming() ? null : trapTarget(); },
         lock: function () { return trapTarget() ? HAND_CARDS : null; },
         hint: function () {
+          if (trapAiming() && !castControlLive()) return 'Tap an <b>enemy</b> to target';
           var t = trapCardInHand();
+          var wing = castControlLive() && document.querySelector(CAST_FLANK);
+          var label = wing ? String(wing.textContent || '').trim() : '';
+          if (label && !/^set$/i.test(label)) return 'Tap <b>' + esc(label) + '</b>';
           return t ? 'Set <b>' + esc(t.name) + '</b>' : 'Set your <b>Deception</b>';
         },
         body: function () {
           var t = trapCardInHand();
           return 'The condition is met, so ' + (t ? '<b>' + esc(t.name) + '</b>' : 'your Deception') +
-            ' can go down now. Tap <b>Set</b> to play it — then you will claim for the Fire that pays for your Strategy.';
+            ' can go down now. Tap the gold button on the right wing to play it. If it asks for a target, tap an <b>enemy</b> and confirm. Then you will claim for the Fire that pays for your Strategy.';
         },
         // Skipped, not stalled, when the opponent's pool is short: the server
         // refuses the set outright in that case.
@@ -2097,10 +2222,18 @@
       // no reason. The claim now BUYS something — it is the last Fire needed for
       // Ashfall — so the cost reads as a trade instead of a sacrifice.
       { id: 't3-claim', hint: 'Claim a highlighted Siegeling', title: 'Claim a Siegeling for energy',
-        target: function () { return firstOf(['#playerGrid .board-cell.claimable', '#playerGrid']); },
-        highlight: ['#playerGrid .board-cell.claimable'],
-        recommend: function () { return firstOf(['#playerGrid .board-cell.claimable', '']) || null; },
-        lock: HAND_LOCKED, lockAll: true,
+        // Docked, tapping the Siegeling opens a Claim tray and the claim itself
+        // is the right wing — so the ring moves there once the tray is up.
+        target: function () {
+          return claimTrayOpen() ? CAST_FLANK : firstOf(['#playerGrid .board-cell.claimable', '#playerGrid']);
+        },
+        highlight: function () {
+          return claimTrayOpen() ? [CAST_FLANK] : ['#playerGrid .board-cell.claimable'];
+        },
+        recommend: function () { return claimTrayOpen() ? null : (firstOf2(['#playerGrid .board-cell.claimable']) || null); },
+        // Hand cards only: HAND_LOCKED now includes the right wing, which is
+        // the Claim button on this step.
+        lock: HAND_CARDS, lockAll: true,
         body: function () {
           var f = fireEnergy();
           var wipe = handCardNamed('tutorial_ashfall');
@@ -2118,8 +2251,14 @@
         } },
 
       { id: 't3-wipe', hint: 'Cast <b>Ashfall</b>', title: 'Cast Ashfall',
-        target: function () { return ashfallTarget() || firstOf(['#playerHand', '#handTray']); },
-        highlight: ['#playerHand', '#handTray'],
+        // Once Ashfall's preview is up, the cast is the dock's right wing.
+        target: function () {
+          return (ashfallPreviewOpen() && castControl()) || ashfallTarget() || firstOf(['#playerHand', '#handTray']);
+        },
+        highlight: function () {
+          var cast = ashfallPreviewOpen() && castControl();
+          return cast ? [cast] : ['#playerHand', '#handTray'];
+        },
         // Only Ashfall is open here. The Siegeling sitting beside it in hand is
         // the NEXT lesson's card, and placing it first spends the Setup action
         // that step is about, so the wipe would land on a board the following
@@ -2186,8 +2325,10 @@
           return (k ? '<b>' + esc(k) + '</b>' : 'Your SiegeKnight') +
             ' has an active ability available. Tap <b>Knight</b>, then <b>Use Ability</b> on the right wing. Your Setup action count stays the same.';
         },
-        skipIf: function () { return turn() < 3 || seen.knightSpent; },
-        until: function () { return seen.knightSpent || seen.knightOpened || phase() !== 'SETUP'; } },
+        // This round only: the active refreshes every round, and knightOpened is
+        // already true from the round-one lesson, so neither may release it.
+        skipIf: function () { return turn() < 3 || !knightUsableNow(); },
+        until: function () { return !knightUsableNow() || knightTrayOpen() || phase() !== 'SETUP'; } },
 
       { id: 't3-end', hint: endTurnHint, title: 'Finish Setup', target: endTurnTarget,
         body: 'Tap <b>End Turn</b> to continue to battle.',
