@@ -23,9 +23,9 @@ public final class CampaignContent {
 
     /** Realm SiegeKnight id per Land element id (SiegeLand elemental id). */
     public static final Map<String, String> REALM_KNIGHT_BY_LAND = Map.ofEntries(
-            // Named campaign NPCs hold Fire / Wind / Ice; other realms keep roster knights.
+            // Named campaign NPCs hold Fire / Wind / Ice / Earth; other realms keep roster knights.
             Map.entry("fire", "pyla"),
-            Map.entry("earth", "trainer05"),
+            Map.entry("earth", "tweeg"),
             Map.entry("wind", "ser-airek"),
             Map.entry("water", "trainer04"),
             Map.entry("ice", "glacia"),
@@ -42,7 +42,8 @@ public final class CampaignContent {
     public static final Map<String, String> SANCTUARY_NPC_KNIGHTS = Map.of(
             "pyla", "fire",
             "ser-airek", "wind",
-            "glacia", "ice"
+            "glacia", "ice",
+            "tweeg", "earth"
     );
 
     /** Rival (road) trainer per Land — squire-tier when available. */

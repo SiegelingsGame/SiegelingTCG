@@ -19,7 +19,8 @@
   const ROADS = [
     { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 560, y: 94 },
     { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 98, y: 384 },
-    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 1022, y: 384 }
+    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 1022, y: 384 },
+    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 940, y: 640, rival: [810, 575] }
   ];
   const PALETTES = {
     city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],
@@ -182,8 +183,8 @@
       ROADS.forEach(road => {
         entrants.push(trainer(road.x, road.y, road.city, 'travel', { landId: road.id, portal: true }));
         if (!(run.clearedRivalLandIds || []).includes(road.id)) {
-          const x = road.x + (road.x < 560 ? 130 : road.x > 560 ? -130 : 95);
-          const y = road.id === 'ice' ? 225 : 325;
+          const x = road.rival ? road.rival[0] : road.x + (road.x < 560 ? 130 : road.x > 560 ? -130 : 95);
+          const y = road.rival ? road.rival[1] : road.id === 'ice' ? 225 : 325;
           entrants.push(trainer(x, y, road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
         }
       });
@@ -260,6 +261,11 @@
       this.bindInput();
     }
 
+    /** Where the player may walk (map pixels); the HD map widens this to its outskirts. */
+    walkBounds(area) {
+      return { x0: 26, y0: 26, x1: area.width - 26, y1: area.height - 26 };
+    }
+
     load(host, run, follower, arrival) {
       if (this.root.parentNode !== host) host.appendChild(this.root);
       const next = describeArea(run);
@@ -269,8 +275,9 @@
       if (changedArea) {
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
         if (arrival) {
-          this.player.x = clamp(arrival.x, 26, next.width - 26);
-          this.player.y = clamp(arrival.y, 26, next.height - 26);
+          const b = this.walkBounds(next);
+          this.player.x = clamp(arrival.x, b.x0, b.x1);
+          this.player.y = clamp(arrival.y, b.y0, b.y1);
         }
         this.companion = { x: this.player.x - 38, y: this.player.y + 22 };
         this.clock = 0;
@@ -397,10 +404,11 @@
       const fromX = p.x;
       const fromY = p.y;
       if (this.moving) {
-        const step = dt * 215 / Math.max(1, magnitude);
+        const step = dt * (this.speed || 215) / Math.max(1, magnitude);
         p.facing = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-        const x = clamp(p.x + dx * step, 26, this.area.width - 26);
-        const y = clamp(p.y + dy * step, 26, this.area.height - 26);
+        const b = this.walkBounds(this.area);
+        const x = clamp(p.x + dx * step, b.x0, b.x1);
+        const y = clamp(p.y + dy * step, b.y0, b.y1);
         if (!this.blocked(x, p.y)) p.x = x;
         if (!this.blocked(p.x, y)) p.y = y;
         const f = this.companion;
@@ -955,5 +963,7 @@
     if (image.complete) clean();
     else image.addEventListener('load', clean, { once: true });
   };
+  // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
+  AdventureMap.describeArea = describeArea;
   window.CampaignAdventureMap = AdventureMap;
 })();

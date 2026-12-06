@@ -1661,3 +1661,55 @@ body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
 .cm-room-action b, .cm-room-action small { display: block; }
 .cm-room-action small { margin-top: 3px; color: var(--cm-muted); }
 .cm-room-action button { flex: none; }
+
+/* ---- AnimeVs+-style walking HUD: location pill, party cards, dialogue box ---- */
+.cm-road-hud {
+  display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 10px;
+  padding: 7px 16px 8px 14px; border: 2px solid #fff3d0; border-radius: 999px;
+  background: linear-gradient(100deg, #1f3b57, #6a2f66 62%, #c4582f);
+  box-shadow: 0 3px 0 #1a1020, 0 8px 18px #0006;
+}
+.cm-road-hud strong { grid-column: 1; font: 700 clamp(16px, 3.6vw, 22px)/1.1 var(--cm-serif); color: #fff3d0; text-shadow: 0 2px 0 #0008; }
+.cm-road-hud span { grid-column: 2; padding: 2px 9px; border-radius: 99px; background: #0005; color: #ffe08a; font: 700 12px ui-sans-serif, system-ui; white-space: nowrap; }
+.cm-road-hud p {
+  grid-column: 1 / -1; margin: 6px -6px 0; padding: 6px 12px; border-radius: 14px;
+  background: #fff7e2; color: #2c2118; font: 600 12px/1.35 ui-sans-serif, system-ui; box-shadow: 0 2px 0 #0004;
+}
+.cm-hud-party {
+  position: absolute; left: max(12px, env(safe-area-inset-left)); top: calc(88px + var(--sn-sat, env(safe-area-inset-top)));
+  display: flex; gap: 6px; pointer-events: none;
+}
+.cm-hud-card {
+  position: relative; width: 62px; padding: 3px 3px 4px; border: 2px solid var(--cm-el-c, #95a5a6); border-radius: 10px;
+  background: linear-gradient(180deg, #fff7e2, #e9d6b0); box-shadow: 0 3px 0 #1a1020a0; text-align: center; overflow: hidden;
+}
+.cm-hud-card .cm-fig { display: block; height: 44px; }
+.cm-hud-card b { display: block; font: 700 9px/1.1 ui-sans-serif, system-ui; color: #2c2118; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-hud-card small { display: block; margin-top: 2px; font: 700 8px ui-sans-serif, system-ui; color: #fff; background: var(--cm-el-c, #95a5a6); border-radius: 99px; }
+.cm-road-stick { border-color: #fff3d0cc; background: #1f3b5766; box-shadow: 0 3px 0 #1a1020a0; }
+.cm-road-stick i { background: radial-gradient(circle at 37% 29%, #ffe9a8, #e9a23a); border: 2px solid #fff3d0; box-shadow: 0 2px 0 #1a1020a0; }
+
+.cm-talk { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px calc(var(--sn-dock-h, 88px) + 14px); background: linear-gradient(180deg, transparent 40%, #0007); }
+.cm-talk[hidden] { display: none; }
+.cm-talk-card { position: relative; width: min(560px, 100%); padding: 22px 16px 14px; border: 3px solid #fff3d0; border-radius: 18px; background: linear-gradient(180deg, #fff7e2, #f1dfb8); color: #2c2118; box-shadow: 0 5px 0 #1a1020, 0 14px 30px #0008; }
+.cm-talk-plate { position: absolute; left: 14px; top: -16px; padding: 4px 14px; border: 2px solid #fff3d0; border-radius: 999px; background: linear-gradient(100deg, #1f3b57, #6a2f66 62%, #c4582f); box-shadow: 0 3px 0 #1a1020; display: flex; align-items: baseline; gap: 8px; }
+.cm-talk-plate b { font: 700 16px var(--cm-serif); color: #fff3d0; }
+.cm-talk-plate small { font: 600 10px ui-sans-serif, system-ui; color: #ffe08a; }
+.cm-talk-text { margin: 0; min-height: 3.6em; font: 600 15px/1.45 ui-sans-serif, system-ui; }
+.cm-talk-choices { display: grid; gap: 6px; margin-top: 10px; }
+.cm-talk-choices button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 2px solid #2c2118; border-radius: 12px; background: #fff; color: #2c2118; font: 700 14px ui-sans-serif, system-ui; text-align: left; box-shadow: 0 3px 0 #2c2118; cursor: pointer; }
+.cm-talk-choices button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2c2118; }
+.cm-talk-choices button i { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #ffd56a; font-style: normal; font-size: 12px; }
+.cm-talk-more { position: absolute; right: 16px; bottom: 8px; color: #c4582f; animation: cm-w3-bob .8s ease-in-out infinite; }
+.cm-talk.is-ready .cm-talk-more { display: none; }
+
+/* Minimap (HD-2D map) */
+.cm-hud-mini {
+  position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(10px + var(--sn-sat, env(safe-area-inset-top)));
+  width: 104px; height: auto; max-height: 104px; object-fit: contain; image-rendering: pixelated; z-index: 4;
+  border: 2px solid #fff3d0; border-radius: 12px; background: #1b2a2d; box-shadow: 0 3px 0 #1a1020, 0 8px 16px #0006; cursor: pointer;
+  transition: width .2s;
+}
+.cm-hud-mini[hidden] { display: none; }
+.cm-hud-mini.is-big { width: min(300px, calc(100vw - 24px)); max-height: 70vh; }
+html.cm-no-minimap .cm-hud-mini { display: none; }

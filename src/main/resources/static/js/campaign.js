@@ -341,7 +341,7 @@
     if (act === 'enter-room' || act === 'leave-room') {
       visitRoom(act === 'enter-room' ? actor.roomId : null);
     } else if (act === 'room-keeper') {
-      openMenu('room:' + actor.roomId);
+      talkTo(window.CampaignDialogue && window.CampaignDialogue.roomKeepers[actor.roomId], actor, null);
     } else if (act === 'quest-find') {
       updatePlace('/api/campaign/quest', { id: actor.questId, action: 'inspect' });
     } else if (act === 'exit' || act === 'woods') {
@@ -356,11 +356,28 @@
       openPresetFrom();
     } else if (act === 'road-rival') {
       openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label);
-    } else if (act === 'talk') {
-      state.overworld.setBanner(actor.label + ': You have our city’s support, Squire.');
-    } else if (act === 'rival' || act === 'knight' || act === 'legendary') {
+    } else if (act === 'talk' || act === 'knight' || act === 'rival') {
+      talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
+    } else if (act === 'legendary') {
       openPreBattle({ kind: act }, actor.label);
     }
+  }
+
+  /** Opens a dialogue tree; the 'battle' choice runs `fight`, 'shop' opens the keeper's menu. */
+  function talkTo(treeId, actor, fight) {
+    var D = window.CampaignDialogue, ow = state.overworld;
+    if (!D || !window.CampaignDialogueBox) { fight && fight(); return; }
+    if (!D.trees[treeId]) treeId = 'town-talk';
+    if (!state.talk) state.talk = new window.CampaignDialogueBox(ow.root, function (act) {
+      var cb = state.talkAct;
+      state.talkAct = null;
+      setOverworldActive(!menuOpen());
+      if (act === 'battle' && cb && cb.fight) cb.fight();
+      else if (act === 'shop' && cb && cb.shop) cb.shop();
+    });
+    state.talkAct = { fight: fight, shop: function () { openMenu('room:' + actor.roomId); } };
+    setOverworldActive(false);
+    state.talk.open(treeId, { gold: state.run.gold, rallied: (state.run.ralliedLandIds || []).indexOf(actor.landId || (actor.person && ({ pyla: 'fire', 'ser-airek': 'wind', glacia: 'ice', tweeg: 'earth' })[actor.person])) >= 0 });
   }
 
   // The action flank names what is in reach with a matching glyph; idle, it reads as a
@@ -460,8 +477,25 @@
     var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
     state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run));
     state.arrival = null;
+    renderHudParty(run);
     $('cmWorldOverlay').hidden = true;
     setOverworldActive(!menuOpen());
+  }
+
+  /** Party cards under the location pill: the three SiegeSquad Siegelings with element colour and HP. */
+  function renderHudParty(run) {
+    var ow = state.overworld, root = ow && ow.root;
+    if (!root) return;
+    var box = root.querySelector('.cm-hud-party');
+    if (!box) { box = document.createElement('div'); box.className = 'cm-hud-party'; root.appendChild(box); }
+    var ids = (run.siegeSquad || []).filter(Boolean).slice(0, 3);
+    box.hidden = !ids.length || !!run.interior;
+    box.innerHTML = ids.map(function (id) {
+      var c = rosterCard(id);
+      if (!c) return '';
+      return '<div class="cm-hud-card" style="--cm-el-c:' + elColor(c.element) + '"><span class="cm-fig">' + figureHtml(c, 120, true) + '</span>' +
+        '<b>' + esc(c.name) + '</b><small>HP ' + esc(c.health != null ? c.health : '?') + '</small></div>';
+    }).join('');
   }
 
   window.render_game_to_text = function () {

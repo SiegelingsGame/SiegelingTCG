@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Campaign HD-2D area fixture</title>
+  <style>html, body { margin: 0; height: 100%; background: #1a1420; overflow: hidden; } #host { position: absolute; inset: 0; }</style>
+</head>
+<body>
+  <!-- Renders any campaign area (?area=sanctuary|wildlands|fire|ice|wind) from the same describeArea data the 2D map uses. -->
+  <div id="host"></div>
+  <script src="/js/siege-sprites.js?v=5"></script>
+  <script src="/js/vendor/three.min.js"></script>
+  <link rel="stylesheet" href="/css/campaign.css?v=10">
+  <script src="/js/campaign-rooms.js?v=1"></script>
+  <script src="/js/campaign-adventure-map.js?v=12"></script>
+  <script src="/js/campaign-world3d.js?v=22"></script>
+  <script>
+    var q = new URLSearchParams(location.search), id = q.get('area') || 'fire';
+    var run = { token: 'fixture', area: id, gold: 120, ralliedLandIds: [], clearedRivalLandIds: [], rooms: [], placeQuests: [], currentLand: { name: id }, wilds: { wildlands: [] } };
+    var area = CampaignAdventureMap.describeArea(run);
+    area.width = area.width || 1120; area.height = area.height || 820;
+    var w3 = new CampaignWorld3D({ host: document.getElementById('host') });
+    w3.camZoom = +(q.get('zoom') || 1);
+    w3.loadArea(area, {});
+    var px = +(q.get('x') || w3.spawn.x), pz = +(q.get('z') || w3.spawn.z);
+    window.w3 = w3; window.__area = area;
+    function loop() { w3.resize(); w3.frame({ x: px, z: pz, dir: 'up', walking: false, frame: 0, nearId: null }); requestAnimationFrame(loop); }
+    loop();
+  </script>
+</body>
+</html>
