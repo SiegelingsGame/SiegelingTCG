@@ -8433,6 +8433,9 @@
   /** Called after every render and on rotation: on for the profile screen on a
    *  portrait phone, and fully undone anywhere else. */
   function syncProfileFab() {
+    // Help first: switching off it clears the FAB's handler, which the binder
+    // would otherwise lose when moving straight from help to the binder.
+    syncHelpFab();
     syncBinderFab();
     var on = Boolean(PFAB_QUERY && PFAB_QUERY.matches && (hubScreen === 'profile' || hubScreen === 'social') &&
       pfab.app && pfab.app.isConnected);
@@ -8446,6 +8449,7 @@
       }
       pfab.faceOn = false;
       // Leaving the profile cleared the FAB's handler; the binder takes it back.
+      syncHelpFab();
       syncBinderFab();
       return;
     }
@@ -12223,74 +12227,6 @@
     }).join('');
   }
 
-  function guideMarkup(chapter) {
-    return '<button class="sg-guide-dismiss" type="button" aria-label="Close chapter">×</button>' +
-      '<header class="sg-guide-head">' +
-        '<img src="' + esc(chapter[2]) + '" alt="">' +
-        '<div class="sg-guide-veil"></div>' +
-        '<div class="sg-guide-title"><strong>' + esc(chapter[0]) + '</strong><span>' + smallFinishX(esc(chapter[1])) + '</span></div>' +
-      '</header>' +
-      '<div class="sg-guide-body">' + smallFinishX(guideBlocks(chapter[4])) + '</div>';
-  }
-
-  // The popup is the whole point of the chapter grid, so it is mounted with the
-  // help screen and never navigates: the old tiles pointed at /help, which is
-  // this screen, and a full reload only re-showed the loading state.
-  function mountHelp(app) {
-    var guide = app.querySelector('[data-guide]');
-    if (!guide) return;
-    var panel = guide.querySelector('[data-guide-panel]');
-    var scroll = app.querySelector('.sg-scroll');
-    var opener = null;
-
-    function close() {
-      if (!guide.classList.contains('open')) return;
-      guide.classList.remove('open');
-      guide.hidden = true;
-      panel.innerHTML = '';
-      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
-      opener = null;
-    }
-    function open(index, from) {
-      var chapter = HELP[index];
-      if (!chapter) return;
-      opener = from || document.activeElement;
-      panel.innerHTML = guideMarkup(chapter);
-      panel.style.setProperty('--el', color(chapter[3]));
-      panel.scrollTop = 0;
-      guide.hidden = false;
-      guide.classList.add('open');
-      panel.querySelector('.sg-guide-dismiss').focus({ preventScroll: true });
-    }
-
-    app.addEventListener('click', function (e) {
-      var jump = e.target.closest ? e.target.closest('.sg-help-jump-chip') : null;
-      if (jump) {
-        var id = (jump.getAttribute('href') || '').replace(/^#/, '');
-        var target = id && app.querySelector('#' + id);
-        if (target && scroll) {
-          e.preventDefault();
-          // Scroll inside the help column — window.scrollTo would miss the
-          // fixed hub shell and leave the section under the top bar.
-          var top = target.offsetTop - 8;
-          if (typeof scroll.scrollTo === 'function') scroll.scrollTo({ top: top, behavior: 'smooth' });
-          else scroll.scrollTop = top;
-        }
-        return;
-      }
-      var card = e.target.closest ? e.target.closest('[data-help-chapter]') : null;
-      if (!card) return;
-      e.preventDefault();
-      open(Number(card.getAttribute('data-help-chapter')), card);
-    });
-    guide.addEventListener('click', function (e) {
-      if (e.target === guide || (e.target.closest && e.target.closest('.sg-guide-dismiss'))) close();
-    });
-    app.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') close();
-    });
-  }
-
   // Section the flat HELP list so the How to Play screen reads as Modes,
   // Battle, Advanced, Menus and Reference instead of one undivided grid.
   // Titles are looked up so reordering a chapter inside HELP does not require
@@ -12315,12 +12251,390 @@
     return -1;
   }
 
-  function helpCardMarkup(index) {
+  // Illustrated art for the chapters that have a scene to match; the rest keep
+  // their land. Keyed by title, as HELP_SECTIONS is, so reordering HELP is safe.
+  var HELP_ART = {
+    'Game modes': '/img/gallery/earth-warband.webp',
+    'Arena & multiplayer': '/img/gallery/bearby-blastoff.webp',
+    'Siege mode': '/img/gallery/cactyjackedty-ruins.webp',
+    'Gauntlet': '/img/gallery/frostag-training.webp',
+    'Dominion': '/img/gallery/skydon-skyreach.webp',
+    'Getting started': '/img/gallery/hurricrane-skyruins.webp',
+    'Turn loop': '/img/gallery/bearnade-payload.webp',
+    'Card types': '/img/gallery/draco-brood.webp',
+    'Evolution': '/img/gallery/bearzooka-rampage.webp',
+    'Element chart': '/img/gallery/frostag-training.webp',
+    'Collection, decks & shop': '/img/gallery/bearby-longfuse.webp'
+  };
+  function helpArt(chapter) { return HELP_ART[chapter[0]] || chapter[2]; }
+
+  // The right wing's short list: the chapters a new player reaches for first.
+  var HELP_ESSENTIALS = ['Getting started', 'Turn loop', 'Board, notches & energy', 'Element chart', 'Glossary'];
+
+  // Section order is reading order, so Prev / Next walk the page as laid out.
+  function helpOrder() {
+    var seen = {}, order = [];
+    HELP_SECTIONS.forEach(function (sec) {
+      sec.chapters.forEach(function (t) {
+        var i = helpChapterIndex(t);
+        if (i >= 0 && !seen[i]) { seen[i] = true; order.push(i); }
+      });
+    });
+    for (var i = 0; i < HELP.length; i++) if (!seen[i]) order.push(i);
+    return order;
+  }
+
+  // Everything a chapter says, flattened once, so search finds words in the
+  // body and not only in the titles.
+  var helpTextCache = null;
+  function helpText(index) {
+    if (!helpTextCache) helpTextCache = {};
+    if (helpTextCache[index] != null) return helpTextCache[index];
+    var parts = [];
+    (function walk(v) {
+      if (typeof v === 'string') parts.push(v);
+      else if (Array.isArray(v)) v.forEach(walk);
+    })(HELP[index]);
+    return (helpTextCache[index] = parts.join(' ').toLowerCase());
+  }
+
+  function guideMarkup(chapter) {
+    return '<button class="sg-guide-dismiss" type="button" aria-label="Close chapter">×</button>' +
+      '<header class="sg-guide-head">' +
+        '<img src="' + esc(helpArt(chapter)) + '" alt="">' +
+        '<div class="sg-guide-veil"></div>' +
+        '<div class="sg-guide-title"><strong>' + esc(chapter[0]) + '</strong><span>' + smallFinishX(esc(chapter[1])) + '</span></div>' +
+      '</header>' +
+      '<div class="sg-guide-body">' + smallFinishX(guideBlocks(chapter[4])) + '</div>';
+  }
+
+  /* The help screen round the shield FAB: the magnifier opens a search tray
+     and becomes the S (next tap is the main navigation), Sections | Start here
+     ride the wings, and with a chapter open the wings turn into Prev | Next.
+     Same tray chrome as the binder (sg-ptray / sg-btray). */
+  var hfab = { app: null, open: null, faceOn: false, chapter: -1, openChapter: null, closeGuide: null };
+  function hfabOn() { return document.body.classList.contains('sg-hfab'); }
+
+  function helpRowMarkup(index) {
+    var h = HELP[index];
+    return '<button class="sg-hrow" type="button" data-help-chapter="' + index + '" style="--el:' + color(h[3]) + '">' +
+      '<img src="' + esc(helpArt(h)) + '" alt="" loading="lazy">' +
+      '<span><strong>' + esc(h[0]) + '</strong><em>' + esc(h[1]) + '</em></span>' +
+      '<i aria-hidden="true">›</i></button>';
+  }
+
+  function helpSearchResults(query) {
+    var q = String(query || '').trim().toLowerCase();
+    var order = helpOrder();
+    var hits = q ? order.filter(function (i) {
+      return q.split(/\s+/).every(function (w) { return helpText(i).indexOf(w) >= 0; });
+    }) : order;
+    // Title matches first: a search for "evolution" should open with Evolution.
+    if (q) hits.sort(function (a, b) {
+      var ta = HELP[a][0].toLowerCase().indexOf(q) >= 0 ? 0 : 1;
+      var tb = HELP[b][0].toLowerCase().indexOf(q) >= 0 ? 0 : 1;
+      return ta - tb;
+    });
+    return { hits: hits, html: hits.length
+      ? hits.map(helpRowMarkup).join('')
+      : '<p class="sg-hempty">Nothing matches “' + esc(query) + '”. Try a card type, an element or a mode.</p>' };
+  }
+
+  function helpDockMarkup() {
+    var sections = HELP_SECTIONS.map(function (sec) {
+      var first = HELP[helpChapterIndex(sec.chapters[0])];
+      return '<button class="sg-hrow sg-hrow-sec" type="button" data-help-jump="' + esc(sec.id) + '"' +
+        (first ? ' style="--el:' + color(first[3]) + '"' : '') + '>' +
+        (first ? '<img src="' + esc(helpArt(first)) + '" alt="" loading="lazy">' : '') +
+        '<span><strong>' + esc(sec.title) + '</strong><em>' + esc(sec.chapters.length) + ' chapters · ' + esc(sec.note) + '</em></span>' +
+        '<i aria-hidden="true">›</i></button>';
+    }).join('');
+    var essentials = HELP_ESSENTIALS.map(helpChapterIndex).filter(function (i) { return i >= 0; }).map(helpRowMarkup).join('');
+    return '<div class="sn-dock sg-bdock sg-hdock" data-hdock>' +
+        '<button class="sn-flank is-left sg-pwing" type="button" data-hwing="sections" aria-expanded="false">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Sections</span></button>' +
+        '<button class="sn-flank is-right is-gold sg-pwing" type="button" data-hwing="essentials" aria-expanded="false">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"/></svg><span>Start here</span></button>' +
+        '<button class="sn-flank is-left sg-pwing" type="button" data-hwing="prev" hidden>‹ Prev</button>' +
+        '<button class="sn-flank is-right is-gold sg-pwing" type="button" data-hwing="next" hidden>Next ›</button>' +
+      '</div>' +
+      '<section class="sg-ptray sg-btray sg-htray" data-htray hidden aria-label="Search How to Play">' +
+        '<div class="sg-btray-page" data-hpage="search">' +
+          '<div class="sg-ptray-head"><b>Search the rules</b></div>' +
+          '<label class="sg-filter-glass-search sg-btray-search">' +
+            '<span aria-hidden="true">⌕</span>' +
+            '<input type="search" placeholder="Energy, evolution, Siege…" data-help-search enterkeyhint="search" aria-label="Search How to Play">' +
+          '</label>' +
+          '<div class="sg-hlist" data-help-results>' + helpSearchResults('').html + '</div>' +
+        '</div>' +
+        '<div class="sg-btray-page" data-hpage="sections" hidden>' +
+          '<div class="sg-ptray-head"><b>Sections</b></div>' +
+          '<div class="sg-hlist">' + sections + '</div>' +
+        '</div>' +
+        '<div class="sg-btray-page" data-hpage="essentials" hidden>' +
+          '<div class="sg-ptray-head"><b>Start here</b></div>' +
+          '<div class="sg-hlist">' + essentials + '</div>' +
+        '</div>' +
+      '</section>';
+  }
+
+  function setHelpSearchFace(animate) {
+    if (!hubShield) return;
+    hubShield.fab.classList.remove('sn-fab-player');
+    hubShield.fab.classList.add('sn-fab-search');
+    hubShield.setFabFace({ mode: 'icon', src: SEARCH_FACE, alt: '', label: 'Search How to Play', animate: animate });
+  }
+
+  function syncHelpWings() {
+    var app = hfab.app;
+    var dock = app && app.querySelector('[data-hdock]');
+    if (!dock) return;
+    var reading = hfab.chapter >= 0;
+    dock.querySelectorAll('[data-hwing]').forEach(function (w) {
+      var k = w.getAttribute('data-hwing');
+      var nav = k === 'prev' || k === 'next';
+      w.hidden = nav ? !reading : reading;
+      if (!nav) {
+        w.classList.toggle('on', hfab.open === k);
+        w.setAttribute('aria-expanded', String(hfab.open === k));
+      }
+    });
+    if (reading) {
+      var order = helpOrder(), at = order.indexOf(hfab.chapter);
+      var prev = dock.querySelector('[data-hwing="prev"]'), next = dock.querySelector('[data-hwing="next"]');
+      prev.disabled = at <= 0;
+      next.disabled = at < 0 || at >= order.length - 1;
+      var pn = HELP[order[at - 1]], nn = HELP[order[at + 1]];
+      prev.setAttribute('aria-label', pn ? 'Previous chapter: ' + pn[0] : 'Previous chapter');
+      next.setAttribute('aria-label', nn ? 'Next chapter: ' + nn[0] : 'Next chapter');
+    }
+  }
+
+  function openHelpTray(page) {
+    var app = hfab.app;
+    var tray = app && app.querySelector('[data-htray]');
+    if (!tray) return;
+    if (hfab.chapter >= 0 && hfab.closeGuide) hfab.closeGuide();
+    hfab.open = page;
+    tray.querySelectorAll('[data-hpage]').forEach(function (p) { p.hidden = p.getAttribute('data-hpage') !== page; });
+    tray.scrollTop = 0;
+    tray.hidden = false;
+    tray.classList.remove('is-in'); void tray.offsetWidth; tray.classList.add('is-in');
+    document.body.classList.add('sg-btray-open');
+    setSiegelingsFace(true);
+    syncHelpWings();
+    if (page === 'search') {
+      var input = tray.querySelector('[data-help-search]');
+      if (input) setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) {} }, 300);
+    }
+  }
+
+  function closeHelpTray(animate) {
+    var app = hfab.app;
+    var wasOpen = hfab.open;
+    hfab.open = null;
+    var tray = app && app.querySelector('[data-htray]');
+    if (tray) tray.hidden = true;
+    document.body.classList.remove('sg-btray-open');
+    var input = tray && tray.querySelector('[data-help-search]');
+    if (input && document.activeElement === input) input.blur();
+    if (wasOpen && hfabOn()) setHelpSearchFace(animate !== false);
+    syncHelpWings();
+  }
+
+  function onHelpFab(state) {
+    if (!hfabOn() || state.shieldOpen) return false;
+    if (hfab.open) { closeHelpTray(false); setSiegelingsFace(false); return false; }
+    openHelpTray('search');
+    return true;
+  }
+
+  function syncHelpFab() {
+    var on = Boolean(hubScreen === 'help' && hfab.app && hfab.app.isConnected);
+    document.body.classList.toggle('sg-hfab', on);
+    if (!on) {
+      if (hfab.open) closeHelpTray(false);
+      if (hfab.faceOn && hubShield) {
+        hubShield.setPrimaryClickHandler(null);
+        setSiegelingsFace(false);
+      }
+      hfab.faceOn = false;
+      hfab.chapter = -1;
+      return;
+    }
+    if (!hubShield) return;
+    hubShield.setPrimaryClickHandler(onHelpFab);
+    if (!hfab.open) setHelpSearchFace(hfab.faceOn);
+    hfab.faceOn = true;
+    syncHelpWings();
+  }
+
+  // The popup is the whole point of the chapter grid, so it is mounted with the
+  // help screen and never navigates: the old tiles pointed at /help, which is
+  // this screen, and a full reload only re-showed the loading state.
+  function mountHelp(app) {
+    var guide = app.querySelector('[data-guide]');
+    if (!guide) return;
+    var panel = guide.querySelector('[data-guide-panel]');
+    var scroll = app.querySelector('.sg-scroll');
+    var opener = null;
+    hfab.app = app;
+    hfab.open = null;
+    hfab.chapter = -1;
+    document.body.classList.remove('sg-btray-open');
+
+    function close() {
+      if (!guide.classList.contains('open')) return;
+      guide.classList.remove('open');
+      guide.hidden = true;
+      panel.innerHTML = '';
+      hfab.chapter = -1;
+      document.body.classList.remove('sg-help-reading');
+      if (opener && opener.isConnected && !opener.closest('[data-htray]')) opener.focus({ preventScroll: true });
+      opener = null;
+      syncHelpWings();
+    }
+    function open(index, from) {
+      var chapter = HELP[index];
+      if (!chapter) return;
+      if (hfab.open) closeHelpTray(false);
+      if (from !== undefined) opener = from || document.activeElement;
+      panel.innerHTML = guideMarkup(chapter);
+      panel.style.setProperty('--el', color(chapter[3]));
+      panel.scrollTop = 0;
+      guide.hidden = false;
+      guide.classList.add('open');
+      hfab.chapter = index;
+      document.body.classList.add('sg-help-reading');
+      panel.querySelector('.sg-guide-dismiss').focus({ preventScroll: true });
+      syncHelpWings();
+    }
+    hfab.openChapter = open;
+    hfab.closeGuide = close;
+
+    function jumpTo(id) {
+      var target = id && app.querySelector('#help-' + id);
+      if (!target || !scroll) return;
+      // Scroll inside the help column: window.scrollTo would miss the fixed
+      // hub shell and leave the section under the top bar.
+      var top = target.offsetTop - 8;
+      if (typeof scroll.scrollTo === 'function') scroll.scrollTo({ top: top, behavior: 'smooth' });
+      else scroll.scrollTop = top;
+    }
+
+    app.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var wing = e.target.closest('[data-hwing]');
+      if (wing) {
+        var k = wing.getAttribute('data-hwing');
+        if (k === 'prev' || k === 'next') {
+          var order = helpOrder(), at = order.indexOf(hfab.chapter);
+          var to = order[at + (k === 'next' ? 1 : -1)];
+          if (to != null && at >= 0) open(to);
+        } else if (hfab.open === k) closeHelpTray();
+        else openHelpTray(k);
+        return;
+      }
+      var jump = e.target.closest('[data-help-jump]');
+      if (jump) {
+        closeHelpTray();
+        jumpTo(jump.getAttribute('data-help-jump'));
+        return;
+      }
+      var card = e.target.closest('[data-help-chapter]');
+      if (card) {
+        e.preventDefault();
+        open(Number(card.getAttribute('data-help-chapter')), card);
+        return;
+      }
+      // A tap anywhere off the tray, the dock and the FAB puts the tray away.
+      if (hfab.open && !e.target.closest('[data-htray], [data-hdock], .sn-root')) closeHelpTray();
+    });
+    var input = app.querySelector('[data-help-search]');
+    var results = app.querySelector('[data-help-results]');
+    if (input && results) input.addEventListener('input', function () {
+      results.innerHTML = helpSearchResults(input.value).html;
+    });
+    if (input) input.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var first = results && results.querySelector('[data-help-chapter]');
+      if (first) { e.preventDefault(); input.blur(); open(Number(first.getAttribute('data-help-chapter')), first); }
+    });
+    guide.addEventListener('click', function (e) {
+      if (e.target === guide || (e.target.closest && e.target.closest('.sg-guide-dismiss'))) close();
+    });
+    app.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (hfab.open) { e.preventDefault(); closeHelpTray(); } else close();
+    });
+    syncHelpFab();
+  }
+
+  /* The help page opens as a sales pitch for how simple the game is: an anime
+     versus splash (two Siegelings squaring off, Fire beating Ice), then the
+     whole game in three beats. The chapters below are for when you want more. */
+  var HELP_VS = [
+    { id: 'sundile', name: 'Sundile', el: 'FIRE' },
+    { id: 'frostag', name: 'Frostag', el: 'ICE' }
+  ];
+  var HELP_BEATS = [
+    { n: 1, verb: 'Build', art: '/img/gallery/earth-warband.webp', el: 'EARTH',
+      line: 'Drop Siegelings onto your 3×3 board. One a turn, up to five.' },
+    { n: 2, verb: 'Link', art: '/img/lands/electric.webp', el: 'ELECTRIC', notches: true,
+      line: 'Point their notches at each other. Every link makes energy.' },
+    { n: 3, verb: 'Battle', art: '/img/gallery/bearzooka-rampage.webp', el: 'FIRE',
+      line: 'Fastest strikes first. Drop your rival from 50 HP to 0.' }
+  ];
+
+  function helpFighterMarkup(f, side) {
+    var sheet = siegeAnimSheet({ id: f.id });
+    if (sheet) preloadSiegeAnim(sheet);
+    return '<div class="sg-hvs-fighter is-' + side + '" style="--el:' + color(f.el) + '">' +
+      '<div class="sg-hvs-figure">' +
+        (sheet ? siegeAnimMarkup({ id: f.id, name: f.name }, sheet) : '') +
+      '</div>' +
+      '<span class="sg-hvs-tag"><b>' + esc(f.name) + '</b><i>' + esc(title(f.el)) + '</i></span>' +
+    '</div>';
+  }
+
+  function helpVsMarkup(startIdx) {
+    var beats = HELP_BEATS.map(function (b) {
+      return '<li class="sg-hbeat" style="--el:' + color(b.el) + '">' +
+        '<img src="' + esc(b.art) + '" alt="" loading="lazy">' +
+        (b.notches ? '<span class="sg-hbeat-link" aria-hidden="true"><i></i><i></i></span>' : '') +
+        '<span class="sg-hbeat-n">' + b.n + '</span>' +
+        '<div class="sg-hbeat-body"><strong>' + esc(b.verb) + '</strong><span>' + esc(b.line) + '</span></div>' +
+      '</li>';
+    }).join('');
+    return '<section class="sg-hvs" aria-label="Siegelings in three steps">' +
+      '<div class="sg-hvs-arena">' +
+        '<div class="sg-hvs-half is-left" style="--el:' + color(HELP_VS[0].el) + '"><img src="/img/lands/fire.webp" alt=""></div>' +
+        '<div class="sg-hvs-half is-right" style="--el:' + color(HELP_VS[1].el) + '"><img src="/img/lands/ice.webp" alt=""></div>' +
+        '<i class="sg-hvs-lines" aria-hidden="true"></i>' +
+        helpFighterMarkup(HELP_VS[0], 'left') +
+        helpFighterMarkup(HELP_VS[1], 'right') +
+        '<div class="sg-hvs-mark" aria-hidden="true"><i></i><b>VS</b></div>' +
+        '<span class="sg-hvs-call">Fire beats Ice!</span>' +
+      '</div>' +
+      '<div class="sg-hvs-pitch">' +
+        '<em>This is Siegelings</em>' +
+        '<h2>Build. Link. <b>Battle!</b></h2>' +
+        '<p>One small board, three things to learn. The rest is picking your favourites and watching them brawl.</p>' +
+      '</div>' +
+      '<ol class="sg-hbeats">' + beats + '</ol>' +
+      '<div class="sg-hvs-cta">' +
+        (startIdx >= 0 ? '<button class="sg-hvs-go" type="button" data-help-chapter="' + startIdx + '">Read the 3-minute guide ›</button>' : '') +
+        '<a class="sg-hvs-play" href="/play">Jump into a battle</a>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function helpCardMarkup(index, wide) {
     var h = HELP[index];
     if (!h) return '';
-    return '<button class="sg-help-card" type="button" data-help-chapter="' + index + '" ' +
+    return '<button class="sg-help-card' + (wide ? ' is-wide' : '') + '" type="button" data-help-chapter="' + index + '" ' +
       'style="--el:' + color(h[3]) + '">' +
-      '<img src="' + esc(h[2]) + '" alt="" loading="lazy">' +
+      '<img src="' + esc(helpArt(h)) + '" alt="" loading="lazy">' +
       '<div class="sg-help-veil"></div>' +
       '<div class="sg-help-body"><strong>' + esc(h[0]) + '</strong><span>' + esc(h[1]) + '</span></div>' +
     '</button>';
@@ -12329,19 +12643,21 @@
   function helpScreen(opts) {
     opts = opts || {};
     var covered = {};
+    var startIdx = helpChapterIndex('Getting started');
     var sectionsHtml = HELP_SECTIONS.map(function (sec) {
+      var n = 0;
       var cards = sec.chapters.map(function (title) {
         var idx = helpChapterIndex(title);
         if (idx < 0) return '';
         covered[idx] = true;
-        return helpCardMarkup(idx);
+        // Each section opens on one wide, art-led tile; an odd count also
+        // leaves the grid without a hole.
+        n += 1;
+        return helpCardMarkup(idx, n === 1);
       }).join('');
       if (!cards) return '';
-      return '<section class="sg-section sg-help-section" id="help-' + esc(sec.id) + '">' +
-        '<div class="sg-section-head">' +
-          '<h3>' + esc(sec.title) + '</h3>' +
-          '<span class="sg-section-note">' + esc(sec.note) + '</span>' +
-        '</div>' +
+      return '<section class="sg-help-section" id="help-' + esc(sec.id) + '">' +
+        '<div class="sg-help-head"><h3>' + esc(sec.title) + '</h3><span>' + esc(sec.note) + '</span></div>' +
         '<div class="sg-help-grid">' + cards + '</div>' +
       '</section>';
     }).join('');
@@ -12349,28 +12665,24 @@
     // cannot vanish just because the section map was not updated.
     var orphans = [];
     for (var i = 0; i < HELP.length; i++) {
-      if (!covered[i]) orphans.push(helpCardMarkup(i));
+      if (!covered[i]) orphans.push(helpCardMarkup(i, !orphans.length));
     }
     if (orphans.length) {
-      sectionsHtml += '<section class="sg-section sg-help-section" id="help-more">' +
-        '<div class="sg-section-head"><h3>More</h3><span class="sg-section-note">Additional chapters</span></div>' +
+      sectionsHtml += '<section class="sg-help-section" id="help-more">' +
+        '<div class="sg-help-head"><h3>More</h3><span>Additional chapters</span></div>' +
         '<div class="sg-help-grid">' + orphans.join('') + '</div></section>';
     }
-    var jump = '<nav class="sg-help-jump" aria-label="Help sections">' +
-      HELP_SECTIONS.map(function (sec) {
-        return '<a class="sg-help-jump-chip" href="#help-' + esc(sec.id) + '">' + esc(sec.title) + '</a>';
-      }).join('') +
-    '</nav>';
-    return topMarkup(opts) +
-      '<div class="sg-scroll">' +
-        '<div class="sg-page-head"><h2>How to Play</h2><p>' + HELP.length + ' chapters · ' + HELP_SECTIONS.length + ' sections</p></div>' +
-        jump +
+    return topMarkup(opts, { afterLogo: '<div class="sg-top-title"><h2>How to Play</h2><p>' +
+        HELP.length + ' chapters</p></div>' }) +
+      '<div class="sg-scroll sg-help-scroll">' +
+        helpVsMarkup(startIdx) +
         sectionsHtml +
         '<div style="height:96px"></div>' +
       '</div>' +
       '<div class="sg-guide" data-guide hidden>' +
         '<div class="sg-guide-panel" data-guide-panel role="dialog" aria-modal="true" aria-label="Rules chapter"></div>' +
       '</div>' +
+      helpDockMarkup() +
       bottomMarkup('more', opts);
   }
 
@@ -12841,6 +13153,7 @@
       if (window.MutationObserver) new MutationObserver(function () {
         if (shieldNavigation.element.dataset.state === 'closed' && pfabOn() && !pfab.open) setPlayerFace(true);
         if (shieldNavigation.element.dataset.state === 'closed' && bfabOn() && !bfab.open) setSearchFace(true);
+        if (shieldNavigation.element.dataset.state === 'closed' && hfabOn() && !hfab.open) setHelpSearchFace(true);
       }).observe(shieldNavigation.element, { attributes: true, attributeFilter: ['data-state'] });
       syncProfileFab();
     }
