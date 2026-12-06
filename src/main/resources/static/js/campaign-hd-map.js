@@ -53,8 +53,9 @@
 
     load(host, run, follower, arrival) {
       var prev = this.area, prevToken = this.token;
+      this.skipTerrain = this.ensureWorld();
       super.load(host, run, follower, arrival);
-      var hd = this.ensureWorld();
+      var hd = this.skipTerrain;
       this.setMode(hd);
       if (!hd) return;
       // Rebuild the scene when the area, the run or what stands in it changed (rivals cleared, quests, wilds).

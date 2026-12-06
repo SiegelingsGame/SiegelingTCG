@@ -1272,6 +1272,55 @@
     return entry;
   };
 
+  /** A rocky hillside with a dark mouth, stone frame and glowing crystals: scenery for the open world's caves. */
+  World3D.prototype._cave = function (x, z, rnd) {
+    var scene = this.scene, rocks = ['#7c7468', '#8d8475', '#6c6459', '#9a9080'], self = this;
+    function rock(px, pz, sx, sy, sz, c, ry) {
+      var m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: col(c), flatShading: true }));
+      m.scale.set(sx, sy, sz); m.position.set(x + px, sy * 0.55, z + pz); m.rotation.y = ry || 0;
+      m.castShadow = m.receiveShadow = true; scene.add(m);
+    }
+    rock(0, -1.0, 3.0, 2.6, 2.2, rocks[0], 0.3);
+    rock(-2.2, -0.3, 1.7, 1.8, 1.6, rocks[1], 1.1);
+    rock(2.2, -0.2, 1.8, 2.0, 1.7, rocks[2], 2.0);
+    rock(-1.2, -1.9, 1.7, 2.3, 1.5, rocks[3], 0.7);
+    rock(1.4, -1.8, 1.6, 2.1, 1.4, rocks[1], 2.6);
+    rock(-3.1, 0.7, 0.8, 0.7, 0.8, rocks[2], 0.4);
+    rock(3.0, 0.9, 0.9, 0.7, 0.8, rocks[3], 1.4);
+    // the mouth: dark arch recessed between two stone posts and a lintel
+    var dark = new THREE.MeshBasicMaterial({ color: 0x07050c });
+    var hole = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), dark); hole.position.set(x, 0.65, z + 0.82); scene.add(hole);
+    var arch = new THREE.Mesh(new THREE.CircleGeometry(0.75, 12, 0, Math.PI), dark); arch.position.set(x, 1.3, z + 0.82); scene.add(arch);
+    [[-0.95, 0.9], [0.95, 0.9]].forEach(function (pp) {
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.8, 0.4), new THREE.MeshLambertMaterial({ color: col('#a89c86'), flatShading: true }));
+      post.position.set(x + pp[0], 0.9, z + 0.9); post.castShadow = true; scene.add(post);
+      var cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: col(pp[0] < 0 ? '#7ad0ff' : '#ffb870') }));
+      cr.position.set(x + pp[0] * 1.5, 0.5, z + 1.15); scene.add(cr);
+    });
+    var lintel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.34, 0.45), new THREE.MeshLambertMaterial({ color: col('#b4a890'), flatShading: true }));
+    lintel.position.set(x, 1.9, z + 0.9); lintel.castShadow = true; scene.add(lintel);
+    this.lampSpots.push({ x: x, y: 1.0, z: z + 1.6, color: '#8fb8ff', i: 0.9, d: 7 });
+    this._solidRect(x - 3.4, z - 2.8, x + 3.4, z + 0.7);
+    this.circles.push({ x: x - 3, z: z + 0.8, r: 0.5 }, { x: x + 3, z: z + 0.9, r: 0.5 });
+  };
+
+  /** Ambient villagers: Bob-sheet sprites in assorted tints that wander near their post. No prompts; they make the route feel lived-in. */
+  World3D.prototype._travelers = function (spots) {
+    var self = this, tints = ['#ffffff', '#ffb3a8', '#a8d8ff', '#c8ffb0', '#ffe08a', '#e0b0ff'];
+    if (!this.bobTex) return;
+    spots.forEach(function (sp, i) {
+      var a = self._actorMesh(1.28, 1.6, true);
+      a.mesh.material.color.set(tints[i % tints.length]);
+      self._setActorTex(a, self.bobTex['down-idle']);
+      a.mesh.position.set(sp[0], 0, sp[1]); a.shadow.position.set(sp[0], 0.012, sp[1]);
+      self.npcs.push({
+        kind: 'knight', knightId: 'traveler-' + i, a: a, tex: self.bobTex,
+        hx: sp[0], hz: sp[1], x: sp[0], z: sp[1], tx: sp[0], tz: sp[1],
+        wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: sp[2] || 2
+      });
+    });
+  };
+
   World3D.prototype._tint = function (c, amt) { return '#' + col(c).lerp(col('#ffffff'), amt).getHexString(); };
 
   /** Per frame: springs folded pieces up when the player is near; spins sails and ripples flags. */
@@ -1968,6 +2017,16 @@
     ex.groves.forEach(function (g) { for (var i = 0; i < g[2]; i++) { var a = rnd() * 6.28, d = Math.sqrt(rnd()) * g[3]; spots.push([(g[0] + Math.cos(a) * d) / S, (g[1] + Math.sin(a) * d) / S, 2 + rnd() * 0.8]); } });
     spots = spots.filter(function (sp) { return !self.isBlocked(sp[0], sp[1], 0.3); });
     if (spots.length) this._leafTrees(spots, this.L.edge === 'pine');
+    // Siegeling meadows: dense wildflowers and tall-grass tufts, kept clear of anything built
+    var mb = [], mf = [];
+    (ex.meadows || []).forEach(function (m) {
+      for (var i = 0, n = 190; i < n; i++) {
+        var a = rnd() * 6.28, d = Math.sqrt(rnd()) * (m[2] - 20), fx = (m[0] + Math.cos(a) * d) / S, fz = (m[1] + Math.sin(a) * d) / S;
+        if (self.isBlocked(fx, fz, 0.2) || self.kinds[Math.floor(fz) * self.mapW + Math.floor(fx)] !== 'grass') continue;
+        if (i % 10 === 0) mb.push([fx, fz, 0.15 + rnd() * 0.15]); else mf.push([fx, fz]);
+      }
+    });
+    if (mb.length || mf.length) this._clutter(mb, mf, []);
     ex.pois.forEach(function (o) {
       var x = o.x / S, z = o.y / S;
       if (o.kind === 'camp') self._camp(x, z);
@@ -2038,28 +2097,40 @@
     if (area.indoor) return null;
     var W = area.width || 1120, H = area.height || 820;
     if (area.id === 'wildlands') {
+      // A long route, not a town square: cities are 30-40 tiles apart with caves, Siegeling meadows and hamlets between.
       return {
-        pad: { l: 480, t: 420, r: 480, b: 240 },
-        trails: [
-          [[300, 384], [210, 260], [40, 150], [-190, 60], [-360, -80]],
-          [[700, 384], [790, 520], [950, 640], [1180, 730], [1370, 770]],
-          [[560, 650], [400, 700], [180, 780], [-80, 850], [-250, 900]],
-          [[560, 0], [520, -150], [580, -300], [560, -380]]
-        ],
-        ponds: [[-330, 930, 120]],
+        pad: { l: 240, t: 240, r: 240, b: 200 },
+        trails: [],
+        ponds: [[3950, 900, 170], [700, 2800, 150]],
+        meadows: [[1500, 3320, 270], [3300, 2560, 270], [1400, 1010, 270]],
         pois: [
-          { kind: 'ruin', x: -380, y: -100, name: 'Fallen Arch' },
-          { kind: 'camp', x: 1390, y: 790, name: 'Drifters’ Camp' },
-          { kind: 'stones', x: 560, y: -400, name: 'Standing Stones' },
-          { kind: 'pond', x: -330, y: 930, name: 'Hidden Pool' },
-          { kind: 'hamlet', theme: 'wind', x: -170, y: 260, name: 'Galegrass Hamlet' },
-          { kind: 'hamlet', theme: 'ice', x: 420, y: -330, name: 'Frostpine Hamlet' },
-          { kind: 'hamlet', theme: 'fire', x: 1290, y: 80, name: 'Cinder Hamlet' },
-          { kind: 'hamlet', theme: 'earth', x: 1210, y: 900, name: 'Mossbank Hamlet' },
-          { kind: 'hamlet', theme: 'city', x: 100, y: 930, name: 'Wayfarers’ Rest' },
-          { kind: 'hamlet', theme: 'caravan', x: -300, y: 420, name: 'Tinker Wagons' }
+          { kind: 'ruin', x: 1150, y: 450, name: 'Fallen Arch' },
+          { kind: 'camp', x: 4300, y: 3900, name: 'Drifters’ Camp' },
+          { kind: 'stones', x: 1650, y: 250, name: 'Standing Stones' },
+          { kind: 'pond', x: 3950, y: 900, name: 'Mirror Lake' },
+          { kind: 'pond', x: 700, y: 2800, name: 'Hidden Pool' },
+          { kind: 'meadow', x: 1500, y: 3320, name: 'Sunpetal Meadow' },
+          { kind: 'meadow', x: 3300, y: 2560, name: 'Breezeway Meadow' },
+          { kind: 'meadow', x: 1400, y: 1010, name: 'Frostmoss Meadow' },
+          { kind: 'cave', x: 600, y: 3300, name: 'Hollow Gaze Cave' },
+          { kind: 'cave', x: 4450, y: 800, name: 'Cinder Maw' },
+          { kind: 'cave', x: 3100, y: 330, name: 'Frozen Gullet' },
+          { kind: 'cave', x: 4600, y: 2800, name: 'Mossroot Cavern' },
+          { kind: 'cave', x: 800, y: 1100, name: 'Whisper Hollow' },
+          { kind: 'hamlet', theme: 'earth', x: 2900, y: 3600, name: 'Dewmoor' },
+          { kind: 'hamlet', theme: 'wind', x: 2000, y: 3300, name: 'Fernhollow' },
+          { kind: 'hamlet', theme: 'city', x: 2900, y: 2350, name: 'Crossgate Stop' },
+          { kind: 'hamlet', theme: 'wind', x: 1750, y: 1750, name: 'Windrow' },
+          { kind: 'hamlet', theme: 'ice', x: 2900, y: 780, name: 'Pinecrest' },
+          { kind: 'hamlet', theme: 'fire', x: 3700, y: 1700, name: 'Ashgrove' },
+          { kind: 'hamlet', theme: 'caravan', x: 1050, y: 2500, name: 'Tinker Wagons' },
+          { kind: 'hamlet', theme: 'city', x: 3950, y: 2600, name: 'Harrow Rest' },
+          { kind: 'hamlet', theme: 'earth', x: 3300, y: 2950, name: 'Mossbank' },
+          { kind: 'hamlet', theme: 'wind', x: 1100, y: 1650, name: 'Galemoor' },
+          { kind: 'hamlet', theme: 'fire', x: 4400, y: 1450, name: 'Cinder Rest' },
+          { kind: 'hamlet', theme: 'ice', x: 1800, y: 700, name: 'Frostpine' }
         ],
-        groves: [[1200, -160, 14, 190], [-280, 560, 12, 170], [1300, 300, 10, 160]]
+        groves: [[4000, 300, 14, 190], [300, 600, 12, 170], [4700, 1600, 10, 160], [2000, 2800, 12, 200], [700, 3900, 12, 190]]
       };
     }
     return {
@@ -2105,6 +2176,7 @@
       farms: (ex.farms || []).map(function (q) { return [q[0] + l, q[1] + t, q[2], q[3]]; }),
       orchards: (ex.orchards || []).map(function (q) { return [q[0] + l, q[1] + t, q[2], q[3]]; }),
       groves: (ex.groves || []).map(function (q) { return [q[0] + l, q[1] + t, q[2], q[3]]; }),
+      meadows: (ex.meadows || []).map(function (q) { return [q[0] + l, q[1] + t, q[2]]; }),
       trails: (ex.trails || []).map(function (pts) { return pts.map(mv); }),
       pois: (ex.pois || []).map(pt)
     };
@@ -2124,6 +2196,7 @@
     this.origin = explore ? { x: explore.pad.l / S, z: explore.pad.t / S } : { x: 0, z: 0 };
     if (explore) area = shiftArea(area, explore);
     var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
+    ex.meadows = ex.meadows || [];
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
     this._newScene(AREA_LOOK[area.palette] || 'verdant', W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
@@ -2145,6 +2218,12 @@
     }
     function hit(r, q, pad) { return r[0] < q[2] + pad && r[2] > q[0] - pad && r[1] < q[3] + pad && r[3] > q[1] - pad; }
     ex.trails.forEach(function (pts) { for (var ti = 1; ti < pts.length; ti++) paths.push([pts[ti - 1], pts[ti]]); });
+    // every hamlet gets a dirt spur from its front door to the nearest road
+    ex.pois.forEach(function (o) {
+      if (o.kind !== 'hamlet') return;
+      var door = [o.x, o.y + 110], to = roadNear(door[0], door[1]);
+      if (to) paths.push([door, to]);
+    });
     if (city) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
@@ -2178,10 +2257,19 @@
       if (best <= 30) return city ? 'plaza' : 'road';
       if (best <= 52 || pbest <= 24) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
+      for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
     // Paper hamlets spread across the open country (scenery), built first so trees and groves keep clear of them.
-    ex.pois.forEach(function (o) { if (o.kind === 'hamlet') self._paperTown({ id: 'hamlet-' + o.name, x: o.x / S, z: o.y / S, theme: o.theme, small: true }); });
+    var crng = rng(hash(area.id) + 77);
+    ex.pois.forEach(function (o) {
+      if (o.kind === 'hamlet') self._paperTown({ id: 'hamlet-' + o.name, x: o.x / S, z: o.y / S, theme: o.theme, small: true });
+      else if (o.kind === 'cave') self._cave(o.x / S, o.y / S, crng);
+    });
+    // Ambient travellers: a villager outside every hamlet, one in each meadow and a few wandering the roads.
+    this._travelers(ex.pois.filter(function (o) { return o.kind === 'hamlet'; }).map(function (o) { return [o.x / S, (o.y + 135) / S, 2.2]; })
+      .concat(ex.meadows.map(function (m) { return [(m[0] + 120) / S, (m[1] + 120) / S, 3]; }))
+      .concat(area.id === 'wildlands' ? [[2500, 3500], [1800, 2150], [3300, 2090], [2480, 1900], [3000, 1250]].map(function (q) { return [(q[0] + 240) / S, (q[1] + 240) / S, 2.5]; }) : []));
     var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     (area.props || []).forEach(function (p, i) {
       var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
@@ -2243,10 +2331,11 @@
     // Open country: woods thicken in noise-shaped patches away from the roads and trails
     if (!city) {
       var wr = rng(hash(area.id) + 61);
-      for (var wk = 0, wn = Math.round(W * H / 5); wk < wn; wk++) {
+      for (var wk = 0, wn = Math.round(W * H / (W * H > 4000 ? 9 : 5)); wk < wn; wk++) {
         var wx = 1 + wr() * (W - 2), wz = 1 + wr() * (H - 2), wpx = wx * S, wpy = wz * S;
         if (patchNoise(wx * 0.8, wz * 0.8) < 0.56 || wr() < 0.35) continue;
         if (roadD(wpx, wpy) < 92 || self.isBlocked(wx, wz, 0.4)) continue;
+        if (ex.meadows.some(function (m) { return Math.hypot(wpx - m[0], wpy - m[1]) < m[2] + 20; })) continue;
         var near = false;
         for (var pi = 0; pi < paths.length && !near; pi++) if (segDist(wpx, wpy, paths[pi][0], paths[pi][1]) < 70) near = true;
         for (pi = 0; pi < aactors.length && !near; pi++) if (Math.hypot(wpx - aactors[pi].x, wpy - aactors[pi].y) < 110) near = true;

@@ -306,7 +306,7 @@
   function walkToArea(area) {
     var from = state.run.area;
     return api('/api/campaign/area', { method: 'POST', body: { area: area } }).then(function (run) {
-      var gates = { ice: { x: 560, y: 175 }, wind: { x: 182, y: 384 }, fire: { x: 938, y: 384 } };
+      var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
       state.arrival = area === 'wildlands' ? gates[from] : null;
       applyRun(run);
     });
