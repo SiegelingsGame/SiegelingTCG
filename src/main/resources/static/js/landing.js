@@ -260,7 +260,7 @@
 
     function loadGameOptions() {
         if (!__gameOptions) {
-            __gameOptions = fetch('/api/game/options', { credentials: 'same-origin', cache: 'no-cache' })
+            __gameOptions = fetch('/api/game/options', { credentials: 'same-origin' })
                 .then((response) => {
                     if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
                     return response.json();
@@ -1561,16 +1561,26 @@
     // ── World art marquee ─────────────────────────────────────────────────
     // Drifts like the card rows: rendered twice for the seamless wrap, no
     // scrollbar, paused while the player hovers, touches or swipes it.
-    function renderWorldMarquee() {
-        const host = document.getElementById('worldMarquee');
-        if (!host) return;
+    function fillWorldTiles(host) {
         fillMarquee(host, WORLD_ART, (art, _i, clone) => `
             <figure class="world-tile" style="--world-color: var(--element-${art.element}, var(--siegelings-blue))"${clone ? ' aria-hidden="true"' : ''}>
                 <img src="${escapeAttr(pieceUrl(art, 'landscape'))}" alt="${clone ? '' : escapeAttr(art.title)}" loading="lazy" decoding="async">
                 <figcaption>${escapeHtml(art.title)}</figcaption>
             </figure>`);
         loadWorldArtAhead(host);
+    }
+
+    function renderWorldMarquee() {
+        const host = document.getElementById('worldMarquee');
+        if (!host) return;
+        fillWorldTiles(host);
         bindAutoScroll(host, { speed: 26 });
+    }
+
+    // Live art arrived after first paint: redraw the tiles only (the drift keeps running on the same row).
+    function refreshWorldMarquee() {
+        const host = document.getElementById('worldMarquee');
+        if (host) fillWorldTiles(host);
     }
 
     // Lazy art in a drifting row is only fetched once it is on screen, so a tile
@@ -2358,13 +2368,15 @@
 
     function init() {
         bindDashboardSync();
-        // Art lists wait (briefly) for the live art catalog; the shipped lists paint if the API is away or slow.
-        Promise.race([loadArtCatalog().then(applyArtCatalog), new Promise((resolve) => window.setTimeout(resolve, 1500))])
-            .catch(() => {})
-            .then(() => {
-                bindHeroArtStage();
-                renderWorldMarquee();
-            });
+        // Nothing waits on the art catalog: the hero and marquee paint from the shipped lists straight away, and when the
+        // catalog arrives (usually under a second) the lists are swapped in place and only the marquee tiles redraw.
+        const artRequest = loadArtCatalog();
+        bindHeroArtStage();
+        renderWorldMarquee();
+        artRequest.then((payload) => {
+            const before = JSON.stringify(WORLD_ART);
+            if (applyArtCatalog(payload) && JSON.stringify(WORLD_ART) !== before) refreshWorldMarquee();
+        });
         renderElementRail();
         renderKnightRail();
         bindRosterMarquee();
