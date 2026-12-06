@@ -955,5 +955,7 @@
     if (image.complete) clean();
     else image.addEventListener('load', clean, { once: true });
   };
+  // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
+  AdventureMap.describeArea = describeArea;
   window.CampaignAdventureMap = AdventureMap;
 })();

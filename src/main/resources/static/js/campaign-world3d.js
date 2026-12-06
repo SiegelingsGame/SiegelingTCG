@@ -1666,6 +1666,82 @@
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
+  // ------------------------------------------------------------------ generic areas (same description as the 2D map)
+  var AREA_LOOK = { city: 'oasis', wild: 'verdant', fire: 'ember', ice: 'frost', wind: 'verdant', water: 'tide', earth: 'verdant', electric: 'storm' };
+  var AREA_PX = 40; // map pixels per 3D tile
+  function segDist(x, y, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - a[0] - f * dx, y - a[1] - f * dy);
+  }
+  /**
+   * Builds the 3D scene for an area description from campaign-adventure-map.js (describeArea): ground from roads,
+   * houses/arenas/shrines from props, trees, portal obelisks and rivals from actors, knights and wild roamers as sprites.
+   * Map pixels become tiles at AREA_PX px per tile, so the same data drives the 2D and the HD-2D views.
+   */
+  World3D.prototype.loadArea = function (area, cfg) {
+    if (!this.ready) return;
+    cfg = cfg || {};
+    var S = AREA_PX, self = this;
+    var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
+    this._newScene(AREA_LOOK[area.palette] || 'verdant', W, H, hash(area.id));
+    var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
+    this._ground(function (x, z) {
+      var px = (x + 0.5) * S, py = (z + 0.5) * S, best = 1e9;
+      roads.forEach(function (pts) { for (var i = 1; i < pts.length; i++) best = Math.min(best, segDist(px, py, pts[i - 1], pts[i])); });
+      if (best <= 30) return city ? 'plaza' : 'road';
+      if (best <= 52) return 'road';
+      return (x * 7 + z * 13) % 11 < 2 ? 'sand' : 'grass';
+    });
+    var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
+    (area.props || []).forEach(function (p, i) {
+      var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
+      if (p.art === 'house') {
+        var w = Math.max(3, Math.min(6, Math.round(tw * 0.85))), d = Math.max(3, Math.min(5, Math.round(th * 0.6)));
+        self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme });
+        self.buildings.pop();
+      } else if (p.art === 'arena') {
+        self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
+        self.buildings.pop();
+      } else if (p.art === 'shrine') {
+        self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
+        self.buildings.pop();
+      } else if (p.art === 'fountain') {
+        self._fountain(cx, bz - th * 0.3);
+      } else if (p.art === 'pillar' || p.art === 'waystone') {
+        self._obelisk({ id: id, x: cx, z: bz - 0.4, glow: '#9cff9c', h: p.art === 'pillar' ? 1.8 : 2.6 });
+        self.buildings.pop();
+      } else if (p.art === 'sanctuary-gate') {
+        self._gate({ id: id, x: cx, z: bz - 0.6, span: Math.max(2.4, tw * 0.6) });
+        self.buildings.pop();
+      }
+    });
+    var trees = (area.trees || []).map(function (t) { return [t[0] / S, t[1] / S, 2.2 * (t[2] || 1)]; });
+    if (!trees.length) {
+      var rnd = rng(hash(area.id) + 7);
+      for (var k = 0; k < 14; k++) { var tx = rnd() < 0.5 ? 1.5 + rnd() * 3 : W - 1.5 - rnd() * 3; trees.push([tx, 2 + rnd() * (H - 4), 2.2]); }
+    }
+    if (L.edge === 'palm') this._palms(trees.map(function (t) { return [t[0], t[1], 1.0]; }));
+    else this._leafTrees(trees, L.edge === 'pine');
+    (area.actors || []).forEach(function (a) {
+      var x = a.x / S, z = a.y / S;
+      if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
+      if (a.act === 'knight' || a.act === 'talk') {
+        if (KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
+          self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.label }]);
+          return;
+        }
+      }
+      var glow = a.act === 'rival' || a.act === 'road-rival' ? '#ff6a6a' : a.act === 'legendary' ? '#ffe08a' : '#a8b4ff';
+      self._obelisk({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub, x: x, z: z, glow: glow, h: a.portal ? 2.4 : 1.6 });
+    });
+    var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
+    if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
+    this._forestEdge(L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf');
+    this._motes();
+    this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
+    this.setFollower(cfg.followerId, cfg.follower);
+  };
+
   World3D.prototype.getBuildings = function () {
     var fromBuildings = this.buildings.filter(function (b) { return !!b.act; }).map(function (b) {
       return {
