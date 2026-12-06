@@ -292,6 +292,7 @@
                     return;
                 }
                 if (tagStatus) tagStatus.textContent = doneMessage;
+                if (window.SieglingsCatalogSync) window.SieglingsCatalogSync.notifyCatalogPublished(); // hidden / retitled art reaches open landing pages
                 if (res.d.art) {
                     artCache = res.d.art;
                     var saved = artCache.find(function (p) { return p.id === pieceId; });
@@ -687,6 +688,7 @@
             .then(function (res) {
                 if (!res.ok) return setStatus(res.d?.error || 'Upload failed. Sign in under Live Publishing first.');
                 setStatus('Uploaded ' + res.d.url);
+                if (window.SieglingsCatalogSync) window.SieglingsCatalogSync.notifyCatalogPublished(); // open landing pages refresh their art
                 if (fileInput) fileInput.value = '';
                 if (res.d.art) {
                     artCache = res.d.art;
