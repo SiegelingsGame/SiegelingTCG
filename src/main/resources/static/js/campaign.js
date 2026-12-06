@@ -1043,7 +1043,7 @@
     if (id === 'siegelings') id = state.menuPanel = 'box';
     $('cmMenuBack').hidden = id === 'home';
     var tray = document.querySelector('#cmMenu .cm-tray');
-    if (tray) tray.dataset.panel = id.split(':')[0];
+    if (tray) tray.dataset.trayPanel = id.split(':')[0]; // not data-panel: menuClick treats that as a tap target
     var run = state.run || {};
     var html = '';
     var tabs = '';
