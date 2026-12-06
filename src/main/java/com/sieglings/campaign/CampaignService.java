@@ -145,6 +145,7 @@ public class CampaignService {
             }
             run.currentLandId = landId;
             run.phase = Phase.LAND;
+            run.interior = null;
             run.area = landId;
             run.lastMessage = "You enter " + land.name() + ".";
             return persist(run);
@@ -232,6 +233,7 @@ public class CampaignService {
                 throw new IllegalArgumentException("Unknown area.");
             }
             run.area = clean;
+            run.interior = null;
             if ("wildlands".equals(clean)) {
                 run.lastMessage = "Frostveil lies north, Zephyr Reach west, and Emberfall east.";
             } else if ("sanctuary".equals(clean)) {
@@ -244,6 +246,76 @@ public class CampaignService {
             }
             return persist(run);
         }
+    }
+
+    public CampaignRun visitRoom(String token, String roomId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            if (roomId == null || roomId.isBlank()) {
+                if (run.interior == null) return run;
+                run.interior = null;
+                run.lastMessage = "";
+                return persist(run);
+            }
+            CampaignPlaces.Room room = CampaignPlaces.room(roomId);
+            if (room == null || !room.area().equals(run.area)) {
+                throw new IllegalArgumentException("That door is not in this area.");
+            }
+            if (roomId.equals(run.interior)) return run;
+            if (run.interior != null) throw new IllegalArgumentException("Leave the room first.");
+            run.interior = roomId;
+            run.lastMessage = "";
+            return persist(run);
+        }
+    }
+
+    public CampaignRun buyRoomItem(String token, String itemId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            CampaignPlaces.Room room = CampaignPlaces.room(run.interior);
+            CampaignPlaces.Stock stock = room == null ? null : room.stock().stream()
+                    .filter(entry -> entry.itemId().equals(itemId)).findFirst().orElse(null);
+            if (stock == null) throw new IllegalArgumentException("This shop does not sell that item.");
+            if (run.gold < stock.price()) throw new IllegalArgumentException("You do not have enough campaign gold.");
+            CampaignItems.Item item = CampaignItems.byId(stock.itemId());
+            run.gold -= stock.price();
+            run.items.add(item.id());
+            run.lastMessage = "Bought " + item.name() + " for " + stock.price() + " gold.";
+            journal(run, "item", run.lastMessage);
+            return persist(run);
+        }
+    }
+
+    public CampaignRun advancePlaceQuest(String token, String questId, String action) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            CampaignPlaces.Quest quest = CampaignPlaces.quest(questId);
+            if (quest == null) throw new IllegalArgumentException("Unknown quest.");
+            CampaignPlaces.QuestStage stage = run.placeQuests.getOrDefault(questId, CampaignPlaces.QuestStage.AVAILABLE);
+            if ("accept".equals(action) && quest.room().equals(run.interior) && stage == CampaignPlaces.QuestStage.AVAILABLE) {
+                run.placeQuests.put(questId, CampaignPlaces.QuestStage.ACTIVE);
+                run.lastMessage = quest.brief();
+            } else if ("inspect".equals(action) && run.interior == null && "wildlands".equals(run.area)
+                    && stage == CampaignPlaces.QuestStage.ACTIVE) {
+                run.placeQuests.put(questId, CampaignPlaces.QuestStage.FOUND);
+                run.lastMessage = quest.found();
+            } else if ("claim".equals(action) && quest.room().equals(run.interior) && stage == CampaignPlaces.QuestStage.FOUND) {
+                run.placeQuests.put(questId, CampaignPlaces.QuestStage.COMPLETE);
+                run.gold += quest.reward();
+                run.lastMessage = quest.title() + " complete. Earned " + quest.reward() + " gold.";
+            } else {
+                throw new IllegalArgumentException("That quest step is not available here.");
+            }
+            journal(run, "quest", run.lastMessage);
+            return persist(run);
+        }
+    }
+
+    private static void requireWalking(CampaignRun run) {
+        requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
     }
 
     /**
@@ -321,6 +393,7 @@ public class CampaignService {
     public CampaignRun startWild(String token, String leadCardId, String area) {
         CampaignRun run = require(token);
         synchronized (run) {
+            if (run.interior != null) throw new IllegalArgumentException("Leave the room before starting an encounter.");
             settleArenaIfNeeded(run);
             requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
             String fightArea = area == null || area.isBlank() ? run.area : area.trim().toLowerCase();
@@ -822,6 +895,9 @@ public class CampaignService {
         m.put("siegeSquadMax", CampaignRun.SIEGE_SQUAD_MAX);
         m.put("followerId", run.followerId != null && run.roster.contains(run.followerId) ? run.followerId : run.starterId);
         m.put("area", run.area);
+        m.put("interior", run.interior);
+        m.put("rooms", CampaignPlaces.roomsView());
+        m.put("placeQuests", CampaignPlaces.questsView(run));
         m.put("level", run.level);
         m.put("xp", run.xp);
         m.put("xpToNext", run.level >= CampaignRun.MAX_LEVEL ? 0 : CampaignRun.xpToNext(run.level));

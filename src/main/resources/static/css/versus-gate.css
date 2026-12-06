@@ -1,0 +1,265 @@
+/* ── Versus loading gate (js/loading-gate.js) ─────────────────────────────
+   Phone first: brand, opponent, clash line, you, progress + hint, in one
+   100dvh column that never scrolls. Each half of the screen is tinted with
+   that knight's element. Motion is transform/opacity only (the old gate ran
+   28 glowing particles and several looping box-shadow animations), and the
+   opponent's card flips face up only once its art has decoded.
+   The root keeps .sgl-loading-gate for its z-index (play-next.css) and the
+   fade it inherits from landing.css; layout is overridden here. */
+
+.vg-gate.sgl-loading-gate {
+    --vg-top: #8fb3ff;
+    --vg-bottom: #8fb3ff;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+    align-items: stretch;
+    justify-content: stretch;
+    gap: 0;
+    padding: max(10px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+    background: #070b1c;
+    color: #f4f6fb;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    overflow: hidden;
+}
+
+/* Two element-tinted halves split on a slight diagonal. */
+.vg-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.vg-half { position: absolute; inset: 0; transition: background .5s ease; }
+.vg-half-top {
+    clip-path: polygon(0 0, 100% 0, 100% 46%, 0 54%);
+    background:
+        radial-gradient(ellipse 80% 60% at 70% 28%, color-mix(in srgb, var(--vg-top) 34%, transparent), transparent 70%),
+        linear-gradient(180deg, #0b1230, color-mix(in srgb, var(--vg-top) 12%, #0a0f26));
+}
+.vg-half-bottom {
+    clip-path: polygon(0 54%, 100% 46%, 100% 100%, 0 100%);
+    background:
+        radial-gradient(ellipse 80% 60% at 30% 72%, color-mix(in srgb, var(--vg-bottom) 34%, transparent), transparent 70%),
+        linear-gradient(0deg, #0b1230, color-mix(in srgb, var(--vg-bottom) 12%, #0a0f26));
+}
+
+.vg-brand {
+    position: relative; z-index: 2;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 2px 0 6px;
+    font: 800 13px/1 system-ui, sans-serif;
+    letter-spacing: .34em;
+    text-transform: uppercase;
+    color: #f4cc62;
+}
+.vg-brand img { width: 26px; height: 26px; border-radius: 50%; }
+
+/* ── A side: card + info ── */
+.vg-side {
+    --vg-color: #8fb3ff;
+    position: relative; z-index: 2;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "card info";
+    align-items: center;
+    gap: 14px;
+    min-height: 0;
+    padding: 6px 0;
+}
+.vg-opponent { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "info card"; }
+.vg-opponent .vg-info { text-align: right; align-items: flex-end; }
+.vg-side .vg-card { grid-area: card; }
+.vg-side .vg-info { grid-area: info; }
+
+/* Slide in from the screen edge each side owns. */
+.vg-gate.visible .vg-opponent { animation: vg-in-top .55s cubic-bezier(.2, .8, .3, 1) both; }
+.vg-gate.visible .vg-player { animation: vg-in-bottom .55s cubic-bezier(.2, .8, .3, 1) .08s both; }
+@keyframes vg-in-top { from { transform: translateY(-28px); opacity: 0; } }
+@keyframes vg-in-bottom { from { transform: translateY(28px); opacity: 0; } }
+
+/* ── The card: back (S crest, "?") flips to the knight's face ── */
+.vg-card {
+    height: min(100%, 260px);
+    aspect-ratio: 5 / 7;
+    max-width: 42vw;
+    perspective: 900px;
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .55)) drop-shadow(0 0 14px color-mix(in srgb, var(--vg-color) 45%, transparent));
+}
+.vg-card-inner {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+    transform: rotateY(180deg);
+    transition: transform .7s cubic-bezier(.3, .9, .3, 1.1);
+}
+.vg-side.is-revealed .vg-card-inner { transform: rotateY(0deg); }
+.vg-face {
+    position: absolute; inset: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.vg-back {
+    transform: rotateY(180deg);
+    display: grid; place-items: center;
+    border: 2px solid #c9a04e;
+    background:
+        repeating-linear-gradient(45deg, rgba(244, 204, 98, .07) 0 6px, transparent 6px 14px),
+        radial-gradient(circle at 50% 40%, #1d2d6b, #0a1130 75%);
+}
+.vg-back img { width: 54%; opacity: .9; }
+.vg-back span {
+    position: absolute; bottom: 9%;
+    font: 900 22px/1 ui-rounded, system-ui, sans-serif;
+    color: #f4cc62;
+    text-shadow: 0 0 10px rgba(244, 204, 98, .7);
+}
+/* Face down and waiting: a slow sheen tells the player something is coming. */
+.vg-side:not(.is-revealed) .vg-back::after {
+    content: ""; position: absolute; inset: -30%;
+    background: linear-gradient(105deg, transparent 40%, rgba(255, 236, 180, .22) 50%, transparent 60%);
+    animation: vg-sheen 2.2s ease-in-out infinite;
+}
+@keyframes vg-sheen { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+
+.vg-front { background: #0a1130; }
+.vg-art { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.vg-overlay { position: absolute; inset: 0; }
+.vg-window { position: absolute; left: 8.8%; right: 8.6%; top: 5.7%; bottom: 7.1%; overflow: hidden; }
+.vg-template {
+    position: absolute; inset: 0; pointer-events: none;
+    background: url('/img/knights/siegeknight-card-template.webp') center / 100% 100% no-repeat;
+}
+.vg-overlay.is-corner-crest .vg-window { left: 5.6%; right: 5.6%; top: 4.2%; bottom: 4.1%; }
+.vg-overlay.is-corner-crest .vg-template { background-image: url('/img/knights/siegeknight-card-template-corner-crest.webp'); }
+.vg-sigil {
+    width: 100%; height: 100%; display: grid; place-items: center;
+    font-size: 48px;
+    background: radial-gradient(circle, color-mix(in srgb, var(--vg-color) 40%, transparent), #0a1130 70%);
+    border: 2px solid var(--vg-color); border-radius: 10px;
+}
+
+/* ── Info column ── */
+.vg-info { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.vg-kicker {
+    font: 800 10px/1 system-ui, sans-serif; letter-spacing: .24em; text-transform: uppercase;
+    color: var(--vg-color);
+}
+.vg-player-name {
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 700 13px/1.2 system-ui, sans-serif; color: rgba(228, 232, 246, .75);
+}
+.vg-knight-name {
+    max-width: 100%;
+    font: 900 clamp(19px, 5.6vw, 26px)/1.05 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .6), 0 0 18px color-mix(in srgb, var(--vg-color) 45%, transparent);
+}
+.vg-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 2px; }
+.vg-opponent .vg-meta { justify-content: flex-end; }
+.vg-element:not(:empty) {
+    padding: 3px 9px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--vg-color) 70%, transparent);
+    background: color-mix(in srgb, var(--vg-color) 16%, rgba(6, 10, 25, .7));
+    font: 800 11px/1.2 system-ui, sans-serif; color: color-mix(in srgb, var(--vg-color) 70%, #fff);
+}
+.vg-tier { font: 800 10px/1 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: rgba(228, 232, 246, .55); }
+.vg-abilities { display: grid; gap: 5px; margin-top: 6px; width: 100%; }
+.vg-ability {
+    display: grid; gap: 1px;
+    padding: 5px 8px; border-radius: 8px;
+    background: rgba(4, 8, 22, .55);
+    border-left: 2px solid var(--vg-color);
+    text-align: left;
+}
+.vg-opponent .vg-ability { border-left: 0; border-right: 2px solid var(--vg-color); text-align: right; }
+.vg-ability b { font: 800 9px/1.2 system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--vg-color); }
+.vg-ability span {
+    font: 600 12px/1.3 system-ui, sans-serif; color: rgba(232, 236, 250, .9);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vg-skeleton {
+    display: block; height: 30px; border-radius: 8px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .12), rgba(255, 255, 255, .05)) 0 0 / 200% 100%;
+    animation: vg-skel 1.4s linear infinite;
+}
+.vg-skeleton.is-short { width: 70%; justify-self: end; }
+@keyframes vg-skel { to { background-position: -200% 0; } }
+
+/* ── The clash line through the middle ── */
+.vg-clash { position: relative; z-index: 3; height: 54px; display: grid; place-items: center; }
+.vg-clash-line {
+    position: absolute; left: -16px; right: -16px; top: 50%; height: 3px;
+    transform: rotate(-4.5deg);
+    background: linear-gradient(90deg, var(--vg-bottom), #fff 50%, var(--vg-top));
+    box-shadow: 0 0 14px rgba(255, 255, 255, .5);
+}
+.vg-vs {
+    position: relative;
+    display: grid; place-items: center;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 35%, #2a1d55, #0b0e26 70%);
+    border: 2px solid #f4cc62;
+    font: 900 21px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    letter-spacing: .02em;
+    color: #ffd97a;
+    text-shadow: 0 0 10px rgba(255, 200, 80, .8);
+    box-shadow: 0 0 0 4px rgba(7, 11, 28, .9), 0 0 22px rgba(244, 204, 98, .45);
+    animation: vg-vs-beat 1.6s ease-in-out infinite;
+}
+@keyframes vg-vs-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+/* ── Footer: progress + rotating hint ── */
+.vg-foot { position: relative; z-index: 2; display: grid; gap: 8px; padding-top: 8px; }
+.vg-progress { height: 6px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, .1); }
+.vg-progress-fill {
+    display: block; height: 100%; width: 100%;
+    transform-origin: left center; transform: scaleX(0);
+    background: linear-gradient(90deg, var(--vg-bottom), #f4cc62, var(--vg-top));
+    transition: transform .3s ease;
+}
+.vg-hint {
+    margin: 0; min-height: 3.9em;
+    font: 500 12.5px/1.3 system-ui, sans-serif; text-align: center;
+    color: rgba(228, 232, 246, .82);
+    transition: opacity .3s ease;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vg-hint-kind { margin-right: 6px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: #f4cc62; font-size: 10.5px; }
+.vg-gate.is-hint-fading .vg-hint { opacity: 0; }
+
+/* Short phones: fewer lines, smaller type. */
+@media (max-height: 700px) {
+    .vg-brand { font-size: 11px; padding-bottom: 2px; }
+    .vg-brand img { width: 20px; height: 20px; }
+    .vg-clash { height: 44px; }
+    .vg-vs { width: 44px; height: 44px; font-size: 17px; }
+    .vg-ability { padding: 3px 7px; }
+    .vg-ability span { font-size: 11px; -webkit-line-clamp: 1; }
+    .vg-hint { font-size: 11.5px; min-height: 2.6em; -webkit-line-clamp: 2; }
+}
+
+/* Wide screens: side by side, you on the left, the clash between. */
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
+    .vg-gate.sgl-loading-gate {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        column-gap: 28px;
+        padding: 28px 6vw;
+    }
+    .vg-brand { grid-column: 1 / -1; font-size: 16px; }
+    .vg-player { grid-column: 1; grid-row: 2; }
+    .vg-clash { grid-column: 2; grid-row: 2; height: auto; width: 80px; align-self: stretch; }
+    .vg-opponent { grid-column: 3; grid-row: 2; }
+    .vg-foot { grid-column: 1 / -1; grid-row: 3; max-width: 760px; width: 100%; justify-self: center; }
+    /* Top-aligned so both cards sit level whatever their ability text. */
+    .vg-side, .vg-opponent { grid-template-columns: 1fr; grid-template-areas: "card" "info"; justify-items: center; align-content: start; padding-top: 6vh; }
+    .vg-side .vg-info, .vg-opponent .vg-info { align-items: center; text-align: center; max-width: 340px; }
+    .vg-opponent .vg-meta { justify-content: center; }
+    .vg-card { height: min(46vh, 360px); max-width: none; }
+    .vg-clash-line { left: 50%; right: auto; top: 0; bottom: 0; width: 3px; height: auto; transform: rotate(4deg);
+        background: linear-gradient(180deg, var(--vg-top), #fff 50%, var(--vg-bottom)); }
+    .vg-half-top { clip-path: polygon(54% 0, 100% 0, 100% 100%, 46% 100%); }
+    .vg-half-bottom { clip-path: polygon(0 0, 54% 0, 46% 100%, 0 100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vg-gate .vg-side, .vg-vs, .vg-back::after, .vg-skeleton { animation: none !important; }
+    .vg-card-inner { transition: none; }
+}

@@ -1509,6 +1509,9 @@ const SG_ART_THUMB_WIDTHS = [160, 240, 320, 480, 640, 960];
 // Hand, board and mulligan cards; `selected` (the large inspect view) asks for more.
 const SG_CARD_ART_WIDTH = 640;
 const SG_SELECTED_ART_WIDTH = 960;
+// Knight cards (loadout, HUD, VS gate) share one cut so the gate's preload
+// is already cached when the HUD paints the same knight.
+const SG_KNIGHT_ART_WIDTH = 480;
 
 // [ready-made thumbnail, art mirror, original] for Storage art; [] otherwise.
 function sgArtThumbChain(url, width) {
@@ -3687,6 +3690,10 @@ function syncAllyTargetZoom() {
         }
         return;
     }
+    // The FAB observes body classes and calls this sync again. Only write the
+    // zoom class on entry so the observer can settle and the browser can paint.
+    if (was) return;
+
     // Re-aiming mid glide-back picks the grid up from where it is.
     clearTimeout(allyTargetZoomOutTimer);
     allyTargetZoomOutTimer = null;
@@ -3695,7 +3702,7 @@ function syncAllyTargetZoom() {
     syncAllyTargetZoomGeometry();
     scheduleAllyTargetZoomSettle();
     arenaVoidField.resize();
-    if (!was) arenaVoidField.seed();
+    arenaVoidField.seed();
     arenaVoidField.start();
     // Links and the aiming arrow read cell centres, which the transform moved.
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
@@ -5969,6 +5976,7 @@ function syncActionBarMenuAttention(activeTab = desktopInspectTab) {
 }
 
 function closeDrawer(immediate = false) {
+    const closingTargetPicker = activeDrawer === 'targets';
     if (activeDrawer === 'claim') pendingClaimTarget = null;
     _drawerCloseTimers.forEach(t => clearTimeout(t));
     _drawerCloseTimers = [];
@@ -5999,6 +6007,7 @@ function closeDrawer(immediate = false) {
     });
     activeDrawer = null;
     syncArenaFabTrayFromDrawer();
+    if (closingTargetPicker) scheduleAllyTargetZoomSettle();
 }
 
 function formatPhaseLabel(phase) {
@@ -8696,6 +8705,12 @@ function handleQuitOrNewGame() {
 window.handleQuitOrNewGame = handleQuitOrNewGame;
 
 async function confirmQuitMatch() {
+    if (gameState?.campaign) {
+        if (window.confirm('Return to Adventure? You can resume or withdraw from this duel there.')) {
+            returnToCampaign();
+        }
+        return;
+    }
     const isOnline = Boolean(gameState?.multiplayer && multiplayerSession?.roomId);
     const message = isOnline
         ? 'Quit this match? Your opponent will be notified and wins by forfeit.'
@@ -8880,7 +8895,7 @@ function renderGameOverOverlay() {
     if (subtext && gauntlet) {
         subtext.textContent = `Gauntlet floor ${gauntlet.floor}: ${gauntlet.encounter || 'the next fight'}`;
     } else if (subtext && campaign) {
-        subtext.textContent = `Campaign: ${campaign.encounter || 'duel'}`;
+        subtext.textContent = campaign.encounter || 'Adventure duel';
     } else if (subtext) {
         subtext.textContent = isOnline
             ? `Match vs ${endScreen.opponentName || gameState.enemyName || 'opponent'}`
@@ -10443,8 +10458,9 @@ function renderArenaDockHint() {
     hint.hidden = !message;
     if (hint.textContent !== message) hint.textContent = message;
     // Nothing left to do this setup: End Turn glows from within to guide the
-    // player to it (shield-navigation.css .ab-end-turn-nudge).
-    const nudge = /End Turn to continue\.$/.test(message);
+    // player to it (shield-navigation.css .ab-end-turn-nudge). A ready Knight
+    // ability is optional, so it does not hold the glow back.
+    const nudge = /End Turn (to continue\.|available)$/.test(message);
     document.getElementById('btnDraw')?.classList.toggle('ab-end-turn-nudge', nudge);
 }
 
@@ -11034,13 +11050,17 @@ async function loadGameOptions() {
         loadoutMode = 'preset';
         applyPendingHomeLoadout();
         ensureOwnedTrainerSelected();
-        await applyLobbyIntent();
-        hydrateOnlineStateFromUrl();
+        if (!CAMPAIGN_ENTRY) {
+            await applyLobbyIntent();
+            hydrateOnlineStateFromUrl();
+        }
         hydrateSavedPlayerName();
     syncPlayAuthViews();
         renderLoadoutOptions();
         updateLoadoutSummary();
-        const resumed = await resumeMultiplayerSession() || await resumeGauntletBattle() || await resumeCampaignBattle();
+        const resumed = CAMPAIGN_ENTRY
+            ? await resumeCampaignBattle()
+            : await resumeMultiplayerSession() || await resumeGauntletBattle();
         if (!resumed) {
             syncEntryOverlays();
         }
@@ -11138,6 +11158,15 @@ function normalizeDashboardCardId(id) {
  * in-match trainer serializes them as ability objects. Normalise here, next to
  * the data, so the gate stays a renderer.
  */
+function knightSplashArtChain(url) {
+    const u = String(url || '');
+    if (!u) return [];
+    const chain = sgArtThumbChain(u, SG_KNIGHT_ART_WIDTH);
+    if (chain.length) return chain;
+    const preferred = sgPreferWebp(u);
+    return preferred === u ? [u] : [preferred, u];
+}
+
 function knightSplashInfo(trainer, fallbackName) {
     const text = (v) => (typeof v === 'string' ? v : (v && v.description) || '');
     return {
@@ -11145,6 +11174,8 @@ function knightSplashInfo(trainer, fallbackName) {
         trainerName: trainer?.name || fallbackName || 'SiegeKnight',
         tier: trainer?.tier || '',
         art: trainer?.cardArtUrl || '',
+        artChain: knightSplashArtChain(trainer?.cardArtUrl),
+        artStyle: trainer ? knightArtTransformStyle(trainer) : '',
         artMode: trainer?.cardArtMode || '',
         cardTemplate: trainer?.cardTemplate || '',
         passive: text(trainer?.passive),
@@ -11685,8 +11716,9 @@ function syncArenaFabTrayAction(trayOpen) {
         closeBtn.setAttribute('aria-label', action.sub ? `${action.title} ${action.sub}` : action.title);
         return;
     }
-    quit.textContent = 'Quit Battle';
-    quit.classList.add('is-danger');
+    const campaign = Boolean(gameState?.campaign);
+    quit.textContent = campaign ? 'Return to Adventure' : 'Quit Battle';
+    quit.classList.toggle('is-danger', !campaign);
     quit.classList.remove('is-tray-cancel');
     closeBtn.classList.remove('is-gold', 'is-tray-action', 'is-tray-action-off');
     closeBtn.removeAttribute('aria-disabled');
@@ -11704,8 +11736,9 @@ function syncArenaResultFlanks(active) {
         'btnGameOverGauntlet', 'btnGameOverCampaign', 'btnGameOverMainMenu'
     ].map(id => document.getElementById(id)).filter(Boolean);
     const mainMenu = document.getElementById('btnGameOverMainMenu');
-    const left = active ? entries.find(btn => btn !== mainMenu && !btn.hidden) : null;
-    const right = active && mainMenu && !mainMenu.hidden ? mainMenu : null;
+    const campaignReturn = document.getElementById('btnGameOverCampaign');
+    const left = active ? entries.find(btn => btn !== mainMenu && btn !== campaignReturn && !btn.hidden) : null;
+    const right = active ? [campaignReturn, mainMenu].find(btn => btn && !btn.hidden) : null;
     entries.forEach(btn => {
         if (btn === left || btn === right) {
             if (btn.parentElement !== dock) {
@@ -12501,6 +12534,12 @@ async function resumeCampaignBattle() {
     if (!CAMPAIGN_ENTRY) {
         return false;
     }
+    // This tab belongs to the Adventure duel. Leave any saved lobby available
+    // to the ordinary Play entry without letting its token drive duel actions.
+    multiplayerSession = null;
+    currentRoomStatus = null;
+    clearRoomPolling();
+    clearRoomExpiryTimer();
     const backToRun = () => {
         window.location.replace('/campaign');
         return true;
@@ -13021,8 +13060,34 @@ function renderLoadoutAuthGate(kind) {
     </div>`;
 }
 
+// The deck and knight pickers are sideways strips rebuilt on every pick. iOS
+// Safari snaps a strip back to its start when its children are replaced, which
+// threw the card just picked off-screen; keep each strip where the player left it.
+const LOADOUT_STRIP_IDS = ['deckOptions', 'savedDeckOptions', 'trainerOptions'];
+
 function renderLoadoutOptions() {
     if (!gameOptions) return;
+    const kept = LOADOUT_STRIP_IDS.map((id) => {
+        const el = document.getElementById(id);
+        return el ? [el, el.scrollLeft, el.scrollTop] : null;
+    }).filter((k) => k && (k[1] || k[2]));
+    const overlay = document.getElementById('loadoutOverlay');
+    const stepBefore = overlay?.dataset.loadoutStep;
+    renderLoadoutOptionsContent();
+    // Entering a step scrolls to its pick (revealSelectedLoadoutOption); only a
+    // re-render within the same step keeps the old position.
+    if (!kept.length || overlay?.dataset.loadoutStep !== stepBefore) return;
+    const restore = () => kept.forEach(([el, left, top]) => {
+        if (!el.isConnected) return;
+        if (Math.abs(el.scrollLeft - left) > 1) el.scrollLeft = left;
+        if (Math.abs(el.scrollTop - top) > 1) el.scrollTop = top;
+    });
+    restore();
+    // Again once the new cards have laid out (their art can widen the strip late).
+    requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
+}
+
+function renderLoadoutOptionsContent() {
     const accountNote = document.getElementById('loadoutAccountNote');
     if (accountNote) {
         const profile = authState.profile;
@@ -13144,7 +13209,7 @@ function renderLoadoutOptions() {
             return `<button type="button" class="knight-card knight-full-card-art${holoClass}${selected}${recommended} rarity-frame-${rarityClass} el-${trainer.element.toLowerCase()}" data-trainer-id="${escapeHtmlAttribute(trainer.id)}" style="--knight-color:${elHex};--knight-glow:${hexToRgba(elHex, 0.36)}" onclick="selectTrainerOption('${trainer.id}')" aria-pressed="${trainer.id === selectedTrainerId ? 'true' : 'false'}">
                 ${topRibbon}
                 ${levelBadge}
-                <img ${webpImgAttrs(fullCardArtUrl)} alt="${escapeHtmlAttribute(trainer.name || 'SiegeKnight card')}" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}>
+                <img ${webpImgAttrs(fullCardArtUrl, SG_KNIGHT_ART_WIDTH)} alt="${escapeHtmlAttribute(trainer.name || 'SiegeKnight card')}" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}>
                 ${holoOverlay}
                 ${knightCardBody}
             </button>`;
@@ -13160,7 +13225,7 @@ function renderLoadoutOptions() {
             return `<button type="button" class="knight-card knight-full-card-art knight-overlay-art${knightTemplateClass(trainer)}${holoClass}${selected}${recommended} rarity-frame-${rarityClass} el-${trainer.element.toLowerCase()}" data-trainer-id="${escapeHtmlAttribute(trainer.id)}" style="--knight-color:${elHex};--knight-glow:${hexToRgba(elHex, 0.36)};${siegeknightCardBackStyle()}" onclick="selectTrainerOption('${trainer.id}')" aria-pressed="${trainer.id === selectedTrainerId ? 'true' : 'false'}">
                 ${topRibbon}
                 ${levelBadge}
-                <div class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(fullCardArtUrl)} alt="" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}></div>
+                <div class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(fullCardArtUrl, SG_KNIGHT_ART_WIDTH)} alt="" loading="eager" decoding="async"${knightArtStyleAttr(trainer)}></div>
                 <div class="knight-card-template" aria-hidden="true"></div>
                 ${holoOverlay}
                 ${knightCardBody}
@@ -13349,7 +13414,7 @@ function renderLoadoutCommanderArt(trainer) {
 
     if (artUrl && artMode === 'FULL_CARD') {
         return `<div class="preview-knight-icon has-knight-art has-knight-fullart">
-            <img class="preview-knight-art-img" ${webpImgAttrs(artUrl)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" loading="lazy"${knightArtStyleAttr(trainer)}>
+            <img class="preview-knight-art-img" ${webpImgAttrs(artUrl, SG_SELECTED_ART_WIDTH)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" loading="lazy"${knightArtStyleAttr(trainer)}>
         </div>`;
     }
     if (artUrl && artMode === 'OVERLAY') {
@@ -14798,6 +14863,8 @@ function renderDomLegacy() {
     syncFocusedCardUi();
     renderMulliganOverlay();
     renderLog();
+    // The battle panel reads the dock class to choose its move layout on the first render.
+    syncEntryOverlays();
     renderBattlePanel();
     renderBattlePassButton();
     if (document.body.classList.contains('arena-fab-docked')) syncArenaBattleFabFace();
@@ -14810,7 +14877,6 @@ function renderDomLegacy() {
     applyInteractionState();
     renderElementKey();
     syncMobileInfoTab();
-    syncEntryOverlays();
     maybeRefreshProfileAfterGame();
     updateQuitOrNewGameButton();
 
@@ -15495,7 +15561,7 @@ function knightHudCardInnerHtml(trainer) {
         // The HUD frame is a fixed 5:7 box shared with overlay art so both modes
         // size identically; the dashboard crop/scale transform — tuned for the
         // framed loadout/binder — is intentionally not applied here.
-        return `<img class="hud-knight-art-img" ${webpImgAttrs(url)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" decoding="async">${details}`;
+        return `<img class="hud-knight-art-img" ${webpImgAttrs(url, SG_KNIGHT_ART_WIDTH)} alt="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" decoding="async">${details}`;
     }
     return `<img class="hud-knight-art-img hud-knight-art-template" ${webpImgAttrs(SIEGEKNIGHT_CARD_TEMPLATE)} alt="" aria-hidden="true"><span class="hud-knight-art-sigil">${elementEmoji(trainer?.element)}</span>${details}`;
 }
@@ -15505,7 +15571,7 @@ function knightHudOverlayCardInnerHtml(trainer, url) {
     const elementHex = getElementHex(element);
     const cardStyle = `--knight-color:${elementHex};--knight-glow:${hexToRgba(elementHex, 0.36)};${siegeknightCardBackStyle()}`;
     return `<span class="hud-knight-art-card hud-knight-art-overlay${knightTemplateClass(trainer)}" role="img" aria-label="${escapeHtmlAttribute(trainer?.name || 'SiegeKnight card')}" style="${escapeHtmlAttribute(cardStyle)}">
-        <span class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(url)} alt="" loading="lazy"${knightArtStyleAttr(trainer)}></span>
+        <span class="knight-overlay-art-window"><img class="knight-overlay-art-img" ${webpImgAttrs(url, SG_KNIGHT_ART_WIDTH)} alt="" loading="lazy"${knightArtStyleAttr(trainer)}></span>
         <span class="knight-card-template" aria-hidden="true"></span>
     </span>`;
 }

@@ -23,6 +23,56 @@ Original prompt: Update the tutorials with the new fab layout for all modes
     - The mulligan step ringed Pylook, and tapping it advanced to `mulligan-redraw` with the ring on "Redraw 1 card".
     - After the redraw, the tutorial moved on to the `hud` step in the DRAW phase.
     - `tests/arena-tutorial-copy-check.cjs` hard-codes `/workspace` and old pins (v7/v3/v258), so it is stale on main. Its mulligan checks pass when it is pointed at this checkout.
+- December 5, 2026 **Adventure village interiors and side quests.** Sanctuary City now has walk-in Sunleaf Provisions, Ember & Anvil, and Scout Lodge. Rooms share the outdoor oblique camera and movement with their own collision, furnishings, and doors. Adventure draws on a two-CSS-pixel art grid with PixelForge torch and hearth loops and readable map labels. The door and quest patterns are based on [AnimeVsPlus2](https://github.com/SiegelingsGame/AnimeVsPlus2). Shops use campaign gold and the existing held-item bag. Missing Supplies and The Cold Beacon lead into the Wildlands and pay once on return. The server saves interior location and quest stages.
+  - Compiled and passed all 16 CampaignServiceTest tests with Byte Buddy's experimental flag for the local JDK 25. Verified with the real local Spring Boot server in Chromium at phone and desktop sizes. Walked through all three doors, reloaded inside a shop, checked gold and bag after purchase, and completed both quest routes and reward claims. No page errors. Script pins are `campaign-adventure-map.js?v=8`, `campaign-rooms.js?v=1`, `campaign.js?v=27`, and `campaign.css?v=23`.
+
+- December 5, 2026 **Siege drag targeting lines.** The old line started inside the dragged card and painted behind it, so the card could cover the entire arc. The SVG faded in over 120 ms and rebuilt its children each frame. Now it starts at the caster, paints over the card, and updates persistent SVG nodes at full opacity on its first frame. Verified Adventure wild and regular Siege at 390×844 in Chromium and WebKit, including locked target, exactly one action request, and cleanup after drop. `adventure.js?v=211`, `adventure.css?v=138`.
+
+- December 5, 2026 **Siege drag arrow origin.** The arrow follows the centre of the floating card in both regular Siege and Adventure wild battles. Measure the ghost once, then reuse its pointer offset as it moves. The SVG stays above the ghost and appears at full opacity on the first drag frame. `adventure.js?v=212`.
+
+- December 5, 2026 **Adventure Siege battle FAB.** Mount the shared shield navigation before the campaign wild-battle boot branch so portrait battles have the knight menu, AP, and End Turn. Reproduced the missing FAB against production and checked the patched script using a captured campaign battle response in Chromium and WebKit at 390×844, plus the stock landscape HUD at 844×390. `adventure.js?v=210`.
+
+- December 5, 2026 **Battle Table ally-target freeze.** Newt’s Charger exposed a loop where the Arena FAB’s body-class observer called the ally zoom again, and the zoom rewrote the observed class on every call. Zoom now writes the class only on entry and remeasures when the target picker closes. Bumped `game.js?v=395` on all seven pages that load it.
+  - Reproduced the stalled tap before the fix. At 390×844 in Chromium and WebKit, the class mutations now settle. Cancel and re-aim work, selecting Newt sends one Charger action, and the mock response shows +2 Electric overcharge and advances to Setup. Tested both the target tray and tapping the board.
+
+- December 5, 2026 **Battle Table: the VS loading screen is rebuilt as a Versus face-off, and it loads faster.**
+  - **Change (`loading-gate.js?v=10`, new `css/versus-gate.css?v=1` in `play.html`, `game.js?v=394` on every page that loads it).**
+    - **Why the enemy image went missing.**
+      - The gate rebuilt its whole DOM on the second `show()` (when the real opponent arrived), then `hide()` faded it out about 240ms later, before the opponent's 2–3 MB original PNG had downloaded.
+      - It also ran 28 glowing particles and several looping box-shadow animations.
+    - **The new layout.**
+      - On phones: the opponent sits on top (info left, card right), a VS clash line runs through the middle, and you sit below. Each half is tinted with that knight's element.
+      - On wide screens the two sides stand side by side.
+      - The opponent's card starts face down (S crest, "?", skeleton ability rows) and flips over only once its art has actually decoded (`new Image()` + `decode()`).
+    - **Timing.** `hide()` waits for the reveal (up to 1.6s) and holds it for 0.9s.
+    - **Updating in place.** A second `show()` updates each side in place, so the player's `<img>` is never re-requested.
+    - **Smaller art.** Art comes from `knightSplashInfo`'s new `artChain` (the w480 WebP thumbnail → art mirror → original), and `artStyle` carries the dashboard art offset/scale.
+    - **Shared cache.** Loadout knight cards and the HUD now ask for the same w480 cut (`SG_KNIGHT_ART_WIDTH`), so the gate's preload is already cached when the match paints. The knight preview uses w960.
+    - **Motion.** Animations are transform/opacity only. Reduced motion makes them instant.
+  - **Verification.**
+    - `node --check` on `game.js` and `loading-gate.js`.
+    - A headless-Chromium harness at 390×844, 375×667, 320×568 and 1920×1080, with the opponent art delayed by 900ms:
+      - The mystery opponent stayed face down, then gained `is-revealed` once its image had loaded (naturalWidth 720).
+      - The player's `<img>` node was the same element after the second `show()`.
+      - No side, footer or brand overflowed the viewport.
+      - The gate hid about 2.06s after `hide()`.
+    - `play.html` booted with no page errors.
+    - `knightSplashInfo` returned the w480 thumbnail chain and the transform style for a Storage-hosted OVERLAY knight.
+
+- December 5, 2026 **Arena: End Turn glows red when setup is done, even with the Knight ready.**
+  - **Change (`game.js?v=393`, same PR as the deck-strip fix).** `renderArenaDockHint` turns on End Turn's red nudge (`.ab-end-turn-nudge`) when the dock hint ends "End Turn to continue." With no playable cards and nothing to claim but the Knight's ability still ready, the hint reads "Knight ready · End Turn available", so the glow stayed off (reported at T1 with the counter at 0). The Knight is optional, so that hint now turns the glow on too.
+  - **Verification.** `node --check js/game.js`. In headless Chromium on `play.html`, `getArenaDockHint` was stubbed and `renderArenaDockHint` run for each case:
+    - "Knight ready · End Turn available" and "Setup actions spent. End Turn to continue." add the class.
+    - "Knight ready · 2 cards playable" and the claim hint do not.
+    - No page errors.
+
+- December 5, 2026 **Play menu: picking a deck no longer throws the deck strip back to the start.**
+  - **Change (`game.js?v=393` on every page that loads it; `main` had pages at both 391 and 392).**
+    - **The bug.** On phones the Deck step is a sideways strip. A pick rebuilds it (`renderLoadoutOptions` replaces `#deckOptions`' children), and on iOS Safari the strip then snapped back to its first card. Reported: picking Aquatic Overflow (third card) left the view on Blazing Core, with the pick off-screen. The selection itself was saved correctly.
+    - **The fix.** `renderLoadoutOptions` is now a wrapper around `renderLoadoutOptionsContent`. It records the scroll of `#deckOptions`, `#savedDeckOptions` and `#trainerOptions`, then restores it right after the rebuild and again on the next two frames. It skips the restore when the step changed, so `revealSelectedLoadoutOption` still brings the pick into view on entering a step.
+  - **Verification.** `node --check js/game.js`. WebKit is not installed here, so this used headless Chromium at 390×844 with the live `/api/game/options` deck list and every preset unlocked.
+    - The strip was scrolled to the end (329px). `renderLoadoutOptionsContent` was wrapped to force `scrollLeft = 0` after each rebuild, as Safari does.
+    - Clicking a deck: the simulated reset ran once and hit 0, the strip ended at 329, and the selected card was fully in view. No page errors.
 
 - December 5, 2026 **The turn's draw reveal names the phase, and the duplicate Setup Phase banner is gone.**
   - **What.** Drawing at the start of a turn showed the card reveal ("Ability resolved · 1 card drawn") with the full-screen SETUP PHASE banner stacked behind it. `game.js?v=392` changes two things:
@@ -9430,3 +9480,7 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - November 29, 2026 **Arena results share the SiegeKnight dock.** The result panel meets the dock rim. Play Again and Main Menu use the flanks in solo play, and the medallion still opens match options and shield navigation. Online Rematch, Advanced Tutorial, and Gauntlet or Campaign return keep their existing handlers. Pins are style.css v326, shield-navigation.css v28, and game.js v373.
 
   Playwright passed the solo result flow at 320x568, 390x844, 844x390, and 1920x1080 in Chromium and WebKit. Checked replay, the Main Menu handler, Battle Log, shield navigation, and the mid-match menu. Chromium also checked online rematch and the tutorial, Gauntlet, and Campaign result actions.
+
+- December 5, 2026 **Adventure battle trays and return flow.** Wild Siege uses the same move, aim, card pile, and turn ledger trays as an expedition. The aim action displays a waiting state during battle playback, and the battle menu returns to Adventure with the encounter available to resume. Adventure Arena resumes the Adventure duel even if an online lobby is saved, mounts the usual mobile move tray on the first render, and offers Return to Adventure both mid-duel and from the result dock.
+
+  Verified wild targeting, card piles, Quick Move, ledger, round advance, resume, and the result return with Playwright against a local campaign server. Adventure Arena passed its opening hand, setup, move tray, target picker, battle log, resume, and result return in Chromium and WebKit. Card-origin drag arrows passed in both Siege modes on both engines. All 32 focused Campaign and Siege tests passed.
