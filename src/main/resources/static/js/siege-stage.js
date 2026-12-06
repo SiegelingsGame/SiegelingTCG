@@ -474,15 +474,31 @@
   }
 
   // ---- loop ----------------------------------------------------------------
+  function measure(stage) {
+    var b = stage.getBoundingClientRect();
+    return { w: Math.round(b.width), h: Math.round(b.height) };
+  }
+
   function frame(ts) {
     raf = 0;
     if (!cur) return;
     var st = cur;
     if (!st.stage.isConnected || st.stage.closest('.hidden')) { hide(); return; }
     var t = ts / 1000;
-    var sb = st.stage.getBoundingClientRect();
-    var W = Math.round(sb.width), H = Math.round(sb.height);
+    // Reading the stage's box here every frame forced a full style and layout
+    // pass 60 times a second; during a battle's animations that pass covered
+    // the whole battlefield and was most of the main thread on phones. The
+    // size comes from a ResizeObserver instead (a slow re-measure without one).
+    if (!st.size || (!st.ro && ts - st.sizeAt > 500)) { st.size = measure(st.stage); st.sizeAt = ts; }
+    var W = st.size.w, H = st.size.h;
     if (!W || !H) { raf = requestAnimationFrame(frame); return; }
+    var battle = st.kind === 'battle';
+    // A battle stop only shows its motes, which drift a fraction of an art
+    // pixel per frame: 30fps (two steps per paint) looks the same and halves
+    // the canvas repaints competing with the battle's own animations.
+    if (battle && st.drawnAt != null && ts - st.drawnAt < 30) { raf = requestAnimationFrame(frame); return; }
+    var steps = battle && st.drawnAt != null && ts - st.drawnAt < 60 ? 2 : 1;
+    st.drawnAt = ts;
     // One art pixel = scale CSS pixels: about 3 on a phone, more on a big stage.
     var scale = Math.max(2, Math.round(H / 290));
     var pscale = Math.max(2, Math.round(H / PROP_ART[st.kind]));
@@ -491,6 +507,18 @@
     // CSS size is a whole multiple of the art size, so every art pixel is square
     function fit(c, cw, ch, k) { if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; c.style.width = (cw * k) + 'px'; c.style.height = (ch * k) + 'px'; } }
     fit(st.layers.back, pw, ph, pscale); fit(st.layers.light, w, h, scale); fit(st.layers.motes, w, h, scale);
+    // The battle stop draws no prop and no light (both layers are hidden in
+    // adventure.css), so it skips the anchor measure and those two canvases.
+    if (battle) {
+      if (!reduceMotion) {
+        var bmg = st.layers.motes.getContext('2d');
+        bmg.clearRect(0, 0, w, h);
+        for (var i = 0; i < steps; i++) stepMotes(st, w, h, t);
+        drawMotes(bmg, st.motes);
+      }
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     if (!st.anchor || ts - st.anchorAt > 400) { st.anchor = anchorFor(st.kind, st.stage); st.anchorAt = ts; }
     var ax = Math.round(st.anchor.x / pscale), ay = Math.round(st.anchor.y / pscale);
     var k2 = pscale / scale; // prop pixels → light/particle pixels
@@ -607,6 +635,11 @@
     if (!same) {
       hide();
       cur = { screenId: screenId, kind: kind, stage: stage, layers: ensureLayers(stage), S: {}, motes: [], sparks: [] };
+      if (typeof ResizeObserver === 'function') {
+        var st = cur;
+        st.ro = new ResizeObserver(function () { st.size = measure(st.stage); st.anchor = null; });
+        st.ro.observe(stage);
+      }
       stage.classList.add('has-stage-fx');
       stage.dataset.stageKind = kind;
     }
@@ -618,6 +651,7 @@
   function hide() {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    if (cur && cur.ro) cur.ro.disconnect();
     if (cur && cur.stage) {
       cur.stage.classList.remove('has-stage-fx');
       [cur.layers.back, cur.layers.light, cur.layers.motes].forEach(function (c) { var g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); });

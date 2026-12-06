@@ -967,10 +967,12 @@ body.siege-fab[data-screen="battleScreen"] .battle-stage {
 }
 body.siege-fab[data-screen="battleScreen"] .battle-map,
 body.siege-fab[data-screen="battleScreen"] .stage-ground { display: none; }
+/* Opaque enough to read without a backdrop blur, which the moving runners and
+   stage motes under it made the phone recompute every frame. */
 body.siege-fab[data-screen="battleScreen"] .speed-track {
-  background: rgba(10, 12, 30, .72);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(10, 12, 30, .82);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 /* The hand runs to the glass on both sides, so cards past the fan's edges
    slide off-screen instead of stopping at a hard line 10px in. That line was
