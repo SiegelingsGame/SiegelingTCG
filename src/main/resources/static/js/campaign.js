@@ -358,6 +358,8 @@
       openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label);
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
+    } else if (act === 'villager') {
+      talkTo(actor.person, actor, null);
     } else if (act === 'legendary') {
       openPreBattle({ kind: act }, actor.label);
     }
@@ -385,7 +387,7 @@
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     legendary: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
-    talk: '\u275D', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
+    talk: '\u275D', villager: '\u275D', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726'
   };
   function syncActButton(near, text) {

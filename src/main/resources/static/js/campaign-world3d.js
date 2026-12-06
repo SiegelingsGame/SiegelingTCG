@@ -1304,19 +1304,29 @@
     this.circles.push({ x: x - 3, z: z + 0.8, r: 0.5 }, { x: x + 3, z: z + 0.9, r: 0.5 });
   };
 
-  /** Ambient villagers: Bob-sheet sprites in assorted tints that wander near their post. No prompts; they make the route feel lived-in. */
-  World3D.prototype._travelers = function (spots) {
+  /** Villagers: Bob-sheet sprites in assorted tints that wander near their post; a speech bubble marks them as talkable. */
+  World3D.prototype._travelers = function (list) {
     var self = this, tints = ['#ffffff', '#ffb3a8', '#a8d8ff', '#c8ffb0', '#ffe08a', '#e0b0ff'];
     if (!this.bobTex) return;
-    spots.forEach(function (sp, i) {
+    if (!this.bubbleTex) {
+      this.bubbleTex = canvasTex(32, 32, function (g) {
+        g.fillStyle = '#2b2233'; g.beginPath(); g.arc(16, 13, 12, 0, 6.3); g.fill(); g.fillRect(10, 20, 6, 8);
+        g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(16, 13, 10, 0, 6.3); g.fill(); g.fillRect(11, 19, 5, 8);
+        g.fillStyle = '#2b2233'; [10, 16, 22].forEach(function (dx) { g.fillRect(dx - 1, 12, 3, 3); });
+      });
+      this.bubbleTex.userData.shared = true;
+    }
+    list.forEach(function (v, i) {
       var a = self._actorMesh(1.28, 1.6, true);
       a.mesh.material.color.set(tints[i % tints.length]);
       self._setActorTex(a, self.bobTex['down-idle']);
-      a.mesh.position.set(sp[0], 0, sp[1]); a.shadow.position.set(sp[0], 0.012, sp[1]);
+      a.mesh.position.set(v.x, 0, v.z); a.shadow.position.set(v.x, 0.012, v.z);
+      var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: self.bubbleTex, transparent: true, depthWrite: false }));
+      bubble.scale.set(0.55, 0.55, 1); bubble.position.set(v.x, 1.95, v.z); self.scene.add(bubble);
       self.npcs.push({
-        kind: 'knight', knightId: 'traveler-' + i, a: a, tex: self.bobTex,
-        hx: sp[0], hz: sp[1], x: sp[0], z: sp[1], tx: sp[0], tz: sp[1],
-        wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: sp[2] || 2
+        kind: 'knight', knightId: v.id, a: a, tex: self.bobTex, bubble: bubble,
+        hx: v.x, hz: v.z, x: v.x, z: v.z, tx: v.x, tz: v.z,
+        wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: 2.2
       });
     });
   };
@@ -2266,10 +2276,6 @@
       if (o.kind === 'hamlet') self._paperTown({ id: 'hamlet-' + o.name, x: o.x / S, z: o.y / S, theme: o.theme, small: true });
       else if (o.kind === 'cave') self._cave(o.x / S, o.y / S, crng);
     });
-    // Ambient travellers: a villager outside every hamlet, one in each meadow and a few wandering the roads.
-    this._travelers(ex.pois.filter(function (o) { return o.kind === 'hamlet'; }).map(function (o) { return [o.x / S, (o.y + 135) / S, 2.2]; })
-      .concat(ex.meadows.map(function (m) { return [(m[0] + 120) / S, (m[1] + 120) / S, 3]; }))
-      .concat(area.id === 'wildlands' ? [[2500, 3500], [1800, 2150], [3300, 2090], [2480, 1900], [3000, 1250]].map(function (q) { return [(q[0] + 240) / S, (q[1] + 240) / S, 2.5]; }) : []));
     var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     (area.props || []).forEach(function (p, i) {
       var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
@@ -2373,8 +2379,10 @@
     }
     if (L.edge === 'palm' && !autumn) this._palms(trees.map(function (t) { return [t[0], t[1], 1.0]; }));
     else this._leafTrees(trees, L.edge === 'pine');
+    var villagers = [];
     (area.actors || []).forEach(function (a) {
       var x = a.x / S, z = a.y / S;
+      if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label }); return; }
       if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
       if (a.act === 'knight' || a.act === 'talk') {
         if (KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
@@ -2394,6 +2402,7 @@
       var glow = a.act === 'rival' || a.act === 'road-rival' ? '#ff6a6a' : a.act === 'legendary' ? '#ffe08a' : '#a8b4ff';
       self._obelisk({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub, x: x, z: z, glow: glow, h: a.portal ? 2.4 : 1.6 });
     });
+    if (villagers.length) this._travelers(villagers);
     var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
     this._outskirts(ex, S, area);
@@ -2686,6 +2695,7 @@
         }
         n.a.mesh.position.set(n.x, 0, n.z);
         n.a.shadow.position.set(n.x, 0.012, n.z);
+        if (n.bubble) n.bubble.position.set(n.x, 1.95 + Math.sin((t + n.phase) / 380) * 0.06, n.z);
         var pose = n.moving ? ['idle', 'walk-a', 'idle', 'walk-b'][Math.floor((t + n.phase) / 120) & 3] : 'idle';
         self._setActorTex(n.a, n.tex[(n.dir || 'down') + '-' + pose] || n.tex['down-idle']);
         return;

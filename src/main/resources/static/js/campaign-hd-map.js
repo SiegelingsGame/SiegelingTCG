@@ -76,6 +76,10 @@
     }
 
     actorPosition(actor) {
+      if (this.hd && actor.act === 'villager' && this.world3d) {
+        var vn = (this.world3d.npcs || []).filter(function (n) { return n.knightId === actor.person; })[0];
+        if (vn) { var vp = this.padFor(this.area); return { x: vn.x * TILE - vp.l, y: vn.z * TILE - vp.t }; }
+      }
       if (this.hd && actor.roam && this.world3d) {
         var hot = (this.world3d.npcHotspots || []).filter(function (n) { return n.cardId === actor.cardId; })[0];
         var pad = this.padFor(this.area);

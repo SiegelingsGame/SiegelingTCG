@@ -174,6 +174,15 @@
     [[2460, 1500], [3000, 1300], [3400, 1120], [3600, 1090]]
   ];
 
+  // Villagers on the Wildlands route: a dialogue tree id and a spot beside each hamlet, meadow and road.
+  const WILD_VILLAGERS = [
+    ['v-dewmoor', 2900, 3735], ['v-fernhollow', 2000, 3435], ['v-crossgate', 2900, 2485], ['v-windrow', 1750, 1885],
+    ['v-pinecrest', 2900, 915], ['v-ashgrove', 3700, 1835], ['v-tinker', 1050, 2635], ['v-harrow', 3950, 2735],
+    ['v-mossbank', 3300, 3085], ['v-galemoor', 1100, 1785], ['v-cinderrest', 4400, 1585], ['v-frostpine', 1800, 835],
+    ['v-meadow-0', 1620, 3440], ['v-meadow-1', 3420, 2680], ['v-meadow-2', 1520, 1130],
+    ['v-road-0', 2560, 3500], ['v-road-1', 1800, 2200], ['v-road-2', 3300, 2150], ['v-road-3', 2560, 1900], ['v-road-4', 3000, 1300]
+  ];
+
   function describeArea(run) {
     const interior = CampaignRooms.room(run);
     if (interior) return interior;
@@ -203,8 +212,11 @@
         const spots = [[1440, 3260], [1580, 3370], [3240, 2520], [3390, 2620], [1340, 960], [1470, 1070]];
         return trainer(...spots[i], card.name, 'wild-foe', { card, cardId: card.id, roam: i + 1 });
       });
+      const dialogue = window.CampaignDialogue;
+      const villagers = WILD_VILLAGERS.map(([tree, x, y]) =>
+        trainer(x, y, (dialogue && dialogue.trees[tree] && dialogue.trees[tree].speaker) || 'Villager', 'villager', { person: tree }));
       return {
-        id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(wilds),
+        id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, wilds),
         roads: WILD_ROADS,
         props: [
           { ...prop(2500, 4116, 'sanctuary-gate', 322, 150), passage: 52 }
@@ -484,6 +496,7 @@
     actionLabel(actor) {
       if (actor.doorway) return 'Enter ' + actor.label;
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
+      if (actor.act === 'villager') return 'Talk to ' + actor.label;
       if (actor.act === 'wild-foe' || actor.act === 'knight' || actor.act === 'rival' || actor.act === 'road-rival') {
         return 'Challenge ' + actor.label;
       }
