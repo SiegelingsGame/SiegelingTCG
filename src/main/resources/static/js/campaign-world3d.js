@@ -1674,9 +1674,43 @@
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
+  /** Instanced bushes, flower dots and rocks (cosmetic, no collision except rocks over 0.3). */
+  World3D.prototype._clutter = function (bushes, flowers, rocks) {
+    var S = this.scene, L = this.L, rnd = this.rnd, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), i;
+    if (bushes.length) {
+      var bm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), bushes.length);
+      bushes.forEach(function (b, k) { m4.compose(V3(b[0], b[2] * 0.55, b[1]), q, V3(b[2], b[2] * 0.7, b[2])); bm.setMatrixAt(k, m4); bm.setColorAt(k, col(pick(rnd, L.leaf))); });
+      bm.castShadow = bm.receiveShadow = true; S.add(bm);
+    }
+    if (flowers.length) {
+      var fm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 5, 4), new THREE.MeshLambertMaterial({ color: col('#ffffff') }), flowers.length);
+      var fc = ['#ffffff', '#ffd84a', '#ff8fb8', '#b48cff', '#ff7a5a'];
+      flowers.forEach(function (f, k) { m4.makeTranslation(f[0], 0.08, f[1]); fm.setMatrixAt(k, m4); fm.setColorAt(k, col(fc[k % fc.length])); });
+      S.add(fm);
+    }
+    if (rocks.length) {
+      var rm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks.length);
+      var self = this;
+      rocks.forEach(function (r, k) {
+        var rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3));
+        m4.compose(V3(r[0], r[2] * 0.5, r[1]), rq, V3(r[2] * 1.2, r[2] * 0.8, r[2]));
+        rm.setMatrixAt(k, m4); rm.setColorAt(k, col(pick(rnd, ['#9a948a', '#8a847a', '#aaa498'])));
+        if (r[2] > 0.3) self.circles.push({ x: r[0], z: r[1], r: r[2] });
+      });
+      rm.castShadow = rm.receiveShadow = true; S.add(rm);
+    }
+  };
+
   // ------------------------------------------------------------------ generic areas (same description as the 2D map)
   var AREA_LOOK = { city: 'oasis', wild: 'verdant', fire: 'ember', ice: 'frost', wind: 'verdant', water: 'tide', earth: 'verdant', electric: 'storm' };
   var AREA_PX = 40; // map pixels per 3D tile
+  /** Smooth value noise (0..1) so sand and grass form natural patches instead of a checkerboard. */
+  function patchNoise(x, z) {
+    function n(i, j) { return (hash(i * 92821 + j * 68917) % 1000) / 1000; }
+    var fx = x / 4, fz = z / 4, ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+    tx = tx * tx * (3 - 2 * tx); tz = tz * tz * (3 - 2 * tz);
+    return (n(ix, iz) * (1 - tx) + n(ix + 1, iz) * tx) * (1 - tz) + (n(ix, iz + 1) * (1 - tx) + n(ix + 1, iz + 1) * tx) * tz;
+  }
   function segDist(x, y, a, b) {
     var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(x - a[0] - f * dx, y - a[1] - f * dy);
@@ -1693,12 +1727,51 @@
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
     this._newScene(AREA_LOOK[area.palette] || 'verdant', W, H, hash(area.id));
     var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
+    var aprops = area.props || [], aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S;
+    function nearOnSeg(x, y, a, b) {
+      var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return [a[0] + f * dx, a[1] + f * dy];
+    }
+    function roadD(x, y) {
+      var best = 1e9;
+      roads.forEach(function (pts) { for (var i = 1; i < pts.length; i++) best = Math.min(best, segDist(x, y, pts[i - 1], pts[i])); });
+      return best;
+    }
+    function roadNear(x, y) {
+      var best = 1e9, at = null;
+      roads.forEach(function (pts) { for (var i = 1; i < pts.length; i++) { var q = nearOnSeg(x, y, pts[i - 1], pts[i]), dd = Math.hypot(q[0] - x, q[1] - y); if (dd < best) { best = dd; at = q; } } });
+      return at;
+    }
+    function hit(r, q, pad) { return r[0] < q[2] + pad && r[2] > q[0] - pad && r[1] < q[3] + pad && r[3] > q[1] - pad; }
+    if (city) {
+      // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
+      var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
+      var blockers = aprops.map(function (q) { return [q.x - q.w / 2, q.y - q.h, q.x + q.w / 2, q.y]; });
+      for (var gy = 140; gy < PH - 110 && fillers.length < 9; gy += 130) {
+        for (var gx = 110; gx < PW - 100 && fillers.length < 9; gx += 160) {
+          var fx = gx + (fr() - 0.5) * 70, fy = gy + (fr() - 0.5) * 50, fw = fr() < 0.4 ? 4 : 3, fd = 3;
+          var rect = [fx - fw * S / 2, fy - fd * S, fx + fw * S / 2, fy];
+          var ok = rect[0] > 80 && rect[2] < PW - 80 && rect[1] > 80 && rect[3] < PH - 110;
+          ok = ok && roadD(fx, fy - fd * S / 2) < 280;
+          [[rect[0], rect[1]], [rect[2], rect[1]], [rect[0], rect[3]], [rect[2], rect[3]], [fx, fy - fd * S / 2]].forEach(function (c) { if (roadD(c[0], c[1]) < 66) ok = false; });
+          blockers.forEach(function (q) { if (hit(rect, q, 46)) ok = false; });
+          aactors.forEach(function (a) { if (hit(rect, [a.x - 30, a.y - 30, a.x + 30, a.y + 30], 55)) ok = false; });
+          if (area.spawn && hit(rect, [area.spawn[0] - 30, area.spawn[1] - 30, area.spawn[0] + 30, area.spawn[1] + 30], 60)) ok = false;
+          if (!ok) continue;
+          var door = [Math.round(fx / S) * S, fy + 14], to = roadNear(door[0], door[1]);
+          blockers.push(rect);
+          fillers.push({ x: fx, y: fy, w: fw, d: fd, theme: pick(fr, themes), wallH: 2.2 + fr() * 0.7, rect: rect, door: door });
+          if (to) paths.push([door, [to[0], to[1]]]);
+        }
+      }
+    }
     this._ground(function (x, z) {
-      var px = (x + 0.5) * S, py = (z + 0.5) * S, best = 1e9;
-      roads.forEach(function (pts) { for (var i = 1; i < pts.length; i++) best = Math.min(best, segDist(px, py, pts[i - 1], pts[i])); });
+      var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 73 + z * 151) % 17 - 8) * 1.4;
+      var best = roadD(px, py) + wob, pbest = 1e9;
+      paths.forEach(function (pt) { pbest = Math.min(pbest, segDist(px, py, pt[0], pt[1])); });
       if (best <= 30) return city ? 'plaza' : 'road';
-      if (best <= 52) return 'road';
-      return (x * 7 + z * 13) % 11 < 2 ? 'sand' : 'grass';
+      if (best <= 52 || pbest <= 24) return 'road';
+      return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
     var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     (area.props || []).forEach(function (p, i) {
@@ -1723,6 +1796,34 @@
         self.buildings.pop();
       }
     });
+    fillers.forEach(function (f, i) {
+      var x0 = Math.round(f.rect[0] / S), z0 = Math.round(f.rect[1] / S);
+      self._house({ id: area.id + '-home' + i, x: x0, z: z0, w: f.w, d: f.d, wallH: f.wallH, theme: f.theme, awning: i % 3 === 0 ? ['#c0392b', '#f4e8d0'] : null });
+      self.buildings.pop();
+    });
+    // Natural clutter: bushes beside houses, flower patches, rocks, crates and barrels near doors.
+    (function () {
+      var dr = rng(hash(area.id) + 33), bushes = [], flowers = [], rocks = [];
+      function free(x, z) { return !self.isBlocked(x, z, 0.35) && self.kinds[Math.floor(z) * W + Math.floor(x)] !== 'plaza' && self.kinds[Math.floor(z) * W + Math.floor(x)] !== 'road'; }
+      fillers.forEach(function (f) {
+        var x0 = f.rect[0] / S, x1 = f.rect[2] / S, zf = f.rect[3] / S;
+        [[x0 - 0.35, zf - 0.5], [x1 + 0.35, zf - 0.6], [x0 + 0.5, zf + 0.35], [x1 - 0.5, zf + 0.35]].forEach(function (b, k) {
+          if (k > 1 && dr() < 0.4) return;
+          if (free(b[0], b[1])) bushes.push([b[0], b[1], 0.5 + dr() * 0.3]);
+        });
+        for (var k = 0; k < 4; k++) { var fx = x0 + dr() * (x1 - x0), fz = zf + 0.4 + dr() * 0.9; if (free(fx, fz)) flowers.push([fx, fz]); }
+        if (dr() < 0.6) {
+          var cx = (dr() < 0.5 ? x0 - 0.7 : x1 + 0.7), cz = zf - 0.4;
+          if (free(cx, cz)) { self._box(cx - 0.25, cz - 0.25, cx + 0.25, cz + 0.25, 0.5, '#a8743e'); self._box(cx - 0.2, cz - 0.2 + 0.55, cx + 0.2, cz + 0.2 + 0.55, 0.4, '#8a5a2b'); self._solidRect(cx - 0.4, cz - 0.4, cx + 0.4, cz + 0.9); }
+        }
+      });
+      for (var k = 0; k < 26; k++) {
+        var x = 1 + dr() * (W - 2), z = 1 + dr() * (H - 2);
+        if (!free(x, z)) continue;
+        if (dr() < 0.45) rocks.push([x, z, 0.18 + dr() * 0.22]); else if (dr() < 0.6) bushes.push([x, z, 0.35 + dr() * 0.3]); else for (var j = 0; j < 4; j++) flowers.push([x + (dr() - 0.5) * 0.9, z + (dr() - 0.5) * 0.9]);
+      }
+      self._clutter(bushes, flowers, rocks);
+    })();
     var trees = (area.trees || []).map(function (t) { return [t[0] / S, t[1] / S, 2.2 * (t[2] || 1)]; });
     if (!trees.length) {
       var rnd = rng(hash(area.id) + 7);
@@ -1736,6 +1837,8 @@
     function clear(px, py, pad) {
       var i, p;
       for (i = 0; i < props.length; i++) { p = props[i]; if (px > p.x - p.w / 2 - pad && px < p.x + p.w / 2 + pad && py > p.y - p.h - pad && py < p.y + pad) return false; }
+      for (i = 0; i < fillers.length; i++) { p = fillers[i].rect; if (px > p[0] - pad && px < p[2] + pad && py > p[1] - pad && py < p[3] + pad + 30) return false; }
+      for (i = 0; i < paths.length; i++) if (segDist(px, py, paths[i][0], paths[i][1]) < 34) return false;
       for (i = 0; i < actors.length; i++) if (Math.hypot(px - actors[i].x, py - actors[i].y) < 70) return false;
       for (i = 0; i < placed.length; i++) if (Math.hypot(px - placed[i][0], py - placed[i][1]) < 90) return false;
       return px > 50 && py > 50 && px < area.width - 50 && py < area.height - 50;
@@ -2080,7 +2183,7 @@
     // Offset HD-2D camera (AnimeVs 'offset' pose), eased.
     var tgt = V3(px, 0.62, pz + 0.55);
     var portrait = this.camera.aspect < 0.8;
-    var want = tgt.clone().add(portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5));
+    var want = tgt.clone().add((portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5)).multiplyScalar(this.camZoom || 1)); // camZoom: dev overview only
     var first = !this.camPos;
     if (first) { this.camPos = want.clone(); this.camLook = tgt.clone(); }
     else { this.camPos.lerp(want, 0.12); this.camLook.lerp(tgt, 0.12); }
