@@ -103,6 +103,12 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.buyRoomItem(token, str(req, "itemId"))));
     }
 
+    @PostMapping("/api/campaign/cave/loot")
+    public Map<String, Object> lootChest(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                         @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.lootChest(token, str(req, "chestId"))));
+    }
+
     @PostMapping("/api/campaign/quest")
     public Map<String, Object> quest(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                      @RequestBody Map<String, Object> req) {

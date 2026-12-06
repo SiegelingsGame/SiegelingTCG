@@ -95,6 +95,9 @@ public class CampaignRun {
     public Set<String> ralliedLandIds = new LinkedHashSet<>();
     public Set<String> clearedRivalLandIds = new LinkedHashSet<>();
 
+    /** Cave chests already opened this run (ids from {@link CampaignPlaces}). */
+    public Set<String> lootedChests = new LinkedHashSet<>();
+
     public int gold;
     public String lastMessage = "";
     public String battleToken;

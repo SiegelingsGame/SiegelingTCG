@@ -212,6 +212,10 @@
         const spots = [[1440, 3260], [1580, 3370], [3240, 2520], [3390, 2620], [1340, 960], [1470, 1070]];
         return trainer(...spots[i], card.name, 'wild-foe', { card, cardId: card.id, roam: i + 1 });
       });
+      // Cave mouths: a door ring at each (the server only accepts the room in the Wildlands)
+      Object.entries(CampaignRooms.doors).filter(([, door]) => door.area === 'wildlands').forEach(([roomId, door]) => {
+        entrants.push(trainer(door.x, door.y, door.name, 'enter-room', { roomId, portal: true, entrance: true, doorway: true }));
+      });
       const dialogue = window.CampaignDialogue;
       const villagers = WILD_VILLAGERS.map(([tree, x, y]) =>
         trainer(x, y, (dialogue && dialogue.trees[tree] && dialogue.trees[tree].speaker) || 'Villager', 'villager', { person: tree }));

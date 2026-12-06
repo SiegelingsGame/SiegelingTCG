@@ -288,6 +288,33 @@ public class CampaignService {
         }
     }
 
+    /** Opens a cave chest: the player must be inside that cave, and each chest pays once. */
+    public CampaignRun lootChest(String token, String chestId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            CampaignPlaces.Chest chest = CampaignPlaces.chest(chestId);
+            if (chest == null || run.interior == null || !chest.cave().equals(run.interior)) {
+                throw new IllegalArgumentException("There is no chest here.");
+            }
+            if (!run.lootedChests.add(chest.id())) throw new IllegalArgumentException("That chest is already empty.");
+            StringBuilder found = new StringBuilder();
+            if (chest.gold() > 0) {
+                run.gold += chest.gold();
+                found.append(chest.gold()).append(" gold");
+            }
+            CampaignItems.Item item = CampaignItems.byId(chest.itemId());
+            if (item != null) {
+                run.items.add(item.id());
+                if (found.length() > 0) found.append(" and ");
+                found.append(item.name());
+            }
+            run.lastMessage = "You opened a chest and found " + found + ".";
+            journal(run, "item", run.lastMessage);
+            return persist(run);
+        }
+    }
+
     public CampaignRun advancePlaceQuest(String token, String questId, String action) {
         CampaignRun run = require(token);
         synchronized (run) {
@@ -897,6 +924,7 @@ public class CampaignService {
         m.put("area", run.area);
         m.put("interior", run.interior);
         m.put("rooms", CampaignPlaces.roomsView());
+        m.put("lootedChests", new ArrayList<>(run.lootedChests));
         m.put("placeQuests", CampaignPlaces.questsView(run));
         m.put("level", run.level);
         m.put("xp", run.xp);

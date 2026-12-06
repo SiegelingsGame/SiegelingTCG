@@ -76,6 +76,24 @@ class CampaignServiceTest {
     }
 
     @Test
+    void caveChestsPayOnceAndOnlyInsideTheirCave() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "hollow-gaze"));
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "hollow-gaze");
+        assertEquals("hollow-gaze", run.interior);
+        assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "cinder-maw-a"));
+        int gold = run.gold;
+        campaign.lootChest(run.token, "hollow-gaze-c");
+        assertEquals(gold + 30, run.gold);
+        assertTrue(run.items.contains("swift-feather"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "hollow-gaze-c"));
+        assertEquals(gold + 30, run.gold);
+        campaign.visitRoom(run.token, null);
+        assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "hollow-gaze-a"));
+    }
+
+    @Test
     void shopValidatesStockAndFundsBeforeCharging() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "vital-seed"));

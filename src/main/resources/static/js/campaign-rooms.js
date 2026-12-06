@@ -5,8 +5,46 @@
   const doors = {
     provisions: { x: 252, y: 642, name: 'Sunleaf Provisions' },
     forge: { x: 1186, y: 650, name: 'Ember & Anvil' },
-    lodge: { x: 1151, y: 871, name: 'Scout Lodge' }
+    lodge: { x: 1151, y: 871, name: 'Scout Lodge' },
+    // Wildlands caves: the door ring stands just in front of each cave mouth (map px)
+    'hollow-gaze': { x: 600, y: 3370, name: 'Hollow Gaze Cave', area: 'wildlands', cave: true },
+    'cinder-maw': { x: 4450, y: 870, name: 'Cinder Maw', area: 'wildlands', cave: true },
+    'frozen-gullet': { x: 3100, y: 400, name: 'Frozen Gullet', area: 'wildlands', cave: true },
+    mossroot: { x: 4600, y: 2870, name: 'Mossroot Cavern', area: 'wildlands', cave: true },
+    'whisper-hollow': { x: 800, y: 1170, name: 'Whisper Hollow', area: 'wildlands', cave: true }
   };
+  // Cave look: floor/rock tints and two crystal glows per cave
+  const caveThemes = {
+    'hollow-gaze': { floor: '#4a4a58', rock: '#6a6a7c', glow: '#7ad0ff', glow2: '#b49cff', sky: '#101420', fog: '#1a2030' },
+    'cinder-maw': { floor: '#4e3a34', rock: '#7a4a3a', glow: '#ff9a4a', glow2: '#ffd070', sky: '#1c0e0a', fog: '#2e1812' },
+    'frozen-gullet': { floor: '#5a6c7c', rock: '#8ea6bc', glow: '#a8e8ff', glow2: '#ffffff', sky: '#0e1a26', fog: '#1c2e3e' },
+    mossroot: { floor: '#3a4636', rock: '#58704a', glow: '#8aff9a', glow2: '#e8ff8a', sky: '#0c160e', fog: '#16261a' },
+    'whisper-hollow': { floor: '#46385a', rock: '#6c5a88', glow: '#d08aff', glow2: '#ff8ad0', sky: '#160c24', fog: '#261638' }
+  };
+
+  /**
+   * Procedural-looking but deterministic cave plan (map px): a winding passage from the mouth at the bottom to a
+   * far chamber, two side chambers and three chests. Plain data, same output every time for a given cave id.
+   */
+  function caveLayout(id) {
+    let h = 2166136261;
+    for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const rnd = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const ys = [900, 760, 590, 420, 230];
+    const path = [];
+    ys.forEach((y, i) => path.push([i === 0 ? 440 : clamp(path[i - 1][0] + (rnd() - .5) * 320, 270, 610), y]));
+    const side = rnd() < .5 ? -1 : 1;
+    const a = [clamp(path[2][0] + side * 250, 130, 750), path[2][1] - 20];
+    const b = [clamp(path[3][0] - side * 250, 130, 750), path[3][1] + 10];
+    const c = [path[4][0], path[4][1] - 10];
+    return {
+      width: 880, height: 960, path, radius: 84,
+      chambers: [[path[1][0], path[1][1], 120], [path[2][0], path[2][1], 135], [a[0], a[1], 105], [b[0], b[1], 105], [c[0], c[1], 165]],
+      chests: [{ id: id + '-a', x: a[0], y: a[1] }, { id: id + '-b', x: b[0], y: b[1] }, { id: id + '-c', x: c[0], y: c[1] - 30 }],
+      exit: [440, 884]
+    };
+  }
   const stock = [
     { x: 188, y: 173, w: 155, d: 54, art: 'shelf' },
     { x: 453, y: 173, w: 132, d: 54, art: 'shelf' },
@@ -35,8 +73,22 @@
       ] }
   };
 
+  function caveRoom(run) {
+    const id = run.interior, door = doors[id], theme = caveThemes[id];
+    const cave = caveLayout(id), looted = run.lootedChests || [];
+    cave.chests.forEach(chest => { chest.opened = looted.includes(chest.id); });
+    return {
+      id, name: door.name, palette: 'city', indoor: true, cave, theme, width: cave.width, height: cave.height,
+      spawn: [cave.exit[0], cave.exit[1] - 70], roads: [], props: [],
+      actors: [{ x: cave.exit[0], y: cave.exit[1], label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true }]
+        .concat(cave.chests.filter(chest => !chest.opened).map(chest =>
+          ({ x: chest.x, y: chest.y + 34, label: 'Treasure chest', act: 'cave-chest', chestId: chest.id, portal: false })))
+    };
+  }
+
   function room(run) {
     const id = run.interior;
+    if (doors[id] && doors[id].cave) return caveRoom(run);
     const theme = plans[id];
     if (!theme) return null;
     return {
@@ -233,5 +285,5 @@
     });
   }
 
-  window.CampaignRooms = { doors, room, ground, shell, prop, accents };
+  window.CampaignRooms = { doors, room, ground, shell, prop, accents, caveLayout };
 })();

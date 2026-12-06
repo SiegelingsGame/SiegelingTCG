@@ -2603,6 +2603,126 @@
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
+  /**
+   * Cave interior (area.cave from CampaignRooms.caveLayout): a winding passage and chambers carved from rock, glowing
+   * crystals that light the way, stalagmites and treasure chests. Godot: a GridMap cave with OmniLight3D crystals.
+   */
+  World3D.prototype.loadCave = function (area, cfg) {
+    if (!this.ready) return;
+    cfg = cfg || {};
+    var S = AREA_PX, self = this, C = area.cave, T = area.theme || {};
+    var W = Math.ceil(area.width / S), H = Math.ceil(area.height / S);
+    var key = 'cave:' + area.id;
+    LOOK[key] = Object.assign({}, LOOK.abyss, { sky: T.sky || '#120a1a', fog: T.fog || '#1c1226', hemiS: T.glow || '#7a5a9a', hemiI: 0.62, sunI: 0.22, night: 0.55 });
+    this._newScene(key, W, H, hash(area.id));
+    this.interiorKeeper = null;
+    var scene = this.scene, rnd = rng(hash(area.id) + 9), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    function segDistPx(px, py) {
+      var best = 1e9, i;
+      for (i = 1; i < C.path.length; i++) best = Math.min(best, segDist(px, py, C.path[i - 1], C.path[i]));
+      return best;
+    }
+    function open(x, z) {
+      var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 57 + z * 131) % 21 - 10) * 1.6, i;
+      if (segDistPx(px, py) < C.radius + wob) return true;
+      for (i = 0; i < C.chambers.length; i++) if (Math.hypot(px - C.chambers[i][0], py - C.chambers[i][1]) < C.chambers[i][2] + wob) return true;
+      // the mouth: a short straight neck down to the door ring
+      return Math.abs(px - C.exit[0]) < 70 && py > C.path[0][1] - 40 && py < C.exit[1] + 60;
+    }
+    var openCells = [], rockCells = [];
+    this._ground(function (x, z) { return open(x, z) ? 'sand' : 'road'; });
+    var x, z, dx, dz, near;
+    for (z = 0; z < H; z++) for (x = 0; x < W; x++) {
+      if (open(x, z)) { openCells.push([x, z]); continue; }
+      this.solid[z * W + x] = 1;
+      near = false;
+      for (dz = -3; dz <= 3 && !near; dz++) for (dx = -3; dx <= 3; dx++) if (x + dx >= 0 && z + dz >= 0 && x + dx < W && z + dz < H && open(x + dx, z + dz)) { near = true; break; }
+      if (near) rockCells.push([x, z]);
+    }
+    // rock walls: jittered tall boulders on every cell near the passage; the nearest ring is tallest
+    var rockGeo = new THREE.IcosahedronGeometry(0.75, 0);
+    var rm = new THREE.InstancedMesh(rockGeo, new THREE.MeshLambertMaterial({ flatShading: true }), rockCells.length);
+    var rc = [col(T.rock || '#6a6a7c'), col(T.rock || '#6a6a7c').multiplyScalar(0.8), col(T.rock || '#6a6a7c').multiplyScalar(1.15)];
+    rockCells.forEach(function (c, i) {
+      var edge = 0;
+      for (var k = 0; k < 8; k++) { var nx = c[0] + [1, -1, 0, 0, 1, -1, 1, -1][k], nz = c[1] + [0, 0, 1, -1, 1, 1, -1, -1][k]; if (nx >= 0 && nz >= 0 && nx < W && nz < H && open(nx, nz)) edge++; }
+      var h = (edge ? 2.0 + rnd() * 1.4 : 1.2 + rnd() * 0.9), sc = 0.9 + rnd() * 0.5;
+      q.setFromEuler(new THREE.Euler(rnd() * 0.5, rnd() * 6, rnd() * 0.5));
+      m4.compose(V3(c[0] + 0.5 + (rnd() - 0.5) * 0.3, h * 0.45, c[1] + 0.5 + (rnd() - 0.5) * 0.3), q, V3(sc, h / 1.5, sc));
+      rm.setMatrixAt(i, m4); rm.setColorAt(i, rc[i % 3]);
+    });
+    rm.castShadow = rm.receiveShadow = true; scene.add(rm);
+    // stalagmites along the passage edges
+    var stal = [];
+    openCells.forEach(function (c) { if (rnd() < 0.06 && !self.isBlocked(c[0] + 0.5, c[1] + 0.5, 0.5) && Math.abs((c[0] + 0.5) * S - C.exit[0]) > 90) stal.push(c); });
+    if (stal.length) {
+      var sm = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 1, 5), new THREE.MeshLambertMaterial({ color: col('#ffffff'), flatShading: true }), stal.length);
+      stal.forEach(function (c, i) {
+        var hh = 0.5 + rnd() * 0.9;
+        m4.compose(V3(c[0] + 0.5 + (rnd() - 0.5) * 0.5, hh / 2, c[1] + 0.5 + (rnd() - 0.5) * 0.5), q.identity(), V3(0.7 + rnd() * 0.6, hh, 0.7 + rnd() * 0.6));
+        sm.setMatrixAt(i, m4); sm.setColorAt(i, col(T.rock || '#6a6a7c').multiplyScalar(0.9 + rnd() * 0.3));
+        self.circles.push({ x: c[0] + 0.5, z: c[1] + 0.5, r: 0.28 });
+      });
+      sm.castShadow = true; scene.add(sm);
+    }
+    // glowing crystal clusters: emissive shards, each with a pooled light
+    var spots = [[C.exit[0] / S, (C.exit[1] - 90) / S, 1.4, '#ffe2a8']];
+    C.chambers.forEach(function (ch, i) { spots.push([(ch[0] + (i % 2 ? 70 : -70)) / S, (ch[1] - 60) / S, 1.1, i % 2 ? T.glow2 : T.glow]); });
+    for (var k = 0; k < 6; k++) { var oc = openCells[Math.floor(rnd() * openCells.length)]; if (oc) spots.push([oc[0] + 0.5, oc[1] + 0.5, 0.9, k % 2 ? T.glow2 : T.glow]); }
+    spots.forEach(function (sp, i) {
+      if (self.isBlocked(sp[0], sp[1], 0.4) && i) return;
+      var color = sp[3] || T.glow || '#9ad8ff', crystal = i === 0 ? null : new THREE.Group();
+      if (crystal) {
+        for (var j = 0; j < 3; j++) {
+          var shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.2 + rnd() * 0.12), new THREE.MeshBasicMaterial({ color: col(color) }));
+          shard.scale.y = 1.8 + rnd() * 1.2;
+          shard.position.set((rnd() - 0.5) * 0.5, 0.3 + rnd() * 0.3, (rnd() - 0.5) * 0.5);
+          shard.rotation.set((rnd() - 0.5) * 0.4, rnd() * 3, (rnd() - 0.5) * 0.4);
+          crystal.add(shard);
+        }
+        crystal.position.set(sp[0], 0, sp[1]); scene.add(crystal);
+        self.circles.push({ x: sp[0], z: sp[1], r: 0.35 });
+      }
+      self.lampSpots.push({ x: sp[0], y: 1.0, z: sp[1], color: color, i: sp[2], d: 8 });
+    });
+    // treasure chests: closed ones are hotspots; opened ones stand open and empty
+    (C.chests || []).forEach(function (ch) {
+      var cx = ch.x / S, cz = ch.y / S, g = new THREE.Group(), wood = '#8a5a2b', band = '#d9b24a';
+      function part(w, h, d, color, px, py, pz) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col(color), flatShading: true }));
+        m.position.set(px, py, pz); m.castShadow = m.receiveShadow = true; return m;
+      }
+      var base = part(0.95, 0.5, 0.62, wood, 0, 0.25, 0);
+      var lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.5, -0.31);
+      var lid = part(0.99, 0.22, 0.66, wood, 0, 0.11, 0.31); lidPivot.add(lid);
+      lidPivot.add(part(0.12, 0.24, 0.68, band, -0.3, 0.11, 0.31), part(0.12, 0.24, 0.68, band, 0.3, 0.11, 0.31));
+      g.add(base, lidPivot, part(0.12, 0.52, 0.64, band, -0.3, 0.25, 0), part(0.12, 0.52, 0.64, band, 0.3, 0.25, 0));
+      if (ch.opened) {
+        lidPivot.rotation.x = -1.9;
+        var gold = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.06, 8), new THREE.MeshBasicMaterial({ color: col('#3a2c1a') }));
+        gold.position.set(0, 0.5, 0); g.add(gold);
+      } else {
+        var lock = part(0.14, 0.16, 0.06, '#ffe08a', 0, 0.46, 0.33); g.add(lock);
+        self.lampSpots.push({ x: cx, y: 0.9, z: cz + 0.4, color: '#ffd56a', i: 0.9, d: 5 });
+      }
+      g.position.set(cx, 0, cz); scene.add(g);
+      self.circles.push({ x: cx, z: cz, r: 0.55 });
+      if (!ch.opened) {
+        var glint = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: col('#fff2b0') }));
+        glint.position.set(cx, 1.15, cz); scene.add(glint);
+        self.crystals.push({ mesh: glint, y: 1.15, rune: { material: { opacity: 1 } }, phase: rnd() * 6.28 });
+      }
+    });
+    (area.actors || []).forEach(function (a) {
+      var ax = a.x / S, az = a.y / S, id = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
+      if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8' });
+      else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
+    });
+    this._motes();
+    this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
+    this.setFollower(cfg.followerId, cfg.follower);
+  };
+
   World3D.prototype.getBuildings = function () {
     var fromBuildings = this.buildings.filter(function (b) { return !!b.act; }).map(function (b) {
       return {
