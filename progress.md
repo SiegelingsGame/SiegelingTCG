@@ -1,5 +1,18 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 6, 2026 **Arena tutorial: every action in the second half advances the coach again (walked end to end on a phone viewport).**
+  - **What.** Several round-two and round-three lessons waited on UI that the docked FAB layout no longer renders, so the player did the asked-for action and the coach did not move. Fixed in `arena-tutorial.js?v=58` and `coach.js?v=14`:
+    - **"Tap the opponent card" (first-stack / status) never released.** `cardViewOpen()` and the Burn-chip helpers looked only for `.selected-copy-buffs`, which the docked Card Preview tray hides (`display:none`) in favour of `.pv-badge-buffs`. They now check the tray first (`TRAY_CHIP` / `TRAY_ALL`), so the Burn tag, the Burn sheet and All Effects beats all follow.
+    - **Set / Cast / Claim pointed at hidden buttons.** In the docked layout the preview's Cast/Set and the Claim tray's Claim ride the dock's right wing (`#arenaFabClose.is-tray-action`). `CAST_FLANK` joins `HAND_LOCKED`. The Deception lesson follows the targeted trap through "Choose Target", then an enemy, then the confirm, with a hint naming each step. The claim lesson rings the Siegeling, then the Claim wing (preview or Claim tray), and locks only the hand so that wing stays tappable. The Ashfall cast moves the ring to the wing once the preview is open. Ashfall's cost and effect beats ring the tray's cost medal and move scroll.
+    - **"Tap Squire Bud" pointed off-screen.** `coach.js` now scrolls a step's recommended element into view inside its nearest horizontal scroller (the hand), without moving the page.
+    - **The combo link marked no cell.** A new `comboCell()` recommends the legal cell where a notch faces a different, non-neutral element.
+    - **The round-three Knight lesson was always skipped.** `seen.knightSpent` was set whenever `#btnTrainerAbility` was disabled (turn one, the enemy turn, Battle). It now reads `player.trainer.canUseActive` on the player's own Setup. `t3-knight` waits for this round's use or for the Knight tray to open.
+    - `tests/arena-tutorial-walk.cjs` is the walker used to find these. It taps each step's target with real touches at 390x844 and logs any step that does not advance.
+  - **Verified.** `node --check`; `TutorialRuleParityTest` (updated for the tray chip, the wing in `HAND_LOCKED`, and the claim lock) and `MulliganRedrawRevealTest` pass.
+    - The walker's first pass stalled at first-stack (the reported bug), status, t3-pick (card off-screen), t3-link-combo, t3-deception-set and t3-claim.
+    - The final pass completed all 61 steps with no stalls and no page errors, including t3-knight, which had never been reached before.
+    - Not verifiable here: the local server has no Firestore credentials, so it plays the classpath card data, where Pylook has no affordable row move. The round-two row/Burn chapter (gate-row through burn-target) was therefore skipped locally. Live data gives Pylook different moves (`campfire`, `emberwave`, `mflameburst`).
+
 - December 5, 2026 **Arena tutorial tips show over the mulligan again, and the redraw lesson spotlights the card and then the button.**
   - **What.** The docked mulligan stacks just under `--sn-z` (2050 on `/play`), far above the coach layer's default z-index of 200. So the tutorial's "Learn to play Arena" welcome and the mulligan tip were drawn underneath it, and the player saw no tutorial message at the opening hand.
     - `play-next.css?v=32` lifts `.tut-layer` to `--sn-z + 6` while `body.mulligan-active` is set, above the mulligan and its dock.

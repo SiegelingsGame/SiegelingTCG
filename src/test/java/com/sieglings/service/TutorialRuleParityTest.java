@@ -200,9 +200,15 @@ class TutorialRuleParityTest {
                 "The desktop panel's pills are spans, not buttons, so the chip lesson needs a "
                         + "read-and-continue twin that runs when there is nothing to tap — otherwise "
                         + "the waiting version either strands that player or skips the lesson.");
+        // In a match the phone shows the card view as the docked tray, which
+        // renders its chips as .pv-badge-buffs and hides .selected-copy-buffs;
+        // looking only at the latter left "Tap the opponent card" waiting forever.
         assertTrue(tutorial.contains("function chipButton()")
-                        && tutorial.contains("firstOf2(['.selected-copy-buffs .buff-pill:not(.buff-pill-all)'])"),
+                        && tutorial.contains("firstOf2([TRAY_CHIP, '.selected-copy-buffs .buff-pill:not(.buff-pill-all)'])")
+                        && tutorial.contains("var TRAY_CHIP = '#drawerSelected .pv-badge-buffs .buff-pill:not(.buff-pill-all)';"),
                 "Tappability must be decided by the button the phone actually renders.");
+        assertTrue(tutorial.contains("visible('#drawerSelected.is-fab-tray .pv-badges')"),
+                "The card view counts as open when the docked tray shows it, not only the older panel.");
 
         assertTrue(tutorial.contains("var cell = badgeCellSelector();\n    if (cell) return [cell];"),
                 "The badge highlight must ring that cell alone, not the cell plus its grid.");
@@ -354,13 +360,16 @@ class TutorialRuleParityTest {
         // the third Fire, then cast Ashfall. A card played before the claim step
         // invalidates every number in those tips, so the whole stretch from the
         // combo pick to the claim shuts the hand AND the Cast control.
+        // On a phone in a match the preview's Cast/Set rides the dock's right
+        // wing, so that wing has to be in the locked set too.
         assertTrue(tutorial.contains("var CAST_BTNS = '.spell-confirm-btn';")
-                        && tutorial.contains("var HAND_LOCKED = HAND_CARDS + ', ' + CAST_BTNS;"),
+                        && tutorial.contains("var CAST_FLANK = '#arenaFabDock #arenaFabClose.is-tray-action';")
+                        && tutorial.contains("var HAND_LOCKED = HAND_CARDS + ', ' + CAST_BTNS + ', ' + CAST_FLANK;"),
                 "Locking the hand must also shut the Cast control: a preview that is already open "
                         + "can still be played while every card in hand is untappable.");
         for (String stepId : new String[]{"t3-link-combo", "t3-energy", "t3-combo", "ashfall-art",
                 "ashfall-cost", "ashfall-effect", "ashfall-pages", "t3-strategy-close",
-                "t3-deception-energy", "t3-claim"}) {
+                "t3-deception-energy"}) {
             int at = tutorial.indexOf("{ id: '" + stepId + "'");
             assertTrue(at >= 0, "Round-three step " + stepId + " must exist.");
             int end = tutorial.indexOf("{ id: '", at + 8);
@@ -376,9 +385,20 @@ class TutorialRuleParityTest {
             int at = tutorial.indexOf("{ id: '" + stepId + "'");
             int end = tutorial.indexOf("{ id: '", at + 8);
             String body = tutorial.substring(at, end);
-            assertTrue(body.contains("recommend: trapTarget") && body.contains("lock: function ()"),
+            assertTrue(body.contains("trapTarget") && body.contains("recommend:") && body.contains("lock: function ()"),
                     stepId + " must mark the Deception and lock the rest of the hand, so the "
                             + "Strategy still cannot be cast before the claim.");
+        }
+        // The claim is confirmed on the right wing (the same wing that is Cast
+        // elsewhere), so the claim step locks only the hand and follows the
+        // ring onto that wing once the Claim tray or preview is up.
+        {
+            int at = tutorial.indexOf("{ id: 't3-claim'");
+            int end = tutorial.indexOf("{ id: '", at + 8);
+            String body = tutorial.substring(at, end);
+            assertTrue(body.contains("lock: HAND_CARDS, lockAll: true,")
+                            && body.contains("claimTrayOpen() ? CAST_FLANK"),
+                    "t3-claim must lock the hand but leave the Claim wing tappable, and ring it.");
         }
         // The bottom dock is the ONLY move panel on a phone, and on the docked
         // FAB layout the moves are the battle-center fan in #mobileTargetingHud.
