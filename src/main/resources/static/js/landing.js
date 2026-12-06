@@ -161,8 +161,65 @@
         { id: 'luvy',          title: 'Luvy Hollow',   element: 'love'  },
     ];
 
+    // Seed lists above are the curated order and captions. The dashboard's art catalog (/api/art/loading) then decides
+    // which of them still exist (a removed piece drops out), supplies the live file URL for each (a replaced file gets
+    // a new URL or a `?v=` stamp so caches refresh), and adds pieces uploaded after these lists were written.
+    const HERO_SEED = HERO_ART.slice();
+    const WORLD_SEED = WORLD_ART.slice();
+    let __artCatalog = null;
+
     function artUrl(id, orientation) {
         return `/img/art/loading/${id}-${orientation || 'landscape'}.webp`;
+    }
+
+    function stampedUrl(url, version) {
+        if (!url || !version || /[?#]/.test(url)) return url;
+        return `${url}?v=${version}`;
+    }
+
+    // URL for a list entry: the live catalog's file when known, else the shipped naming convention.
+    function pieceUrl(art, orientation) {
+        const live = orientation === 'portrait' ? art.portrait : art.landscape;
+        return live || artUrl(art.id, orientation);
+    }
+
+    function loadArtCatalog() {
+        if (!__artCatalog) {
+            __artCatalog = fetch('/api/art/loading', { credentials: 'same-origin', cache: 'no-cache' })
+                .then((response) => (response.ok ? response.json() : null))
+                .catch(() => null);
+        }
+        return __artCatalog;
+    }
+
+    function applyArtCatalog(payload) {
+        if (!payload || !Array.isArray(payload.art)) return false;
+        const removed = new Set((payload.removed || []).map((id) => String(id).toLowerCase()));
+        const live = new Map(payload.art.map((piece) => [String(piece.id).toLowerCase(), piece]));
+        const withLive = (seed, requireFile) => seed
+            .filter((entry) => !removed.has(entry.id.toLowerCase()))
+            .map((entry) => {
+                const piece = live.get(entry.id.toLowerCase());
+                if (!piece) return requireFile ? null : { ...entry };
+                return {
+                    ...entry,
+                    title: piece.title || entry.title,
+                    landscape: stampedUrl(piece.landscape, piece.version),
+                    portrait: stampedUrl(piece.portrait, piece.version)
+                };
+            })
+            .filter(Boolean);
+        const hero = withLive(HERO_SEED, false);
+        const world = withLive(WORLD_SEED, false);
+        // Pieces added from the dashboard since: show them after the curated tiles in the world marquee.
+        const known = new Set(HERO_SEED.concat(WORLD_SEED).map((entry) => entry.id.toLowerCase()));
+        payload.art
+            .filter((piece) => piece.source === 'loading' && piece.hasLandscape && !piece.hidden && !known.has(String(piece.id).toLowerCase()))
+            .slice(0, 10)
+            .forEach((piece) => world.push({ id: piece.id, title: piece.title || piece.id, element: 'neutral', landscape: stampedUrl(piece.landscape, piece.version), portrait: stampedUrl(piece.portrait, piece.version) }));
+        HERO_ART.length = 0; HERO_ART.push(...(hero.length ? hero : HERO_SEED));
+        WORLD_ART.length = 0; WORLD_ART.push(...(world.length ? world : WORLD_SEED));
+        return true;
     }
 
     const FLAVOR_LINES = [
@@ -203,7 +260,7 @@
 
     function loadGameOptions() {
         if (!__gameOptions) {
-            __gameOptions = fetch('/api/game/options', { credentials: 'same-origin' })
+            __gameOptions = fetch('/api/game/options', { credentials: 'same-origin', cache: 'no-cache' })
                 .then((response) => {
                     if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
                     return response.json();
@@ -1233,7 +1290,7 @@
             index = (next + HERO_ART.length) % HERO_ART.length;
             const art = HERO_ART[index];
             const back = layers[1 - front];
-            const url = artUrl(art.id, portrait.matches ? 'portrait' : 'landscape');
+            const url = pieceUrl(art, portrait.matches ? 'portrait' : 'landscape');
             const image = new Image();
             pendingImage = image;
             function scheduleRotation() {
@@ -1509,7 +1566,7 @@
         if (!host) return;
         fillMarquee(host, WORLD_ART, (art, _i, clone) => `
             <figure class="world-tile" style="--world-color: var(--element-${art.element}, var(--siegelings-blue))"${clone ? ' aria-hidden="true"' : ''}>
-                <img src="${escapeAttr(artUrl(art.id))}" alt="${clone ? '' : escapeAttr(art.title)}" loading="lazy" decoding="async">
+                <img src="${escapeAttr(pieceUrl(art, 'landscape'))}" alt="${clone ? '' : escapeAttr(art.title)}" loading="lazy" decoding="async">
                 <figcaption>${escapeHtml(art.title)}</figcaption>
             </figure>`);
         loadWorldArtAhead(host);
@@ -2281,11 +2338,35 @@
         document.body.classList.add('card-motion-ready');
     }
 
+    // The card dashboard announces publishes (art, cards, loading art) through catalog-sync; an open landing page
+    // reloads so its art matches. A hidden tab waits until it is looked at again.
+    function bindDashboardSync() {
+        const sync = window.SieglingsCatalogSync;
+        if (!sync || typeof sync.onCatalogPublished !== 'function') return;
+        let stale = false;
+        const refresh = () => {
+            if (document.hidden) { stale = true; return; }
+            window.setTimeout(() => window.location.reload(), 600);
+        };
+        sync.onCatalogPublished(refresh);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && stale) refresh();
+        });
+        // Back/forward cache restores a page with art from before the dashboard edit.
+        window.addEventListener('pageshow', (event) => { if (event.persisted) window.location.reload(); });
+    }
+
     function init() {
-        bindHeroArtStage();
+        bindDashboardSync();
+        // Art lists wait (briefly) for the live art catalog; the shipped lists paint if the API is away or slow.
+        Promise.race([loadArtCatalog().then(applyArtCatalog), new Promise((resolve) => window.setTimeout(resolve, 1500))])
+            .catch(() => {})
+            .then(() => {
+                bindHeroArtStage();
+                renderWorldMarquee();
+            });
         renderElementRail();
         renderKnightRail();
-        renderWorldMarquee();
         bindRosterMarquee();
         renderLegendaryRow();
         renderRarityRow();

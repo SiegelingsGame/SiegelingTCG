@@ -172,6 +172,11 @@ public class ArtGalleryController {
                 piece.put("source", "cinematic");
             }
             piece.put(orientation, artFile.url());
+            if (artFile.version() > 0) {
+                Object seen = piece.get("version");
+                long current = seen instanceof Number n ? n.longValue() : 0L;
+                piece.put("version", Math.max(current, artFile.version()));
+            }
         }
         Map<String, ArtCardTagService.ArtTag> tags = artCardTagService.tags();
         List<Map<String, Object>> art = new ArrayList<>();
@@ -311,6 +316,14 @@ public class ArtGalleryController {
      * override same-named static files so hosted uploads return durable,
      * Hosting-visible URLs.
      */
+    private static long modifiedMillis(Path path) {
+        try {
+            return Files.getLastModifiedTime(path).toMillis();
+        } catch (Exception ex) {
+            return 0L;
+        }
+    }
+
     private Map<String, ArtFile> collectArtFilesByFilename() {
         Map<String, ArtFile> filesByFilename = new TreeMap<>(packagedArtFiles());
         Path uploadDir = loadingArtStorageService.getArtDirectory();
@@ -320,7 +333,7 @@ public class ArtGalleryController {
                         .map(path -> path.getFileName().toString())
                         .forEach(filename -> filesByFilename.put(
                                 filename,
-                                new ArtFile("/img/art/loading/" + filename, ArtSource.LOADING)
+                                new ArtFile("/img/art/loading/" + filename, ArtSource.LOADING, modifiedMillis(uploadDir.resolve(filename)))
                         ));
             } catch (Exception ex) {
                 // Ignore and serve what the classpath provided.
@@ -462,7 +475,12 @@ public class ArtGalleryController {
         CINEMATIC
     }
 
-    private record ArtFile(String url, ArtSource source) {}
+    /** `version` is the file's last-modified time for locally uploaded art (0 when unknown); clients use it to bust caches. */
+    private record ArtFile(String url, ArtSource source, long version) {
+        ArtFile(String url, ArtSource source) {
+            this(url, source, 0L);
+        }
+    }
 
     private record CinematicMeta(String title, String place) {}
 }
