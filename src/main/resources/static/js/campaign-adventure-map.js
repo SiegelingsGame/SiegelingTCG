@@ -20,7 +20,7 @@
     { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 560, y: 94 },
     { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 98, y: 384 },
     { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 1022, y: 384 },
-    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 940, y: 640, rival: [810, 575] }
+    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 960, y: 725, rival: [810, 575] }
   ];
   const PALETTES = {
     city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],

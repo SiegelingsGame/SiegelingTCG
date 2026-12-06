@@ -661,6 +661,8 @@
     this.lightPool = null;
     this.trees = [];
     this.crystals = [];
+    this.popups = [];
+    this.paperSpin = [];
     this.npcs = [];
     this.spray = null;
     this.water = null;
@@ -1102,6 +1104,196 @@
     parts.push(base, shaft, tip, crystal);
     this.circles.push({ x: x, z: z, r: 0.55 });
     return this._register(def, parts, [x - 0.5, z - 0.5, x + 0.5, z + 0.5, H + 1.2], [x, z + 1.0]);
+  };
+
+  // ------------------------------------------------------------------ paper pop-up towns
+  /*
+   * Pop-up-book towns for the open world's locations: a cut-out cardstock mat with flat paper houses, a landmark tower,
+   * paper trees and a flag, inked at every fold. They lie flat until the player comes near, then spring up one piece at
+   * a time. Godot: Node3D scenes with a toon/unshaded paper material + outline shader; the pop is a Tween on scale.y.
+   */
+  var PAPER_INK = '#2b2233';
+  var PAPER_THEMES = {
+    ice:    { wall: '#eef6fa', roof: '#6fa8d0', mat: '#d3e9f0', leaf: '#cfe8ee', land: 'spire', glow: '#9ad8ff' },
+    wind:   { wall: '#f6f0de', roof: '#5faa84', mat: '#cfe4b6', leaf: '#7dbd62', land: 'mill', glow: '#a8f0c8' },
+    fire:   { wall: '#f3d6b4', roof: '#d9552e', mat: '#ebc78e', leaf: '#e0803a', land: 'ziggurat', glow: '#ffb06a' },
+    earth:  { wall: '#e8d9ac', roof: '#5f9a3a', mat: '#bddb8c', leaf: '#4f9a36', land: 'dome', glow: '#9cff9c' },
+    city:   { wall: '#f4e8cc', roof: '#c0563a', mat: '#e8d8aa', leaf: '#6aa84f', land: 'dome', glow: '#a8b4ff' },
+    caravan:{ wall: '#f4e8cc', roof: '#d9a23a', mat: '#e8d3a0', leaf: '#6aa84f', land: 'tents', glow: '#ffe08a' }
+  };
+
+  World3D.prototype._paperTex = function (kind) {
+    this._paperTexes = this._paperTexes || {};
+    if (this._paperTexes[kind]) return this._paperTexes[kind];
+    var t = canvasTex(64, 64, function (g, w, h) {
+      var r = rng(hash('paper-' + kind)), i;
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+      for (i = 0; i < 240; i++) { g.fillStyle = 'rgba(110,90,60,' + (0.04 + r() * 0.07).toFixed(2) + ')'; g.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1 + Math.floor(r() * 2), 1); }
+      if (kind === 'wall') {
+        [[10, 20], [40, 20]].forEach(function (q) {
+          g.fillStyle = '#2b2233'; g.fillRect(q[0] - 1, q[1] - 1, 14, 18);
+          g.fillStyle = '#ffd98a'; g.fillRect(q[0], q[1], 12, 16);
+          g.fillStyle = '#2b2233'; g.fillRect(q[0] + 5, q[1], 2, 16); g.fillRect(q[0], q[1] + 7, 12, 2);
+        });
+      } else if (kind === 'roof') {
+        g.fillStyle = 'rgba(0,0,0,.14)';
+        for (i = 6; i < h; i += 8) g.fillRect(0, i, w, 1);
+        for (i = 0; i < 8; i++) for (var j = 0; j < 8; j++) if ((i + j) % 2) g.fillRect(i * 8, j * 8 - 7, 1, 7);
+      }
+    });
+    t.userData.shared = true;
+    this._paperTexes[kind] = t;
+    return t;
+  };
+
+  /** One inked paper piece: flat-shaded cardstock with dark fold lines. */
+  World3D.prototype._paperPiece = function (geo, color, texKind) {
+    var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col(color), map: texKind ? this._paperTex(texKind) : null, flatShading: true }));
+    m.castShadow = m.receiveShadow = true;
+    m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), new THREE.LineBasicMaterial({ color: col(PAPER_INK) })));
+    return m;
+  };
+
+  World3D.prototype._paperHouse = function (w, d, h, wall, roof) {
+    var g = new THREE.Group(), body = this._paperPiece(new THREE.BoxGeometry(w, h, d), wall, 'wall');
+    body.position.y = h / 2; g.add(body);
+    var rh = Math.min(w, d) * 0.5 + 0.25, sh = new THREE.Shape();
+    sh.moveTo(-w / 2 - 0.14, 0); sh.lineTo(w / 2 + 0.14, 0); sh.lineTo(0, rh); sh.closePath();
+    var rg = new THREE.ExtrudeGeometry(sh, { depth: d + 0.28, bevelEnabled: false });
+    rg.translate(0, 0, -(d + 0.28) / 2);
+    var rf = this._paperPiece(rg, roof, 'roof'); rf.position.y = h; g.add(rf);
+    g.userData.top = h + rh;
+    return g;
+  };
+
+  World3D.prototype._paperTree = function (leaf) {
+    var g = new THREE.Group(), tr = this._paperPiece(new THREE.BoxGeometry(0.14, 0.5, 0.14), '#8a6a44');
+    tr.position.y = 0.25; g.add(tr);
+    var c1 = this._paperPiece(new THREE.ConeGeometry(0.62, 1.0, 5), leaf); c1.position.y = 0.95; g.add(c1);
+    var c2 = this._paperPiece(new THREE.ConeGeometry(0.44, 0.8, 5), leaf); c2.position.y = 1.5; g.add(c2);
+    g.userData.top = 1.9;
+    return g;
+  };
+
+  World3D.prototype._paperLandmark = function (kind, th, spin) {
+    var g = new THREE.Group(), self = this, top = 3;
+    if (kind === 'spire') {
+      var b = this._paperPiece(new THREE.BoxGeometry(1.5, 2.1, 1.5), th.wall, 'wall'); b.position.y = 1.05; g.add(b);
+      var sp = this._paperPiece(new THREE.ConeGeometry(1.15, 2.4, 4), th.roof); sp.rotation.y = Math.PI / 4; sp.position.y = 3.3; g.add(sp);
+      var sp2 = this._paperPiece(new THREE.ConeGeometry(0.5, 1.3, 4), th.roof); sp2.rotation.y = Math.PI / 4; sp2.position.set(1.25, 0.65 + 0.0, 0.5); sp2.position.y = 0.65; g.add(sp2);
+      top = 4.6;
+    } else if (kind === 'mill') {
+      var t = this._paperPiece(new THREE.CylinderGeometry(0.7, 1.05, 2.8, 4), th.wall, 'wall'); t.rotation.y = Math.PI / 4; t.position.y = 1.4; g.add(t);
+      var cap = this._paperPiece(new THREE.ConeGeometry(0.95, 0.9, 4), th.roof); cap.rotation.y = Math.PI / 4; cap.position.y = 3.2; g.add(cap);
+      var hub = new THREE.Group(); hub.position.set(0, 2.5, 0.85);
+      for (var k = 0; k < 4; k++) {
+        var blade = this._paperPiece(new THREE.BoxGeometry(0.42, 1.9, 0.04), k % 2 ? '#f4efe0' : th.roof);
+        blade.position.y = 0.95; var arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; arm.add(blade); hub.add(arm);
+      }
+      g.add(hub); spin.push({ mesh: hub, axis: 'z', speed: 0.0007 });
+      top = 3.9;
+    } else if (kind === 'ziggurat') {
+      [[2.6, 0.7], [1.9, 0.7], [1.2, 0.7]].forEach(function (lv, i) {
+        var step = self._paperPiece(new THREE.BoxGeometry(lv[0], lv[1], lv[0]), i % 2 ? th.roof : th.wall, 'wall'); step.position.y = 0.35 + i * 0.7; g.add(step);
+      });
+      var fl = this._paperPiece(new THREE.ConeGeometry(0.3, 0.8, 5), '#ffb040'); fl.position.y = 2.5; g.add(fl);
+      top = 3.0;
+    } else if (kind === 'tents') {
+      [[-1.2, 0, '#d9a23a', 0.2], [1.2, 0.2, '#c0563a', -0.3], [0, -0.9, '#6fa0c0', 0.5]].forEach(function (tn) {
+        var tent = self._paperPiece(new THREE.ConeGeometry(1.0, 1.5, 4), tn[2]); tent.rotation.y = Math.PI / 4 + tn[3]; tent.position.set(tn[0], 0.75, tn[1]); g.add(tent);
+      });
+      top = 1.6;
+    } else { // dome
+      var tb = this._paperPiece(new THREE.CylinderGeometry(0.95, 1.05, 1.7, 8), th.wall, 'wall'); tb.position.y = 0.85; g.add(tb);
+      var dm = this._paperPiece(new THREE.SphereGeometry(1.05, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), th.roof); dm.position.y = 1.7; g.add(dm);
+      var ft = this._paperPiece(new THREE.ConeGeometry(0.16, 0.7, 4), '#e8c060'); ft.position.y = 3.15; g.add(ft);
+      top = 3.5;
+    }
+    g.userData.top = top;
+    return g;
+  };
+
+  /**
+   * def: { id, x, z, theme, label?, sub?, act?, landId?, w?, d?, small? }. Registers as an enterable location when it
+   * has a label; otherwise it is scenery (a hamlet). The centre stays open so the 2D prompt range is reachable.
+   */
+  World3D.prototype._paperTown = function (def) {
+    var th = PAPER_THEMES[def.theme] || PAPER_THEMES.city, r = rng(hash(def.id) + 5), self = this, scene = this.scene;
+    var W = def.w || (def.small ? 5.4 : 7.4), D = def.d || (def.small ? 4.2 : 5.4), x = def.x, z = def.z;
+    var town = new THREE.Group(); town.position.set(x, 0, z); scene.add(town);
+    var pieces = [];
+    var K = 0.62; // paper pieces are small, like cut-outs on a pop-up page
+    function add(obj, lx, lz, solid, rot, k) {
+      var holder = new THREE.Group();
+      holder.position.set(lx, 0.17, lz); obj.scale.setScalar(k || K); if (rot) obj.rotation.y = rot;
+      holder.add(obj); town.add(holder); pieces.push({ g: holder, delay: pieces.length * 70 });
+      return obj;
+    }
+    var mat1 = this._paperPiece(new THREE.BoxGeometry(W + 0.35, 0.1, D + 0.35), '#f8f0da'); mat1.position.y = 0.05; town.add(mat1);
+    var mat2 = this._paperPiece(new THREE.BoxGeometry(W, 0.08, D), '#' + col(th.mat).lerp(col('#000000'), 0.22).getHexString()); mat2.position.y = 0.14; town.add(mat2);
+    var way = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, D), new THREE.MeshLambertMaterial({ color: col('#f4e6c2') }));
+    way.position.set(0, 0.19, 0); way.receiveShadow = true; town.add(way);
+    var sx = W / 2 - 1.7, sz = D / 2 - 1.15;
+    var spots = def.small ? [[-sx + 0.3, -sz + 0.2], [sx - 0.3, -sz + 0.2], [-sx + 0.3, sz - 0.3]] : [[-sx, -sz + 0.2], [sx, -sz + 0.2], [-sx, sz - 0.2], [sx, sz - 0.2]];
+    spots.forEach(function (sp, i) {
+      var w = 1.5 + r() * 0.7, d = 1.3 + r() * 0.5, h = 1.0 + r() * 0.6;
+      var hs = self._paperHouse(w, d, h, th.wall, i % 2 ? th.roof : self._tint(th.roof, 0.12));
+      add(hs, sp[0], sp[1], true, (r() - 0.5) * 0.18);
+      self._solidRect(x + sp[0] - w * K / 2 - 0.1, z + sp[1] - d * K / 2 - 0.1, x + sp[0] + w * K / 2 + 0.1, z + sp[1] + d * K / 2 + 0.1);
+    });
+    var top = 2.2;
+    if (!def.small) {
+      var lm = this._paperLandmark(th.land, th, this.paperSpin);
+      add(lm, 0, -D / 2 + 1.0, true, 0, 0.8);
+      this._solidRect(x - 1.1, z - D / 2 + 0.0, x + 1.1, z - D / 2 + 2.0);
+      top = lm.userData.top * 0.8 + 0.2;
+      // flag on a pole by the road
+      var pole = this._paperPiece(new THREE.BoxGeometry(0.06, 1.9, 0.06), '#5a4a3a'); pole.position.y = 0.95;
+      var fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(0.85, 0.28); fs.lineTo(0, 0.56); fs.closePath();
+      var flag = new THREE.Mesh(new THREE.ShapeGeometry(fs), new THREE.MeshBasicMaterial({ color: col(th.glow), side: THREE.DoubleSide }));
+      flag.position.set(0.03, 1.3, 0); pole.add(flag);
+      add(pole, 1.5, D / 2 - 0.5, true, 0, 0.8);
+      this.paperSpin.push({ mesh: flag, axis: 'y', sway: 0.35 });
+    } else {
+      var small = this._paperTree(th.leaf); add(small, 0, -D / 2 + 1.0, true);
+    }
+    [[-W / 2 + 0.35, 0.1], [W / 2 - 0.35, 0.2], [-W / 2 + 0.5, D / 2 - 0.35], [W / 2 - 0.5, D / 2 - 0.4], [-1.5, D / 2 - 0.35]].forEach(function (tp, i) {
+      if (def.small && i > 2) return;
+      var tr = self._paperTree(th.leaf); add(tr, tp[0], tp[1], true, 0, 0.55 + r() * 0.2);
+      self.circles.push({ x: x + tp[0], z: z + tp[1], r: 0.22 });
+    });
+    this.popups.push({ pieces: pieces, x: x, z: z, t0: -1, reach: Math.max(W, D) / 2 + 9, done: false });
+    // pieces start folded flat
+    pieces.forEach(function (pc) { pc.g.scale.y = 0.02; });
+    this.lampSpots.push({ x: x, y: 2.2, z: z + 0.4, color: th.glow, i: 0.5, d: 7 });
+    var bounds = [x - W / 2, z - D / 2, x + W / 2, z + D / 2, top + 0.2];
+    if (!def.label) return null;
+    var entry = this._register(def, [], bounds, [x, z + D / 2 + 0.9]);
+    return entry;
+  };
+
+  World3D.prototype._tint = function (c, amt) { return '#' + col(c).lerp(col('#ffffff'), amt).getHexString(); };
+
+  /** Per frame: springs folded pieces up when the player is near; spins sails and ripples flags. */
+  World3D.prototype._paperUpdate = function (px, pz, now) {
+    this.popups.forEach(function (pu) {
+      if (pu.done) return;
+      if (pu.t0 < 0 && Math.hypot(px - pu.x, pz - pu.z) < pu.reach) pu.t0 = now;
+      if (pu.t0 < 0) return;
+      var fin = true;
+      pu.pieces.forEach(function (pc) {
+        var k = Math.max(0, Math.min(1, (now - pu.t0 - pc.delay) / 520));
+        // springy overshoot, like a pop-up page unfolding
+        var e = k >= 1 ? 1 : 1 - Math.pow(1 - k, 3) * Math.cos(k * 9);
+        pc.g.scale.y = Math.max(0.02, e);
+        if (k < 1) fin = false;
+      });
+      if (fin) pu.done = true;
+    });
+    this.paperSpin.forEach(function (sp) {
+      if (sp.axis === 'z') sp.mesh.rotation.z = now * sp.speed;
+      else sp.mesh.rotation.y = Math.sin(now / 420 + sp.mesh.id) * sp.sway;
+    });
   };
 
   // ------------------------------------------------------------------ props
@@ -1825,6 +2017,7 @@
 
   // ------------------------------------------------------------------ generic areas (same description as the 2D map)
   var AREA_LOOK = { city: 'oasis', wild: 'verdant', fire: 'ember', ice: 'frost', wind: 'verdant', water: 'tide', earth: 'verdant', electric: 'storm' };
+  var LAND_THEME = { ice: 'ice', wind: 'wind', fire: 'fire', earth: 'earth' };
   var AREA_PX = 40; // map pixels per 3D tile
   /** Smooth value noise (0..1) so sand and grass form natural patches instead of a checkerboard. */
   function patchNoise(x, z) {
@@ -1858,7 +2051,13 @@
           { kind: 'ruin', x: -380, y: -100, name: 'Fallen Arch' },
           { kind: 'camp', x: 1390, y: 790, name: 'Drifters’ Camp' },
           { kind: 'stones', x: 560, y: -400, name: 'Standing Stones' },
-          { kind: 'pond', x: -330, y: 930, name: 'Hidden Pool' }
+          { kind: 'pond', x: -330, y: 930, name: 'Hidden Pool' },
+          { kind: 'hamlet', theme: 'wind', x: -170, y: 260, name: 'Galegrass Hamlet' },
+          { kind: 'hamlet', theme: 'ice', x: 420, y: -330, name: 'Frostpine Hamlet' },
+          { kind: 'hamlet', theme: 'fire', x: 1290, y: 80, name: 'Cinder Hamlet' },
+          { kind: 'hamlet', theme: 'earth', x: 1210, y: 900, name: 'Mossbank Hamlet' },
+          { kind: 'hamlet', theme: 'city', x: 100, y: 930, name: 'Wayfarers’ Rest' },
+          { kind: 'hamlet', theme: 'caravan', x: -300, y: 420, name: 'Tinker Wagons' }
         ],
         groves: [[1200, -160, 14, 190], [-280, 560, 12, 170], [1300, 300, 10, 160]]
       };
@@ -1981,6 +2180,8 @@
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
+    // Paper hamlets spread across the open country (scenery), built first so trees and groves keep clear of them.
+    ex.pois.forEach(function (o) { if (o.kind === 'hamlet') self._paperTown({ id: 'hamlet-' + o.name, x: o.x / S, z: o.y / S, theme: o.theme, small: true }); });
     var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     (area.props || []).forEach(function (p, i) {
       var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
@@ -1996,6 +2197,8 @@
         self.buildings.pop();
       } else if (p.art === 'fountain') {
         self._fountain(cx, bz - th * 0.3);
+      } else if (p.art === 'waystone' && !city && aactors.some(function (a) { return a.act === 'realms'; })) {
+        return; // the Caravan post's paper camp stands here instead
       } else if (p.art === 'pillar' || p.art === 'waystone') {
         self._obelisk({ id: id, x: cx, z: bz - 0.4, glow: '#9cff9c', h: p.art === 'pillar' ? 1.8 : 2.6 });
         self.buildings.pop();
@@ -2092,6 +2295,11 @@
       }
       if (a.doorway) {
         self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: 'Enter', x: x, z: z });
+        return;
+      }
+      if (a.act === 'travel' || a.act === 'realms') {
+        var themeKey = a.act === 'realms' ? 'caravan' : (LAND_THEME[a.landId] || 'city');
+        self._paperTown({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub || (a.act === 'realms' ? 'Travel' : 'Enter city'), x: x, z: z, theme: themeKey });
         return;
       }
       var glow = a.act === 'rival' || a.act === 'road-rival' ? '#ff6a6a' : a.act === 'legendary' ? '#ffe08a' : '#a8b4ff';
@@ -2520,6 +2728,7 @@
       c.rune.material.opacity = 0.5 + Math.sin(now / 400 + c.phase) * 0.25;
     });
 
+    this._paperUpdate(px, pz, now);
     this._labels(px, pz, state.nearId);
     this._lightPool(px, pz, now);
 

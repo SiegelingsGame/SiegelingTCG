@@ -9557,3 +9557,9 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - Holding any shield FAB (~0.8s) slowly morphs its face into the S emblem (cross-fade, rotate-in, filling gold ring), then opens the S menu and leaves the FAB lit with a pulsing gold/blue glow until the menu closes.
 - Releasing early rewinds the morph; a quick tap still toggles as before. The click after a completed hold is suppressed; reduced-motion shortens the hold.
 - Works over knight/icon faces too (arena), bypassing the primary click handler. `shield-navigation.js?v=15`, `shield-navigation.css?v=36`.
+
+## December 6, 2026 — Paper pop-up cities in the open world
+- The Wildlands' stone pillars are replaced by 3D paper pop-up cities at each location (Frostveil, Zephyr Reach, Emberfall, Rootwild, the Caravan post): cut-out cardstock mats with inked folds, paper houses, a landmark per land (spire, windmill, ziggurat, dome, tents), paper trees and a flag.
+- Towns lie flat until you approach, then spring up piece by piece. Labels, prompts and collisions work as before; the centre stays open so the prompt range is reachable.
+- Six paper hamlets (scenery) are spread along the trails of the outskirts. Rootwild moved south-east so the cities sit further apart.
+- `campaign-world3d.js?v=23`, `campaign-adventure-map.js?v=13`.
