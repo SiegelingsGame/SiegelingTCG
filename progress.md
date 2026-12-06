@@ -9544,3 +9544,8 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
   Verified: `ArtGalleryCatalogTest` and `ArtGalleryCorsTest` pass; Playwright with a mocked catalog showed a replaced hero plate (`?v=` stamped), a removed piece gone, a new piece in the marquee, and one reload after a dashboard publish from a second tab; no console errors.
 
   Follow-up (no added load delay): the landing hero and marquee no longer wait for the art catalog. They paint from the shipped lists immediately; when the catalog arrives the lists swap in place and only the marquee tiles redraw. The card-catalog fetch keeps its normal caching. Verified with the art API delayed 3 s: hero and 20 tiles were on screen at 1.2 s, and the new piece appeared once the catalog landed.
+
+## December 6, 2026 — Long-press FAB summons the S menu
+- Holding any shield FAB (~0.8s) slowly morphs its face into the S emblem (cross-fade, rotate-in, filling gold ring), then opens the S menu and leaves the FAB lit with a pulsing gold/blue glow until the menu closes.
+- Releasing early rewinds the morph; a quick tap still toggles as before. The click after a completed hold is suppressed; reduced-motion shortens the hold.
+- Works over knight/icon faces too (arena), bypassing the primary click handler. `shield-navigation.js?v=15`, `shield-navigation.css?v=36`.
