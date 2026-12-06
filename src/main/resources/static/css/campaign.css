@@ -1702,3 +1702,14 @@ body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
 .cm-talk-choices button i { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #ffd56a; font-style: normal; font-size: 12px; }
 .cm-talk-more { position: absolute; right: 16px; bottom: 8px; color: #c4582f; animation: cm-w3-bob .8s ease-in-out infinite; }
 .cm-talk.is-ready .cm-talk-more { display: none; }
+
+/* Minimap (HD-2D map) */
+.cm-hud-mini {
+  position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(10px + var(--sn-sat, env(safe-area-inset-top)));
+  width: 104px; height: auto; max-height: 104px; object-fit: contain; image-rendering: pixelated; z-index: 4;
+  border: 2px solid #fff3d0; border-radius: 12px; background: #1b2a2d; box-shadow: 0 3px 0 #1a1020, 0 8px 16px #0006; cursor: pointer;
+  transition: width .2s;
+}
+.cm-hud-mini[hidden] { display: none; }
+.cm-hud-mini.is-big { width: min(300px, calc(100vw - 24px)); max-height: 70vh; }
+html.cm-no-minimap .cm-hud-mini { display: none; }

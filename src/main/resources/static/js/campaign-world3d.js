@@ -1701,6 +1701,81 @@
     }
   };
 
+  /** Farm rows, orchards, tree groves and landmarks (camp, ruin, standing stones) from the area's outskirts data. */
+  World3D.prototype._outskirts = function (ex, S, area) {
+    var self = this, rnd = rng(hash(area.id) + 51), scene = this.scene, m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    // crops: instanced rows inside each farm rectangle, with fence posts
+    var crops = [], posts = [];
+    ex.farms.forEach(function (f) {
+      var x0 = f[0] / S, z0 = f[1] / S, x1 = (f[0] + f[2]) / S, z1 = (f[1] + f[3]) / S, x, z;
+      for (z = z0 + 0.7; z < z1 - 0.5; z += 0.9) for (x = x0 + 0.5; x < x1 - 0.4; x += 0.5) if (((Math.floor(z * 1.1)) % 3) !== 2) crops.push([x, z]);
+      for (x = x0; x <= x1; x += 1.2) { posts.push([x, z0]); posts.push([x, z1]); }
+      for (z = z0 + 1.2; z < z1; z += 1.2) { posts.push([x0, z]); posts.push([x1, z]); }
+    });
+    if (crops.length) {
+      var cm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.34, 0.3), new THREE.MeshLambertMaterial({ color: col('#ffffff') }), crops.length);
+      var cc = ['#6fae3a', '#86c04a', '#5e9a34', '#d7b83c'];
+      crops.forEach(function (c, i) { m4.makeTranslation(c[0], 0.17, c[1]); cm.setMatrixAt(i, m4); cm.setColorAt(i, col(cc[i % 3 === 0 && i % 7 === 0 ? 3 : i % 3])); });
+      cm.castShadow = true; scene.add(cm);
+    }
+    if (posts.length) {
+      var pm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), new THREE.MeshLambertMaterial({ color: col('#7a5a36') }), posts.length);
+      posts.forEach(function (c, i) { m4.makeTranslation(c[0], 0.35, c[1]); pm.setMatrixAt(i, m4); });
+      pm.castShadow = true; scene.add(pm);
+    }
+    // orchards: tidy rows of small leaf trees; groves: loose clusters
+    var spots = [];
+    ex.orchards.forEach(function (o) { for (var r = 0; r < o[3]; r++) for (var c = 0; c < o[2]; c++) spots.push([(o[0] + 40 + c * 70 + (rnd() - 0.5) * 12) / S, (o[1] + 40 + r * 70 + (rnd() - 0.5) * 12) / S, 1.7 + rnd() * 0.3]); });
+    ex.groves.forEach(function (g) { for (var i = 0; i < g[2]; i++) { var a = rnd() * 6.28, d = Math.sqrt(rnd()) * g[3]; spots.push([(g[0] + Math.cos(a) * d) / S, (g[1] + Math.sin(a) * d) / S, 2 + rnd() * 0.8]); } });
+    spots = spots.filter(function (sp) { return !self.isBlocked(sp[0], sp[1], 0.3); });
+    if (spots.length) this._leafTrees(spots, this.L.edge === 'pine');
+    ex.pois.forEach(function (o) {
+      var x = o.x / S, z = o.y / S;
+      if (o.kind === 'camp') self._camp(x, z);
+      else if (o.kind === 'ruin') self._ruins(x, z, rnd);
+      else if (o.kind === 'stones') self._stones(x, z);
+    });
+  };
+
+  World3D.prototype._camp = function (x, z) {
+    var scene = this.scene, tents = [[-1.9, -0.6, '#c9a15a', 0.2], [1.8, -0.9, '#a8453a', -0.4], [0.2, -2.1, '#6f8fa8', 0.9]];
+    tents.forEach(function (t) {
+      var tent = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.6, 4), new THREE.MeshLambertMaterial({ color: col(t[2]), flatShading: true }));
+      tent.position.set(x + t[0], 0.8, z + t[1]); tent.rotation.y = Math.PI / 4 + t[3]; tent.castShadow = tent.receiveShadow = true; scene.add(tent);
+    });
+    this._box(x - 0.45, z + 0.55, x + 0.45, z + 0.7, 0.14, '#5a3a20');
+    this._box(x - 0.2, z + 0.25, x + 0.2, z + 0.9, 0.12, '#4a2f1a');
+    var flame = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.7, 5), new THREE.MeshBasicMaterial({ color: col('#ff9a3a') }));
+    flame.position.set(x, 0.45, z + 0.6); scene.add(flame);
+    var pl = new THREE.PointLight(col('#ff9a4a'), 1.5, 8, 1.6); pl.position.set(x, 1.1, z + 0.6); scene.add(pl); this.lampLights.push(pl);
+    this._solidRect(x - 0.4, z + 0.3, x + 0.4, z + 0.9);
+    tents.forEach(function (t) { this.circles.push({ x: x + t[0], z: z + t[1], r: 0.75 }); }, this);
+    this._box(x + 1.4, z + 0.6, x + 2.0, z + 1.2, 0.5, '#a8743e'); this._solidRect(x + 1.4, z + 0.6, x + 2.0, z + 1.2);
+  };
+
+  World3D.prototype._ruins = function (x, z, rnd) {
+    var self = this, col0 = '#a8a498';
+    [[-2.4, 0, 2.6], [2.4, 0, 2.2], [-4.2, 1.2, 1.1], [3.9, 1.4, 0.8], [0.9, 2.6, 0.5]].forEach(function (p) {
+      self._box(x + p[0] - 0.3, z + p[1] - 0.3, x + p[0] + 0.3, z + p[1] + 0.3, p[2], col0);
+      self._solidRect(x + p[0] - 0.4, z + p[1] - 0.4, x + p[0] + 0.4, z + p[1] + 0.4);
+    });
+    this._box(x - 2.7, z - 0.3, x - 0.2, z + 0.3, 0.45, '#9a9488', 2.6); // lintel resting on the left pillar and a gap
+    for (var i = 0; i < 7; i++) self._box(x - 3 + rnd() * 6, z + 0.8 + rnd() * 2.5, x - 2.7 + rnd() * 6, z + 1.1 + rnd() * 2.5, 0.15 + rnd() * 0.25, '#8a847a');
+  };
+
+  World3D.prototype._stones = function (x, z) {
+    var scene = this.scene, n = 8, i;
+    for (i = 0; i < n; i++) {
+      var a = i / n * 6.283, h = 1.5 + (i % 3) * 0.3;
+      var st = new THREE.Mesh(new THREE.BoxGeometry(0.55, h, 0.4), new THREE.MeshLambertMaterial({ color: col('#9a948a') }));
+      st.position.set(x + Math.cos(a) * 2.2, h / 2, z + Math.sin(a) * 2.2); st.rotation.y = -a + 0.3; st.rotation.z = (i % 2 ? 0.05 : -0.06);
+      st.castShadow = st.receiveShadow = true; scene.add(st);
+      this.circles.push({ x: x + Math.cos(a) * 2.2, z: z + Math.sin(a) * 2.2, r: 0.4 });
+    }
+    var glow = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.7, 24), new THREE.MeshBasicMaterial({ color: col('#9cd8ff'), transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.set(x, 0.04, z); scene.add(glow);
+  };
+
   // ------------------------------------------------------------------ generic areas (same description as the 2D map)
   var AREA_LOOK = { city: 'oasis', wild: 'verdant', fire: 'ember', ice: 'frost', wind: 'verdant', water: 'tide', earth: 'verdant', electric: 'storm' };
   var AREA_PX = 40; // map pixels per 3D tile
@@ -1716,6 +1791,81 @@
     return Math.hypot(x - a[0] - f * dx, y - a[1] - f * dy);
   }
   /**
+   * Outskirts the HD-2D world adds around every outdoor area (map pixels, may be negative). The original area stays where
+   * it is for gameplay; the 3D world is just larger, so the player can walk out of town along the roads. Plain data.
+   */
+  function exploreFor(area) {
+    if (area.indoor) return null;
+    var W = area.width || 1120, H = area.height || 820;
+    if (area.id === 'wildlands') {
+      return {
+        pad: { l: 480, t: 420, r: 480, b: 240 },
+        trails: [
+          [[300, 384], [210, 260], [40, 150], [-190, 60], [-360, -80]],
+          [[700, 384], [790, 520], [950, 640], [1180, 730], [1370, 770]],
+          [[560, 650], [400, 700], [180, 780], [-80, 850], [-250, 900]],
+          [[560, 0], [520, -150], [580, -300], [560, -380]]
+        ],
+        ponds: [[-330, 930, 120]],
+        pois: [
+          { kind: 'ruin', x: -380, y: -100, name: 'Fallen Arch' },
+          { kind: 'camp', x: 1390, y: 790, name: 'Drifters’ Camp' },
+          { kind: 'stones', x: 560, y: -400, name: 'Standing Stones' },
+          { kind: 'pond', x: -330, y: 930, name: 'Hidden Pool' }
+        ],
+        groves: [[1200, -160, 14, 190], [-280, 560, 12, 170], [1300, 300, 10, 160]]
+      };
+    }
+    return {
+      pad: { l: 360, t: 320, r: 360, b: 320 },
+      trails: [],
+      ponds: [[-230, H + 160, 120]],
+      farms: [[-330, H * 0.22, 230, 270]],
+      orchards: [[W + 60, 120, 4, 5]],
+      pois: [
+        { kind: 'farm', x: -215, y: H * 0.22 + 135, name: 'Farmstead' },
+        { kind: 'orchard', x: W + 170, y: 260, name: 'Orchard' },
+        { kind: 'pond', x: -230, y: H + 160, name: 'Lily Pond' }
+      ]
+    };
+  }
+
+  /** Copy of an area moved by the outskirts' padding, with its roads continued to the new edge plus the extra trails. */
+  function shiftArea(area, ex) {
+    var l = ex.pad.l, t = ex.pad.t, W = area.width || 1120, H = area.height || 820;
+    var pw = W + l + ex.pad.r, ph = H + t + ex.pad.b;
+    function mv(p) { return [p[0] + l, p[1] + t]; }
+    function out(a, b, edgeX, edgeY) { // continue a road from its end `a` (towards `b`) to the padded boundary, with a gentle bend
+      var q = [a[0], a[1]];
+      if (a[0] <= 8) q[0] = -l; else if (a[0] >= W - 8) q[0] = W + ex.pad.r;
+      if (a[1] <= 8) q[1] = -t; else if (a[1] >= H - 8) q[1] = H + ex.pad.b;
+      if (q[0] === a[0] && q[1] === a[1]) return [];
+      var mid = [(a[0] + q[0]) / 2 + (q[1] !== a[1] ? 38 : 0), (a[1] + q[1]) / 2 + (q[0] !== a[0] ? -34 : 0)];
+      return [mid, q];
+    }
+    var roads = (area.roads || []).map(function (pts) {
+      var head = out(pts[0], pts[1]).reverse(), tail = out(pts[pts.length - 1], pts[pts.length - 2]);
+      return head.concat(pts, tail).map(mv);
+    });
+    function pt(o) { return Object.assign({}, o, { x: o.x + l, y: o.y + t }); }
+    var res = Object.assign({}, area, {
+      width: pw, height: ph, roads: roads,
+      actors: (area.actors || []).map(pt), props: (area.props || []).map(pt),
+      trees: (area.trees || []).map(function (q) { return [q[0] + l, q[1] + t, q[2]]; }),
+      spawn: area.spawn ? mv(area.spawn) : null
+    });
+    res.ex = {
+      ponds: (ex.ponds || []).map(function (q) { return [q[0] + l, q[1] + t, q[2]]; }),
+      farms: (ex.farms || []).map(function (q) { return [q[0] + l, q[1] + t, q[2], q[3]]; }),
+      orchards: (ex.orchards || []).map(function (q) { return [q[0] + l, q[1] + t, q[2], q[3]]; }),
+      groves: (ex.groves || []).map(function (q) { return [q[0] + l, q[1] + t, q[2], q[3]]; }),
+      trails: (ex.trails || []).map(function (pts) { return pts.map(mv); }),
+      pois: (ex.pois || []).map(pt)
+    };
+    return res;
+  }
+
+  /**
    * Builds the 3D scene for an area description from campaign-adventure-map.js (describeArea): ground from roads,
    * houses/arenas/shrines from props, trees, portal obelisks and rivals from actors, knights and wild roamers as sprites.
    * Map pixels become tiles at AREA_PX px per tile, so the same data drives the 2D and the HD-2D views.
@@ -1724,10 +1874,15 @@
     if (!this.ready) return;
     cfg = cfg || {};
     var S = AREA_PX, self = this;
+    var explore = cfg.outskirts === false ? null : exploreFor(area);
+    this.origin = explore ? { x: explore.pad.l / S, z: explore.pad.t / S } : { x: 0, z: 0 };
+    if (explore) area = shiftArea(area, explore);
+    var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
     this._newScene(AREA_LOOK[area.palette] || 'verdant', W, H, hash(area.id));
+    this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
     var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
-    var aprops = area.props || [], aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S;
+    var aprops = area.props || [], aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
     function nearOnSeg(x, y, a, b) {
       var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
       return [a[0] + f * dx, a[1] + f * dy];
@@ -1743,12 +1898,16 @@
       return at;
     }
     function hit(r, q, pad) { return r[0] < q[2] + pad && r[2] > q[0] - pad && r[1] < q[3] + pad && r[3] > q[1] - pad; }
+    ex.trails.forEach(function (pts) { for (var ti = 1; ti < pts.length; ti++) paths.push([pts[ti - 1], pts[ti]]); });
     if (city) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
       var blockers = aprops.map(function (q) { return [q.x - q.w / 2, q.y - q.h, q.x + q.w / 2, q.y]; });
-      for (var gy = 140; gy < PH - 110 && fillers.length < 9; gy += 130) {
-        for (var gx = 110; gx < PW - 100 && fillers.length < 9; gx += 160) {
+      ex.ponds.forEach(function (q) { blockers.push([q[0] - q[2], q[1] - q[2], q[0] + q[2], q[1] + q[2]]); });
+      ex.farms.forEach(function (q) { blockers.push([q[0], q[1], q[0] + q[2], q[1] + q[3]]); });
+      ex.orchards.forEach(function (q) { blockers.push([q[0], q[1], q[0] + q[2] * 70, q[1] + q[3] * 70]); });
+      for (var gy = 140; gy < PH - 110 && fillers.length < maxFill; gy += 130) {
+        for (var gx = 110; gx < PW - 100 && fillers.length < maxFill; gx += 160) {
           var fx = gx + (fr() - 0.5) * 70, fy = gy + (fr() - 0.5) * 50, fw = fr() < 0.4 ? 4 : 3, fd = 3;
           var rect = [fx - fw * S / 2, fy - fd * S, fx + fw * S / 2, fy];
           var ok = rect[0] > 80 && rect[2] < PW - 80 && rect[1] > 80 && rect[3] < PH - 110;
@@ -1769,8 +1928,10 @@
       var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 73 + z * 151) % 17 - 8) * 1.4;
       var best = roadD(px, py) + wob, pbest = 1e9;
       paths.forEach(function (pt) { pbest = Math.min(pbest, segDist(px, py, pt[0], pt[1])); });
+      for (var qi = 0; qi < ex.ponds.length; qi++) if (Math.hypot(px - ex.ponds[qi][0], py - ex.ponds[qi][1] ) < ex.ponds[qi][2] + wob * 0.5) return 'water';
       if (best <= 30) return city ? 'plaza' : 'road';
       if (best <= 52 || pbest <= 24) return 'road';
+      for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
     var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
@@ -1817,7 +1978,7 @@
           if (free(cx, cz)) { self._box(cx - 0.25, cz - 0.25, cx + 0.25, cz + 0.25, 0.5, '#a8743e'); self._box(cx - 0.2, cz - 0.2 + 0.55, cx + 0.2, cz + 0.2 + 0.55, 0.4, '#8a5a2b'); self._solidRect(cx - 0.4, cz - 0.4, cx + 0.4, cz + 0.9); }
         }
       });
-      for (var k = 0; k < 26; k++) {
+      for (var k = 0, kn = Math.round(W * H / 22); k < kn; k++) {
         var x = 1 + dr() * (W - 2), z = 1 + dr() * (H - 2);
         if (!free(x, z)) continue;
         if (dr() < 0.45) rocks.push([x, z, 0.18 + dr() * 0.22]); else if (dr() < 0.6) bushes.push([x, z, 0.35 + dr() * 0.3]); else for (var j = 0; j < 4; j++) flowers.push([x + (dr() - 0.5) * 0.9, z + (dr() - 0.5) * 0.9]);
@@ -1828,6 +1989,19 @@
     if (!trees.length) {
       var rnd = rng(hash(area.id) + 7);
       for (var k = 0; k < 14; k++) { var tx = rnd() < 0.5 ? 1.5 + rnd() * 3 : W - 1.5 - rnd() * 3; trees.push([tx, 2 + rnd() * (H - 4), 2.2]); }
+    }
+    // Open country: woods thicken in noise-shaped patches away from the roads and trails
+    if (!city) {
+      var wr = rng(hash(area.id) + 61);
+      for (var wk = 0, wn = Math.round(W * H / 5); wk < wn; wk++) {
+        var wx = 1 + wr() * (W - 2), wz = 1 + wr() * (H - 2), wpx = wx * S, wpy = wz * S;
+        if (patchNoise(wx * 0.8, wz * 0.8) < 0.56 || wr() < 0.35) continue;
+        if (roadD(wpx, wpy) < 92 || self.isBlocked(wx, wz, 0.4)) continue;
+        var near = false;
+        for (var pi = 0; pi < paths.length && !near; pi++) if (segDist(wpx, wpy, paths[pi][0], paths[pi][1]) < 70) near = true;
+        for (pi = 0; pi < aactors.length && !near; pi++) if (Math.hypot(wpx - aactors[pi].x, wpy - aactors[pi].y) < 110) near = true;
+        if (!near) trees.push([wx, wz, 1.9 + wr() * 0.8]);
+      }
     }
     // Emberfall wears autumn leaves instead of palms; the same colours feed the forest edge below
     var autumn = area.palette === 'fire';
@@ -1878,6 +2052,7 @@
     });
     var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
+    this._outskirts(ex, S, area);
     this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf');
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
@@ -2008,6 +2183,48 @@
       lan.position.set(lx, 2.0, Z0 + 0.2); scene.add(lan);
       var pl = new THREE.PointLight(col('#ffc46a'), 1.5, 9, 1.7); pl.position.set(lx, 1.9, Z0 + 0.7); scene.add(pl); self.lampLights.push(pl);
     });
+
+    // dressing: wall hangings, side windows with light on the floor, barrels, plants, a little table and sacks
+    (function () {
+      var trim = T.trim || '#a9bc79', kind = T.keeper;
+      function plane(w, h, tex, x, y, z, ry, add) {
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: add ? 0.22 : 1 }));
+        m.position.set(x, y, z); m.rotation.y = ry || 0; scene.add(m); return m;
+      }
+      // pennants above the shelves
+      [5.0, 11.0].forEach(function (bx) {
+        var ban = srgb(canvasTex(24, 40, function (g) { g.fillStyle = trim; g.fillRect(0, 0, 24, 32); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, 24, 3); g.beginPath(); g.moveTo(0, 32); g.lineTo(12, 40); g.lineTo(24, 32); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(12, 16, 6, 0, 6.3); g.fill(); }));
+        plane(0.7, 1.15, ban, bx, 2.2, Z0 + 0.04, 0);
+      });
+      // a hanging that says what the room is for
+      var tex = srgb(canvasTex(64, 40, function (g) {
+        g.fillStyle = '#3b2a22'; g.fillRect(0, 0, 64, 40); g.fillStyle = '#e8d8a8'; g.fillRect(2, 2, 60, 36);
+        g.strokeStyle = '#6b4a2b'; g.lineWidth = 2; g.fillStyle = '#6b4a2b';
+        if (kind === 'Smith Rowan') { g.beginPath(); g.moveTo(32, 5); g.lineTo(38, 18); g.lineTo(32, 33); g.lineTo(26, 18); g.closePath(); g.fillStyle = '#8a8a96'; g.fill(); g.stroke(); g.fillStyle = '#6b4a2b'; g.fillRect(20, 22, 24, 4); }
+        else if (kind === 'Scout Iona') { g.beginPath(); g.moveTo(8, 30); g.lineTo(22, 10); g.lineTo(34, 24); g.lineTo(44, 8); g.lineTo(56, 30); g.stroke(); g.fillStyle = '#c0392b'; g.fillRect(42, 6, 5, 5); }
+        else { g.fillStyle = '#5e9a3c'; for (var i = 0; i < 5; i++) { g.beginPath(); g.arc(12 + i * 10, 14 + (i % 2) * 6, 6, 0, 6.3); g.fill(); } g.fillStyle = '#c0392b'; g.fillRect(28, 28, 8, 6); }
+      }));
+      plane(2.1, 1.3, tex, 8, 2.15, Z0 + 0.05, 0);
+      // side windows throw a warm patch of light onto the floor
+      var win = srgb(canvasTex(32, 40, function (g) { g.fillStyle = '#46353f'; g.fillRect(0, 0, 32, 40); g.fillStyle = '#e3bb75'; g.fillRect(2, 2, 28, 36); g.fillStyle = '#6f9fb5'; g.fillRect(4, 4, 24, 15); g.fillStyle = '#385067'; g.fillRect(4, 21, 24, 15); g.fillStyle = '#e3bb75'; g.fillRect(15, 4, 2, 32); }));
+      plane(1.3, 1.6, win, X0 + 0.04, 1.65, 8.6, Math.PI / 2);
+      plane(1.3, 1.6, win, X1 - 0.04, 1.65, 8.6, -Math.PI / 2);
+      var beam = canvasTex(32, 32, function (g) { var r = g.createLinearGradient(0, 0, 32, 0); r.addColorStop(0, 'rgba(255,240,190,.9)'); r.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
+      [[X0 + 1.9, 8.6, 0], [X1 - 1.9, 8.6, Math.PI]].forEach(function (b) {
+        var p2 = plane(3.4, 1.6, beam, b[0], 0.03, b[1], 0, true); p2.rotation.x = -Math.PI / 2; p2.rotation.z = b[2];
+      });
+      // loose furniture placed only where nothing already stands
+      function free(x, z, r) { return !self.isBlocked(x, z, r) && !(x > 6.2 && x < 9.8 && z > 10.6); }
+      function barrel(x, z) { var b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.8, 8), new THREE.MeshLambertMaterial({ color: col('#8a5a2b') })); b.position.set(x, 0.4, z); b.castShadow = b.receiveShadow = true; scene.add(b); self._solidRect(x - 0.32, z - 0.32, x + 0.32, z + 0.32); var band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.295, 0.06, 8), new THREE.MeshLambertMaterial({ color: col('#3a2a1c') })); band.position.set(x, 0.55, z); scene.add(band); }
+      function plant(x, z) { var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.4, 7), new THREE.MeshLambertMaterial({ color: col('#b8643a') })); pot.position.set(x, 0.2, z); pot.castShadow = true; scene.add(pot); var lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: col('#4f9a3a'), flatShading: true })); lf.position.set(x, 0.72, z); lf.scale.y = 1.2; lf.castShadow = true; scene.add(lf); self._solidRect(x - 0.28, z - 0.28, x + 0.28, z + 0.28); }
+      function sack(x, z) { var sk = new THREE.Mesh(new THREE.SphereGeometry(0.34, 7, 5), new THREE.MeshLambertMaterial({ color: col('#c9b283'), flatShading: true })); sk.position.set(x, 0.26, z); sk.scale.y = 0.85; sk.castShadow = true; scene.add(sk); self._solidRect(x - 0.34, z - 0.34, x + 0.34, z + 0.34); }
+      function table(x, z) { self._box(x - 0.45, z - 0.45, x + 0.45, z + 0.45, 0.06, '#c89a62', 0.72); self._box(x - 0.08, z - 0.08, x + 0.08, z + 0.08, 0.72, '#6b4a2b'); self._box(x - 0.9, z - 0.2, x - 0.6, z + 0.1, 0.42, '#7d5a30'); self._box(x + 0.6, z - 0.1, x + 0.9, z + 0.2, 0.42, '#7d5a30'); self._solidRect(x - 0.95, z - 0.5, x + 0.95, z + 0.5); }
+      var spots = [
+        [barrel, X0 + 0.5, 6.4], [barrel, X0 + 0.5, 7.1], [plant, X0 + 0.6, Z1 - 0.7], [plant, X1 - 0.6, Z1 - 0.7],
+        [sack, X1 - 0.6, 6.8], [sack, X1 - 1.2, 7.2], [barrel, X1 - 0.5, 10.4], [table, X0 + 1.6, 9.9], [table, X1 - 1.7, 10.2], [plant, X1 - 0.6, 4.2]
+      ];
+      spots.forEach(function (s2) { if (free(s2[1], s2[2], 0.4)) s2[0](s2[1], s2[2]); });
+    })();
 
     // doors, the keeper and any hotspot from the area's actors
     (area.actors || []).forEach(function (a) {
@@ -2237,5 +2454,6 @@
     this.renderer.render(this.postScene, this.postCam);
   };
 
+  World3D.exploreFor = exploreFor; // pad/outskirts of an area, so the map adapter can size its walkable bounds
   root.CampaignWorld3D = World3D;
 })(window);

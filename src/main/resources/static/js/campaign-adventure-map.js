@@ -260,6 +260,11 @@
       this.bindInput();
     }
 
+    /** Where the player may walk (map pixels); the HD map widens this to its outskirts. */
+    walkBounds(area) {
+      return { x0: 26, y0: 26, x1: area.width - 26, y1: area.height - 26 };
+    }
+
     load(host, run, follower, arrival) {
       if (this.root.parentNode !== host) host.appendChild(this.root);
       const next = describeArea(run);
@@ -269,8 +274,9 @@
       if (changedArea) {
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
         if (arrival) {
-          this.player.x = clamp(arrival.x, 26, next.width - 26);
-          this.player.y = clamp(arrival.y, 26, next.height - 26);
+          const b = this.walkBounds(next);
+          this.player.x = clamp(arrival.x, b.x0, b.x1);
+          this.player.y = clamp(arrival.y, b.y0, b.y1);
         }
         this.companion = { x: this.player.x - 38, y: this.player.y + 22 };
         this.clock = 0;
@@ -399,8 +405,9 @@
       if (this.moving) {
         const step = dt * (this.speed || 215) / Math.max(1, magnitude);
         p.facing = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-        const x = clamp(p.x + dx * step, 26, this.area.width - 26);
-        const y = clamp(p.y + dy * step, 26, this.area.height - 26);
+        const b = this.walkBounds(this.area);
+        const x = clamp(p.x + dx * step, b.x0, b.x1);
+        const y = clamp(p.y + dy * step, b.y0, b.y1);
         if (!this.blocked(x, p.y)) p.x = x;
         if (!this.blocked(p.x, y)) p.y = y;
         const f = this.companion;

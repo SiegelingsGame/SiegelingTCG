@@ -25,6 +25,19 @@
       this.signature = '';
     }
 
+    /** Outskirts padding (map px) the 3D world adds around this area; the player may walk out into it. */
+    padFor(area) {
+      if (!area || area.indoor || !W3.exploreFor) return { l: 0, t: 0, r: 0, b: 0 };
+      this.padCache = this.padCache || {};
+      return this.padCache[area.id] || (this.padCache[area.id] = W3.exploreFor(area).pad);
+    }
+
+    walkBounds(area) {
+      if (!this.hd && this.world3d) return super.walkBounds(area);
+      var pad = this.padFor(area);
+      return { x0: 26 - pad.l, y0: 26 - pad.t, x1: area.width + pad.r - 26, y1: area.height + pad.b - 26 };
+    }
+
     ensureWorld() {
       if (!this.world3d) this.world3d = new W3({ host: this.glHost });
       return !!this.world3d.ready;
@@ -57,13 +70,15 @@
 
     blocked(x, y) {
       if (!this.hd) return super.blocked(x, y);
-      return this.world3d.isBlocked(x / TILE, y / TILE);
+      var pad = this.padFor(this.area);
+      return this.world3d.isBlocked((x + pad.l) / TILE, (y + pad.t) / TILE);
     }
 
     actorPosition(actor) {
       if (this.hd && actor.roam && this.world3d) {
         var hot = (this.world3d.npcHotspots || []).filter(function (n) { return n.cardId === actor.cardId; })[0];
-        if (hot) return { x: hot.x * TILE, y: hot.z * TILE };
+        var pad = this.padFor(this.area);
+        if (hot) return { x: hot.x * TILE - pad.l, y: hot.z * TILE - pad.t };
       }
       return super.actorPosition(actor);
     }
@@ -76,6 +91,79 @@
       if (actor.act === 'room-keeper' || actor.act === 'leave-room') return 'a-' + actor.act + '-' + Math.round(actor.x) + '-' + Math.round(actor.y);
       if ((actor.act === 'knight' || actor.act === 'talk') && actor.person) return actor.person;
       return 'a-' + actor.act + '-' + Math.round(actor.x) + '-' + Math.round(actor.y);
+    }
+
+    /** Corner minimap: terrain and buildings from the 3D tile grid, fog of war that clears as you walk, landmarks once found. */
+    ensureMini() {
+      if (this.mini) return;
+      this.mini = document.createElement('canvas');
+      this.mini.className = 'cm-hud-mini';
+      this.mini.setAttribute('aria-label', 'Minimap (tap to enlarge)');
+      this.mini.addEventListener('click', () => this.mini.classList.toggle('is-big'));
+      this.root.appendChild(this.mini);
+      this.seen = {};
+      this.found = {};
+    }
+
+    buildMini() {
+      var w = this.world3d, W = w.mapW, H = w.mapH, K = 3, self = this;
+      var base = document.createElement('canvas'), lit;
+      base.width = W * K; base.height = H * K;
+      var g = base.getContext('2d'), col = { plaza: '#e6cf98', road: '#c99b62', sand: '#d9c08a', grass: '#7fae4b', water: '#4aa6d0' };
+      for (var z = 0; z < H; z++) for (var x = 0; x < W; x++) {
+        g.fillStyle = w.solid[z * W + x] && w.kinds[z * W + x] !== 'water' ? '#7a6a5a' : col[w.kinds[z * W + x]] || '#7fae4b';
+        g.fillRect(x * K, z * K, K, K);
+      }
+      (w.buildings || []).forEach(function (b) { g.fillStyle = '#6b4a3a'; g.fillRect(b.x0 * K, b.z0 * K, (b.x1 - b.x0) * K, (b.z1 - b.z0) * K); });
+      var id = this.area.id;
+      this.miniBase = base;
+      if (!this.seen[id] || this.seen[id].width !== base.width) { var r = document.createElement('canvas'); r.width = base.width; r.height = base.height; this.seen[id] = r; }
+      this.mini.width = base.width; this.mini.height = base.height;
+      this.miniKey = null;
+    }
+
+    paintMini() {
+      var w = this.world3d, K = 3, pad = this.padFor(this.area), id = this.area.id;
+      if (!this.miniBase) return;
+      var px = (this.player.x + pad.l) / TILE, pz = (this.player.y + pad.t) / TILE;
+      var seen = this.seen[id], sg = seen.getContext('2d');
+      var key = Math.floor(px) + ',' + Math.floor(pz) + ',' + (this.near ? 1 : 0);
+      if (key === this.miniKey) return;
+      this.miniKey = key;
+      sg.fillStyle = '#fff';
+      sg.beginPath(); sg.arc(px * K, pz * K, 7 * K, 0, 6.3); sg.fill();
+      var g = this.mini.getContext('2d'), W = this.mini.width, H = this.mini.height;
+      g.clearRect(0, 0, W, H);
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#1b2a2d'; g.fillRect(0, 0, W, H);
+      var tmp = this.miniTmp || (this.miniTmp = document.createElement('canvas'));
+      tmp.width = W; tmp.height = H;
+      var t = tmp.getContext('2d');
+      t.drawImage(this.miniBase, 0, 0);
+      t.globalCompositeOperation = 'destination-in';
+      t.drawImage(seen, 0, 0);
+      g.drawImage(tmp, 0, 0);
+      // landmarks once found, actors you have seen
+      var found = this.found[id] || {};
+      (w.pois || []).forEach(function (o) { if (found[o.name]) { g.fillStyle = '#fff'; g.strokeStyle = '#1b2a2d'; g.lineWidth = 1; g.beginPath(); g.moveTo(o.x * K, o.z * K - 4); g.lineTo(o.x * K + 3.5, o.z * K); g.lineTo(o.x * K, o.z * K + 4); g.lineTo(o.x * K - 3.5, o.z * K); g.closePath(); g.fill(); g.stroke(); } });
+      (this.area.actors || []).forEach((a) => {
+        if (a.act === 'wild-foe' || a.act === 'wild-ambush') return;
+        var ax = (a.x + pad.l) / TILE, az = (a.y + pad.t) / TILE;
+        if (Math.hypot(ax - px, az - pz) > 7) return;
+        g.fillStyle = a.portal || a.doorway ? '#ffd56a' : '#ff6a6a';
+        g.beginPath(); g.arc(ax * K, az * K, 2.2, 0, 6.3); g.fill();
+      });
+      g.fillStyle = '#fff3ae'; g.strokeStyle = '#1b2a2d'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(px * K, pz * K, 3.4, 0, 6.3); g.fill(); g.stroke();
+    }
+
+    discover() {
+      var w = this.world3d, pad = this.padFor(this.area), id = this.area.id;
+      var px = (this.player.x + pad.l) / TILE, pz = (this.player.y + pad.t) / TILE;
+      var found = this.found[id] || (this.found[id] = {});
+      (w.pois || []).forEach((o) => {
+        if (!found[o.name] && Math.hypot(o.x - px, o.z - pz) < 4.2) { found[o.name] = true; this.setBanner('Discovered: ' + o.name); this.miniKey = null; }
+      });
     }
 
     tick(now) {
@@ -91,8 +179,11 @@
         this.followerId = this.follower.id;
         w.setFollower(this.follower.id, this.follower);
       }
+      var pad = this.padFor(this.area);
+      if (!this.area.indoor) { this.ensureMini(); if (this.miniSig !== this.signature) { this.miniSig = this.signature; this.buildMini(); } this.mini.hidden = false; this.discover(); this.paintMini(); }
+      else if (this.mini) this.mini.hidden = true;
       w.frame({
-        x: p.x / TILE, z: p.y / TILE, dir: p.facing, walking: !!this.moving, frame: Math.floor(this.elapsed * 8) & 3,
+        x: (p.x + pad.l) / TILE, z: (p.y + pad.t) / TILE, dir: p.facing, walking: !!this.moving, frame: Math.floor(this.elapsed * 8) & 3,
         nearId: this.near ? this.markerId(this.near) : null
       });
     }
