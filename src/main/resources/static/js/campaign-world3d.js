@@ -1728,7 +1728,34 @@
       var rnd = rng(hash(area.id) + 7);
       for (var k = 0; k < 14; k++) { var tx = rnd() < 0.5 ? 1.5 + rnd() * 3 : W - 1.5 - rnd() * 3; trees.push([tx, 2 + rnd() * (H - 4), 2.2]); }
     }
-    if (L.edge === 'palm') this._palms(trees.map(function (t) { return [t[0], t[1], 1.0]; }));
+    // Emberfall wears autumn leaves instead of palms; the same colours feed the forest edge below
+    var autumn = area.palette === 'fire';
+    if (autumn) this.L = Object.assign({}, L, { leaf: ['#d9742a', '#e8923a', '#c4561e', '#f0b04a', '#a8401c'], edge: 'tree' });
+    // street trees and lamps along the roads of towns, kept clear of buildings and doorways
+    var props = area.props || [], actors = area.actors || [], placed = [];
+    function clear(px, py, pad) {
+      var i, p;
+      for (i = 0; i < props.length; i++) { p = props[i]; if (px > p.x - p.w / 2 - pad && px < p.x + p.w / 2 + pad && py > p.y - p.h - pad && py < p.y + pad) return false; }
+      for (i = 0; i < actors.length; i++) if (Math.hypot(px - actors[i].x, py - actors[i].y) < 70) return false;
+      for (i = 0; i < placed.length; i++) if (Math.hypot(px - placed[i][0], py - placed[i][1]) < 90) return false;
+      return px > 50 && py > 50 && px < area.width - 50 && py < area.height - 50;
+    }
+    if (city) {
+      var lamps = [], rr = rng(hash(area.id) + 11), step = 0;
+      roads.forEach(function (pts) {
+        for (var i = 1; i < pts.length; i++) {
+          var a = pts[i - 1], b = pts[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+          for (var d = 60; d < len - 30; d += 110, step++) {
+            var side = step % 2 ? 1 : -1, off = 62 + rr() * 14, cx = a[0] + (b[0] - a[0]) * d / len, cy = a[1] + (b[1] - a[1]) * d / len;
+            var tx = cx + nx * off * side, ty = cy + ny * off * side;
+            if (step % 3 === 0) { if (clear(cx - nx * 44 * side, cy - ny * 44 * side, 10)) { lamps.push([(cx - nx * 44 * side) / S, (cy - ny * 44 * side) / S]); placed.push([cx - nx * 44 * side, cy - ny * 44 * side]); } }
+            else if (clear(tx, ty, 24)) { trees.push([tx / S, ty / S, 1.7 + rr() * 0.5]); placed.push([tx, ty]); }
+          }
+        }
+      });
+      lamps.slice(0, 10).forEach(function (l) { self._lamp(l[0], l[1]); });
+    }
+    if (L.edge === 'palm' && !autumn) this._palms(trees.map(function (t) { return [t[0], t[1], 1.0]; }));
     else this._leafTrees(trees, L.edge === 'pine');
     (area.actors || []).forEach(function (a) {
       var x = a.x / S, z = a.y / S;
@@ -1748,7 +1775,7 @@
     });
     var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
-    this._forestEdge(L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf');
+    this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf');
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);
