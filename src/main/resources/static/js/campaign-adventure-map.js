@@ -397,7 +397,7 @@
       const fromX = p.x;
       const fromY = p.y;
       if (this.moving) {
-        const step = dt * 215 / Math.max(1, magnitude);
+        const step = dt * (this.speed || 215) / Math.max(1, magnitude);
         p.facing = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
         const x = clamp(p.x + dx * step, 26, this.area.width - 26);
         const y = clamp(p.y + dy * step, 26, this.area.height - 26);
