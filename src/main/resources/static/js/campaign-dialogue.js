@@ -75,6 +75,13 @@
       earn: '“Patience is a weapon. Bring plenty.”',
       tips: '“Ice slows the over-eager. Keep a flame in your party for the frozen ones.”'
     }),
+    tweeg: knight('Tweeg', 'Rootwild', 'earth', 'earth', {
+      hello: 'Tweeg tips his goggles up with a grin. “Rootwild grows on those who dig in, Squire. Ready to test your roots?”',
+      who: '“Tweeg, SiegeKnight of Rootwild. I look after the old groves, the moss walls and anyone brave enough to get muddy.”',
+      city: '“Rootwild is all green lanes and stone-and-moss walls. Everything here grows slowly and holds on tight, just like our Siegelings.”',
+      earn: '“Earth does not rush. Stand firm and you will do fine.”',
+      tips: '“Earth Siegelings are tough and mend well. Keep a Wind one nearby, though; gales scatter the roots.”'
+    }),
     'squire-bob': {
       speaker: 'Squire Bob', role: 'Rival',
       nodes: {

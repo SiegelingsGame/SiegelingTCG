@@ -14,12 +14,14 @@
   if (!THREE) return;
 
   var BOB = '/img/sprites/squire-bob/';
-  var BOB_ASSET_VERSION = '2';
-  var KNIGHT_ASSET_VERSION = '1';
+  var BOB_ASSET_VERSION = '3';
+  var KNIGHT_ASSET_VERSION = '2';
   var SANC = '/img/campaign/sanctuary/';
   var PX = 32;
   var BOB_DIRS = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'];
   var BOB_POSES = ['idle', 'walk-a', 'walk-b'];
+  var ATLAS_DIRS = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left']; // atlas columns
+  var ATLAS_POSES = BOB_POSES;                                                                       // atlas rows
   // Bob's plane is 1.7 tall and his figure fills 128 of the frame's 200px rows,
   // so this is his standing height in world units. Siegelings are sized from it
   // by rarity (Common 0.72 of Bob, up to 2x that for Legendary).
@@ -42,6 +44,12 @@
       dir: '/img/sprites/ser-airek/',
       hello: 'Ser Airek nods. “The winds of Zephyr Reach keep watch. Challenge me at the keep.”',
       rallied: 'Ser Airek salutes. “Zephyr Reach flies the Charter’s colours.”'
+    },
+    tweeg: {
+      id: 'tweeg', name: 'Tweeg', element: 'earth', landId: 'earth',
+      dir: '/img/sprites/tweeg/',
+      hello: 'Tweeg tips his goggles up with a grin. “Rootwild grows on those who dig in. Ready to test your roots?”',
+      rallied: 'Tweeg thumps his mossy shield. “Rootwild stands with the Charter, solid as stone.”'
     },
     glacia: {
       id: 'glacia', name: 'Glacia', element: 'ice', landId: 'ice',
@@ -502,8 +510,11 @@
     if (!this.renderer.getContext()) throw new Error('no gl');
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false; // frame() refreshes shadows only while something moves
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter });
+    // Godot: Viewport msaa_3d. Desktop gets 4x so building and tree edges are smooth; phones skip it to keep fill cost low.
+    this.mobile = Math.min(root.innerWidth, root.innerHeight) < 600;
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter, samples: this.mobile ? 0 : 4 });
     this.post = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: this.rt.texture }, res: { value: new THREE.Vector2(4, 4) }, grade: { value: V3(1, 1, 1) }, night: { value: 0 } },
       vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false
@@ -554,27 +565,43 @@
     return t;
   };
 
-  World3D.prototype._preloadBob = function () {
-    var self = this;
-    BOB_DIRS.forEach(function (d) {
-      BOB_POSES.forEach(function (p) {
-        var key = d + '-' + p;
-        self.bobTex[key] = self._spriteTex(BOB + key + '.webp?v=' + BOB_ASSET_VERSION);
+  /**
+   * One atlas.webp per walking sprite (8 directions x idle/walk-a/walk-b, 160x200 cells; tools/sprites/build-sprite-atlas.py).
+   * Returns { 'down-idle': texture, ... } where every texture is a clone sharing the atlas image, so there is one request and
+   * one GPU upload, with mipmapped linear filtering (smooth when scaled). The renderer only moves the UV window per frame.
+   */
+  World3D.prototype._atlasBag = function (url) {
+    this.atlasBags = this.atlasBags || {};
+    if (this.atlasBags[url]) return this.atlasBags[url];
+    var bag = {}, frames = [], base = this.loader.load(url, function () { frames.forEach(function (t) { t.needsUpdate = true; }); });
+    srgb(base);
+    base.magFilter = THREE.LinearFilter;
+    base.minFilter = THREE.LinearMipmapLinearFilter;
+    base.generateMipmaps = true;
+    base.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    base.userData.shared = true;
+    ATLAS_DIRS.forEach(function (d, c) {
+      ATLAS_POSES.forEach(function (p, r) {
+        var t = base.clone();
+        t.offset.set(c / ATLAS_DIRS.length, 1 - (r + 1) / ATLAS_POSES.length);
+        t.repeat.set(1 / ATLAS_DIRS.length, 1 / ATLAS_POSES.length);
+        t.userData.shared = true;
+        t.userData.atlas = url;
+        bag[d + '-' + p] = t;
+        frames.push(t);
       });
     });
+    return (this.atlasBags[url] = bag);
+  };
+
+  World3D.prototype._preloadBob = function () {
+    this.bobTex = this._atlasBag(BOB + 'atlas.webp?v=' + BOB_ASSET_VERSION);
   };
 
   World3D.prototype._preloadKnightNpcs = function () {
     var self = this;
     Object.keys(KNIGHT_NPCS).forEach(function (id) {
-      var def = KNIGHT_NPCS[id];
-      var bag = self.knightTex[id] = {};
-      BOB_DIRS.forEach(function (d) {
-        BOB_POSES.forEach(function (p) {
-          var key = d + '-' + p;
-          bag[key] = self._spriteTex(def.dir + key + '.webp?v=' + KNIGHT_ASSET_VERSION);
-        });
-      });
+      self.knightTex[id] = self._atlasBag(KNIGHT_NPCS[id].dir + 'atlas.webp?v=' + KNIGHT_ASSET_VERSION);
     });
   };
 
@@ -585,7 +612,7 @@
     if (w === this._w && h === this._h) return;
     this._w = w; this._h = h;
     // Match CSS pixels (cap 2x DPR). The old ~330-row buffer made every texture mushy after upscale.
-    var pr = Math.min(root.devicePixelRatio || 1, 2);
+    var pr = Math.min(root.devicePixelRatio || 1, this.mobile ? 1.5 : 2); // phones: 1.5x is sharp enough and a third cheaper to fill
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     var bw = Math.max(1, Math.round(w * pr)), bh = Math.max(1, Math.round(h * pr));
@@ -630,6 +657,8 @@
     this.buildings = [];
     this.npcHotspots = [];
     this.lampLights = [];
+    this.lampSpots = [];
+    this.lightPool = null;
     this.trees = [];
     this.crystals = [];
     this.npcs = [];
@@ -1103,10 +1132,8 @@
     halo.position.set(x, 2.05, z);
     halo.scale.set(1.05, 1.05, 1);
     S.add(halo);
-    var pl = new THREE.PointLight(col(color), L.lampI, 6, 1.8);
-    pl.position.set(x, 1.95, z);
-    S.add(pl);
-    this.lampLights.push(pl);
+    // Lights are pooled (see _lightPool): dozens of real point lights would make every lit pixel pay for all of them.
+    this.lampSpots.push({ x: x, y: 1.95, z: z, color: color, i: L.lampI, d: 6 });
     this.circles.push({ x: x, z: z, r: 0.12 });
   };
 
@@ -1337,9 +1364,28 @@
     return { mesh: mesh, shadow: shadow, texKey: null };
   };
   World3D.prototype._setActorTex = function (a, tex) {
-    a.mesh.visible = a.shadow.visible = !!(tex && tex.image && tex.image.width);
-    if (a.tex === tex) return;
+    var ready = !!(tex && tex.image && tex.image.width);
+    a.mesh.visible = a.shadow.visible = ready;
+    if (a.tex === tex || !ready) return;
     a.tex = tex;
+    if (tex.userData.atlas) {
+      // Atlas frame: one texture per actor, only its UV window changes (no material rebuild, no extra GPU upload).
+      var own = a.own;
+      if (!own || own.userData.atlas !== tex.userData.atlas) {
+        own = a.own = tex.clone();
+        own.userData.shared = true;
+        own.needsUpdate = true;
+        a.mesh.material.map = own;
+        if ('emissiveMap' in a.mesh.material) a.mesh.material.emissiveMap = own;
+        a.mesh.material.needsUpdate = true;
+        a.mesh.customDepthMaterial.map = own;
+        a.mesh.customDepthMaterial.needsUpdate = true;
+      }
+      own.offset.copy(tex.offset);
+      own.repeat.copy(tex.repeat);
+      return;
+    }
+    a.own = null;
     a.mesh.material.map = tex;
     if ('emissiveMap' in a.mesh.material) a.mesh.material.emissiveMap = tex;
     a.mesh.material.needsUpdate = true;
@@ -1571,7 +1617,8 @@
     this._knightNpcs([
       { id: 'pyla', x: 12.6, z: 12.4, r: 0.9, sub: 'Fire · Emberfall' },
       { id: 'ser-airek', x: 21.2, z: 12.6, r: 0.9, sub: 'Wind · Zephyr Reach' },
-      { id: 'glacia', x: 17.0, z: 10.6, r: 0.9, sub: 'Ice · Frostveil' }
+      { id: 'glacia', x: 17.0, z: 10.6, r: 0.9, sub: 'Ice · Frostveil' },
+      { id: 'tweeg', x: 9.4, z: 12.2, r: 0.9, sub: 'Earth · Rootwild' }
     ]);
 
     this.spawn = { x: 17, z: 19.2 };
@@ -1619,7 +1666,7 @@
       disabled: !!cfg.sigilEarned || !cfg.shrineOpen
     });
     // Home-realm SiegeKnight stands near the keep; challenge them before they are rallied.
-    var realmKnight = { fire: 'pyla', wind: 'ser-airek', ice: 'glacia' }[el];
+    var realmKnight = { fire: 'pyla', wind: 'ser-airek', ice: 'glacia', earth: 'tweeg' }[el];
     if (realmKnight) {
       this._knightNpcs([{
         id: realmKnight, x: 14.6, z: 5.4, r: 0.7,
@@ -1747,7 +1794,7 @@
     this._box(x - 0.2, z + 0.25, x + 0.2, z + 0.9, 0.12, '#4a2f1a');
     var flame = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.7, 5), new THREE.MeshBasicMaterial({ color: col('#ff9a3a') }));
     flame.position.set(x, 0.45, z + 0.6); scene.add(flame);
-    var pl = new THREE.PointLight(col('#ff9a4a'), 1.5, 8, 1.6); pl.position.set(x, 1.1, z + 0.6); scene.add(pl); this.lampLights.push(pl);
+    this.lampSpots.push({ x: x, y: 1.1, z: z + 0.6, color: '#ff9a4a', i: 1.5, d: 8 });
     this._solidRect(x - 0.4, z + 0.3, x + 0.4, z + 0.9);
     tents.forEach(function (t) { this.circles.push({ x: x + t[0], z: z + t[1], r: 0.75 }); }, this);
     this._box(x + 1.4, z + 0.6, x + 2.0, z + 1.2, 0.5, '#a8743e'); this._solidRect(x + 1.4, z + 0.6, x + 2.0, z + 1.2);
@@ -2359,6 +2406,27 @@
   };
 
   /** state: { x, z, dir, walking, frame, nearId } — Bob's position in tile units. */
+  /** Four real point lights follow the lamps/fires nearest the player (a fixed count, so shaders never recompile). */
+  World3D.prototype._lightPool = function (px, pz, now) {
+    var spots = this.lampSpots;
+    if (!spots || !spots.length) return;
+    var N = 4, self = this, i;
+    if (!this.lightPool) {
+      this.lightPool = [];
+      for (i = 0; i < N; i++) { var l = new THREE.PointLight(0xffc46a, 0, 6, 1.8); this.scene.add(l); this.lightPool.push(l); }
+    }
+    var order = spots.map(function (sp) { return { sp: sp, d: (sp.x - px) * (sp.x - px) + (sp.z - pz) * (sp.z - pz) }; }).sort(function (a, b) { return a.d - b.d; });
+    this.lightPool.forEach(function (l, k) {
+      var o = order[k];
+      if (!o) { l.intensity = 0; return; }
+      var fade = 1 - smooth(Math.sqrt(o.d), o.sp.d * 1.4, o.sp.d * 2.4); // lights beyond reach fade out instead of popping
+      l.position.set(o.sp.x, o.sp.y, o.sp.z);
+      l.color.set(o.sp.color);
+      l.distance = o.sp.d;
+      l.intensity = o.sp.i * fade * (0.93 + Math.sin(now / 160 + k * 1.7) * 0.04 + Math.sin(now / 47 + k) * 0.03);
+    });
+  };
+
   World3D.prototype.frame = function (state) {
     if (!this.ready || !this.scene || !this._w) return;
     var now = performance.now(), dt = Math.min(0.05, (now - (this._lastT || now)) / 1000);
@@ -2370,8 +2438,10 @@
     var pose = walking ? ['idle', 'walk-a', 'idle', 'walk-b'][state.frame & 3] : 'idle';
     this._setActorTex(p, this.bobTex[dir + '-' + pose] || this.bobTex['down-idle']);
     if (this.interiorKeeper && this.bobTex['down-idle']) this._setActorTex(this.interiorKeeper, this.bobTex['down-idle']);
-    p.mesh.position.set(px, 0, pz);
+    var bob = walking ? Math.abs(Math.sin(now / 105)) * 0.045 : 0; // small hop between steps keeps the 3-pose walk feeling smooth
+    p.mesh.position.set(px, bob, pz);
     p.shadow.position.set(px, 0.012, pz);
+    p.shadow.scale.setScalar(1 - bob * 2.2);
 
     // Follower walks Bob's breadcrumb trail ~1.1 tiles behind.
     var tr = this.trail, last = tr[tr.length - 1];
@@ -2403,7 +2473,11 @@
     var want = tgt.clone().add((portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5)).multiplyScalar(this.camZoom || 1)); // camZoom: dev overview only
     var first = !this.camPos;
     if (first) { this.camPos = want.clone(); this.camLook = tgt.clone(); }
-    else { this.camPos.lerp(want, 0.12); this.camLook.lerp(tgt, 0.12); }
+    else {
+      var ease = 1 - Math.pow(0.88, dt * 60); // frame-rate independent version of the old 0.12 per frame
+      this._camMoved = this.camLook.distanceToSquared(tgt) > 0.0004;
+      this.camPos.lerp(want, ease); this.camLook.lerp(tgt, ease);
+    }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
     this.camera.updateMatrixWorld();
@@ -2447,6 +2521,11 @@
     });
 
     this._labels(px, pz, state.nearId);
+    this._lightPool(px, pz, now);
+
+    // Shadows only need re-rendering while the player, camera or an NPC moves; idle scenes refresh every 4th frame (animated NPCs).
+    this._shadowTick = (this._shadowTick || 0) + 1;
+    this.renderer.shadowMap.needsUpdate = walking || !!this._camMoved || first || this._shadowTick % 4 === 0;
 
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(this.scene, this.camera);

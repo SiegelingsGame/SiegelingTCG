@@ -775,12 +775,14 @@
       var lines = {
         pyla: 'Lady Pyla grins. “Emberfall answers to fire — find me there when you are ready.”',
         'ser-airek': 'Ser Airek nods. “The winds of Zephyr Reach keep watch. Challenge me at the keep.”',
-        glacia: 'Glacia’s staff glints. “Frostveil’s quiet holds. Meet me when the ice calls.”'
+        glacia: 'Glacia’s staff glints. “Frostveil’s quiet holds. Meet me when the ice calls.”',
+        tweeg: 'Tweeg tips his goggles up. “Rootwild grows on those who dig in. Ready to test your roots?”'
       };
       var rallied = {
         pyla: 'Lady Pyla clasps your forearm. “Emberfall stands with the Charter.”',
         'ser-airek': 'Ser Airek salutes. “Zephyr Reach flies the Charter’s colours.”',
-        glacia: 'Glacia bows. “Frostveil is rallied. The cold remembers your name.”'
+        glacia: 'Glacia bows. “Frostveil is rallied. The cold remembers your name.”',
+        tweeg: 'Tweeg thumps his mossy shield. “Rootwild stands with the Charter, solid as stone.”'
       };
       var id = this.near.knightId;
       var msg = (this.near.sub === 'Rallied' ? rallied[id] : null) || lines[id] ||

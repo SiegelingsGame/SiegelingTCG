@@ -124,10 +124,12 @@ class CampaignServiceTest {
     }
 
     @Test
-    void namedSiegeKnightsGuardFireWindAndIceRealms() {
+    void namedSiegeKnightsGuardFireWindIceAndEarthRealms() {
         assertEquals("pyla", CampaignContent.REALM_KNIGHT_BY_LAND.get("fire"));
         assertEquals("ser-airek", CampaignContent.REALM_KNIGHT_BY_LAND.get("wind"));
         assertEquals("glacia", CampaignContent.REALM_KNIGHT_BY_LAND.get("ice"));
+        assertEquals("tweeg", CampaignContent.REALM_KNIGHT_BY_LAND.get("earth"));
+        assertEquals("earth", CampaignContent.SANCTUARY_NPC_KNIGHTS.get("tweeg"));
         assertEquals("fire", CampaignContent.SANCTUARY_NPC_KNIGHTS.get("pyla"));
         assertEquals("wind", CampaignContent.SANCTUARY_NPC_KNIGHTS.get("ser-airek"));
         assertEquals("ice", CampaignContent.SANCTUARY_NPC_KNIGHTS.get("glacia"));
@@ -261,7 +263,7 @@ class CampaignServiceTest {
                 campaign.startArena(run.token, "rival", null, null, "ice"));
         campaign.setArea(run.token, "wildlands");
         assertThrows(IllegalArgumentException.class, () ->
-                campaign.startArena(run.token, "rival", null, null, "earth"));
+                campaign.startArena(run.token, "rival", null, null, "water"));
         when(gameService.newCampaignGame(any(), any(), eq("Rival Trainer of Frostveil"), eq(false), eq(true), eq(0)))
                 .thenReturn(new GameService.SoloHandle("battle-1", null));
 

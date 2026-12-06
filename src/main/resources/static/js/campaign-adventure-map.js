@@ -19,7 +19,8 @@
   const ROADS = [
     { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 560, y: 94 },
     { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 98, y: 384 },
-    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 1022, y: 384 }
+    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 1022, y: 384 },
+    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 940, y: 640, rival: [810, 575] }
   ];
   const PALETTES = {
     city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],
@@ -182,8 +183,8 @@
       ROADS.forEach(road => {
         entrants.push(trainer(road.x, road.y, road.city, 'travel', { landId: road.id, portal: true }));
         if (!(run.clearedRivalLandIds || []).includes(road.id)) {
-          const x = road.x + (road.x < 560 ? 130 : road.x > 560 ? -130 : 95);
-          const y = road.id === 'ice' ? 225 : 325;
+          const x = road.rival ? road.rival[0] : road.x + (road.x < 560 ? 130 : road.x > 560 ? -130 : 95);
+          const y = road.rival ? road.rival[1] : road.id === 'ice' ? 225 : 325;
           entrants.push(trainer(x, y, road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
         }
       });

@@ -5,10 +5,11 @@ rows idle / walk-a / walk-b. Outputs 160x200 WebP frames with a shared 128px
 figure height and foot baseline at y=195, matching img/sprites/squire-bob/.
 
 Usage:
-  python3 tools/sprites/slice-campaign-knight-sheets.py ATTACHMENT_DIR OUT_ROOT
+  python3 tools/sprites/slice-campaign-knight-sheets.py ATTACHMENT_DIR OUT_ROOT [QA_DIR [only,knights]]
+  then python3 tools/sprites/build-sprite-atlas.py to rebuild the per-knight atlas.webp
 
 ATTACHMENT_DIR holds the six JPEGs (concept + walk per knight). OUT_ROOT receives
-img/sprites/{pyla,ser-airek,glacia}/ plus optional QA contact sheets under QA/.
+img/sprites/{pyla,ser-airek,glacia,tweeg}/ plus optional QA contact sheets under QA/.
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 DIRS = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left']
 POSES = ['idle', 'walk-a', 'walk-b']
@@ -24,10 +25,19 @@ POSES = ['idle', 'walk-a', 'walk-b']
 FOOT_CLIP = 228
 
 # (walk_sheet, concept_sheet, out_folder)
+# Sheets with a label header and uneven columns: pixel boundaries of the columns and rows.
+GRIDS = {
+    'tweeg': {'cols': [16, 289, 555, 807, 1059, 1306, 1549, 1796, 2035], 'rows': [72, 301, 523, 753], 'top': 0, 'shadow': True},
+}
+
+# Concept sheets whose hero is not on the left edge: explicit portrait crop (x0, y0, x1, y1).
+PORTRAIT_BOX = {'tweeg': (380, 30, 725, 375)}
+
 KNIGHTS = [
     ('pyla-walk.jpg', 'pyla-concept.jpg', 'pyla'),
     ('airek-walk.jpg', 'airek-concept.jpg', 'ser-airek'),
     ('glacia-walk.jpg', 'glacia-concept.jpg', 'glacia'),
+    ('tweeg-walk.jpg', 'tweeg-concept.jpg', 'tweeg'),
 ]
 
 
@@ -42,13 +52,21 @@ def components(mask: np.ndarray):
         yield region
 
 
-def extract_cell(sheet_rgb: np.ndarray, row: int, col: int) -> dict:
-    cell = sheet_rgb[row * 256:(row + 1) * 256, col * 256:(col + 1) * 256].copy()
+def extract_cell(sheet_rgb: np.ndarray, row: int, col: int, grid: dict | None = None) -> dict:
+    # `grid` (see GRIDS) describes sheets whose cells are not a regular 256px lattice, e.g. ones with a label header.
+    if grid:
+        x0, x1 = grid['cols'][col], grid['cols'][col + 1]
+        y0, y1 = grid['rows'][row], grid['rows'][row + 1]
+        cell = sheet_rgb[y0:y1, x0:x1].copy()
+        top_skip, foot_clip, shadow = grid.get('top', 0), cell.shape[0] - 3, grid.get('shadow', False)
+    else:
+        cell = sheet_rgb[row * 256:(row + 1) * 256, col * 256:(col + 1) * 256].copy()
+        top_skip, foot_clip, shadow = 48, FOOT_CLIP, False
     h, w = cell.shape[:2]
     rgb = cell.astype(np.int16)
     dark = rgb.max(2) < 55
     walk = (rgb.min(2) > 190) & ((rgb.max(2) - rgb.min(2)) < 45)
-    walk[:48] = True
+    walk[:top_skip] = True
     walk[:, :3] = True
     walk[:, w - 3:] = True
     walk[h - 3:, :] = True
@@ -62,10 +80,21 @@ def extract_cell(sheet_rgb: np.ndarray, row: int, col: int) -> dict:
             if flood.getpixel((x, y)) == 1:
                 ImageDraw.floodfill(flood, (x, y), 2)
     alpha = np.array(flood) != 2
-    alpha[:52] = False
+    alpha[:top_skip + 4 if top_skip else 2] = False
     alpha[:, :2] = False
     alpha[:, w - 2:] = False
-    alpha[FOOT_CLIP:, :] = False
+    alpha[foot_clip:, :] = False
+    if shadow:
+        # A purple-grey floor oval sits under the boots: drop those pixels in the lowest part of the figure.
+        spread = rgb.max(2) - rgb.min(2)
+        cand = (spread < 22) & (rgb[..., 2] >= rgb[..., 1] - 1) & (rgb.max(2) > 55) & (rgb.max(2) < 228) & alpha
+        ys0 = np.nonzero(alpha.any(1))[0]
+        low = ys0.min() + int((ys0.max() - ys0.min()) * 0.84)
+        cand[:low] = False
+        alpha &= ~cand
+        # trim the thin leftovers the oval leaves at its rim
+        trimmed = Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
+        alpha &= np.array(trimmed) > 0
 
     kept = np.zeros_like(alpha)
     for region in components(alpha):
@@ -102,7 +131,7 @@ def export_knight(walk_path: Path, concept_path: Path, out_dir: Path, qa_dir: Pa
     heights = []
     for r, pose in enumerate(POSES):
         for c, direction in enumerate(DIRS):
-            frame = extract_cell(sheet, r, c)
+            frame = extract_cell(sheet, r, c, GRIDS.get(out_dir.name))
             frames.append(frame)
             keys.append(f'{direction}-{pose}')
             heights.append(frame['bounds'][3] - frame['bounds'][1])
@@ -134,8 +163,11 @@ def export_knight(walk_path: Path, concept_path: Path, out_dir: Path, qa_dir: Pa
         concept = Image.open(concept_path).convert('RGBA')
         concept.save(out_dir / 'concept-sheet.webp', quality=90, method=6)
         w, h = concept.size
-        hero = concept.crop((0, int(h * 0.06), int(w * 0.52), int(h * 0.92)))
-        portrait = hero.crop((0, 0, hero.width, int(hero.height * 0.62)))
+        if out_dir.name in PORTRAIT_BOX:
+            portrait = concept.crop(PORTRAIT_BOX[out_dir.name])
+        else:
+            hero = concept.crop((0, int(h * 0.06), int(w * 0.52), int(h * 0.92)))
+            portrait = hero.crop((0, 0, hero.width, int(hero.height * 0.62)))
         portrait.thumbnail((256, 256), Image.Resampling.LANCZOS)
         pad = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
         pad.alpha_composite(portrait, ((256 - portrait.width) // 2, (256 - portrait.height) // 2))
@@ -153,7 +185,10 @@ def main() -> None:
     source = Path(sys.argv[1])
     out_root = Path(sys.argv[2])
     qa = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+    only = set(sys.argv[4].split(',')) if len(sys.argv) > 4 else None  # e.g. "tweeg" re-slices just that knight
     for walk_name, concept_name, folder in KNIGHTS:
+        if only and folder not in only:
+            continue
         export_knight(source / walk_name, source / concept_name, out_root / folder, qa)
         print(folder, 'ready', flush=True)
 

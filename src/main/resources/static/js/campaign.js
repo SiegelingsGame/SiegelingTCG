@@ -377,7 +377,7 @@
     });
     state.talkAct = { fight: fight, shop: function () { openMenu('room:' + actor.roomId); } };
     setOverworldActive(false);
-    state.talk.open(treeId, { gold: state.run.gold, rallied: (state.run.ralliedLandIds || []).indexOf(actor.landId || (actor.person && ({ pyla: 'fire', 'ser-airek': 'wind', glacia: 'ice' })[actor.person])) >= 0 });
+    state.talk.open(treeId, { gold: state.run.gold, rallied: (state.run.ralliedLandIds || []).indexOf(actor.landId || (actor.person && ({ pyla: 'fire', 'ser-airek': 'wind', glacia: 'ice', tweeg: 'earth' })[actor.person])) >= 0 });
   }
 
   // The action flank names what is in reach with a matching glyph; idle, it reads as a
