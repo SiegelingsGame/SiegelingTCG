@@ -114,6 +114,7 @@
       betaToggle.textContent = on ? '\u2039 Back' : 'Beta modes';
     }
     function finishClosed(restore) {
+      fab.classList.remove('sn-fab-lit');
       showBeta(false);
       cancel(); overlay.hidden = true; root.dataset.state = 'closed';
       root.classList.remove('sn-selecting');
@@ -211,6 +212,44 @@
       if (typeof primaryClickHandler === 'function' && primaryClickHandler({ shieldOpen: desired })) return;
       transition(!desired);
     });
+    // Long-press: holding the FAB slowly morphs its face into the S emblem
+    // (CSS drives the morph through --sn-hold over HOLD_MS), then opens the S
+    // menu and leaves the FAB lit. Releasing early rewinds the morph.
+    var HOLD_MS = 800, holdTimer = 0, holdStart = null, suppressClick = false;
+    var emblemEl = fab.querySelector('.sn-emblem');
+    var holdS = document.createElement('img');
+    holdS.className = 'sn-hold-s'; holdS.alt = ''; holdS.src = SIEGELINGS_ICON; holdS.setAttribute('aria-hidden', 'true');
+    emblemEl.appendChild(holdS);
+    function holdEnd(rewind) {
+      clearTimeout(holdTimer); holdTimer = 0; holdStart = null;
+      fab.classList.remove('sn-fab-charging');
+      if (!rewind) return;
+    }
+    fab.addEventListener('pointerdown', function (e) {
+      if (e.button > 0 || pending || desired) return;
+      holdStart = { x: e.clientX, y: e.clientY };
+      fab.classList.remove('sn-fab-lit');
+      fab.classList.add('sn-fab-charging');
+      holdTimer = setTimeout(function () {
+        holdTimer = 0; holdStart = null;
+        suppressClick = true;
+        setTimeout(function () { suppressClick = false; }, 600);
+        fab.classList.remove('sn-fab-charging');
+        fab.classList.add('sn-fab-lit');
+        if (navigator.vibrate) { try { navigator.vibrate(18); } catch (err) { /* optional */ } }
+        transition(true);
+      }, motion.matches ? 350 : HOLD_MS);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
+      fab.addEventListener(type, function () { if (holdStart) holdEnd(true); });
+    });
+    fab.addEventListener('pointermove', function (e) {
+      if (holdStart && Math.hypot(e.clientX - holdStart.x, e.clientY - holdStart.y) > 14) holdEnd(true);
+    });
+    fab.addEventListener('contextmenu', function (e) { if (holdStart || suppressClick) e.preventDefault(); });
+    fab.addEventListener('click', function (e) {
+      if (suppressClick) { suppressClick = false; e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
     root.querySelector('.sn-close').addEventListener('click', function () { transition(false); });
     scrim.addEventListener('click', function () { if (!pending) transition(false); });
     root.querySelectorAll('[data-destination]').forEach(function (button) {

@@ -1124,3 +1124,17 @@ body.gameplay-active .action-bar-aux.is-fab-hosted {
   white-space:normal;
   text-wrap:balance;
 }
+
+/* Long-press morph: the face fades into the S while the ring fills, then the
+   FAB stays lit while the S menu is open. Godot: Tween on the FAB's modulate + glow. */
+.sn-hold-s { position:absolute; inset:0; opacity:0; transform:scale(.82) rotate(-18deg); filter:brightness(.7); pointer-events:none; transition:opacity .25s ease, transform .25s ease, filter .25s ease; }
+.sn-fab.sn-fab-charging .sn-hold-s { opacity:1; transform:scale(1) rotate(0); filter:brightness(1.15); transition:opacity .8s cubic-bezier(.45,0,.3,1), transform .8s cubic-bezier(.2,.8,.2,1), filter .8s ease; }
+.sn-fab.sn-fab-charging .sn-emblem > img:not(.sn-hold-s) { opacity:.15; transition:opacity .8s ease; }
+.sn-fab.sn-fab-charging .sn-emblem { box-shadow:0 0 0 3px #72502c, 0 0 26px 8px #ffd270cc; transition:box-shadow .8s ease; }
+.sn-fab.sn-fab-charging .sn-pulse { opacity:.9; animation:sn-hold-ring .8s ease-in forwards; }
+.sn-fab.sn-fab-lit .sn-hold-s { opacity:1; transform:none; filter:brightness(1.1); }
+.sn-fab.sn-fab-lit .sn-emblem { box-shadow:0 0 0 3px #72502c, 0 0 24px 8px #ffd270cc, 0 0 44px 14px #69caff66; animation:sn-lit-glow 2.4s ease-in-out infinite; }
+.sn-fab.sn-fab-lit .sn-emblem > img:not(.sn-hold-s) { opacity:0; }
+@keyframes sn-hold-ring { from { transform:scale(1.5); opacity:0; } to { transform:scale(1); opacity:.95; } }
+@keyframes sn-lit-glow { 50% { box-shadow:0 0 0 3px #72502c, 0 0 32px 12px #ffe29ae6, 0 0 56px 20px #69caff80; } }
+@media (prefers-reduced-motion: reduce) { .sn-fab.sn-fab-lit .sn-emblem, .sn-fab.sn-fab-charging .sn-pulse { animation:none; } }
