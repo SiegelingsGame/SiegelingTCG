@@ -17,10 +17,10 @@
   const cleanBobFrames = new WeakMap();
   const SCENERY = '/img/campaign/overworld/';
   const ROADS = [
-    { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 560, y: 94 },
-    { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 98, y: 384 },
-    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 1022, y: 384 },
-    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 940, y: 640, rival: [810, 575] }
+    { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 2500, y: 320, rival: [2390, 700] },
+    { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 330, y: 2100, rival: [1000, 2010] },
+    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 4670, y: 2100, rival: [3950, 2010] },
+    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 4200, y: 3520, rival: [3760, 3330] }
   ];
   const PALETTES = {
     city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],
@@ -29,6 +29,9 @@
     wind: ['#607e62', '#a0ad78', '#c4b798', '#385949'],
     fire: ['#7d5d48', '#bc915f', '#bd936c', '#4d3730']
   };
+  // The Wildlands are a long route: cities sit far apart, with caves, meadows and hamlets between them.
+  const WILD_W = 5000;
+  const WILD_H = 4200;
   const TRAILS = {
     north: { name: 'Frostpine Trail', colors: ['#6a8884', '#abc2b8', '#465e63'], tree: 'fir' },
     west: { name: 'Galegrass Vale', colors: ['#5e7649', '#a4b671', '#3b5540'], tree: 'oak' },
@@ -101,9 +104,9 @@
   }
 
   function trailAt(x, y) {
-    if (y < 296 + Math.sin(x / 93) * 31) return TRAILS.north;
-    if (x < 404 + Math.sin(y / 94) * 41) return TRAILS.west;
-    if (x > 716 + Math.sin(y / 79) * 38) return TRAILS.east;
+    if (y < 1500 + Math.sin(x / 193) * 90) return TRAILS.north;
+    if (x < 1500 + Math.sin(y / 194) * 90) return TRAILS.west;
+    if (x > 3500 + Math.sin(y / 179) * 90) return TRAILS.east;
     return null;
   }
 
@@ -162,18 +165,36 @@
     };
   }
 
+  // Main road runs north from the Sanctuary gate; a crossroads at the hub leads west and east; branches reach Rootwild and the Caravan post.
+  const WILD_ROADS = [
+    [[2500, 4200], [2500, 3600], [2545, 3000], [2480, 2500], [2500, 2100], [2460, 1500], [2520, 900], [2500, 320], [2500, 0]],
+    [[2500, 2100], [2000, 2160], [1400, 2060], [850, 2140], [330, 2100], [0, 2100]],
+    [[2500, 2100], [3100, 2050], [3700, 2150], [4300, 2090], [4670, 2100], [5000, 2100]],
+    [[2545, 3000], [3100, 3160], [3600, 3400], [4000, 3520], [4200, 3520]],
+    [[2460, 1500], [3000, 1300], [3400, 1120], [3600, 1090]]
+  ];
+
+  // Villagers on the Wildlands route: a dialogue tree id and a spot beside each hamlet, meadow and road.
+  const WILD_VILLAGERS = [
+    ['v-dewmoor', 2900, 3735], ['v-fernhollow', 2000, 3435], ['v-crossgate', 2900, 2485], ['v-windrow', 1750, 1885],
+    ['v-pinecrest', 2900, 915], ['v-ashgrove', 3700, 1835], ['v-tinker', 1050, 2635], ['v-harrow', 3950, 2735],
+    ['v-mossbank', 3300, 3085], ['v-galemoor', 1100, 1785], ['v-cinderrest', 4400, 1585], ['v-frostpine', 1800, 835],
+    ['v-meadow-0', 1620, 3440], ['v-meadow-1', 3420, 2680], ['v-meadow-2', 1520, 1130],
+    ['v-road-0', 2560, 3500], ['v-road-1', 1800, 2200], ['v-road-2', 3300, 2150], ['v-road-3', 2560, 1900], ['v-road-4', 3000, 1300]
+  ];
+
   function describeArea(run) {
     const interior = CampaignRooms.room(run);
     if (interior) return interior;
     const id = run.area || 'sanctuary';
     if (id === 'wildlands') {
       const entrants = [
-        trainer(560, 746, 'Sanctuary City', 'exit', { portal: true, entrance: true }),
-        trainer(823, 242, 'Caravan post', 'realms', { portal: true })
+        trainer(2500, 4126, 'Sanctuary City', 'exit', { portal: true, entrance: true }),
+        trainer(3600, 1090, 'Caravan post', 'realms', { portal: true })
       ];
       const objectives = {
-        'missing-supplies': [277, 447, 'Supply crate', 'crate'],
-        'trail-beacon': [616, 260, 'Trail beacon', 'waystone']
+        'missing-supplies': [1450, 1850, 'Supply crate', 'crate'],
+        'trail-beacon': [2700, 1060, 'Trail beacon', 'waystone']
       };
       for (const quest of run.placeQuests || []) {
         if (quest.stage !== 'ACTIVE' || !objectives[quest.id]) continue;
@@ -183,21 +204,26 @@
       ROADS.forEach(road => {
         entrants.push(trainer(road.x, road.y, road.city, 'travel', { landId: road.id, portal: true }));
         if (!(run.clearedRivalLandIds || []).includes(road.id)) {
-          const x = road.rival ? road.rival[0] : road.x + (road.x < 560 ? 130 : road.x > 560 ? -130 : 95);
-          const y = road.rival ? road.rival[1] : road.id === 'ice' ? 225 : 325;
-          entrants.push(trainer(x, y, road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
+          entrants.push(trainer(road.rival[0], road.rival[1], road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
         }
       });
+      // Wild Siegelings live in three meadows, two to a meadow.
       const wilds = ((run.wilds || {}).wildlands || []).slice(0, 6).map((card, i) => {
-        const spots = [[385, 512], [740, 495], [335, 214], [685, 156], [170, 570], [943, 573]];
+        const spots = [[1440, 3260], [1580, 3370], [3240, 2520], [3390, 2620], [1340, 960], [1470, 1070]];
         return trainer(...spots[i], card.name, 'wild-foe', { card, cardId: card.id, roam: i + 1 });
       });
+      // Cave mouths: a door ring at each (the server only accepts the room in the Wildlands)
+      Object.entries(CampaignRooms.doors).filter(([, door]) => door.area === 'wildlands').forEach(([roomId, door]) => {
+        entrants.push(trainer(door.x, door.y, door.name, 'enter-room', { roomId, portal: true, entrance: true, doorway: true }));
+      });
+      const dialogue = window.CampaignDialogue;
+      const villagers = WILD_VILLAGERS.map(([tree, x, y]) =>
+        trainer(x, y, (dialogue && dialogue.trees[tree] && dialogue.trees[tree].speaker) || 'Villager', 'villager', { person: tree }));
       return {
-        id, name: 'The Wildlands', palette: 'wild', spawn: [560, 654], actors: entrants.concat(wilds),
-        roads: [[[560, 820], [560, 384], [560, 0]], [[0, 384], [1120, 384]], [[560, 384], [700, 384], [823, 242]]],
+        id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, wilds),
+        roads: WILD_ROADS,
         props: [
-          prop(823, 207, 'waystone', 68, 74),
-          { ...prop(560, 736, 'sanctuary-gate', 322, 150), passage: 52 }
+          { ...prop(2500, 4116, 'sanctuary-gate', 322, 150), passage: 52 }
         ]
       };
     }
@@ -273,6 +299,7 @@
       next.height ??= HEIGHT;
       const changedArea = !this.area || next.id !== this.area.id || this.token !== run.token || arrival;
       if (changedArea) {
+        this.ambushInside = undefined;
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
         if (arrival) {
           const b = this.walkBounds(next);
@@ -281,8 +308,11 @@
         }
         this.companion = { x: this.player.x - 38, y: this.player.y + 22 };
         this.clock = 0;
-        this.terrain.width = next.width + 2 * TERRAIN_MARGIN;
-        this.terrain.height = next.height + 2 * TERRAIN_MARGIN;
+        // The HD-2D renderer never paints this canvas; a 5000px-wide Wildlands bitmap would cost ~120MB for nothing.
+        if (!this.skipTerrain) {
+          this.terrain.width = next.width + 2 * TERRAIN_MARGIN;
+          this.terrain.height = next.height + 2 * TERRAIN_MARGIN;
+        }
         this.images.clear();
         this.terrainDirty = true;
       }
@@ -437,7 +467,23 @@
         this.near = nearest;
         this.onPrompt(nearest, nearest && this.actionLabel(nearest));
       }
+      this.checkAmbush();
       this.maybeRandomEncounter(Math.hypot(p.x - fromX, p.y - fromY));
+    }
+
+    /** Caves: crossing into the ambush zone sometimes springs a trainer (once per entry; the page runs the duel). */
+    checkAmbush() {
+      const zone = this.area.ambush;
+      if (!zone || zone.fired) return;
+      const inside = Math.hypot(this.player.x - zone.x, this.player.y - zone.y) < zone.r;
+      if (this.ambushInside === undefined) this.ambushInside = inside; // loaded already inside: wait until they step out
+      if (inside && !this.ambushInside) {
+        this.ambushInside = true;
+        if (Math.random() < .6) {
+          zone.fired = true;
+          this.onInteract('cave-ambush', { act: 'cave-ambush', label: 'Cave raider', x: zone.x, y: zone.y });
+        }
+      } else if (!inside) this.ambushInside = false;
     }
 
     resetEncounterDistance() {
@@ -471,6 +517,7 @@
     actionLabel(actor) {
       if (actor.doorway) return 'Enter ' + actor.label;
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
+      if (actor.act === 'villager') return 'Talk to ' + actor.label;
       if (actor.act === 'wild-foe' || actor.act === 'knight' || actor.act === 'rival' || actor.act === 'road-rival') {
         return 'Challenge ' + actor.label;
       }

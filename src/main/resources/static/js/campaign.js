@@ -245,12 +245,28 @@
   }
 
   // Campaign duels use the Battle Table. Roaming encounters use Siege.
+  // Cover the map the instant a fight starts: the API call and page load used to leave a frozen, stuttering 3D scene.
+  var BT = window.SiegelingsBattleTransition;
+  function coverBattle(kind, foe) {
+    if (!BT) return;
+    if (state.overworld && state.overworld.setActive) { try { setOverworldActive(false); } catch (e) {} }
+    BT.show({ kind: kind, foe: foe, prewarm: kind === 'arena' ? '/play?campaign=1' : '/siege?campaign=1' });
+  }
+  function uncoverBattle() { if (BT) BT.hide(); }
+  function leaveFor(url) {
+    if (BT) BT.finish();
+    // Two frames so the full bar and the cover are painted before the page tears the scene down.
+    requestAnimationFrame(function () { requestAnimationFrame(function () { window.location.href = url; }); });
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) uncoverBattle(); });
+
   function startArena(body) {
+    coverBattle('arena', body && body.label);
     return api('/api/campaign/arena/start', { method: 'POST', body: body }).then(function (data) {
       if (!data.soloToken) throw new Error('No battle token.');
       rememberBattleLocation();
       goToArena(data.soloToken);
-    });
+    }).catch(function (e) { uncoverBattle(); throw e; });
   }
 
   var BATTLE_LOCATION_KEY = 'sieglingsAdventureBattleLocation';
@@ -269,7 +285,7 @@
   function battleArrival(run) {
     try {
       var saved = JSON.parse(sessionStorage.getItem(BATTLE_LOCATION_KEY));
-      if (saved && saved.token === run.token && saved.area === run.area) {
+      if (saved && saved.token === run.token && saved.area === (run.interior || run.area)) {
         sessionStorage.removeItem(BATTLE_LOCATION_KEY);
         return saved.player;
       }
@@ -278,11 +294,12 @@
   }
 
   function startWildBattle(cardId) {
+    coverBattle('wild');
     return api('/api/campaign/wild/start', { method: 'POST', body: { cardId: cardId, area: state.run.area } }).then(function (run) {
       rememberBattleLocation();
       applyRun(run);
-      window.location.href = '/siege?campaign=1';
-    });
+      leaveFor('/siege?campaign=1');
+    }).catch(function (e) { uncoverBattle(); throw e; });
   }
 
   function engageWild(actor, ambush) {
@@ -306,7 +323,7 @@
   function walkToArea(area) {
     var from = state.run.area;
     return api('/api/campaign/area', { method: 'POST', body: { area: area } }).then(function (run) {
-      var gates = { ice: { x: 560, y: 175 }, wind: { x: 182, y: 384 }, fire: { x: 938, y: 384 } };
+      var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
       state.arrival = area === 'wildlands' ? gates[from] : null;
       applyRun(run);
     });
@@ -358,6 +375,17 @@
       openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label);
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
+    } else if (act === 'cave-ambush') {
+      var ow = state.overworld;
+      if (ow.clearInput) ow.clearInput();
+      ow.setBanner('A trainer leaps out of the shadows!');
+      if (ow.showAmbusher) ow.showAmbusher();
+      state.busy = true;
+      setTimeout(function () { state.busy = false; openPreBattle({ kind: 'ambush' }, 'the cave raider'); }, 1100);
+    } else if (act === 'cave-chest') {
+      updatePlace('/api/campaign/cave/loot', { chestId: actor.chestId });
+    } else if (act === 'villager') {
+      talkTo(actor.person, actor, null);
     } else if (act === 'legendary') {
       openPreBattle({ kind: act }, actor.label);
     }
@@ -385,7 +413,7 @@
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     legendary: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
-    talk: '\u275D', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
+    talk: '\u275D', villager: '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726'
   };
   function syncActButton(near, text) {
@@ -1553,7 +1581,7 @@
 
   function goToArena(soloToken) {
     store(SOLO_TOKEN_KEY, soloToken);
-    window.location.href = '/play?campaign=1';
+    leaveFor('/play?campaign=1');
   }
 
   function busy(fn) {
@@ -1686,7 +1714,8 @@
     });
     $('cmArenaResume').addEventListener('click', function () {
       if (state.run && state.run.phase === 'WILD_BATTLE') {
-        window.location.href = '/siege?campaign=1';
+        coverBattle('wild');
+        leaveFor('/siege?campaign=1');
         return;
       }
       var tok = (state.run && state.run.soloToken) || load(SOLO_TOKEN_KEY);

@@ -53,8 +53,9 @@
 
     load(host, run, follower, arrival) {
       var prev = this.area, prevToken = this.token;
+      this.skipTerrain = this.ensureWorld();
       super.load(host, run, follower, arrival);
-      var hd = this.ensureWorld();
+      var hd = this.skipTerrain;
       this.setMode(hd);
       if (!hd) return;
       // Rebuild the scene when the area, the run or what stands in it changed (rivals cleared, quests, wilds).
@@ -62,7 +63,7 @@
       if (sig !== this.signature) {
         this.signature = sig;
         var cfg = { followerId: follower && follower.id, follower: follower };
-        if (this.area.indoor) this.world3d.loadInterior(this.area, cfg); else this.world3d.loadArea(this.area, cfg);
+        if (this.area.cave) this.world3d.loadCave(this.area, cfg); else if (this.area.indoor) this.world3d.loadInterior(this.area, cfg); else this.world3d.loadArea(this.area, cfg);
         this.followerId = follower && follower.id;
         if (!prev || prev.id !== this.area.id || prevToken !== run.token || arrival) this.cameraReset = true;
       }
@@ -74,7 +75,18 @@
       return this.world3d.isBlocked((x + pad.l) / TILE, (y + pad.t) / TILE);
     }
 
+    /** A trainer pops out of the dark ahead of the player (cave ambush): a red-tinted Bob with an alert bubble. */
+    showAmbusher() {
+      if (!this.hd || !this.world3d || !this.world3d.ambusher) return;
+      var pad = this.padFor(this.area);
+      this.world3d.ambusher((this.player.x + pad.l) / TILE, (this.player.y + pad.t) / TILE - 1.9);
+    }
+
     actorPosition(actor) {
+      if (this.hd && actor.act === 'villager' && this.world3d) {
+        var vn = (this.world3d.npcs || []).filter(function (n) { return n.knightId === actor.person; })[0];
+        if (vn) { var vp = this.padFor(this.area); return { x: vn.x * TILE - vp.l, y: vn.z * TILE - vp.t }; }
+      }
       if (this.hd && actor.roam && this.world3d) {
         var hot = (this.world3d.npcHotspots || []).filter(function (n) { return n.cardId === actor.cardId; })[0];
         var pad = this.padFor(this.area);

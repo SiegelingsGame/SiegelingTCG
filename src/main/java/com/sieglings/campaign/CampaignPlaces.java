@@ -6,6 +6,8 @@ import java.util.Map;
 
 final class CampaignPlaces {
     record Stock(String itemId, int price) {}
+    /** A treasure chest in a cave: gold, an item, or both. Each chest pays once per run. */
+    record Chest(String id, String cave, int gold, String itemId) {}
     record Room(String id, String area, String name, String keeper, List<Stock> stock) {}
     record Quest(String id, String room, String title, String brief, String found, int reward) {}
     enum QuestStage { AVAILABLE, ACTIVE, FOUND, COMPLETE }
@@ -15,8 +17,45 @@ final class CampaignPlaces {
                     new Stock("vital-seed", 12), new Stock("swift-feather", 16))),
             new Room("forge", "sanctuary", "Ember & Anvil", "Smith Rowan", List.of(
                     new Stock("oak-charm", 10), new Stock("ironbark-plate", 30))),
-            new Room("lodge", "sanctuary", "Scout Lodge", "Scout Iona", List.of())
+            new Room("lodge", "sanctuary", "Scout Lodge", "Scout Iona", List.of()),
+            new Room("hollow-gaze", "wildlands", "Hollow Gaze Cave", "", List.of()),
+            new Room("cinder-maw", "wildlands", "Cinder Maw", "", List.of()),
+            new Room("frozen-gullet", "wildlands", "Frozen Gullet", "", List.of()),
+            new Room("mossroot", "wildlands", "Mossroot Cavern", "", List.of()),
+            new Room("whisper-hollow", "wildlands", "Whisper Hollow", "", List.of())
     );
+
+    /** Three chests per cave: two in side chambers and a richer one at the far end. */
+    private static final List<Chest> CHESTS = List.of(
+            new Chest("hollow-gaze-a", "hollow-gaze", 12, null),
+            new Chest("hollow-gaze-b", "hollow-gaze", 0, "vital-seed"),
+            new Chest("hollow-gaze-c", "hollow-gaze", 30, "swift-feather"),
+            new Chest("cinder-maw-a", "cinder-maw", 15, null),
+            new Chest("cinder-maw-b", "cinder-maw", 0, "oak-charm"),
+            new Chest("cinder-maw-c", "cinder-maw", 25, "heart-ember"),
+            new Chest("frozen-gullet-a", "frozen-gullet", 14, null),
+            new Chest("frozen-gullet-b", "frozen-gullet", 0, "swift-feather"),
+            new Chest("frozen-gullet-c", "frozen-gullet", 25, "gale-spur"),
+            new Chest("mossroot-a", "mossroot", 12, null),
+            new Chest("mossroot-b", "mossroot", 0, "vital-seed"),
+            new Chest("mossroot-c", "mossroot", 25, "ironbark-plate"),
+            new Chest("whisper-hollow-a", "whisper-hollow", 18, null),
+            new Chest("whisper-hollow-b", "whisper-hollow", 0, "oak-charm"),
+            new Chest("whisper-hollow-c", "whisper-hollow", 40, "sigil-aegis")
+    );
+
+    /** The element Land each cave belongs to: its wild Siegelings and its ambushing trainers draw from it. */
+    private static final Map<String, String> CAVE_LANDS = Map.of(
+            "hollow-gaze", "wind", "cinder-maw", "fire", "frozen-gullet", "ice",
+            "mossroot", "earth", "whisper-hollow", "wind");
+
+    static String caveLand(String roomId) {
+        return roomId == null ? null : CAVE_LANDS.get(roomId);
+    }
+
+    static Chest chest(String id) {
+        return CHESTS.stream().filter(chest -> chest.id().equals(id)).findFirst().orElse(null);
+    }
 
     private static final List<Quest> QUESTS = List.of(
             new Quest("missing-supplies", "lodge", "Missing Supplies",

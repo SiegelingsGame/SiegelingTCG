@@ -53,6 +53,33 @@
     };
   }
 
+
+  /**
+   * A road-and-hamlet villager: a greeting, two lore blips and two bits of gameplay help, all in their own voice.
+   * lines: { hello, place, lore, lore2, help, help2 }
+   */
+  function villager(name, role, place, lines) {
+    return {
+      speaker: name, role: role, city: place,
+      nodes: {
+        start: {
+          say: lines.hello,
+          choices: [
+            { text: 'Any stories from around here?', next: 'lore' },
+            { text: 'Any advice for the road?', next: 'help' },
+            { text: 'What is this place?', next: 'place' },
+            { text: 'Farewell.', act: 'end' }
+          ]
+        },
+        place: { say: lines.place, choices: [{ text: 'Back.', next: 'start' }] },
+        lore: { say: lines.lore, choices: [{ text: 'Tell me more.', next: 'lore2' }, { text: 'Back.', next: 'start' }] },
+        lore2: { say: lines.lore2, choices: [{ text: 'Back.', next: 'start' }] },
+        help: { say: lines.help, choices: [{ text: 'Anything else?', next: 'help2' }, { text: 'Back.', next: 'start' }] },
+        help2: { say: lines.help2, choices: [{ text: 'Thanks, that helps.', next: 'start' }] }
+      }
+    };
+  }
+
   var TREES = {
     pyla: knight('Lady Pyla', 'Emberfall', 'fire', 'fire', {
       hello: 'Lady Pyla grins. “Emberfall answers to fire, Squire. You walk like someone who wants a fight.”',
@@ -94,6 +121,104 @@
         }
       }
     },
+
+    // ---- Wildlands villagers: lore blips and road help, one voice each
+    'v-dewmoor': villager('Old Marrow', 'Dewmoor farmer', 'Dewmoor', {
+      hello: 'Old Marrow leans on a hoe. “Mind the turnips, Squire. And mind your boots, they track mud like a Siegeling.”',
+      place: '“Dewmoor. Seven roofs, one well, and soil so rich the radishes argue. We feed half the road.”',
+      lore: '“My grandmother swore the Rootwild moss walls grew a hand taller each time a SiegeKnight won a duel. Never measured it myself.”',
+      lore2: '“Tweeg visits at harvest. Eats everything, pays in jokes. Best neighbour a farmer could ask for.”',
+      help: '“Stay on the dirt road when you can. Wild Siegelings pounce on folk who cut through the tall grass, and a rushed fight is a lost fight.”',
+      help2: '“Earth Siegelings are tough and mend themselves. Put one at the front and let the others do the clever work behind it.”'
+    }),
+    'v-fernhollow': villager('Pip Fernwhistle', 'Messenger', 'Fernhollow', {
+      hello: 'Pip skids to a halt. “Whoa! Sorry, Squire, I only stop for three things: lunch, rain, and gossip!”',
+      place: '“Fernhollow! Half the letters in the Charter pass through here. If you hear a whistle, that is me running late.”',
+      lore: '“Zephyr Reach is so windy their mail arrives before it is sent. I once caught a letter that had not been written yet.”',
+      lore2: '“Airek reads the sky for a living. I asked him if it would rain; he said ‘probably’. Best answer ever.”',
+      help: '“Fast Siegelings act first. A Wind one up front can end a fight before the other side lifts a claw.”',
+      help2: '“Always bring three Siegelings. A knight only counts you worthy with a full squad, and I have seen a lot of knights.”'
+    }),
+    'v-crossgate': villager('Warden Hobb', 'Crossgate keeper', 'Crossgate Stop', {
+      hello: 'Warden Hobb straightens his hat. “Crossgate Stop. Halt, rest, and keep to the right of the road. Standard rules.”',
+      place: '“Every road in the Wildlands meets near here. North for Frostveil, west for Zephyr Reach, east for Emberfall, south-east to Rootwild.”',
+      lore: '“Before the Charter, the road forked ten different ways and nobody agreed on where it went. Then someone painted arrows.”',
+      lore2: '“Sanctuary City is straight south. If you ever lose your way, follow the road downhill and you will find the gate.”',
+      help: '“Each road keeps a rival squire. Beat them and that road is yours. Skulk past, and they will stew about it.”',
+      help2: '“Your minimap shows what you have found. It fills in as you wander, so walk the edges now and then.”'
+    }),
+    'v-windrow': villager('Linnet Gale', 'Kite-maker', 'Windrow', {
+      hello: 'Linnet Gale tugs a string without looking up. “Quiet, quiet! The wind is thinking.”',
+      place: '“Windrow. We make kites, flags and the occasional very small windmill. Do not ask about the large one.”',
+      lore: '“They say Wind Siegelings were born from the first breeze that lifted a lost feather. I like that story. It is probably true.”',
+      lore2: '“The caves up north hum when the wind blows through them. Hollow Gaze sings its own little tune.”',
+      help: '“Wind is quick but light. Do not let a heavy Earth Siegeling lean on it. Put it out of reach and let it dart.”',
+      help2: '“When a fight drags on, switch your lead. Fresh paws beat tired ones every time.”'
+    }),
+    'v-pinecrest': villager('Brother Aldous', 'Pinecrest hermit', 'Pinecrest', {
+      hello: 'Brother Aldous nods slowly. “The snow is kind to those who listen. Sit. Or do not. The pines will not mind.”',
+      place: '“Pinecrest. A few huts, a great deal of quiet. Glacia sends me a lantern each winter so I do not forget the sun.”',
+      lore: '“Frostveil’s lantern markets began with one candle in a window. A lost traveller saw it. That is all a city ever is.”',
+      lore2: '“There is a cave nearby that never thaws. The Frozen Gullet. I have not been in. I like my toes.”',
+      help: '“Ice slows the over-eager. A Fire Siegeling in your squad will thaw the frozen ones.”',
+      help2: '“Patience is also a move. If a fight turns against you, step back. A calm squire is a dangerous squire.”'
+    }),
+    'v-ashgrove': villager('Cinder Pell', 'Ashgrove charcoal-burner', 'Ashgrove', {
+      hello: 'Cinder Pell wipes a sooty brow. “Careful, Squire, I am mostly ash. Do not shake my hand or you will be mostly ash too.”',
+      place: '“Ashgrove. We burn wood so Emberfall can burn metal. Dirty work, warm hands.”',
+      lore: '“Emberfall’s foundry bells ring hourly. When they stop, we all know something is wrong. In forty years they have only stopped once.”',
+      lore2: '“Cinder Maw, the cave to the north-east, glows orange at night. Some say a dragon dozes in there. Some say lanterns. I say both.”',
+      help: '“Fire hits hard against ice and wood, but water douses it. Keep a spare for when the rain comes.”',
+      help2: '“Lady Pyla respects a good fight, not a quick one. Bring your full squad and your best plan.”'
+    }),
+    'v-tinker': villager('Tilda Tinker', 'Wagon trader', 'Tinker Wagons', {
+      hello: 'Tilda Tinker bangs a pot against a wheel. “Pots, pans, maps, miracles! Two of those are real!”',
+      place: '“Tinker Wagons. We roll wherever the road is dullest. That is where folk need a good pan the most.”',
+      lore: '“The Caravan post sends word of every realm. Traders hear everything; we just do not repeat half of it.”',
+      lore2: '“There is a hidden pool west of here where the water is so still you can see tomorrow in it. I tried. Mostly I saw my nose.”',
+      help: '“Gold is for the road. Sunleaf Provisions in Sanctuary stocks supplies, and Ember & Anvil hammers out kit. Spend before the long walk.”',
+      help2: '“Open your quest list now and then. Crates and beacons out here only matter if a quest points at them.”'
+    }),
+    'v-harrow': villager('Maud Harrow', 'Innkeeper', 'Harrow Rest', {
+      hello: 'Maud Harrow slides a mug across the counter. “Sit, sit. You look like a Squire who has been losing arguments with hills.”',
+      place: '“Harrow Rest. A bed, a bowl and a fireplace. The beds are lumpy; the bowl is not.”',
+      lore: '“Rootwild and Emberfall once fought over a single apple tree. They share it now. Charter rules: the apples belong to whoever is hungriest.”',
+      lore2: '“A rival squire passed through, muttering about how Bob’s rival will crush him. He ate three bowls. Does not seem crushed.”',
+      help: '“Wild Siegelings can be battled, and some can be caught. The meadows are where they gather. Take a full squad.”',
+      help2: '“If a fight is going badly, retreat to Sanctuary and regroup. There is no shame in a shopping trip.”'
+    }),
+    'v-mossbank': villager('Fenwick Moss', 'Mossbank gardener', 'Mossbank', {
+      hello: 'Fenwick Moss waters a fern with great ceremony. “Shh. She is shy. Say hello quietly.”',
+      place: '“Mossbank. We grow things that like to be left alone, which is harder than it sounds.”',
+      lore: '“Tweeg’s Moss Mantle is knitted from this very bank. Smells of rain and old coins. He swears it heals.”',
+      lore2: '“Mossroot Cavern has roots that glow when the moon is out. I have never gone to check. The ferns told me not to.”',
+      help: '“A Siegeling that mends itself can outlast a bigger one. Do not overlook the patient types.”',
+      help2: '“Rootwild’s knight is tough but slow. Hit first if you can, and keep hitting.”'
+    }),
+    'v-galemoor': villager('Aster Quill', 'Galemoor scribe', 'Galemoor', {
+      hello: 'Aster Quill looks up from a scroll. “Ah! A reader! Or at least a person standing near my desk. Hello.”',
+      place: '“Galemoor. We write down everything the wind knocks over. The archives are mostly accidents.”',
+      lore: '“The Charter was written on forty scrolls, one for each founder. Thirty-nine survive. The fortieth blew into the sea. We have made peace with it.”',
+      lore2: '“Whisper Hollow, the cave west of here, echoes back things you have not said yet. Possibly just good acoustics.”',
+      help: '“Read the label on each Siegeling card. Its element tells you what it is good against. I wrote it down so you do not have to.”',
+      help2: '“Beat a SiegeKnight with a squad of three and their entire city rallies. It is in the footnotes of Chapter Nine.”'
+    }),
+    'v-cinderrest': villager('Bram Cinderrest', 'Waystation cook', 'Cinder Rest', {
+      hello: 'Bram Cinderrest stirs a huge pot. “Hungry? Do not answer. Everybody is hungry. Here, take this, it is mostly soup.”',
+      place: '“Cinder Rest. We feed the folk walking between Emberfall and the wild. Hot soup is the oldest diplomacy.”',
+      lore: '“Pyla once ate nine bowls here and challenged my ladle to a duel. The ladle won.”',
+      lore2: '“The Mirror Lake to the north looks calm, but locals swear it hums on quiet nights. Probably a frog choir.”',
+      help: '“Keep an eye on the corner minimap. If you want to find caves, meadows and villages, wander. It marks them as you find them.”',
+      help2: '“Rest before big fights. A hungry squire rushes. A fed one plans.”'
+    }),
+    'v-frostpine': villager('Nilla Frostpine', 'Frostpine lamplighter', 'Frostpine', {
+      hello: 'Nilla Frostpine lifts her lantern. “Evening! It is always evening here. That is why I have a job.”',
+      place: '“Frostpine. We light the road north so travellers do not wander into the snow. Every lamp is a small promise.”',
+      lore: '“Frostveil’s snow glows blue on clear nights. The first lamp I ever lit, I thought it was a ghost. It was just me, reflected in the ice.”',
+      lore2: '“Glacia never raises her voice. She does not have to. The snow listens.”',
+      help: '“A Siegeling’s element matters more than its size. Do not underestimate a small Ice Siegeling in the right fight.”',
+      help2: '“Before you challenge a knight, check your squad. If it is full and healthy, go. If not, rest first.”'
+    }),
     'town-talk': {
       speaker: 'Townsfolk', role: 'Resident',
       nodes: {
@@ -111,6 +236,33 @@
     'smith-rowan': keeper('Smith Rowan', 'Ember & Anvil', 'Everything on these walls was hammered by my own hands.', 'A rival squire came by yesterday. Cocky, but good with a blade.'),
     'scout-iona': keeper('Scout Iona', 'Scout Lodge', 'Maps, rumours and a warm fire; take your pick.', 'The trail beacons are lit again. If a quest points to the wilds, it will be worth the walk.')
   };
+
+
+  // Meadow watchers and road wanderers share their lines; each gets their own name.
+  var MEADOW_LINES = {
+    hello: 'crouches in the grass, whispering. “Shh! They are shy. Look, there. And there. Do not stomp.”',
+    place: '“This is a Siegeling meadow. The wild ones graze, play and nap here. Every meadow has its own bunch.”',
+    lore: '“Siegelings do not belong to anyone, you know. The ones that follow a Squire do so because they want to.”',
+    lore2: '“I have counted fourteen kinds out here alone. Some only appear at dusk. Some only show up if you stay very still.”',
+    help: '“Walk up to a wild Siegeling and challenge it to battle. Win, and you might make a friend.”',
+    help2: '“Rarer Siegelings are tougher. If a fight looks too hard, back off. They will still be here tomorrow.”'
+  };
+  ['Wren the Watcher', 'Sorrel Dapple', 'Pebble Hush'].forEach(function (nm, i) {
+    var L = Object.assign({}, MEADOW_LINES, { hello: nm.split(' ')[0] + ' ' + MEADOW_LINES.hello });
+    TREES['v-meadow-' + i] = villager(nm, 'Siegeling friend', 'the meadow', L);
+  });
+  var ROAD_LINES = {
+    place: '“The Wildlands road. It runs from the Sanctuary gate to every realm. Nobody built it; it just grew where people kept walking.”',
+    lore: '“Caves dot the hills. Most are empty. A few are not. I never learned which.”',
+    lore2: '“Hamlets rest every long stretch, spaced so a tired traveller never walks more than a morning without a roof.”',
+    help: '“Wild Siegelings ambush anyone who strays off the road. Stay on the dirt if you are low on strength.”',
+    help2: '“Rival squires stand on each road. Beat them to clear the way. They hold grudges, so do it right.”'
+  };
+  ['Drover Quill', 'Hessa Wayfare', 'Tobin Pike', 'Marla Brook', 'Jory Flint'].forEach(function (nm, i) {
+    TREES['v-road-' + i] = villager(nm, 'Road wanderer', 'the road', Object.assign({}, ROAD_LINES, {
+      hello: nm.split(' ')[0] + ' tips a hat. “Fine day for walking. Better day for talking. You pick.”'
+    }));
+  });
 
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 

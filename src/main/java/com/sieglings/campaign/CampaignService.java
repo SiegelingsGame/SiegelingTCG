@@ -288,6 +288,33 @@ public class CampaignService {
         }
     }
 
+    /** Opens a cave chest: the player must be inside that cave, and each chest pays once. */
+    public CampaignRun lootChest(String token, String chestId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            CampaignPlaces.Chest chest = CampaignPlaces.chest(chestId);
+            if (chest == null || run.interior == null || !chest.cave().equals(run.interior)) {
+                throw new IllegalArgumentException("There is no chest here.");
+            }
+            if (!run.lootedChests.add(chest.id())) throw new IllegalArgumentException("That chest is already empty.");
+            StringBuilder found = new StringBuilder();
+            if (chest.gold() > 0) {
+                run.gold += chest.gold();
+                found.append(chest.gold()).append(" gold");
+            }
+            CampaignItems.Item item = CampaignItems.byId(chest.itemId());
+            if (item != null) {
+                run.items.add(item.id());
+                if (found.length() > 0) found.append(" and ");
+                found.append(item.name());
+            }
+            run.lastMessage = "You opened a chest and found " + found + ".";
+            journal(run, "item", run.lastMessage);
+            return persist(run);
+        }
+    }
+
     public CampaignRun advancePlaceQuest(String token, String questId, String action) {
         CampaignRun run = require(token);
         synchronized (run) {
@@ -393,11 +420,14 @@ public class CampaignService {
     public CampaignRun startWild(String token, String leadCardId, String area) {
         CampaignRun run = require(token);
         synchronized (run) {
-            if (run.interior != null) throw new IllegalArgumentException("Leave the room before starting an encounter.");
+            String caveLand = CampaignPlaces.caveLand(run.interior);
+            if (run.interior != null && caveLand == null) throw new IllegalArgumentException("Leave the room before starting an encounter.");
             settleArenaIfNeeded(run);
             requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
             String fightArea = area == null || area.isBlank() ? run.area : area.trim().toLowerCase();
-            if (leadCardId != null && !leadCardId.isBlank() && !wildPoolIds(run, fightArea).contains(leadCardId)) {
+            // Inside a cave the roamers come from the cave's own element, even if that Land is not open yet.
+            String poolArea = caveLand != null ? caveLand : fightArea;
+            if (leadCardId != null && !leadCardId.isBlank() && !wildPoolIds(run, poolArea).contains(leadCardId)) {
                 throw new IllegalArgumentException("That Siegeling does not roam here.");
             }
             SiegeLand land = landFor(run, fightArea, leadCardId);
@@ -569,6 +599,16 @@ public class CampaignService {
                     throw new IllegalArgumentException("That trainer is not on this road.");
                 }
                 battleLandId = roadLandId;
+            } else if (kind == ArenaKind.AMBUSH) {
+                requirePhase(run, Phase.WORLD, Phase.AKHAR_READY);
+                String caveLand = CampaignPlaces.caveLand(run.interior);
+                if (caveLand == null || !"wildlands".equals(run.area)) {
+                    throw new IllegalArgumentException("Nobody ambushes you here.");
+                }
+                if (run.ambushCleared.contains(run.interior)) {
+                    throw new IllegalArgumentException("This cave's raider has already been driven off.");
+                }
+                battleLandId = caveLand;
             } else if (kind == ArenaKind.AKHAR) {
                 requirePhase(run, Phase.AKHAR_READY, Phase.WORLD, Phase.LAND, Phase.RALLY);
                 if (run.ralliedLandIds.size() < CampaignContent.RALLIES_TO_UNLOCK_AKHAR) {
@@ -612,7 +652,7 @@ public class CampaignService {
             String landId = kind == ArenaKind.AKHAR || kind == ArenaKind.WILD ? null : battleLandId;
             EncounterSpec enemy = kind == ArenaKind.WILD ? wildEncounter(run, fightArea, wildCardId)
                     : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId)
-                    : enemyFor(kind, landId, kind == ArenaKind.RIVAL ? Math.min(3, n) : Math.max(3, n),
+                    : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
             int playerHp = kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind);
 
@@ -751,6 +791,7 @@ public class CampaignService {
             case LEGENDARY -> 60;
             case KNIGHT -> 40;
             case RIVAL -> 15;
+            case AMBUSH -> 25;
             case WILD -> 8;
         };
         Random rng = new Random(System.nanoTime());
@@ -794,6 +835,11 @@ public class CampaignService {
                 run.phase = Phase.AKHAR_READY;
                 run.lastMessage += " Raidlord Akhar's fortress stirs.";
             }
+        } else if (kind == ArenaKind.AMBUSH) {
+            if (run.interior != null) run.ambushCleared.add(run.interior);
+            run.lastMessage = "You drove off the cave raider and took 25 gold.";
+            journal(run, "rival", "Beat a trainer who ambushed you in a Wildlands cave.");
+            run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.AKHAR) {
             run.phase = Phase.VICTORY;
             run.lastMessage = "Raidlord Akhar falls. The realms stand united.";
@@ -805,6 +851,7 @@ public class CampaignService {
         gainXp(run, switch (kind) {
             case WILD -> 25;
             case RIVAL -> 45;
+            case AMBUSH -> 40;
             case KNIGHT -> 90;
             case LEGENDARY -> 140;
             case AKHAR -> 250;
@@ -897,6 +944,7 @@ public class CampaignService {
         m.put("area", run.area);
         m.put("interior", run.interior);
         m.put("rooms", CampaignPlaces.roomsView());
+        m.put("lootedChests", new ArrayList<>(run.lootedChests));
         m.put("placeQuests", CampaignPlaces.questsView(run));
         m.put("level", run.level);
         m.put("xp", run.xp);
@@ -943,6 +991,20 @@ public class CampaignService {
             }
             wilds.put(area, rows);
         }
+        // Inside a cave: the wild Siegelings of the cave's element, whose Land need not be open yet.
+        String caveLand = CampaignPlaces.caveLand(run.interior);
+        if (caveLand != null) {
+            List<Map<String, Object>> rows = new ArrayList<>();
+            for (String id : roamers(run, caveLand)) {
+                cardDefs.findCardCopy(id).ifPresent(c -> {
+                    Map<String, Object> row = cardRow(c);
+                    row.put("caught", run.roster.contains(id));
+                    rows.add(row);
+                });
+            }
+            wilds.put("cave", rows);
+        }
+        m.put("ambushCleared", new ArrayList<>(run.ambushCleared));
         m.put("wilds", wilds);
         m.put("unlockedLandIds", new ArrayList<>(run.unlockedLandIds));
         m.put("ralliedLandIds", new ArrayList<>(run.ralliedLandIds));
@@ -1036,7 +1098,8 @@ public class CampaignService {
         String label = kind == ArenaKind.KNIGHT
                 ? (trainer != null ? trainer.getName() : "Realm SiegeKnight")
                 : (trainer != null ? trainer.getName() : "Rival Trainer");
-        if (land != null) label = label + " of " + land.name();
+        if (kind == ArenaKind.AMBUSH) label = "Cave raider " + label;
+        else if (land != null) label = label + " of " + land.name();
         List<String> boardIds = elementPack(land == null ? Element.NEUTRAL : land.elements().get(0), n);
         int hp = CampaignContent.playerHpFor(kind);
         return new EncounterSpec(label, label, hp, trainer, strategyDeck(n),
@@ -1118,6 +1181,7 @@ public class CampaignService {
             case "AKHAR" -> ArenaKind.AKHAR;
             case "WILD" -> ArenaKind.WILD;
             case "LEGENDARY" -> ArenaKind.LEGENDARY;
+            case "AMBUSH" -> ArenaKind.AMBUSH;
             default -> throw new IllegalArgumentException("Pick rival, knight, wild, legendary, or akhar.");
         };
     }
