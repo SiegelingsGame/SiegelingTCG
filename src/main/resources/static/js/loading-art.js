@@ -214,9 +214,20 @@
   /* Paints a piece onto `host` and returns it. The caller owns the markup; this
      only fills the two slots it agrees to provide, so a host that wants no
      caption simply omits `[data-art-title]`. */
+  // The campaign's battle cover stores the plate it showed; the destination's loading screen reuses it once, so the
+  // two screens read as one continuous loading moment.
+  function carried() {
+    try {
+      var c = JSON.parse(sessionStorage.getItem('sgLoadingCarry') || 'null');
+      sessionStorage.removeItem('sgLoadingCarry');
+      if (c && Date.now() - c.at < 20000) { var p = find(c.id); if (p && imageFor(p)) return p; }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
   function paint(host) {
     if (!host) return null;
-    var piece = pick();
+    var piece = (host.hasAttribute && host.hasAttribute('data-no-carry') ? null : carried()) || pick();
     var url = imageFor(piece);
     if (!url) return null;
     var plate = host.querySelector('[data-art-plate]') || host;

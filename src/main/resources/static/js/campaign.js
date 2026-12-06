@@ -245,12 +245,28 @@
   }
 
   // Campaign duels use the Battle Table. Roaming encounters use Siege.
+  // Cover the map the instant a fight starts: the API call and page load used to leave a frozen, stuttering 3D scene.
+  var BT = window.SiegelingsBattleTransition;
+  function coverBattle(kind, foe) {
+    if (!BT) return;
+    if (state.overworld && state.overworld.setActive) { try { setOverworldActive(false); } catch (e) {} }
+    BT.show({ kind: kind, foe: foe, prewarm: kind === 'arena' ? '/play?campaign=1' : '/siege?campaign=1' });
+  }
+  function uncoverBattle() { if (BT) BT.hide(); }
+  function leaveFor(url) {
+    if (BT) BT.finish();
+    // Two frames so the full bar and the cover are painted before the page tears the scene down.
+    requestAnimationFrame(function () { requestAnimationFrame(function () { window.location.href = url; }); });
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) uncoverBattle(); });
+
   function startArena(body) {
+    coverBattle('arena', body && body.label);
     return api('/api/campaign/arena/start', { method: 'POST', body: body }).then(function (data) {
       if (!data.soloToken) throw new Error('No battle token.');
       rememberBattleLocation();
       goToArena(data.soloToken);
-    });
+    }).catch(function (e) { uncoverBattle(); throw e; });
   }
 
   var BATTLE_LOCATION_KEY = 'sieglingsAdventureBattleLocation';
@@ -278,11 +294,12 @@
   }
 
   function startWildBattle(cardId) {
+    coverBattle('wild');
     return api('/api/campaign/wild/start', { method: 'POST', body: { cardId: cardId, area: state.run.area } }).then(function (run) {
       rememberBattleLocation();
       applyRun(run);
-      window.location.href = '/siege?campaign=1';
-    });
+      leaveFor('/siege?campaign=1');
+    }).catch(function (e) { uncoverBattle(); throw e; });
   }
 
   function engageWild(actor, ambush) {
@@ -1564,7 +1581,7 @@
 
   function goToArena(soloToken) {
     store(SOLO_TOKEN_KEY, soloToken);
-    window.location.href = '/play?campaign=1';
+    leaveFor('/play?campaign=1');
   }
 
   function busy(fn) {
@@ -1697,7 +1714,8 @@
     });
     $('cmArenaResume').addEventListener('click', function () {
       if (state.run && state.run.phase === 'WILD_BATTLE') {
-        window.location.href = '/siege?campaign=1';
+        coverBattle('wild');
+        leaveFor('/siege?campaign=1');
         return;
       }
       var tok = (state.run && state.run.soloToken) || load(SOLO_TOKEN_KEY);

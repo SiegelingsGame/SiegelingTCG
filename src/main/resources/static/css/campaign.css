@@ -1713,3 +1713,21 @@ body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
 .cm-hud-mini[hidden] { display: none; }
 .cm-hud-mini.is-big { width: min(300px, calc(100vw - 24px)); max-height: 70vh; }
 html.cm-no-minimap .cm-hud-mini { display: none; }
+
+/* Battle transition cover (js/battle-transition.js): art plate, veil, brand mark, eased bar. Paper-arcade ink and yellow. */
+.bt-cover { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .18s ease; background: #14101c; }
+.bt-cover.is-on { opacity: 1; pointer-events: auto; }
+.bt-plate { position: absolute; inset: 0; background-size: cover; background-position: center; transform: scale(1.04); animation: bt-drift 6s ease-out forwards; }
+.bt-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(20,16,28,.2), rgba(20,16,28,.82)); }
+.bt-body { position: relative; width: min(86vw, 380px); text-align: center; color: #fff; display: grid; gap: 10px; justify-items: center; }
+.bt-mark { width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 4px 0 #14101c, 0 0 24px rgba(255,210,112,.6); animation: bt-pulse 1.2s ease-in-out infinite; }
+.bt-title { margin: 6px 0 0; font: 400 44px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .04em; color: #ffd84a; text-shadow: 3px 3px 0 #14101c; }
+.bt-foe { margin: 0; font-weight: 700; font-size: 16px; text-shadow: 0 2px 0 #14101c; }
+.bt-foe:empty { display: none; }
+.bt-bar { width: 100%; height: 14px; border: 3px solid #14101c; border-radius: 999px; background: rgba(20,16,28,.7); box-shadow: 0 4px 0 #14101c; overflow: hidden; }
+.bt-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd84a, #ff7ab0); transform-origin: left; transform: scaleX(.06); transition: transform .12s linear; }
+.bt-status { margin: 0; font-size: 14px; opacity: .92; min-height: 1.3em; text-shadow: 0 2px 0 #14101c; }
+.bt-art { margin: 6px 0 0; font-size: 11px; opacity: .6; }
+@keyframes bt-drift { to { transform: scale(1.0); } }
+@keyframes bt-pulse { 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .bt-plate, .bt-mark { animation: none; } .bt-cover { transition: none; } }
