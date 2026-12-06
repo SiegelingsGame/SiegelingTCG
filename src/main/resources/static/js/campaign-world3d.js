@@ -90,6 +90,7 @@
 
   // ------------------------------------------------------------------ looks (golden-hour oasis + one per element)
   var LOOK = {
+    room: null, // filled below from the oasis palette
     oasis: {
       grass: ['#7fae4b', '#6fa043', '#8cbc55', '#5e9038'], sand: ['#d9bb88', '#cfae7a', '#e2c696', '#c29e6c'],
       stone: ['#ecd3a2', '#dfc18e', '#f4dfb4', '#d0b07c'], mortar: '#9a7444', dirt: ['#c9945a', '#b8844c', '#d6a46a'],
@@ -171,6 +172,12 @@
     fire: '#ff7a3a', water: '#3aa8ff', ice: '#9ad8ff', wind: '#7ae0a0', earth: '#c8a050', electric: '#ffe04a',
     metal: '#c8d0dc', poison: '#b06aff', shadow: '#8a5aff', psychic: '#ff6ad0', light: '#fff0a0', undead: '#9affc8', neutral: '#e8e0c8'
   };
+
+  // Interiors: dusk-dim room, warm lamplight, no horizon. Shares the oasis palette for the shared builders.
+  LOOK.room = Object.assign({}, LOOK.oasis, {
+    sky: '#140e18', fog: '#1c1322', sun: '#ffcf9a', sunI: 0.3, hemiS: '#ffdcb0', hemiG: '#3a2a3a', hemiI: 0.78,
+    lampI: 1.6, grade: [1.04, 0.98, 0.9], night: 0.55, edge: 'none'
+  });
 
   var THEMES = {
     sandstone: { wall: ['#f0dcb2', '#e4cc9c'], beam: '#a8743e', roof: ['#d9823f', '#b86a2f', '#e8954f'], door: '#6b3d1e', window: '#8fd3ff', trim: '#8a5a2b' },
@@ -630,6 +637,7 @@
     this.water = null;
     this.motes = null;
     this.actors = {};
+    this.interiorKeeper = null;
     this.trail = [];
     this.camPos = null;
     this.labelLayer.innerHTML = '';
@@ -1731,6 +1739,10 @@
           return;
         }
       }
+      if (a.doorway) {
+        self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: 'Enter', x: x, z: z });
+        return;
+      }
       var glow = a.act === 'rival' || a.act === 'road-rival' ? '#ff6a6a' : a.act === 'legendary' ? '#ffe08a' : '#a8b4ff';
       self._obelisk({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub, x: x, z: z, glow: glow, h: a.portal ? 2.4 : 1.6 });
     });
@@ -1739,6 +1751,155 @@
     this._forestEdge(L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf');
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
+    this.setFollower(cfg.followerId, cfg.follower);
+  };
+
+  // ------------------------------------------------------------------ interiors (rooms from campaign-rooms.js)
+  /** A glowing ring on the ground with a floating tag: doors and exits. */
+  World3D.prototype._doorMark = function (def) {
+    var S = this.scene, color = def.glow || '#ffd56a';
+    var ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 24), new THREE.MeshBasicMaterial({ color: col(color), transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(def.x, 0.03, def.z);
+    S.add(ring);
+    var entry = this._register(def, [], [def.x - 0.5, def.z - 0.4, def.x + 0.5, def.z + 0.4, 0.15], [def.x, def.z + 0.2]);
+    entry.ring = ring;
+    return entry;
+  };
+
+  World3D.prototype._box = function (x0, z0, x1, z1, h, color, y0) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), new THREE.MeshLambertMaterial({ color: col(color) }));
+    m.position.set((x0 + x1) / 2, (y0 || 0) + h / 2, (z0 + z1) / 2);
+    m.castShadow = m.receiveShadow = true;
+    this.scene.add(m);
+    return m;
+  };
+
+  /**
+   * Builds a walkable room from an area with `indoor: true` (campaign-rooms.js): plank floor and rug, panelled walls,
+   * furniture from the same prop footprints the 2D room collides with, a hearth that lights the room, the keeper
+   * behind the counter and an exit mat. Map pixels become tiles at AREA_PX px per tile.
+   */
+  World3D.prototype.loadInterior = function (area, cfg) {
+    if (!this.ready) return;
+    cfg = cfg || {};
+    var S = AREA_PX, self = this, T = area.theme || {};
+    var W = Math.ceil(area.width / S), H = Math.ceil(area.height / S);
+    this._newScene('room', W, H, hash(area.id));
+    this.interiorKeeper = null;
+    var scene = this.scene, rnd = rng(hash(area.id) + 3);
+    var X0 = 2, X1 = 14, Z0 = 3, Z1 = 15, WALL = 2.8;
+    this._solidRect(0, 0, W, Z0); this._solidRect(0, Z1, W, H); this._solidRect(0, 0, X0, H); this._solidRect(X1, 0, W, H);
+
+    // floor: planks with seams, a bordered rug in the middle
+    var PXT = 16, fw = (X1 - X0) * PXT, fh = (Z1 - Z0) * PXT;
+    var floorTex = srgb(canvasTex(fw, fh, function (g) {
+      g.fillStyle = T.floor || '#80533e'; g.fillRect(0, 0, fw, fh);
+      for (var y = 0, row = 0; y < fh; y += 6, row++) {
+        g.fillStyle = 'rgba(30,20,28,0.55)'; g.fillRect(0, y + 5, fw, 1);
+        for (var x = (row % 3) * 9; x < fw; x += 27) {
+          g.fillStyle = 'rgba(30,20,28,0.5)'; g.fillRect(x, y, 1, 5);
+          g.fillStyle = rnd() < 0.5 ? 'rgba(255,214,160,0.10)' : 'rgba(0,0,0,0.10)'; g.fillRect(x + 1, y, 26, 5);
+        }
+      }
+      var rx = Math.round((206 / S - X0) * PXT), rz = Math.round((368 / S - Z0) * PXT), rw = Math.round(228 / S * PXT), rh = Math.round(137 / S * PXT);
+      g.fillStyle = '#2c2329'; g.fillRect(rx - 3, rz - 3, rw + 6, rh + 6);
+      g.fillStyle = T.trim || '#a9bc79'; g.fillRect(rx - 1, rz - 1, rw + 2, rh + 2);
+      g.fillStyle = T.rug || '#426c57'; g.fillRect(rx + 2, rz + 2, rw - 4, rh - 4);
+      g.fillStyle = T.trim || '#a9bc79';
+      for (var d = rx + 6; d < rx + rw - 6; d += 8) { g.fillRect(d, rz + 4, 3, 2); g.fillRect(d, rz + rh - 6, 3, 2); }
+      g.beginPath(); g.moveTo(rx + rw / 2, rz + rh * 0.22); g.lineTo(rx + rw * 0.66, rz + rh / 2); g.lineTo(rx + rw / 2, rz + rh * 0.78); g.lineTo(rx + rw * 0.34, rz + rh / 2); g.closePath(); g.fill();
+      g.fillStyle = T.rug || '#426c57'; g.beginPath(); g.moveTo(rx + rw / 2, rz + rh * 0.32); g.lineTo(rx + rw * 0.58, rz + rh / 2); g.lineTo(rx + rw / 2, rz + rh * 0.68); g.lineTo(rx + rw * 0.42, rz + rh / 2); g.closePath(); g.fill();
+    }));
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), new THREE.MeshLambertMaterial({ map: floorTex }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set((X0 + X1) / 2, 0.001, (Z0 + Z1) / 2); floor.receiveShadow = true;
+    scene.add(floor);
+
+    // walls: panelled plaster with a dark wainscot; a window and lit trim on the back wall
+    var wallTexBack = srgb(canvasTex((X1 - X0) * PXT, WALL * PXT, function (g, w, h) {
+      g.fillStyle = T.wall || '#d1aa77'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,240,190,0.25)'; g.fillRect(0, 0, w, 2);
+      g.fillStyle = 'rgba(71,45,51,0.55)'; g.fillRect(0, h - 14, w, 14);
+      g.fillStyle = 'rgba(90,58,67,0.35)';
+      for (var x = 8; x < w - 8; x += 40) g.fillRect(x, 14, 30, 2);
+      var mx = w / 2;
+      g.fillStyle = '#46353f'; g.fillRect(mx - 22, 10, 44, 34);
+      g.fillStyle = '#e3bb75'; g.fillRect(mx - 20, 12, 40, 30);
+      g.fillStyle = '#385067'; g.fillRect(mx - 17, 15, 34, 24);
+      g.fillStyle = '#79a8b1'; g.fillRect(mx - 16, 16, 32, 12);
+      g.fillStyle = '#e3bb75'; g.fillRect(mx - 1, 15, 2, 24); g.fillRect(mx - 17, 27, 34, 2);
+    }));
+    var matBack = new THREE.MeshLambertMaterial({ map: wallTexBack }), matPlain = new THREE.MeshLambertMaterial({ color: col(T.wall || '#d1aa77') });
+    var back = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0 + 0.7, WALL, 0.35), [matPlain, matPlain, matPlain, matPlain, matBack, matPlain]);
+    back.position.set((X0 + X1) / 2, WALL / 2, Z0 - 0.175); back.castShadow = back.receiveShadow = true; scene.add(back);
+    var rim = T.trim || '#a9bc79';
+    this._box(X0 - 0.35, Z1, 6.6, Z1 + 0.35, 0.55, '#3a2c37');
+    this._box(9.4, Z1, X1 + 0.35, Z1 + 0.35, 0.55, '#3a2c37');
+    this._box(X0 - 0.35, Z0 - 0.35, X0, Z1, WALL, '#76564b');
+    this._box(X1, Z0 - 0.35, X1 + 0.35, Z1, WALL, '#76564b');
+    this._box(X0 - 0.35, Z0 - 0.35, X1 + 0.35, Z0 - 0.3, 0.12, rim, WALL - 0.12);
+
+    // furniture from the same footprints the 2D room collides with
+    var goods = ['#c0392b', '#e0a030', '#4a8a4a', '#3a6aaa', '#9a5ab0', '#d8d0b0'];
+    (area.props || []).forEach(function (p) {
+      var x0 = (p.x - p.w / 2) / S, x1 = (p.x + p.w / 2) / S, z1 = p.y / S, z0 = (p.y - p.d) / S, art = p.art;
+      self._solidRect(x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1);
+      if (art === 'shelf') {
+        self._box(x0, z0, x1, z1, 2.1, '#6b4a2b');
+        [0.55, 1.15, 1.75].forEach(function (y) {
+          self._box(x0 + 0.05, z1 - 0.28, x1 - 0.05, z1 + 0.02, 0.05, '#a97a45', y);
+          for (var gx = x0 + 0.2; gx < x1 - 0.25; gx += 0.3 + rnd() * 0.18) {
+            var gh = 0.16 + rnd() * 0.16;
+            self._box(gx, z1 - 0.24, gx + 0.2, z1 - 0.05, gh, goods[Math.floor(rnd() * goods.length)], y + 0.05);
+          }
+        });
+      } else if (art === 'counter' || art === 'mapTable') {
+        self._box(x0, z0, x1, z1, 0.95, '#8a5a35');
+        self._box(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, 0.08, '#c89a62', 0.95);
+        if (art === 'mapTable') self._box(x0 + 0.4, z0 + 0.15, x1 - 0.4, z1 - 0.15, 0.02, '#e8d8a8', 1.04);
+        else for (var k = 0; k < 4; k++) self._box(x0 + 0.5 + k * 1.4, z0 + 0.2, x0 + 0.78 + k * 1.4, z0 + 0.48, 0.25, goods[(k + 2) % goods.length], 1.03);
+      } else if (art === 'crate') {
+        self._box(x0, z0, x1, z1, 0.85, '#a8793f');
+        self._box(x0 - 0.03, z0 - 0.03, x1 + 0.03, z1 + 0.03, 0.08, '#7d5a30', 0.77);
+      } else if (art === 'hearth') {
+        self._box(x0, z0, x1, z1, 2.2, '#6a6460');
+        var mouth = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) * 0.5, 0.9), new THREE.MeshBasicMaterial({ color: col('#ff9a40') }));
+        mouth.position.set((x0 + x1) / 2, 0.55, z1 + 0.01); scene.add(mouth);
+        var fire = new THREE.PointLight(col('#ff8a3a'), 2.4, 9, 1.6);
+        fire.position.set((x0 + x1) / 2, 1.0, z1 + 0.6); scene.add(fire); self.lampLights.push(fire);
+      } else if (art === 'anvil') {
+        self._box(x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, 0.5, '#3b3a40');
+        self._box(x0, z0 + 0.1, x1, z1 - 0.1, 0.22, '#5a5a62', 0.5);
+      }
+    });
+    // wall lanterns warm the back corners
+    [X0 + 3.2, X1 - 3.2].forEach(function (lx) {
+      var lan = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), new THREE.MeshBasicMaterial({ color: col('#ffdc9a') }));
+      lan.position.set(lx, 2.0, Z0 + 0.2); scene.add(lan);
+      var pl = new THREE.PointLight(col('#ffc46a'), 1.5, 9, 1.7); pl.position.set(lx, 1.9, Z0 + 0.7); scene.add(pl); self.lampLights.push(pl);
+    });
+
+    // doors, the keeper and any hotspot from the area's actors
+    (area.actors || []).forEach(function (a) {
+      var x = a.x / S, z = a.y / S;
+      var id = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
+      if (a.act === 'leave-room') {
+        var mat = self._box(x - 1.3, z - 0.55, x + 1.3, z + 0.55, 0.03, '#bf9969');
+        mat.castShadow = false;
+        self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Exit', x: x, z: z - 0.1 });
+      } else if (a.act === 'room-keeper') {
+        var kz = (a.actorY || a.y) / S - 0.45;
+        var k = self._actorMesh(1.28, 1.6, true);
+        self.interiorKeeper = k;
+        var tints = { Mira: '#9fe0b0', 'Smith Rowan': '#ffb08a', 'Scout Iona': '#9ccfff' }; // placeholder until the keepers have art
+        k.mesh.material.color.set(tints[T.keeper] || '#ffe0b0');
+        k.mesh.position.set(x, 0, kz); k.shadow.position.set(x, 0.012, kz);
+        self._register({ id: id, act: a.act, label: a.label, sub: 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
+      } else {
+        self._doorMark({ id: id, act: a.act, label: a.label, sub: a.sub, x: x, z: z });
+      }
+    });
+    this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
@@ -1861,6 +2022,7 @@
     var p = this.actors.player;
     var pose = walking ? ['idle', 'walk-a', 'idle', 'walk-b'][state.frame & 3] : 'idle';
     this._setActorTex(p, this.bobTex[dir + '-' + pose] || this.bobTex['down-idle']);
+    if (this.interiorKeeper && this.bobTex['down-idle']) this._setActorTex(this.interiorKeeper, this.bobTex['down-idle']);
     p.mesh.position.set(px, 0, pz);
     p.shadow.position.set(px, 0.012, pz);
 

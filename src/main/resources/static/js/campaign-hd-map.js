@@ -2,7 +2,7 @@
  * HD-2D campaign map: CampaignAdventureMap drawn by the AnimeVs+-style three.js world (campaign-world3d.js).
  * It subclasses the 2D map, so movement input, prompts, interaction, wild ambushes and the HUD keep working
  * unchanged; only collision and painting move into the 3D scene. The area data (describeArea) is shared, in map
- * pixels, and one tile is TILE pixels. Interiors (area.indoor) and devices without WebGL keep the 2D map, and
+ * pixels, and one tile is TILE pixels. Rooms are built by loadInterior; devices without WebGL keep the 2D map, and
  * ?hd=0 or localStorage sgHd=0 turns the 3D view off.
  */
 (function () {
@@ -41,14 +41,15 @@
     load(host, run, follower, arrival) {
       var prev = this.area, prevToken = this.token;
       super.load(host, run, follower, arrival);
-      var hd = !this.area.indoor && this.ensureWorld();
+      var hd = this.ensureWorld();
       this.setMode(hd);
       if (!hd) return;
       // Rebuild the scene when the area, the run or what stands in it changed (rivals cleared, quests, wilds).
       var sig = this.area.id + '|' + run.token + '|' + this.area.actors.map(function (a) { return [a.act, a.x, a.y, a.label].join(','); }).join(';');
       if (sig !== this.signature) {
         this.signature = sig;
-        this.world3d.loadArea(this.area, { followerId: follower && follower.id, follower: follower });
+        var cfg = { followerId: follower && follower.id, follower: follower };
+        if (this.area.indoor) this.world3d.loadInterior(this.area, cfg); else this.world3d.loadArea(this.area, cfg);
         this.followerId = follower && follower.id;
         if (!prev || prev.id !== this.area.id || prevToken !== run.token || arrival) this.cameraReset = true;
       }
@@ -72,6 +73,7 @@
         var hot = (this.world3d.npcHotspots || []).filter(function (n) { return n.cardId === actor.cardId; })[0];
         return hot && hot.id;
       }
+      if (actor.act === 'room-keeper' || actor.act === 'leave-room') return 'a-' + actor.act + '-' + Math.round(actor.x) + '-' + Math.round(actor.y);
       if ((actor.act === 'knight' || actor.act === 'talk') && actor.person) return actor.person;
       return 'a-' + actor.act + '-' + Math.round(actor.x) + '-' + Math.round(actor.y);
     }
