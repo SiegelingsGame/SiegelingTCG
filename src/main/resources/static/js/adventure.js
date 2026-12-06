@@ -6500,8 +6500,14 @@
     var half = hand.clientWidth / 2;
     if (!half) return;
     var centerX = hand.scrollLeft + half;
-    Array.prototype.forEach.call(hand.querySelectorAll('.playcard'), function (card) {
-      var cardCenter = card.offsetLeft + (card.offsetWidth / 2);
+    var dip = siegeFabActive() ? 1 : -1;
+    // Measure every card before writing any style: interleaved, each card's
+    // offsetLeft read forced a fresh style and layout pass after the previous
+    // card's writes, once per card on every scroll frame and hand render.
+    var cards = Array.prototype.slice.call(hand.querySelectorAll('.playcard'));
+    var centers = cards.map(function (card) { return card.offsetLeft + (card.offsetWidth / 2); });
+    cards.forEach(function (card, i) {
+      var cardCenter = centers[i];
       var offset = Math.max(-1.4, Math.min(1.4, (cardCenter - centerX) / half));
       card.style.setProperty('--fan-rot', (offset * HAND_FAN_MAX_ANGLE).toFixed(2) + 'deg');
       // Negative = up: keep the lowest card at the flex-end baseline so nothing
@@ -6509,7 +6515,6 @@
       // On the phone dock the fan arcs over the FAB instead: the middle card
       // rides highest and the edges dip toward the wings (room is reserved
       // under the fan in siege-fab.css so nothing clips).
-      var dip = siegeFabActive() ? 1 : -1;
       card.style.setProperty('--fan-y', (dip * Math.abs(offset) * HAND_FAN_MAX_LIFT).toFixed(1) + 'px');
       card.style.setProperty('--fan-scale', (1 - (Math.abs(offset) * HAND_FAN_MAX_SHRINK)).toFixed(3));
       card.classList.toggle('is-centered', Math.abs(offset) < 0.12);

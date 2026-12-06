@@ -1175,9 +1175,12 @@ body[data-battle-node="BOSS"] .battle-stage::before{
 @keyframes targetpulse{50%{transform:scale(1.25); opacity:.6;}}
 
 /* name plate */
+/* No backdrop blur: a plate rides on top of a bobbing sprite and the stage's
+   motes, so a phone had to re-blur every plate on every frame of a battle. A
+   slightly denser fill reads the same. */
 .sprite .sp-plate{
-  background:rgba(10,13,20,.72); border:1px solid rgba(70,84,110,.55); border-radius:9px;
-  padding:4px 7px 5px; margin-bottom:4px; backdrop-filter:blur(3px);
+  background:rgba(10,13,20,.8); border:1px solid rgba(70,84,110,.55); border-radius:9px;
+  padding:4px 7px 5px; margin-bottom:4px;
 }
 /* Two lines, not an ellipsis: a plate this narrow cannot hold "Glaciemperor" or
    "Applehead Sprout" on one line, and a clipped name tells the player nothing.

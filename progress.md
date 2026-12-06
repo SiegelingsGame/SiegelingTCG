@@ -1,5 +1,15 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 6, 2026 **Siege battles (wild encounters included): less per-frame work on phones.**
+  - **What changed.** Profiled a live wild battle at 390x844 with 4x CPU throttling. The server is not the cause: wild play and end-turn calls answer in 0.1–0.2s. The cost is on the client.
+    - `siege-stage.js?v=4`: the ambient-motes loop called `getBoundingClientRect()` on every animation frame. That forced a full style and layout pass about 60 times a second, and it was the largest JS self-time during an enemy turn (~0.9s per 6s). The stage size now comes from a `ResizeObserver`. The battle stop also skips the prop/light canvases, which `adventure.css` hides anyway, and draws its motes at 30fps with two steps per paint.
+    - `adventure.js?v=214`: `layoutHandFan` interleaved `offsetLeft` reads with style writes, re-laying out the hand once per card. It now reads every card's position first, then writes.
+    - `adventure.css?v=139`, `siege-fab.css?v=32`: unit plates and the phone speed track drop `backdrop-filter: blur()`, because they sit over bobbing sprites and motes and had to be re-blurred every frame. Their fill is slightly denser instead (.8 / .82).
+  - **Verified.** `node --check` on both scripts. A/B against the live page with the patched files routed in: same live wild battle, CPU throttled 4x, Performance metrics.
+    - Over an enemy turn, script time fell from 282ms to 222ms and forced layouts from 121 to 97. Compositor time fell ~18% with the blur removed (headless).
+    - Screenshots match: plates, speed track and motes look the same, and there were no page errors.
+    - Not measurable here: iPhone GPU and compositing cost, because no WebKit is installed. The remaining GPU-heavy candidates are the SVG `#paper-siegling-shadow` filter on foes (on the full sprite-sheet strip for animated foes), the blurred shield-FAB corona layers, and the box-shadow/filter glow pulses.
+
 - December 6, 2026 **Arena tutorial: every action in the second half advances the coach again (walked end to end on a phone viewport).**
   - **What.** Several round-two and round-three lessons waited on UI that the docked FAB layout no longer renders, so the player did the asked-for action and the coach did not move. Fixed in `arena-tutorial.js?v=58` and `coach.js?v=14`:
     - **"Tap the opponent card" (first-stack / status) never released.** `cardViewOpen()` and the Burn-chip helpers looked only for `.selected-copy-buffs`, which the docked Card Preview tray hides (`display:none`) in favour of `.pv-badge-buffs`. They now check the tray first (`TRAY_CHIP` / `TRAY_ALL`), so the Burn tag, the Burn sheet and All Effects beats all follow.
