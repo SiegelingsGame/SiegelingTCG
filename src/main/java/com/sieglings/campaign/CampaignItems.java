@@ -58,7 +58,7 @@ public final class CampaignItems {
     public static Item roll(CampaignRun.ArenaKind kind, Random rng) {
         String rarity = switch (kind) {
             case WILD, RIVAL, AMBUSH -> rng.nextInt(10) < 8 ? "COMMON" : "RARE";
-            case KNIGHT -> rng.nextInt(10) < 3 ? "COMMON" : "RARE";
+            case KNIGHT, TEMPLE -> rng.nextInt(10) < 3 ? "COMMON" : "RARE";
             case LEGENDARY, AKHAR -> rng.nextInt(10) < 6 ? "RARE" : "EPIC";
         };
         List<Item> pool = ALL.stream().filter(i -> i.rarity().equals(rarity)).toList();

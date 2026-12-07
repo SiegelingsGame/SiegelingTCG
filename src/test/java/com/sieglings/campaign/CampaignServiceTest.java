@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -327,6 +328,77 @@ class CampaignServiceTest {
             String el = land.elements().get(0).name().toLowerCase();
             assertTrue(CampaignContent.LEGENDARY_BY_ELEMENT.containsKey(el), el);
         }
+    }
+
+    private CampaignRun inLand(String landId) {
+        CampaignRun run = runWith();
+        run.area = landId;
+        run.currentLandId = landId;
+        run.phase = CampaignRun.Phase.LAND;
+        return run;
+    }
+
+    @Test
+    void templeStaysLockedUntilTheKnightFalls() {
+        CampaignRun run = inLand("fire");
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> campaign.startTempleSiege(run.token));
+        assertTrue(e.getMessage().contains("SiegeKnight"), e.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "legendary", null, null, null));
+        assertEquals("LOCKED", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId("fire")));
+    }
+
+    @Test
+    void beatingAKnightOpensTheirTempleWithLore() {
+        CampaignRun run = inLand("fire");
+        run.pendingArenaKind = CampaignRun.ArenaKind.KNIGHT;
+        run.pendingArenaLandId = "fire";
+        run.pendingArenaArea = "fire";
+        finishBattle(run, true);
+        CampaignRun after = campaign.view(run.token);
+        assertTrue(after.lastMessage.contains("Cinder Temple"), after.lastMessage);
+        assertTrue(after.journal.stream().anyMatch(j -> String.valueOf(j.get("text")).contains("Pyla")));
+        assertEquals("SIEGE", CampaignService.templeNext(after, com.sieglings.adventure.SiegeLand.byId("fire")));
+    }
+
+    @Test
+    void templeTrialsRunInOrderBeforeTheLegendary() {
+        CampaignRun run = inLand("fire");
+        run.ralliedLandIds.add("fire");
+        var fire = com.sieglings.adventure.SiegeLand.byId("fire");
+        // Arena trial and Legendary are refused while the Siege trial is next.
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "temple", null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "legendary", null, null, null));
+        // Clear trial 1 (Siege) and 2 (Arena) by settling as the server would.
+        run.templeTrials.put("fire", 1);
+        assertEquals("ARENA", CampaignService.templeNext(run, fire));
+        run.pendingArenaKind = CampaignRun.ArenaKind.TEMPLE;
+        run.pendingArenaLandId = "fire";
+        run.pendingArenaArea = "fire";
+        finishBattle(run, true);
+        CampaignRun after = campaign.view(run.token);
+        assertEquals(2, after.templeTrials.get("fire"));
+        assertEquals("SIEGE", CampaignService.templeNext(after, fire));
+        after.templeTrials.put("fire", CampaignContent.TEMPLE_TRIALS.size());
+        assertEquals("LEGENDARY", CampaignService.templeNext(after, fire));
+    }
+
+    @Test
+    void akharOpensAfterFourTempleLegendariesNotFourRallies() {
+        CampaignRun run = runWith();
+        run.ralliedLandIds.addAll(List.of("fire", "ice", "wind", "earth"));
+        assertFalse(CampaignService.akharOpen(run));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "akhar", null, null, null));
+        run.sigils.addAll(List.of("fire", "ice", "wind"));
+        run.templeTrials.put("earth", CampaignContent.TEMPLE_TRIALS.size());
+        run.area = "earth";
+        run.currentLandId = "earth";
+        run.pendingArenaKind = CampaignRun.ArenaKind.LEGENDARY;
+        run.pendingArenaLandId = "earth";
+        run.pendingArenaArea = "earth";
+        finishBattle(run, true);
+        CampaignRun after = campaign.view(run.token);
+        assertTrue(CampaignService.akharOpen(after));
+        assertTrue(after.lastMessage.contains("Akhar"), after.lastMessage);
     }
 
     private static com.sieglings.model.SpellCard spell(String id, com.sieglings.model.enums.Element el, int cost) {

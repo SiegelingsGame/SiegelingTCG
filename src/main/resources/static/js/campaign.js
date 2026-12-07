@@ -388,6 +388,38 @@
       talkTo(actor.person, actor, null);
     } else if (act === 'legendary') {
       openPreBattle({ kind: act }, actor.label);
+    } else if (act === 'temple') {
+      enterTemple();
+    }
+  }
+
+  /** The Land's Legendary Temple: runs its next trial (Siege or Arena), then the Legendary. */
+  function enterTemple() {
+    var land = (state.run && state.run.currentLand) || {};
+    var next = land.templeNext, name = land.templeName || 'the Legendary Temple';
+    var map = state.overworld;
+    if (next === 'SIEGE') {
+      setOverworldActive(false);
+      map.setBanner(name + ': its guardians stir!');
+      busy(function () {
+        coverBattle('wild', name + ' guardians');
+        return api('/api/campaign/temple/siege', { method: 'POST', body: {} }).then(function (run) {
+          rememberBattleLocation();
+          applyRun(run);
+          leaveFor('/siege?campaign=1');
+        }).catch(function (error) {
+          uncoverBattle();
+          map.setBanner(error.message || 'The temple doors stay shut.');
+          if (!menuOpen()) setOverworldActive(true);
+          throw error;
+        });
+      });
+    } else if (next === 'ARENA') {
+      openPreBattle({ kind: 'temple' }, 'the Temple Warden');
+    } else if (next === 'LEGENDARY') {
+      openPreBattle({ kind: 'legendary' }, (land.legendary && land.legendary.name) || 'the Legendary');
+    } else {
+      map.setBanner(next === 'DONE' ? 'You hold this Land’s Sigil.' : 'Beat this Land’s SiegeKnight to learn the way in.');
     }
   }
 
@@ -412,7 +444,7 @@
   // quiet "Look around" rather than a bare A.
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
-    legendary: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
+    legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726'
   };
@@ -1422,15 +1454,21 @@
     var lands = run.lands || [];
     var quests = [];
     var rallies = (run.ralliedLandIds || []).length, need = run.ralliesToUnlockAkhar || 4;
+    var sigilsHeld = (run.sigils || []).filter(function (x) { return x.earned; }).length, sigNeed = run.sigilsToUnlockAkhar || 4;
     quests.push({ main: true, done: run.phase === 'VICTORY', title: 'Rally of the Realms',
-      text: run.phase === 'VICTORY' ? 'Raidlord Akhar has fallen.' : rallies >= need ? 'Challenge Raidlord Akhar from the Sanctuary.'
-        : 'Rally ' + need + ' realms by beating their SiegeKnights (' + rallies + '/' + need + ').', pct: Math.min(1, rallies / need) });
+      text: run.phase === 'VICTORY' ? 'Raidlord Akhar has fallen.' : run.akharUnlocked ? 'Challenge Raidlord Akhar from the Sanctuary.'
+        : 'Beat Glacia, Tweeg, Pyla and Airek, then defeat the Legendary in each of their temples (' + sigilsHeld + '/' + sigNeed + ' Legendaries).',
+      pct: Math.min(1, (rallies + sigilsHeld) / (need + sigNeed)) });
     lands.filter(function (l) { return l.unlocked || l.rallied; }).forEach(function (l) {
       var sig = (run.sigils || []).filter(function (x) { return x.landId === l.id; })[0];
-      var step = l.rallied ? (sig && sig.earned ? 3 : 2) : l.rivalCleared ? 1 : 0;
+      var trials = (sig && sig.templeSteps) || 4, cleared = (sig && sig.templeStep) || 0, total = 2 + trials + 1;
+      var step = (l.rivalCleared ? 1 : 0) + (l.rallied ? 1 : 0) + (l.rallied ? cleared : 0) + (sig && sig.earned ? 1 : 0);
+      var temple = (sig && sig.templeName) || 'the Legendary Temple';
       var next = !l.rivalCleared ? 'Beat the rival at the Rival Arena.' : !l.rallied ? 'Challenge the realm’s SiegeKnight.'
-        : !(sig && sig.earned) ? 'Defeat ' + ((sig && sig.legendary && sig.legendary.name) || 'the Legendary') + ' at the shrine.' : 'Realm complete.';
-      quests.push({ done: step >= 3, title: l.name, text: next, pct: step / 3, el: (l.elements || [])[0] });
+        : (sig && sig.earned) ? 'Realm complete.'
+        : cleared < trials ? 'Clear ' + temple + '’s trials (' + cleared + '/' + trials + ').'
+        : 'Defeat ' + ((sig && sig.legendary && sig.legendary.name) || 'the Legendary') + ' in ' + temple + '.';
+      quests.push({ done: !!(sig && sig.earned), title: l.name, text: next, pct: Math.min(1, step / total), el: (l.elements || [])[0] });
     });
     (run.placeQuests || []).filter(function (quest) { return quest.stage !== 'AVAILABLE'; }).forEach(function (quest) {
       quests.push({ title: quest.title, done: quest.stage === 'COMPLETE',
@@ -1455,10 +1493,13 @@
   function sigilsPanel(run) {
     var list = run.sigils || [];
     var earned = list.filter(function (x) { return x.earned; }).length;
-    return '<div class="cm-sigil-top"><span>Defeat each Land’s Legendary at its shrine to earn its Sigil.</span><b>' + earned + ' / ' + list.length + '</b></div>' +
+    return '<div class="cm-sigil-top"><span>Beat each Land’s SiegeKnight, clear its Legendary Temple and defeat the Legendary to earn its Sigil.</span><b>' + earned + ' / ' + list.length + '</b></div>' +
       '<div class="cm-sigils">' + list.map(function (sg) {
         var lg = sg.legendary || { id: '', name: 'Legendary', element: sg.element };
-        var status = sg.earned ? 'Earned' : sg.shrineOpen ? 'Defeat ' + lg.name : 'Beat ' + sg.landName + '’s rival';
+        var status = sg.earned ? 'Earned'
+          : !sg.shrineOpen ? 'Beat ' + sg.landName + '’s SiegeKnight'
+          : sg.templeNext === 'LEGENDARY' ? 'Defeat ' + lg.name
+          : 'Temple trials ' + (sg.templeStep || 0) + '/' + (sg.templeSteps || 4);
         return '<div class="cm-sigil' + (sg.earned ? ' is-earned' : '') + '" style="--cm-el-c:' + elColor(sg.element) + '">' +
           '<img class="cm-sigil-el" src="' + elementIcon(sg.element) + '" alt="">' +
           (sg.earned ? '' : '<span class="cm-sigil-lock" aria-hidden="true">🔒</span>') +

@@ -84,6 +84,39 @@ public final class CampaignContent {
     public static final int OFFICIAL_HP = 50;
     public static final int RIVAL_HP = 25;
     public static final int RALLIES_TO_UNLOCK_AKHAR = 4;
+    /** Akhar's fortress opens once this many Legendaries have fallen in their temples. */
+    public static final int SIGILS_TO_UNLOCK_AKHAR = 4;
+
+    // ---- Legendary Temples -------------------------------------------------------------------------------
+    // Beating a Land's SiegeKnight reveals its temple. Inside: these trials in order, then the Legendary.
+
+    public enum TrialKind { SIEGE, ARENA }
+
+    public static final List<TrialKind> TEMPLE_TRIALS = List.of(TrialKind.SIEGE, TrialKind.ARENA, TrialKind.SIEGE, TrialKind.ARENA);
+
+    /** Siege trial difficulty: floor and segment fed to the Siege enemy generator (elite packs). */
+    public static final int TEMPLE_SIEGE_FLOOR = 4;
+    /** Arena trial: Temple Warden trainer level and how many more Siegelings than the player it fields. */
+    public static final int TEMPLE_WARDEN_LEVEL = 4;
+    public static final int TEMPLE_WARDEN_EXTRA = 1;
+
+    public static final Map<String, String> TEMPLE_NAME_BY_LAND = Map.of(
+            "ice", "Glacier Temple",
+            "earth", "Rootheart Temple",
+            "fire", "Cinder Temple",
+            "wind", "Skyspire Temple");
+
+    /** What the realm's knight tells you about the temple once you beat them. */
+    public static final Map<String, String> TEMPLE_LORE_BY_LAND = Map.of(
+            "ice", "Glacia: “Beneath Frostveil's snow sleeps the Glacier Temple. Pass its trials and Glaciemperor will face you. Do not let the cold make you slow.”",
+            "earth", "Tweeg: “The Rootheart Temple grows under the oldest grove in Rootwild. Gymstone waits past its trials. Dig in, Squire.”",
+            "fire", "Pyla: “The Cinder Temple burns at the heart of Emberfall. Its keepers test every challenger before Pylord rises. Bring water you trust.”",
+            "wind", "Airek: “The Skyspire Temple stands where the gales meet over Zephyr Reach. Clear its trials and Aerovane will take the sky against you.”");
+
+    public static String templeName(String landId, String landName) {
+        String named = landId == null ? null : TEMPLE_NAME_BY_LAND.get(landId);
+        return named != null ? named : (landName == null ? "Legendary Temple" : landName + " Temple");
+    }
 
     /**
      * Player-side default cells for N=1..5 (row, col) on the player's 3×3 half. Row 2 is
