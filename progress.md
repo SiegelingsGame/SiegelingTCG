@@ -1,5 +1,23 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026: Siege upgraded cards wear coloured auras by tier (+1 cyan, +2 violet, +3 and up gold) with a "+N" badge, everywhere a move card is drawn: hand, piles and the before/after upgrade offers. The tier is the count of " +" marks the upgrade adds to the name.
+- December 7, 2026 **Siege upgrade offers show the real card, now → upgraded.**
+  - **What changed.** The victory reward's Upgrade, the camp shop's Sharpen and the smith's Chisel described the upgrade in a line under a glyph. They now draw the deck card exactly as the hand draws it: framed card, owner's art, notches, effect rows and AP cost. The card as it is now ("Now") sits beside the card the upgrade makes ("Upgraded"). The upgraded face is larger and has a gold glow, and the number that changes (value, or a lower AP cost) is lit.
+    - **Server (`SiegeService`):**
+      - `putUpgradePreview` adds `upgradeFrom` / `upgradeTo` card faces to UPGRADE rewards, unused `SHOP_UPGRADE` camp offers and unused `CHISEL` smith offers.
+      - `cardFace` is the pile-card serializer, shared, and marks kit cards with `knightCard`.
+    - **Client (`adventure.js?v=216`):**
+      - `playCardMarkup(card, { preview: true })` works outside battle: the owner comes from the run, and no AP reads as short.
+      - `upgradePreviewNode` / `mountUpgradePreview` draw the pair.
+      - The smith keeps its "5→7 shield" change line under the faces.
+      - Offers without faces (older saves) keep the old layout.
+    - **Styles:** `siege-next.css?v=33` ("upgrade offers show the real card").
+    - **Versions:** chosen above the open resume-screen PR (v31–32 / v215) so the two cannot share a cache key.
+  - **Verified.**
+    - `SiegeSmithScrapTest.upgradeOffersCarryTheCardFacesBeforeAndAfter`: the smith and reward offers serialize both faces with the upgraded value.
+    - All 291 Siege tests pass.
+    - Playwright at 430x932 with the live Shellpack art on the reward, smith and camp-shop screens. No page errors.
+
 - December 7, 2026 **Siege resume screen: hero card and mode banners.**
   - **What changed.** The resume screen (`adventure.html`, one plate per save slot) read as quiet info panels. Now:
     - **Saved run, a hero card:**

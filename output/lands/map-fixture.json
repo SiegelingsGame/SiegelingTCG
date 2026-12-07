@@ -1,5 +1,5 @@
 {
-  "token" : "0GhQ4p4_Z5UXrmbW4HQ1xzM1gLoABP2f",
+  "token" : "HP6wVDwCSvGPt1F_pyKVFQJgT0_vowpL",
   "status" : "ACTIVE",
   "currentNodeId" : -1,
   "lastReward" : "",
@@ -32,23 +32,23 @@
     "eventTitle" : "The Cinder Smith"
   },
   "landHistory" : [ {
-    "id" : "wind",
-    "name" : "Zephyr Reach",
+    "id" : "undead",
+    "name" : "Hollow March",
     "kind" : "ELEMENTAL",
-    "elements" : [ "WIND" ],
-    "background" : "/img/lands/wind.webp",
+    "elements" : [ "UNDEAD" ],
+    "background" : "/img/lands/undead.webp",
     "locations" : {
-      "journey" : "/img/lands/locations/wind-journey.webp",
-      "shelter" : "/img/lands/locations/wind-shelter.webp",
-      "elite" : "/img/lands/locations/wind-elite.webp",
-      "boss" : "/img/lands/locations/wind-boss.webp"
+      "journey" : "/img/lands/locations/undead-journey.webp",
+      "shelter" : "/img/lands/locations/undead-shelter.webp",
+      "elite" : "/img/lands/locations/undead-elite.webp",
+      "boss" : "/img/lands/locations/undead-boss.webp"
     },
-    "feature" : "Sky Caravan",
-    "featureType" : "CARAVAN",
-    "terrain" : "Tailwinds",
-    "effect" : "WIND Siegelings gain +2 Speed for each battle.",
+    "feature" : "Grave Lantern",
+    "featureType" : "EVENT",
+    "terrain" : "Grave shelter",
+    "effect" : "UNDEAD Siegelings start battles with +5 Shield.",
     "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
-    "eventTitle" : "The Sky Courier"
+    "eventTitle" : "The Lantern Bearer"
   } ],
   "landSegment" : 0,
   "landSegmentRows" : 8,
@@ -128,6 +128,7 @@
     "leveledThisBattle" : false,
     "sourceCardId" : "applehead",
     "displayCardId" : "applehead",
+    "rarity" : "COMMON",
     "itemId" : null,
     "item" : null,
     "alive" : true,
@@ -191,6 +192,7 @@
     "leveledThisBattle" : false,
     "sourceCardId" : "cacty",
     "displayCardId" : "cacty",
+    "rarity" : "COMMON",
     "itemId" : null,
     "item" : null,
     "alive" : true,

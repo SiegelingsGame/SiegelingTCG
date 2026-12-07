@@ -3600,6 +3600,7 @@
       art +
       '<div class="camp-card-title">' + esc(opt.title) + '</div>' +
       '<div class="camp-card-desc">' + esc(opt.desc) + '</div>';
+    if (opt.kind === 'SHOP_UPGRADE' && mountUpgradePreview(c, opt, '.camp-art, .camp-glyph')) fitAfterLayout(c);
     if (canUse && opt.chooseLearner) {
       attachLearnerPicker(c, opt, function (learnerId) { campChoose(opt.id, resultTitle, resultIcon, learnerId); });
     } else if (canUse && opt.chooseLeaver) {
@@ -3921,18 +3922,28 @@
       var detail = smithUpgradeDetail(o);
       var card = el('button', 'camp-card upgrade-choice-card ' + elClass(o.element) + (o.used ? ' used' : ''));
       card.type = 'button';
-      card.innerHTML =
+      var costHtml = o.cost > 0 ? '<span class="upgrade-cost">Choose · 🪙 ' + o.cost + '</span>' : '<span class="upgrade-cost">Choose</span>';
+      if (o.upgradeFrom && o.upgradeTo) {
+        // The real card faces, now → upgraded, with the change spelled out under them.
+        card.classList.add('has-upgrade-preview');
+        card.innerHTML =
+          '<span class="upgrade-choice-index">Epiphany ' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="upgrade-preview-host"></span>' +
+          '<span class="upgrade-change">' + esc(detail.change) + '</span>' + costHtml;
+        card.querySelector('.upgrade-preview-host').replaceWith(upgradePreviewNode(o.upgradeFrom, o.upgradeTo));
+      } else card.innerHTML =
         '<span class="upgrade-choice-index">Epiphany ' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="upgrade-card-sigil">✦</span>' +
         '<span class="upgrade-original"><small>Original</small><b>' + esc(detail.before) + '</b></span>' +
         '<span class="upgrade-arrow">↓</span>' +
         '<span class="upgrade-awakened"><small>Awakened form</small><b>' + esc(detail.after) + '</b><em>' + esc(detail.change) + '</em></span>' +
-        (o.cost > 0 ? '<span class="upgrade-cost">Choose · 🪙 ' + o.cost + '</span>' : '<span class="upgrade-cost">Choose</span>');
+        costHtml;
       if (!o.used && o.affordable) { card.classList.add('clickable'); card.addEventListener('click', function () { simplePost('/api/siege/smith/choose', { optionId: o.id }, { source: 'smith', title: 'Smith', icon: '🔨' }); }); }
       else if (!o.affordable) { card.classList.add('unaffordable'); card.disabled = true; }
       else if (o.used) card.disabled = true;
       grid.appendChild(card);
     });
+    fitAfterLayout(grid);
   }
 
   function smithUpgradeDetail(option) {
@@ -6015,8 +6026,17 @@
   // ---- hand ------------------------------------------------------------
   /** Card face shared by the fanned hand and the hand sheet, so the two can
    *  never drift apart — the sheet is meant to be the same card, read larger. */
+  /** How many times a card was upgraded: SiegeContentService.upgradeSpec adds
+   *  " +" to the name on each upgrade (Guardian → Guardian + → Guardian + +). */
+  function upgradeTier(card) {
+    var marks = String((card && card.name) || '').match(/\+/g);
+    return marks ? marks.length : 0;
+  }
+
   function playCardClass(card) {
+    var tier = upgradeTier(card);
     return 'playcard ' + elClass(card.element) +
+      (tier ? ' up-tier up-' + Math.min(3, tier) : '') +
       (card.effect === 'EVOLVE' ? ' evo-card' : '') +
       (card.signature ? ' sig-card' : '') +
       (card.advantaged ? ' advantaged' : '') +
@@ -6172,8 +6192,20 @@
     return html;
   }
 
-  function playCardMarkup(card) {
-    var owner = cardOwnerUnit(card);
+  /** Outside a battle (an upgrade preview) the owner comes from the run itself. */
+  function previewOwnerUnit(card) {
+    var run = state.run || {};
+    if (card.knightCard) return run.knight || null;
+    var party = run.party || [];
+    for (var i = 0; i < party.length; i++) { if (party[i].id === card.ownerId) return party[i]; }
+    return null;
+  }
+
+  /** opts.preview: the card shown off the battlefield (upgrade offers), so no
+   *  AP is "short" and a kit card finds the run's knight for its frame. */
+  function playCardMarkup(card, opts) {
+    var preview = !!(opts && opts.preview);
+    var owner = preview ? previewOwnerUnit(card) : cardOwnerUnit(card);
     var evo = card.effect === 'EVOLVE';
     // Standard Arena card art (cardArtUrl + its dashboard placement), never the
     // Siege battle sprite the unit wears on the field. Kit cards have none: the
@@ -6188,14 +6220,16 @@
     var cardArt = face.art;
     var frameEl = evo ? (card.evolveToElement || card.element) : ((owner && owner.element) || card.element);
     var frameRarity = evo ? card.evolveToRarity : (owner && owner.rarity);
-    var held = state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0;
     var cost = card.actionCost || 0;
+    var held = preview ? cost : (state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0);
     var short = cost > held;
     var costTitle = cost === 0 ? 'Free' : cost + ' AP' + (short ? ' — need ' + (cost - held) + ' more' : '');
     // A SiegeKnight's art is already a full card on this same template, so a
     // kit card wears it whole instead of framing it a second time. The plain
     // element frame stays underneath in case that art fails to load.
-    var knightCard = !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
+    var knightCard = preview
+      ? !!(card.knightCard && owner && ownerArt)
+      : !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
     var frameUrl = cardFrameUrl(frameEl, frameRarity);
     if (knightCard) { frameUrl = ownerArt; cardArt = null; finish = ''; }
     else if (face.fullCard) { frameUrl = face.fullCard; cardArt = null; }
@@ -6215,6 +6249,7 @@
       (cost === 0 ? '' : '<div class="pcf-cost' + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         costPlateInner(cost, held) + '</div>') +
       evoChip +
+      (upgradeTier(card) ? '<span class="pcf-up" title="Upgraded ' + upgradeTier(card) + '×">+' + upgradeTier(card) + '</span>' : '') +
       (evo ? evolveGaugeBadge(card) : '') +
       '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
@@ -8878,6 +8913,46 @@
     });
   }
 
+  /**
+   * An upgrade offer drawn with the real card faces: the deck card as it is now
+   * and, beside it, the card the upgrade makes (server: upgradeFrom / upgradeTo).
+   * Shared by the victory reward, the camp's Sharpen and the smith's Chisel.
+   * Call fitPlayCards on the host once it is in the document.
+   */
+  function upgradePreviewNode(from, to) {
+    var wrap = el('div', 'upgrade-preview');
+    [from, to].forEach(function (card, i) {
+      if (i === 1) wrap.appendChild(el('div', 'upgrade-preview-arrow', '<span aria-hidden="true">➜</span>'));
+      var face = Object.assign({}, card, { playable: true, instanceId: 'upgrade-preview' });
+      var slot = el('div', 'upgrade-preview-slot ' + (i ? 'is-after' : 'is-before'));
+      slot.appendChild(el('span', 'upgrade-preview-tag', i ? 'Upgraded' : 'Now'));
+      var c = el('div', playCardClass(face) + ' pile-card upgrade-face' +
+        (i && from && (from.value !== to.value) ? ' value-up' : '') +
+        (i && from && (from.actionCost !== to.actionCost) ? ' cost-down' : ''));
+      c.innerHTML = playCardMarkup(face, { preview: true });
+      applyCardFrame(c);
+      slot.appendChild(c);
+      wrap.appendChild(slot);
+    });
+    return wrap;
+  }
+
+  /** Swaps an offer's glyph/art for the two card faces when the server sent them. */
+  function mountUpgradePreview(card, opt, artSelector) {
+    if (!opt || !opt.upgradeFrom || !opt.upgradeTo) return false;
+    var preview = upgradePreviewNode(opt.upgradeFrom, opt.upgradeTo);
+    var art = artSelector && card.querySelector(artSelector);
+    if (art) art.replaceWith(preview); else card.appendChild(preview);
+    card.classList.add('has-upgrade-preview');
+    return true;
+  }
+
+  /** Card faces shrink their type to fit only once they are laid out. */
+  function fitAfterLayout(root) {
+    if (!root) return;
+    requestAnimationFrame(function () { fitPlayCards(root); });
+  }
+
   function renderRewards() {
     showScreen('rewardScreen');
     $('rewardSub').textContent = state.run.lastReward || 'Choose one reward to strengthen the run.';
@@ -8899,9 +8974,11 @@
         '<div class="reward-title">' + esc(opt.title) + '</div>' +
         meta +
         '<div class="reward-desc">' + esc(opt.desc) + '</div>';
+      if (opt.kind === 'UPGRADE') mountUpgradePreview(c, opt, '.reward-art, .reward-glyph');
       c.addEventListener('click', function () { chooseReward(opt.id); });
       grid.appendChild(c);
     });
+    fitAfterLayout(grid);
   }
 
   function kindLabel(kind) {
