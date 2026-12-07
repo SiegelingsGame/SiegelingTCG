@@ -17,6 +17,8 @@ final class SiegeTuning {
 
     /** Mends a single foe may cast in one battle; after that it goes down swinging. */
     static final int ENEMY_MEND_LIMIT = 2;
+    /** The same budget for every foe in an Elite fight. */
+    static final int ELITE_MEND_LIMIT = 3;
     /** Below this share of max HP a foe that can still Mend considers it. */
     static final double ENEMY_MEND_HP_SHARE = 0.45;
     /** Chance (percent) a badly hurt foe actually Mends; otherwise it keeps attacking. */

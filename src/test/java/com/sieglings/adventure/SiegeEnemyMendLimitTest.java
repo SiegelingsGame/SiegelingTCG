@@ -25,10 +25,15 @@ class SiegeEnemyMendLimitTest {
     }
 
     private AbilitySpec pick(Combatant foe, Random rng) {
+        return pick(new SiegeBattle(NodeType.BATTLE), foe, rng);
+    }
+
+    private AbilitySpec pick(SiegeBattle battle, Combatant foe, Random rng) {
         try {
-            Method m = SiegeCombatEngine.class.getDeclaredMethod("pickEnemyAbility", Combatant.class, Random.class);
+            Method m = SiegeCombatEngine.class.getDeclaredMethod("pickEnemyAbility",
+                    SiegeBattle.class, Combatant.class, Random.class);
             m.setAccessible(true);
-            return (AbilitySpec) m.invoke(engine, foe, rng);
+            return (AbilitySpec) m.invoke(engine, battle, foe, rng);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -53,5 +58,23 @@ class SiegeEnemyMendLimitTest {
         for (int i = 0; i < 200; i++) {
             assertEquals(Effect.DAMAGE, pick(foe, rng).effect());
         }
+    }
+
+    @Test
+    void eliteFoesGetOneMoreMend() {
+        SiegeBattle elite = new SiegeBattle(NodeType.ELITE);
+        assertEquals(3, SiegeCombatEngine.mendLimit(elite));
+        assertEquals(2, SiegeCombatEngine.mendLimit(new SiegeBattle(NodeType.BATTLE)));
+        assertEquals(2, SiegeCombatEngine.mendLimit(new SiegeBattle(NodeType.BOSS)));
+
+        Combatant foe = woundedFoe();
+        foe.setMendsUsed(2);
+        Random rng = new Random(5);
+        boolean mended = false;
+        for (int i = 0; i < 50 && !mended; i++) mended = pick(elite, foe, rng).effect() == Effect.HEAL;
+        assertTrue(mended, "an Elite foe with 2 Mends spent can still Mend");
+
+        foe.setMendsUsed(3);
+        for (int i = 0; i < 200; i++) assertEquals(Effect.DAMAGE, pick(elite, foe, rng).effect());
     }
 }
