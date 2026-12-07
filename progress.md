@@ -1,5 +1,13 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026 **Battle moves no longer spend energy.**
+  - **What changed.** `BattleService.resolveBattleAction` no longer calls `spendEnergy` for a Siegeling's move. A move's cost is now a threshold: if your energy of that element (or total, for Neutral) reaches the cost, the move is usable. Using it spends nothing, so every Siegeling that acts after it can still use moves at that level. Before, each move booked a temporary energy debt that lasted the whole battle phase, so the first Siegeling to act starved the rest ("Need 3 more" on everyone after).
+    - Applies to AI moves too (same path).
+    - Spells and traps still spend from the pool.
+    - Shock still raises the next move's cost by its stacks and clears after that move, but no longer drains energy.
+    - `help.html`: the Battle phase line now says so.
+  - **Verified.** `BattleServiceTest`: new `everySieglingMayUseMovesAtTheSameEnergyLevel`, and the Shock test now expects no debt. Full `mvn test`: 990 run. The only 4 failures (2 in `GameJavaScriptRegressionTest`, 2 NPEs in `PlayerProgressionControllerStarterPackTest`) fail the same way on main.
+
 - December 7, 2026 **Tapping the FAB closes an open S menu.**
   - **What changed.** `shield-navigation.js?v=16`: while the shield is open, a FAB tap now closes it before any page's primary-click handler runs. The landing page's handler ignored `shieldOpen`, so after a long press opened the shield, a tap toggled the landing shelf underneath and left the shield on screen. Every page with the FAB picks up the version bump.
   - **Verified.** Playwright, phone viewport on `index.html`: a long press opens the shield and the next tap hides it. A normal tap still opens the landing shelf.

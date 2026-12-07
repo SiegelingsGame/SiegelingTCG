@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BattleServiceTest {
 
     @Test
-    void shockAddsToNextMoveSpendThenClears() throws Exception {
+    void shockRaisesNextMoveThresholdThenClearsWithoutSpending() throws Exception {
         BattleService battleService = createBattleService();
         setField(battleService, "elementalAfflictionService", new ElementalAfflictionService());
         MovesPoolService pool = getField(battleService, "movesPoolService");
@@ -59,7 +59,41 @@ class BattleServiceTest {
 
         battleService.resolvePlayerAction(state, 0, -1, -1);
         assertEquals(0, attacker.getAfflictionStacks(ElementalAffliction.SHOCK));
-        assertEquals(-5, player.getTemporaryEnergyAdjustment(Element.ELECTRIC));
+        // Moves gate on the energy level; they do not spend it.
+        assertEquals(0, player.getTemporaryEnergyAdjustment(Element.ELECTRIC));
+    }
+
+    @Test
+    void everySieglingMayUseMovesAtTheSameEnergyLevel() throws Exception {
+        BattleService battleService = createBattleService();
+        MovesPoolService pool = getField(battleService, "movesPoolService");
+        String moveId = "test:shared:attack";
+        pool.registerLegacyManualMove(moveId, new ManualSieglingCatalog.ManualAbilityDefinition(
+                "Gust", "Deal 2 damage", TargetType.SINGLE_ENEMY,
+                null, null, 0, "damage", 2, false, Element.WIND, 3, null
+        ), Element.WIND);
+        SieglingCard card = new SieglingCard("shared-test", "Shared Test", Element.WIND,
+                Rarity.COMMON, 10, 4, List.of(), Row.FRONT);
+        card.setMoveIds(List.of(moveId));
+        CardInstance first = new CardInstance(card, 1, 0, true);
+        CardInstance second = new CardInstance(card, 1, 2, true);
+        GameState state = new GameState();
+        Player player = new Player("Player", true);
+        // No links on this test board: hold the level as a temporary grant so recalculation keeps it.
+        player.adjustTemporaryEnergy(Element.WIND, 3);
+        player.setWindEnergy(3);
+        state.setPlayer(player);
+        state.setEnemy(new Player("AI", false));
+        state.setAt(true, 1, 0, first);
+        state.setAt(true, 1, 2, second);
+
+        state.setPendingBattleInstanceId(first.getInstanceId());
+        assertTrue(battleService.getAvailableAbilities(state, first).get(0).isAffordable());
+        battleService.resolvePlayerAction(state, 0, -1, -1);
+
+        assertEquals(3, player.getTemporaryEnergyAdjustment(Element.WIND));
+        assertEquals(3, player.getWindEnergy());
+        assertTrue(battleService.getAvailableAbilities(state, second).get(0).isAffordable());
     }
 
     @Test
