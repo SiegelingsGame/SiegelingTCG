@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="/css/style.css?v=343">
 <link rel="stylesheet" href="/css/hub-music.css?v=9">
 <link rel="stylesheet" href="/css/shield-navigation.css?v=39">
-<link rel="stylesheet" href="/css/campaign.css?v=30">
+<link rel="stylesheet" href="/css/campaign.css?v=31">
 <link rel="preload" as="image" href="/img/sprites/squire-bob/adventure-frames.png">
 <script src="/js/hub-music.js?v=20" data-autoinit></script>
 </head>
@@ -45,19 +45,32 @@
     <section class="cm-screen cm-prologue" id="screenStart" data-prologue="approach">
       <div class="cm-prologue-scene" id="cmPrologueScene" aria-hidden="true">
         <span class="cm-prologue-location">Old South Road</span>
+        <!-- The opening on the Old South Road (campaign.js PROLOGUE): four SiegeKnights
+             subdue raiders, the freed Siegelings pass over the Order's squires and all
+             choose Bob, and the Knights challenge him to win their four Sigils. Each
+             step sets data-prologue on #screenStart; campaign.css stages the actors. -->
         <div class="cm-prologue-actors">
           <img class="cm-prologue-bob" src="/img/sprites/squire-bob/down-right-idle.webp" alt="">
-          <img class="cm-prologue-knight" src="/img/sprites/pyla/down-left-idle.webp" alt="">
+          <div class="cm-prologue-squires">
+            <img class="cm-prologue-squire is-mara" src="/img/sprites/squire-bob/down-right-idle.webp" alt="">
+            <img class="cm-prologue-squire is-corwin" src="/img/sprites/squire-bob/right-idle.webp" alt="">
+          </div>
           <div class="cm-prologue-raiders">
-            <img src="/img/sprites/ser-airek/down-idle.webp" alt="">
             <img src="/img/sprites/squire-bob/down-left-idle.webp" alt="">
+            <img src="/img/sprites/squire-bob/left-idle.webp" alt="">
+          </div>
+          <div class="cm-prologue-knights">
+            <img class="cm-prologue-knight" data-knight="pyla" src="/img/sprites/pyla/down-left-idle.webp" alt="">
+            <img class="cm-prologue-knight" data-knight="tweeg" src="/img/sprites/tweeg/down-left-idle.webp" alt="">
+            <img class="cm-prologue-knight" data-knight="glacia" src="/img/sprites/glacia/down-left-idle.webp" alt="">
+            <img class="cm-prologue-knight" data-knight="ser-airek" src="/img/sprites/ser-airek/down-left-idle.webp" alt="">
           </div>
           <div class="cm-prologue-captives" id="cmPrologueCaptives"></div>
         </div>
       </div>
       <div class="cm-prologue-dialogue" aria-live="polite">
         <span id="cmPrologueSpeaker">Squire Bob</span>
-        <p id="cmPrologueLine">The road to Sanctuary City is blocked. That's a SiegeKnight up ahead.</p>
+        <p id="cmPrologueLine">The road to Sanctuary City is blocked. Four SiegeKnights up ahead, and raiders hauling caged Siegelings!</p>
       </div>
       <div class="cm-starters" id="cmStarters" role="radiogroup" aria-label="Choose which Siegeling to reach out to" hidden></div>
       <div class="cm-cta sn-dock">
@@ -168,6 +181,6 @@
 <script src="/js/loading-art.js?v=7"></script>
 <script src="/js/battle-transition.js?v=1"></script>
 <script src="/js/campaign-dialogue-ui.js?v=1"></script>
-<script src="/js/campaign.js?v=38"></script>
+<script src="/js/campaign.js?v=39"></script>
 </body>
 </html>
