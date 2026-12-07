@@ -328,4 +328,70 @@ class CampaignServiceTest {
             assertTrue(CampaignContent.LEGENDARY_BY_ELEMENT.containsKey(el), el);
         }
     }
+
+    private static com.sieglings.model.SpellCard spell(String id, com.sieglings.model.enums.Element el, int cost) {
+        com.sieglings.model.SpellCard c = new com.sieglings.model.SpellCard();
+        c.setId(id); c.setName(id); c.setElement(el); c.setCostElement(el); c.setCostAmount(cost);
+        return c;
+    }
+
+    private static com.sieglings.model.TrapCard trap(String id, com.sieglings.model.enums.Element el, int cost) {
+        com.sieglings.model.TrapCard c = new com.sieglings.model.TrapCard();
+        c.setId(id); c.setName(id); c.setElement(el); c.setCostElement(el); c.setCostAmount(cost);
+        return c;
+    }
+
+    private void supportCatalog() {
+        var F = com.sieglings.model.enums.Element.FIRE;
+        var W = com.sieglings.model.enums.Element.WATER;
+        var N = com.sieglings.model.enums.Element.NEUTRAL;
+        com.sieglings.model.SpellCard combo = spell("fire-combo", F, 1);
+        combo.setRequiredComboSize(3);
+        List<com.sieglings.model.Card> catalog = List.of(
+                spell("gym-day", F, 10), combo, spell("water-1", W, 1), spell("neutral-1", N, 1),
+                spell("fire-2", F, 2), spell("fire-1", F, 1), spell("fire-3", F, 3),
+                trap("fire-trap", F, 1), trap("water-trap", W, 1), trap("fire-trap-3", F, 3));
+        lenient().when(cardDefs.getDeckBuilderCatalog()).thenReturn(catalog);
+        lenient().when(cardDefs.findCardCopy(anyString())).thenAnswer(inv -> {
+            String id = inv.getArgument(0);
+            for (var c : catalog) if (c.getId().equals(id)) return Optional.of(c);
+            if (List.of("sundile", "cacty", "fawny", "breezee", "pylord").contains(id)) {
+                com.sieglings.model.SieglingCard card = new com.sieglings.model.SieglingCard();
+                card.setId(id); card.setName(id); card.setElement(F);
+                return Optional.of(card);
+            }
+            return Optional.empty();
+        });
+    }
+
+    @Test
+    void starterStrategiesAreCheapPlayableAndMatchTheStarterElement() {
+        supportCatalog();
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertEquals(java.util.Set.of("fire-1", "fire-2", "neutral-1", "fire-trap"), new java.util.HashSet<>(run.strategyCards));
+    }
+
+    @Test
+    void scoutLodgeTeachesMoreStrategiesForGold() {
+        supportCatalog();
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.gold = 100;
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "fire-3"));
+        campaign.visitRoom(run.token, "lodge");
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "gym-day"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "water-1"));
+        campaign.learnStrategy(run.token, "fire-3");
+        assertTrue(run.strategyCards.contains("fire-3"));
+        assertEquals(100 - CampaignService.lodgePrice(spell("x", null, 3)), run.gold);
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "fire-3"));
+    }
+
+    @Test
+    void olderSavesWithoutStrategiesGetTheStarterSet() {
+        supportCatalog();
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.strategyCards.clear();
+        Map<String, Object> view = campaign.runView(run);
+        assertEquals(4, ((List<?>) view.get("strategies")).size());
+    }
 }

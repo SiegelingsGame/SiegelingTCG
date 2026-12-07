@@ -97,6 +97,12 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.visitRoom(token, str(req, "roomId"))));
     }
 
+    @PostMapping("/api/campaign/strategy/learn")
+    public Map<String, Object> learnStrategy(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                             @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.learnStrategy(token, str(req, "cardId"))));
+    }
+
     @PostMapping("/api/campaign/room/buy")
     public Map<String, Object> buyRoomItem(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                            @RequestBody Map<String, Object> req) {
