@@ -542,12 +542,39 @@
     setOverworldActive(!menuOpen());
   }
 
+  // The website's now-playing pill, carried into the game: waveform + song, tinted by the song's element; tap for Music.
+  function renderHudMusic(root) {
+    var M = window.SiegelingsHubMusic;
+    var pill = root.querySelector('.cm-hud-music');
+    if (!pill) {
+      var bars = '';
+      for (var i = 0; i < 10; i++) bars += '<i style="--b:' + i + '"></i>';
+      pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'cm-hud-music';
+      pill.setAttribute('aria-label', 'Music');
+      pill.innerHTML = '<span class="cm-hud-wave" aria-hidden="true">' + bars + '</span><span class="cm-hud-song"></span>';
+      pill.addEventListener('click', function () { if (!state.busy) openMenu('music'); });
+      root.appendChild(pill);
+    }
+    var st = M && M.state ? M.state() : null;
+    pill.hidden = !st;
+    if (!st) return;
+    var track = (M.tracks ? M.tracks() : []).filter(function (t) { return t.id === st.track; })[0];
+    pill.querySelector('.cm-hud-song').textContent = st.title || 'Soundtrack';
+    pill.classList.toggle('is-playing', !!st.playing);
+    pill.classList.toggle('is-muted', !st.on);
+    pill.setAttribute('data-el', (track && track.el) || 'NEUTRAL');
+  }
+
   /** Party cards under the location pill: the three SiegeSquad Siegelings with element colour and HP. */
   function renderHudParty(run) {
     var ow = state.overworld, root = ow && ow.root;
     if (!root) return;
     var box = root.querySelector('.cm-hud-party');
-    if (!box) { box = document.createElement('div'); box.className = 'cm-hud-party'; root.appendChild(box); }
+    // Party cards sit in the HUD column under the location bar, so a long message pushes them down instead of overlapping.
+    if (!box) { box = document.createElement('div'); box.className = 'cm-hud-party'; (root.querySelector('.cm-hud-top') || root).appendChild(box); }
+    renderHudMusic(root);
     var ids = (run.siegeSquad || []).filter(Boolean).slice(0, 3);
     box.hidden = !ids.length || !!run.interior;
     box.innerHTML = ids.map(function (id) {
@@ -1686,7 +1713,10 @@
       if (state.run && (screen === 'world' || screen === 'land')) return openMenu('home');
       return false;
     });
-    document.addEventListener('sg-hub-music-change', function () { if (menuOpen() && state.menuPanel === 'music') syncDock(); });
+    document.addEventListener('sg-hub-music-change', function () {
+      if (menuOpen() && state.menuPanel === 'music') syncDock();
+      if (state.overworld && state.overworld.root) renderHudMusic(state.overworld.root);
+    });
   }
 
   function boot() {

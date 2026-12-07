@@ -9597,3 +9597,8 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 ## 2026-12-07 — Turn-order queue shows Speed changes and freezes
 - `BattleService.pauseAfterAction` re-sorts the remaining battle queue right after each action, so a Speed change or freeze moves the card in the queue as soon as the result shows (same order `advanceBattle` used to apply only when the next card acted).
 - `battleTimeline` rows carry `baseSpeed`, `frozen` (ability Freeze or Chill-freeze) and `speedZero`. The queue (`game.js` `battleQueueSpeedFlag`) badges frozen cards "❄ Skip" with an icy tint, slowed cards "⚡n▼" in red, sped-up cards "⚡n▲" in green, and cards slide to their new place (FLIP).
+
+## 2026-12-07 — Walking HUD in the website's glass theme
+- The location bar and party cards now sit in one left column (`.cm-hud-top`) that stops short of the minimap, so the message no longer runs under it; long messages wrap to two lines and push the party cards down.
+- Restyled in the hub's look: frosted translucent panels, thin light rims, soft shadows; the place name follows the Settings UI colour (`--cm-gold`). Party cards are glass with an element-coloured top edge. The minimap gets the same rim.
+- A now-playing pill (waveform + song, tinted by the song's element, animated while playing) sits under the minimap, like the home screen's music line; tapping it opens the Music panel.
