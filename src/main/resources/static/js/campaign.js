@@ -150,8 +150,8 @@
   function partnerArtHtml(s) { return figureHtml(s, 480); }
 
   function renderStarters(options) {
-    // Bob's frames carry a backdrop; the squires and raiders reuse them.
-    document.querySelectorAll('.cm-prologue-bob, .cm-prologue-squire, .cm-prologue-raiders img').forEach(function (img) {
+    // Bob's frames carry a backdrop; the squires reuse them.
+    document.querySelectorAll('.cm-prologue-bob, .cm-prologue-squire').forEach(function (img) {
       if (img.dataset.cleaned) return;
       img.dataset.cleaned = 'true';
       window.CampaignAdventureMap.cleanOpeningSprite(img);
@@ -172,6 +172,11 @@
     }).join('');
     fitCutouts($('cmPrologueCaptives'));
     paintPrologue();
+  }
+
+  /** The title scene and Pyla's welcome (campaign-intro.js), over the road scene. */
+  function playIntro() {
+    if (window.CampaignIntro) window.CampaignIntro.play();
   }
 
   /* The opening, one beat per tap: [speaker ('' = narration), line, button].
@@ -1795,6 +1800,7 @@
       function openPrologue() {
         renderStarters(options);
         show('start');
+        playIntro();
       }
       if (!existing) return openPrologue();
       store(RUN_TOKEN_KEY, existing);
@@ -1907,6 +1913,7 @@
       state.selectedStarter = null;
       applyRun(null);
       renderStarters(state.options);
+      playIntro();
     });
 
   }

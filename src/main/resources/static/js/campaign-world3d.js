@@ -89,11 +89,21 @@
     t.generateMipmaps = false;
     return t;
   }
+  /**
+   * Prop textures (walls, roofs, trunks, signs) are painted in the old pixel units but rasterised at up to 3x and
+   * filtered smoothly, so their flat shapes read as clean printed card rather than pixel art.
+   */
   function canvasTex(w, h, paint) {
-    var c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    paint(c.getContext('2d'), w, h);
-    return nearest(new THREE.CanvasTexture(c));
+    var k = Math.max(1, Math.min(3, Math.floor(2048 / Math.max(w, h)))), c = document.createElement('canvas');
+    c.width = w * k; c.height = h * k;
+    var g = c.getContext('2d');
+    g.scale(k, k);
+    paint(g, w, h);
+    var t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.anisotropy = 4;
+    return t;
   }
 
   // ------------------------------------------------------------------ looks (golden-hour oasis + one per element)
@@ -192,6 +202,126 @@
     timber: { wall: ['#efe3c6', '#d9c9a3'], beam: '#6b4a2b', roof: ['#b5473a', '#963629', '#c95a49'], door: '#5a3a20', window: '#8fd3ff', trim: '#4a3220' },
     stone: { wall: ['#b8b4a8', '#a8a498'], beam: '#7a766a', roof: ['#4a5fc9', '#3a4db0', '#6a7fe0'], door: '#3a2a1a', window: '#ffd27a', trim: '#5a564a' }
   };
+
+  // ------------------------------------------------------------------ papercraft ground
+  /*
+   * The walkable ground reads as a craft diorama: plaza flagstones are cardstock pieces glued on a card backing, grass
+   * is felt, sand is kraft paper and roads are corrugated card. Painted smooth at 3x the old pixel resolution and
+   * filtered linearly. Godot: the same images as ImageTextures on the GridMap's tile materials.
+   */
+  var PAPER_RES = 3;
+  function paperTex(paint) {
+    var size = PX * 2 * PAPER_RES, c = document.createElement('canvas');
+    c.width = c.height = size;
+    paint(c.getContext('2d'), size, size);
+    return new THREE.CanvasTexture(c);
+  }
+  /** Fine paper grain: tiny light and dark flecks, wrapped at the edges so tiles stay seamless. */
+  function grain(g, w, h, r, n, dark, light) {
+    for (var i = 0; i < n; i++) {
+      var x = r() * w, y = r() * h, d = r() < 0.5;
+      g.fillStyle = d ? 'rgba(70,50,30,' + dark + ')' : 'rgba(255,255,255,' + light + ')';
+      g.fillRect(x, y, 1 + r() * 1.5, 1);
+    }
+  }
+  /** Felt / fibre strokes: short soft lines at random angles in the palette's shades. */
+  function fibres(g, w, h, r, pal, n, len, alpha) {
+    g.lineCap = 'round';
+    for (var i = 0; i < n; i++) {
+      var x = r() * w, y = r() * h, a = r() * Math.PI * 2, l = len * (0.5 + r());
+      g.strokeStyle = pal[1 + Math.floor(r() * (pal.length - 1))];
+      g.globalAlpha = alpha * (0.5 + r() * 0.5);
+      g.lineWidth = 1 + r() * 1.2;
+      [-w, 0, w].forEach(function (ox) { [-h, 0, h].forEach(function (oy) {
+        g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke();
+      }); });
+    }
+    g.globalAlpha = 1;
+  }
+  /** Cardstock flagstones: each voronoi cell is a cut piece with a pale cut edge and a soft drop shadow on the backing. */
+  function paperCobbleTex(L, seed) {
+    return paperTex(function (g, w, h) {
+      var r = rng(seed), pts = [], P = [], i, x, y, dx, dy;
+      for (i = 0; i < 12; i++) pts.push([r() * w, r() * h, col(pick(r, L.stone))]);
+      pts.forEach(function (p) {
+        [-w, 0, w].forEach(function (ox) { [-h, 0, h].forEach(function (oy) { P.push([p[0] + ox, p[1] + oy, p[2]]); }); });
+      });
+      var img = g.createImageData(w, h), d = img.data, back = col(L.mortar).lerp(col('#f4e6c8'), 0.25), shade = back.clone().multiplyScalar(0.78);
+      var gap = 2.6 * PAPER_RES, rim = gap + 1.6 * PAPER_RES;
+      for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+          var a = 1e9, b = 1e9, c = null;
+          for (i = 0; i < P.length; i++) {
+            dx = P[i][0] - x; dy = P[i][1] - y;
+            var dd = dx * dx + dy * dy;
+            if (dd < a) { b = a; a = dd; c = P[i][2]; } else if (dd < b) b = dd;
+          }
+          var edge = Math.sqrt(b) - Math.sqrt(a), out;
+          if (edge < gap) out = edge < gap * 0.55 ? shade : back;   // the card backing, shaded in the seam else if (edge < rim) out = c.clone().lerp(col('#fffaf0'), 0.55);   // pale cut edge
+          else out = c;
+          var o = (y * w + x) * 4;
+          d[o] = out.r * 255; d[o + 1] = out.g * 255; d[o + 2] = out.b * 255; d[o + 3] = 255;
+        }
+      }
+      g.putImageData(img, 0, 0);
+      grain(g, w, h, r, w * h / 18, 0.08, 0.2);
+    });
+  }
+  /** Felt grass: a flat base, dense fibres in the palette's greens and a few stitched paper flowers. */
+  function feltTex(pal, seed, flowers) {
+    return paperTex(function (g, w, h) {
+      var r = rng(seed), i;
+      g.fillStyle = pal[0]; g.fillRect(0, 0, w, h);
+      fibres(g, w, h, r, pal, 900, 3.2 * PAPER_RES, 0.55);
+      grain(g, w, h, r, w * h / 30, 0.05, 0.12);
+      for (i = 0; i < (flowers || 0); i++) {
+        var x = 8 + r() * (w - 16), y = 8 + r() * (h - 16), c = pick(r, ['#fff6e6', '#ffd23f', '#ff9fb2']);
+        g.fillStyle = 'rgba(40,60,20,.25)';
+        for (var k = 0; k < 5; k++) { g.beginPath(); g.arc(x + 1 + Math.cos(k * 1.257) * 3, y + 1.5 + Math.sin(k * 1.257) * 3, 2.6, 0, 6.3); g.fill(); }
+        g.fillStyle = c;
+        for (k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.257) * 3, y + Math.sin(k * 1.257) * 3, 2.6, 0, 6.3); g.fill(); }
+        g.fillStyle = '#f5a623'; g.beginPath(); g.arc(x, y, 1.8, 0, 6.3); g.fill();
+      }
+    });
+  }
+  /** Kraft paper (sand): warm base, long faint fibres, darker flecks. */
+  function kraftTex(pal, seed) {
+    return paperTex(function (g, w, h) {
+      var r = rng(seed);
+      g.fillStyle = pal[0]; g.fillRect(0, 0, w, h);
+      fibres(g, w, h, r, pal, 260, 7 * PAPER_RES, 0.35);
+      grain(g, w, h, r, w * h / 14, 0.1, 0.16);
+    });
+  }
+  /** Corrugated card (roads): kraft with soft ribs running along the tile. */
+  function cardTex(pal, seed) {
+    return paperTex(function (g, w, h) {
+      var r = rng(seed), y, step = 4 * PAPER_RES;
+      g.fillStyle = pal[0]; g.fillRect(0, 0, w, h);
+      for (y = 0; y < h; y += step) {
+        var gr = g.createLinearGradient(0, y, 0, y + step);
+        gr.addColorStop(0, 'rgba(255,240,210,.16)'); gr.addColorStop(0.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(70,40,20,.14)');
+        g.fillStyle = gr; g.fillRect(0, y, w, step);
+      }
+      fibres(g, w, h, r, pal, 120, 6 * PAPER_RES, 0.25);
+      grain(g, w, h, r, w * h / 16, 0.1, 0.14);
+    });
+  }
+  /** Cellophane water: layered blue with soft white wave strokes. */
+  function cellophaneTex(L) {
+    var t = paperTex(function (g, w, h) {
+      var r = rng(91), i;
+      g.fillStyle = L.water[0]; g.fillRect(0, 0, w, h);
+      g.lineCap = 'round';
+      for (i = 0; i < 14; i++) {
+        var x = r() * w, y = r() * h, l = (10 + r() * 14) * PAPER_RES / 2;
+        g.strokeStyle = i % 3 ? L.water[1] : 'rgba(255,255,255,.55)'; g.lineWidth = PAPER_RES * (i % 3 ? 2.2 : 1.4);
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 3 * PAPER_RES, x + l, y); g.stroke();
+      }
+    });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
 
   // ------------------------------------------------------------------ procedural pixel textures
   /** Irregular flagstones (voronoi cells with mortar), like a hand-laid plaza. */
@@ -314,7 +444,9 @@
     function paint(g, emissive) {
       var r = rng(opts.seed), x, y, i;
       if (!emissive) {
-        for (y = 0; y < h; y++) for (x = 0; x < w; x++) { g.fillStyle = r() < 0.8 ? theme.wall[0] : theme.wall[1]; g.fillRect(x, y, 1, 1); }
+        // Flat cardstock with a faint grain (was per-pixel speckle).
+        g.fillStyle = theme.wall[0]; g.fillRect(0, 0, w, h);
+        for (i = 0; i < w * h / 24; i++) { g.fillStyle = r() < 0.5 ? 'rgba(90,60,30,.07)' : 'rgba(255,255,255,.12)'; g.fillRect(r() * w, r() * h, 0.6, 0.4); }
         g.fillStyle = theme.beam;
         g.fillRect(0, 0, w, 2); g.fillRect(0, h - 3, w, 3); g.fillRect(0, Math.round(h * 0.48), w, 2);
         for (x = 0; x <= w; x += PX * 2) g.fillRect(Math.min(w - 2, x), 0, 2, h);
@@ -381,20 +513,23 @@
       g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 0, w, 1);
     });
   }
-  /** Palm frond: rib + feathered leaflets on transparent ground (alpha-tested). */
+  /** Palm frond: a cut-paper leaf, zig-zag snipped along both sides, with a folded crease (alpha-tested, tinted). */
   function frondTex() {
     return canvasTex(16, 48, function (g, w, h) {
-      var y;
-      for (y = 2; y < h; y++) {
-        var t = y / h, span = Math.round((1 - Math.abs(t - 0.45) * 1.6) * 7);
-        if (span < 1) span = 1;
-        g.fillStyle = y % 3 === 0 ? '#c8c8c8' : '#ffffff';
-        g.fillRect(8 - span, y, span, 1);
-        g.fillStyle = y % 3 === 1 ? '#c8c8c8' : '#eeeeee';
-        g.fillRect(8, y, span, 1);
-        if (y % 4 === 0) { g.clearRect(8 - span, y, Math.max(1, span - 3), 1); g.clearRect(9 + 3, y, Math.max(1, span - 3), 1); }
+      var y, n = 9;
+      function side(dir, shade) {
+        g.fillStyle = shade;
+        g.beginPath(); g.moveTo(8, 1);
+        for (y = 0; y <= n; y++) {
+          var t = y / n, yy = 2 + t * (h - 4), span = Math.max(0.6, (1 - Math.abs(t - 0.42) * 1.55) * 7.2);
+          g.lineTo(8 + dir * span, yy + 1.6);          // leaflet tip, angled down the rib
+          if (y < n) g.lineTo(8 + dir * span * 0.35, yy + (h - 4) / n * 0.75);   // snip back toward the rib
+        }
+        g.lineTo(8, h - 1); g.closePath(); g.fill();
       }
-      g.fillStyle = '#9a9a9a'; g.fillRect(7, 0, 2, h);
+      side(-1, '#ffffff');
+      side(1, '#dcdcdc');                       // the far half sits in the fold's shade
+      g.fillStyle = '#a8a8a8'; g.fillRect(7.6, 0, 0.8, h);
     });
   }
   function trunkTex() {
@@ -460,15 +595,30 @@
 
   // ------------------------------------------------------------------ post (grade + soft vignette; no tilt-shift — clarity first)
   var POST_FS = [
-    'uniform sampler2D tDiffuse; uniform vec2 res; uniform vec3 grade; uniform float night; varying vec2 vUv;',
+    'uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float ink; uniform vec2 res; uniform vec3 grade; uniform float night; varying vec2 vUv;',
+    'float lin(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * 0.5 * 120.0) / (120.0 + 0.5 - z * (120.0 - 0.5)); }',
+    'float ph(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
     'void main() {',
     '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+    '  // Papercraft ink: a dark outline wherever depth jumps (the silhouettes of props, trees and cut-outs).',
+    '  if (ink > 0.0) {',
+    '    float d0 = lin(vUv), e = 0.0; vec2 px = ink / res;',
+    '    e = max(e, lin(vUv + vec2(px.x, 0.0)) - d0); e = max(e, lin(vUv - vec2(px.x, 0.0)) - d0);',
+    '    e = max(e, lin(vUv + vec2(0.0, px.y)) - d0); e = max(e, lin(vUv - vec2(0.0, px.y)) - d0);',
+    '    float edge = smoothstep(0.05, 0.12, e / d0);',
+    '    c = mix(c, vec3(0.17, 0.13, 0.2), edge * 0.85);',
+    '  }',
     '  // Night lamps alone keep a mild bloom; daytime stays sharp.',
     '  vec3 g2 = vec3(0.0);',
     '  for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398; vec3 s = texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * 2.5 / res).rgb;',
     '    g2 += s * max(dot(s, vec3(0.299, 0.587, 0.114)) - 0.9, 0.0); }',
     '  c += g2 * (night * 0.28);',
     '  c *= mix(vec3(1.0), grade, 0.45);',
+    '  // Papercraft print: a touch more colour, then a fixed paper grain and faint fibres over the whole frame.',
+    '  float l = dot(c, vec3(0.299, 0.587, 0.114));',
+    '  c = mix(vec3(l), c, 1.08);',
+    '  vec2 fp = floor(vUv * res / 1.5);',
+    '  c *= 0.975 + 0.05 * ph(fp) + 0.02 * ph(floor(vec2(fp.x * 0.25, fp.y)));',
     '  vec2 q = (vUv - 0.5) * vec2(1.0, 1.08);',
     '  c *= 1.0 - dot(q, q) * 0.28;',
     '  gl_FragColor = vec4(c, 1.0);',
@@ -515,8 +665,11 @@
     // Godot: Viewport msaa_3d. Desktop gets 4x so building and tree edges are smooth; phones skip it to keep fill cost low.
     this.mobile = Math.min(root.innerWidth, root.innerHeight) < 600;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter, samples: this.mobile ? 0 : 4 });
+    // Depth for the papercraft ink outline in the post pass. Godot: a screen-space edge shader reading DEPTH_TEXTURE.
+    this.rt.depthTexture = new THREE.DepthTexture(4, 4);
+    this.rt.depthTexture.type = THREE.UnsignedIntType;
     this.post = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: this.rt.texture }, res: { value: new THREE.Vector2(4, 4) }, grade: { value: V3(1, 1, 1) }, night: { value: 0 } },
+      uniforms: { tDiffuse: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture }, ink: { value: 0 }, res: { value: new THREE.Vector2(4, 4) }, grade: { value: V3(1, 1, 1) }, night: { value: 0 } },
       vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false
     });
     this.postScene = new THREE.Scene();
@@ -596,6 +749,8 @@
 
   World3D.prototype._preloadBob = function () {
     this.bobTex = this._atlasBag(BOB + 'atlas.webp?v=' + BOB_ASSET_VERSION);
+    // The generic raider (tools/sprites/slice-campaign-knight-sheets.py): cave ambushes.
+    this.raiderTex = this._atlasBag('/img/sprites/raider/atlas.webp?v=1');
   };
 
   World3D.prototype._preloadKnightNpcs = function () {
@@ -618,6 +773,7 @@
     var bw = Math.max(1, Math.round(w * pr)), bh = Math.max(1, Math.round(h * pr));
     this.rt.setSize(bw, bh);
     this.post.uniforms.res.value.set(bw, bh);
+    this.post.uniforms.ink.value = Math.max(1.5, pr * 1.6);   // outline width in buffer pixels
     this.camera.aspect = w / h;
     this.camera.fov = this._fov();
     this.camera.updateProjectionMatrix();
@@ -749,9 +905,9 @@
     function half(t) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(0.5, 0.5);
-      // Nearest mips keep cobble/sand crisp while still picking a stable LOD at shallow angles.
-      t.magFilter = THREE.NearestFilter;
-      t.minFilter = THREE.NearestMipmapNearestFilter;
+      // Paper ground is painted smooth, so it filters linearly (trilinear mips keep shallow angles calm).
+      t.magFilter = THREE.LinearFilter;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
       t.generateMipmaps = true;
       t.anisotropy = aniso;
       t.needsUpdate = true;
@@ -767,16 +923,17 @@
         S.add(mesh);
       });
     }
-    groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(cobbleTex(L, 11 + i)); }));
-    groundSet(lists.road, [0, 1].map(function (i) { return half(noiseTex(L.dirt.concat([L.mortar]), 51 + i, 6)); }));
-    groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(sandTex(L, 21 + i)); }));
-    groundSet(lists.grass, [0, 1, 2].map(function (i) { return half(noiseTex(L.grass, 31 + i, 26)); }));
+    groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(paperCobbleTex(L, 11 + i)); }));
+    groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
+    groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
+    groundSet(lists.grass, [0, 1, 2].map(function (i) { return half(feltTex(L.grass, 31 + i, i === 1 ? 3 : 1)); }));
 
     // Water: sunken pool bed + animated surface + bank walls where it meets land.
     if (lists.water.length) {
-      groundSet(lists.water, [half(noiseTex([L.dirt[1], L.dirt[0], L.mortar, L.dirt[2]], 61, 0))], -0.32);
-      var wt = waterTex(L);
+      groundSet(lists.water, [half(kraftTex([L.dirt[1], L.dirt[0], L.mortar, L.dirt[2]], 61))], -0.32);
+      var wt = cellophaneTex(L);
       wt.repeat.set(0.5, 0.5);
+      wt.anisotropy = aniso;
       srgb(wt);
       var wmat = new THREE.MeshLambertMaterial({ map: wt, transparent: true, opacity: 0.88, emissive: col(L.water[1]), emissiveIntensity: 0.35 });
       var wm = new THREE.InstancedMesh(plane, wmat, lists.water.length);
@@ -837,6 +994,7 @@
   // ------------------------------------------------------------------ buildings
   World3D.prototype._register = function (def, parts, bounds, approach) {
     parts.forEach(function (p) {
+      p.userData.building = true;   // see-through only to fade when it hides the player; inkScene still inks it
       [].concat(p.material).forEach(function (m) { m.transparent = true; });
     });
     // The prompt fires within reach of the approach point, so it must be standable.
@@ -1451,13 +1609,14 @@
   World3D.prototype._cutout = function (url, x, z, height, aspect) {
     var S = this.scene;
     var tex = this._spriteTex(url);
-    var mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: col('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.12 });
+    var mat = paperCutout(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: col('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.12 }));
     var geo = new THREE.PlaneGeometry(1, 1);
     geo.translate(0, 0.5, 0);
     var mesh = new THREE.Mesh(geo, mat);
     mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5 });
     mesh.visible = false;
-    this._spriteTex(url, function () { mesh.visible = true; });
+    var self = this;
+    this._spriteTex(url, function (t) { mesh.visible = true; self._paperEdge(mat, t); });
     mesh.scale.set(height * aspect, height, 1);
     mesh.position.set(x, 0, z);
     mesh.rotation.x = -0.12;
@@ -1529,13 +1688,15 @@
   World3D.prototype._leafTrees = function (spots, pine) {
     if (!spots.length) return;
     var S = this.scene, L = this.L, rnd = this.rnd, self = this;
-    var leafTex = canvasTex(16, 16, function (g) {
-      var r = rng(5), x, y, v;
-      for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) { v = r(); g.fillStyle = v < 0.5 ? '#ffffff' : v < 0.8 ? '#dcdcdc' : '#b8b8b8'; g.fillRect(x, y, 1, 1); }
+    // Folded-paper canopies: a felt-grey texture (tinted per tree) on 12-faced balls, flat-shaded so every fold shows.
+    var leafTex = canvasTex(16, 16, function (g, w, h) {
+      var r = rng(5);
+      g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, h);
+      fibres(g, w, h, r, ['#f2f2f2', '#d8d8d8', '#ffffff', '#cccccc'], 40, 2.2, 0.6);
     });
     var trunkG = new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6);
     trunkG.translate(0, 0.7, 0);
-    var blobG = pine ? new THREE.ConeGeometry(1, 1.2, 7) : new THREE.IcosahedronGeometry(1, 1);
+    var blobG = pine ? new THREE.ConeGeometry(1, 1.2, 6) : new THREE.DodecahedronGeometry(1, 0);
     var per = pine ? 3 : 4;
     var trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: col(L.trunk) }), spots.length);
     var blobs = new THREE.InstancedMesh(blobG, new THREE.MeshLambertMaterial({ map: leafTex, flatShading: true }), spots.length * per);
@@ -1597,11 +1758,43 @@
   };
 
   // ------------------------------------------------------------------ characters
+  /**
+   * Paper cutout look for sprite materials: a white card border around the figure's silhouette (the ring of texels
+   * just outside its alpha edge), like Paper Mario cutouts. paperEdge is the border width in texture UV units, set per
+   * texture in _paperEdge. Godot: a canvas_item/spatial shader that samples alpha neighbours (or an outline pass).
+   */
+  function paperCutout(mat) {
+    mat.userData.paperEdge = { value: new THREE.Vector2(0.002, 0.002) };
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.paperEdge = mat.userData.paperEdge;
+      sh.fragmentShader = 'uniform vec2 paperEdge;\n' + sh.fragmentShader.replace('#include <map_fragment>', [
+        '#ifdef USE_MAP',
+        '  vec4 sampledDiffuseColor = texture2D( map, vUv );',
+        '  if (sampledDiffuseColor.a < 0.5) {',
+        '    float ring = 0.0;',
+        '    for (int i = 0; i < 12; i++) { float a = float(i) * 0.5236; ring = max(ring, texture2D(map, vUv + vec2(cos(a), sin(a)) * paperEdge).a); }',
+        '    if (ring > 0.5) sampledDiffuseColor = vec4(0.99, 0.98, 0.95, 1.0);',
+        '  }',
+        '  diffuseColor *= sampledDiffuseColor;',
+        '#endif'
+      ].join('\n'));
+    };
+    mat.customProgramCacheKey = function () { return 'paper-cutout'; };
+    return mat;
+  }
+  /** Border width: about 2.4% of one frame's width, so it is the same thickness on every sprite. */
+  World3D.prototype._paperEdge = function (mat, tex) {
+    var e = mat && mat.userData.paperEdge, im = tex && tex.image;
+    if (!e || !im || !im.width) return;
+    var frameW = im.width * Math.abs(tex.repeat.x || 1), px = Math.max(2, frameW * 0.024);
+    e.value.set(px / im.width, px / im.height);
+  };
+
   World3D.prototype._actorMesh = function (w, h, unlit) {
     // Bob's authored colours should survive the low-resolution post pass; world actors still receive scene light.
     var mat = unlit
-      ? new THREE.MeshBasicMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, transparent: true })
-      : new THREE.MeshLambertMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, emissive: col('#ffffff'), emissiveIntensity: 0.2, transparent: true });
+      ? paperCutout(new THREE.MeshBasicMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, transparent: true }))
+      : paperCutout(new THREE.MeshLambertMaterial({ alphaTest: 0.5, side: THREE.DoubleSide, emissive: col('#ffffff'), emissiveIntensity: 0.2, transparent: true }));
     var geo = new THREE.PlaneGeometry(1, 1);
     geo.translate(0, 0.5, 0);
     var mesh = new THREE.Mesh(geo, mat);
@@ -1635,9 +1828,11 @@
       }
       own.offset.copy(tex.offset);
       own.repeat.copy(tex.repeat);
+      this._paperEdge(a.mesh.material, own);
       return;
     }
     a.own = null;
+    this._paperEdge(a.mesh.material, tex);
     a.mesh.material.map = tex;
     if ('emissiveMap' in a.mesh.material) a.mesh.material.emissiveMap = tex;
     a.mesh.material.needsUpdate = true;
@@ -1699,7 +1894,28 @@
     this._setActorTex(a, t);
     return a;
   };
+  /**
+   * Paper Mario-style turn: when a cutout's facing flips between left and right, it spins edge-on (scale.x through 0)
+   * over FLIP_MS and shows the new side from the midpoint. Returns the side to draw now. Godot: a Tween on scale.x.
+   */
+  var FLIP_MS = 200;
+  World3D.prototype._paperFlip = function (a, left, now) {
+    if (a.flipSide == null) { a.flipSide = left; a.shownSide = left; }
+    if (left !== a.flipSide) {
+      a.flipSide = left;
+      if (a.flipAt == null) a.flipW = Math.abs(a.mesh.scale.x);
+      a.flipAt = now;
+    }
+    if (a.flipAt == null) return a.shownSide;
+    var k = (now - a.flipAt) / FLIP_MS;
+    if (k >= 1) { a.flipAt = null; a.shownSide = a.flipSide; a.mesh.scale.x = a.flipW; return a.shownSide; }
+    a.mesh.scale.x = a.flipW * Math.max(0.04, Math.abs(Math.cos(k * Math.PI)));
+    if (k >= 0.5) a.shownSide = a.flipSide;
+    return a.shownSide;
+  };
+
   World3D.prototype._animSiegeling = function (a, moving, faceLeft, t) {
+    faceLeft = this._paperFlip(a, faceLeft, t);
     var strip = moving && a.strips.walk ? a.strips.walk : a.strips.idle;
     this._setActorTex(a, strip.tex);
     var f = Math.floor(t / (moving ? 90 : 130)) % strip.n;
@@ -1977,7 +2193,7 @@
   World3D.prototype._clutter = function (bushes, flowers, rocks) {
     var S = this.scene, L = this.L, rnd = this.rnd, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), i;
     if (bushes.length) {
-      var bm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), bushes.length);
+      var bm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes.length);   // folded paper bushes
       bushes.forEach(function (b, k) { m4.compose(V3(b[0], b[2] * 0.55, b[1]), q, V3(b[2], b[2] * 0.7, b[2])); bm.setMatrixAt(k, m4); bm.setColorAt(k, col(pick(rnd, L.leaf))); });
       bm.castShadow = bm.receiveShadow = true; S.add(bm);
     }
@@ -2729,12 +2945,11 @@
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
-  /** Cave ambush: a red-tinted trainer pops in at (x,z) with an alert bubble. */
+  /** Cave ambush: a raider pops in at (x,z) with an alert bubble. */
   World3D.prototype.ambusher = function (x, z) {
-    if (!this.scene || !this.bobTex || this._ambush) return;
+    if (!this.scene || !this.raiderTex || this._ambush) return;
     var a = this._actorMesh(1.28, 1.6, true);
-    a.mesh.material.color.set('#ff8a8a');
-    this._setActorTex(a, this.bobTex['down-idle']);
+    this._setActorTex(a, this.raiderTex['down-idle']);
     a.mesh.position.set(x, 0, z); a.shadow.position.set(x, 0.012, z);
     var tex = canvasTex(32, 32, function (g) {
       g.fillStyle = '#2b2233'; g.beginPath(); g.arc(16, 13, 12, 0, 6.3); g.fill();
@@ -2886,6 +3101,10 @@
     if (!this.actors.player) this.actors.player = this._actorMesh(1.36, BOB_PLANE_H, true);
     var p = this.actors.player;
     var pose = walking ? ['idle', 'walk-a', 'idle', 'walk-b'][state.frame & 3] : 'idle';
+    // Crossing between left- and right-facing plays the paper flip; until its midpoint Bob keeps his old direction.
+    var side = /left/.test(dir) ? true : /right/.test(dir) ? false : p.flipSide;
+    if (side != null && this._paperFlip(p, side, now) !== side && p.lastDir) dir = p.lastDir;
+    else p.lastDir = dir;
     this._setActorTex(p, this.bobTex[dir + '-' + pose] || this.bobTex['down-idle']);
     if (this.interiorKeeper && this.bobTex['down-idle']) this._setActorTex(this.interiorKeeper, this.bobTex['down-idle']);
     var bob = walking ? Math.abs(Math.sin(now / 105)) * 0.045 : 0; // small hop between steps keeps the 3-pose walk feeling smooth
@@ -2945,7 +3164,12 @@
       var hides = box.containsPoint(tgt) || (ray.intersectBox(box, hit) && hit.distanceToSquared(tgt) < distance * distance);
       var op = hides ? 0.12 : 1;
       bd.parts.forEach(function (part) {
-        [].concat(part.material).forEach(function (m) { m.opacity += (op - m.opacity) * (hides ? 0.35 : 0.15); });
+        var mo = 1;
+        [].concat(part.material).forEach(function (m) {
+          m.opacity += (op - m.opacity) * (hides ? 0.35 : 0.15); mo = m.opacity;
+          m.depthWrite = mo > 0.6;   // a faded wall must not write depth, or the ink pass outlines its ghost
+        });
+        part.children.forEach(function (c) { if (c.isLineSegments) c.visible = mo > 0.6; });   // ink fades with its wall
       });
     });
 
@@ -2982,6 +3206,38 @@
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCam);
+  };
+
+  /**
+   * Papercraft ink: dark lines along the folds of every solid prop (houses, roofs, walls, rocks, crates), drawn once
+   * after a scene is built. Ground tiles, water, sprites, foliage and anything see-through are skipped.
+   * Godot: an outline pass (inverted-hull or a depth/normal edge shader) on the prop materials.
+   */
+  var INK = new THREE.LineBasicMaterial({ color: col('#2b2233'), transparent: true, opacity: 0.75 });
+  World3D.prototype.inkScene = function () {
+    if (!this.scene) return;
+    var todo = [], cache = {};
+    // See-through effects (beams, glows, markers) must not write depth, or the post pass inks their outline.
+    this.scene.traverse(function (o) {
+      [].concat(o.material || []).forEach(function (m) {
+        if (m && m.transparent && !(m.alphaTest > 0) && m.opacity < 0.99) m.depthWrite = false;
+      });
+    });
+    this.scene.traverse(function (o) {
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+      var g = o.geometry, mats = [].concat(o.material);
+      if (g.type === 'PlaneGeometry' || g.type === 'CircleGeometry' || g.type === 'RingGeometry' || g.type === 'ShapeGeometry') return;
+      if (mats.some(function (m) { return !m || m.alphaTest > 0 || m.isMeshBasicMaterial || (m.transparent && !o.userData.building) || m.isPointsMaterial; })) return;
+      if (g.attributes.position.count > 600) return;
+      if (o.children.some(function (c) { return c.isLineSegments; })) return;   // paper towns ink themselves
+      todo.push(o);
+    });
+    todo.forEach(function (o) {
+      var key = o.geometry.uuid, eg = cache[key] || (cache[key] = new THREE.EdgesGeometry(o.geometry, 30));
+      var line = new THREE.LineSegments(eg, INK);
+      line.raycast = function () {};
+      o.add(line);
+    });
   };
 
   World3D.exploreFor = exploreFor; // pad/outskirts of an area, so the map adapter can size its walkable bounds
