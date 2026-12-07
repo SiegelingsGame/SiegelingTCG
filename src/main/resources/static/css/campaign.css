@@ -1895,6 +1895,8 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
   position: absolute; inset: 0; width: 100%; height: 100%;
   image-rendering: pixelated; image-rendering: crisp-edges;   /* Godot: nearest-filter SubViewport */
 }
+.cm-intro-hi { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }   /* sharp overlay: legendaries + Bob */
+.cm-intro.is-paper .cm-intro-hi { display: none; }
 .cm-intro-title {
   position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 6vh);
   text-align: center; pointer-events: none;
