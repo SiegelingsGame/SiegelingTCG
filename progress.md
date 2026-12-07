@@ -9577,3 +9577,12 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 ## 2026-12-06 — Campaign settings taps and music panel layout
 - Settings (UI colour, world filter, minimap) ignored taps: the menu tray carried `data-panel`, so `menuClick` matched the tray itself and just re-rendered the panel. The tray now uses `data-tray-panel`.
 - The Music panel was unstyled because `campaign.html` never loaded `hub-music.css`; added the link.
+
+## 2026-12-07 — Usable starting Strategies & Deceptions
+- The campaign gave the player the first spells/traps in the catalog regardless of element or cost (e.g. a 10-cost card with 1 energy). Each run now keeps `strategyCards`: seeded from the starter's element (or neutral) at cost 2 or less, no Mist-reaction or combo gate, 6 Strategies + 2 Deceptions (Deceptions trigger at 1 or less).
+- The Arena deck is built from that list, repeated to 8 + party size. Older saves are seeded on first use.
+- Scout Iona at the Scout Lodge teaches more (cost 3 or less, any element your caught Siegelings bring) for 15 + 10 × cost gold (`POST /api/campaign/strategy/learn`). The SiegeKnight screen lists the current set.
+- Enemy decks are unchanged.
+
+## 2026-12-07 — Arena HP from the fielded Siegelings
+- Campaign Arena fights no longer use a flat 50 / 25 HP. Each side's HP is the total ♥ health of the Siegelings it fields (`CampaignService.sideHealth`); the old flat value is only a fallback for an empty board. Applies to the player and every Arena foe (knights, rivals, ambushes, wild duels, Legendaries, Akhar). Siege (wild roaming) battles are unchanged.

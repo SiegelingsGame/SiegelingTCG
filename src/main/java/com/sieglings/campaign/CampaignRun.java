@@ -78,6 +78,9 @@ public class CampaignRun {
 
     /** Unequipped campaign items (ids from {@link CampaignItems}); duplicates allowed. */
     public List<String> items = new ArrayList<>();
+    /** Strategy and Deception card ids the player brings to Arena fights. Seeded from the starter's element; more are
+     *  learned at the Scout Lodge. Empty on older saves: the service seeds it on first use. */
+    public List<String> strategyCards = new ArrayList<>();
     /** Item held by each roster Siegeling. */
     public Map<String, String> equipped = new LinkedHashMap<>();
 
