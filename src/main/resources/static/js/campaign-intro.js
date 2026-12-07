@@ -45,7 +45,6 @@
   };
   function overworld(id) { return { sheet: '/img/sprites/' + id + '/overworld-sheet.webp', cell: OVERWORLD_DOWN[id] }; }
   var ART = {
-    legend: '/swarm/art/aerovane.webp',
     bob: ['/img/sprites/squire-bob/left-walk-a.webp', '/img/sprites/squire-bob/left-idle.webp',
       '/img/sprites/squire-bob/left-walk-b.webp', '/img/sprites/squire-bob/left-idle.webp'],
     // Medic Maddi's Checkpoint cart (tools/sprites/build-medic-maddi.py): 'up' plays
@@ -181,11 +180,15 @@
      drawn sharp on the overlay (drawLegend). horizon/shore are fractions of the height. Godot: one ParallaxBackground
      per biome, swapped with a shader wipe. */
   var ZONE = 6.5, SWEEP = 1.6;   // seconds per biome; seconds for the next biome to sweep across
+  // legend: the legendary's walk (or flight) cycle, a strip of frames built from its card's OVERLAY art by
+  // tools/sprites/build-legendary-walks.py (sizes mirror img/sprites/legendaries/walk.json).
+  // Godot: an AnimatedSprite2D / SpriteFrames per legendary.
+  function walkStrip(id, w, fps) { return { src: '/img/sprites/legendaries/' + id + '-walk.webp', w: w, h: 380, frames: 8, fps: fps }; }
   var BIOMES = [
-    { id: 'coast', legend: '/swarm/art/aerovane.webp', paint: paintCoast },
-    { id: 'ice', legend: '/swarm/art/glaciemperor.webp', paint: paintIce },
-    { id: 'canyon', legend: '/swarm/art/gymstone.webp', paint: paintCanyon },
-    { id: 'volcano', legend: '/swarm/art/pylord.webp', paint: paintVolcano }
+    { id: 'coast', legend: walkStrip('aerovane', 357, 9), paint: paintCoast },
+    { id: 'ice', legend: walkStrip('glaciemperor', 424, 9), paint: paintIce },
+    { id: 'canyon', legend: walkStrip('gymstone', 258, 6), paint: paintCanyon },
+    { id: 'volcano', legend: walkStrip('pylord', 305, 8), paint: paintVolcano }
   ];
   function layout(H) { return { horizon: Math.round(H * 0.5), shore: Math.round(H * 0.68) }; }
 
@@ -379,6 +382,7 @@
       drawLegend(g, k, H, t, u, biome);
       g.restore();
     }
+    img(BIOMES[(st.cur + 1) % BIOMES.length].legend.src);   // fetch the next walk strip ahead of its sweep
     if (st.sweep < 0) side(st.cur, st.u, 0, W);
     else {
       side(st.cur, st.u, st.seam, W);
@@ -396,11 +400,13 @@
 
   /** One legendary in its biome. u: seconds into its biome (negative while it sweeps in). */
   function drawLegend(g, k, H, t, u, biome) {
-    var im = img(BIOMES[biome].legend);
+    var S = BIOMES[biome].legend, im = img(S.src);
     if (!ready(im)) return;
-    var L = layout(H), horizon = L.horizon, shore = L.shore, aspect = im.naturalHeight / im.naturalWidth;
+    // The strip's frames carry a little padding for lifted feet and flapping wings, so size the frame a bit larger.
+    var L = layout(H), horizon = L.horizon, shore = L.shore, aspect = S.h / S.w;
+    var f = Math.floor(Math.max(0, t) * S.fps) % S.frames;
     var p = Math.max(-0.3, Math.min(1.3, u / ZONE));   // progress through the zone
-    var id = BIOMES[biome].id, w, h, x, y, tilt = 0, step;
+    var id = BIOMES[biome].id, w, h, x, y, tilt = 0;
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
     if (id === 'coast') {
@@ -409,26 +415,23 @@
       // Right of the title, so the logo stays clear.
       // On a narrow screen the logo sits well above the sky's middle, so Aerovane can stay centred.
       x = W * (W > 300 ? 0.72 : 0.5) - w / 2 + Math.sin(t * 0.5) * W * 0.08;
-      y = Math.max(horizon * 0.34, horizon - h - 6) + Math.sin(t * 1.3) * 5;
+      y = Math.max(horizon * 0.34, horizon - h - 6) + Math.sin(t * 1.3) * 3;
       tilt = Math.sin(t * 0.5 + 1.2) * 0.05;
     } else if (id === 'ice') {
       // Glaciemperor plods across the frozen sea, reflected in the ice.
       h = Math.min(H * 0.3, (shore - horizon) * 1.9, W * 0.42 * aspect); w = h / aspect;
-      step = Math.abs(Math.sin(t * 2.6));
-      x = W * (0.82 - p * 0.55) - w / 2; y = horizon + (shore - horizon) * 0.7 - h - step * 2;
-      tilt = Math.sin(t * 2.6) * 0.035;
+      x = W * (0.82 - p * 0.55) - w / 2; y = horizon + (shore - horizon) * 0.7 - h;
+      tilt = Math.sin(t * 2.6) * 0.012;
     } else if (id === 'canyon') {
       // Gymstone walks slowly along the far ridge, small with distance.
       h = Math.min(H * 0.17, W * 0.2 * aspect); w = h / aspect;
-      step = Math.abs(Math.sin(t * 1.8));
-      x = W * (0.88 - p * 0.2) - w / 2; y = canyonRidgeY(H) - h + 1 - step * 1.2;
-      tilt = Math.sin(t * 1.8) * 0.03;
+      x = W * (0.88 - p * 0.2) - w / 2; y = canyonRidgeY(H) - h + 1;
+      tilt = Math.sin(t * 1.8) * 0.01;
     } else {
       // Pylord stomps through the fiery plain, glowing.
       h = Math.min(H * 0.33, W * 0.44 * aspect); w = h / aspect;
-      step = Math.abs(Math.sin(t * 2.2));
-      x = W * (0.1 + p * 0.5) - w / 2; y = shore + 2 - h - step * 2.5;
-      tilt = Math.sin(t * 2.2) * 0.04;
+      x = W * (0.1 + p * 0.5) - w / 2; y = shore + 2 - h;
+      tilt = Math.sin(t * 2.2) * 0.012;
     }
     x = Math.max(2, Math.min(W - w - 2, x));        // never cut off at the screen edge
     g.save();
@@ -438,12 +441,12 @@
       g.save();
       g.beginPath(); g.rect(-W * k, 0, W * 2 * k, (shore - (y + h)) * k); g.clip();
       g.scale(1, -0.45); g.globalAlpha = 0.22;
-      g.drawImage(im, -w / 2 * k, -h * k, w * k, h * k);
+      g.drawImage(im, f * S.w, 0, S.w, S.h, -w / 2 * k, -h * k, w * k, h * k);
       g.restore();
     }
     if (id === 'volcano') { g.shadowColor = 'rgba(255,120,40,.85)'; g.shadowBlur = 18 * k / 2; }
     if (id === 'canyon') { g.shadowColor = 'rgba(120,50,30,.35)'; g.shadowBlur = 4 * k; }
-    g.drawImage(im, -w / 2 * k, -h * k, w * k, h * k);
+    g.drawImage(im, f * S.w, 0, S.w, S.h, -w / 2 * k, -h * k, w * k, h * k);
     g.restore();
   }
 

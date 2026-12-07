@@ -1,0 +1,30 @@
+{
+  "aerovane": {
+    "w": 357,
+    "h": 380,
+    "frames": 8,
+    "fps": 9,
+    "foot": 1.0
+  },
+  "glaciemperor": {
+    "w": 424,
+    "h": 380,
+    "frames": 8,
+    "fps": 9,
+    "foot": 1.0
+  },
+  "gymstone": {
+    "w": 258,
+    "h": 380,
+    "frames": 8,
+    "fps": 6,
+    "foot": 1.0
+  },
+  "pylord": {
+    "w": 305,
+    "h": 380,
+    "frames": 8,
+    "fps": 8,
+    "foot": 1.0
+  }
+}
