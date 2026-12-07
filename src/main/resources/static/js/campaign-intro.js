@@ -6,8 +6,13 @@
  * up with hard pixels, so the game's own art (Aerovane's card art, Bob's walk
  * frames, Medic Maddi's Checkpoint cart, the Knights' overworld frames) reads
  * as handheld-era pixel art.
- *   1. Title: Aerovane soars over the sea while Squire Bob runs the shoreline;
- *      clouds, sea shimmer and grass scroll past at their own speeds.
+ *   1. Title: Squire Bob runs through four biomes in turn, each with its
+ *      legendary: Aerovane soaring over the coast, Glaciemperor plodding across
+ *      a frozen sea, Gymstone walking the far ridge of a red-rock canyon, and
+ *      Pylord stomping through a volcanic plain. The next biome sweeps in
+ *      behind a dithered seam (BIOMES, ZONE, SWEEP). Scenery is pixel art; the
+ *      legendaries and Bob are drawn sharp on an overlay canvas at screen
+ *      resolution, so the card art keeps its detail.
  *   2. Welcome: Medic Maddi, the story's narrator, pops up behind her Checkpoint
  *      cart on a lit platform and introduces the four SiegeKnights, then the
  *      Siegelings, then Squire Bob, who has no Siegeling yet but makes his first
@@ -40,7 +45,6 @@
   };
   function overworld(id) { return { sheet: '/img/sprites/' + id + '/overworld-sheet.webp', cell: OVERWORLD_DOWN[id] }; }
   var ART = {
-    legend: '/swarm/art/aerovane.webp',
     bob: ['/img/sprites/squire-bob/left-walk-a.webp', '/img/sprites/squire-bob/left-idle.webp',
       '/img/sprites/squire-bob/left-walk-b.webp', '/img/sprites/squire-bob/left-idle.webp'],
     // Medic Maddi's Checkpoint cart (tools/sprites/build-medic-maddi.py): 'up' plays
@@ -144,78 +148,306 @@
     ctx.fillRect(Math.round(x + w * 0.45), Math.round(y), Math.round(w * 0.32), Math.round(h * 0.5));
   }
 
-  function drawTitle(ctx, H, t) {
-    var horizon = Math.round(H * 0.5), shore = Math.round(H * 0.68);
-    // Sky: flat bands, checker-dithered where two bands meet.
-    var sky = ['#8fd3ff', '#9bdaff', '#a9e0ff', '#b9e8ff', '#cdf0ff'];
-    var band = horizon / sky.length;
-    for (var i = 0; i < sky.length; i++) {
-      ctx.fillStyle = sky[i];
-      ctx.fillRect(0, Math.round(i * band), W, Math.ceil(band));
+  // Bands of flat colour, checker-dithered for 3 rows where two meet (the handheld-era gradient).
+  function bands(ctx, colors, y0, y1) {
+    var band = (y1 - y0) / colors.length;
+    for (var i = 0; i < colors.length; i++) {
+      var y = Math.round(y0 + i * band);
+      ctx.fillStyle = colors[i];
+      ctx.fillRect(0, y, W, Math.ceil(band) + 1);
       if (i) {
-        ctx.fillStyle = sky[i - 1];
-        var y0 = Math.round(i * band);
-        for (var dy = 0; dy < 3; dy++) for (var dx = (dy % 2); dx < W; dx += 2) ctx.fillRect(dx, y0 + dy, 1, 1);
+        ctx.fillStyle = colors[i - 1];
+        for (var dy = 0; dy < 3; dy++) for (var dx = (dy % 2); dx < W; dx += 2) ctx.fillRect(dx, y + dy, 1, 1);
       }
     }
+  }
+  /** x of something scrolling right at `speed` px/s (Bob runs left), wrapped over a `span`-wide strip. */
+  function drift(base, t, speed, span) { return ((base + t * speed) % span + span) % span; }
+  // Stepped mountain/mesa silhouette: one column per pixel, heights from a few sines.
+  function ridge(ctx, color, baseY, amp, t, speed, seedA, flat) {
+    ctx.fillStyle = color;
+    var off = t * speed;
+    for (var x = 0; x < W; x++) {
+      var u = (x - off) * 0.035 + seedA;
+      var h = Math.abs(Math.sin(u) * 0.6 + Math.sin(u * 2.3 + 1.7) * 0.3 + Math.sin(u * 0.5) * 0.5);
+      if (flat) h = Math.min(h, 0.55) * 1.2;          // mesas: flat-topped plateaus
+      var top = Math.round(baseY - amp * h);
+      ctx.fillRect(x, top, 1, baseY - top + 1);
+    }
+  }
+
+  /* The title's four biomes, one after another while Bob runs. Each paints the low-res pixel layer; the legendary is
+     drawn sharp on the overlay (drawLegend). horizon/shore are fractions of the height. Godot: one ParallaxBackground
+     per biome, swapped with a shader wipe. */
+  var ZONE = 6.5, SWEEP = 1.6;   // seconds per biome; seconds for the next biome to sweep across
+  // legend: the legendary's walk (or flight) cycle, a strip of frames built from its card's OVERLAY art by
+  // tools/sprites/build-legendary-walks.py (sizes mirror img/sprites/legendaries/walk.json).
+  // Godot: an AnimatedSprite2D / SpriteFrames per legendary.
+  function walkStrip(id, w, fps) { return { src: '/img/sprites/legendaries/' + id + '-walk.webp', w: w, h: 380, frames: 8, fps: fps }; }
+  var BIOMES = [
+    { id: 'coast', legend: walkStrip('aerovane', 357, 9), paint: paintCoast },
+    { id: 'ice', legend: walkStrip('glaciemperor', 424, 9), paint: paintIce },
+    { id: 'canyon', legend: walkStrip('gymstone', 258, 6), paint: paintCanyon },
+    { id: 'volcano', legend: walkStrip('pylord', 305, 8), paint: paintVolcano }
+  ];
+  function layout(H) { return { horizon: Math.round(H * 0.5), shore: Math.round(H * 0.68) }; }
+
+  function paintCoast(ctx, H, t) {
+    var L = layout(H), horizon = L.horizon, shore = L.shore;
+    bands(ctx, ['#8fd3ff', '#9bdaff', '#a9e0ff', '#b9e8ff', '#cdf0ff'], 0, horizon);
     clouds.forEach(function (cl) {
       var x = ((cl.x + t * cl.speed) % (W + 90)) - 50;
       drawCloud(ctx, x, cl.y * horizon / 110, cl.w);
     });
-    // Horizon glow and sea.
     ctx.fillStyle = '#f4fbff'; ctx.fillRect(0, horizon - 2, W, 2);
-    var sea = ['#7fb6f0', '#6aa4ec', '#5b93e6', '#4f84de'];
-    var seaBand = (shore - horizon) / sea.length;
-    for (var s = 0; s < sea.length; s++) {
-      ctx.fillStyle = sea[s];
-      ctx.fillRect(0, Math.round(horizon + s * seaBand), W, Math.ceil(seaBand));
-    }
-    // Sun glint on the water and drifting shimmer dashes.
+    bands(ctx, ['#7fb6f0', '#6aa4ec', '#5b93e6', '#4f84de'], horizon, shore);
     ctx.fillStyle = '#cfe6ff';
     ctx.fillRect(W * 0.3, horizon + 2, W * 0.4, 2);
     ctx.fillRect(W * 0.36, horizon + 6, W * 0.28, 1);
     ctx.fillStyle = '#a9cdf6';
     for (var k = 0; k < 14; k++) {
-      var sx = ((k * 53 + t * (8 + (k % 3) * 4)) % (W + 30)) - 15;
+      var sx = drift(k * 53, t, 8 + (k % 3) * 4, W + 30) - 15;
       var sy = horizon + 4 + ((k * 7) % Math.max(4, shore - horizon - 6));
       ctx.fillRect(Math.round(sx), Math.round(sy), 6 + (k % 4) * 3, 1);
     }
-    // Grass: a jagged edge over two greens, with tufts racing past (Bob runs left).
-    ctx.fillStyle = '#7dbd5a'; ctx.fillRect(0, shore + 5, W, H - shore);
-    ctx.fillStyle = '#9ad870'; ctx.fillRect(0, shore + 2, W, Math.round((H - shore) * 0.22));
+    ground(ctx, H, t, shore, '#7dbd5a', '#9ad870', '#2f5a2a', '#6aa94a');
+  }
+
+  function paintIce(ctx, H, t) {
+    var L = layout(H), horizon = L.horizon, shore = L.shore, i;
+    bands(ctx, ['#3b4f8f', '#4f6aa8', '#7090c4', '#9cb8dc', '#cfe2f2'], 0, horizon);
+    // Aurora: two wavy ribbons of pixels.
+    [['#7ff0c8', 0.18], ['#9fd8ff', 0.26]].forEach(function (rb, j) {
+      ctx.fillStyle = rb[0];
+      for (var x = 0; x < W; x += 2) {
+        var y = Math.round(horizon * rb[1] + Math.sin(x * 0.05 + t * 0.8 + j * 2) * 6 + Math.sin(x * 0.013 + j) * 8);
+        ctx.fillRect(x, y, 2, 2 + ((x + j) % 6 === 0 ? 2 : 0));
+      }
+    });
+    ridge(ctx, '#b6c8e6', horizon, horizon * 0.34, t, 2, 1.3);
+    ridge(ctx, '#e8f2fb', horizon, horizon * 0.2, t, 4, 4.1);
+    // Frozen sea: pale ice in bands, crack lines and glints scrolling slowly.
+    bands(ctx, ['#dff1fb', '#cce8f7', '#bddff3', '#aed4ee'], horizon, shore);
+    ctx.fillStyle = '#93bfdf';
+    for (i = 0; i < 9; i++) {
+      var cx = drift(i * 61, t, 10, W + 40) - 20, cy = horizon + 3 + (i * 11) % Math.max(4, shore - horizon - 5);
+      ctx.fillRect(Math.round(cx), cy, 7, 1); ctx.fillRect(Math.round(cx + 7), cy + 1, 5, 1); ctx.fillRect(Math.round(cx + 12), cy, 4, 1);
+    }
+    ctx.fillStyle = '#ffffff';
+    for (i = 0; i < 6; i++) if (Math.floor(t * 2 + i) % 3 === 0) ctx.fillRect(Math.round(drift(i * 47, t, 10, W)), horizon + 2 + (i * 9) % Math.max(3, shore - horizon - 4), 2, 1);
+    ground(ctx, H, t, shore, '#e9f3fb', '#ffffff', '#8fb0d0', '#c6dbee');
+    // Snow falling (drifting right with the run).
+    ctx.fillStyle = '#ffffff';
+    for (i = 0; i < 40; i++) {
+      var fx = drift(i * 37, t, 14 + (i % 4) * 4, W + 10) - 5, fy = (i * 23 + t * (16 + (i % 3) * 6)) % H;
+      ctx.fillRect(Math.round(fx), Math.round(fy), i % 5 ? 1 : 2, i % 5 ? 1 : 2);
+    }
+  }
+
+  function paintCanyon(ctx, H, t) {
+    var L = layout(H), horizon = L.horizon, shore = L.shore, i;
+    bands(ctx, ['#f3a35b', '#f6b56c', '#f8c682', '#fad79c', '#fbe4b8'], 0, horizon);
+    ctx.fillStyle = '#fff1c9'; ellipse(ctx, Math.round(W * 0.22), Math.round(horizon * 0.3), 13, 13);
+    // The far ridge Gymstone walks on: a long flat-topped mesa line (see canyonRidgeY).
+    ctx.fillStyle = '#b86a52';
+    var ry = canyonRidgeY(H);
+    ctx.fillRect(0, ry, W, horizon - ry + 8);
+    ctx.fillStyle = '#c97c5f'; ctx.fillRect(0, ry, W, 2);
+    for (var x = 0; x < W; x += 1) {           // a few buttes break the skyline
+      var u = (x - t * 2) * 0.04;
+      var b = Math.max(0, Math.sin(u) * 1.6 - 1.1) * horizon * 0.25;
+      if (b > 0) { ctx.fillStyle = '#b86a52'; ctx.fillRect(x, Math.round(ry - b), 1, Math.round(b)); }
+    }
+    // Mid buttes: flat-topped red rock with steep sides and a pale strata line.
+    var amp = horizon * 0.2, off = t * 7;
+    for (var bx = 0; bx < W; bx++) {
+      var v = (bx - off) * 0.03, sv = Math.sin(v) + 0.5 * Math.sin(v * 2.1 + 1);
+      var bh = sv > 0.35 ? amp : sv > 0.15 ? amp * (sv - 0.15) / 0.2 : 0;
+      if (bh < 1) continue;
+      var top = Math.round(horizon + 6 - bh);
+      ctx.fillStyle = '#a4492f'; ctx.fillRect(bx, top, 1, horizon + 7 - top);
+      ctx.fillStyle = '#c46a48'; ctx.fillRect(bx, top, 1, 2);
+      if (bh > amp * 0.6) { ctx.fillStyle = '#8c3b25'; ctx.fillRect(bx, Math.round(top + bh * 0.45), 1, 1); }
+    }
+    // Valley floor.
+    bands(ctx, ['#d98a4e', '#cf7c42', '#c26f38'], horizon + 6, shore);
+    ctx.fillStyle = '#8f4a26';
+    for (i = 0; i < 8; i++) ctx.fillRect(Math.round(drift(i * 59, t, 16, W + 20) - 10), horizon + 9 + (i * 7) % Math.max(4, shore - horizon - 10), 3, 2);
+    ground(ctx, H, t, shore, '#c9783f', '#dc9256', '#7a3d1f', '#a85e2f');
+  }
+  function canyonRidgeY(H) { return Math.round(layout(H).horizon * 0.72); }
+
+  function paintVolcano(ctx, H, t) {
+    var L = layout(H), horizon = L.horizon, shore = L.shore, i;
+    bands(ctx, ['#2a0f1c', '#4a1420', '#7a1f1e', '#b33b1c', '#e0662a'], 0, horizon);
+    // The volcano: a stepped cone, a glowing crater and smoke rising.
+    var vx = Math.round(W * 0.68 + Math.sin(t * 0.05) * 2), vy = horizon, vh = Math.round(horizon * 0.62);
+    ctx.fillStyle = '#2b1416';
+    for (var y = 0; y < vh; y++) {
+      var half = Math.round(10 + (y / vh) * W * 0.32);
+      ctx.fillRect(vx - half, vy - vh + y, half * 2, 1);
+    }
+    ctx.fillStyle = '#ffb03a'; ctx.fillRect(vx - 9, vy - vh - 1, 18, 2);
+    ctx.fillStyle = '#ff5a1f';
+    for (i = 0; i < 3; i++) {   // lava runs down the flank
+      var lx = vx - 6 + i * 6;
+      for (var ly = 0; ly < vh * (0.5 + i * 0.15); ly += 1) ctx.fillRect(Math.round(lx + Math.sin(ly * 0.2 + i) * 2 + (i - 1) * ly * 0.25), vy - vh + 1 + ly, 2, 1);
+    }
+    ctx.fillStyle = 'rgba(70,40,45,.85)';
+    for (i = 0; i < 6; i++) {
+      var k = (t * 0.25 + i / 6) % 1;
+      var r = 4 + k * 12;
+      ellipse(ctx, Math.round(vx + Math.sin(k * 4 + i) * 6 + k * 18), Math.round(vy - vh - 4 - k * horizon * 0.5), Math.round(r), Math.round(r * 0.6));
+    }
+    ridge(ctx, '#3a1a18', horizon, horizon * 0.14, t, 5, 3.3);
+    // The fiery plain: basalt with lava rivers.
+    bands(ctx, ['#4a2420', '#3d1d1a', '#321714'], horizon, shore);
+    for (i = 0; i < 5; i++) {
+      var ry = horizon + 3 + i * Math.max(2, (shore - horizon - 4) / 5);
+      ctx.fillStyle = i % 2 ? '#ff7a26' : '#ffb347';
+      for (var x2 = 0; x2 < W; x2 += 3) {
+        var on = Math.sin((x2 - t * 14) * 0.05 + i * 1.7) > 0.55;
+        if (on) ctx.fillRect(x2, Math.round(ry + Math.sin(x2 * 0.08 + i) * 1.5), 3, 1);
+      }
+    }
+    ground(ctx, H, t, shore, '#2e1714', '#4a2420', '#120807', '#ff6a1f');
+    // Embers rising.
+    for (i = 0; i < 30; i++) {
+      var ex = drift(i * 41, t, 10 + (i % 3) * 5, W + 6) - 3, ey = H - ((i * 29 + t * (18 + (i % 4) * 7)) % H);
+      ctx.fillStyle = i % 3 ? '#ffb347' : '#ff5a1f';
+      ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1 + (i % 2));
+    }
+  }
+
+  /** The strip Bob runs on: a jagged edge over two tones, with tufts racing past. */
+  function ground(ctx, H, t, shore, base, light, edgeCol, tuft) {
+    ctx.fillStyle = base; ctx.fillRect(0, shore + 5, W, H - shore);
+    ctx.fillStyle = light; ctx.fillRect(0, shore + 2, W, Math.round((H - shore) * 0.22));
     var edge = (t * 40) % 8;
-    ctx.fillStyle = '#2f5a2a';
+    ctx.fillStyle = edgeCol;
     for (var gx = -8; gx < W + 8; gx += 4) {
       var tall = ((gx + 8) / 4) % 2 ? 2 : 4;
       ctx.fillRect(Math.round(gx + edge), shore + 2 - tall, 2, tall + 1);
     }
-    ctx.fillStyle = '#9ad870';
+    ctx.fillStyle = light;
     for (var gx2 = -8; gx2 < W + 8; gx2 += 4) ctx.fillRect(Math.round(gx2 + edge), shore + 3, 4, 2);
-    ctx.fillStyle = '#6aa94a';
+    ctx.fillStyle = tuft;
     for (var tf = 0; tf < 12; tf++) {
-      var tx = ((tf * 37 + t * 70) % (W + 20)) - 10;
+      var tx = drift(tf * 37, t, 70, W + 20) - 10;
       var ty = shore + 10 + (tf * 13) % Math.max(6, H - shore - 14);
       ctx.fillRect(Math.round(tx), Math.round(ty), 5, 1);
       ctx.fillRect(Math.round(tx + 1), Math.round(ty - 1), 1, 1);
       ctx.fillRect(Math.round(tx + 3), Math.round(ty - 1), 1, 1);
     }
-    // Aerovane: glides across the sky, rising and dipping, with a soft shadow on the sea.
-    var legend = img(ART.legend);
-    if (ready(legend)) {
-      var aspect = legend.naturalHeight / legend.naturalWidth;
-      var lw = Math.round(Math.min(W * 0.56, (horizon * 0.62) / aspect)), lh = Math.round(lw * aspect);
-      var lx = W * 0.5 - lw / 2 + Math.sin(t * 0.5) * W * 0.14;
-      // Below the title, in the open sky above the horizon.
-      var ly = Math.max(horizon * 0.36, horizon - lh - 4) + Math.sin(t * 1.3) * 5;
-      ctx.drawImage(legend, Math.round(lx), Math.round(ly), lw, lh);
+  }
+
+  /** Where the title is in its loop: the biome showing, and (while sweeping) the next one and the seam's x. */
+  function titleState(t) {
+    var n = Math.floor(t / ZONE), u = t - n * ZONE;
+    var cur = n % BIOMES.length, next = (n + 1) % BIOMES.length;
+    var sweep = u > ZONE - SWEEP ? (u - (ZONE - SWEEP)) / SWEEP : -1;
+    // Ease the seam so it starts and lands softly; it travels left to right (the world scrolls right as Bob runs left).
+    var e = sweep < 0 ? 0 : sweep * sweep * (3 - 2 * sweep);
+    return { cur: cur, next: next, u: u, sweep: sweep, seam: sweep < 0 ? -1 : e * (W + 24) - 12 };
+  }
+
+  function drawTitle(ctx, H, t, hi) {
+    var st = titleState(t);
+    BIOMES[st.cur].paint(ctx, H, t);
+    if (st.sweep >= 0) {
+      // The next biome, clipped left of the seam, with a 6px checker-dithered edge.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, Math.floor(st.seam)), H);
+      for (var y = 0; y < H; y += 2) for (var dx = 0; dx < 6; dx += 2) ctx.rect(Math.floor(st.seam) + dx + ((y / 2) % 2), y, 1, 2);
+      ctx.clip();
+      BIOMES[st.next].paint(ctx, H, t);
+      ctx.restore();
     }
-    // Squire Bob running along the shore, his walk cycle at a running pace.
+    if (hi) drawTitleHi(hi, H, t, st);
+  }
+
+  /**
+   * The sharp layer: legendaries from their full card art (smoothed) and Bob (crisp), on a canvas at screen resolution
+   * over the pixel scenery. k converts logical pixels to overlay pixels. Godot: a second CanvasLayer above the
+   * SubViewport. While biomes sweep, each legendary is clipped to its own side of the seam.
+   */
+  function drawTitleHi(hi, H, t, st) {
+    var g = hi.ctx, k = hi.k;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, hi.canvas.width, hi.canvas.height);
+    function side(biome, u, x0, x1) {
+      g.save();
+      g.beginPath(); g.rect(x0 * k, 0, (x1 - x0) * k, H * k); g.clip();
+      drawLegend(g, k, H, t, u, biome);
+      g.restore();
+    }
+    img(BIOMES[(st.cur + 1) % BIOMES.length].legend.src);   // fetch the next walk strip ahead of its sweep
+    if (st.sweep < 0) side(st.cur, st.u, 0, W);
+    else {
+      side(st.cur, st.u, st.seam, W);
+      side(st.next, st.u - ZONE, 0, st.seam);   // the next legendary is already on its way in
+    }
+    // Squire Bob running along the shore, his walk cycle at a running pace (kept as crisp pixels).
     var frame = img(ART.bob[Math.floor(t * 8) % ART.bob.length], true);
     if (ready(frame)) {
-      var bh = Math.round(Math.min(H * 0.24, 90)), bw = Math.round(bh * frame.naturalWidth / frame.naturalHeight);
+      var L = layout(H), bh = Math.round(Math.min(H * 0.24, 90)), bw = Math.round(bh * frame.naturalWidth / frame.naturalHeight);
       var bob = (Math.floor(t * 8) % 2) ? 1 : 0;
-      ctx.drawImage(frame, Math.round(W * 0.6), Math.round(shore + (H - shore) * 0.7 - bh - bob), bw, bh);
+      g.imageSmoothingEnabled = false;
+      g.drawImage(frame, Math.round(W * 0.6) * k, Math.round(L.shore + (H - L.shore) * 0.7 - bh - bob) * k, bw * k, bh * k);
     }
+  }
+
+  /** One legendary in its biome. u: seconds into its biome (negative while it sweeps in). */
+  function drawLegend(g, k, H, t, u, biome) {
+    var S = BIOMES[biome].legend, im = img(S.src);
+    if (!ready(im)) return;
+    // The strip's frames carry a little padding for lifted feet and flapping wings, so size the frame a bit larger.
+    var L = layout(H), horizon = L.horizon, shore = L.shore, aspect = S.h / S.w;
+    var f = Math.floor(Math.max(0, t) * S.fps) % S.frames;
+    var p = Math.max(-0.3, Math.min(1.3, u / ZONE));   // progress through the zone
+    var id = BIOMES[biome].id, w, h, x, y, tilt = 0;
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    if (id === 'coast') {
+      // Aerovane soars across the sky, rising and dipping.
+      w = Math.min(W * 0.4, (horizon * 0.7) / aspect); h = w * aspect;
+      // Right of the title, so the logo stays clear.
+      // On a narrow screen the logo sits well above the sky's middle, so Aerovane can stay centred.
+      x = W * (W > 300 ? 0.72 : 0.5) - w / 2 + Math.sin(t * 0.5) * W * 0.08;
+      y = Math.max(horizon * 0.34, horizon - h - 6) + Math.sin(t * 1.3) * 3;
+      tilt = Math.sin(t * 0.5 + 1.2) * 0.05;
+    } else if (id === 'ice') {
+      // Glaciemperor plods across the frozen sea, reflected in the ice.
+      h = Math.min(H * 0.3, (shore - horizon) * 1.9, W * 0.42 * aspect); w = h / aspect;
+      x = W * (0.82 - p * 0.55) - w / 2; y = horizon + (shore - horizon) * 0.7 - h;
+      tilt = Math.sin(t * 2.6) * 0.012;
+    } else if (id === 'canyon') {
+      // Gymstone walks slowly along the far ridge, small with distance.
+      h = Math.min(H * 0.17, W * 0.2 * aspect); w = h / aspect;
+      x = W * (0.88 - p * 0.2) - w / 2; y = canyonRidgeY(H) - h + 1;
+      tilt = Math.sin(t * 1.8) * 0.01;
+    } else {
+      // Pylord stomps through the fiery plain, glowing.
+      h = Math.min(H * 0.33, W * 0.44 * aspect); w = h / aspect;
+      x = W * (0.1 + p * 0.5) - w / 2; y = shore + 2 - h;
+      tilt = Math.sin(t * 2.2) * 0.012;
+    }
+    x = Math.max(2, Math.min(W - w - 2, x));        // never cut off at the screen edge
+    g.save();
+    g.translate((x + w / 2) * k, (y + h) * k);      // pivot at the feet
+    g.rotate(tilt);
+    if (id === 'ice') {                               // reflection on the ice, kept to the ice band
+      g.save();
+      g.beginPath(); g.rect(-W * k, 0, W * 2 * k, (shore - (y + h)) * k); g.clip();
+      g.scale(1, -0.45); g.globalAlpha = 0.22;
+      g.drawImage(im, f * S.w, 0, S.w, S.h, -w / 2 * k, -h * k, w * k, h * k);
+      g.restore();
+    }
+    if (id === 'volcano') { g.shadowColor = 'rgba(255,120,40,.85)'; g.shadowBlur = 18 * k / 2; }
+    if (id === 'canyon') { g.shadowColor = 'rgba(120,50,30,.35)'; g.shadowBlur = 4 * k; }
+    g.drawImage(im, f * S.w, 0, S.w, S.h, -w / 2 * k, -h * k, w * k, h * k);
+    g.restore();
   }
 
   // ---- Welcome scene -------------------------------------------------------
@@ -377,6 +609,7 @@
     root.setAttribute('aria-label', 'Campaign intro');
     root.innerHTML =
       '<canvas class="cm-intro-canvas" aria-hidden="true"></canvas>' +
+      '<canvas class="cm-intro-hi" aria-hidden="true"></canvas>' +
       '<div class="cm-intro-title">' +
         '<span class="cm-intro-kicker">Siegelings</span>' +
         '<h1>Rally of the<br>Realms</h1>' +
@@ -386,6 +619,8 @@
       '<button type="button" class="cm-intro-skip">Skip</button>';
     document.body.appendChild(root);
     var canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
+    // The sharp overlay (legendaries and Bob on the title), at screen resolution.
+    var hiCanvas = root.querySelector('.cm-intro-hi'), hi = { canvas: hiCanvas, ctx: hiCanvas.getContext('2d'), k: 1 };
     var box = root.querySelector('.cm-intro-box'), text = box.querySelector('p');
     var scene = 'title', line = -1, shown = 0, typingFrom = 0, start = performance.now();
     var cast = { stage: null, at: 0 };
@@ -400,6 +635,10 @@
       canvas.width = W;
       canvas.height = Math.max(150, Math.round(r.height / scale));
       ctx.imageSmoothingEnabled = false;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      hiCanvas.width = Math.round(r.width * dpr);
+      hiCanvas.height = Math.round(r.height * dpr);
+      hi.k = hiCanvas.width / W;   // overlay pixels per logical pixel
     }
     size();
     window.addEventListener('resize', size);
@@ -407,7 +646,7 @@
     function frame(now) {
       // rAF can stamp the first frame just before start; a negative t would index past the walk cycle.
       var t = reduce ? 0 : Math.max(0, (now - start) / 1000);
-      if (scene === 'title') drawTitle(ctx, canvas.height, t);
+      if (scene === 'title') drawTitle(ctx, canvas.height, t, hi);
       else if (!paper) drawWelcome(ctx, canvas.height, t, cast);
       if (scene === 'welcome' && WELCOME[line]) {
         // Typewriter: about 40 characters a second.
@@ -443,6 +682,8 @@
       if (finished) return;
       if (scene === 'title') {
         scene = 'welcome';
+        hi.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        hi.ctx.clearRect(0, 0, hiCanvas.width, hiCanvas.height);
         root.classList.add('is-welcome');
         box.hidden = false;
         nextLine();
