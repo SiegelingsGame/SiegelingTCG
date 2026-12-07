@@ -20,6 +20,7 @@
             { text: 'How do I earn your support?', next: 'earn', if: '!rallied' },
             { text: 'I am ready. Let us duel!', act: 'battle', if: '!rallied' },
             { text: 'Anything I should know about ' + realm + '?', next: 'tips', if: 'rallied' },
+            { text: 'Tell me about the Legendary Temple.', next: 'temple', if: 'rallied' },
             { text: 'Farewell.', act: 'end' }
           ]
         },
@@ -29,7 +30,9 @@
           say: 'Beat me with a squad of your own and the whole city will rally to the Charter. Bring three Siegelings you trust. ' + lines.earn,
           choices: [{ text: 'Challenge accepted!', act: 'battle' }, { text: 'Not yet.', next: 'start' }]
         },
-        tips: { say: lines.tips, choices: [{ text: 'Thank you.', next: 'start' }] }
+        tips: { say: lines.tips, choices: [{ text: 'Thank you.', next: 'start' }] },
+        temple: { say: lines.temple, choices: [{ text: 'What waits inside?', next: 'temple2' }, { text: 'Back.', next: 'start' }] },
+        temple2: { say: lines.temple2, choices: [{ text: 'I will be ready.', next: 'start' }] }
       }
     };
   }
@@ -86,28 +89,36 @@
       who: '“Pyla. I keep the forges of Emberfall lit and its gate shut to anyone who has not earned it.”',
       city: '“Our streets glow all autumn. The foundry bells mark every hour, and nobody here goes hungry while the ovens burn.”',
       earn: '“Fire does not like cowards.”',
-      tips: '“Fire burns bright against ice and wood, but water will put you out. Pack a spare.”'
+      tips: '“Fire burns bright against ice and wood, but water will put you out. Pack a spare.”',
+      temple: '“You earned this. The Cinder Temple burns at the heart of Emberfall: the stepped pyramid by the plaza. Nobody walks in without proving themselves.”',
+      temple2: '“Four trials. Its guardians swarm you in the open, then its Wardens duel you at the table, twice each. Survive that and Pylord rises from the embers.”'
     }),
     'ser-airek': knight('Ser Airek', 'Zephyr Reach', 'wind', 'wind', {
       hello: 'Ser Airek nods. “The winds of Zephyr Reach keep watch. State your business, traveller.”',
       who: '“Airek, sworn to the keep. I read the weather and the people who walk through it.”',
       city: '“Zephyr Reach stands on the high ridge. Every roof has a weathervane, and every child can tell a storm from a breeze.”',
       earn: '“Wind favours those who stay moving.”',
-      tips: '“Quick Siegelings strike first. Put your fastest at the front and the gale does the rest.”'
+      tips: '“Quick Siegelings strike first. Put your fastest at the front and the gale does the rest.”',
+      temple: '“The Skyspire Temple stands where the gales meet over Zephyr Reach. You have seen the pyramid by the square; now its doors will open for you.”',
+      temple2: '“Guardians in the open, Wardens at the table, twice each. Clear them all and Aerovane takes the sky against you. Keep moving.”'
     }),
     glacia: knight('Glacia', 'Frostveil', 'ice', 'ice', {
       hello: 'Glacia looks up from the frost. “A visitor. Mind the ice; it remembers every footstep.”',
       who: '“Glacia. I hold Frostveil and everything beneath its snow.”',
       city: '“Frostveil sleeps half the year and sings the other half. The lantern markets are worth the cold.”',
       earn: '“Patience is a weapon. Bring plenty.”',
-      tips: '“Ice slows the over-eager. Keep a flame in your party for the frozen ones.”'
+      tips: '“Ice slows the over-eager. Keep a flame in your party for the frozen ones.”',
+      temple: '“Beneath Frostveil’s snow sleeps the Glacier Temple, the old pyramid by the plaza. It has been waiting for someone patient.”',
+      temple2: '“Four trials: guardians in the open, then Wardens at the table, twice over. At the end, Glaciemperor. Do not let the cold make you slow.”'
     }),
     tweeg: knight('Tweeg', 'Rootwild', 'earth', 'earth', {
       hello: 'Tweeg tips his goggles up with a grin. “Rootwild grows on those who dig in, Squire. Ready to test your roots?”',
       who: '“Tweeg, SiegeKnight of Rootwild. I look after the old groves, the moss walls and anyone brave enough to get muddy.”',
       city: '“Rootwild is all green lanes and stone-and-moss walls. Everything here grows slowly and holds on tight, just like our Siegelings.”',
       earn: '“Earth does not rush. Stand firm and you will do fine.”',
-      tips: '“Earth Siegelings are tough and mend well. Keep a Wind one nearby, though; gales scatter the roots.”'
+      tips: '“Earth Siegelings are tough and mend well. Keep a Wind one nearby, though; gales scatter the roots.”',
+      temple: '“The Rootheart Temple grows under the oldest grove in Rootwild: that mossy pyramid off the plaza. Its roots go deeper than the city.”',
+      temple2: '“Guardians first, then Wardens, then guardians and Wardens again. Last of all, Gymstone. Dig in, Squire. Dig in deep.”'
     }),
     'squire-bob': {
       speaker: 'Squire Bob', role: 'Rival',

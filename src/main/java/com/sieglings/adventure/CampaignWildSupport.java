@@ -99,6 +99,50 @@ public class CampaignWildSupport {
         return new StartResult(captureId, captureName);
     }
 
+    /**
+     * A Legendary Temple Siege trial: an elite pack of the Land's element at the given floor/segment, nothing to catch.
+     */
+    public void startTrial(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                           SiegeLand land, Random rng, int floor, int segment) {
+        SiegeRun siege = new SiegeRun("campaign-temple-" + campaignToken);
+        siege.setKnightId(squire.getId());
+        siege.setKnightName(squire.getName());
+        siege.setKnightElement(squire.getElement());
+        siege.setKnightPassive(KnightPassive.HEALTH);
+        siege.setKnightPassiveValue(1);
+        siege.setKnightPassiveDesc("Front Row allies gain +1 max Health");
+        siege.setKnightUnit(content.toKnightCombatant(squire));
+        siege.setKnightActive(content.knightActiveSpec(squire));
+        int slot = 0;
+        for (String id : partyCardIds) {
+            if (slot >= 3) break;
+            var opt = content.findAnySiegling(id);
+            if (opt.isEmpty()) continue;
+            Combatant member = content.toPartyCombatant(opt.get(), slot);
+            siege.getParty().add(member);
+            siege.getDeckTemplates().addAll(content.deckCardsFor(opt.get(), member.getId()));
+            slot++;
+        }
+        if (siege.getParty().isEmpty()) throw new IllegalStateException("No warband ready for the temple trial.");
+        if (siege.getKnightActive() != null) {
+            siege.getDeckTemplates().add(new SiegeCard("knightcard", "knight-" + squire.getId(), siege.getKnightActive()));
+        }
+        siege.setLand(land);
+        siege.getMap().add(new SiegeNode(0, 0, 0, NodeType.ELITE, "Temple trial"));
+        siege.setCurrentNodeId(0);
+        List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
+        List<Combatant> foes = content.generateEnemies(NodeType.ELITE, Math.max(1, floor),
+                Math.max(1, siege.getParty().size()), Math.max(0, segment), rng, palette);
+        if (foes.isEmpty()) throw new IllegalStateException("The temple stands empty.");
+        java.util.Set<String> avoid = new java.util.HashSet<>(partyCardIds);
+        for (Combatant foe : foes) {
+            paintFoeSilhouette(foe, avoid, rng);
+            if (foe.getDisplayCardId() != null) avoid.add(foe.getDisplayCardId());
+        }
+        combat.startBattle(siege, NodeType.ELITE, foes, rng);
+        byCampaignToken.put(campaignToken, siege);
+    }
+
     /** Element → shipped sprite sheets (see siege-sprites.js). */
     private static final Map<Element, String[]> SPRITE_BY_ELEMENT = Map.ofEntries(
             Map.entry(Element.FIRE, new String[] { "sundile", "raydile", "solgator" }),

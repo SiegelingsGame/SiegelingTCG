@@ -120,6 +120,11 @@ public class CampaignController {
         return handle(() -> campaign.codex(token));
     }
 
+    @PostMapping("/api/campaign/temple/siege")
+    public Map<String, Object> templeSiege(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.startTempleSiege(token)));
+    }
+
     @PostMapping("/api/campaign/wild/start")
     public Map<String, Object> wildStart(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                          @RequestBody(required = false) Map<String, Object> req) {

@@ -35,7 +35,9 @@ public class CampaignRun {
         /** A Land's elemental Legendary at its shrine; winning earns that element's Sigil. */
         LEGENDARY,
         /** A trainer who jumps out in a Wildlands cave; winning pays gold and clears that cave's ambush. */
-        AMBUSH
+        AMBUSH,
+        /** An Arena trial inside a Land's Legendary Temple; winning advances that temple's trials. */
+        TEMPLE
     }
 
     /** ArenaTeam: most Siegelings placed on the Battle Table board. */
@@ -78,6 +80,10 @@ public class CampaignRun {
 
     /** Unequipped campaign items (ids from {@link CampaignItems}); duplicates allowed. */
     public List<String> items = new ArrayList<>();
+    /** Legendary Temple trials cleared per Land id (0..CampaignContent.TEMPLE_TRIALS.size()). */
+    public Map<String, Integer> templeTrials = new LinkedHashMap<>();
+    /** Set while a temple Siege trial is underway: the Land whose temple it belongs to. */
+    public String pendingTempleLandId;
     /** Item held by each roster Siegeling. */
     public Map<String, String> equipped = new LinkedHashMap<>();
 

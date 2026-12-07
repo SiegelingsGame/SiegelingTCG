@@ -9577,3 +9577,10 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 ## 2026-12-06 — Campaign settings taps and music panel layout
 - Settings (UI colour, world filter, minimap) ignored taps: the menu tray carried `data-panel`, so `menuClick` matched the tray itself and just re-rendered the panel. The tray now uses `data-tray-panel`.
 - The Music panel was unstyled because `campaign.html` never loaded `hub-music.css`; added the link.
+
+## 2026-12-07 — Legendary Temples
+- Each of the four Lands now ends in a Legendary Temple (the stepped pyramid in its city): Glacier Temple (Frostveil), Rootheart Temple (Rootwild), Cinder Temple (Emberfall), Skyspire Temple (Zephyr Reach).
+- Beating the Land's SiegeKnight (Glacia, Tweeg, Pyla, Airek) opens it: a journal entry and a new "Tell me about the Legendary Temple" talk option with that knight give the lore.
+- Inside: four trials in order (`CampaignContent.TEMPLE_TRIALS`: Siege, Arena, Siege, Arena), then the Land's Legendary in the Arena for its Sigil. Siege trials are elite packs (`CampaignWildSupport.startTrial`, `POST /api/campaign/temple/siege`, no capture); Arena trials are a leveled Temple Warden with one more Siegeling than you (`ArenaKind.TEMPLE`). Progress per Land in `CampaignRun.templeTrials`.
+- Raidlord Akhar now opens after four temple Legendaries (`SIGILS_TO_UNLOCK_AKHAR`), not four rallies. Saves that had Akhar open from rallies alone lose that until they earn the Sigils.
+- Journal and Sigils screens show temple progress.
