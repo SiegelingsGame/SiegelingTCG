@@ -9573,3 +9573,7 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - While the server prepares the match, the destination page (`/siege` or `/play`) and its scripts/styles are warmed into the HTTP cache; the bar fills and two frames paint before navigation.
 - The chosen art id is carried via sessionStorage (`sgLoadingCarry`); `loading-art.js` `paint` reuses it so the destination loading screen continues the same picture. Errors and back-forward cache restores hide the cover again.
 - Not verified on a real phone; headless check confirms cover show/hide and art carry-over only.
+
+## 2026-12-06 — Campaign settings taps and music panel layout
+- Settings (UI colour, world filter, minimap) ignored taps: the menu tray carried `data-panel`, so `menuClick` matched the tray itself and just re-rendered the panel. The tray now uses `data-tray-panel`.
+- The Music panel was unstyled because `campaign.html` never loaded `hub-music.css`; added the link.
