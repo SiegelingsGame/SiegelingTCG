@@ -97,6 +97,12 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.visitRoom(token, str(req, "roomId"))));
     }
 
+    @PostMapping("/api/campaign/strategy/learn")
+    public Map<String, Object> learnStrategy(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                             @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.learnStrategy(token, str(req, "cardId"))));
+    }
+
     @PostMapping("/api/campaign/room/buy")
     public Map<String, Object> buyRoomItem(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                            @RequestBody Map<String, Object> req) {
@@ -118,6 +124,11 @@ public class CampaignController {
     @GetMapping("/api/campaign/codex")
     public Map<String, Object> codex(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.codex(token));
+    }
+
+    @PostMapping("/api/campaign/temple/siege")
+    public Map<String, Object> templeSiege(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.startTempleSiege(token)));
     }
 
     @PostMapping("/api/campaign/wild/start")

@@ -238,8 +238,14 @@
     const rallied = (run.ralliedLandIds || []).includes(id);
     actors.push(trainer(560, 248, road ? road.knight : 'Realm SiegeKnight', rallied ? 'talk' : 'knight',
       { person: road ? road.sprite : 'squire-bob' }));
-    if (land.shrineOpen && land.legendary && !land.sigilEarned) {
-      actors.push(trainer(807, 370, land.legendary.name, 'legendary', { card: land.legendary }));
+    // The Legendary Temple (the stepped pyramid): its knight's defeat opens it; trials, then the Legendary.
+    const next = land.templeNext;
+    if (rallied && next && next !== 'LOCKED' && next !== 'DONE') {
+      const steps = land.templeSteps || 4;
+      const sub = next === 'LEGENDARY'
+        ? (land.legendary ? land.legendary.name : 'The Legendary') + ' · Final battle'
+        : 'Trial ' + Math.min((land.templeStep || 0) + 1, steps) + '/' + steps + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
+      actors.push(trainer(745, 352, land.templeName || 'Legendary Temple', 'temple', { doorway: true, sub }));
     }
     return {
       id, name: land.name || 'Realm City', palette: id,
@@ -515,7 +521,7 @@
     }
 
     actionLabel(actor) {
-      if (actor.doorway) return 'Enter ' + actor.label;
+      if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
       if (actor.act === 'villager') return 'Talk to ' + actor.label;
       if (actor.act === 'wild-foe' || actor.act === 'knight' || actor.act === 'rival' || actor.act === 'road-rival') {

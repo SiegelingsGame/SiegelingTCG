@@ -108,6 +108,7 @@ public class CampaignService {
         run.followerId = starter.cardId();
         run.seen.add(starter.cardId());
         run.items.add("oak-charm");
+        run.strategyCards.addAll(starterStrategies(starter.element()));
         run.area = "sanctuary";
         run.unlockedLandIds.add(starter.landId());
         // Soft-unlock adjacent starter lands so the world map is not a single tile.
@@ -118,8 +119,8 @@ public class CampaignService {
         run.phase = Phase.WORLD;
         run.lastMessage = starter.name() + " joined you. Take the south gate to the Wildlands.";
         run.gold = 20;
-        journal(run, "story", "Freed the raiders’ captives and set out from Sanctuary City with " + starter.name() + ". Rally "
-                + CampaignContent.RALLIES_TO_UNLOCK_AKHAR + " realms to face Raidlord Akhar.");
+        journal(run, "story", "Freed the raiders’ captives and set out from Sanctuary City with " + starter.name()
+                + ". Beat Glacia, Tweeg, Pyla and Airek, conquer their Legendary Temples, then face Raidlord Akhar.");
         return persist(run);
     }
 
@@ -241,8 +242,7 @@ public class CampaignService {
             }
             // Leaving a Land for the Sanctuary or the Wildlands puts the run back on the world map.
             if (SiegeLand.byId(clean) == null && (run.phase == Phase.LAND || run.phase == Phase.RALLY)) {
-                run.phase = run.ralliedLandIds.size() >= CampaignContent.RALLIES_TO_UNLOCK_AKHAR
-                        ? Phase.AKHAR_READY : Phase.WORLD;
+                run.phase = akharOpen(run) ? Phase.AKHAR_READY : Phase.WORLD;
             }
             return persist(run);
         }
@@ -526,7 +526,17 @@ public class CampaignService {
     private void finishWildIfOver(CampaignRun run) {
         if (!wildSupport.isOver(run.token)) return;
         if (run.pendingArenaArea != null) run.area = run.pendingArenaArea;
-        if (wildSupport.won(run.token)) {
+        String templeLand = run.pendingTempleLandId;
+        run.pendingTempleLandId = null;
+        if (templeLand != null) {
+            if (wildSupport.won(run.token)) {
+                run.lastMessage = templeTrialCleared(run, templeLand);
+                run.gold += 20;
+                gainXp(run, 60);
+            } else {
+                run.lastMessage = "The temple guardians drove you back. Rest and try the trial again.";
+            }
+        } else if (wildSupport.won(run.token)) {
             String captureId = run.pendingCaptureCardId;
             if (captureId != null && cardDefs.findCardCopy(captureId).isPresent() && !run.roster.contains(captureId)) {
                 run.roster.add(captureId);
@@ -611,8 +621,9 @@ public class CampaignService {
                 battleLandId = caveLand;
             } else if (kind == ArenaKind.AKHAR) {
                 requirePhase(run, Phase.AKHAR_READY, Phase.WORLD, Phase.LAND, Phase.RALLY);
-                if (run.ralliedLandIds.size() < CampaignContent.RALLIES_TO_UNLOCK_AKHAR) {
-                    throw new IllegalArgumentException("Rally more kingdoms before challenging Akhar.");
+                if (!akharOpen(run)) {
+                    throw new IllegalArgumentException("Defeat " + CampaignContent.SIGILS_TO_UNLOCK_AKHAR
+                            + " temple Legendaries before challenging Akhar.");
                 }
             } else if (kind == ArenaKind.WILD) {
                 requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
@@ -620,18 +631,13 @@ public class CampaignService {
                 if (!wildPoolIds(run, fightArea).contains(wildCardId)) {
                     throw new IllegalArgumentException("That Siegeling does not roam here.");
                 }
+            } else if (kind == ArenaKind.TEMPLE) {
+                requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
+                requireTempleLand(run, "ARENA");
+                fightArea = run.currentLandId;
             } else if (kind == ArenaKind.LEGENDARY) {
-                requirePhase(run, Phase.LAND, Phase.RALLY);
-                SiegeLand land = SiegeLand.byId(run.currentLandId);
-                if (land == null) throw new IllegalArgumentException("Enter a Land first.");
-                String el = land.elements().get(0).name().toLowerCase();
-                if (run.sigils.contains(el)) {
-                    throw new IllegalArgumentException("You already hold the " + land.name() + " Sigil.");
-                }
-                if (!run.clearedRivalLandIds.contains(land.id())) {
-                    throw new IllegalArgumentException("Beat " + land.name() + "'s rival before the shrine opens.");
-                }
-                fightArea = land.id();
+                requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
+                fightArea = requireTempleLand(run, "LEGENDARY").id();
             } else {
                 requirePhase(run, Phase.LAND, Phase.RALLY);
                 fightArea = run.currentLandId;
@@ -643,7 +649,7 @@ public class CampaignService {
             int n = Math.min(CampaignRun.ARENA_PARTY_MAX, run.arenaPreset.size());
             List<String> playerIds = new ArrayList<>(run.arenaPreset.subList(0, n));
             List<GameService.GauntletPlacement> playerBoard = presetPlacements(run, playerIds);
-            List<Card> playerDeck = strategyDeck(n);
+            List<Card> playerDeck = playerStrategyDeck(run, n);
 
             TrainerCard playerTrainer = cardDefs.getActiveTrainerById(run.trainerId)
                     .map(t -> gameService.leveledTrainer(t, run.level))
@@ -652,18 +658,23 @@ public class CampaignService {
             String landId = kind == ArenaKind.AKHAR || kind == ArenaKind.WILD ? null : battleLandId;
             EncounterSpec enemy = kind == ArenaKind.WILD ? wildEncounter(run, fightArea, wildCardId)
                     : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId)
+                    : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
-            int playerHp = kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind);
+            // Arena HP is the total health of the Siegelings each side fields (the old flat value is the fallback).
+            int playerHp = sideHealth(playerBoard,
+                    kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
+            int enemyHp = sideHealth(enemy.board(), enemy.hp());
 
             GameService.GauntletSide playerSide = new GameService.GauntletSide(
                     run.playerName, playerDeck, playerTrainer, playerHp,
                     STRATEGY_HAND, playerBoard, "Campaign preset");
             GameService.GauntletSide enemySide = new GameService.GauntletSide(
-                    enemy.name(), enemy.deck(), enemy.trainer(), enemy.hp(),
+                    enemy.name(), enemy.deck(), enemy.trainer(), enemyHp,
                     STRATEGY_HAND, enemy.board(), enemy.label());
 
-            boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY;
+            boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY
+                    || kind == ArenaKind.TEMPLE;
             GameService.SoloHandle handle = gameService.newCampaignGame(
                     playerSide, enemySide, enemy.label(), official, true,
                     kind == ArenaKind.AKHAR ? run.ralliedLandIds.size() : 0);
@@ -674,7 +685,8 @@ public class CampaignService {
             }
             run.battleToken = handle.token();
             run.pendingArenaKind = kind;
-            run.pendingArenaLandId = landId != null ? landId : (kind == ArenaKind.LEGENDARY ? run.currentLandId : null);
+            run.pendingArenaLandId = landId != null ? landId
+                    : (kind == ArenaKind.LEGENDARY || kind == ArenaKind.TEMPLE ? run.currentLandId : null);
             run.pendingWildCardId = kind == ArenaKind.WILD ? wildCardId : null;
             run.pendingArenaArea = fightArea;
             run.lastBattleEncounter = enemy.label();
@@ -790,6 +802,7 @@ public class CampaignService {
             case AKHAR -> 100;
             case LEGENDARY -> 60;
             case KNIGHT -> 40;
+            case TEMPLE -> 30;
             case RIVAL -> 15;
             case AMBUSH -> 25;
             case WILD -> 8;
@@ -812,8 +825,16 @@ public class CampaignService {
             run.sigils.add(el);
             String legend = legendaryIdFor(el).map(this::cardName).orElse("The Legendary");
             run.lastMessage = legend + " yields. You earned the " + (land != null ? land.name() : el) + " Sigil!";
-            journal(run, "sigil", "Defeated " + legend + " and earned the " + titleCase(el) + " Sigil.");
+            journal(run, "sigil", "Defeated " + legend + " in the " + CampaignContent.templeName(landId, land == null ? null : land.name())
+                    + " and earned the " + titleCase(el) + " Sigil.");
             run.phase = Phase.LAND;
+            if (akharOpen(run)) {
+                run.lastMessage += " Raidlord Akhar's fortress stirs.";
+                journal(run, "story", "Four Legendaries have fallen. Raidlord Akhar's fortress opens in the Sanctuary.");
+            }
+        } else if (kind == ArenaKind.TEMPLE && landId != null) {
+            run.lastMessage = templeTrialCleared(run, landId);
+            run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.RIVAL && landId != null) {
             run.clearedRivalLandIds.add(landId);
             // Clearing a rival unlocks that Land's knight challenge and neighbors.
@@ -821,7 +842,7 @@ public class CampaignService {
             SiegeLand land = SiegeLand.byId(landId);
             run.lastMessage = "Rival defeated. The realm's SiegeKnight awaits.";
             journal(run, "rival", "Beat the rival of " + (land != null ? land.name() : landId)
-                    + ". Its SiegeKnight and Legendary shrine are open.");
+                    + ". Its SiegeKnight is open.");
             run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.KNIGHT && landId != null) {
             run.ralliedLandIds.add(landId);
@@ -831,10 +852,11 @@ public class CampaignService {
             journal(run, "rally", (land != null ? land.name() : "A realm") + " joined the coalition ("
                     + run.ralliedLandIds.size() + "/" + CampaignContent.RALLIES_TO_UNLOCK_AKHAR + ").");
             run.phase = Phase.RALLY;
-            if (run.ralliedLandIds.size() >= CampaignContent.RALLIES_TO_UNLOCK_AKHAR) {
-                run.phase = Phase.AKHAR_READY;
-                run.lastMessage += " Raidlord Akhar's fortress stirs.";
-            }
+            // The knight points the way to their Land's Legendary Temple.
+            String temple = CampaignContent.templeName(landId, land == null ? null : land.name());
+            String lore = CampaignContent.TEMPLE_LORE_BY_LAND.get(landId);
+            run.lastMessage += " The " + temple + " is open.";
+            journal(run, "story", lore != null ? lore : "The way into the " + temple + " is open.");
         } else if (kind == ArenaKind.AMBUSH) {
             if (run.interior != null) run.ambushCleared.add(run.interior);
             run.lastMessage = "You drove off the cave raider and took 25 gold.";
@@ -853,6 +875,7 @@ public class CampaignService {
             case RIVAL -> 45;
             case AMBUSH -> 40;
             case KNIGHT -> 90;
+            case TEMPLE -> 70;
             case LEGENDARY -> 140;
             case AKHAR -> 250;
         });
@@ -865,6 +888,82 @@ public class CampaignService {
         }
     }
 
+    /** Raidlord Akhar's fortress opens once enough temple Legendaries have fallen. */
+    static boolean akharOpen(CampaignRun run) {
+        return run.sigils.size() >= CampaignContent.SIGILS_TO_UNLOCK_AKHAR;
+    }
+
+    static int templeStep(CampaignRun run, String landId) {
+        return landId == null ? 0 : Math.max(0, run.templeTrials.getOrDefault(landId, 0));
+    }
+
+    /** The next thing inside a Land's temple: SIEGE / ARENA trial, LEGENDARY, DONE, or LOCKED before its knight falls. */
+    static String templeNext(CampaignRun run, SiegeLand land) {
+        if (land == null) return "LOCKED";
+        String el = land.elements().get(0).name().toLowerCase();
+        if (run.sigils.contains(el)) return "DONE";
+        if (!run.ralliedLandIds.contains(land.id())) return "LOCKED";
+        int step = templeStep(run, land.id());
+        if (step >= CampaignContent.TEMPLE_TRIALS.size()) return "LEGENDARY";
+        return CampaignContent.TEMPLE_TRIALS.get(step).name();
+    }
+
+    private SiegeLand requireTempleLand(CampaignRun run, String expectedNext) {
+        SiegeLand land = SiegeLand.byId(run.currentLandId);
+        if (land == null || !land.id().equals(run.area)) throw new IllegalArgumentException("Enter a Land first.");
+        String next = templeNext(run, land);
+        String temple = CampaignContent.templeName(land.id(), land.name());
+        if ("LOCKED".equals(next)) throw new IllegalArgumentException("Beat " + land.name() + "'s SiegeKnight to learn the way into the " + temple + ".");
+        if ("DONE".equals(next)) throw new IllegalArgumentException("You already hold the " + land.name() + " Sigil.");
+        if (!expectedNext.equals(next)) {
+            throw new IllegalArgumentException("LEGENDARY".equals(expectedNext)
+                    ? "Clear the " + temple + "'s trials first."
+                    : "The " + temple + "'s next trial is " + ("LEGENDARY".equals(next) ? "its Legendary." : "a " + next.toLowerCase() + " battle."));
+        }
+        return land;
+    }
+
+    /** Starts the temple's current Siege trial: an elite wild pack, no capture. */
+    public CampaignRun startTempleSiege(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            settleArenaIfNeeded(run);
+            requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
+            SiegeLand land = requireTempleLand(run, "SIEGE");
+            TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
+                    .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
+            List<String> partyIds = run.squadInOrder();
+            if (partyIds.isEmpty()) {
+                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
+                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
+            }
+            int step = templeStep(run, land.id());
+            Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
+            wildSupport.startTrial(run.token, squire, partyIds, land, rng, CampaignContent.TEMPLE_SIEGE_FLOOR + step, Math.min(2, step));
+            String temple = CampaignContent.templeName(land.id(), land.name());
+            run.pendingCaptureCardId = null;
+            run.pendingCaptureName = temple + " guardians";
+            run.pendingTempleLandId = land.id();
+            run.pendingArenaArea = run.area;
+            run.phase = Phase.WILD_BATTLE;
+            run.lastMessage = temple + ", trial " + (step + 1) + " of " + CampaignContent.TEMPLE_TRIALS.size() + ": its guardians attack!";
+            return persist(run);
+        }
+    }
+
+    private String templeTrialCleared(CampaignRun run, String landId) {
+        int step = templeStep(run, landId) + 1;
+        run.templeTrials.put(landId, step);
+        SiegeLand land = SiegeLand.byId(landId);
+        String temple = CampaignContent.templeName(landId, land == null ? null : land.name());
+        int total = CampaignContent.TEMPLE_TRIALS.size();
+        String msg = step >= total
+                ? temple + " trials cleared! The Legendary awaits at the inner sanctum."
+                : temple + " trial " + step + " of " + total + " cleared.";
+        journal(run, "rival", msg);
+        return msg;
+    }
+
     /** After a battle Bob returns to where he was walking. */
     private static Phase phaseForArea(CampaignRun run, ArenaKind kind) {
         if (kind == ArenaKind.AKHAR) return Phase.AKHAR_READY;
@@ -873,7 +972,7 @@ public class CampaignService {
             run.currentLandId = area;
             return Phase.LAND;
         }
-        return run.ralliedLandIds.size() >= CampaignContent.RALLIES_TO_UNLOCK_AKHAR ? Phase.AKHAR_READY : Phase.WORLD;
+        return akharOpen(run) ? Phase.AKHAR_READY : Phase.WORLD;
     }
 
     private void gainXp(CampaignRun run, int amount) {
@@ -951,6 +1050,13 @@ public class CampaignService {
         m.put("xpToNext", run.level >= CampaignRun.MAX_LEVEL ? 0 : CampaignRun.xpToNext(run.level));
         m.put("maxLevel", CampaignRun.MAX_LEVEL);
         m.put("items", new ArrayList<>(run.items));
+        ensureStrategies(run);
+        List<Map<String, Object>> strategies = new ArrayList<>();
+        for (String id : run.strategyCards) cardDefs.findCardCopy(id).map(this::supportView).ifPresent(strategies::add);
+        m.put("strategies", strategies);
+        m.put("strategyRoom", STRATEGY_ROOM);
+        m.put("strategyOffers", STRATEGY_ROOM.equals(run.interior)
+                ? lodgeOffers(run).stream().map(this::supportView).toList() : List.of());
         m.put("equipped", new LinkedHashMap<>(run.equipped));
         List<Map<String, Object>> itemDefs = new ArrayList<>();
         for (CampaignItems.Item item : CampaignItems.ALL) itemDefs.add(item.toMap());
@@ -972,7 +1078,8 @@ public class CampaignService {
             row.put("landId", land.id());
             row.put("landName", land.name());
             row.put("earned", run.sigils.contains(el));
-            row.put("shrineOpen", run.clearedRivalLandIds.contains(land.id()));
+            row.put("shrineOpen", run.ralliedLandIds.contains(land.id()));
+            row.putAll(templeView(run, land));
             legendaryIdFor(el).flatMap(cardDefs::findCardCopy).ifPresent(c -> row.put("legendary", cardRow(c)));
             sigils.add(row);
         }
@@ -1010,8 +1117,8 @@ public class CampaignService {
         m.put("ralliedLandIds", new ArrayList<>(run.ralliedLandIds));
         m.put("clearedRivalLandIds", new ArrayList<>(run.clearedRivalLandIds));
         m.put("ralliesToUnlockAkhar", CampaignContent.RALLIES_TO_UNLOCK_AKHAR);
-        m.put("akharUnlocked", run.ralliedLandIds.size() >= CampaignContent.RALLIES_TO_UNLOCK_AKHAR
-                || run.phase == Phase.AKHAR_READY || run.phase == Phase.VICTORY);
+        m.put("sigilsToUnlockAkhar", CampaignContent.SIGILS_TO_UNLOCK_AKHAR);
+        m.put("akharUnlocked", akharOpen(run) || run.phase == Phase.VICTORY);
         m.put("lastBattleWon", run.lastBattleWon);
         m.put("lastBattleEncounter", run.lastBattleEncounter);
         m.put("pendingArenaKind", run.pendingArenaKind == null ? null : run.pendingArenaKind.name());
@@ -1065,7 +1172,8 @@ public class CampaignService {
                 Map<String, Object> current = new LinkedHashMap<>(land.toMap());
                 String el = land.elements().get(0).name().toLowerCase();
                 current.put("sigilEarned", run.sigils.contains(el));
-                current.put("shrineOpen", run.clearedRivalLandIds.contains(land.id()));
+                current.put("shrineOpen", run.ralliedLandIds.contains(land.id()));
+                current.putAll(templeView(run, land));
                 legendaryIdFor(el).flatMap(cardDefs::findCardCopy).ifPresent(c -> current.put("legendary", cardRow(c)));
                 m.put("currentLand", current);
             }
@@ -1117,6 +1225,153 @@ public class CampaignService {
             board.add(new GameService.GauntletPlacement(siegling, cell[0], cell[1]));
         }
         return board;
+    }
+
+    /** Sum of the fielded Siegelings' health; {@code fallback} when the board is empty. */
+    static int sideHealth(List<GameService.GauntletPlacement> board, int fallback) {
+        int total = 0;
+        if (board != null) for (GameService.GauntletPlacement p : board) if (p != null && p.card() != null) total += Math.max(0, p.card().getHealth());
+        return total > 0 ? total : fallback;
+    }
+
+    // ---- Player Strategies & Deceptions -------------------------------------------------------------------------
+
+    /** Cheapest cards a fresh run can always pay for: its starter's element (or neutral), cost 2 or less. */
+    static final int STARTER_STRATEGY_MAX_COST = 2;
+    static final int STARTER_STRATEGIES = 6;
+    static final int STARTER_DECEPTIONS = 2;
+    /** The Scout Lodge teaches up to cost 3, for the elements the player's Siegelings bring. */
+    static final int LODGE_MAX_COST = 3;
+    static final int LODGE_OFFERS = 6;
+    static final String STRATEGY_ROOM = "lodge";
+
+    // Set.of(...).contains(null) throws, so null-check first.
+    private static boolean has(Set<Element> els, Element e) { return e != null && els.contains(e); }
+
+    static int lodgePrice(Card card) { return 15 + 10 * Math.max(0, card.getCostAmount()); }
+
+    /** A support card the player can actually play: no Mist reaction or combo gate, affordable from these elements. */
+    static boolean usableSupport(Card card, Set<Element> elements, int maxCost) {
+        if (card instanceof SpellCard spell) {
+            if (spell.getRequiredReaction() != null || spell.getRequiredComboSize() > 0) return false;
+        } else if (card instanceof TrapCard) {
+            // A Deception springs off the opponent's energy, so its "cost" is a trigger: keep it at 1 or less,
+            // and theme it to the player's element (or neutral).
+            Element own = card.getElement();
+            return card.getCostAmount() <= Math.min(1, maxCost) && (own == null || own == Element.NEUTRAL || has(elements, own));
+        } else {
+            return false;
+        }
+        if (card.getCostAmount() > maxCost) return false;
+        Element pay = card.getCostElement();
+        if (card.getCostAmount() <= 0 || pay == null || pay == Element.NEUTRAL) {
+            Element own = card.getElement();
+            return own == null || own == Element.NEUTRAL || has(elements, own);
+        }
+        return has(elements, pay);
+    }
+
+    /** Matching-element cards first, then neutral ones; cheapest first, catalog order within a cost. */
+    private List<Card> supportPool(Set<Element> elements, int maxCost) {
+        List<Card> pool = new ArrayList<>();
+        for (Card card : cardDefs.getDeckBuilderCatalog()) if (usableSupport(card, elements, maxCost)) pool.add(card);
+        pool.sort(java.util.Comparator
+                .comparingInt((Card c) -> has(elements, c.getCostElement()) || has(elements, c.getElement()) ? 0 : 1)
+                .thenComparingInt(Card::getCostAmount));
+        return pool;
+    }
+
+    List<String> starterStrategies(Element element) {
+        Set<Element> els = element == null ? Set.of() : Set.of(element);
+        List<String> ids = new ArrayList<>();
+        int spells = 0, traps = 0;
+        List<Card> pool = supportPool(els, STARTER_STRATEGY_MAX_COST);
+        for (Card card : pool) {
+            if (card instanceof SpellCard && spells < STARTER_STRATEGIES) { ids.add(card.getId()); spells++; }
+            else if (card instanceof TrapCard && traps < STARTER_DECEPTIONS) { ids.add(card.getId()); traps++; }
+        }
+        // Thin element: top up with whatever usable cards remain so the hand is never empty.
+        for (Card card : pool) {
+            if (ids.size() >= STARTER_STRATEGIES + STARTER_DECEPTIONS) break;
+            if (!ids.contains(card.getId())) ids.add(card.getId());
+        }
+        return ids;
+    }
+
+    private Element starterElementOf(CampaignRun run) {
+        try { return run.starterElement == null ? null : Element.valueOf(run.starterElement); }
+        catch (IllegalArgumentException e) { return null; }
+    }
+
+    /** Older saves have no strategy list: give them the starter set now. */
+    private void ensureStrategies(CampaignRun run) {
+        if (run.strategyCards == null) run.strategyCards = new ArrayList<>();
+        if (run.strategyCards.isEmpty()) run.strategyCards.addAll(starterStrategies(starterElementOf(run)));
+    }
+
+    /** Elements the player's owned Siegelings bring, plus the starter's. */
+    private Set<Element> rosterElements(CampaignRun run) {
+        Set<Element> els = new LinkedHashSet<>();
+        Element starter = starterElementOf(run);
+        if (starter != null) els.add(starter);
+        for (String id : run.roster) {
+            cardDefs.findCardCopy(id).map(Card::getElement).filter(e -> e != null && e != Element.NEUTRAL).ifPresent(els::add);
+        }
+        return els;
+    }
+
+    /** The player's Arena support deck: their learned cards, repeated to fill a deck of 8 + party size. */
+    private List<Card> playerStrategyDeck(CampaignRun run, int n) {
+        ensureStrategies(run);
+        List<Card> owned = new ArrayList<>();
+        for (String id : run.strategyCards) cardDefs.findCardCopy(id).ifPresent(owned::add);
+        if (owned.isEmpty()) return strategyDeck(n);
+        List<Card> deck = new ArrayList<>();
+        for (int i = 0; deck.size() < 8 + n; i++) {
+            cardDefs.findCardCopy(owned.get(i % owned.size()).getId()).ifPresent(deck::add);
+        }
+        return deck;
+    }
+
+    List<Card> lodgeOffers(CampaignRun run) {
+        ensureStrategies(run);
+        List<Card> offers = new ArrayList<>();
+        for (Card card : supportPool(rosterElements(run), LODGE_MAX_COST)) {
+            if (run.strategyCards.contains(card.getId())) continue;
+            offers.add(card);
+            if (offers.size() >= LODGE_OFFERS) break;
+        }
+        return offers;
+    }
+
+    public CampaignRun learnStrategy(String token, String cardId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            if (!STRATEGY_ROOM.equals(run.interior)) throw new IllegalArgumentException("Scout Iona teaches Strategies at the Scout Lodge.");
+            Card card = lodgeOffers(run).stream().filter(c -> c.getId().equals(cardId)).findFirst().orElse(null);
+            if (card == null) throw new IllegalArgumentException("Scout Iona can't teach that card.");
+            int price = lodgePrice(card);
+            if (run.gold < price) throw new IllegalArgumentException("You do not have enough campaign gold.");
+            run.gold -= price;
+            run.strategyCards.add(card.getId());
+            run.lastMessage = "Learned " + card.getName() + " for " + price + " gold.";
+            journal(run, "item", run.lastMessage);
+            return persist(run);
+        }
+    }
+
+    private Map<String, Object> supportView(Card card) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", card.getId());
+        m.put("name", card.getName());
+        m.put("kind", card instanceof TrapCard ? "Deception" : "Strategy");
+        m.put("cost", card.getCostAmount());
+        m.put("costElement", card.getCostElement() == null ? null : card.getCostElement().name());
+        m.put("element", card.getElement() == null ? null : card.getElement().name());
+        m.put("description", card.getDescription() == null ? "" : card.getDescription());
+        m.put("price", lodgePrice(card));
+        return m;
     }
 
     private List<Card> strategyDeck(int n) {
@@ -1181,6 +1436,7 @@ public class CampaignService {
             case "AKHAR" -> ArenaKind.AKHAR;
             case "WILD" -> ArenaKind.WILD;
             case "LEGENDARY" -> ArenaKind.LEGENDARY;
+            case "TEMPLE" -> ArenaKind.TEMPLE;
             case "AMBUSH" -> ArenaKind.AMBUSH;
             default -> throw new IllegalArgumentException("Pick rival, knight, wild, legendary, or akhar.");
         };
@@ -1275,6 +1531,34 @@ public class CampaignService {
             }
         }
         return Optional.empty();
+    }
+
+    private Map<String, Object> templeView(CampaignRun run, SiegeLand land) {
+        Map<String, Object> t = new LinkedHashMap<>();
+        t.put("templeName", CampaignContent.templeName(land.id(), land.name()));
+        t.put("templeStep", Math.min(templeStep(run, land.id()), CampaignContent.TEMPLE_TRIALS.size()));
+        t.put("templeSteps", CampaignContent.TEMPLE_TRIALS.size());
+        t.put("templeTrials", CampaignContent.TEMPLE_TRIALS.stream().map(Enum::name).toList());
+        t.put("templeNext", templeNext(run, land));
+        String lore = CampaignContent.TEMPLE_LORE_BY_LAND.get(land.id());
+        if (lore != null && run.ralliedLandIds.contains(land.id())) t.put("templeLore", lore);
+        return t;
+    }
+
+    /** A temple Arena trial: a leveled warden with one more Siegeling than the player, all of the Land's element. */
+    private EncounterSpec templeWardenEncounter(CampaignRun run, String landId, int n) {
+        SiegeLand land = SiegeLand.byId(landId);
+        if (land == null) throw new IllegalArgumentException("Enter a Land first.");
+        int step = templeStep(run, landId);
+        String trainerId = CampaignContent.RIVAL_TRAINER_BY_LAND.get(landId);
+        TrainerCard trainer = trainerId == null ? null : cardDefs.getActiveTrainerById(trainerId)
+                .map(t -> gameService.leveledTrainer(t, CampaignContent.TEMPLE_WARDEN_LEVEL + step / 2))
+                .orElse(null);
+        int size = Math.min(CampaignRun.ARENA_PARTY_MAX, Math.max(3, n + CampaignContent.TEMPLE_WARDEN_EXTRA));
+        List<String> ids = elementPack(land.elements().get(0), size);
+        String label = "Temple Warden of the " + CampaignContent.templeName(landId, land.name());
+        return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(size),
+                placements(ids, CampaignContent.ENEMY_SLOTS));
     }
 
     private EncounterSpec legendaryEncounter(String landId) {

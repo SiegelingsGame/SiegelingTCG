@@ -1731,3 +1731,7 @@ html.cm-no-minimap .cm-hud-mini { display: none; }
 @keyframes bt-drift { to { transform: scale(1.0); } }
 @keyframes bt-pulse { 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .bt-plate, .bt-mark { animation: none; } .bt-cover { transition: none; } }
+
+/* Strategy / Deception rows (Scout Lodge, SiegeKnight screen). */
+.cm-support .cm-chip { margin-left: 6px; font-size: 10px; vertical-align: middle; }
+.cm-support small { font-size: 12px; line-height: 1.35; }

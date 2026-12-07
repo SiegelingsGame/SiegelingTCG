@@ -2392,7 +2392,8 @@
         }
       }
       if (a.doorway) {
-        self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: 'Enter', x: x, z: z });
+        self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z,
+          glow: a.act === 'temple' ? '#ffe08a' : undefined });
         return;
       }
       if (a.act === 'travel' || a.act === 'realms') {

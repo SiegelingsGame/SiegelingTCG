@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -327,5 +328,153 @@ class CampaignServiceTest {
             String el = land.elements().get(0).name().toLowerCase();
             assertTrue(CampaignContent.LEGENDARY_BY_ELEMENT.containsKey(el), el);
         }
+    }
+
+    private CampaignRun inLand(String landId) {
+        CampaignRun run = runWith();
+        run.area = landId;
+        run.currentLandId = landId;
+        run.phase = CampaignRun.Phase.LAND;
+        return run;
+    }
+
+    @Test
+    void templeStaysLockedUntilTheKnightFalls() {
+        CampaignRun run = inLand("fire");
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> campaign.startTempleSiege(run.token));
+        assertTrue(e.getMessage().contains("SiegeKnight"), e.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "legendary", null, null, null));
+        assertEquals("LOCKED", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId("fire")));
+    }
+
+    @Test
+    void beatingAKnightOpensTheirTempleWithLore() {
+        CampaignRun run = inLand("fire");
+        run.pendingArenaKind = CampaignRun.ArenaKind.KNIGHT;
+        run.pendingArenaLandId = "fire";
+        run.pendingArenaArea = "fire";
+        finishBattle(run, true);
+        CampaignRun after = campaign.view(run.token);
+        assertTrue(after.lastMessage.contains("Cinder Temple"), after.lastMessage);
+        assertTrue(after.journal.stream().anyMatch(j -> String.valueOf(j.get("text")).contains("Pyla")));
+        assertEquals("SIEGE", CampaignService.templeNext(after, com.sieglings.adventure.SiegeLand.byId("fire")));
+    }
+
+    @Test
+    void templeTrialsRunInOrderBeforeTheLegendary() {
+        CampaignRun run = inLand("fire");
+        run.ralliedLandIds.add("fire");
+        var fire = com.sieglings.adventure.SiegeLand.byId("fire");
+        // Arena trial and Legendary are refused while the Siege trial is next.
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "temple", null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "legendary", null, null, null));
+        // Clear trial 1 (Siege) and 2 (Arena) by settling as the server would.
+        run.templeTrials.put("fire", 1);
+        assertEquals("ARENA", CampaignService.templeNext(run, fire));
+        run.pendingArenaKind = CampaignRun.ArenaKind.TEMPLE;
+        run.pendingArenaLandId = "fire";
+        run.pendingArenaArea = "fire";
+        finishBattle(run, true);
+        CampaignRun after = campaign.view(run.token);
+        assertEquals(2, after.templeTrials.get("fire"));
+        assertEquals("SIEGE", CampaignService.templeNext(after, fire));
+        after.templeTrials.put("fire", CampaignContent.TEMPLE_TRIALS.size());
+        assertEquals("LEGENDARY", CampaignService.templeNext(after, fire));
+    }
+
+    @Test
+    void akharOpensAfterFourTempleLegendariesNotFourRallies() {
+        CampaignRun run = runWith();
+        run.ralliedLandIds.addAll(List.of("fire", "ice", "wind", "earth"));
+        assertFalse(CampaignService.akharOpen(run));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "akhar", null, null, null));
+        run.sigils.addAll(List.of("fire", "ice", "wind"));
+        run.templeTrials.put("earth", CampaignContent.TEMPLE_TRIALS.size());
+        run.area = "earth";
+        run.currentLandId = "earth";
+        run.pendingArenaKind = CampaignRun.ArenaKind.LEGENDARY;
+        run.pendingArenaLandId = "earth";
+        run.pendingArenaArea = "earth";
+        finishBattle(run, true);
+        CampaignRun after = campaign.view(run.token);
+        assertTrue(CampaignService.akharOpen(after));
+        assertTrue(after.lastMessage.contains("Akhar"), after.lastMessage);
+    }
+
+    private static com.sieglings.model.SpellCard spell(String id, com.sieglings.model.enums.Element el, int cost) {
+        com.sieglings.model.SpellCard c = new com.sieglings.model.SpellCard();
+        c.setId(id); c.setName(id); c.setElement(el); c.setCostElement(el); c.setCostAmount(cost);
+        return c;
+    }
+
+    private static com.sieglings.model.TrapCard trap(String id, com.sieglings.model.enums.Element el, int cost) {
+        com.sieglings.model.TrapCard c = new com.sieglings.model.TrapCard();
+        c.setId(id); c.setName(id); c.setElement(el); c.setCostElement(el); c.setCostAmount(cost);
+        return c;
+    }
+
+    private void supportCatalog() {
+        var F = com.sieglings.model.enums.Element.FIRE;
+        var W = com.sieglings.model.enums.Element.WATER;
+        var N = com.sieglings.model.enums.Element.NEUTRAL;
+        com.sieglings.model.SpellCard combo = spell("fire-combo", F, 1);
+        combo.setRequiredComboSize(3);
+        List<com.sieglings.model.Card> catalog = List.of(
+                spell("gym-day", F, 10), combo, spell("water-1", W, 1), spell("neutral-1", N, 1),
+                spell("fire-2", F, 2), spell("fire-1", F, 1), spell("fire-3", F, 3),
+                trap("fire-trap", F, 1), trap("water-trap", W, 1), trap("fire-trap-3", F, 3));
+        lenient().when(cardDefs.getDeckBuilderCatalog()).thenReturn(catalog);
+        lenient().when(cardDefs.findCardCopy(anyString())).thenAnswer(inv -> {
+            String id = inv.getArgument(0);
+            for (var c : catalog) if (c.getId().equals(id)) return Optional.of(c);
+            if (List.of("sundile", "cacty", "fawny", "breezee", "pylord").contains(id)) {
+                com.sieglings.model.SieglingCard card = new com.sieglings.model.SieglingCard();
+                card.setId(id); card.setName(id); card.setElement(F);
+                return Optional.of(card);
+            }
+            return Optional.empty();
+        });
+    }
+
+    @Test
+    void starterStrategiesAreCheapPlayableAndMatchTheStarterElement() {
+        supportCatalog();
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertEquals(java.util.Set.of("fire-1", "fire-2", "neutral-1", "fire-trap"), new java.util.HashSet<>(run.strategyCards));
+    }
+
+    @Test
+    void scoutLodgeTeachesMoreStrategiesForGold() {
+        supportCatalog();
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.gold = 100;
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "fire-3"));
+        campaign.visitRoom(run.token, "lodge");
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "gym-day"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "water-1"));
+        campaign.learnStrategy(run.token, "fire-3");
+        assertTrue(run.strategyCards.contains("fire-3"));
+        assertEquals(100 - CampaignService.lodgePrice(spell("x", null, 3)), run.gold);
+        assertThrows(IllegalArgumentException.class, () -> campaign.learnStrategy(run.token, "fire-3"));
+    }
+
+    @Test
+    void olderSavesWithoutStrategiesGetTheStarterSet() {
+        supportCatalog();
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.strategyCards.clear();
+        Map<String, Object> view = campaign.runView(run);
+        assertEquals(4, ((List<?>) view.get("strategies")).size());
+    }
+
+    @Test
+    void arenaHealthIsTheFieldedSiegelingsTotalHealth() {
+        com.sieglings.model.SieglingCard a = new com.sieglings.model.SieglingCard(); a.setHealth(12);
+        com.sieglings.model.SieglingCard b = new com.sieglings.model.SieglingCard(); b.setHealth(9);
+        com.sieglings.model.SieglingCard c = new com.sieglings.model.SieglingCard(); c.setHealth(15);
+        var board = List.of(new GameService.GauntletPlacement(a, 0, 0), new GameService.GauntletPlacement(b, 0, 1),
+                new GameService.GauntletPlacement(c, 1, 1));
+        assertEquals(36, CampaignService.sideHealth(board, 50));
+        assertEquals(50, CampaignService.sideHealth(List.of(), 50));
     }
 }
