@@ -360,6 +360,8 @@
       if (staleOut) staleOut.remove();
       img.classList.remove('sn-face-incoming', 'is-in');
       fab.classList.remove('sn-fab-face-swap');
+      // opts.slow: a longer morph (Arena's picked hand card easing in).
+      fab.classList.toggle('sn-fab-face-slow', !!opts.slow);
 
       var outgoing = img.cloneNode(true);
       outgoing.className = 'sn-face-outgoing' + (prevMode === 'knight' ? ' is-knight' : ' is-siegelings');
@@ -390,9 +392,9 @@
         if (outgoing.parentNode) outgoing.parentNode.removeChild(outgoing);
         img.classList.remove('sn-face-incoming', 'is-in');
         img.style.removeProperty('transition');
-        fab.classList.remove('sn-fab-face-swap');
+        fab.classList.remove('sn-fab-face-swap', 'sn-fab-face-slow');
       };
-      faceSwapTimer = setTimeout(finish, 580);
+      faceSwapTimer = setTimeout(finish, opts.slow ? 1150 : 580);
     }
     function setPrimaryClickHandler(handler) {
       primaryClickHandler = typeof handler === 'function' ? handler : null;
