@@ -65,6 +65,26 @@ class CampaignServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void theStartersKnightInvitesYouToTheirLand() {
+        CampaignRun run = campaign.start(null, "fawny", "Test Squire");
+        assertEquals("ice", run.currentLandId);
+        assertTrue(run.lastMessage.startsWith("Glacia is waiting for you in Frostveil"), run.lastMessage);
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e).contains("Glacia sensed your shared affinity")),
+                "journal: " + run.journal);
+
+        Map<String, Object> opening = (Map<String, Object>) campaign.runView(run).get("opening");
+        assertEquals("Glacia", opening.get("knight"));
+        assertEquals("ice", opening.get("landId"));
+        assertEquals("Frostveil", opening.get("landName"));
+        assertEquals("ICE", opening.get("element"));
+        assertEquals(CampaignContent.OPENING_RALLY_TARGET, opening.get("rallyTarget"));
+
+        CampaignRun fire = campaign.start(null, "sundile", "Test Squire");
+        assertTrue(fire.lastMessage.startsWith("Pyla is waiting for you in Emberfall"), fire.lastMessage);
+    }
+
+    @Test
     void roomsSaveTheInteriorWithoutChangingTheOutdoorArea() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         campaign.visitRoom(run.token, "forge");

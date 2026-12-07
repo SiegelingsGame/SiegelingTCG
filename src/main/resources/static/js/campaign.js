@@ -175,32 +175,58 @@
   }
 
   /* The opening, one beat per tap: [speaker ('' = narration), line, button].
-     Four SiegeKnights subdue the raiders; the freed Siegelings pass over the
-     Order's squires and all choose Bob; the Knights read it as a sign and dare him
-     to win the Sigils of their four home stadiums. Then he picks his partner. */
-  var PROLOGUE_ORDER = ['approach', 'ambush', 'secured', 'squires', 'chosen', 'jealous', 'sign', 'challenge', 'choose', 'bond'];
+     Four SiegeKnights subdue the raiders and the freed Siegelings shy away from
+     the Order's squires. One of them comes to Bob: the starter he picks. The
+     Knight of its element feels the shared affinity and invites him to their
+     Land, which is the opening quest (CampaignService#start, run.opening).
+     The last two beats are spoken by that Knight (AFFINITY_KNIGHT). */
+  var PROLOGUE_ORDER = ['approach', 'ambush', 'secured', 'squires', 'shy', 'choose', 'affinity', 'invite'];
   var PROLOGUE = {
     approach: ['Squire Bob', 'The road to Sanctuary City is blocked. Four SiegeKnights up ahead, and raiders hauling caged Siegelings!', 'Approach'],
     ambush: ['Pyla', 'Drop those cages, raiders! Tweeg, take the left. Glacia, freeze their boots. Airek, with me!', 'Watch them fight'],
     secured: ['Ser Airek', 'That is the last of them, bound and beaten. Squires! Open the cages and see if any of these Siegelings will bond with you.', 'Free the captives'],
     squires: ['Squire Mara', 'Over here, little one! Come on, I have treats. Pick me!', 'Keep watching'],
-    chosen: ['', 'The Siegelings slip past every outstretched hand. One by one, all four of them stop at your feet.', 'Kneel down'],
-    jealous: ['Squire Mara', 'All four of them? He isn\u2019t even sworn to a Knight! I trained three seasons for this.', 'Stand your ground'],
-    sign: ['Glacia', 'Hush, Mara. Four Siegelings from four realms, all choosing one squire. That is no accident. It is a sign. This one may be destined.', 'Destined?'],
-    challenge: ['Tweeg', 'Then let him prove it. Come face each of us in our home stadiums, Squire: Emberfall, Rootwild, Frostveil and Zephyr Reach. Win all four Sigils and no one will doubt you.', 'Accept the challenge'],
-    choose: ['Pyla', 'Welcome to the challenge, Squire. They all chose you, but only one walks with you from here. The others will wait in their homelands. Hold out your hand.', 'Reach out'],
-    bond: ['Pyla', '', 'Enter Sanctuary City']
+    shy: ['', 'The Siegelings shy away from the grabbing hands. Four small faces turn toward you, the quiet squire at the back.', 'Kneel down'],
+    choose: ['Glacia', 'Gently, Squire. Hold out your hand. Only one will come to you, so choose the one that calls to you.', 'Reach out'],
+    affinity: ['', '', 'An affinity?'],
+    invite: ['', '', 'Set out']
   };
+  /** The Knight of each starter element, who speaks the affinity and invite beats. */
+  var AFFINITY_KNIGHT = {
+    FIRE: { key: 'pyla', name: 'Pyla', land: 'Emberfall', el: 'Fire',
+      cheer: 'Ha! Did you see that? {s} went straight to you, Squire! That spark is no accident. You two share a Fire affinity, same as me and my first partner.' },
+    EARTH: { key: 'tweeg', name: 'Tweeg', land: 'Rootwild', el: 'Earth',
+      cheer: 'Well, look at that. {s} picked you without a second thought. Roots know their own, Squire. You two share an Earth affinity.' },
+    ICE: { key: 'glacia', name: 'Glacia', land: 'Frostveil', el: 'Ice',
+      cheer: 'Oh! {s} chose you, and it is not even shivering. You two share an Ice affinity, Squire. I have not seen a bond form that fast in years.' },
+    WIND: { key: 'ser-airek', name: 'Ser Airek', land: 'Zephyr Reach', el: 'Wind',
+      cheer: 'Ha! {s} flew right to you, Squire! The wind does not choose lightly. You two share a Wind affinity.' }
+  };
+  function affinityKnight() {
+    var pick = null;
+    ((state.options && state.options.starters) || []).forEach(function (s) { if (s.id === state.selectedStarter) pick = s; });
+    return (pick && AFFINITY_KNIGHT[String(pick.element || '').toUpperCase()]) || AFFINITY_KNIGHT.FIRE;
+  }
+  function affinityLine(step) {
+    var k = affinityKnight(), name = starterName(state.selectedStarter);
+    if (step === 'affinity') return k.cheer.replace('{s}', name);
+    return 'Come find me in ' + k.land + '. Rally more ' + k.el + ' Siegelings on the way, then face me in my stadium. ' +
+      'Show me what you and ' + name + ' can do! The others will come home with us.';
+  }
 
   function paintPrologue() {
     var step = state.prologue;
     var copy = PROLOGUE[step];
     $('screenStart').dataset.prologue = step;
-    $('cmPrologueSpeaker').textContent = copy[0];
-    $('cmPrologueSpeaker').hidden = !copy[0];
-    $('cmPrologueLine').textContent = step === 'bond'
-      ? starterName(state.selectedStarter) + ' rests against your hand. It trusts you, Squire. If it wants to stay, take it with you into Sanctuary City.'
-      : copy[1];
+    var knightBeat = step === 'affinity' || step === 'invite';
+    var knight = knightBeat ? affinityKnight() : null;
+    $('cmPrologueSpeaker').textContent = knight ? knight.name : copy[0];
+    $('cmPrologueSpeaker').hidden = !(knight || copy[0]);
+    $('cmPrologueLine').textContent = knightBeat ? affinityLine(step) : copy[1];
+    // The Knight who shares the starter's affinity steps forward.
+    document.querySelectorAll('.cm-prologue-knight').forEach(function (img) {
+      img.classList.toggle('is-affinity', !!knight && img.dataset.knight === knight.key);
+    });
     $('cmStarters').hidden = step !== 'choose';
     var button = $('cmStartBtn');
     button.textContent = copy[2];
@@ -1495,6 +1521,24 @@
     var quests = [];
     var rallies = (run.ralliedLandIds || []).length, need = run.ralliesToUnlockAkhar || 4;
     var sigilsHeld = (run.sigils || []).filter(function (x) { return x.earned; }).length, sigNeed = run.sigilsToUnlockAkhar || 4;
+    // The opening quest: the Knight who shared the starter's affinity invited you to
+    // their Land. Rally more of that element, beat the Land's rival, then the Knight.
+    var op = run.opening;
+    if (op) {
+      var opLand = lands.filter(function (l) { return l.id === op.landId; })[0] || {};
+      var target = op.rallyTarget || 2;
+      var rallied = (run.rosterCards || []).filter(function (c) {
+        return c.id !== run.starterId && String(c.element || '').toUpperCase() === op.element;
+      }).length;
+      var elName = op.element.charAt(0) + op.element.slice(1).toLowerCase();
+      var have = Math.min(rallied, target);
+      var opText = opLand.rallied ? 'You beat ' + op.knight + ' in ' + op.landName + '.'
+        : have < target ? 'Travel to ' + op.landName + ' and rally ' + target + ' more ' + elName + ' Siegelings (' + have + '/' + target + ').'
+        : !opLand.rivalCleared ? 'Beat ' + op.landName + '’s rival at the Rival Arena.'
+        : 'Challenge ' + op.knight + ' in ' + op.landName + '.';
+      quests.push({ main: true, done: !!opLand.rallied, title: op.knight + '’s invitation', text: opText, el: op.element,
+        pct: opLand.rallied ? 1 : (have / target + (opLand.rivalCleared ? 1 : 0)) / 3 });
+    }
     quests.push({ main: true, done: run.phase === 'VICTORY', title: 'Rally of the Realms',
       text: run.phase === 'VICTORY' ? 'Raidlord Akhar has fallen.' : run.akharUnlocked ? 'Challenge Raidlord Akhar from the Sanctuary.'
         : 'Beat Glacia, Tweeg, Pyla and Airek, then defeat the Legendary in each of their temples (' + sigilsHeld + '/' + sigNeed + ' Legendaries).',
@@ -1791,7 +1835,7 @@
 
     $('cmStartBtn').addEventListener('click', function () {
       var step = state.prologue;
-      if (step !== 'bond') {
+      if (step !== PROLOGUE_ORDER[PROLOGUE_ORDER.length - 1]) {
         if (step === 'choose' && !state.selectedStarter) return;
         state.prologue = PROLOGUE_ORDER[PROLOGUE_ORDER.indexOf(step) + 1] || 'choose';
         paintPrologue();
