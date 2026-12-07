@@ -206,6 +206,14 @@ public class BattleService {
 
     private void pauseAfterAction(GameState state) {
         state.setBattleActionPausePending(true);
+        // Re-sort now, not when the next card is about to act: a Speed change or a freeze from this action shows
+        // in the turn-order queue the moment the player sees the result. Same order advanceBattle would use.
+        reorderRemainingBattleQueue(state);
+    }
+
+    /** True when this Siegeling will lose its next battle action to a freeze (ability Freeze or Chill-freeze). */
+    public boolean willSkipForFreeze(CardInstance ci) {
+        return ci != null && (ci.isFrozen() || isChillFrozen(ci));
     }
 
     private StatusEffect lostTurnStatus(CardInstance attacker) {

@@ -9593,3 +9593,7 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 
 ## 2026-12-07 — Arena HP from the fielded Siegelings
 - Campaign Arena fights no longer use a flat 50 / 25 HP. Each side's HP is the total ♥ health of the Siegelings it fields (`CampaignService.sideHealth`); the old flat value is only a fallback for an empty board. Applies to the player and every Arena foe (knights, rivals, ambushes, wild duels, Legendaries, Akhar). Siege (wild roaming) battles are unchanged.
+
+## 2026-12-07 — Turn-order queue shows Speed changes and freezes
+- `BattleService.pauseAfterAction` re-sorts the remaining battle queue right after each action, so a Speed change or freeze moves the card in the queue as soon as the result shows (same order `advanceBattle` used to apply only when the next card acted).
+- `battleTimeline` rows carry `baseSpeed`, `frozen` (ability Freeze or Chill-freeze) and `speedZero`. The queue (`game.js` `battleQueueSpeedFlag`) badges frozen cards "❄ Skip" with an icy tint, slowed cards "⚡n▼" in red, sped-up cards "⚡n▲" in green, and cards slide to their new place (FLIP).
