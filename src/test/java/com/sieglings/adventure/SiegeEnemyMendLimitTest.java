@@ -63,11 +63,10 @@ class SiegeEnemyMendLimitTest {
     @Test
     void eliteFoesGetOneMoreMend() {
         SiegeBattle elite = new SiegeBattle(NodeType.ELITE);
-        assertEquals(3, SiegeCombatEngine.mendLimit(elite));
-        assertEquals(2, SiegeCombatEngine.mendLimit(new SiegeBattle(NodeType.BATTLE)));
-        assertEquals(2, SiegeCombatEngine.mendLimit(new SiegeBattle(NodeType.BOSS)));
-
         Combatant foe = woundedFoe();
+        assertEquals(3, SiegeCombatEngine.mendLimit(elite, foe));
+        assertEquals(2, SiegeCombatEngine.mendLimit(new SiegeBattle(NodeType.BATTLE), foe));
+
         foe.setMendsUsed(2);
         Random rng = new Random(5);
         boolean mended = false;
@@ -76,5 +75,24 @@ class SiegeEnemyMendLimitTest {
 
         foe.setMendsUsed(3);
         for (int i = 0; i < 200; i++) assertEquals(Effect.DAMAGE, pick(elite, foe, rng).effect());
+    }
+
+    @Test
+    void theBossGetsFiveMendsAndItsEscortsKeepTwo() {
+        SiegeBattle bossFight = new SiegeBattle(NodeType.BOSS);
+        Combatant boss = woundedFoe();
+        boss.setLeader(true);
+        Combatant escort = woundedFoe();
+        assertEquals(5, SiegeCombatEngine.mendLimit(bossFight, boss));
+        assertEquals(2, SiegeCombatEngine.mendLimit(bossFight, escort));
+
+        boss.setMendsUsed(4);
+        Random rng = new Random(9);
+        boolean mended = false;
+        for (int i = 0; i < 50 && !mended; i++) mended = pick(bossFight, boss, rng).effect() == Effect.HEAL;
+        assertTrue(mended, "a boss with 4 Mends spent can still Mend");
+
+        boss.setMendsUsed(5);
+        for (int i = 0; i < 200; i++) assertEquals(Effect.DAMAGE, pick(bossFight, boss, rng).effect());
     }
 }

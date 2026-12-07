@@ -1896,10 +1896,12 @@ public class SiegeCombatEngine {
         }
     }
 
-    /** Mends one foe may cast this battle: Elite fights allow one more. */
-    static int mendLimit(SiegeBattle battle) {
-        return battle != null && battle.getNodeType() == NodeType.ELITE
-                ? SiegeTuning.ELITE_MEND_LIMIT : SiegeTuning.ENEMY_MEND_LIMIT;
+    /** Mends one foe may cast this battle: every Elite foe gets 3, a boss 5, anyone else 2. */
+    static int mendLimit(SiegeBattle battle, Combatant foe) {
+        NodeType type = battle == null ? null : battle.getNodeType();
+        if (type == NodeType.BOSS && foe.isLeader()) return SiegeTuning.BOSS_MEND_LIMIT;
+        if (type == NodeType.ELITE) return SiegeTuning.ELITE_MEND_LIMIT;
+        return SiegeTuning.ENEMY_MEND_LIMIT;
     }
 
     private AbilitySpec pickEnemyAbility(SiegeBattle battle, Combatant foe, Random rng) {
@@ -1909,7 +1911,7 @@ public class SiegeCombatEngine {
         // every time: sometimes a wounded foe goes down swinging instead of
         // dragging the fight out.
         if (foe.getHp() < foe.getMaxHp() * SiegeTuning.ENEMY_MEND_HP_SHARE
-                && foe.getMendsUsed() < mendLimit(battle)
+                && foe.getMendsUsed() < mendLimit(battle, foe)
                 && rng.nextInt(100) < SiegeTuning.ENEMY_MEND_CHANCE) {
             for (AbilitySpec a : abilities) {
                 if (a.effect() == Effect.HEAL) return a;
