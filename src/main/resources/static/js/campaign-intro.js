@@ -1,14 +1,17 @@
 /*
- * Campaign intro: the title scene and the SiegeKnight's welcome, played before
+ * Campaign intro: the title scene and Medic Maddi's welcome, played before
  * the Old South Road prologue on a new campaign.
  *
  * Both scenes draw into a tiny canvas (240 logical pixels wide) that CSS scales
  * up with hard pixels, so the game's own art (Aerovane's card art, Bob's walk
- * frames, Pyla and Draco's sprite strips) reads as handheld-era pixel art.
+ * frames, Medic Maddi's Checkpoint cart, the Knights' overworld frames) reads
+ * as handheld-era pixel art.
  *   1. Title: Aerovane soars over the sea while Squire Bob runs the shoreline;
  *      clouds, sea shimmer and grass scroll past at their own speeds.
- *   2. Welcome: Pyla on a lit platform introduces the world of Siegelings and
- *      sends out her partner Draco, line by line in a dialogue box.
+ *   2. Welcome: Medic Maddi, the story's narrator, pops up behind her Checkpoint
+ *      cart on a lit platform and introduces the world of Siegelings, the four
+ *      SiegeKnights and Squire Bob, line by line in a dialogue box. Each line
+ *      names who stands on the platform; the cast swaps with a quick fade.
  * Tap / click / Enter advances; Skip ends it. Presentation only: no game state.
  * Godot: a SubViewport at 240px with nearest filtering, two Parallax2D layers
  * and an AnimatedSprite2D per actor; the dialogue is a RichTextLabel.
@@ -18,22 +21,36 @@
 
   // Logical width; size() sets it from the screen (240 on a phone).
   var W = 240;
+  // Full-body frames from the overworld sheets (DOWN column, idle row), whose
+  // opaque backdrop cutCell keys out. The single-pose frames are waist-up.
+  // Each sheet's grid sits slightly differently, so the cell is measured per
+  // character ([x, y, w, h], a few pixels inside its grid lines).
+  var OVERWORLD_DOWN = {
+    'pyla': [40, 76, 256, 218], 'tweeg': [20, 68, 266, 230], 'glacia': [39, 74, 255, 219],
+    'ser-airek': [19, 75, 260, 226], 'squire-bob': [42, 82, 251, 211]
+  };
+  function overworld(id) { return { sheet: '/img/sprites/' + id + '/overworld-sheet.webp', cell: OVERWORLD_DOWN[id] }; }
   var ART = {
     legend: '/swarm/art/aerovane.webp',
     bob: ['/img/sprites/squire-bob/left-walk-a.webp', '/img/sprites/squire-bob/left-idle.webp',
       '/img/sprites/squire-bob/left-walk-b.webp', '/img/sprites/squire-bob/left-idle.webp'],
-    // The single-pose frames are waist-up; the overworld sheet has her full body
-    // (DOWN column, idle row) on an opaque background that cutCell keys out.
-    knight: { sheet: '/img/sprites/pyla/overworld-sheet.webp', cell: [40, 76, 257, 218] },
-    partner: { src: '/img/sprites/draco/draco-idle.webp', w: 254, h: 153, frames: 8 }
+    // Medic Maddi's Checkpoint cart (tools/sprites/build-medic-maddi.py): 'up' plays
+    // once as she stands up from the counter, then 'idle' loops.
+    maddi: { up: { src: '/img/sprites/medic-maddi/medic-maddi-up.webp', frames: 4, fps: 8 },
+      idle: { src: '/img/sprites/medic-maddi/medic-maddi-idle.webp', frames: 6, fps: 6 }, w: 256, h: 300 },
+    knights: [overworld('pyla'), overworld('tweeg'), overworld('glacia'), overworld('ser-airek')],
+    squire: overworld('squire-bob')
   };
+  // stage: who stands on the platform for this line ('maddi' | 'knights' | 'bob').
   var WELCOME = [
-    { line: 'Hello there! Welcome to the world of Siegelings!' },
-    { line: 'My name is Pyla. Folks around here call me a SiegeKnight.' },
-    { line: 'This world is home to creatures called Siegelings. Come on out, Draco!', partner: true },
-    { line: 'Some people keep Siegelings as friends. Some battle beside them. Knights like me guard the realms with ours.' },
-    { line: 'But lately, raiders have been stealing Siegelings from all four realms.' },
-    { line: 'And you must be the new squire! Your own adventure starts on the Old South Road. Ready?' }
+    { stage: 'maddi', line: 'Hello there! Welcome to the world of Siegelings!' },
+    { stage: 'maddi', line: 'I’m Medic Maddi. I run the Checkpoint, patching up Siegelings and everyone brave enough to travel beside them.' },
+    { stage: 'maddi', line: 'This world is home to creatures called Siegelings. People live with them, travel with them, and battle beside them.' },
+    { stage: 'knights', line: 'Four realms keep the peace, each guarded by a SiegeKnight: Pyla of Emberfall, Tweeg of Rootwild, Glacia of Frostveil and Ser Airek of Zephyr Reach.' },
+    { stage: 'knights', line: 'But lately, raiders have been stealing Siegelings from all four realms, and even the SiegeKnights can’t be everywhere at once.' },
+    { stage: 'bob', line: 'And this is Bob, a squire of the Order. He hasn’t sworn to a Knight yet…' },
+    { stage: 'bob', line: '…but today, his adventure begins on the Old South Road.' },
+    { stage: 'maddi', line: 'Good luck out there, Squire! And if you or your Siegelings get hurt, come find me at a Checkpoint.' }
   ];
 
   var images = {};
@@ -64,8 +81,13 @@
     var cx = cv.getContext('2d', { willReadFrequently: true });
     cx.drawImage(sheet, cell[0], cell[1], w, h, 0, 0, w, h);
     var data = cx.getImageData(0, 0, w, h), d = data.data;
-    var br = d[0], bg = d[1], bb = d[2], seen = new Uint8Array(w * h), stack = [];
-    function near(i) { return Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb) < 40; }
+    // Seed from the brightest corner: a corner can sit on a faint grid shadow.
+    var best = 0;
+    [0, w - 1, (h - 1) * w, h * w - 1].forEach(function (n) {
+      if (d[n * 4] + d[n * 4 + 1] + d[n * 4 + 2] > d[best * 4] + d[best * 4 + 1] + d[best * 4 + 2]) best = n;
+    });
+    var br = d[best * 4], bg = d[best * 4 + 1], bb = d[best * 4 + 2], seen = new Uint8Array(w * h), stack = [];
+    function near(i) { return Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb) < 48; }
     for (var x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
     for (var y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
     while (stack.length) {
@@ -181,35 +203,52 @@
 
   // ---- Welcome scene -------------------------------------------------------
 
-  function drawWelcome(ctx, H, t, partnerAt) {
+  function drawWelcome(ctx, H, t, cast) {
     // Teal backdrop in flat bands, like a stage lit from above.
     var bands = ['#cfe9e3', '#bfe1da', '#acd6ce', '#93c7bd', '#79b5aa', '#5f9e94'];
     var bh = H / bands.length;
     for (var i = 0; i < bands.length; i++) { ctx.fillStyle = bands[i]; ctx.fillRect(0, Math.round(i * bh), W, Math.ceil(bh)); }
     // The lit platform.
-    var cx = W / 2, cy = Math.round(H * 0.64), rx = 70, ry = 13;
+    var cx = W / 2, cy = Math.round(H * 0.64), rx = Math.round(Math.min(W * 0.42, 110)), ry = Math.round(rx * 0.19);
     ctx.fillStyle = '#e9fbf6'; ellipse(ctx, cx, cy, rx, ry);
     ctx.fillStyle = '#c4eee4'; ellipse(ctx, cx, cy, rx - 6, ry - 3);
     ctx.fillStyle = '#e9fbf6'; ellipse(ctx, cx, cy - 1, rx - 18, ry - 6);
-    var knight = cutCell(ART.knight.sheet, ART.knight.cell);
-    if (knight) {
-      // Her cell's feet (and the sheet's own shadow) sit near its bottom.
-      var kh = Math.round(Math.min(H * 0.36, 120)), kw = Math.round(kh * knight.width / knight.height);
-      var breathe = Math.floor(t * 2) % 2;
-      ctx.drawImage(knight, Math.round(cx - kw / 2 - (partnerAt ? 24 : 0)), cy - kh + Math.round(kh * 0.1) - breathe, kw, kh);
-    }
-    if (partnerAt) {
-      var since = t - partnerAt, p = ART.partner, sheet = img(p.src);
-      if (since < 0.45) {
-        // A white burst where Draco appears.
-        var r = Math.round(4 + since * 60);
-        ctx.fillStyle = 'rgba(255,255,255,' + (1 - since / 0.45).toFixed(2) + ')';
-        ellipse(ctx, cx + 30, cy - 14, r, r);
-      } else if (ready(sheet)) {
-        var f = Math.floor(t * 8) % p.frames, dh = 34, dw = Math.round(dh * p.w / p.h);
-        ctx.drawImage(sheet, f * p.w, 0, p.w, p.h, Math.round(cx + 30 - dw / 2), cy - dh + 4, dw, dh);
-      }
-    }
+    if (!cast.stage) return;
+    // The cast fades in over a quarter second whenever it changes.
+    var since = t - cast.at;
+    ctx.globalAlpha = Math.max(0, Math.min(1, since / 0.25));
+    if (cast.stage === 'maddi') drawMaddi(ctx, H, cx, cy, since);
+    else if (cast.stage === 'knights') drawLineup(ctx, H, cx, cy, ART.knights, t);
+    else drawLineup(ctx, H, cx, cy, [ART.squire], t);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMaddi(ctx, H, cx, cy, since) {
+    var m = ART.maddi, upFrames = m.up.frames / m.up.fps;
+    var pose = since < upFrames ? m.up : m.idle;
+    var sheet = img(pose.src);
+    if (!ready(sheet)) return;
+    var f = since < upFrames ? Math.floor(since * m.up.fps) : Math.floor((since - upFrames) * m.idle.fps) % m.idle.frames;
+    var h = Math.round(Math.min(H * 0.42, 160)), w = Math.round(h * m.w / m.h);
+    // The cart's wheels rest on the platform.
+    ctx.drawImage(sheet, f * m.w, 0, m.w, m.h, Math.round(cx - w / 2), cy - h + Math.round(h * 0.06), w, h);
+  }
+
+  function drawLineup(ctx, H, cx, cy, list, t) {
+    var cut = list.map(function (a) { return cutCell(a.sheet, a.cell); });
+    if (cut.some(function (c) { return !c; })) return;
+    var n = cut.length;
+    // A figure fills about 60% of its cell's width, so neighbours sit 0.62 cells
+    // apart; the row is sized to fit the screen.
+    var ratio = cut[0].width / cut[0].height, spread = 1 + (n - 1) * 0.62;
+    var h = Math.round(Math.min(H * (n > 1 ? 0.3 : 0.36), n > 1 ? 104 : 120, (W * 0.94 / spread) / ratio));
+    var w = Math.round(h * ratio);
+    var step = w * 0.62;
+    var left = cx - ((n - 1) * step) / 2;
+    cut.forEach(function (c, i) {
+      var breathe = Math.floor(t * 2 + i) % 2;
+      ctx.drawImage(c, Math.round(left + i * step - w / 2), cy - h + Math.round(h * 0.1) - breathe, w, h);
+    });
   }
   function ellipse(ctx, cx, cy, rx, ry) {
     // Pixel-stepped ellipse: one rectangle per row, so the edge stays crisp.
@@ -239,7 +278,8 @@
     document.body.appendChild(root);
     var canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
     var box = root.querySelector('.cm-intro-box'), text = box.querySelector('p');
-    var scene = 'title', line = -1, shown = 0, typingFrom = 0, partnerAt = 0, start = performance.now();
+    var scene = 'title', line = -1, shown = 0, typingFrom = 0, start = performance.now();
+    var cast = { stage: null, at: 0 };
     var raf = 0, finished = false;
 
     function size() {
@@ -258,7 +298,7 @@
     function frame(now) {
       var t = reduce ? 0 : (now - start) / 1000;
       if (scene === 'title') drawTitle(ctx, canvas.height, t);
-      else drawWelcome(ctx, canvas.height, t, partnerAt);
+      else drawWelcome(ctx, canvas.height, t, cast);
       if (scene === 'welcome' && WELCOME[line]) {
         // Typewriter: about 40 characters a second.
         var full = WELCOME[line].line;
@@ -276,7 +316,8 @@
       shown = 0;
       typingFrom = performance.now();
       text.textContent = '';
-      if (WELCOME[line].partner && !partnerAt) partnerAt = (performance.now() - start) / 1000;
+      // Reduced motion holds the clock at 0, so the cast is simply there (no fade).
+      if (WELCOME[line].stage !== cast.stage) cast = { stage: WELCOME[line].stage, at: reduce ? -10 : (performance.now() - start) / 1000 };
     }
     function advance() {
       if (finished) return;
