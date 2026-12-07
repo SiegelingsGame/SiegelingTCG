@@ -17,6 +17,13 @@ Original prompt: Update the tutorials with the new fab layout for all modes
     - `adventure.js?v=215`: `resumeTitleHtml`, `resumeRunSub` and slot titles.
     - `siege-next.css?v=31`: the "resume impact" layer at the end.
     - Also: `shield-navigation.css` was still `?v=38` on 7 pages (adventure, index, dominion and previews); all now load v39.
+  - **Follow-up, same day: no scrolling, plates scale to the screen.**
+    - On portrait screens, two or more saves made the page scroll (up to 542px on 375x667). The portrait page is now locked to the viewport.
+    - Plates share the height: a saved run takes three parts, a banner one, with banners capped at 150px.
+    - Each plate is a size container, so its title, floor stamp, warband tiles and buttons scale with its height (`cqh`).
+    - On short plates the extras drop out in steps: the sub-line, then the kicker and tile names, then meta and buttons share one row. Banners lose their blurb, then their kicker.
+    - In landscape, the 420px plate minimum overran the dock on a 430px-tall phone. Plates there now take exactly the row above the dock.
+    - Checked with Playwright on 9 sizes (375x667 to 1440x900, both orientations) × 1–3 saves: every case has 0px of page scroll, and no plate content falls outside its plate.
   - **Verified.** Playwright with mocked saves:
     - Phone portrait, 430x932: one save, and two saves.
     - Desktop, 1280x800.

@@ -1408,3 +1408,92 @@ body[data-screen="setupScreen"]:has(#setupStepMode:not(.hidden)) .siege-app { pa
     .rs-live,
     .resume-battle-chip { animation: none !important; }
 }
+
+/* ---- resume fit: no scrolling on portrait screens ----
+   The page is locked to the viewport. Plates share the height (a saved run
+   takes three parts, a new-mode banner one) and each plate is a size
+   container, so its title, stamp, warband tiles and buttons scale with the
+   height it gets; on the shortest plates the extras (kicker, sub-line, names,
+   blurb) drop out instead of overflowing. */
+@media (max-width: 899px) and (orientation: portrait) {
+    body[data-screen="resumeScreen"] .siege-app {
+        height: var(--siege-vh, 100dvh);
+        min-height: 0;
+        overflow: hidden;
+    }
+    body[data-screen="resumeScreen"] { overflow: hidden; }
+    #resumeSaves { gap: clamp(6px, 1.3vh, 12px); }
+    #resumeSaves > .resume-save {
+        container-type: size;
+        min-height: 0;
+        flex: 3 1 0;
+    }
+    #resumeSaves > .resume-save.resume-empty {
+        flex: 1 1 0;
+        max-height: 150px;
+        padding: clamp(8px, 9cqh, 14px) 14px clamp(8px, 9cqh, 14px) 16px;
+    }
+    /* Saved plates scale with their height. */
+    .resume-save:not(.resume-empty) .rs-name { font-size: clamp(24px, min(10.5cqw, 13cqh), 56px); }
+    .resume-save:not(.resume-empty) .rs-floor { min-width: 0; padding: clamp(3px, 1.4cqh, 6px) clamp(7px, 2.4cqh, 10px) clamp(4px, 1.8cqh, 8px); }
+    .resume-save:not(.resume-empty) .rs-floor b { font-size: clamp(20px, 7cqh, 34px); }
+    .resume-save:not(.resume-empty) .rs-floor small { font-size: clamp(8px, 2.2cqh, 10px); }
+    .resume-save:not(.resume-empty) .resume-save-head { margin-bottom: clamp(4px, 2cqh, 12px); }
+    #resumeSaves .resume-save:not(.resume-empty) .party-chip { flex-basis: clamp(48px, 18cqh, 76px); padding: clamp(3px, 1.2cqh, 6px); gap: clamp(2px, .8cqh, 5px); }
+    #resumeSaves .resume-save:not(.resume-empty) .party-chip .pthumb { height: clamp(26px, 11cqh, 62px); flex-basis: clamp(26px, 11cqh, 62px); }
+    #resumeSaves .resume-save:not(.resume-empty) .party-strip { margin-bottom: clamp(4px, 2cqh, 10px); }
+    .resume-save:not(.resume-empty) .resume-save-actions:not(.is-solo) { margin-top: clamp(4px, 1.6cqh, 10px); }
+    .resume-save:not(.resume-empty) .resume-save-actions:not(.is-solo) .siege-btn { min-height: clamp(34px, 12cqh, 54px); }
+    /* Banners scale too. */
+    .resume-empty .rs-name { font-size: clamp(20px, min(7.6cqw, 30cqh), 40px); }
+    .resume-empty .siege-btn.rs-go,
+    .resume-empty .resume-save-actions.is-solo .siege-btn.rs-go { width: clamp(44px, 52cqh, 64px); height: clamp(44px, 52cqh, 64px); }
+}
+@container (max-height: 330px) {
+    .resume-save:not(.resume-empty) .rs-sub { display: none; }
+    .resume-save:not(.resume-empty) .party-chip .pname { font-size: 10px; }
+}
+@container (max-height: 270px) {
+    .resume-save:not(.resume-empty) .rs-kicker { display: none; }
+    #resumeSaves .resume-save:not(.resume-empty) .party-chip .pname { display: none; }
+    .resume-save:not(.resume-empty) .resume-battle-chip { padding: 1px 8px; font-size: 11px; }
+}
+@container (max-height: 230px) {
+    /* Meta and the buttons share one row: buttons at the right foot. */
+    .resume-save:not(.resume-empty) .resume-save-actions:not(.is-solo) {
+        position: absolute; right: 12px; bottom: 10px; z-index: 2;
+        display: flex; gap: 6px; margin: 0;
+    }
+    .resume-save:not(.resume-empty) .resume-save-actions:not(.is-solo) .siege-btn {
+        min-height: 32px; padding: 0 12px; font-size: 12.5px;
+    }
+    .resume-save:not(.resume-empty) .resume-meta {
+        flex-wrap: nowrap; min-height: 32px; align-items: center;
+        padding-right: 210px; overflow: hidden; font-size: 11px;
+    }
+    .resume-save:not(.resume-empty) .resume-meta .gold-chip { font-size: 12px; padding: 2px 8px; flex: 0 0 auto; }
+    .resume-save:not(.resume-empty) .resume-score-chip { display: none; }
+    .resume-save:not(.resume-empty) .resume-battle-chip {
+        min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+}
+@container (max-height: 112px) {
+    .resume-empty .resume-empty-blurb { display: none; }
+}
+@container (max-height: 84px) {
+    .resume-empty .rs-kicker { display: none; }
+}
+/* Landscape phones: the 420px plate minimum (wide layout) overran the dock on a
+   430px-tall screen. Plates take exactly the row between the top and the dock
+   and scale their contents with that height. */
+@media (orientation: landscape) and (max-height: 600px) {
+    #resumeSaves { min-height: 0; }
+    #resumeSaves > .resume-save { min-height: 0; container-type: size; }
+    .resume-save:not(.resume-empty) .rs-name { font-size: clamp(18px, min(7.4cqw, 10cqh), 32px); }
+    #resumeSaves .resume-save:not(.resume-empty) .party-chip .pthumb { height: clamp(24px, 11cqh, 38px); flex-basis: clamp(24px, 11cqh, 38px); }
+}
+/* Compact cards: buttons keep one line; a small Start button is just the arrow. */
+.resume-save-actions .siege-btn { white-space: nowrap; }
+@container (max-height: 112px) {
+    .resume-empty .siege-btn.rs-go span { display: none; }
+}
