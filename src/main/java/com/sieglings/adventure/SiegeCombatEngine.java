@@ -1477,7 +1477,7 @@ public class SiegeCombatEngine {
                 battle.turnEntry("foe", foe.getName(), null, -1, "Stunned — skips its action");
                 continue;
             }
-            AbilitySpec choice = foe.getIntent() != null ? foe.getIntent() : pickEnemyAbility(foe, rng);
+            AbilitySpec choice = foe.getIntent() != null ? foe.getIntent() : pickEnemyAbility(battle, foe, rng);
             if (choice == null) continue;
             int targetPos = foe.getIntentPosition();
             if (foe.has(StatusKind.DISORIENT) && choice.target() == TargetKind.ENEMY_SINGLE
@@ -1490,6 +1490,7 @@ public class SiegeCombatEngine {
                     targetPos = pick.getPosition();
                 }
             }
+            if (choice.effect() == Effect.HEAL) foe.setMendsUsed(foe.getMendsUsed() + 1);
             executeEnemyAbility(battle, foe, choice, targetPos, rng);
             afterUnitActs(battle, foe);
         }
@@ -1879,7 +1880,7 @@ public class SiegeCombatEngine {
     /** Pre-declares each living enemy's next ability and targeted notch. */
     private void rollEnemyIntents(SiegeBattle battle, Random rng) {
         for (Combatant foe : battle.living(Side.ENEMY)) {
-            AbilitySpec pick = pickEnemyAbility(foe, rng);
+            AbilitySpec pick = pickEnemyAbility(battle, foe, rng);
             foe.setIntent(pick);
             foe.setIntentPosition(-1);
             if (pick != null && pick.effect() == Effect.DAMAGE && pick.target() != TargetKind.ALL_ENEMIES) {
@@ -1895,11 +1896,23 @@ public class SiegeCombatEngine {
         }
     }
 
-    private AbilitySpec pickEnemyAbility(Combatant foe, Random rng) {
+    /** Mends one foe may cast this battle: every Elite foe gets 3, a boss 5, anyone else 2. */
+    static int mendLimit(SiegeBattle battle, Combatant foe) {
+        NodeType type = battle == null ? null : battle.getNodeType();
+        if (type == NodeType.BOSS && foe.isLeader()) return SiegeTuning.BOSS_MEND_LIMIT;
+        if (type == NodeType.ELITE) return SiegeTuning.ELITE_MEND_LIMIT;
+        return SiegeTuning.ENEMY_MEND_LIMIT;
+    }
+
+    private AbilitySpec pickEnemyAbility(SiegeBattle battle, Combatant foe, Random rng) {
         List<AbilitySpec> abilities = foe.getAbilities();
         if (abilities.isEmpty()) return null;
-        // Heal when badly hurt, if able.
-        if (foe.getHp() < foe.getMaxHp() * 0.45) {
+        // Heal when badly hurt, if able — but only a few times a battle, and not
+        // every time: sometimes a wounded foe goes down swinging instead of
+        // dragging the fight out.
+        if (foe.getHp() < foe.getMaxHp() * SiegeTuning.ENEMY_MEND_HP_SHARE
+                && foe.getMendsUsed() < mendLimit(battle, foe)
+                && rng.nextInt(100) < SiegeTuning.ENEMY_MEND_CHANCE) {
             for (AbilitySpec a : abilities) {
                 if (a.effect() == Effect.HEAL) return a;
             }
