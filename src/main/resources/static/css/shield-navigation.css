@@ -362,6 +362,14 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
   filter:none;
   transform:scale(1.35) rotate(0deg);
 }
+/* Slow morph (opts.slow): Arena's picked hand card eases into the FAB.
+   Timed to ~1.1s to match setFabFace's cleanup. */
+.sn-fab.sn-fab-face-slow .sn-face-outgoing {
+  transition:opacity .9s ease, transform 1.05s cubic-bezier(.2,.75,.25,1), filter .9s ease;
+}
+.sn-fab.sn-fab-face-slow .sn-emblem > img.sn-face-incoming {
+  transition:opacity .9s ease .15s, transform 1.05s cubic-bezier(.2,.75,.25,1), filter .9s ease .15s;
+}
 .sn-fab-badge {
   position:absolute;
   top:-4px;
