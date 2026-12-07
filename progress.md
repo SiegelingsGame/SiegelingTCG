@@ -1,5 +1,9 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026 **Tapping the FAB closes an open S menu.**
+  - **What changed.** `shield-navigation.js?v=16`: while the shield is open, a FAB tap now closes it before any page's primary-click handler runs. The landing page's handler ignored `shieldOpen`, so after a long press opened the shield, a tap toggled the landing shelf underneath and left the shield on screen. Every page with the FAB picks up the version bump.
+  - **Verified.** Playwright, phone viewport on `index.html`: a long press opens the shield and the next tap hides it. A normal tap still opens the landing shelf.
+
 - December 6, 2026 **Siege battles (wild encounters included): less per-frame work on phones.**
   - **What changed.** Profiled a live wild battle at 390x844 with 4x CPU throttling. The server is not the cause: wild play and end-turn calls answer in 0.1–0.2s. The cost is on the client.
     - `siege-stage.js?v=4`: the ambient-motes loop called `getBoundingClientRect()` on every animation frame. That forced a full style and layout pass about 60 times a second, and it was the largest JS self-time during an enemy turn (~0.9s per 6s). The stage size now comes from a `ResizeObserver`. The battle stop also skips the prop/light canvases, which `adventure.css` hides anyway, and draws its motes at 30fps with two steps per paint.
