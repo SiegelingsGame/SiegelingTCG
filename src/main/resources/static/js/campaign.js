@@ -174,6 +174,11 @@
     paintPrologue();
   }
 
+  /** The title scene and Pyla's welcome (campaign-intro.js), over the road scene. */
+  function playIntro() {
+    if (window.CampaignIntro) window.CampaignIntro.play();
+  }
+
   /* The opening, one beat per tap: [speaker ('' = narration), line, button].
      Four SiegeKnights subdue the raiders and the freed Siegelings shy away from
      the Order's squires. One of them comes to Bob: the starter he picks. The
@@ -1795,6 +1800,7 @@
       function openPrologue() {
         renderStarters(options);
         show('start');
+        playIntro();
       }
       if (!existing) return openPrologue();
       store(RUN_TOKEN_KEY, existing);
@@ -1907,6 +1913,7 @@
       state.selectedStarter = null;
       applyRun(null);
       renderStarters(state.options);
+      playIntro();
     });
 
   }
