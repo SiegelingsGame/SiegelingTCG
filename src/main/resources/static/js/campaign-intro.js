@@ -9,12 +9,21 @@
  *   1. Title: Aerovane soars over the sea while Squire Bob runs the shoreline;
  *      clouds, sea shimmer and grass scroll past at their own speeds.
  *   2. Welcome: Medic Maddi, the story's narrator, pops up behind her Checkpoint
- *      cart on a lit platform and introduces the world of Siegelings, the four
- *      SiegeKnights and Squire Bob, line by line in a dialogue box. Each line
- *      names who stands on the platform; the cast swaps with a quick fade.
+ *      cart on a lit platform and introduces the four SiegeKnights, then the
+ *      Siegelings, then Squire Bob, who has no Siegeling yet but makes his first
+ *      bond today. Each line names who stands on the platform; the cast swaps
+ *      with a quick fade.
+ *   3. Paper cutscene: the pixel stage gives way to a papercraft diorama (DOM +
+ *      CSS 3D). Cutouts with white paper borders pop up from the ground like a
+ *      pop-up book; raiders slide in, folding paper cages spring up around the
+ *      Siegelings, the SiegeKnights pop up to stop them, and Bob wanders in.
+ *      Each line of Maddi's narration is one beat (PAPER_BEATS); beats add
+ *      classes that CSS turns into motion, so the cast only ever moves forward.
  * Tap / click / Enter advances; Skip ends it. Presentation only: no game state.
  * Godot: a SubViewport at 240px with nearest filtering, two Parallax2D layers
- * and an AnimatedSprite2D per actor; the dialogue is a RichTextLabel.
+ * and an AnimatedSprite2D per actor; the dialogue is a RichTextLabel. The paper
+ * diorama is a Node3D of unshaded Sprite3D cutouts (outlined), cages built from
+ * four hinged MeshInstance3D faces, and one AnimationPlayer track per beat.
  */
 (function () {
   'use strict';
@@ -39,18 +48,26 @@
     maddi: { up: { src: '/img/sprites/medic-maddi/medic-maddi-up.webp', frames: 4, fps: 8 },
       idle: { src: '/img/sprites/medic-maddi/medic-maddi-idle.webp', frames: 6, fps: 6 }, w: 256, h: 300 },
     knights: [overworld('pyla'), overworld('tweeg'), overworld('glacia'), overworld('ser-airek')],
-    squire: overworld('squire-bob')
+    squire: overworld('squire-bob'),
+    // The four starters' card art (transparent).
+    siegelings: ['sundile', 'cacty', 'fawny', 'breezee'].map(function (id) { return '/swarm/art/' + id + '.webp'; })
   };
-  // stage: who stands on the platform for this line ('maddi' | 'knights' | 'bob').
+  // stage: who stands on the platform for this line ('maddi' | 'knights' |
+  // 'siegelings' | 'bob' | 'bond'), or 'paper' for a beat of the paper cutscene.
   var WELCOME = [
     { stage: 'maddi', line: 'Hello there! Welcome to the world of Siegelings!' },
     { stage: 'maddi', line: 'I’m Medic Maddi. I run the Checkpoint, patching up Siegelings and everyone brave enough to travel beside them.' },
-    { stage: 'maddi', line: 'This world is home to creatures called Siegelings. People live with them, travel with them, and battle beside them.' },
     { stage: 'knights', line: 'Four realms keep the peace, each guarded by a SiegeKnight: Pyla of Emberfall, Tweeg of Rootwild, Glacia of Frostveil and Ser Airek of Zephyr Reach.' },
-    { stage: 'knights', line: 'But lately, raiders have been stealing Siegelings from all four realms, and even the SiegeKnights can’t be everywhere at once.' },
-    { stage: 'bob', line: 'And this is Bob, a squire of the Order. He hasn’t sworn to a Knight yet…' },
-    { stage: 'bob', line: '…but today, his adventure begins on the Old South Road.' },
-    { stage: 'maddi', line: 'Good luck out there, Squire! And if you or your Siegelings get hurt, come find me at a Checkpoint.' }
+    { stage: 'siegelings', line: 'And these are Siegelings! Sundile, Cacty, Fawny and Breezee are just a few of the creatures who live across the four realms.' },
+    { stage: 'siegelings', line: 'People travel with them and battle beside them. But a Siegeling can’t be bought: it chooses its partner, and that bond lasts a lifetime.' },
+    { stage: 'bob', line: 'And this is Bob, a squire of the Order. He doesn’t have a Siegeling of his own yet…' },
+    { stage: 'bond', line: '…but today, he’ll make his very first bond.' },
+    { stage: 'maddi', line: 'If you or your Siegelings ever get hurt, come find me at a Checkpoint. Now, let me show you how it all began…' },
+    { stage: 'paper', beat: 'meadow', line: 'Out on the Old South Road, wild Siegelings play in the meadows between the four realms.' },
+    { stage: 'paper', beat: 'raiders', line: 'But lately, raiders have been sneaking in to steal them.' },
+    { stage: 'paper', beat: 'cages', line: 'Snap! Their folding cages spring up around the Siegelings before they can run.' },
+    { stage: 'paper', beat: 'knights', line: 'Today, though, the four SiegeKnights were waiting for them.' },
+    { stage: 'paper', beat: 'standoff', line: 'And one quiet squire was walking right into the middle of it all…' }
   ];
 
   var images = {};
@@ -219,7 +236,11 @@
     ctx.globalAlpha = Math.max(0, Math.min(1, since / 0.25));
     if (cast.stage === 'maddi') drawMaddi(ctx, H, cx, cy, since);
     else if (cast.stage === 'knights') drawLineup(ctx, H, cx, cy, ART.knights, t);
-    else drawLineup(ctx, H, cx, cy, [ART.squire], t);
+    else if (cast.stage === 'siegelings') drawCritters(ctx, H, cx, cy, t);
+    else {
+      drawLineup(ctx, H, cx, cy, [ART.squire], t);
+      if (cast.stage === 'bond') drawSparkles(ctx, H, cx, cy, t);
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -250,6 +271,91 @@
       ctx.drawImage(c, Math.round(left + i * step - w / 2), cy - h + Math.round(h * 0.1) - breathe, w, h);
     });
   }
+  /** The four starters in a row, each hopping on its own beat. */
+  function drawCritters(ctx, H, cx, cy, t) {
+    var list = ART.siegelings.map(function (src) { return img(src); });
+    if (list.some(function (im) { return !ready(im); })) return;
+    var h = Math.round(Math.min(H * 0.2, 64)), gap = 4;
+    var widths = list.map(function (im) { return h * im.naturalWidth / im.naturalHeight; });
+    var total = widths.reduce(function (a, b) { return a + b; }, 0) + gap * (list.length - 1);
+    var k = Math.min(1, (W * 0.92) / total);
+    var x = cx - (total * k) / 2;
+    list.forEach(function (im, i) {
+      var w = Math.round(widths[i] * k), hh = Math.round(h * k);
+      var hop = Math.round(Math.max(0, Math.sin(t * 5 + i * 1.6)) * 5);
+      ctx.drawImage(im, Math.round(x), cy - hh + 2 - hop, w, hh);
+      x += widths[i] * k + gap * k;
+    });
+  }
+
+  /** Gold pixel sparkles twinkling around Bob: the bond to come. */
+  function drawSparkles(ctx, H, cx, cy, t) {
+    var spots = [[-34, -70], [30, -86], [40, -40], [-42, -30], [4, -104]];
+    ctx.fillStyle = '#ffd84a';
+    spots.forEach(function (p, i) {
+      var r = Math.floor((t * 4 + i * 0.9) % 4);   // 0..2: grow to a peak, 3: gone
+      if (r === 3) return;
+      var x = Math.round(cx + p[0]), y = Math.round(cy + p[1] * Math.min(1, H / 260));
+      ctx.fillRect(x - r - 2, y, r * 2 + 5, 1);
+      ctx.fillRect(x, y - r - 2, 1, r * 2 + 5);
+      if (r > 0) ctx.fillRect(x - 1, y - 1, 3, 3);
+    });
+  }
+
+  // ---- Paper cutscene ------------------------------------------------------
+
+  /** A cut sprite as an image URL for the paper scene (falls back to a plain frame). */
+  function cutUrl(a, fallback) {
+    var c = cutCell(a.sheet, a.cell);
+    return c ? c.toDataURL() : fallback;
+  }
+
+  /** A cutout on a paper stand. x is % across the diorama, z is depth in px
+   *  (+ toward the camera), h is height in --pu units, d the pop-up delay. */
+  function cutout(cls, src, x, z, h, d, inBeat, extra) {
+    return '<div class="pp-actor ' + cls + '" style="--x:' + x + '%;--z:' + z + 'px;--h:' + h + ';--d:' + d + 's">' +
+      (extra || '') +
+      '<div class="pp-pop" data-in="' + inBeat + '"><img src="' + src + '" alt=""><i class="pp-stand"></i></div></div>';
+  }
+  function cage(i) {
+    var faces = [0, 90, 180, 270].map(function (a) { return '<i class="pp-face" style="--a:' + a + 'deg"></i>'; }).join('');
+    return '<div class="pp-cage" style="--cd:' + (i * 0.12).toFixed(2) + 's">' + faces + '<i class="pp-roof"></i></div>';
+  }
+  function hill(x, w, h, color, d) {
+    return '<i class="pp-hill pp-pop" data-in="meadow" style="--x:' + x + '%;--w:' + w + ';--h:' + h + ';--c:' + color + ';--d:' + d + 's"></i>';
+  }
+  function tree(x, h, d) {
+    return '<i class="pp-tree pp-pop" data-in="meadow" style="--x:' + x + '%;--h:' + h + ';--d:' + d + 's"><b></b></i>';
+  }
+
+  function paperHtml() {
+    var knightFallback = ['pyla', 'tweeg', 'glacia', 'ser-airek'].map(function (id) { return '/img/sprites/' + id + '/down-idle.webp'; });
+    var squire = cutUrl(ART.squire, '/img/sprites/squire-bob/down-idle.webp');
+    var critters = [[46, -30], [56, 40], [66, -70], [76, 10]];
+    var html = '<div class="cm-paper" aria-hidden="true">' +
+      '<div class="pp-sky"><i class="pp-sun"></i>' +
+        '<i class="pp-cloud" style="--x:8%;--y:10%;--s:1.1"></i><i class="pp-cloud" style="--x:46%;--y:4%;--s:.8"></i>' +
+        '<i class="pp-cloud" style="--x:74%;--y:16%;--s:1"></i></div>' +
+      '<div class="pp-world">' +
+        '<div class="pp-layer" style="--lz:-520px">' +
+          hill(-4, 46, 30, '#9fd08a', 0) + hill(28, 52, 38, '#8cc47a', 0.05) + hill(62, 48, 32, '#a8d796', 0.1) + hill(88, 40, 26, '#93c982', 0.15) +
+        '</div>' +
+        '<div class="pp-layer" style="--lz:-320px">' +
+          hill(8, 34, 18, '#6fb35c', 0.2) + tree(22, 22, 0.25) + hill(46, 40, 22, '#79bb64', 0.25) + tree(68, 26, 0.3) + hill(84, 30, 16, '#6fb35c', 0.3) + tree(94, 20, 0.35) +
+        '</div>' +
+        [0, 1, 2, 3, 4, 5].map(function (i) { return '<div class="pp-ground" style="--gi:' + i + '"><i class="pp-road"></i></div>'; }).join('');
+    ART.siegelings.forEach(function (src, i) {
+      html += cutout('pp-critter', src, critters[i][0], critters[i][1], 13, 0.35 + i * 0.08, 'meadow', cage(i));
+    });
+    html += cutout('pp-raider pp-raider-a', squire, 86, -40, 24, 0, 'meadow') +
+      cutout('pp-raider pp-raider-b', squire, 94, 50, 24, 0, 'meadow');
+    ART.knights.forEach(function (a, i) {
+      html += cutout('pp-knight', cutUrl(a, knightFallback[i]), 8 + i * 9, i % 2 ? 70 : 10, 27, i * 0.14, 'knights');
+    });
+    html += cutout('pp-bob', squire, 41, -260, 24, 0.2, 'standoff', '<b class="pp-bubble">?</b>');
+    return html + '</div></div>';
+  }
+
   function ellipse(ctx, cx, cy, rx, ry) {
     // Pixel-stepped ellipse: one rectangle per row, so the edge stays crisp.
     for (var y = -ry; y <= ry; y++) {
@@ -280,7 +386,7 @@
     var box = root.querySelector('.cm-intro-box'), text = box.querySelector('p');
     var scene = 'title', line = -1, shown = 0, typingFrom = 0, start = performance.now();
     var cast = { stage: null, at: 0 };
-    var raf = 0, finished = false;
+    var raf = 0, finished = false, paper = null;
 
     function size() {
       var r = root.getBoundingClientRect();
@@ -298,7 +404,7 @@
     function frame(now) {
       var t = reduce ? 0 : (now - start) / 1000;
       if (scene === 'title') drawTitle(ctx, canvas.height, t);
-      else drawWelcome(ctx, canvas.height, t, cast);
+      else if (!paper) drawWelcome(ctx, canvas.height, t, cast);
       if (scene === 'welcome' && WELCOME[line]) {
         // Typewriter: about 40 characters a second.
         var full = WELCOME[line].line;
@@ -318,6 +424,16 @@
       text.textContent = '';
       // Reduced motion holds the clock at 0, so the cast is simply there (no fade).
       if (WELCOME[line].stage !== cast.stage) cast = { stage: WELCOME[line].stage, at: reduce ? -10 : (performance.now() - start) / 1000 };
+      if (WELCOME[line].beat) {
+        if (!paper) {
+          // Built on first use, once the pixel scenes have loaded and cut the sprites.
+          canvas.insertAdjacentHTML('afterend', paperHtml());
+          paper = root.querySelector('.cm-paper');
+          root.classList.add('is-paper');
+        }
+        // Beats only add classes, so every earlier beat's pose holds.
+        paper.classList.add('pp-' + WELCOME[line].beat);
+      }
     }
     function advance() {
       if (finished) return;
