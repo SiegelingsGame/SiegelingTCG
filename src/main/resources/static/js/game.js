@@ -5894,12 +5894,19 @@ function openDrawer(name) {
     if (!drawer || !backdrop) return;
     backdrop.classList.remove('hidden');
     drawer.classList.remove('hidden');
-    requestAnimationFrame(() => {
-        backdrop.classList.add('visible');
-        drawer.classList.add('visible');
-    });
     activeDrawer = name;
     syncArenaFabTrayFromDrawer();
+    // Commit the closed (shown, not yet .visible) styles before animating.
+    // A single rAF can land before the browser has styled the un-hidden
+    // drawer, so the iris snapped open instead of growing from the FAB.
+    void drawer.offsetWidth;
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            if (activeDrawer !== name) return;
+            backdrop.classList.add('visible');
+            drawer.classList.add('visible');
+        });
+    });
 }
 
 /** Open a utility menu panel — left inspector on landscape, drawer elsewhere. */
@@ -11995,6 +12002,65 @@ function getArenaFabActingSiegeling() {
     };
 }
 
+// Framing for a card's art in the round FAB. Art is often a transparent sprite
+// sitting low in a tall canvas, so a fixed crop misses the creature: measure
+// the opaque area once per URL (through the same-origin art mirror, so the
+// canvas stays readable) and scale/centre that area in the circle.
+const arenaFabArtFits = new Map();
+function arenaFabArtFit(url, fullCard) {
+    if (!url) return '';
+    if (fullCard) return 'translateY(12%) scale(1.75)';
+    const key = String(url);
+    if (arenaFabArtFits.has(key)) return arenaFabArtFits.get(key) || '';
+    arenaFabArtFits.set(key, '');
+    const mirror = key.startsWith(SG_STORAGE_ART_PREFIX)
+        ? `/api/cards/art-mirror?w=256&url=${encodeURIComponent(key)}`
+        : key;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+        try {
+            const fit = measureArenaFabArtFit(img);
+            arenaFabArtFits.set(key, fit);
+            if (fit && getArenaFabPickedHandCard()) syncArenaBattleFabFace();
+        } catch (e) { /* tainted or unreadable: keep the plain contain fit */ }
+    };
+    img.src = mirror;
+    return '';
+}
+
+function measureArenaFabArtFit(img) {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return '';
+    const S = 64;
+    const cw = Math.max(1, Math.round(w >= h ? S : S * w / h));
+    const ch = Math.max(1, Math.round(h >= w ? S : S * h / w));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, cw, ch);
+    const data = ctx.getImageData(0, 0, cw, ch).data;
+    let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+    for (let y = 0; y < ch; y += 1) {
+        for (let x = 0; x < cw; x += 1) {
+            if (data[(y * cw + x) * 4 + 3] > 32) {
+                if (x < x0) x0 = x; if (x > x1) x1 = x;
+                if (y < y0) y0 = y; if (y > y1) y1 = y;
+            }
+        }
+    }
+    if (x1 < 0) return '';
+    // In a square box with object-fit: contain, the image spans (cw, ch)/S of it.
+    const iw = cw / S, ih = ch / S;
+    const cx = (1 - iw) / 2 + ((x0 + x1 + 1) / 2 / cw) * iw;
+    const cy = (1 - ih) / 2 + ((y0 + y1 + 1) / 2 / ch) * ih;
+    const span = Math.max(((x1 - x0 + 1) / cw) * iw, ((y1 - y0 + 1) / ch) * ih);
+    const scale = Math.min(3.2, Math.max(1, 0.86 / span));
+    const tx = -scale * (cx - 0.5) * 100;
+    const ty = -scale * (cy - 0.5) * 100;
+    return `translate(${tx.toFixed(1)}%, ${ty.toFixed(1)}%) scale(${scale.toFixed(3)})`;
+}
+
 function getArenaFabPickedHandCard() {
     if (gameState?.currentPhase !== 'SETUP' || gameState?.gameOver) return null;
     if (selectedHandIndex == null || !selectedCard) return null;
@@ -12006,7 +12072,8 @@ function getArenaFabPickedHandCard() {
     return {
         handIndex: selectedHandIndex,
         name: card.name || 'Card',
-        src: meta.fullCard ? sgPreferWebp(meta.url) : sgArtThumbSrc(meta.url, 256)
+        src: meta.fullCard ? sgPreferWebp(meta.url) : sgArtThumbSrc(meta.url, 256),
+        fit: arenaFabArtFit(meta.url, meta.fullCard)
     };
 }
 
@@ -12021,7 +12088,9 @@ function syncArenaBattleFabFace() {
     if (arenaFabMenuOpen || nav.isShieldOpen?.()) {
         nav.setFabFace({
             mode: 'siegelings',
-            label: arenaFabMenuOpen ? 'Open Siegelings menu' : 'Recall navigation'
+            label: arenaFabMenuOpen ? 'Open Siegelings menu' : 'Recall navigation',
+            // Leaving a picked card's face as its tray irises open: ease, don't snap.
+            slow: nav.fab?.dataset.face === 'card'
         });
         return;
     }
@@ -12042,10 +12111,11 @@ function syncArenaBattleFabFace() {
     const picked = getArenaFabPickedHandCard();
     if (picked) {
         nav.setFabFace({
-            mode: 'knight',
+            mode: 'card',
             src: picked.src,
             alt: picked.name,
             label: `View ${picked.name}`,
+            fit: picked.fit,
             slow: true
         });
         return;

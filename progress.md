@@ -1,5 +1,16 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026 **Arena FAB card face: centred art, smooth tray opening.**
+  - **Centred art.** Hand-card art is usually a transparent sprite sitting low in a tall canvas (Shellpack's turtle fills the bottom 40%), so the knight crop (`center 18%`, 1.35x) showed empty sky or a sliver of the creature.
+    - `setFabFace` gains a `card` mode: the whole image is contained and framed by a `--sn-face-fit` transform.
+    - `game.js` measures each art URL's opaque bounding box once, on a 64px canvas read through the same-origin `/api/cards/art-mirror`, then scales and centres it in the circle. Full-card holo faces use a fixed fit.
+  - **Smooth tray opening.** `openDrawer` revealed the drawer and added `.visible` in a single rAF. The un-hidden drawer could be styled for the first time in that same frame, so the iris snapped open. It now forces a style flush and waits two frames. The opening is also 480ms on a softer curve, the tray's content rises in (14px, .985 scale) behind the iris, and the FAB's card→S change eases slowly while the tray opens.
+  - **Versions.** `game.js?v=400`, `shield-navigation.js?v=18`, `shield-navigation.css?v=39`, `style.css?v=343`.
+  - **Verified.** Playwright at phone size with the live Shellpack sprite routed in:
+    - The turtle is centred in the FAB (fit `translate(2.5%, -25.8%) scale(1.573)`).
+    - The drawer's clip-path now steps from 36px through 17%, 77%, 103%… to 133% over about 450ms. Before, it jumped straight to the end.
+    - `GameJavaScriptRegressionTest` shows only the 2 failures it already has on main.
+
 - December 7, 2026 **Battle moves no longer spend energy.**
   - **What changed.** `BattleService.resolveBattleAction` no longer calls `spendEnergy` for a Siegeling's move. A move's cost is now a threshold: if your energy of that element (or total, for Neutral) reaches the cost, the move is usable. Using it spends nothing, so every Siegeling that acts after it can still use moves at that level. Before, each move booked a temporary energy debt that lasted the whole battle phase, so the first Siegeling to act starved the rest ("Need 3 more" on everyone after).
     - Applies to AI moves too (same path).

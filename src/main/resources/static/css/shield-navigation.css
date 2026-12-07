@@ -362,6 +362,34 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
   filter:none;
   transform:scale(1.35) rotate(0deg);
 }
+/* Card face (mode 'card'): the picked hand card's art, whole image contained
+   and framed onto its visible creature by --sn-face-fit (game.js measures it). */
+.sn-fab.sn-fab-card .sn-emblem {
+  background:radial-gradient(circle at 35% 20%, #3a4f6e, #0a1528 78%);
+  overflow:hidden;
+}
+.sn-fab.sn-fab-card .sn-emblem > img:not(.sn-face-outgoing) {
+  object-fit:contain;
+  object-position:center;
+  transform:var(--sn-face-fit, none);
+}
+.sn-fab.sn-fab-card .sn-emblem > img:not(.sn-face-outgoing):not(.sn-face-incoming) {
+  transition:transform .5s cubic-bezier(.2,.75,.25,1);
+}
+.sn-fab.sn-fab-card .sn-core { display:none; }
+.sn-face-outgoing.is-card {
+  object-fit:contain;
+  transform:var(--sn-face-fit, none);
+}
+.sn-face-outgoing.is-card.is-out { transform:var(--sn-face-fit, none) scale(.8); }
+.sn-fab.sn-fab-card .sn-emblem > img.sn-face-incoming {
+  transform:var(--sn-face-fit, none) scale(1.18);
+}
+.sn-fab.sn-fab-card .sn-emblem > img.sn-face-incoming.is-in {
+  opacity:1;
+  filter:none;
+  transform:var(--sn-face-fit, none);
+}
 /* Slow morph (opts.slow): Arena's picked hand card eases into the FAB.
    Timed to ~1.1s to match setFabFace's cleanup. */
 .sn-fab.sn-fab-face-slow .sn-face-outgoing {
