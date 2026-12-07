@@ -869,3 +869,11 @@ body.is-busy .ck-main { cursor:progress; }
   .ck-toasts { left:calc(50% + 38px); bottom:calc(12px + var(--sab)); }
 }
 
+
+/* App feel on phones: a long press never starts the text-selection highlight, the copy/look-up bar or the image
+   save callout (it fought the FAB long-press). Text fields stay selectable so typing and pasting still work. */
+html { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+img { -webkit-user-drag: none; }
+input, textarea, select, [contenteditable]:not([contenteditable="false"]), .sg-selectable, .sg-selectable * {
+  -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
+}

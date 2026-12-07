@@ -1138,3 +1138,11 @@ body.gameplay-active .action-bar-aux.is-fab-hosted {
 @keyframes sn-hold-ring { from { transform:scale(1.5); opacity:0; } to { transform:scale(1); opacity:.95; } }
 @keyframes sn-lit-glow { 50% { box-shadow:0 0 0 3px #72502c, 0 0 32px 12px #ffe29ae6, 0 0 56px 20px #69caff80; } }
 @media (prefers-reduced-motion: reduce) { .sn-fab.sn-fab-lit .sn-emblem, .sn-fab.sn-fab-charging .sn-pulse { animation:none; } }
+
+/* App feel on phones: a long press never starts the text-selection highlight, the copy/look-up bar or the image
+   save callout (it fought the FAB long-press). Text fields stay selectable so typing and pasting still work. */
+html { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+img { -webkit-user-drag: none; }
+input, textarea, select, [contenteditable]:not([contenteditable="false"]), .sg-selectable, .sg-selectable * {
+  -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
+}
