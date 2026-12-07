@@ -270,7 +270,9 @@ public class BattleService {
         }
 
         Ability ability = choice.getAbility();
-        energyService.spendEnergy(state, attacker.isOwner(), choice.getRequiredElement(), choice.getRequiredEnergy());
+        // A move's cost is a threshold, not a spend: energy comes from the board's links, and every
+        // Siegeling on that board may use any move the current level covers. Spells and traps
+        // (GameService / AIService) still spend.
         if (elementalAfflictionService != null && elementalAfflictionService.shockSpendTax(attacker) > 0) {
             attacker.clearAffliction(com.sieglings.model.enums.ElementalAffliction.SHOCK);
         }

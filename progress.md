@@ -1,5 +1,12 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026 **Battle moves no longer spend energy.**
+  - **What changed.** `BattleService.resolveBattleAction` no longer calls `spendEnergy` for a Siegeling's move. A move's cost is now a threshold: if your energy of that element (or total, for Neutral) reaches the cost, the move is usable. Using it spends nothing, so every Siegeling that acts after it can still use moves at that level. Before, each move booked a temporary energy debt that lasted the whole battle phase, so the first Siegeling to act starved the rest ("Need 3 more" on everyone after).
+    - Applies to AI moves too (same path).
+    - Spells and traps still spend from the pool.
+    - Shock still raises the next move's cost by its stacks and clears after that move, but no longer drains energy.
+    - `help.html`: the Battle phase line now says so.
+  - **Verified.** `BattleServiceTest`: new `everySieglingMayUseMovesAtTheSameEnergyLevel`, and the Shock test now expects no debt. Full `mvn test`: 990 run. The only 4 failures (2 in `GameJavaScriptRegressionTest`, 2 NPEs in `PlayerProgressionControllerStarterPackTest`) fail the same way on main.
 - December 7, 2026 **Arena: the picked hand card takes over the FAB.**
   - **What changed.** During Setup, tapping a card in your hand now slowly morphs the centre FAB into that card's art (about 1.1s, against the usual 0.56s face swap). Tapping the FAB then opens the card's view tray (Card / Moves), the same as a long-press on the card. Deselecting, placing the card or opening the tray brings back the knight or S face.
     - `game.js?v=399`: `getArenaFabPickedHandCard()`; `syncArenaBattleFabFace` shows it; the primary-click handler opens `openHandCardPreview` for it.
