@@ -5997,8 +5997,17 @@
   // ---- hand ------------------------------------------------------------
   /** Card face shared by the fanned hand and the hand sheet, so the two can
    *  never drift apart — the sheet is meant to be the same card, read larger. */
+  /** How many times a card was upgraded: SiegeContentService.upgradeSpec adds
+   *  " +" to the name on each upgrade (Guardian → Guardian + → Guardian + +). */
+  function upgradeTier(card) {
+    var marks = String((card && card.name) || '').match(/\+/g);
+    return marks ? marks.length : 0;
+  }
+
   function playCardClass(card) {
+    var tier = upgradeTier(card);
     return 'playcard ' + elClass(card.element) +
+      (tier ? ' up-tier up-' + Math.min(3, tier) : '') +
       (card.effect === 'EVOLVE' ? ' evo-card' : '') +
       (card.signature ? ' sig-card' : '') +
       (card.advantaged ? ' advantaged' : '') +
@@ -6211,6 +6220,7 @@
       (cost === 0 ? '' : '<div class="pcf-cost' + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         costPlateInner(cost, held) + '</div>') +
       evoChip +
+      (upgradeTier(card) ? '<span class="pcf-up" title="Upgraded ' + upgradeTier(card) + '×">+' + upgradeTier(card) + '</span>' : '') +
       (evo ? evolveGaugeBadge(card) : '') +
       '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
