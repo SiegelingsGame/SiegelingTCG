@@ -117,10 +117,16 @@ public class CampaignService {
         }
         run.currentLandId = starter.landId();
         run.phase = Phase.WORLD;
-        run.lastMessage = starter.name() + " joined you. Take the south gate to the Wildlands.";
+        String knight = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(starter.landId(), "A SiegeKnight");
+        SiegeLand home = SiegeLand.byId(starter.landId());
+        String homeName = home != null ? home.name() : "their Land";
+        run.lastMessage = knight + " is waiting for you in " + homeName + ". Take the south gate to the Wildlands.";
         run.gold = 20;
-        journal(run, "story", "Freed the raiders’ captives and set out from Sanctuary City with " + starter.name()
-                + ". Beat Glacia, Tweeg, Pyla and Airek, conquer their Legendary Temples, then face Raidlord Akhar.");
+        journal(run, "story", "Freed the raiders’ captives. " + starter.name() + " chose you, and " + knight
+                + " sensed your shared affinity and invited you to " + homeName + ". Rally "
+                + CampaignContent.OPENING_RALLY_TARGET + " more " + titleCase(starter.element().name())
+                + " Siegelings there, then defeat " + knight + ".");
+        journal(run, "story", "The road ahead: beat Glacia, Tweeg, Pyla and Airek, conquer their Legendary Temples, then face Raidlord Akhar.");
         return persist(run);
     }
 
@@ -1027,6 +1033,18 @@ public class CampaignService {
         m.put("playerName", run.playerName);
         m.put("starterId", run.starterId);
         m.put("starterElement", run.starterElement);
+        // The opening quest: the Knight who shares the starter's affinity, and their Land.
+        CampaignContent.Starter opener = CampaignContent.starterById(run.starterId);
+        if (opener != null) {
+            SiegeLand openerLand = SiegeLand.byId(opener.landId());
+            Map<String, Object> opening = new LinkedHashMap<>();
+            opening.put("knight", CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(opener.landId(), "SiegeKnight"));
+            opening.put("landId", opener.landId());
+            opening.put("landName", openerLand != null ? openerLand.name() : opener.landId());
+            opening.put("element", opener.element().name());
+            opening.put("rallyTarget", CampaignContent.OPENING_RALLY_TARGET);
+            m.put("opening", opening);
+        }
         m.put("trainerId", run.trainerId);
         m.put("gold", run.gold);
         m.put("lastMessage", run.lastMessage);

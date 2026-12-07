@@ -1457,43 +1457,35 @@ button.cm-item { cursor: pointer; }
   45% { transform: translateX(-3%) rotate(-3deg); }
   100% { transform: translateY(18%) scaleY(.82); opacity: .28; }
 }
-/* The squires step up once the cages open, and stay until the challenge is made. */
-.cm-prologue:is([data-prologue="squires"], [data-prologue="chosen"], [data-prologue="jealous"], [data-prologue="sign"], [data-prologue="challenge"]) .cm-prologue-squires {
-  opacity: 1; transform: none;
-}
+/* The squires step up once the cages open and reach for the Siegelings. */
+.cm-prologue:is([data-prologue="squires"], [data-prologue="shy"]) .cm-prologue-squires { opacity: 1; transform: none; }
 .cm-prologue[data-prologue="squires"] .cm-prologue-squires { animation: cm-road-hop .5s ease-in-out 2; }
 @keyframes cm-road-hop { 50% { transform: translateY(-6%); } }
-/* Passed over: Mara glowers and shakes. */
-.cm-prologue[data-prologue="jealous"] .cm-prologue-squires { animation: cm-road-stomp .45s ease-in-out 2; }
-.cm-prologue-actors .cm-prologue-squire.is-mara { transition: filter .4s ease; }
-.cm-prologue[data-prologue="jealous"] .cm-prologue-squire.is-mara { filter: sepia(.55) saturate(1.3) drop-shadow(0 0 8px #ff5a4a) drop-shadow(0 6px 4px #131619a6); }
-@keyframes cm-road-stomp { 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } }
-/* All four Siegelings walk past the squires to Bob, and stay there to be chosen. */
-.cm-prologue:is([data-prologue="chosen"], [data-prologue="jealous"], [data-prologue="sign"], [data-prologue="challenge"], [data-prologue="choose"], [data-prologue="bond"]) .cm-prologue-captives {
+/* They shy away from the squires and come to Bob, where one will choose him. */
+.cm-prologue:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-captives {
   left: 1%; right: 58%;
 }
-.cm-prologue[data-prologue="chosen"] .cm-prologue-creature { animation: cm-road-hop .45s .9s ease-in-out 2; }
-.cm-prologue[data-prologue="chosen"] .cm-prologue-bob { filter: drop-shadow(0 0 12px #ffd975); }
-/* The sign: the Knights see it, and glow with it through the challenge. */
-.cm-prologue:is([data-prologue="sign"], [data-prologue="challenge"]) .cm-prologue-knights img {
-  filter: drop-shadow(0 0 9px #ffd975) drop-shadow(0 8px 6px #131619a6);
-}
-.cm-prologue:is([data-prologue="sign"], [data-prologue="challenge"]) .cm-prologue-bob { filter: drop-shadow(0 0 14px #ffd975); }
-.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img { animation: cm-road-salute .6s ease-out both; }
-.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img:nth-child(2) { animation-delay: .1s; }
-.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img:nth-child(3) { animation-delay: .2s; }
-.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img:nth-child(4) { animation-delay: .3s; }
-@keyframes cm-road-salute { 45% { transform: translateY(-9%); } }
-/* Choosing a partner: the raiders are gone and the Knights step back. */
-.cm-prologue:is([data-prologue="choose"], [data-prologue="bond"]) .cm-prologue-raiders { opacity: 0; }
-.cm-prologue:is([data-prologue="choose"], [data-prologue="bond"]) .cm-prologue-knights { opacity: .75; }
-.cm-prologue[data-prologue="choose"] .cm-prologue-creature.is-on,
-.cm-prologue[data-prologue="bond"] .cm-prologue-creature.is-on {
+.cm-prologue[data-prologue="shy"] .cm-prologue-creature { animation: cm-road-hop .45s .9s ease-in-out 2; }
+.cm-prologue[data-prologue="shy"] .cm-prologue-squires { opacity: .55; }
+/* The raiders are gone once a Siegeling is chosen. */
+.cm-prologue:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-raiders { opacity: 0; }
+.cm-prologue[data-prologue="choose"] .cm-prologue-knights { opacity: .8; }
+.cm-prologue:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-creature.is-on {
   filter: drop-shadow(0 0 10px #ffd975);
   transform: translateY(-12%);
 }
-.cm-prologue[data-prologue="bond"] .cm-prologue-creature:not(.is-on) { opacity: .35; }
-.cm-prologue[data-prologue="bond"] .cm-prologue-creature.is-on { animation: cm-road-bond .55s ease-out both; }
+/* The affinity: the partner bonds, and the Knight of its element steps forward
+   glowing while the other three Knights (and Siegelings) fall back. */
+.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-creature:not(.is-on) { opacity: .3; }
+.cm-prologue[data-prologue="affinity"] .cm-prologue-creature.is-on { animation: cm-road-bond .55s ease-out both; }
+.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-bob { filter: drop-shadow(0 0 12px #ffd975); }
+.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-knights img:not(.is-affinity) { opacity: .45; }
+.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-knights img.is-affinity {
+  transform: translateX(-18%) scale(1.12); z-index: 2;
+  filter: drop-shadow(0 0 10px #ffd975) drop-shadow(0 8px 6px #131619a6);
+}
+.cm-prologue[data-prologue="affinity"] .cm-prologue-knights img.is-affinity { animation: cm-road-cheer .5s .2s ease-out 2; }
+@keyframes cm-road-cheer { 50% { translate: 0 -10%; } }
 @keyframes cm-road-step-in { from { transform: translateX(-48px); opacity: .2; } }
 @keyframes cm-road-bond { from { opacity: .4; transform: translateY(0); } to { transform: translateY(-22%); } }
 .cm-prologue-dialogue {

@@ -127,6 +127,21 @@ public final class CampaignContent {
     /** Enemy-side placement cells (mirror of Gauntlet pack slots). */
     public static final int[][] ENEMY_SLOTS = {{2, 1}, {2, 0}, {2, 2}, {1, 1}, {1, 0}};
 
+    /**
+     * The SiegeKnight who senses a shared affinity with the starter you pick in the
+     * prologue and invites you to their Land: your opening quest. Keyed by starter
+     * Land id; matches SANCTUARY_NPC_KNIGHTS.
+     */
+    public static final Map<String, String> AFFINITY_KNIGHT_NAME = Map.of(
+            "fire", "Pyla",
+            "earth", "Tweeg",
+            "ice", "Glacia",
+            "wind", "Ser Airek"
+    );
+
+    /** Siegelings of the starter's element to rally on the way, before facing that Knight. */
+    public static final int OPENING_RALLY_TARGET = 2;
+
     public static Starter starterById(String id) {
         if (id == null) return null;
         for (Starter s : STARTERS) {
