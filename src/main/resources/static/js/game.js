@@ -18934,7 +18934,9 @@ function renderBattlePanel() {
         && !isBattleTargetSelectionActive();
     if (gameState.currentPhase === 'BATTLE' && (!pending || presentationBusy)) {
         const queueHtml = renderBattleCardQueue();
+        const queueBefore = snapshotBattleQueueRects();
         setPanelHtml(panels, queueHtml);
+        playBattleQueueReorder(queueBefore);
         return;
     }
 
@@ -19129,17 +19131,59 @@ function getRemainingBattleCards() {
     return queue;
 }
 
+// Frozen Siegelings skip their action; Speed changes move a card in the queue. Flag both on the queue card.
+function battleQueueSpeedFlag(entry, speed) {
+    if (entry.frozen) {
+        return { cls: 'is-frozen', badge: '\u2744 Skip', text: 'Frozen: skips its action' };
+    }
+    const base = entry.baseSpeed;
+    if (entry.speedZero || (base != null && speed != null && speed < base)) {
+        return { cls: 'is-slowed', badge: `\u26a1${speed ?? 0}\u25bc`, text: `Slowed from Speed ${base ?? '?'}` };
+    }
+    if (base != null && speed != null && speed > base) {
+        return { cls: 'is-hasted', badge: `\u26a1${speed}\u25b2`, text: `Sped up from Speed ${base}` };
+    }
+    return null;
+}
+
+function snapshotBattleQueueRects() {
+    const rects = new Map();
+    document.querySelectorAll('.battle-card-queue-item[data-instance-id]').forEach(item => {
+        if (item.offsetParent) rects.set(item.dataset.instanceId, item.getBoundingClientRect());
+    });
+    return rects;
+}
+
+// A card whose Speed changed slides to its new place instead of jumping (FLIP).
+// Godot: tween each queue slot's position when the timeline order changes.
+function playBattleQueueReorder(before) {
+    if (!before || !before.size || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('.battle-card-queue-item[data-instance-id]').forEach(item => {
+        const old = before.get(item.dataset.instanceId);
+        if (!old || !item.animate) return;
+        const now = item.getBoundingClientRect();
+        const dx = old.left - now.left;
+        const dy = old.top - now.top;
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+        item.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+            { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+}
+
 function renderBattleCardQueue() {
     const entries = getRemainingBattleCards();
     const cards = entries.map((entry, index) => {
         const cell = findBoardCellByInstanceId(entry.instanceId) || entry;
         const owner = entry.mine ? 'You' : (entry.ownerLabel || 'Opponent');
         const speed = entry.speed ?? cell.spd;
-        const description = `${entry.name} \u00b7 ${owner}${speed == null ? '' : ` \u00b7 Speed ${speed}`}`;
-        return `<li class="battle-card-queue-item ${entry.mine ? 'is-mine' : 'is-theirs'}" data-instance-id="${escapeHtmlAttribute(entry.instanceId)}"`
+        const flag = battleQueueSpeedFlag(entry, speed);
+        const description = `${entry.name} \u00b7 ${owner}${speed == null ? '' : ` \u00b7 Speed ${speed}`}${flag ? ` \u00b7 ${flag.text}` : ''}`;
+        return `<li class="battle-card-queue-item ${entry.mine ? 'is-mine' : 'is-theirs'}${flag ? ` ${flag.cls}` : ''}" data-instance-id="${escapeHtmlAttribute(entry.instanceId)}"`
             + ` title="${escapeHtmlAttribute(description)}"${index === 0 ? ' aria-current="step"' : ''}>`
             + `<span class="battle-card-queue-label">${escapeHtml(description)}</span>`
-            + `<div class="battle-card-queue-face" aria-hidden="true">${buildArenaBoardCardMarkup(cell)}</div></li>`;
+            + `<div class="battle-card-queue-face" aria-hidden="true">${buildArenaBoardCardMarkup(cell)}</div>`
+            + (flag ? `<span class="battle-card-queue-flag" aria-hidden="true">${flag.badge}</span>` : '')
+            + '</li>';
     }).join('');
     return '<div class="battle-queue-shell battle-queue-flat battle-queue-resolving">'
         + (cards

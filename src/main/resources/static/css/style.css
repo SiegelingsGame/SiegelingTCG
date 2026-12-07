@@ -4320,6 +4320,24 @@ body.battle-inline-dock .battle-queue-actions {
 .battle-card-queue-item.is-mine { --queue-owner-color: #589b80; }
 .battle-card-queue-item.is-theirs { --queue-owner-color: #aa6a65; }
 
+/* Speed / freeze flags on the turn-order queue (game.js battleQueueSpeedFlag). */
+.battle-card-queue-flag {
+    position: absolute; left: 50%; bottom: 3px; z-index: 2; transform: translateX(-50%);
+    padding: 1px 5px; border-radius: 999px; border: 1px solid rgba(0, 0, 0, 0.6);
+    font: 800 9px/1.3 system-ui, sans-serif; white-space: nowrap; color: #fff; pointer-events: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.battle-card-queue-item.is-frozen .battle-card-queue-flag { background: #3f9fd8; }
+.battle-card-queue-item.is-slowed .battle-card-queue-flag { background: #c8453b; }
+.battle-card-queue-item.is-hasted .battle-card-queue-flag { background: #3f9a5c; }
+.battle-card-queue-item.is-frozen .battle-card-queue-face { filter: saturate(0.45) brightness(0.85) hue-rotate(170deg); }
+.battle-card-queue-item.is-frozen::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 2px #8fd8ff, 0 0 8px rgba(143, 216, 255, 0.7);
+}
+.battle-card-queue-item.is-slowed { box-shadow: 0 2px 0 var(--queue-owner-color), 0 0 0 1px #c8453b, 0 4px 6px rgba(0, 0, 0, 0.45); }
+.battle-card-queue-item.is-hasted { box-shadow: 0 2px 0 var(--queue-owner-color), 0 0 0 1px #3f9a5c, 0 4px 6px rgba(0, 0, 0, 0.45); }
+
 .battle-card-queue-item[aria-current] {
     outline: 1px solid var(--arena-tray-rim, #d9b45f);
     outline-offset: 2px;

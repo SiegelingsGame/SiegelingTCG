@@ -83,6 +83,9 @@ public class GameController {
     @Autowired
     private com.sieglings.service.DailyBattleService dailyBattleService;
 
+    @Autowired(required = false)
+    private com.sieglings.service.BattleService battleService;
+
     @Autowired
     private PlayerProgressionService playerProgressionService;
 
@@ -1881,6 +1884,10 @@ public class GameController {
             row.put("name", ci.getName());
             row.put("element", ci.getElement() == null ? null : ci.getElement().name());
             row.put("speed", ci.getEffectiveSpeed());
+            // What the queue needs to flag a changed or frozen Siegeling: printed Speed, freeze, Speed-zero.
+            row.put("baseSpeed", ci.getCard() == null ? ci.getEffectiveSpeed() : ci.getCard().getSpeed());
+            row.put("frozen", battleService != null ? battleService.willSkipForFreeze(ci) : ci.isFrozen());
+            row.put("speedZero", ci.isSpeedZero());
             row.put("mine", mine);
             row.put("ownerLabel", mine ? "You" : opponentName);
             row.put("status", status);

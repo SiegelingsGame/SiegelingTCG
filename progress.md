@@ -9577,3 +9577,7 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 ## 2026-12-06 — Campaign settings taps and music panel layout
 - Settings (UI colour, world filter, minimap) ignored taps: the menu tray carried `data-panel`, so `menuClick` matched the tray itself and just re-rendered the panel. The tray now uses `data-tray-panel`.
 - The Music panel was unstyled because `campaign.html` never loaded `hub-music.css`; added the link.
+
+## 2026-12-07 — Turn-order queue shows Speed changes and freezes
+- `BattleService.pauseAfterAction` re-sorts the remaining battle queue right after each action, so a Speed change or freeze moves the card in the queue as soon as the result shows (same order `advanceBattle` used to apply only when the next card acted).
+- `battleTimeline` rows carry `baseSpeed`, `frozen` (ability Freeze or Chill-freeze) and `speedZero`. The queue (`game.js` `battleQueueSpeedFlag`) badges frozen cards "❄ Skip" with an icy tint, slowed cards "⚡n▼" in red, sped-up cards "⚡n▲" in green, and cards slide to their new place (FLIP).
