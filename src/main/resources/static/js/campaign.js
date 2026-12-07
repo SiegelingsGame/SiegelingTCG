@@ -150,11 +150,12 @@
   function partnerArtHtml(s) { return figureHtml(s, 480); }
 
   function renderStarters(options) {
-    var bob = document.querySelector('.cm-prologue-bob');
-    if (!bob.dataset.cleaned) {
-      bob.dataset.cleaned = 'true';
-      window.CampaignAdventureMap.cleanOpeningSprite(bob);
-    }
+    // Bob's frames carry a backdrop; the squires and raiders reuse them.
+    document.querySelectorAll('.cm-prologue-bob, .cm-prologue-squire, .cm-prologue-raiders img').forEach(function (img) {
+      if (img.dataset.cleaned) return;
+      img.dataset.cleaned = 'true';
+      window.CampaignAdventureMap.cleanOpeningSprite(img);
+    });
     var host = $('cmStarters');
     if (!host) return;
     var list = options.starters || [];
@@ -173,10 +174,21 @@
     paintPrologue();
   }
 
+  /* The opening, one beat per tap: [speaker ('' = narration), line, button].
+     Four SiegeKnights subdue the raiders; the freed Siegelings pass over the
+     Order's squires and all choose Bob; the Knights read it as a sign and dare him
+     to win the Sigils of their four home stadiums. Then he picks his partner. */
+  var PROLOGUE_ORDER = ['approach', 'ambush', 'secured', 'squires', 'chosen', 'jealous', 'sign', 'challenge', 'choose', 'bond'];
   var PROLOGUE = {
-    approach: ['Squire Bob', "The road to Sanctuary City is blocked. That's a SiegeKnight up ahead.", 'Approach'],
-    arrest: ['Pyla', 'Easy, Squire. I caught these raiders hauling four Siegelings in cages. The raiders are in custody. Help me open the latches.', 'Free the captives'],
-    choose: ['Pyla', 'There. They can leave if they want to. Hold out your hand to one and let it decide.', 'Reach out'],
+    approach: ['Squire Bob', 'The road to Sanctuary City is blocked. Four SiegeKnights up ahead, and raiders hauling caged Siegelings!', 'Approach'],
+    ambush: ['Pyla', 'Drop those cages, raiders! Tweeg, take the left. Glacia, freeze their boots. Airek, with me!', 'Watch them fight'],
+    secured: ['Ser Airek', 'That is the last of them, bound and beaten. Squires! Open the cages and see if any of these Siegelings will bond with you.', 'Free the captives'],
+    squires: ['Squire Mara', 'Over here, little one! Come on, I have treats. Pick me!', 'Keep watching'],
+    chosen: ['', 'The Siegelings slip past every outstretched hand. One by one, all four of them stop at your feet.', 'Kneel down'],
+    jealous: ['Squire Mara', 'All four of them? He isn\u2019t even sworn to a Knight! I trained three seasons for this.', 'Stand your ground'],
+    sign: ['Glacia', 'Hush, Mara. Four Siegelings from four realms, all choosing one squire. That is no accident. It is a sign. This one may be destined.', 'Destined?'],
+    challenge: ['Tweeg', 'Then let him prove it. Come face each of us in our home stadiums, Squire: Emberfall, Rootwild, Frostveil and Zephyr Reach. Win all four Sigils and no one will doubt you.', 'Accept the challenge'],
+    choose: ['Pyla', 'Welcome to the challenge, Squire. They all chose you, but only one walks with you from here. The others will wait in their homelands. Hold out your hand.', 'Reach out'],
     bond: ['Pyla', '', 'Enter Sanctuary City']
   };
 
@@ -185,6 +197,7 @@
     var copy = PROLOGUE[step];
     $('screenStart').dataset.prologue = step;
     $('cmPrologueSpeaker').textContent = copy[0];
+    $('cmPrologueSpeaker').hidden = !copy[0];
     $('cmPrologueLine').textContent = step === 'bond'
       ? starterName(state.selectedStarter) + ' rests against your hand. It trusts you, Squire. If it wants to stay, take it with you into Sanctuary City.'
       : copy[1];
@@ -1780,7 +1793,7 @@
       var step = state.prologue;
       if (step !== 'bond') {
         if (step === 'choose' && !state.selectedStarter) return;
-        state.prologue = { approach: 'arrest', arrest: 'choose', choose: 'bond' }[step];
+        state.prologue = PROLOGUE_ORDER[PROLOGUE_ORDER.indexOf(step) + 1] || 'choose';
         paintPrologue();
         return;
       }
