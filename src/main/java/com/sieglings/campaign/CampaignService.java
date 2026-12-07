@@ -655,13 +655,16 @@ public class CampaignService {
                     : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
-            int playerHp = kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind);
+            // Arena HP is the total health of the Siegelings each side fields (the old flat value is the fallback).
+            int playerHp = sideHealth(playerBoard,
+                    kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
+            int enemyHp = sideHealth(enemy.board(), enemy.hp());
 
             GameService.GauntletSide playerSide = new GameService.GauntletSide(
                     run.playerName, playerDeck, playerTrainer, playerHp,
                     STRATEGY_HAND, playerBoard, "Campaign preset");
             GameService.GauntletSide enemySide = new GameService.GauntletSide(
-                    enemy.name(), enemy.deck(), enemy.trainer(), enemy.hp(),
+                    enemy.name(), enemy.deck(), enemy.trainer(), enemyHp,
                     STRATEGY_HAND, enemy.board(), enemy.label());
 
             boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY;
@@ -1125,6 +1128,13 @@ public class CampaignService {
             board.add(new GameService.GauntletPlacement(siegling, cell[0], cell[1]));
         }
         return board;
+    }
+
+    /** Sum of the fielded Siegelings' health; {@code fallback} when the board is empty. */
+    static int sideHealth(List<GameService.GauntletPlacement> board, int fallback) {
+        int total = 0;
+        if (board != null) for (GameService.GauntletPlacement p : board) if (p != null && p.card() != null) total += Math.max(0, p.card().getHealth());
+        return total > 0 ? total : fallback;
     }
 
     // ---- Player Strategies & Deceptions -------------------------------------------------------------------------

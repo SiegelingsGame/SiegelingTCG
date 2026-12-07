@@ -9583,3 +9583,6 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - The Arena deck is built from that list, repeated to 8 + party size. Older saves are seeded on first use.
 - Scout Iona at the Scout Lodge teaches more (cost 3 or less, any element your caught Siegelings bring) for 15 + 10 × cost gold (`POST /api/campaign/strategy/learn`). The SiegeKnight screen lists the current set.
 - Enemy decks are unchanged.
+
+## 2026-12-07 — Arena HP from the fielded Siegelings
+- Campaign Arena fights no longer use a flat 50 / 25 HP. Each side's HP is the total ♥ health of the Siegelings it fields (`CampaignService.sideHealth`); the old flat value is only a fallback for an empty board. Applies to the player and every Arena foe (knights, rivals, ambushes, wild duels, Legendaries, Akhar). Siege (wild roaming) battles are unchanged.

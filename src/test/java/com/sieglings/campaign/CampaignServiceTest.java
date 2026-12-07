@@ -394,4 +394,15 @@ class CampaignServiceTest {
         Map<String, Object> view = campaign.runView(run);
         assertEquals(4, ((List<?>) view.get("strategies")).size());
     }
+
+    @Test
+    void arenaHealthIsTheFieldedSiegelingsTotalHealth() {
+        com.sieglings.model.SieglingCard a = new com.sieglings.model.SieglingCard(); a.setHealth(12);
+        com.sieglings.model.SieglingCard b = new com.sieglings.model.SieglingCard(); b.setHealth(9);
+        com.sieglings.model.SieglingCard c = new com.sieglings.model.SieglingCard(); c.setHealth(15);
+        var board = List.of(new GameService.GauntletPlacement(a, 0, 0), new GameService.GauntletPlacement(b, 0, 1),
+                new GameService.GauntletPlacement(c, 1, 1));
+        assertEquals(36, CampaignService.sideHealth(board, 50));
+        assertEquals(50, CampaignService.sideHealth(List.of(), 50));
+    }
 }
