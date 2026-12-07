@@ -1,5 +1,28 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026 **Siege resume screen: hero card and mode banners.**
+  - **What changed.** The resume screen (`adventure.html`, one plate per save slot) read as quiet info panels. Now:
+    - **Saved run, a hero card:**
+      - A pulsing "● Run in progress" kicker and the mode name in big italic display type with a gradient fill.
+      - The sub-line carries the tier, the week or the Endless score.
+      - The floor is a tilted stamp.
+      - The warband is a row of portrait tiles (level, name, HP bar) instead of info panels.
+      - A light turns around the card's rim.
+      - On portrait phones the scene drifts slowly, and Start Over sits on the gold row.
+      - A battle in progress pulses red.
+    - **Empty modes, banners:** "New run" kicker, big title, blurb, and one round ▶ Start button. A sheen sweeps across each banner once.
+    - **Entrance:** plates rise in one after another (`--rs-i`).
+    - **Reduced motion:** all of these animations stop.
+  - **Files:**
+    - `adventure.js?v=215`: `resumeTitleHtml`, `resumeRunSub` and slot titles.
+    - `siege-next.css?v=31`: the "resume impact" layer at the end.
+    - Also: `shield-navigation.css` was still `?v=38` on 7 pages (adventure, index, dominion and previews); all now load v39.
+  - **Verified.** Playwright with mocked saves:
+    - Phone portrait, 430x932: one save, and two saves.
+    - Desktop, 1280x800.
+    - Landscape phone, 932x430: the gold chip under the dock is the same as before this change.
+    - No page errors.
+
 - December 7, 2026 **Arena FAB card face: centred art, smooth tray opening.**
   - **Centred art.** Hand-card art is usually a transparent sprite sitting low in a tall canvas (Shellpack's turtle fills the bottom 40%), so the knight crop (`center 18%`, 1.35x) showed empty sky or a sliver of the creature.
     - `setFabFace` gains a `card` mode: the whole image is contained and framed by a `--sn-face-fit` transform.

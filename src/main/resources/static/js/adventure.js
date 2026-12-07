@@ -924,16 +924,34 @@
   // The three save slots, in the order their cards stand. An empty slot's card
   // starts that mode; a saved one resumes or restarts it.
   var RUN_SLOTS = [
-    { kind: 'siege', badge: '🏳️ Adventure', mode: 'STANDARD',
+    { kind: 'siege', badge: '🏳️ Adventure', title: 'Adventure', icon: '🏳️', mode: 'STANDARD',
       blurb: 'Pick a SiegeKnight, assemble a Warband and push through the expedition.' },
-    { kind: 'bg', badge: '⚔️ Battlegrounds', mode: 'BATTLEGROUNDS',
+    { kind: 'bg', badge: '⚔️ Battlegrounds', title: 'Battlegrounds', icon: '⚔️', mode: 'BATTLEGROUNDS',
       blurb: 'Take veterans banked from Siege into a higher-stakes run.' },
-    { kind: 'endless', badge: '♾️ Endless', mode: 'ENDLESS',
+    { kind: 'endless', badge: '♾️ Endless', title: 'Endless', icon: '♾️', mode: 'ENDLESS',
       blurb: 'A road that never ends. Play until the warband falls and bank your score.' },
     // Started from Events, so its plate only appears while a run is saved.
-    { kind: 'weekly', badge: '🏆 Weekly Challenge', mode: 'WEEKLY', savedOnly: true,
+    { kind: 'weekly', badge: '🏆 Weekly Challenge', title: 'Weekly Challenge', icon: '🏆', mode: 'WEEKLY', savedOnly: true,
       blurb: 'This week’s seeded Endless run with a set team.' }
   ];
+
+  /** A plate's display title: the mode in big type, with a kicker line above it. */
+  function resumeTitleHtml(kicker, name, sub) {
+    return '<div class="rs-title">' +
+      '<span class="rs-kicker">' + kicker + '</span>' +
+      '<span class="rs-name">' + esc(name) + '</span>' +
+      (sub ? '<span class="rs-sub">' + esc(sub) + '</span>' : '') +
+      '</div>';
+  }
+
+  /** The line under a saved run's title: what sets this save apart. */
+  function resumeRunSub(run) {
+    var kind = runSlotKind(run);
+    if (kind === 'bg') return 'Tier ' + (['I', 'II', 'III', 'IV', 'V'][(run.bgTier || 1) - 1] || run.bgTier);
+    if (kind === 'weekly') return run.challengeWeek || '';
+    if (kind === 'endless') return '★ ' + fmtNum(run.score || 0) + ' score';
+    return '';
+  }
 
   /** The boot check found saves: one card per slot, saved or not. */
   function renderResumePrompt(saves) {
@@ -959,25 +977,35 @@
       afterRunApplied(run);
     }
     $('resumeContinueBtn').onclick = function () { resume(saves[0]); };
+    var order = 0;
     RUN_SLOTS.forEach(function (slot) {
       var run = saves.filter(function (r) { return runSlotKind(r) === slot.kind; })[0];
       if (!run) {
-        if (!slot.savedOnly) host.appendChild(emptySlotCard(slot));
+        if (!slot.savedOnly) {
+          var empty = emptySlotCard(slot);
+          empty.style.setProperty('--rs-i', order++);
+          host.appendChild(empty);
+        }
         return;
       }
       var node = (run.map || []).find(function (n) { return n.id === run.currentNodeId; });
       var floor = node ? (node.row + 1) : 1;
       var card = el('div', 'resume-summary resume-save ' + runSlotKind(run));
+      card.style.setProperty('--rs-i', order++);
       var strip = el('div', 'party-strip');
       var meta = el('div', 'resume-meta');
       meta.innerHTML = '<span class="gold-chip"><img class="gold-coin" src="/img/ui/home-stats/siegecoin.png" alt="" aria-hidden="true">' + (run.gold || 0) + '</span>' +
-        '<span>📍 Floor ' + floor + '</span>' +
+        '<span class="resume-floor-text">📍 Floor ' + floor + '</span>' +
         (run.mode === 'ENDLESS' ? '<span class="resume-score-chip">★ ' + fmtNum(run.score || 0) + '</span>' : '') +
         (run.battle
           ? '<span class="resume-battle-chip">⚔ Battle in progress · Round ' +
             (run.battle.roundNumber || 1) + '</span>'
           : '');
-      var head = el('div', 'resume-save-head', runSlotBadge(run));
+      // Big mode title over the art, a live "in progress" kicker and the floor
+      // as a stamp (siege-next.css "resume impact").
+      var head = el('div', 'resume-save-head',
+        resumeTitleHtml('<i class="rs-live" aria-hidden="true"></i>Run in progress', slot.title, resumeRunSub(run)) +
+        '<div class="rs-floor" aria-label="Floor ' + floor + '"><small>Floor</small><b>' + floor + '</b></div>');
       var actions = el('div', 'resume-save-actions');
       if (saves.length > 1) {
         var go = el('button', 'siege-btn primary', 'Continue ▸');
@@ -987,7 +1015,7 @@
       } else {
         actions.classList.add('is-solo');
       }
-      var drop = el('button', 'siege-btn', 'Start Over');
+      var drop = el('button', 'siege-btn rs-restart', '↺ Start Over');
       drop.type = 'button';
       drop.addEventListener('click', function () { restartRun(run.token); });
       actions.appendChild(drop);
@@ -1005,10 +1033,11 @@
   function emptySlotCard(slot) {
     var card = el('div', 'resume-summary resume-save resume-empty ' + slot.kind);
     card.appendChild(el('div', 'resume-save-head',
-      '<span class="run-slot-badge ' + slot.kind + '">' + slot.badge + '</span>'));
+      resumeTitleHtml(slot.icon + ' New run', slot.title, '')));
     card.appendChild(el('p', 'resume-empty-blurb', slot.blurb));
     var actions = el('div', 'resume-save-actions is-solo');
-    var start = el('button', 'siege-btn primary', 'New run');
+    var start = el('button', 'siege-btn primary rs-go', '<span>Start</span><b aria-hidden="true">▶</b>');
+    start.setAttribute('aria-label', 'Start a new ' + slot.title + ' run');
     start.type = 'button';
     start.addEventListener('click', function () { startFreshRun(slot.mode); });
     actions.appendChild(start);
