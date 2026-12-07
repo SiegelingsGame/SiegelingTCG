@@ -1088,7 +1088,9 @@
       try {
         renderSetup();
         // A resume card's New run names its mode: skip the picker into it.
-        if (pending === 'BATTLEGROUNDS') {
+        if (pending && COMING_SOON[pending]) {
+          comingSoon(pending);
+        } else if (pending === 'BATTLEGROUNDS') {
           refreshBattlegroundsEntry();
           openBattlegroundsModal();
         } else if (pending) {
@@ -1115,6 +1117,7 @@
     var chooseBattlegroundsMode = $('chooseBattlegroundsMode');
     if (chooseBattlegroundsMode) {
       chooseBattlegroundsMode.addEventListener('click', function () {
+        if (comingSoon('BATTLEGROUNDS')) return;
         refreshBattlegroundsEntry();
         openBattlegroundsModal();
       });
@@ -1565,14 +1568,50 @@
      has the same Back / FAB / forward dock. Battlegrounds stays a dialog (its
      requirements), not a pick. The pick's scene is the setup screen's backdrop. */
   var MODE_CARDS = { STANDARD: 'chooseSiegeMode', ENDLESS: 'chooseEndlessMode', TUTORIAL: 'chooseTutorialMode' };
+  /* Temporary: modes closed to new runs while they are reworked. Their cards show
+     "Coming soon" and cannot start a run; a run already saved still resumes.
+     Set an entry to false to reopen it. */
+  var COMING_SOON = { ENDLESS: true, BATTLEGROUNDS: true };
+  var COMING_SOON_NAME = { ENDLESS: 'Endless', BATTLEGROUNDS: 'Battlegrounds' };
+  function comingSoon(mode) {
+    if (!COMING_SOON[mode]) return false;
+    toast((COMING_SOON_NAME[mode] || 'This mode') + ' is coming soon.');
+    return true;
+  }
+  /** Marks the closed modes' cards; called with every setup render. */
+  function applyComingSoon() {
+    [['ENDLESS', 'chooseEndlessMode', 'modeEndlessMeta'], ['BATTLEGROUNDS', 'chooseBattlegroundsMode', 'modeBgMeta']]
+      .forEach(function (row) {
+        var card = $(row[1]);
+        if (!card) return;
+        var soon = !!COMING_SOON[row[0]];
+        card.classList.toggle('is-coming-soon', soon);
+        if (soon) {
+          card.setAttribute('aria-disabled', 'true');
+          var meta = $(row[2]);
+          if (meta) meta.textContent = 'Coming soon';
+        } else {
+          card.removeAttribute('aria-disabled');
+        }
+      });
+    var bgStatus = $('modeBgStatus');
+    if (bgStatus && COMING_SOON.BATTLEGROUNDS) { bgStatus.textContent = 'Soon'; bgStatus.classList.remove('ready'); }
+    var bgLock = $('bgEntryLock');
+    if (bgLock && COMING_SOON.BATTLEGROUNDS) { bgLock.textContent = 'Coming soon'; bgLock.classList.remove('ready'); }
+    var bgEntry = $('battlegroundsEntry');
+    if (bgEntry) bgEntry.classList.toggle('is-coming-soon', !!COMING_SOON.BATTLEGROUNDS);
+  }
   var MODE_NEXT = { STANDARD: 'Choose Knight ▸', ENDLESS: 'Choose Knight ▸', TUTORIAL: 'Start Tutorial ▸' };
   var MODE_ART = { STANDARD: 'siege', ENDLESS: 'endless', TUTORIAL: 'tutorial' };
   function pickMode(mode) {
+    if (comingSoon(mode)) return;
     state.modePick = mode;
     syncModePick();
   }
   function syncModePick() {
     if (!MODE_CARDS[state.modePick]) state.modePick = isEndlessSetup() ? 'ENDLESS' : 'STANDARD';
+    if (COMING_SOON[state.modePick]) state.modePick = 'STANDARD';
+    applyComingSoon();
     var pick = state.modePick;
     Object.keys(MODE_CARDS).forEach(function (mode) {
       var card = $(MODE_CARDS[mode]);
@@ -1595,6 +1634,7 @@
 
   /** Siege and Endless share the knight and warband steps; the mode decides their rules. */
   function chooseRunMode(mode) {
+    if (comingSoon(mode)) mode = 'STANDARD';
     var endless = mode === 'ENDLESS';
     if (endless !== isEndlessSetup()) {
       // A standard warband is an exact muster and an Endless team is 1-3 with
@@ -2057,6 +2097,7 @@
   function vetKey(v) { return String(v.teamId) + '|' + String(v.sourceCardId); }
 
   function openBattlegroundsModal() {
+    if (comingSoon('BATTLEGROUNDS')) return;
     var modal = $('bgModal');
     if (!modal) return;
     var ready = battlegroundsReady();
@@ -2468,6 +2509,7 @@
     renderEndlessVeterans();
     refreshSetupFooter();
     refreshBattlegroundsEntry();
+    applyComingSoon();
     updateWarbandMeta();
   }
 

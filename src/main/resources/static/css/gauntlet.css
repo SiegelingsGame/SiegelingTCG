@@ -1135,3 +1135,17 @@ body:not([data-screen="start"]) {
 /* The card sheet and toasts sit above the dock and the FAB. */
 .gt-sheet { z-index: 90; }
 .gt-toast { z-index: 95; }
+
+/* Temporary "Coming soon" notice (gauntlet.js COMING_SOON): the deck and knight
+   picks stay visible but dimmed, and the start button is locked. */
+.gt-coming-soon {
+    display: grid; gap: 4px; justify-items: center; text-align: center;
+    margin: 4px auto 8px; padding: 12px 18px; max-width: 520px;
+    border-radius: 14px; border: 2px solid #ffd25a;
+    background: rgba(255, 210, 90, .12); color: #fff3cf;
+}
+.gt-coming-soon[hidden] { display: none; }
+.gt-coming-soon b { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: #ffd25a; }
+.gt-coming-soon p { margin: 0; font-size: 13px; opacity: .9; }
+body.gt-coming-soon #screenStart #gtDecks,
+body.gt-coming-soon #screenStart #gtKnights { opacity: .45; filter: grayscale(.6); pointer-events: none; }

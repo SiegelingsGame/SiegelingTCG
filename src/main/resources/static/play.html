@@ -32,7 +32,7 @@
          equal-specificity rules in it are meant to win. -->
     <link rel="stylesheet" href="/css/shield-navigation.css?v=39">
     <link rel="stylesheet" href="/css/hub-music.css?v=9">
-    <link rel="stylesheet" href="/css/play-next.css?v=33">
+    <link rel="stylesheet" href="/css/play-next.css?v=34">
     <link rel="stylesheet" href="/css/coach.css?v=7">
     <!-- Pre-load loading-gate styles so the splash covers the loadout
          screen on the very first Start Battle press - the lazy-injected
@@ -857,11 +857,11 @@
                             <span class="battle-mode-description">Take on the AI and put your deck to the test.</span>
                             <span class="battle-mode-meta">Play at your own pace</span>
                         </button>
-                        <button class="battle-mode-card battle-mode-gauntlet" id="gauntletMatchTab" type="button" onclick="setMatchMode('gauntlet')" aria-pressed="false">
+                        <button class="battle-mode-card battle-mode-gauntlet is-coming-soon" id="gauntletMatchTab" type="button" onclick="setMatchMode('gauntlet')" aria-pressed="false" aria-disabled="true">
                             <span class="battle-mode-kicker">Roguelike climb</span>
                             <span class="battle-mode-title">Gauntlet</span>
                             <span class="battle-mode-description">Draft 10 cards. Grow your deck as you climb.</span>
-                            <span class="battle-mode-meta">Draft your climb</span>
+                            <span class="battle-mode-meta">Coming soon</span>
                         </button>
                         <button class="battle-mode-card battle-mode-tutorial" id="tutorialMatchTab" type="button" onclick="setMatchMode('tutorial')" aria-pressed="false">
                             <span class="battle-mode-kicker">Guided match</span>
@@ -1056,7 +1056,7 @@
     <script src="/js/arena-tutorial.js?v=58"></script>
     <script src="/js/knight-tutorial.js?v=3"></script>
 <script src="/js/shield-navigation.js?v=18"></script>
-<script src="/js/game.js?v=400"></script>
+<script src="/js/game.js?v=401"></script>
     <script src="/js/play-mode-picker.js?v=6"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,

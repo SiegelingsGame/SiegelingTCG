@@ -1832,3 +1832,26 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
   width:100% !important; height:auto !important; min-width:0 !important; max-width:none !important;
   margin:0 !important; aspect-ratio:var(--card-aspect-ratio, 2.5 / 3.5);
 }
+
+/* Temporary "Coming soon" mode (game.js GAUNTLET_COMING_SOON): dimmed, not pickable,
+   with a ribbon; tapping it gives a small shake instead of selecting it. */
+.battle-mode-card.is-coming-soon { position: relative; cursor: not-allowed; }
+/* A scrim greys the card's art and text; the ribbon sits above it. */
+.battle-mode-card.is-coming-soon::after {
+    content: ''; position: absolute; inset: 0; z-index: 1;
+    border-radius: inherit; pointer-events: none;
+    background: rgba(8, 12, 24, .35);
+    backdrop-filter: grayscale(.85); -webkit-backdrop-filter: grayscale(.85);
+}
+.battle-mode-card.is-coming-soon:hover { border-color: inherit; }
+.battle-mode-card.is-coming-soon::before {
+    content: 'Coming soon';
+    position: absolute; top: 10px; right: -6px; z-index: 2;
+    padding: 3px 10px;
+    font: 800 11px/1.2 system-ui, -apple-system, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+    color: #1a1208; background: #ffd25a; border-radius: 4px;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .55);
+}
+.battle-mode-card.is-soon-nudge { animation: soon-nudge .35s ease; }
+@keyframes soon-nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .battle-mode-card.is-soon-nudge { animation: none; } }

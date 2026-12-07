@@ -465,8 +465,15 @@
     return act('abandon');
   }
 
+  /* Temporary: new Gauntlet runs are closed while the mode is reworked. A run
+     already saved (this device or the account) still continues. Set to false to reopen. */
+  var COMING_SOON = true;
+
   function renderStart() {
     var options = state.options;
+    var soon = $('gtComingSoon');
+    if (soon) soon.hidden = !COMING_SOON;
+    document.body.classList.toggle('gt-coming-soon', COMING_SOON);
     var resume = $('gtResume');
     var saved = read(RUN_TOKEN_KEY);
     if (resume) resume.hidden = true;
@@ -505,7 +512,8 @@
         + '<span class="gt-pick-sub">' + esc(knight.passive ? knight.passive.name : '') + '</span></span>'
         + '</button>';
     }).join('');
-    $('gtStartBtn').disabled = !(state.deckId && state.knightId);
+    $('gtStartBtn').disabled = COMING_SOON || !(state.deckId && state.knightId);
+    if (COMING_SOON) $('gtStartBtn').textContent = 'Coming soon';
     layout(document);
   }
 
@@ -1022,7 +1030,7 @@
     });
 
     $('gtStartBtn').onclick = function () {
-      if (!state.deckId || !state.knightId) return;
+      if (COMING_SOON || !state.deckId || !state.knightId) return;
       act('start', { deckId: state.deckId, knightId: state.knightId, playerName: read('sieglingsPlayerName') || '' });
     };
     $('gtRerollBtn').onclick = function () { act('draft/reroll'); };

@@ -1155,6 +1155,26 @@ body[data-screen="setupScreen"]:has(#setupStepMode:not(.hidden)) .siege-app { pa
     font-size: 10px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none;
 }
 
+/* Temporary "Coming soon" modes (adventure.js COMING_SOON): Endless and
+   Battlegrounds are dimmed, can't be picked, and carry a ribbon. */
+#setupStepMode .mode-card.is-coming-soon { position: relative; cursor: not-allowed; }
+/* Grey the art and the text, not the card itself, so the ribbon keeps its colour. */
+#setupStepMode .mode-card.is-coming-soon > * { filter: grayscale(.8) brightness(.75); }
+/* The art is the card's background; its ::before scrim greys what is under it. */
+body #setupStepMode .mode-card.is-coming-soon::before {
+    backdrop-filter: grayscale(.85) brightness(.8); -webkit-backdrop-filter: grayscale(.85) brightness(.8);
+}
+#setupStepMode .mode-card.is-coming-soon .mode-card-status { display: none; }
+#setupStepMode .mode-card.is-coming-soon::after {
+    content: 'Coming soon';
+    position: absolute; inset: 10px -6px auto auto; z-index: 3;
+    width: auto; height: auto;
+    padding: 3px 10px;
+    font: 800 11px/1.2 system-ui, -apple-system, sans-serif; letter-spacing: .06em; text-transform: uppercase;
+    color: #1a1208; background: #ffd25a; border-radius: 4px;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .55);
+}
+.bg-entry.is-coming-soon { filter: grayscale(.75) brightness(.8); cursor: not-allowed; }
 /* ---- upgrade offers show the real card ----
    The victory reward's Upgrade, the camp's Sharpen and the smith's Chisel draw
    the deck card as the hand draws it (adventure.js upgradePreviewNode), the
