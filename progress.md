@@ -9600,3 +9600,8 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 
 ## 2026-12-07 — No long-press text highlight
 - A long press (e.g. holding the FAB for the S menu) no longer starts iOS/Android text selection, the Copy / Look Up bar or the image-save callout: `html { user-select: none; -webkit-touch-callout: none }` in `style.css`, `shield-navigation.css`, `keep.css` and `chronicles.css`. Inputs, text areas, editable fields and anything marked `.sg-selectable` stay selectable.
+
+## 2026-12-07 — Walking HUD in the website's glass theme
+- The location bar and party cards now sit in one left column (`.cm-hud-top`) that stops short of the minimap, so the message no longer runs under it; long messages wrap to two lines and push the party cards down.
+- Restyled in the hub's look: frosted translucent panels, thin light rims, soft shadows; the place name follows the Settings UI colour (`--cm-gold`). Party cards are glass with an element-coloured top edge. The minimap gets the same rim.
+- A now-playing pill (waveform + song, tinted by the song's element, animated while playing) sits under the minimap, like the home screen's music line; tapping it opens the Music panel.

@@ -271,7 +271,7 @@
       this.root.className = 'cm-road-map';
       this.root.innerHTML = '<canvas class="cm-road-view" aria-label="Adventure map"></canvas>' +
         '<div class="cm-road-labels" aria-hidden="true"></div>' +
-        '<div class="cm-road-hud"><strong></strong><span></span><p role="status"></p></div>' +
+        '<div class="cm-hud-top"><div class="cm-road-hud"><strong></strong><span></span><p role="status"></p></div></div>' +
         '<div class="cm-road-stick" role="group" aria-label="Move Squire Bob"><i></i></div>';
       this.canvas = this.root.querySelector('canvas');
       this.ctx = this.canvas.getContext('2d', { alpha: false });
