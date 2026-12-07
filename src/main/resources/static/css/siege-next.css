@@ -1265,6 +1265,8 @@ body[data-screen="setupScreen"]:has(#setupStepMode:not(.hidden)) .siege-app { pa
 }
 @media (prefers-reduced-motion: reduce) {
     .playcard.up-tier::after { animation: none; opacity: .85; }
+}
+
 /* ---- resume impact ----
    The resume screen read as three quiet info panels. Each plate now leads with
    its mode in big italic display type over the art; a saved run is a hero card
