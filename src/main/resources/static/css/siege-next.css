@@ -1154,3 +1154,69 @@ body[data-screen="setupScreen"]:has(#setupStepMode:not(.hidden)) .siege-app { pa
     padding: 4px 9px; border-radius: 999px; background: #fff0ca; color: #261632;
     font-size: 10px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none;
 }
+
+/* ---- upgrade offers show the real card ----
+   The victory reward's Upgrade, the camp's Sharpen and the smith's Chisel draw
+   the deck card as the hand draws it (adventure.js upgradePreviewNode), the
+   card now beside the card the upgrade makes, instead of a glyph and a line. */
+.upgrade-preview {
+    display: grid;
+    /* The upgraded card leads: larger, with the arrow tucked over the seam. */
+    grid-template-columns: minmax(0, .8fr) 0 minmax(0, 1fr);
+    align-items: end;
+    gap: 8px;
+    width: calc(100% + 16px);
+    margin: 6px -8px 8px;
+}
+.upgrade-preview-arrow { position: relative; z-index: 2; align-self: center; justify-self: center; }
+.upgrade-preview-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.upgrade-preview-tag {
+    font: 900 10px/1 system-ui, -apple-system, sans-serif;
+    letter-spacing: .16em; text-transform: uppercase;
+    padding: 4px 8px; border-radius: 999px;
+    color: rgba(255, 255, 255, .78);
+    background: rgba(4, 8, 20, .55);
+    border: 1px solid rgba(255, 255, 255, .18);
+}
+.upgrade-preview-slot.is-after .upgrade-preview-tag {
+    color: #1b1206;
+    background: linear-gradient(160deg, #ffe39a, #f2b84b);
+    border-color: rgba(255, 228, 150, .9);
+    box-shadow: 0 0 12px rgba(255, 196, 80, .55);
+}
+.upgrade-preview .playcard.upgrade-face,
+.upgrade-preview .playcard.upgrade-face.pc-framed {
+    width: 100%; height: auto; aspect-ratio: 5 / 7;
+    margin: 0; padding: 0;
+    transform: none; cursor: inherit; touch-action: auto;
+    scroll-snap-align: none;
+    pointer-events: none;
+}
+.upgrade-preview-slot.is-before .playcard.upgrade-face { filter: saturate(.75) brightness(.86); }
+.upgrade-preview-slot.is-after .playcard.upgrade-face {
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .5), 0 0 0 2px rgba(255, 214, 110, .9), 0 0 22px rgba(255, 196, 80, .55);
+    animation: upgrade-glow 2.4s ease-in-out infinite;
+}
+@keyframes upgrade-glow {
+    50% { box-shadow: 0 8px 20px rgba(0, 0, 0, .5), 0 0 0 2px rgba(255, 228, 150, 1), 0 0 30px rgba(255, 196, 80, .8); }
+}
+.upgrade-preview-arrow span {
+    display: grid; place-items: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    font-size: 14px; color: #1b1206;
+    background: linear-gradient(160deg, #ffe39a, #f2b84b);
+    box-shadow: 0 3px 0 rgba(4, 6, 16, .8);
+}
+/* Smith: the faces lead, the change is spelled out under them. */
+.upgrade-choice-card.has-upgrade-preview { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.upgrade-choice-card .upgrade-change {
+    font-weight: 800; font-size: 12.5px; text-align: center; color: #ffe39a;
+}
+/* What the upgrade changed lights up on the upgraded face. */
+.upgrade-face.value-up .pcf-main .pcf-eff { color: #ffe39a; text-shadow: 0 0 8px rgba(255, 196, 80, .8); }
+.upgrade-face.cost-down .pcf-cost { box-shadow: 0 0 0 2px #ffe39a, 0 0 10px rgba(255, 196, 80, .8); }
+@media (prefers-reduced-motion: reduce) {
+    .upgrade-preview-slot.is-after .playcard.upgrade-face { animation: none; }
+}
+/* A shop offer can be a full-width card: keep the faces at hand size there. */
+.camp-card .upgrade-preview { max-width: 280px; margin-left: auto; margin-right: auto; width: 100%; }

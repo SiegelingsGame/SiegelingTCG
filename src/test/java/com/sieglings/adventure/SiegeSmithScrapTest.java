@@ -139,6 +139,36 @@ class SiegeSmithScrapTest {
         assertEquals(1, remaining.templateIndex);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void upgradeOffersCarryTheCardFacesBeforeAndAfter() {
+        SiegeRun run = new SiegeRun("upgrade-faces");
+        AbilitySpec spark = new AbilitySpec("spark", "Spark", Element.FIRE, Effect.DAMAGE, 4,
+                TargetKind.ENEMY_SINGLE, 1, "4 fire damage.");
+        run.getDeckTemplates().add(new SiegeCard("c-spark", "ally-0", spark));
+        AbilitySpec up = content.upgradeSpec(spark);
+
+        run.setInSmith(true);
+        run.getSmithOptions().add(CampOption.smith("s0", "CHISEL", "Chisel Spark", "Spark → " + up.name(),
+                Element.FIRE, 0, 30));
+        run.getPendingRewards().add(RewardOption.upgrade("r0", "Upgrade Spark", "Spark gets stronger.",
+                Element.FIRE, 0));
+
+        Map<String, Object> state = service.serialize(run);
+        Map<String, Object> smith = (Map<String, Object>) state.get("smith");
+        Map<String, Object> chisel = ((java.util.List<Map<String, Object>>) smith.get("options")).get(0);
+        Map<String, Object> reward = ((java.util.List<Map<String, Object>>) state.get("pendingRewards")).get(0);
+        for (Map<String, Object> offer : java.util.List.of(chisel, reward)) {
+            Map<String, Object> from = (Map<String, Object>) offer.get("upgradeFrom");
+            Map<String, Object> to = (Map<String, Object>) offer.get("upgradeTo");
+            assertEquals("Spark", from.get("name"));
+            assertEquals(4, from.get("value"));
+            assertEquals(up.name(), to.get("name"));
+            assertEquals(up.value(), to.get("value"));
+            assertEquals("ally-0", to.get("ownerId"));
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void registerRun(SiegeRun run) throws Exception {
         Map<String, Object> runs = (Map<String, Object>) getField(service, "runs");
