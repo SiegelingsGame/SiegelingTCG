@@ -22008,7 +22008,7 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray .drawer-handle {
    on the same circle as the flank rims throughout the transition. */
 body.gameplay-active.arena-fab-docked {
     --arena-tray-iris-at: 50% calc(100% + var(--sn-flank-h, 56px) / 2);
-    --arena-tray-opening: 420ms cubic-bezier(.24, .72, .28, 1);
+    --arena-tray-opening: 480ms cubic-bezier(.22, .8, .26, 1);
     --arena-tray-closing: 260ms cubic-bezier(.45, 0, .65, 1);
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray {
@@ -22030,11 +22030,14 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.drawer-dragging {
 }
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > * {
     opacity: 0;
-    transition: opacity 140ms ease-in;
+    transform: translateY(14px) scale(.985);
+    transition: opacity 140ms ease-in, transform 140ms ease-in;
 }
+/* Content rises in behind the iris rather than popping. */
 body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
     opacity: 1;
-    transition: opacity 230ms ease-out 90ms;
+    transform: none;
+    transition: opacity 260ms ease-out 110ms, transform 420ms cubic-bezier(.2, .8, .25, 1) 80ms;
 }
 
 /* A discrete display transition keeps the hidden attribute authoritative
@@ -22075,6 +22078,7 @@ body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
     body.gameplay-active.arena-fab-docked .drawer.is-fab-tray > *,
     body.gameplay-active.arena-fab-docked .drawer.is-fab-tray.visible > * {
         clip-path: none;
+        transform: none;
         transition: opacity 150ms linear;
     }
     body.gameplay-active.arena-fab-docked .arena-fab-options,

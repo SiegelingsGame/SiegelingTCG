@@ -302,12 +302,20 @@
     // shield opens (knight → options menu; Siegelings center → shield).
     var faceSwapTimer = 0;
     var faceSwapToken = 0;
-    function applyFabFace(mode, src, alt, label) {
+    // opts.fit: a CSS transform framing a card's art in the circle ('card' mode).
+    function applyFabFit(img, fit) {
+      if (!img) return;
+      if (fit) img.style.setProperty('--sn-face-fit', fit);
+      else img.style.removeProperty('--sn-face-fit');
+    }
+    function applyFabFace(mode, src, alt, label, fit) {
       var img = fab.querySelector('.sn-emblem > img:not(.sn-face-outgoing)');
       fab.dataset.face = mode;
       fab.classList.toggle('sn-fab-knight', mode === 'knight');
+      fab.classList.toggle('sn-fab-card', mode === 'card');
       if (!img) return;
-      if ((mode === 'knight' || mode === 'icon') && src) {
+      applyFabFit(img, mode === 'card' ? fit : '');
+      if ((mode === 'knight' || mode === 'icon' || mode === 'card') && src) {
         img.src = src;
         img.alt = alt || '';
         fab.setAttribute('aria-label', label || 'Battle options');
@@ -321,7 +329,10 @@
       opts = opts || {};
       // 'icon': another emblem in the S's frame (e.g. Siege's search face),
       // shown like the S rather than as a cropped knight portrait.
-      var mode = opts.mode === 'knight' ? 'knight' : (opts.mode === 'icon' && opts.src ? 'icon' : 'siegelings');
+      // 'card': a hand card's art, framed by opts.fit (Arena's picked card).
+      var mode = opts.mode === 'knight' ? 'knight'
+        : ((opts.mode === 'icon' || opts.mode === 'card') && opts.src ? opts.mode : 'siegelings');
+      var fit = mode === 'card' ? (opts.fit || '') : '';
       var src = (mode !== 'siegelings' && opts.src) ? opts.src : SIEGELINGS_ICON;
       var alt = (mode !== 'siegelings') ? (opts.alt || '') : '';
       var label = opts.label || (mode === 'knight' ? 'Battle options' : 'Summon navigation');
@@ -330,11 +341,13 @@
       var prevMode = fab.dataset.face || 'siegelings';
       var prevSrc = img ? img.getAttribute('src') : '';
       if (!img) {
-        applyFabFace(mode, src, alt, label);
+        applyFabFace(mode, src, alt, label, fit);
         return;
       }
-      // Same face — only refresh label / aria.
+      // Same face — only refresh label / aria (and a card's framing, which
+      // eases into place once its art has been measured).
       if (prevMode === mode && prevSrc === src) {
+        if (mode === 'card') { applyFabFit(img, fit); fab.setAttribute('aria-label', label); return; }
         if (mode === 'knight') fab.setAttribute('aria-label', label);
         else if (!desired) fab.setAttribute('aria-label', label);
         return;
@@ -350,7 +363,7 @@
         var stale = emblem.querySelector('.sn-face-outgoing');
         if (stale) stale.remove();
         img.classList.remove('sn-face-incoming', 'is-in');
-        applyFabFace(mode, src, alt, label);
+        applyFabFace(mode, src, alt, label, fit);
         return;
       }
       // Crossfade: keep the old portrait as an absolute overlay while the new
@@ -364,11 +377,11 @@
       fab.classList.toggle('sn-fab-face-slow', !!opts.slow);
 
       var outgoing = img.cloneNode(true);
-      outgoing.className = 'sn-face-outgoing' + (prevMode === 'knight' ? ' is-knight' : ' is-siegelings');
+      outgoing.className = 'sn-face-outgoing' + (prevMode === 'knight' ? ' is-knight' : (prevMode === 'card' ? ' is-card' : ' is-siegelings'));
       outgoing.removeAttribute('id');
       emblem.insertBefore(outgoing, img);
 
-      applyFabFace(mode, src, alt, label);
+      applyFabFace(mode, src, alt, label, fit);
       img.classList.add('sn-face-incoming');
       fab.classList.add('sn-fab-face-swap');
       // Pin the incoming face at its "from" styles without transitioning from the
