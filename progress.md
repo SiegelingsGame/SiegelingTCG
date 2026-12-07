@@ -1,5 +1,6 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026: Temporarily closed Siege Endless, Siege Battlegrounds and the Gauntlet to new runs. Their mode cards show a "Coming soon" ribbon, are greyed out and cannot be picked (Siege shows a toast); the Gauntlet page shows a notice and locks its start button. Runs already saved still resume. Reopen with COMING_SOON in adventure.js and gauntlet.js and GAUNTLET_COMING_SOON in game.js.
 - December 7, 2026 **Arena FAB card face: centred art, smooth tray opening.**
   - **Centred art.** Hand-card art is usually a transparent sprite sitting low in a tall canvas (Shellpack's turtle fills the bottom 40%), so the knight crop (`center 18%`, 1.35x) showed empty sky or a sliver of the creature.
     - `setFabFace` gains a `card` mode: the whole image is contained and framed by a `--sn-face-fit` transform.

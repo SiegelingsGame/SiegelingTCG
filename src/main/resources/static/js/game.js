@@ -12404,7 +12404,20 @@ function switchLoadoutMode(mode) {
     updateLoadoutSummary();
 }
 
+/* Temporary: the Gauntlet is closed to new runs while it is reworked. Its Arena
+   card reads "Coming soon" and cannot be picked; set to false to reopen. */
+const GAUNTLET_COMING_SOON = true;
+
 function setMatchMode(mode) {
+    if (mode === 'gauntlet' && GAUNTLET_COMING_SOON) {
+        const card = document.getElementById('gauntletMatchTab');
+        if (card) {
+            card.classList.remove('is-soon-nudge');
+            void card.offsetWidth;
+            card.classList.add('is-soon-nudge');
+        }
+        return;
+    }
     matchMode = mode;
     currentRoomStatus = null;
     loadoutErrorMessage = '';
