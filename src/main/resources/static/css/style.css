@@ -4317,8 +4317,19 @@ body.battle-inline-dock .battle-queue-actions {
     box-shadow: 0 2px 0 var(--queue-owner-color), 0 4px 6px rgba(0, 0, 0, 0.45);
 }
 
-.battle-card-queue-item.is-mine { --queue-owner-color: #589b80; }
-.battle-card-queue-item.is-theirs { --queue-owner-color: #aa6a65; }
+.battle-card-queue-item.is-mine { --queue-owner-color: #3f9fe0; }
+.battle-card-queue-item.is-theirs { --queue-owner-color: #e0453b; }
+/* Owner frame + corner tag, so twin cards on both boards stay apart (blue = you, red = foe). */
+.battle-card-queue-item::before {
+    content: ""; position: absolute; inset: -2px; z-index: 1; border-radius: 9px; pointer-events: none;
+    box-shadow: inset 0 0 0 2px var(--queue-owner-color);
+}
+.battle-card-queue-item.is-theirs .battle-card-queue-face { box-shadow: inset 0 0 14px rgba(224, 69, 59, 0.55); border-radius: 7px; }
+.battle-card-queue-owner {
+    position: absolute; top: 2px; left: 2px; z-index: 2; padding: 0 4px; border-radius: 4px;
+    font: 900 8px/1.4 system-ui, sans-serif; letter-spacing: .06em; color: #fff;
+    background: var(--queue-owner-color); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); pointer-events: none;
+}
 
 /* Speed / freeze flags on the turn-order queue (game.js battleQueueSpeedFlag). */
 .battle-card-queue-flag {

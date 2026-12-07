@@ -19182,6 +19182,7 @@ function renderBattleCardQueue() {
             + ` title="${escapeHtmlAttribute(description)}"${index === 0 ? ' aria-current="step"' : ''}>`
             + `<span class="battle-card-queue-label">${escapeHtml(description)}</span>`
             + `<div class="battle-card-queue-face" aria-hidden="true">${buildArenaBoardCardMarkup(cell)}</div>`
+            + `<span class="battle-card-queue-owner" aria-hidden="true">${entry.mine ? 'YOU' : 'FOE'}</span>`
             + (flag ? `<span class="battle-card-queue-flag" aria-hidden="true">${flag.badge}</span>` : '')
             + '</li>';
     }).join('');
