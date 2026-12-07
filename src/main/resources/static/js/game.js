@@ -11440,6 +11440,12 @@ function wireArenaBattleFab(nav) {
             closeArenaFabMenu();
             return true;
         }
+        // The FAB wears the picked hand card: open that card's view tray.
+        const picked = !arenaFabMenuOpen && getArenaFabPickedHandCard();
+        if (picked) {
+            openHandCardPreview(picked.handIndex);
+            return true;
+        }
         if (!arenaFabMenuOpen) {
             openArenaFabMenu();
             return true;
@@ -11989,6 +11995,21 @@ function getArenaFabActingSiegeling() {
     };
 }
 
+function getArenaFabPickedHandCard() {
+    if (gameState?.currentPhase !== 'SETUP' || gameState?.gameOver) return null;
+    if (selectedHandIndex == null || !selectedCard) return null;
+    if (document.body.classList.contains('arena-fab-tray-open')) return null;
+    const card = gameState.player?.hand?.[selectedHandIndex];
+    if (!card || card !== selectedCard) return null;
+    const meta = getCardArtMeta(card);
+    if (!meta?.url) return null;
+    return {
+        handIndex: selectedHandIndex,
+        name: card.name || 'Card',
+        src: meta.fullCard ? sgPreferWebp(meta.url) : sgArtThumbSrc(meta.url, 256)
+    };
+}
+
 function syncArenaBattleFabFace() {
     const nav = arenaShieldNav;
     if (!nav?.setFabFace) return;
@@ -12013,6 +12034,19 @@ function syncArenaBattleFabFace() {
             src: acting.src,
             alt: acting.name,
             label: `${acting.name}'s turn`
+        });
+        return;
+    }
+    // A hand card picked for placement takes the FAB too, morphing in slowly;
+    // tapping the FAB then opens that card's view tray.
+    const picked = getArenaFabPickedHandCard();
+    if (picked) {
+        nav.setFabFace({
+            mode: 'knight',
+            src: picked.src,
+            alt: picked.name,
+            label: `View ${picked.name}`,
+            slow: true
         });
         return;
     }

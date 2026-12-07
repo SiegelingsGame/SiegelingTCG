@@ -1,5 +1,11 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026 **Arena: the picked hand card takes over the FAB.**
+  - **What changed.** During Setup, tapping a card in your hand now slowly morphs the centre FAB into that card's art (about 1.1s, against the usual 0.56s face swap). Tapping the FAB then opens the card's view tray (Card / Moves), the same as a long-press on the card. Deselecting, placing the card or opening the tray brings back the knight or S face.
+    - `game.js?v=399`: `getArenaFabPickedHandCard()`; `syncArenaBattleFabFace` shows it; the primary-click handler opens `openHandCardPreview` for it.
+    - `shield-navigation.js?v=17` and `shield-navigation.css?v=38`: `setFabFace({ slow: true })` adds `.sn-fab-face-slow` with longer crossfade timings.
+  - **Verified.** Playwright, phone viewport on `play.html` with a stubbed Setup state: the slow swap runs (outgoing face present at 300ms, gone after), the label reads "View <card>", and a FAB tap calls `openHandCardPreview` with the picked index.
+
 - December 7, 2026 **Tapping the FAB closes an open S menu.**
   - **What changed.** `shield-navigation.js?v=16`: while the shield is open, a FAB tap now closes it before any page's primary-click handler runs. The landing page's handler ignored `shieldOpen`, so after a long press opened the shield, a tap toggled the landing shelf underneath and left the shield on screen. Every page with the FAB picks up the version bump.
   - **Verified.** Playwright, phone viewport on `index.html`: a long press opens the shield and the next tap hides it. A normal tap still opens the landing shelf.
