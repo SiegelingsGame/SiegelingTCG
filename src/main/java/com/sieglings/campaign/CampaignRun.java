@@ -84,6 +84,9 @@ public class CampaignRun {
     public Map<String, Integer> templeTrials = new LinkedHashMap<>();
     /** Set while a temple Siege trial is underway: the Land whose temple it belongs to. */
     public String pendingTempleLandId;
+    /** Strategy and Deception card ids the player brings to Arena fights. Seeded from the starter's element; more are
+     *  learned at the Scout Lodge. Empty on older saves: the service seeds it on first use. */
+    public List<String> strategyCards = new ArrayList<>();
     /** Item held by each roster Siegeling. */
     public Map<String, String> equipped = new LinkedHashMap<>();
 

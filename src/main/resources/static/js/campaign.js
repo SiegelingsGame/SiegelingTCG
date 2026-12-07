@@ -1398,10 +1398,40 @@
       (passive ? '<div class="cm-ability"><span class="cm-chip">Passive</span><b>' + esc(passive.name) + '</b><p>' + esc(passive.description) + '</p></div>' : '') +
       (active ? '<div class="cm-ability"><span class="cm-chip is-gold">Active</span><b>' + esc(active.name) + '</b><p>' + esc(active.description || '') + '</p></div>' : '') +
       '<div class="cm-stats-row is-4"><span><b>' + caught + '</b>Caught</span><span><b>' + (run.seenCount || 0) + '</b>Seen</span>' +
-      '<span><b>' + (run.ralliedLandIds || []).length + '</b>Realms</span><span><b>' + sig + '</b>Sigils</span></div></div>';
+      '<span><b>' + (run.ralliedLandIds || []).length + '</b>Realms</span><span><b>' + sig + '</b>Sigils</span></div>' +
+      strategiesList(run) + '</div>';
+  }
+
+  // Strategy / Deception rows: name, kind and cost chip, rules text.
+  function supportRow(c, action) {
+    var cost = c.cost > 0 ? c.cost + ' ' + String(c.costElement || 'any').toLowerCase() : 'free';
+    return '<div class="cm-room-action cm-support"><div><b>' + esc(c.name) + ' <span class="cm-chip' + (c.kind === 'Deception' ? '' : ' is-gold') + '">' +
+      esc(c.kind) + ' · ' + esc(cost) + '</span></b><small>' + esc(c.description || '') + '</small></div>' + (action || '') + '</div>';
+  }
+
+  function strategiesList(run) {
+    var list = run.strategies || [];
+    if (!list.length) return '';
+    return '<h3 class="cm-menu-h">Strategies & Deceptions (' + list.length + ')</h3><div class="cm-room-actions">' +
+      list.map(function (c) { return supportRow(c); }).join('') + '</div>';
   }
 
   function roomPanel(run, room) {
+    if (room.id === run.strategyRoom) {
+      var offers = (run.strategyOffers || []).map(function (c) {
+        return supportRow(c, '<button class="siege-btn cm-menu-cta" type="button" data-learn="' + esc(c.id) + '"' +
+          (run.gold < c.price ? ' disabled' : '') + '>Learn · ' + c.price + ' gold</button>');
+      });
+      var lodge = '<h3 class="cm-menu-h">Learn from Scout Iona</h3><div class="cm-room-actions">' +
+        (offers.length ? offers.join('') : '<p class="cm-muted">You know every card Iona can teach your Siegelings for now.</p>') + '</div>' +
+        strategiesList(run);
+      room = Object.assign({}, room, { stock: room.stock || [] });
+      return roomPanelBase(run, room) + lodge;
+    }
+    return roomPanelBase(run, room);
+  }
+
+  function roomPanelBase(run, room) {
     var rows = room.stock.map(function (stock) {
       var def = (run.itemDefs || []).find(function (item) { return item.id === stock.itemId; });
       if (!def) return '';
@@ -1522,6 +1552,11 @@
   function menuClick(ev) {
     var t = ev.target;
     var buy = t.closest('[data-room-buy]'), quest = t.closest('[data-place-quest]');
+    var learn = t.closest('[data-learn]');
+    if (learn) {
+      updatePlace('/api/campaign/strategy/learn', { cardId: learn.getAttribute('data-learn') }, state.menuPanel);
+      return;
+    }
     if (buy) {
       updatePlace('/api/campaign/room/buy', { itemId: buy.getAttribute('data-room-buy') }, state.menuPanel);
       return;

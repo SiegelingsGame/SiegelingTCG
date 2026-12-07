@@ -108,6 +108,7 @@ public class CampaignService {
         run.followerId = starter.cardId();
         run.seen.add(starter.cardId());
         run.items.add("oak-charm");
+        run.strategyCards.addAll(starterStrategies(starter.element()));
         run.area = "sanctuary";
         run.unlockedLandIds.add(starter.landId());
         // Soft-unlock adjacent starter lands so the world map is not a single tile.
@@ -648,7 +649,7 @@ public class CampaignService {
             int n = Math.min(CampaignRun.ARENA_PARTY_MAX, run.arenaPreset.size());
             List<String> playerIds = new ArrayList<>(run.arenaPreset.subList(0, n));
             List<GameService.GauntletPlacement> playerBoard = presetPlacements(run, playerIds);
-            List<Card> playerDeck = strategyDeck(n);
+            List<Card> playerDeck = playerStrategyDeck(run, n);
 
             TrainerCard playerTrainer = cardDefs.getActiveTrainerById(run.trainerId)
                     .map(t -> gameService.leveledTrainer(t, run.level))
@@ -660,13 +661,16 @@ public class CampaignService {
                     : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
-            int playerHp = kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind);
+            // Arena HP is the total health of the Siegelings each side fields (the old flat value is the fallback).
+            int playerHp = sideHealth(playerBoard,
+                    kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
+            int enemyHp = sideHealth(enemy.board(), enemy.hp());
 
             GameService.GauntletSide playerSide = new GameService.GauntletSide(
                     run.playerName, playerDeck, playerTrainer, playerHp,
                     STRATEGY_HAND, playerBoard, "Campaign preset");
             GameService.GauntletSide enemySide = new GameService.GauntletSide(
-                    enemy.name(), enemy.deck(), enemy.trainer(), enemy.hp(),
+                    enemy.name(), enemy.deck(), enemy.trainer(), enemyHp,
                     STRATEGY_HAND, enemy.board(), enemy.label());
 
             boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY
@@ -1046,6 +1050,13 @@ public class CampaignService {
         m.put("xpToNext", run.level >= CampaignRun.MAX_LEVEL ? 0 : CampaignRun.xpToNext(run.level));
         m.put("maxLevel", CampaignRun.MAX_LEVEL);
         m.put("items", new ArrayList<>(run.items));
+        ensureStrategies(run);
+        List<Map<String, Object>> strategies = new ArrayList<>();
+        for (String id : run.strategyCards) cardDefs.findCardCopy(id).map(this::supportView).ifPresent(strategies::add);
+        m.put("strategies", strategies);
+        m.put("strategyRoom", STRATEGY_ROOM);
+        m.put("strategyOffers", STRATEGY_ROOM.equals(run.interior)
+                ? lodgeOffers(run).stream().map(this::supportView).toList() : List.of());
         m.put("equipped", new LinkedHashMap<>(run.equipped));
         List<Map<String, Object>> itemDefs = new ArrayList<>();
         for (CampaignItems.Item item : CampaignItems.ALL) itemDefs.add(item.toMap());
@@ -1214,6 +1225,153 @@ public class CampaignService {
             board.add(new GameService.GauntletPlacement(siegling, cell[0], cell[1]));
         }
         return board;
+    }
+
+    /** Sum of the fielded Siegelings' health; {@code fallback} when the board is empty. */
+    static int sideHealth(List<GameService.GauntletPlacement> board, int fallback) {
+        int total = 0;
+        if (board != null) for (GameService.GauntletPlacement p : board) if (p != null && p.card() != null) total += Math.max(0, p.card().getHealth());
+        return total > 0 ? total : fallback;
+    }
+
+    // ---- Player Strategies & Deceptions -------------------------------------------------------------------------
+
+    /** Cheapest cards a fresh run can always pay for: its starter's element (or neutral), cost 2 or less. */
+    static final int STARTER_STRATEGY_MAX_COST = 2;
+    static final int STARTER_STRATEGIES = 6;
+    static final int STARTER_DECEPTIONS = 2;
+    /** The Scout Lodge teaches up to cost 3, for the elements the player's Siegelings bring. */
+    static final int LODGE_MAX_COST = 3;
+    static final int LODGE_OFFERS = 6;
+    static final String STRATEGY_ROOM = "lodge";
+
+    // Set.of(...).contains(null) throws, so null-check first.
+    private static boolean has(Set<Element> els, Element e) { return e != null && els.contains(e); }
+
+    static int lodgePrice(Card card) { return 15 + 10 * Math.max(0, card.getCostAmount()); }
+
+    /** A support card the player can actually play: no Mist reaction or combo gate, affordable from these elements. */
+    static boolean usableSupport(Card card, Set<Element> elements, int maxCost) {
+        if (card instanceof SpellCard spell) {
+            if (spell.getRequiredReaction() != null || spell.getRequiredComboSize() > 0) return false;
+        } else if (card instanceof TrapCard) {
+            // A Deception springs off the opponent's energy, so its "cost" is a trigger: keep it at 1 or less,
+            // and theme it to the player's element (or neutral).
+            Element own = card.getElement();
+            return card.getCostAmount() <= Math.min(1, maxCost) && (own == null || own == Element.NEUTRAL || has(elements, own));
+        } else {
+            return false;
+        }
+        if (card.getCostAmount() > maxCost) return false;
+        Element pay = card.getCostElement();
+        if (card.getCostAmount() <= 0 || pay == null || pay == Element.NEUTRAL) {
+            Element own = card.getElement();
+            return own == null || own == Element.NEUTRAL || has(elements, own);
+        }
+        return has(elements, pay);
+    }
+
+    /** Matching-element cards first, then neutral ones; cheapest first, catalog order within a cost. */
+    private List<Card> supportPool(Set<Element> elements, int maxCost) {
+        List<Card> pool = new ArrayList<>();
+        for (Card card : cardDefs.getDeckBuilderCatalog()) if (usableSupport(card, elements, maxCost)) pool.add(card);
+        pool.sort(java.util.Comparator
+                .comparingInt((Card c) -> has(elements, c.getCostElement()) || has(elements, c.getElement()) ? 0 : 1)
+                .thenComparingInt(Card::getCostAmount));
+        return pool;
+    }
+
+    List<String> starterStrategies(Element element) {
+        Set<Element> els = element == null ? Set.of() : Set.of(element);
+        List<String> ids = new ArrayList<>();
+        int spells = 0, traps = 0;
+        List<Card> pool = supportPool(els, STARTER_STRATEGY_MAX_COST);
+        for (Card card : pool) {
+            if (card instanceof SpellCard && spells < STARTER_STRATEGIES) { ids.add(card.getId()); spells++; }
+            else if (card instanceof TrapCard && traps < STARTER_DECEPTIONS) { ids.add(card.getId()); traps++; }
+        }
+        // Thin element: top up with whatever usable cards remain so the hand is never empty.
+        for (Card card : pool) {
+            if (ids.size() >= STARTER_STRATEGIES + STARTER_DECEPTIONS) break;
+            if (!ids.contains(card.getId())) ids.add(card.getId());
+        }
+        return ids;
+    }
+
+    private Element starterElementOf(CampaignRun run) {
+        try { return run.starterElement == null ? null : Element.valueOf(run.starterElement); }
+        catch (IllegalArgumentException e) { return null; }
+    }
+
+    /** Older saves have no strategy list: give them the starter set now. */
+    private void ensureStrategies(CampaignRun run) {
+        if (run.strategyCards == null) run.strategyCards = new ArrayList<>();
+        if (run.strategyCards.isEmpty()) run.strategyCards.addAll(starterStrategies(starterElementOf(run)));
+    }
+
+    /** Elements the player's owned Siegelings bring, plus the starter's. */
+    private Set<Element> rosterElements(CampaignRun run) {
+        Set<Element> els = new LinkedHashSet<>();
+        Element starter = starterElementOf(run);
+        if (starter != null) els.add(starter);
+        for (String id : run.roster) {
+            cardDefs.findCardCopy(id).map(Card::getElement).filter(e -> e != null && e != Element.NEUTRAL).ifPresent(els::add);
+        }
+        return els;
+    }
+
+    /** The player's Arena support deck: their learned cards, repeated to fill a deck of 8 + party size. */
+    private List<Card> playerStrategyDeck(CampaignRun run, int n) {
+        ensureStrategies(run);
+        List<Card> owned = new ArrayList<>();
+        for (String id : run.strategyCards) cardDefs.findCardCopy(id).ifPresent(owned::add);
+        if (owned.isEmpty()) return strategyDeck(n);
+        List<Card> deck = new ArrayList<>();
+        for (int i = 0; deck.size() < 8 + n; i++) {
+            cardDefs.findCardCopy(owned.get(i % owned.size()).getId()).ifPresent(deck::add);
+        }
+        return deck;
+    }
+
+    List<Card> lodgeOffers(CampaignRun run) {
+        ensureStrategies(run);
+        List<Card> offers = new ArrayList<>();
+        for (Card card : supportPool(rosterElements(run), LODGE_MAX_COST)) {
+            if (run.strategyCards.contains(card.getId())) continue;
+            offers.add(card);
+            if (offers.size() >= LODGE_OFFERS) break;
+        }
+        return offers;
+    }
+
+    public CampaignRun learnStrategy(String token, String cardId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            if (!STRATEGY_ROOM.equals(run.interior)) throw new IllegalArgumentException("Scout Iona teaches Strategies at the Scout Lodge.");
+            Card card = lodgeOffers(run).stream().filter(c -> c.getId().equals(cardId)).findFirst().orElse(null);
+            if (card == null) throw new IllegalArgumentException("Scout Iona can't teach that card.");
+            int price = lodgePrice(card);
+            if (run.gold < price) throw new IllegalArgumentException("You do not have enough campaign gold.");
+            run.gold -= price;
+            run.strategyCards.add(card.getId());
+            run.lastMessage = "Learned " + card.getName() + " for " + price + " gold.";
+            journal(run, "item", run.lastMessage);
+            return persist(run);
+        }
+    }
+
+    private Map<String, Object> supportView(Card card) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", card.getId());
+        m.put("name", card.getName());
+        m.put("kind", card instanceof TrapCard ? "Deception" : "Strategy");
+        m.put("cost", card.getCostAmount());
+        m.put("costElement", card.getCostElement() == null ? null : card.getCostElement().name());
+        m.put("element", card.getElement() == null ? null : card.getElement().name());
+        m.put("description", card.getDescription() == null ? "" : card.getDescription());
+        m.put("price", lodgePrice(card));
+        return m;
     }
 
     private List<Card> strategyDeck(int n) {
