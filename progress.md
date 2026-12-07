@@ -1,5 +1,6 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 7, 2026: The Campaign opening on the Old South Road is now a ten-beat story. Pyla, Tweeg, Glacia and Ser Airek subdue the raiders; the freed Siegelings pass over the Order's squires and all choose Bob; Squire Mara is furious, Glacia calls it a sign that he is destined, and Tweeg challenges him to win the Sigils of their four home stadiums before Pyla has him pick his partner. Lines and order live in PROLOGUE / PROLOGUE_ORDER in campaign.js; the staging is CSS per data-prologue step.
 - December 7, 2026: Siege foes Mend at most twice per battle (three times for every foe in an Elite fight, five for a boss itself), and only 60% of the time when they drop under 45% HP; otherwise they go down swinging. Tuning lives in SiegeTuning (ENEMY_MEND_LIMIT, ELITE_MEND_LIMIT, BOSS_MEND_LIMIT, ENEMY_MEND_HP_SHARE, ENEMY_MEND_CHANCE); the per-foe count is saved with the battle.
 - December 7, 2026 **Arena FAB card face: centred art, smooth tray opening.**
   - **Centred art.** Hand-card art is usually a transparent sprite sitting low in a tall canvas (Shellpack's turtle fills the bottom 40%), so the knight crop (`center 18%`, 1.35x) showed empty sky or a sliver of the creature.

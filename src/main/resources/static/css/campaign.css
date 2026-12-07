@@ -1384,12 +1384,37 @@ button.cm-item { cursor: pointer; }
   object-position: center bottom;
   filter: drop-shadow(0 8px 6px #131619a6);
 }
-.cm-prologue-actors > .cm-prologue-bob { left: 3%; filter: none; }
-.cm-prologue-knight { left: 37%; }
-.cm-prologue-raiders { position: absolute; width: 31%; height: 82%; right: 0; bottom: 15%; }
-.cm-prologue-raiders img { height: 100%; max-width: 72%; filter: grayscale(1) brightness(.55) drop-shadow(0 6px 4px #111a); }
-.cm-prologue-raiders img:first-child { right: 35%; }
-.cm-prologue-raiders img:last-child { right: 0; bottom: -10%; }
+.cm-prologue-actors > .cm-prologue-bob { left: 1%; z-index: 3; filter: none; }
+
+/* The four SiegeKnights stand shoulder to shoulder in the middle of the road. */
+.cm-prologue-knights {
+  position: absolute; left: 33%; right: 10%; bottom: 8%; height: 74%;
+  display: flex; align-items: flex-end; justify-content: center; z-index: 2;
+}
+.cm-prologue-actors .cm-prologue-knights img {
+  position: relative; bottom: auto; flex: 0 1 auto;
+  height: 100%; max-height: 190px; max-width: 34%; margin: 0 -4%;
+  transition: filter .5s ease, transform .5s ease;
+}
+.cm-prologue-knights img:nth-child(even) { transform: translateY(-6%); height: 92%; }
+
+/* Raiders: grey silhouettes at the far edge; they fall in the fight and stay down. */
+.cm-prologue-raiders { position: absolute; width: 20%; height: 56%; right: -2%; bottom: 30%; z-index: 1; transition: opacity .6s ease, transform .6s ease; }
+.cm-prologue-raiders img { height: 100%; max-width: 70%; filter: grayscale(1) brightness(.5) drop-shadow(0 6px 4px #111a); }
+.cm-prologue-raiders img:first-child { right: 30%; }
+.cm-prologue-raiders img:last-child { right: 0; bottom: -8%; }
+
+/* The Order's squires: Bob's frames in other colours, waiting until the cages open. */
+.cm-prologue-squires {
+  position: absolute; left: 13%; width: 26%; bottom: 20%; height: 50%; z-index: 1;
+  opacity: 0; transform: translateX(-20px); transition: opacity .5s ease, transform .5s ease;
+}
+.cm-prologue-actors .cm-prologue-squires img { height: 100%; width: auto; max-width: none; max-height: 150px; }
+/* Bob's frames with a tint so they read as other squires, not his twins. */
+.cm-prologue-actors .cm-prologue-squire.is-mara { left: 0; filter: sepia(.55) saturate(1.3) brightness(.95) drop-shadow(0 6px 4px #131619a6); }
+.cm-prologue-actors .cm-prologue-squire.is-corwin { left: 42%; bottom: 6%; height: 92%; filter: grayscale(.45) brightness(.78) drop-shadow(0 6px 4px #131619a6); }
+
+/* The caged Siegelings sit at the Knights' feet until they choose Bob. */
 .cm-prologue-captives {
   display: flex;
   position: absolute;
@@ -1399,12 +1424,16 @@ button.cm-item { cursor: pointer; }
   bottom: 0;
   align-items: stretch;
   gap: 3px;
+  z-index: 4;
+  transition: left .9s cubic-bezier(.3,.7,.3,1), right .9s cubic-bezier(.3,.7,.3,1);
 }
-.cm-prologue-creature { position: relative; flex: 1; min-width: 0; }
+.cm-prologue-creature { position: relative; flex: 1; min-width: 0; transition: opacity .4s ease, transform .4s ease; }
 .cm-prologue-creature > .cm-anim { max-width: 190%; }
+
+/* ---- Beats ---- */
 .cm-prologue[data-prologue="approach"] .cm-prologue-bob { animation: cm-road-step-in .65s ease-out both; }
-.cm-prologue[data-prologue="approach"] .cm-prologue-captives { opacity: .60; }
-.cm-prologue:is([data-prologue="approach"], [data-prologue="arrest"]) .cm-prologue-creature::after {
+.cm-prologue:is([data-prologue="approach"], [data-prologue="ambush"]) .cm-prologue-captives { opacity: .65; }
+.cm-prologue:is([data-prologue="approach"], [data-prologue="ambush"], [data-prologue="secured"]) .cm-prologue-creature::after {
   content: "";
   position: absolute;
   inset: 0 3px;
@@ -1412,10 +1441,52 @@ button.cm-item { cursor: pointer; }
   border-radius: 4px;
   background: repeating-linear-gradient(90deg, transparent 0 6px, #a7987a94 6px 8px);
 }
-.cm-prologue[data-prologue="arrest"] .cm-prologue-knight { animation: cm-road-arrest .45s ease-out both; }
-@keyframes cm-road-arrest { from { transform: translateX(-22px); } }
-.cm-prologue[data-prologue="choose"] .cm-prologue-raiders,
-.cm-prologue[data-prologue="bond"] .cm-prologue-raiders { opacity: .26; }
+/* The fight: the Knights lunge in turn, the raiders reel and go down. */
+.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img { animation: cm-road-lunge .5s ease-out both; }
+.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img:nth-child(2) { animation-delay: .12s; }
+.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img:nth-child(3) { animation-delay: .24s; }
+.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img:nth-child(4) { animation-delay: .36s; }
+.cm-prologue[data-prologue="ambush"] .cm-prologue-raiders { animation: cm-road-reel .9s .35s ease-in both; }
+.cm-prologue:not(:is([data-prologue="approach"], [data-prologue="ambush"])) .cm-prologue-raiders {
+  opacity: .28; transform: translateY(18%) scaleY(.82); transform-origin: bottom;
+}
+@keyframes cm-road-lunge { 40% { transform: translateX(14%) scale(1.04); filter: drop-shadow(0 0 10px #ffe2a0) drop-shadow(0 8px 6px #131619a6); } }
+@keyframes cm-road-reel {
+  0% { transform: none; }
+  20% { transform: translateX(6%) rotate(4deg); }
+  45% { transform: translateX(-3%) rotate(-3deg); }
+  100% { transform: translateY(18%) scaleY(.82); opacity: .28; }
+}
+/* The squires step up once the cages open, and stay until the challenge is made. */
+.cm-prologue:is([data-prologue="squires"], [data-prologue="chosen"], [data-prologue="jealous"], [data-prologue="sign"], [data-prologue="challenge"]) .cm-prologue-squires {
+  opacity: 1; transform: none;
+}
+.cm-prologue[data-prologue="squires"] .cm-prologue-squires { animation: cm-road-hop .5s ease-in-out 2; }
+@keyframes cm-road-hop { 50% { transform: translateY(-6%); } }
+/* Passed over: Mara glowers and shakes. */
+.cm-prologue[data-prologue="jealous"] .cm-prologue-squires { animation: cm-road-stomp .45s ease-in-out 2; }
+.cm-prologue-actors .cm-prologue-squire.is-mara { transition: filter .4s ease; }
+.cm-prologue[data-prologue="jealous"] .cm-prologue-squire.is-mara { filter: sepia(.55) saturate(1.3) drop-shadow(0 0 8px #ff5a4a) drop-shadow(0 6px 4px #131619a6); }
+@keyframes cm-road-stomp { 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } }
+/* All four Siegelings walk past the squires to Bob, and stay there to be chosen. */
+.cm-prologue:is([data-prologue="chosen"], [data-prologue="jealous"], [data-prologue="sign"], [data-prologue="challenge"], [data-prologue="choose"], [data-prologue="bond"]) .cm-prologue-captives {
+  left: 1%; right: 58%;
+}
+.cm-prologue[data-prologue="chosen"] .cm-prologue-creature { animation: cm-road-hop .45s .9s ease-in-out 2; }
+.cm-prologue[data-prologue="chosen"] .cm-prologue-bob { filter: drop-shadow(0 0 12px #ffd975); }
+/* The sign: the Knights see it, and glow with it through the challenge. */
+.cm-prologue:is([data-prologue="sign"], [data-prologue="challenge"]) .cm-prologue-knights img {
+  filter: drop-shadow(0 0 9px #ffd975) drop-shadow(0 8px 6px #131619a6);
+}
+.cm-prologue:is([data-prologue="sign"], [data-prologue="challenge"]) .cm-prologue-bob { filter: drop-shadow(0 0 14px #ffd975); }
+.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img { animation: cm-road-salute .6s ease-out both; }
+.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img:nth-child(2) { animation-delay: .1s; }
+.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img:nth-child(3) { animation-delay: .2s; }
+.cm-prologue[data-prologue="challenge"] .cm-prologue-knights img:nth-child(4) { animation-delay: .3s; }
+@keyframes cm-road-salute { 45% { transform: translateY(-9%); } }
+/* Choosing a partner: the raiders are gone and the Knights step back. */
+.cm-prologue:is([data-prologue="choose"], [data-prologue="bond"]) .cm-prologue-raiders { opacity: 0; }
+.cm-prologue:is([data-prologue="choose"], [data-prologue="bond"]) .cm-prologue-knights { opacity: .75; }
 .cm-prologue[data-prologue="choose"] .cm-prologue-creature.is-on,
 .cm-prologue[data-prologue="bond"] .cm-prologue-creature.is-on {
   filter: drop-shadow(0 0 10px #ffd975);
@@ -1433,6 +1504,8 @@ button.cm-item { cursor: pointer; }
   background: #172237;
 }
 .cm-prologue-dialogue span { color: var(--cm-gold); font: 700 17px var(--cm-serif); }
+.cm-prologue-dialogue span[hidden] { display: none; }
+.cm-prologue-dialogue span[hidden] + p { margin-top: 0; font-style: italic; color: #e9dcc0; }
 .cm-prologue-dialogue p { margin: 5px 0 0; color: var(--cm-ink); font-size: 14px; line-height: 1.46; }
 #screenStart.cm-prologue .cm-starters {
   flex: 0 0 clamp(104px, 18vh, 153px);
