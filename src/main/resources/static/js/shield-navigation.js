@@ -209,6 +209,9 @@
     var SIEGELINGS_ICON = '/img/siegelings-icon-256.webp';
     fab.addEventListener('click', function () {
       if (pending) return;
+      // An open shield always closes on a FAB tap, before any page handler
+      // (the landing shelf, the battle options) gets a say.
+      if (desired) { transition(false); return; }
       if (typeof primaryClickHandler === 'function' && primaryClickHandler({ shieldOpen: desired })) return;
       transition(!desired);
     });
