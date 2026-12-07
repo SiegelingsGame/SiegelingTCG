@@ -1,5 +1,9 @@
 {
+<<<<<<< Updated upstream
   "token" : "0GhQ4p4_Z5UXrmbW4HQ1xzM1gLoABP2f",
+=======
+  "token" : "rhgLuwYwGVlPOcBmiAh3yaxffo8Ti4wp",
+>>>>>>> Stashed changes
   "status" : "ACTIVE",
   "currentNodeId" : -1,
   "lastReward" : "",
@@ -32,6 +36,7 @@
     "eventTitle" : "The Cinder Smith"
   },
   "landHistory" : [ {
+<<<<<<< Updated upstream
     "id" : "wind",
     "name" : "Zephyr Reach",
     "kind" : "ELEMENTAL",
@@ -49,6 +54,25 @@
     "effect" : "WIND Siegelings gain +2 Speed for each battle.",
     "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
     "eventTitle" : "The Sky Courier"
+=======
+    "id" : "shadow",
+    "name" : "Gloamwood",
+    "kind" : "ELEMENTAL",
+    "elements" : [ "SHADOW" ],
+    "background" : "/img/lands/shadow.webp",
+    "locations" : {
+      "journey" : "/img/lands/locations/shadow-journey.webp",
+      "shelter" : "/img/lands/locations/shadow-shelter.webp",
+      "elite" : "/img/lands/locations/shadow-elite.webp",
+      "boss" : "/img/lands/locations/shadow-boss.webp"
+    },
+    "feature" : "Veil Broker",
+    "featureType" : "BROKER",
+    "terrain" : "Hidden blades",
+    "effect" : "SHADOW Siegelings start battles with +1 Attack.",
+    "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+    "eventTitle" : "The Veiled Dealer"
+>>>>>>> Stashed changes
   } ],
   "landSegment" : 0,
   "landSegmentRows" : 8,

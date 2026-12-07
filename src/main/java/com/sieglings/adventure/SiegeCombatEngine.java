@@ -1490,6 +1490,7 @@ public class SiegeCombatEngine {
                     targetPos = pick.getPosition();
                 }
             }
+            if (choice.effect() == Effect.HEAL) foe.setMendsUsed(foe.getMendsUsed() + 1);
             executeEnemyAbility(battle, foe, choice, targetPos, rng);
             afterUnitActs(battle, foe);
         }
@@ -1898,8 +1899,12 @@ public class SiegeCombatEngine {
     private AbilitySpec pickEnemyAbility(Combatant foe, Random rng) {
         List<AbilitySpec> abilities = foe.getAbilities();
         if (abilities.isEmpty()) return null;
-        // Heal when badly hurt, if able.
-        if (foe.getHp() < foe.getMaxHp() * 0.45) {
+        // Heal when badly hurt, if able — but only a few times a battle, and not
+        // every time: sometimes a wounded foe goes down swinging instead of
+        // dragging the fight out.
+        if (foe.getHp() < foe.getMaxHp() * SiegeTuning.ENEMY_MEND_HP_SHARE
+                && foe.getMendsUsed() < SiegeTuning.ENEMY_MEND_LIMIT
+                && rng.nextInt(100) < SiegeTuning.ENEMY_MEND_CHANCE) {
             for (AbilitySpec a : abilities) {
                 if (a.effect() == Effect.HEAL) return a;
             }

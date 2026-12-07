@@ -1645,6 +1645,7 @@ public class SiegeService {
         m.put("itemId", c.getItemId());
         m.put("apSpent", c.getApSpent());
         if (c.isSignatureUsed()) m.put("signatureUsed", true);
+        if (c.getMendsUsed() > 0) m.put("mendsUsed", c.getMendsUsed());
         // Battle evolutions are battle-scoped: without the pre-evolution form the
         // post-battle revert in SiegeCombatEngine#clearBattleBuffs has nothing to
         // walk back to, and a run resumed mid-battle would keep the evolved form
@@ -1755,6 +1756,7 @@ public class SiegeService {
         if (m.get("itemId") != null) c.setItemId(String.valueOf(m.get("itemId")));
         c.setApSpent(intVal(m.get("apSpent"), 0));
         c.setSignatureUsed(Boolean.TRUE.equals(m.get("signatureUsed")));
+        c.setMendsUsed(intVal(m.get("mendsUsed"), 0));
         if (m.get("evolvedFrom") instanceof Map) {
             // Battle evolutions set max HP from the evolved form's formula and only
             // copy level/XP (no applyLevel). loadLeveling above would re-scale that

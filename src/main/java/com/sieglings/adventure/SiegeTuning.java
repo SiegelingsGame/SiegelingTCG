@@ -15,6 +15,13 @@ final class SiegeTuning {
 
     private SiegeTuning() { }
 
+    /** Mends a single foe may cast in one battle; after that it goes down swinging. */
+    static final int ENEMY_MEND_LIMIT = 2;
+    /** Below this share of max HP a foe that can still Mend considers it. */
+    static final double ENEMY_MEND_HP_SHARE = 0.45;
+    /** Chance (percent) a badly hurt foe actually Mends; otherwise it keeps attacking. */
+    static final int ENEMY_MEND_CHANCE = 60;
+
     // ---- XP awards --------------------------------------------------------
     // Granted to every living party member (and the SiegeKnight) when the
     // matching event resolves. The killing-blow bonus goes only to the unit
