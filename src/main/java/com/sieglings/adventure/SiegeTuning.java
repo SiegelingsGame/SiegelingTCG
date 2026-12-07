@@ -15,6 +15,17 @@ final class SiegeTuning {
 
     private SiegeTuning() { }
 
+    /** Mends a single foe may cast in one battle; after that it goes down swinging. */
+    static final int ENEMY_MEND_LIMIT = 2;
+    /** The same budget for every foe in an Elite fight. */
+    static final int ELITE_MEND_LIMIT = 3;
+    /** The boss itself (the leader of a Boss fight); its escorts keep the normal budget. */
+    static final int BOSS_MEND_LIMIT = 5;
+    /** Below this share of max HP a foe that can still Mend considers it. */
+    static final double ENEMY_MEND_HP_SHARE = 0.45;
+    /** Chance (percent) a badly hurt foe actually Mends; otherwise it keeps attacking. */
+    static final int ENEMY_MEND_CHANCE = 60;
+
     // ---- XP awards --------------------------------------------------------
     // Granted to every living party member (and the SiegeKnight) when the
     // matching event resolves. The killing-blow bonus goes only to the unit

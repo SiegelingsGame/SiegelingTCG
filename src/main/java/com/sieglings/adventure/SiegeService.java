@@ -1645,6 +1645,7 @@ public class SiegeService {
         m.put("itemId", c.getItemId());
         m.put("apSpent", c.getApSpent());
         if (c.isSignatureUsed()) m.put("signatureUsed", true);
+        if (c.getMendsUsed() > 0) m.put("mendsUsed", c.getMendsUsed());
         // Battle evolutions are battle-scoped: without the pre-evolution form the
         // post-battle revert in SiegeCombatEngine#clearBattleBuffs has nothing to
         // walk back to, and a run resumed mid-battle would keep the evolved form
@@ -1755,6 +1756,7 @@ public class SiegeService {
         if (m.get("itemId") != null) c.setItemId(String.valueOf(m.get("itemId")));
         c.setApSpent(intVal(m.get("apSpent"), 0));
         c.setSignatureUsed(Boolean.TRUE.equals(m.get("signatureUsed")));
+        c.setMendsUsed(intVal(m.get("mendsUsed"), 0));
         if (m.get("evolvedFrom") instanceof Map) {
             // Battle evolutions set max HP from the evolved form's formula and only
             // copy level/XP (no applyLevel). loadLeveling above would re-scale that
@@ -4784,6 +4786,7 @@ public class SiegeService {
                 om.put("used", o.used);
                 om.put("affordable", run.getGold() >= o.cost);
                 if (o.cardSpec != null) om.put("card", serializeSpec(o.cardSpec));
+                if ("SHOP_UPGRADE".equals(o.kind) && !o.used) putUpgradePreview(om, run, o.templateIndex);
                 if (o.choosesLearner()) om.put("chooseLearner", true);
                 if (o.choosesLeaver()) om.put("chooseLeaver", true);
                 options.add(om);
@@ -5008,6 +5011,7 @@ public class SiegeService {
             r.put("desc", option.desc());
             r.put("element", option.element() == null ? null : option.element().name());
             r.put("artUrl", option.artUrl());
+            if ("UPGRADE".equals(option.kind())) putUpgradePreview(r, run, option.templateIndex());
             if (option.itemId() != null) {
                 SiegeItem item = content.findItem(option.itemId());
                 r.put("itemId", option.itemId());
@@ -5220,9 +5224,28 @@ public class SiegeService {
     /** A card in the draw or discard pile: the same face the hand shows, minus
      *  everything that only means something for a card you could play now. */
     private Map<String, Object> pileCard(SiegeRun run, SiegeBattle battle, SiegeCard card) {
-        AbilitySpec spec = card.getSpec();
         boolean knightCard = card.getOwnerId().startsWith(SiegeCombatEngine.KNIGHT_OWNER_PREFIX);
-        Combatant owner = battle.findCombatant(card.getOwnerId());
+        return cardFace(run, card, card.getSpec(), battle.findCombatant(card.getOwnerId()), knightCard);
+    }
+
+    /**
+     * An upgrade offer's two faces, drawn as the hand draws the card: the deck card
+     * as it is now ({@code upgradeFrom}) and as the upgrade leaves it ({@code upgradeTo}).
+     * Shared by the victory reward, the camp's Sharpen and the smith's Chisel.
+     */
+    private void putUpgradePreview(Map<String, Object> m, SiegeRun run, int templateIndex) {
+        if (content == null || templateIndex < 0 || templateIndex >= run.getDeckTemplates().size()) return;
+        SiegeCard card = run.getDeckTemplates().get(templateIndex);
+        boolean knightCard = card.getOwnerId().startsWith(SiegeCombatEngine.KNIGHT_OWNER_PREFIX);
+        Combatant owner = knightCard ? null : run.getParty().stream()
+                .filter(c -> card.getOwnerId().equals(c.getId())).findFirst().orElse(null);
+        m.put("upgradeFrom", cardFace(run, card, card.getSpec(), owner, knightCard));
+        m.put("upgradeTo", cardFace(run, card, content.upgradeSpec(card.getSpec()), owner, knightCard));
+    }
+
+    /** A move card's face outside the live hand: what it does and whose art it wears. */
+    private Map<String, Object> cardFace(SiegeRun run, SiegeCard card, AbilitySpec spec, Combatant owner,
+                                         boolean knightCard) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("instanceId", card.getInstanceId());
         m.put("name", spec.name());
@@ -5240,6 +5263,7 @@ public class SiegeService {
         m.put("ownerId", card.getOwnerId());
         m.put("ownerName", knightCard ? run.getKnightName() : (owner == null ? "" : owner.getName()));
         if (SiegeContentService.isSignature(spec)) m.put("signature", true);
+        if (knightCard) m.put("knightCard", true);
         putOwnerCardArt(m, owner, knightCard);
         putEvolveTarget(m, spec);
         return m;
@@ -5366,6 +5390,7 @@ public class SiegeService {
             om.put("used", o.used);
             om.put("affordable", run.getGold() >= o.cost);
             om.put("templateIndex", hideOutcome ? 0 : o.templateIndex);
+            if (!hideOutcome && "CHISEL".equals(o.kind) && !o.used) putUpgradePreview(om, run, o.templateIndex);
             if (!hideOutcome && "SHOP_ITEM".equals(o.kind) && o.sieglingId != null) {
                 om.put("item", serializeItem(content.findItem(o.sieglingId)));
             }

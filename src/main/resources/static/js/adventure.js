@@ -924,16 +924,34 @@
   // The three save slots, in the order their cards stand. An empty slot's card
   // starts that mode; a saved one resumes or restarts it.
   var RUN_SLOTS = [
-    { kind: 'siege', badge: '🏳️ Adventure', mode: 'STANDARD',
+    { kind: 'siege', badge: '🏳️ Adventure', title: 'Adventure', icon: '🏳️', mode: 'STANDARD',
       blurb: 'Pick a SiegeKnight, assemble a Warband and push through the expedition.' },
-    { kind: 'bg', badge: '⚔️ Battlegrounds', mode: 'BATTLEGROUNDS',
+    { kind: 'bg', badge: '⚔️ Battlegrounds', title: 'Battlegrounds', icon: '⚔️', mode: 'BATTLEGROUNDS',
       blurb: 'Take veterans banked from Siege into a higher-stakes run.' },
-    { kind: 'endless', badge: '♾️ Endless', mode: 'ENDLESS',
+    { kind: 'endless', badge: '♾️ Endless', title: 'Endless', icon: '♾️', mode: 'ENDLESS',
       blurb: 'A road that never ends. Play until the warband falls and bank your score.' },
     // Started from Events, so its plate only appears while a run is saved.
-    { kind: 'weekly', badge: '🏆 Weekly Challenge', mode: 'WEEKLY', savedOnly: true,
+    { kind: 'weekly', badge: '🏆 Weekly Challenge', title: 'Weekly Challenge', icon: '🏆', mode: 'WEEKLY', savedOnly: true,
       blurb: 'This week’s seeded Endless run with a set team.' }
   ];
+
+  /** A plate's display title: the mode in big type, with a kicker line above it. */
+  function resumeTitleHtml(kicker, name, sub) {
+    return '<div class="rs-title">' +
+      '<span class="rs-kicker">' + kicker + '</span>' +
+      '<span class="rs-name">' + esc(name) + '</span>' +
+      (sub ? '<span class="rs-sub">' + esc(sub) + '</span>' : '') +
+      '</div>';
+  }
+
+  /** The line under a saved run's title: what sets this save apart. */
+  function resumeRunSub(run) {
+    var kind = runSlotKind(run);
+    if (kind === 'bg') return 'Tier ' + (['I', 'II', 'III', 'IV', 'V'][(run.bgTier || 1) - 1] || run.bgTier);
+    if (kind === 'weekly') return run.challengeWeek || '';
+    if (kind === 'endless') return '★ ' + fmtNum(run.score || 0) + ' score';
+    return '';
+  }
 
   /** The boot check found saves: one card per slot, saved or not. */
   function renderResumePrompt(saves) {
@@ -959,25 +977,35 @@
       afterRunApplied(run);
     }
     $('resumeContinueBtn').onclick = function () { resume(saves[0]); };
+    var order = 0;
     RUN_SLOTS.forEach(function (slot) {
       var run = saves.filter(function (r) { return runSlotKind(r) === slot.kind; })[0];
       if (!run) {
-        if (!slot.savedOnly) host.appendChild(emptySlotCard(slot));
+        if (!slot.savedOnly) {
+          var empty = emptySlotCard(slot);
+          empty.style.setProperty('--rs-i', order++);
+          host.appendChild(empty);
+        }
         return;
       }
       var node = (run.map || []).find(function (n) { return n.id === run.currentNodeId; });
       var floor = node ? (node.row + 1) : 1;
       var card = el('div', 'resume-summary resume-save ' + runSlotKind(run));
+      card.style.setProperty('--rs-i', order++);
       var strip = el('div', 'party-strip');
       var meta = el('div', 'resume-meta');
       meta.innerHTML = '<span class="gold-chip"><img class="gold-coin" src="/img/ui/home-stats/siegecoin.png" alt="" aria-hidden="true">' + (run.gold || 0) + '</span>' +
-        '<span>📍 Floor ' + floor + '</span>' +
+        '<span class="resume-floor-text">📍 Floor ' + floor + '</span>' +
         (run.mode === 'ENDLESS' ? '<span class="resume-score-chip">★ ' + fmtNum(run.score || 0) + '</span>' : '') +
         (run.battle
           ? '<span class="resume-battle-chip">⚔ Battle in progress · Round ' +
             (run.battle.roundNumber || 1) + '</span>'
           : '');
-      var head = el('div', 'resume-save-head', runSlotBadge(run));
+      // Big mode title over the art, a live "in progress" kicker and the floor
+      // as a stamp (siege-next.css "resume impact").
+      var head = el('div', 'resume-save-head',
+        resumeTitleHtml('<i class="rs-live" aria-hidden="true"></i>Run in progress', slot.title, resumeRunSub(run)) +
+        '<div class="rs-floor" aria-label="Floor ' + floor + '"><small>Floor</small><b>' + floor + '</b></div>');
       var actions = el('div', 'resume-save-actions');
       if (saves.length > 1) {
         var go = el('button', 'siege-btn primary', 'Continue ▸');
@@ -987,7 +1015,7 @@
       } else {
         actions.classList.add('is-solo');
       }
-      var drop = el('button', 'siege-btn', 'Start Over');
+      var drop = el('button', 'siege-btn rs-restart', '↺ Start Over');
       drop.type = 'button';
       drop.addEventListener('click', function () { restartRun(run.token); });
       actions.appendChild(drop);
@@ -1005,10 +1033,11 @@
   function emptySlotCard(slot) {
     var card = el('div', 'resume-summary resume-save resume-empty ' + slot.kind);
     card.appendChild(el('div', 'resume-save-head',
-      '<span class="run-slot-badge ' + slot.kind + '">' + slot.badge + '</span>'));
+      resumeTitleHtml(slot.icon + ' New run', slot.title, '')));
     card.appendChild(el('p', 'resume-empty-blurb', slot.blurb));
     var actions = el('div', 'resume-save-actions is-solo');
-    var start = el('button', 'siege-btn primary', 'New run');
+    var start = el('button', 'siege-btn primary rs-go', '<span>Start</span><b aria-hidden="true">▶</b>');
+    start.setAttribute('aria-label', 'Start a new ' + slot.title + ' run');
     start.type = 'button';
     start.addEventListener('click', function () { startFreshRun(slot.mode); });
     actions.appendChild(start);
@@ -3613,6 +3642,7 @@
       art +
       '<div class="camp-card-title">' + esc(opt.title) + '</div>' +
       '<div class="camp-card-desc">' + esc(opt.desc) + '</div>';
+    if (opt.kind === 'SHOP_UPGRADE' && mountUpgradePreview(c, opt, '.camp-art, .camp-glyph')) fitAfterLayout(c);
     if (canUse && opt.chooseLearner) {
       attachLearnerPicker(c, opt, function (learnerId) { campChoose(opt.id, resultTitle, resultIcon, learnerId); });
     } else if (canUse && opt.chooseLeaver) {
@@ -3934,18 +3964,28 @@
       var detail = smithUpgradeDetail(o);
       var card = el('button', 'camp-card upgrade-choice-card ' + elClass(o.element) + (o.used ? ' used' : ''));
       card.type = 'button';
-      card.innerHTML =
+      var costHtml = o.cost > 0 ? '<span class="upgrade-cost">Choose · 🪙 ' + o.cost + '</span>' : '<span class="upgrade-cost">Choose</span>';
+      if (o.upgradeFrom && o.upgradeTo) {
+        // The real card faces, now → upgraded, with the change spelled out under them.
+        card.classList.add('has-upgrade-preview');
+        card.innerHTML =
+          '<span class="upgrade-choice-index">Epiphany ' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="upgrade-preview-host"></span>' +
+          '<span class="upgrade-change">' + esc(detail.change) + '</span>' + costHtml;
+        card.querySelector('.upgrade-preview-host').replaceWith(upgradePreviewNode(o.upgradeFrom, o.upgradeTo));
+      } else card.innerHTML =
         '<span class="upgrade-choice-index">Epiphany ' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="upgrade-card-sigil">✦</span>' +
         '<span class="upgrade-original"><small>Original</small><b>' + esc(detail.before) + '</b></span>' +
         '<span class="upgrade-arrow">↓</span>' +
         '<span class="upgrade-awakened"><small>Awakened form</small><b>' + esc(detail.after) + '</b><em>' + esc(detail.change) + '</em></span>' +
-        (o.cost > 0 ? '<span class="upgrade-cost">Choose · 🪙 ' + o.cost + '</span>' : '<span class="upgrade-cost">Choose</span>');
+        costHtml;
       if (!o.used && o.affordable) { card.classList.add('clickable'); card.addEventListener('click', function () { simplePost('/api/siege/smith/choose', { optionId: o.id }, { source: 'smith', title: 'Smith', icon: '🔨' }); }); }
       else if (!o.affordable) { card.classList.add('unaffordable'); card.disabled = true; }
       else if (o.used) card.disabled = true;
       grid.appendChild(card);
     });
+    fitAfterLayout(grid);
   }
 
   function smithUpgradeDetail(option) {
@@ -6028,8 +6068,17 @@
   // ---- hand ------------------------------------------------------------
   /** Card face shared by the fanned hand and the hand sheet, so the two can
    *  never drift apart — the sheet is meant to be the same card, read larger. */
+  /** How many times a card was upgraded: SiegeContentService.upgradeSpec adds
+   *  " +" to the name on each upgrade (Guardian → Guardian + → Guardian + +). */
+  function upgradeTier(card) {
+    var marks = String((card && card.name) || '').match(/\+/g);
+    return marks ? marks.length : 0;
+  }
+
   function playCardClass(card) {
+    var tier = upgradeTier(card);
     return 'playcard ' + elClass(card.element) +
+      (tier ? ' up-tier up-' + Math.min(3, tier) : '') +
       (card.effect === 'EVOLVE' ? ' evo-card' : '') +
       (card.signature ? ' sig-card' : '') +
       (card.advantaged ? ' advantaged' : '') +
@@ -6185,8 +6234,20 @@
     return html;
   }
 
-  function playCardMarkup(card) {
-    var owner = cardOwnerUnit(card);
+  /** Outside a battle (an upgrade preview) the owner comes from the run itself. */
+  function previewOwnerUnit(card) {
+    var run = state.run || {};
+    if (card.knightCard) return run.knight || null;
+    var party = run.party || [];
+    for (var i = 0; i < party.length; i++) { if (party[i].id === card.ownerId) return party[i]; }
+    return null;
+  }
+
+  /** opts.preview: the card shown off the battlefield (upgrade offers), so no
+   *  AP is "short" and a kit card finds the run's knight for its frame. */
+  function playCardMarkup(card, opts) {
+    var preview = !!(opts && opts.preview);
+    var owner = preview ? previewOwnerUnit(card) : cardOwnerUnit(card);
     var evo = card.effect === 'EVOLVE';
     // Standard Arena card art (cardArtUrl + its dashboard placement), never the
     // Siege battle sprite the unit wears on the field. Kit cards have none: the
@@ -6201,14 +6262,16 @@
     var cardArt = face.art;
     var frameEl = evo ? (card.evolveToElement || card.element) : ((owner && owner.element) || card.element);
     var frameRarity = evo ? card.evolveToRarity : (owner && owner.rarity);
-    var held = state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0;
     var cost = card.actionCost || 0;
+    var held = preview ? cost : (state.run && state.run.battle ? (state.run.battle.actionPoints || 0) : 0);
     var short = cost > held;
     var costTitle = cost === 0 ? 'Free' : cost + ' AP' + (short ? ' — need ' + (cost - held) + ' more' : '');
     // A SiegeKnight's art is already a full card on this same template, so a
     // kit card wears it whole instead of framing it a second time. The plain
     // element frame stays underneath in case that art fails to load.
-    var knightCard = !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
+    var knightCard = preview
+      ? !!(card.knightCard && owner && ownerArt)
+      : !!(owner && state.run && state.run.battle && state.run.battle.knight === owner && ownerArt);
     var frameUrl = cardFrameUrl(frameEl, frameRarity);
     if (knightCard) { frameUrl = ownerArt; cardArt = null; finish = ''; }
     else if (face.fullCard) { frameUrl = face.fullCard; cardArt = null; }
@@ -6228,6 +6291,7 @@
       (cost === 0 ? '' : '<div class="pcf-cost' + (short ? ' short' : '') + '" title="' + esc(costTitle) + '">' +
         costPlateInner(cost, held) + '</div>') +
       evoChip +
+      (upgradeTier(card) ? '<span class="pcf-up" title="Upgraded ' + upgradeTier(card) + '×">+' + upgradeTier(card) + '</span>' : '') +
       (evo ? evolveGaugeBadge(card) : '') +
       '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
@@ -8891,6 +8955,46 @@
     });
   }
 
+  /**
+   * An upgrade offer drawn with the real card faces: the deck card as it is now
+   * and, beside it, the card the upgrade makes (server: upgradeFrom / upgradeTo).
+   * Shared by the victory reward, the camp's Sharpen and the smith's Chisel.
+   * Call fitPlayCards on the host once it is in the document.
+   */
+  function upgradePreviewNode(from, to) {
+    var wrap = el('div', 'upgrade-preview');
+    [from, to].forEach(function (card, i) {
+      if (i === 1) wrap.appendChild(el('div', 'upgrade-preview-arrow', '<span aria-hidden="true">➜</span>'));
+      var face = Object.assign({}, card, { playable: true, instanceId: 'upgrade-preview' });
+      var slot = el('div', 'upgrade-preview-slot ' + (i ? 'is-after' : 'is-before'));
+      slot.appendChild(el('span', 'upgrade-preview-tag', i ? 'Upgraded' : 'Now'));
+      var c = el('div', playCardClass(face) + ' pile-card upgrade-face' +
+        (i && from && (from.value !== to.value) ? ' value-up' : '') +
+        (i && from && (from.actionCost !== to.actionCost) ? ' cost-down' : ''));
+      c.innerHTML = playCardMarkup(face, { preview: true });
+      applyCardFrame(c);
+      slot.appendChild(c);
+      wrap.appendChild(slot);
+    });
+    return wrap;
+  }
+
+  /** Swaps an offer's glyph/art for the two card faces when the server sent them. */
+  function mountUpgradePreview(card, opt, artSelector) {
+    if (!opt || !opt.upgradeFrom || !opt.upgradeTo) return false;
+    var preview = upgradePreviewNode(opt.upgradeFrom, opt.upgradeTo);
+    var art = artSelector && card.querySelector(artSelector);
+    if (art) art.replaceWith(preview); else card.appendChild(preview);
+    card.classList.add('has-upgrade-preview');
+    return true;
+  }
+
+  /** Card faces shrink their type to fit only once they are laid out. */
+  function fitAfterLayout(root) {
+    if (!root) return;
+    requestAnimationFrame(function () { fitPlayCards(root); });
+  }
+
   function renderRewards() {
     showScreen('rewardScreen');
     $('rewardSub').textContent = state.run.lastReward || 'Choose one reward to strengthen the run.';
@@ -8912,9 +9016,11 @@
         '<div class="reward-title">' + esc(opt.title) + '</div>' +
         meta +
         '<div class="reward-desc">' + esc(opt.desc) + '</div>';
+      if (opt.kind === 'UPGRADE') mountUpgradePreview(c, opt, '.reward-art, .reward-glyph');
       c.addEventListener('click', function () { chooseReward(opt.id); });
       grid.appendChild(c);
     });
+    fitAfterLayout(grid);
   }
 
   function kindLabel(kind) {
