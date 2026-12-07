@@ -347,8 +347,11 @@
     ART.siegelings.forEach(function (src, i) {
       html += cutout('pp-critter', src, critters[i][0], critters[i][1], 13, 0.35 + i * 0.08, 'meadow', cage(i));
     });
-    html += cutout('pp-raider pp-raider-a', squire, 86, -40, 24, 0, 'meadow') +
-      cutout('pp-raider pp-raider-b', squire, 94, 50, 24, 0, 'meadow');
+    // The generic raider, facing left toward the Siegelings.
+    var raider = '/img/sprites/raider/down-left-idle.webp', raiderSide = '/img/sprites/raider/left-idle.webp';
+    // Raider frames are 160x200 with the figure in the lower 64%, so the image is taller than the Knights' cut cells.
+    html += cutout('pp-raider pp-raider-a', raiderSide, 87, -40, 35, 0, 'meadow') +
+      cutout('pp-raider pp-raider-b', raider, 95, 50, 35, 0, 'meadow');
     ART.knights.forEach(function (a, i) {
       html += cutout('pp-knight', cutUrl(a, knightFallback[i]), 8 + i * 9, i % 2 ? 70 : 10, 27, i * 0.14, 'knights');
     });
@@ -402,7 +405,8 @@
     window.addEventListener('resize', size);
 
     function frame(now) {
-      var t = reduce ? 0 : (now - start) / 1000;
+      // rAF can stamp the first frame just before start; a negative t would index past the walk cycle.
+      var t = reduce ? 0 : Math.max(0, (now - start) / 1000);
       if (scene === 'title') drawTitle(ctx, canvas.height, t);
       else if (!paper) drawWelcome(ctx, canvas.height, t, cast);
       if (scene === 'welcome' && WELCOME[line]) {

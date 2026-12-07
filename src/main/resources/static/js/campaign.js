@@ -150,8 +150,8 @@
   function partnerArtHtml(s) { return figureHtml(s, 480); }
 
   function renderStarters(options) {
-    // Bob's frames carry a backdrop; the squires and raiders reuse them.
-    document.querySelectorAll('.cm-prologue-bob, .cm-prologue-squire, .cm-prologue-raiders img').forEach(function (img) {
+    // Bob's frames carry a backdrop; the squires reuse them.
+    document.querySelectorAll('.cm-prologue-bob, .cm-prologue-squire').forEach(function (img) {
       if (img.dataset.cleaned) return;
       img.dataset.cleaned = 'true';
       window.CampaignAdventureMap.cleanOpeningSprite(img);

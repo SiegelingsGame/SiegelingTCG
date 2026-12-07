@@ -1400,7 +1400,7 @@ button.cm-item { cursor: pointer; }
 
 /* Raiders: grey silhouettes at the far edge; they fall in the fight and stay down. */
 .cm-prologue-raiders { position: absolute; width: 20%; height: 56%; right: -2%; bottom: 30%; z-index: 1; transition: opacity .6s ease, transform .6s ease; }
-.cm-prologue-raiders img { height: 100%; max-width: 70%; filter: grayscale(1) brightness(.5) drop-shadow(0 6px 4px #111a); }
+.cm-prologue-raiders img { height: 100%; max-width: 70%; filter: drop-shadow(0 6px 4px #111a); }
 .cm-prologue-raiders img:first-child { right: 30%; }
 .cm-prologue-raiders img:last-child { right: 0; bottom: -8%; }
 
@@ -2085,10 +2085,8 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
 .cm-paper.pp-cages .pp-critter img { animation: pp-shake .32s ease-in-out infinite; animation-delay: 0s; }
 @keyframes pp-shake { 25% { rotate: -6deg; } 75% { rotate: 6deg; } }
 
-/* Raiders: the squire cutout inked dark, sliding in on their paper track. */
+/* Raiders slide in on their paper track. */
 .pp-raider { left: 130%; }
-.pp-raider img { filter: brightness(.32) sepia(1) hue-rotate(215deg) saturate(2.4)
-  drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff); }
 .cm-paper.pp-raiders .pp-raider-a { left: 84%; }
 .cm-paper.pp-raiders .pp-raider-b { left: 92%; transition-delay: .3s; }
 .cm-paper.pp-raiders:not(.pp-cages) .pp-raider img { animation: pp-walk .28s ease-in-out 8 alternate; }

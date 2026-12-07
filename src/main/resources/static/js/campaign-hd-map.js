@@ -64,6 +64,7 @@
         this.signature = sig;
         var cfg = { followerId: follower && follower.id, follower: follower };
         if (this.area.cave) this.world3d.loadCave(this.area, cfg); else if (this.area.indoor) this.world3d.loadInterior(this.area, cfg); else this.world3d.loadArea(this.area, cfg);
+        if (this.world3d.inkScene) this.world3d.inkScene();   // papercraft fold lines on every prop
         this.followerId = follower && follower.id;
         if (!prev || prev.id !== this.area.id || prevToken !== run.token || arrival) this.cameraReset = true;
       }

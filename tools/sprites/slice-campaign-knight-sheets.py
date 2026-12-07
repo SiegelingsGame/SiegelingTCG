@@ -28,16 +28,19 @@ FOOT_CLIP = 228
 # Sheets with a label header and uneven columns: pixel boundaries of the columns and rows.
 GRIDS = {
     'tweeg': {'cols': [16, 289, 555, 807, 1059, 1306, 1549, 1796, 2035], 'rows': [72, 301, 523, 753], 'top': 0, 'shadow': True},
+    # The generic raider (1774x887): a label column on the left and a direction header on top.
+    'raider': {'cols': [161, 367, 568, 770, 967, 1165, 1364, 1560, 1763], 'rows': [159, 395, 628, 865], 'top': 0, 'oval': True},
 }
 
 # Concept sheets whose hero is not on the left edge: explicit portrait crop (x0, y0, x1, y1).
-PORTRAIT_BOX = {'tweeg': (380, 30, 725, 375)}
+PORTRAIT_BOX = {'tweeg': (380, 30, 725, 375), 'raider': (15, 80, 200, 255)}
 
 KNIGHTS = [
     ('pyla-walk.jpg', 'pyla-concept.jpg', 'pyla'),
     ('airek-walk.jpg', 'airek-concept.jpg', 'ser-airek'),
     ('glacia-walk.jpg', 'glacia-concept.jpg', 'glacia'),
     ('tweeg-walk.jpg', 'tweeg-concept.jpg', 'tweeg'),
+    ('raider-walk.jpg', 'raider-concept.jpg', 'raider'),
 ]
 
 
@@ -93,6 +96,17 @@ def extract_cell(sheet_rgb: np.ndarray, row: int, col: int, grid: dict | None = 
         cand[:low] = False
         alpha &= ~cand
         # trim the thin leftovers the oval leaves at its rim
+        trimmed = Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
+        alpha &= np.array(trimmed) > 0
+
+    if grid and grid.get('oval'):
+        # A pale grey floor oval: drop light, unsaturated pixels in the lowest part of the figure (boots are dark brown).
+        spread = rgb.max(2) - rgb.min(2)
+        ys0 = np.nonzero(alpha.any(1))[0]
+        low = ys0.min() + int((ys0.max() - ys0.min()) * 0.86)
+        cand = (spread < 30) & (rgb.max(2) > 120) & alpha
+        cand[:low] = False
+        alpha &= ~cand
         trimmed = Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
         alpha &= np.array(trimmed) > 0
 
