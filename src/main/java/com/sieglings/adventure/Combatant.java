@@ -91,6 +91,8 @@ class Combatant {
     private int apSpent;
     /** Set once this battle's Signature Ultimate has been played; cleared with the gauge. */
     private boolean signatureUsed;
+    /** Enemy-only, battle-scoped: Mends this foe has cast (capped by SiegeTuning.ENEMY_MEND_LIMIT). */
+    private int mendsUsed;
 
     /** Equipped item id (one carried item per Siegeling), or null. */
     private String itemId;
@@ -185,6 +187,8 @@ class Combatant {
     void addApSpent(int amount) { setApSpent(apSpent + amount); }
     boolean isSignatureUsed() { return signatureUsed; }
     void setSignatureUsed(boolean signatureUsed) { this.signatureUsed = signatureUsed; }
+    int getMendsUsed() { return mendsUsed; }
+    void setMendsUsed(int mendsUsed) { this.mendsUsed = Math.max(0, mendsUsed); }
 
     // ---- Leveling ---------------------------------------------------------
 
