@@ -2355,22 +2355,55 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   #screenStart[data-prologue="arrive"] .pp-story [data-in="city"] { transform: none; opacity: 1; }
 }
 
-/* ---- Story cutscenes (js/campaign-cutscene.js): the knighting reveals and the end of Quest 1. Paper-arcade:
- * a paper stage over a dimmed backdrop, ink-outlined figures, one line at a time in a paper speech card. ---- */
-.cs-scene{--ink:#1b1430; --paper:#fdf6e7; --arc-yellow:#ffd84a; --arc-pink:#e8467c;
-  position:fixed; inset:0; z-index:80; display:flex; flex-direction:column; justify-content:flex-end;
-  opacity:0; transition:opacity .25s ease; color:var(--ink); font-family:system-ui, sans-serif; cursor:pointer;
+/* ---- Story cutscenes (js/campaign-cutscene.js): a paper stage with a camera, letterbox bars, moods and effects ---- */
+.cs-scene{--ink:#1b1430; --paper:#fdf6e7; --arc-yellow:#ffd84a; --arc-pink:#e8467c; --bar:min(9vh, 74px);
+  position:fixed; inset:0; z-index:80; display:flex; flex-direction:column; justify-content:flex-end; overflow:hidden;
+  opacity:0; transition:opacity .3s ease; color:var(--ink); font-family:system-ui, sans-serif; cursor:pointer; background:#0d0a18;
   padding:0 0 calc(env(safe-area-inset-bottom, 0px) + 14px);}
 .cs-scene.is-on{opacity:1;}
-.cs-backdrop{position:absolute; inset:0; background:#2a2140 center/cover no-repeat; filter:saturate(.85) brightness(.62);}
+/* The world is what the camera moves: backdrop, sky and stage together. */
+.cs-world{position:absolute; inset:0; display:flex; flex-direction:column; justify-content:flex-end; transform-origin:50% 55%;
+  will-change:transform; padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 150px);}
+.cs-scene:not(.is-cinema) .cs-world{padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 140px);}
+.cs-backdrop{position:absolute; inset:-6%; background:#2a2140 center/cover no-repeat; filter:saturate(.85) brightness(.62);
+  transition:filter 1.2s ease;}
 .cs-backdrop::after{content:''; position:absolute; inset:0;
   background:linear-gradient(180deg, rgba(20,14,40,.15) 0%, rgba(20,14,40,0) 45%, rgba(20,14,40,.55) 100%);}
-.cs-stage{position:relative; flex:1; display:flex; align-items:flex-end; justify-content:space-between;
-  padding:0 4vw; min-height:0;}
+.cs-grade{position:absolute; inset:-6%; pointer-events:none; transition:background 1.2s ease, opacity 1.2s ease; opacity:0;}
+.cs-scene[data-mood="dawn"] .cs-grade{opacity:1; background:linear-gradient(180deg, rgba(255,190,120,.35), rgba(255,120,150,.12) 55%, transparent);}
+.cs-scene[data-mood="dusk"] .cs-grade{opacity:1; background:linear-gradient(180deg, rgba(120,60,160,.45), rgba(255,120,60,.25) 60%, rgba(20,10,30,.3));}
+.cs-scene[data-mood="night"] .cs-backdrop{filter:saturate(.6) brightness(.38) hue-rotate(-12deg);}
+.cs-scene[data-mood="night"] .cs-grade{opacity:1; background:linear-gradient(180deg, rgba(10,20,70,.55), rgba(10,10,40,.2));}
+.cs-scene[data-mood="festival"] .cs-backdrop{filter:saturate(1.15) brightness(.78);}
+.cs-scene[data-mood="festival"] .cs-grade{opacity:1; background:radial-gradient(ellipse at 50% 30%, rgba(255,226,140,.28), transparent 65%);}
+.cs-scene[data-mood="storm"] .cs-backdrop{filter:saturate(.35) brightness(.45) contrast(1.15);}
+.cs-scene[data-mood="storm"] .cs-grade{opacity:1; background:linear-gradient(180deg, rgba(40,30,60,.55), rgba(20,16,30,.25));}
+.cs-scene[data-mood="void"] .cs-backdrop{filter:saturate(.2) brightness(.28) hue-rotate(220deg) contrast(1.2);}
+.cs-scene[data-mood="void"] .cs-grade{opacity:1; background:radial-gradient(ellipse at 50% 22%, rgba(150,80,255,.55), rgba(40,10,90,.5) 45%, rgba(5,2,15,.75));}
+.cs-scene[data-mood="scarred"] .cs-backdrop{filter:saturate(.45) brightness(.4) sepia(.35);}
+.cs-scene[data-mood="scarred"] .cs-grade{opacity:1; background:linear-gradient(180deg, rgba(110,30,30,.45), rgba(30,10,20,.4));}
+.cs-scene[data-mood="ember"] .cs-grade{opacity:1; background:linear-gradient(0deg, rgba(255,90,30,.3), transparent 55%);}
+.cs-scene[data-mood="snow"] .cs-grade{opacity:1; background:linear-gradient(180deg, rgba(200,230,255,.3), transparent 60%);}
+.cs-particles{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2;}
+/* The sky: Cosmosis and anything else that hangs above the stage. */
+.cs-sky{position:absolute; left:0; right:0; top:4%; height:46%; display:flex; justify-content:center; align-items:center; pointer-events:none;}
+.cs-fig.is-sky{position:relative; filter:drop-shadow(0 0 22px rgba(190,120,255,.8)); animation:csFloat 5s ease-in-out infinite;}
+.cs-fig.is-sky img{height:min(34vh, 280px); width:auto;}
+.cs-fig.is-sky.is-card .cs-card{width:min(26vh, 210px); transform:none; border-color:#2a1150; box-shadow:0 0 0 3px #c18bff, 0 0 40px rgba(193,139,255,.8);}
+.cs-halo{position:absolute; left:50%; top:50%; width:170%; aspect-ratio:1; transform:translate(-50%, -50%); border-radius:50%; pointer-events:none;
+  background:conic-gradient(from 0deg, rgba(110,231,255,.0), rgba(193,139,255,.55), rgba(110,231,255,.0), rgba(255,120,220,.45), rgba(110,231,255,.0));
+  -webkit-mask:radial-gradient(circle, transparent 46%, #000 48%, #000 54%, transparent 56%, transparent 62%, #000 63%, #000 65%, transparent 67%);
+  mask:radial-gradient(circle, transparent 46%, #000 48%, #000 54%, transparent 56%, transparent 62%, #000 63%, #000 65%, transparent 67%);
+  animation:csSpin 9s linear infinite;}
+@keyframes csSpin{to{transform:translate(-50%, -50%) rotate(360deg);}}
+@keyframes csFloat{50%{transform:translateY(-10px);}}
+.cs-stage{position:relative; z-index:1; display:flex; align-items:flex-end; justify-content:space-between; padding:0 4vw; min-height:0;}
 .cs-side{display:flex; align-items:flex-end; gap:1vw;}
+.cs-side.is-center{position:absolute; left:50%; bottom:0; transform:translateX(-50%); gap:2vw;}
 .cs-side.is-right{flex-direction:row-reverse;}
 .cs-side.is-right .cs-fig img, .cs-side.is-right .cs-anim{transform:scaleX(-1);}
-.cs-fig{position:relative; display:flex; flex-direction:column; align-items:center; transition:filter .2s ease, transform .2s ease;
+.cs-fig{position:relative; display:flex; flex-direction:column; align-items:center;
+  transition:filter .3s ease, transform .45s cubic-bezier(.3,.1,.2,1), opacity .5s ease;
   filter:drop-shadow(0 4px 0 var(--ink));}
 .cs-fig img{height:min(38vh, 300px); width:auto; display:block;}
 .cs-anim{--fig:min(38vh, 300px); height:calc(var(--fig) * 1.18); margin-bottom:calc(var(--fig) * -0.035);
@@ -2383,28 +2416,85 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   background:var(--paper); overflow:hidden; box-shadow:0 6px 0 var(--ink); transform:rotate(-3deg); margin-bottom:2vh;}
 .cs-fig.is-card .cs-card img{width:100%; height:100%; object-fit:cover; transform:none;}
 .cs-name{margin-top:-6px; padding:2px 10px; background:var(--paper); border:3px solid var(--ink); border-radius:999px;
-  font:700 16px/1.1 var(--cm-serif); letter-spacing:.01em; white-space:nowrap;}
+  font:700 16px/1.1 var(--cm-serif); letter-spacing:.01em; white-space:nowrap; transition:opacity .3s ease;}
 .cs-fig.is-off{display:none;}
+.cs-fig.is-entering{animation:csEnterL .8s cubic-bezier(.2,.8,.2,1);}
+.cs-fig[data-side="right"].is-entering{animation-name:csEnterR;}
+.cs-fig[data-side="center"].is-entering, .cs-fig.is-sky.is-entering{animation-name:csEnterUp;}
+@keyframes csEnterL{from{transform:translateX(-40vw); opacity:0;}}
+@keyframes csEnterR{from{transform:translateX(40vw); opacity:0;}}
+@keyframes csEnterUp{from{transform:translateY(-18vh) scale(.7); opacity:0;}}
+.cs-fig.is-leaving{opacity:0; transform:translateY(8px) scale(.96); pointer-events:none;}
 .cs-fig.is-quiet{filter:drop-shadow(0 4px 0 var(--ink)) brightness(.62) saturate(.7); transform:scale(.96);}
 .cs-fig.is-speaking{transform:translateY(-4px);}
 .cs-fig.is-speaking .cs-name{background:var(--arc-yellow);}
-.cs-box{position:relative; margin:0 auto; width:min(720px, calc(100vw - 24px)); padding:12px 16px 26px;
-  background:var(--paper); border:4px solid var(--ink); border-radius:16px; box-shadow:0 7px 0 var(--ink);}
+.cs-fig.is-glow{filter:drop-shadow(0 4px 0 var(--ink)) drop-shadow(0 0 18px rgba(255,226,120,.95)) brightness(1.1);}
+/* Poses: still art, so a pose is a squash, a lean or a lift. */
+.cs-fig.pose-kneel{transform:translateY(12%) scaleY(.82); transform-origin:50% 100%;}
+.cs-fig.pose-bow{transform:rotate(-7deg) translateY(3%); transform-origin:50% 100%;}
+.cs-side.is-right .cs-fig.pose-bow{transform:rotate(7deg) translateY(3%);}
+.cs-fig.pose-step{transform:translateX(7vw);}
+.cs-side.is-right .cs-fig.pose-step{transform:translateX(-7vw);}
+.cs-fig.pose-recoil{transform:translateX(-4vw) rotate(-4deg);}
+.cs-side.is-right .cs-fig.pose-recoil{transform:translateX(4vw) rotate(4deg);}
+.cs-fig.pose-fall{transform:translateY(14%) rotate(-82deg); transform-origin:50% 100%; opacity:.85;}
+.cs-fig.pose-float{transform:translateY(-10%);}
+/* Letterbox bars close in from the top and bottom. */
+.cs-bars i{position:absolute; left:0; right:0; height:var(--bar); background:#07050d; z-index:5; pointer-events:none;
+  transition:transform .55s cubic-bezier(.3,.1,.2,1);}
+.cs-bars i:first-child{top:0; transform:translateY(-100%);}
+.cs-bars i:last-child{bottom:0; transform:translateY(100%);}
+.cs-scene.is-cinema.is-on .cs-bars i{transform:none;}
+.cs-scene.is-ended .cs-bars i{transform:translateY(-100%);}
+.cs-scene.is-ended .cs-bars i:last-child{transform:translateY(100%);}
+/* Effects */
+.cs-flash, .cs-black{position:absolute; inset:0; pointer-events:none; z-index:4; opacity:0;}
+.cs-flash{background:#fff;}
+.cs-scene.fx-flash .cs-flash{animation:csFlash .7s ease-out;}
+@keyframes csFlash{0%{opacity:.95;} 100%{opacity:0;}}
+.cs-black{background:#000; transition:opacity .9s ease;}
+.cs-scene.fx-black .cs-black{opacity:1;}
+.cs-scene.fx-dim .cs-backdrop{filter:saturate(.4) brightness(.3);}
+.cs-scene.fx-shake .cs-world{animation:csShake .5s linear;}
+.cs-scene.fx-quake .cs-world, .cs-scene.fx-quake .cs-tear{animation:csQuake 2.3s linear;}
+@keyframes csShake{10%,50%,90%{translate:-6px 3px;} 30%,70%{translate:6px -3px;}}
+@keyframes csQuake{5%,25%,45%,65%{translate:-12px 6px;} 15%,35%,55%,75%{translate:12px -7px;} 85%{translate:-4px 2px;} 100%{translate:0 0;}}
+.cs-tear{position:absolute; left:0; right:0; top:0; height:60%; z-index:3; pointer-events:none; opacity:0;
+  transform:scaleY(.02); transform-origin:50% 30%; transition:transform 2.2s cubic-bezier(.6,0,.2,1), opacity .2s ease;
+  filter:drop-shadow(0 0 18px rgba(193,139,255,.9)) drop-shadow(0 0 40px rgba(110,231,255,.6)); mix-blend-mode:screen;}
+.cs-tear svg{width:100%; height:100%; display:block;}
+.cs-scene.fx-tear .cs-tear{opacity:1; transform:scaleY(1);}
+/* Title cards: a chapter heading between the bars. */
+.cs-title{position:absolute; inset:0; z-index:6; display:grid; place-content:center; text-align:center; pointer-events:none;
+  color:#fff; opacity:0; padding:0 8vw;}
+.cs-title span{justify-self:center; padding:2px 14px; background:var(--arc-yellow); color:var(--ink); border:3px solid var(--ink); border-radius:999px;
+  font:700 clamp(14px, 2.4vw, 18px)/1.1 var(--cm-serif); letter-spacing:.06em; text-transform:uppercase;}
+.cs-title h2{margin:12px 0 6px; font:700 clamp(36px, 8vw, 76px)/1 var(--cm-serif); letter-spacing:.02em;
+  text-shadow:4px 4px 0 var(--arc-pink), 0 0 30px rgba(0,0,0,.6);}
+.cs-title p{margin:0; font:600 clamp(14px, 2.2vw, 18px)/1.4 system-ui, sans-serif; opacity:.9; text-shadow:0 2px 6px rgba(0,0,0,.8);}
+.cs-scene.is-titled .cs-title{animation:csTitle 3.4s ease forwards;}
+@keyframes csTitle{0%{opacity:0; transform:scale(1.06); letter-spacing:.2em;} 18%,78%{opacity:1; transform:none;} 100%{opacity:0;}}
+.cs-box{position:relative; z-index:7; margin:0 auto; width:min(720px, calc(100vw - 24px)); padding:12px 16px 26px;
+  background:var(--paper); border:4px solid var(--ink); border-radius:16px; box-shadow:0 7px 0 var(--ink);
+  transition:opacity .25s ease, transform .25s ease;}
+.cs-box.is-hidden{opacity:0; transform:translateY(12px); pointer-events:none;}
 .cs-speaker{display:inline-block; margin:-28px 0 4px -4px; padding:2px 14px; background:var(--arc-pink); color:#fff;
   border:3px solid var(--ink); border-radius:10px; transform:skewX(-8deg);
   font:700 22px/1.1 var(--cm-serif); letter-spacing:.01em; text-shadow:2px 2px 0 var(--ink);}
 .cs-box.is-narration .cs-speaker{display:none;}
+.cs-box.is-narration{background:rgba(253,246,231,.94);}
 .cs-box.is-narration .cs-text{font-style:italic;}
-.cs-text{margin:0; font:600 clamp(15px, 2.2vw, 18px)/1.45 system-ui, sans-serif;}
+.cs-text{margin:0; min-height:2.9em; font:600 clamp(15px, 2.2vw, 18px)/1.45 system-ui, sans-serif;}
 .cs-next{position:absolute; right:14px; bottom:6px; font:700 12px/1 system-ui, sans-serif; opacity:.6;
   animation:csNudge 1.2s ease-in-out infinite;}
 @keyframes csNudge{50%{transform:translateX(3px);}}
-.cs-skip{position:absolute; top:calc(env(safe-area-inset-top, 0px) + 12px); right:12px; padding:6px 14px;
+.cs-skip{position:absolute; z-index:8; top:calc(env(safe-area-inset-top, 0px) + 12px); right:12px; padding:6px 14px;
   background:var(--paper); color:var(--ink); border:3px solid var(--ink); border-radius:999px; box-shadow:0 4px 0 var(--ink);
   font:700 16px/1 var(--cm-serif); letter-spacing:.01em; cursor:pointer;}
+.cs-scene.is-cinema .cs-skip{top:calc(env(safe-area-inset-top, 0px) + var(--bar) / 2 - 15px); background:transparent; color:#fff; border-color:rgba(255,255,255,.5); box-shadow:none;}
 .cs-scene.is-ended .cs-skip, .cs-scene.is-ended .cs-box{display:none;}
-.cs-end{position:absolute; inset:0; display:grid; place-items:center; background:rgba(20,14,40,.55); cursor:default;
-  animation:csEndIn .35s ease-out;}
+.cs-end{position:absolute; inset:0; z-index:9; display:grid; place-items:center; background:rgba(20,14,40,.55); cursor:default;
+  animation:csEndIn .5s ease-out;}
 .cs-end-card{width:min(460px, calc(100vw - 32px)); padding:22px 22px 20px; text-align:center; background:var(--paper);
   border:4px solid var(--ink); border-radius:18px; box-shadow:0 8px 0 var(--ink);}
 .cs-end-kicker{display:inline-block; padding:2px 12px; background:var(--arc-yellow); border:3px solid var(--ink);
@@ -2417,19 +2507,23 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .cs-end-btn:active{transform:translateY(3px); box-shadow:0 2px 0 var(--ink);}
 @keyframes csEndIn{from{opacity:0;} to{opacity:1;}}
 @media (max-width:600px){
+  .cs-scene{--bar:min(7vh, 56px);}
   .cs-fig img{height:min(19vh, 150px); max-width:30vw; object-fit:contain; object-position:bottom;}
   .cs-anim{--fig:min(19vh, 150px);}
   /* Two to a side do not fit a portrait phone: the inner figure tucks behind the outer one. */
   .cs-side.is-left .cs-fig + .cs-fig{margin-left:-6vw;}
   .cs-side.is-right .cs-fig + .cs-fig{margin-right:-6vw;}
   .cs-fig.is-card .cs-card{width:min(15vh, 100px);}
+  .cs-fig.is-sky img{height:min(24vh, 190px); max-width:70vw;}
+  .cs-fig.is-sky.is-card .cs-card{width:min(20vh, 150px);}
   .cs-stage{padding:0 2vw;}
   .cs-name{font-size:13px;}
+  .cs-world{padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 170px);}
 }
 @media (prefers-reduced-motion:reduce){
-  .cs-anim{animation:none;}
-  .cs-next{animation:none;}
-  .cs-scene{transition:none;}
+  .cs-anim, .cs-next, .cs-halo, .cs-fig.is-sky, .cs-fig.is-entering{animation:none;}
+  .cs-scene, .cs-world, .cs-fig, .cs-bars i, .cs-tear{transition:none;}
+  .cs-scene.is-titled .cs-title{animation:none; opacity:1;}
 }
 
 /* The realm's unlocked pages sit above the story log without changing quests. */

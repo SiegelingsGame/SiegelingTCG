@@ -37,7 +37,9 @@ public class CampaignRun {
         /** A trainer who jumps out in a Wildlands cave; winning pays gold and clears that cave's ambush. */
         AMBUSH,
         /** An Arena trial inside a Land's Legendary Temple; winning advances that temple's trials. */
-        TEMPLE
+        TEMPLE,
+        /** Quest 2: an Outer trial in the Arena against an Outer Knight; winning advances CampaignRun.outerTrials. */
+        OUTER
     }
 
     /** ArenaTeam: most Siegelings placed on the Battle Table board. */
@@ -122,6 +124,14 @@ public class CampaignRun {
     public Set<String> knightingsSeen = new LinkedHashSet<>();
     /** The Outer Knight (trainer id) Bob was assigned to at the knighting ceremony; set = Quest 1 complete (where the game ends for now). */
     public String outerKnightId;
+    /** Quest 2 (1.6): Bob has met his Outer Knight in Sanctuary City and sworn as their personal squire. */
+    public boolean squireSworn;
+    /** Quest 2 (1.7): Outer trials passed, 0 to 4, in CampaignContent.OUTER_TRIAL_LANDS order. */
+    public int outerTrials;
+    /** Set while an Outer trial's Siege is underway. */
+    public boolean pendingOuterTrial;
+    /** 1.8: Bob's knighting ceremony, interrupted by Cosmosis. The end of Act 1, as far as the game goes for now. */
+    public boolean actOneComplete;
 
     public int gold;
     public String lastMessage = "";

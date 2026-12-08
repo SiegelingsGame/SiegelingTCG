@@ -63,7 +63,21 @@ final class CampaignPlaces {
                     "You recovered the supply crate. Return to Scout Iona at the Scout Lodge.", 24),
             new Quest("trail-beacon", "forge", "The Cold Beacon",
                     "Check the trail beacon off the north road in the Wildlands, then report back to Smith Rowan.",
-                    "You checked the trail beacon. Return to Smith Rowan at Ember & Anvil.", 18)
+                    "You checked the trail beacon. Return to Smith Rowan at Ember & Anvil.", 18),
+            // Chapter 1 side quests (docs/STORYBOARD.md, Act 1 side content): each sends Bob to a corner of the
+            // Wildlands he would otherwise walk past. The objective's spot is in campaign-adventure-map.js.
+            new Quest("sunleaf-seeds", "provisions", "Sunleaf Seeds",
+                    "Mira's courier dropped a sack of sunleaf seed near the Fernhollow meadow, south-west of the crossroads. Find it before the wild Siegelings do.",
+                    "You found the seed sack, nibbled but whole. Bring it back to Mira at Sunleaf Provisions.", 20),
+            new Quest("pinecrest-lantern", "provisions", "A Lantern for Pinecrest",
+                    "Old Pinecrest's lantern post went dark in the last storm. Take Mira's spare wick up the north road and light it.",
+                    "The Pinecrest lantern burns again. Tell Mira at Sunleaf Provisions.", 22),
+            new Quest("ashgrove-ore", "forge", "Ore from Ashgrove",
+                    "Smith Rowan wants a crate of cinder ore from the old Ashgrove dig, on the east road past the crossroads.",
+                    "You hauled up a crate of cinder ore, still warm. Bring it to Smith Rowan at Ember & Anvil.", 26),
+            new Quest("rival-watch", "lodge", "Scout's Flag",
+                    "Scout Iona left a signal flag on the caravan road and lost sight of it. Find it and read which way the squires went.",
+                    "The flag's knots say the squires ride for the realms. Report back to Scout Iona at the Scout Lodge.", 20)
     );
 
     static Room room(String id) {

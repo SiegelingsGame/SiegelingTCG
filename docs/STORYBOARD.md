@@ -109,7 +109,7 @@ the action sheet (`actions.webp`: idle, walk, attack, cheer, hurt, fainted, 4 fr
 - **The Elder Knights** (Light, Shadow, Psychic, Undead): `trainer35`, `trainer07`, `trainer29`, `trainer26`. Their legendaries are Patience, Penitence, Gos and Mors.
 - **The twelve Siegelords**: one per element. They don't exist in campaign content yet. The name "Siegelord" is already used for Siege-mode bosses (`SiegeContentService`) ❓.
 - **Iternity**: the legendary of the Trials. No Lord has bonded with it in centuries. Needs a new card and art.
-- **Cosmosis**: the cosmic legendary whose arrival causes the cataclysm. It ends bonded to the foil rival. Needs a new card and art.
+- **Cosmosis**: the cosmic legendary whose arrival causes the cataclysm. It ends bonded to the foil rival. Its card is in the catalog as `cosmicoracle` (Psychic, Legendary), with card overlay art and sprite images (owner, 2026-12-08); the 1.8 scene uses that art.
 - **Raidlord Akhar** (`raidlord-akhar`): behind the raiders from the very first scene. He reveals himself in Act 3, once the world thinks it is safe.
 
 ---
@@ -165,20 +165,40 @@ who takes him as squire. **The game ends here for now** (end card "Quest 1 compl
 
 ### Quest 2: The Outer Knight
 
-#### 1.6 Personal squire ⬜
+#### 1.6 Personal squire 🛠
 Bob becomes the personal squire of the Outer Knight chosen by his starter (see
 [the table](#which-outer-knight-takes-bob-quest-2)). He trains with them and clears some dungeons.
-- New: the Outer Knight NPC and dialogue, training encounters, dungeon rooms (`CampaignRooms` caves are a starting point).
+- Built (branch `claude/act1-quest2-knighting`): after Quest 1 the Outer Knight waits by the Sanctuary fountain
+  and calls Bob over; talking plays the oath scene (Bob kneels, "I have no use for a squire anyone else
+  wanted"). Training is driving the raiders out of two Wildlands caves (the cave ambushes). The Outer Knight's
+  chat says where things stand.
+- Code: `CampaignService.swearSquire` (`POST /api/campaign/outer/swear`), `outerNext`, `CampaignRun.squireSworn`,
+  `CampaignStory.QUEST2.meet`, `campaign.js talkToOuterKnight / playOuterMeet`, dialogue tree `outer-knight`.
+- ⬜ The Outer Knights stand in as their trainer card on a paper stand; sprite prompts are in
+  `docs/story/act1-npc-sprite-prompts.md`.
 
-#### 1.7 The four Outer trials ⬜
+#### 1.7 The four Outer trials 🛠
 Bob faces four trials with the Outer Knights (Water, Metal, Electric, Poison). If he does well, he will be knighted.
-- The temple trial structure (`TEMPLE_TRIALS`) can be reused.
+- Built: in Sanctuary City, Siege (Water), Arena (Metal), Siege (Electric), Arena (Poison), following
+  `TEMPLE_TRIALS`. Each opens with a short scene on that Knight's land (title card, the Knight steps up) and,
+  once passed, a stinger back on the map (the Knight salutes, the Outer Knight says what is left).
+- Code: `startOuterSiege` (`POST /api/campaign/outer/siege`), `ArenaKind.OUTER`, `outerKnightEncounter`,
+  `outerTrialCleared`, `CampaignWildSupport.startOuterTrial`, `CampaignStory.QUEST2.trialIntro / trialPassed`,
+  `campaign.js startOuterTrial / outerTrialStinger`.
 
-#### 1.8 The interrupted knighting ⬜ (end of Act 1)
+#### 1.8 The interrupted knighting 🛠 (end of Act 1)
 At Bob's knighting ceremony, **Cosmosis** appears and causes a cataclysm that breaks the world apart and wakes
 the old orders (Light, Shadow, Psychic, Undead). Bob is technically knighted, but in Act 2 he is not truly a
 Knight: everyone still calls him "Squire" Bob.
-- World-state change: the overworld is scarred, and new areas open.
+- Built: the scene at the Sanctuary Arena (a doorway on the Arena steps, or "Take me to the Arena" with the
+  Outer Knight). Festival lanterns and petals, the foil cheering from the front row, another rival heckling,
+  the Outer Knight's speech, "Kneel", the oath cut off at "I name you, Sir...", the sky tears, Cosmosis looks
+  through, every Sigil goes dark, the Knights get the people out, the foil stays and says "It is beautiful"
+  (the clue for 2.6), towers fold like pop-up pages, and the blade still finds Bob's shoulder: "Sir Bob.
+  Knight of nothing yet." End card "Act 1 complete". **The game ends here for now**; free roam goes on.
+- Code: `knightingCeremony` (`POST /api/campaign/outer/knighting`), `CampaignRun.actOneComplete`,
+  `runView.story.cosmosis` (catalog art), `CampaignStory.QUEST2.knighting`, `campaign.js playFinale`.
+- ⬜ World-state change: the overworld is scarred, and new areas open (Act 2).
 
 ---
 
@@ -236,7 +256,7 @@ The game ends with no more divided kingdoms: one world, and a world to rebuild.
 
 ## Open questions
 
-1. **Names and art** for the Outer Knights, Iternity and Cosmosis.
+1. **Names and art** for the Outer Knights and Iternity. (Cosmosis: the catalog card `cosmicoracle` and its art, owner 2026-12-08.)
 2. **Siegelord naming**: it clashes with the Siege-mode boss tier.
 3. **Spelling**: this file uses *Iternity* and *Iternal Lord* (earlier notes had Iterity and Itenity). Confirm.
 4. **The wall** (3.4): what it is and how it plays.
@@ -249,6 +269,7 @@ Newest first. One line per change that moves a beat: date, beat, PR, what change
 
 | Date | Beat | PR | Change |
 |---|---|---|---|
+| 2026-12-08 | 1.6, 1.7, 1.8 | — 🛠 | Quest 2 to the end of Act 1 (local branch, not pushed): the Outer Knight's oath by the fountain, cave training, four Outer trials with intro scenes and stingers, and the knighting interrupted by Cosmosis with an "Act 1 complete" end card. Cutscene player rebuilt for camera shots, moods, effects, poses and title cards. Four new Chapter 1 side jobs and a "work" line for the room keepers. NPC sprite prompts in `docs/story/act1-npc-sprite-prompts.md`. |
 | 2026-12-08 | 1.3, 1.5 | #1391 🔶 | The foil waits at the Sanctuary gate for a friendly Siege (Bob's first battle, the Siege tutorial, coached by the foil); the other rivals call it out ("we battle in the Arena"). Knighting-reveal cutscenes for each Sigil, the ceremony with the foil, Bob assigned to his Outer Knight, "Quest 1 complete" end card, free roam after. Akhar sealed until Act 3. |
 | 2026-12-08 | all | #1388 | Owner's decisions recorded: three-act structure (Act 3 is Akhar); rivals first met on the road, not in the prologue; knighting and foil table by starter; Outer Knight mapping now follows counters (Fire→Water, Ice→Poison, Earth→Metal, Wind→Electric); the cataclysm interrupts Bob's knighting. |
 | 2026-12-08 | 1.3 | #1390 ✅ | Rival squires guard the Wildlands roads: 2.5D characters, first-meeting chats (warm for the foil), road duels named after them. Art pipeline for the rival sheets. |

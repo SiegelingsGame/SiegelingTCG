@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Campaign cutscene fixture</title>
+  <link rel="stylesheet" href="/css/campaign.css?v=52">
+  <style>html, body { margin: 0; height: 100%; background: #1a1420; overflow: hidden; }</style>
+</head>
+<body>
+  <!--
+    Plays one Quest 2 / Act 1 finale scene from js/campaign-story.js without a server: ?scene=meet|trial|passed|knighting.
+    The cast mirrors campaign.js outerScene(); card art the live catalog serves (Outer Knights, Cosmosis) is stood in
+    for by local images, so this checks staging, camera, effects and text, not the final art.
+  -->
+  <script src="/js/campaign-story.js?v=3"></script>
+  <script src="/js/campaign-cutscene.js?v=2"></script>
+  <script>
+    var q = new URLSearchParams(location.search), which = q.get('scene') || 'knighting', Q = CampaignStory.QUEST2;
+    var still = function (k) { return '/img/sprites/' + k + '/stage.webp'; };
+    var ctx = { outer: 'Frost Sage', outerEl: 'Water', knight: 'Lady Pyla', starter: 'Sundile', starterEl: 'Fire',
+      foil: 'Tessa', rival: 'Kellan', caves: 2, need: 2, trialN: 2, trialKnight: 'Iron Warden', trialEl: 'Metal',
+      left: Q.trialLeft[1] };
+    var cast = {
+      bob: { name: 'Squire Bob', img: still('squire-bob') },
+      outer: { name: ctx.outer, img: still('glacia'), card: true },
+      trial: { name: ctx.trialKnight, img: still('tweeg'), card: true },
+      foil: { name: 'Tessa', actions: '/img/sprites/tessa/actions.webp' },
+      rival: { name: 'Kellan', actions: '/img/sprites/kellan/actions.webp', late: true },
+      pyla: { name: 'Lady Pyla', img: still('pyla'), late: true },
+      tweeg: { name: 'Tweeg', img: still('tweeg'), late: true },
+      glacia: { name: 'Glacia', img: still('glacia'), late: true },
+      'ser-airek': { name: 'Ser Airek', img: still('ser-airek'), late: true },
+      cosmosis: { name: 'Cosmosis', img: '/img/lands/thumbs/psychic.webp', card: true, sky: true, late: true }
+    };
+    var scenes = {
+      meet: { backdrop: '/img/lands/locations/light-shelter.webp', left: ['bob'], right: ['outer'], mood: 'dawn', lines: Q.meet },
+      trial: { backdrop: '/img/lands/locations/metal-boss.webp', left: ['bob', 'outer'], right: ['trial'], mood: 'dusk', lines: Q.trialIntro },
+      passed: { backdrop: '/img/lands/locations/metal-boss.webp', left: ['bob', 'outer'], right: ['trial'], mood: 'dusk', lines: Q.trialPassed },
+      knighting: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer', 'pyla', 'tweeg'],
+        right: ['foil', 'rival', 'glacia', 'ser-airek'], center: ['cosmosis'], mood: 'festival', lines: Q.knighting, end: Q.end }
+    };
+    var opts = scenes[which];
+    opts.ctx = ctx; opts.cast = cast; opts.label = 'Fixture: ' + which;
+    window.__done = false;
+    window.__scene = CampaignCutscene.play(opts).then(function () { window.__done = true; });
+  </script>
+</body>
+</html>

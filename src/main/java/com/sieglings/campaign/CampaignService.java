@@ -570,8 +570,18 @@ public class CampaignService {
         run.pendingTempleLandId = null;
         boolean spar = run.pendingSpar;
         run.pendingSpar = false;
+        boolean outer = run.pendingOuterTrial;
+        run.pendingOuterTrial = false;
         if (spar) {
             finishSpar(run, wildSupport.won(run.token));
+        } else if (outer) {
+            if (wildSupport.won(run.token)) {
+                run.lastMessage = outerTrialCleared(run);
+                run.gold += 30;
+                gainXp(run, 90);
+            } else {
+                run.lastMessage = outerKnightName(run) + " pulls you out of the fight. “Again. Watch their tide this time.”";
+            }
         } else if (templeLand != null) {
             if (wildSupport.won(run.token)) {
                 run.lastMessage = templeTrialCleared(run, templeLand);
@@ -679,6 +689,10 @@ public class CampaignService {
                 requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
                 requireTempleLand(run, "ARENA");
                 fightArea = run.currentLandId;
+            } else if (kind == ArenaKind.OUTER) {
+                requireWalking(run);
+                requireOuterTrial(run, "ARENA");
+                battleLandId = CampaignContent.OUTER_TRIAL_LANDS.get(run.outerTrials);
             } else if (kind == ArenaKind.LEGENDARY) {
                 requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
                 fightArea = requireTempleLand(run, "LEGENDARY").id();
@@ -703,6 +717,7 @@ public class CampaignService {
             EncounterSpec enemy = kind == ArenaKind.WILD ? wildEncounter(run, fightArea, wildCardId)
                     : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId)
                     : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
+                    : kind == ArenaKind.OUTER ? outerKnightEncounter(battleLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
             if (roadLandId != null && CampaignContent.ROAD_RIVAL_SQUIRE.containsKey(roadLandId)) {
@@ -723,7 +738,7 @@ public class CampaignService {
                     STRATEGY_HAND, enemy.board(), enemy.label());
 
             boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY
-                    || kind == ArenaKind.TEMPLE;
+                    || kind == ArenaKind.TEMPLE || kind == ArenaKind.OUTER;
             GameService.SoloHandle handle = gameService.newCampaignGame(
                     playerSide, enemySide, enemy.label(), official, true,
                     kind == ArenaKind.AKHAR ? run.ralliedLandIds.size() : 0);
@@ -852,6 +867,7 @@ public class CampaignService {
             case LEGENDARY -> 60;
             case KNIGHT -> 40;
             case TEMPLE -> 30;
+            case OUTER -> 40;
             case RIVAL -> 15;
             case AMBUSH -> 25;
             case WILD -> 8;
@@ -892,6 +908,9 @@ public class CampaignService {
             }
         } else if (kind == ArenaKind.TEMPLE && landId != null) {
             run.lastMessage = templeTrialCleared(run, landId);
+            run.phase = phaseForArea(run, kind);
+        } else if (kind == ArenaKind.OUTER) {
+            run.lastMessage = outerTrialCleared(run);
             run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.RIVAL && landId != null) {
             run.clearedRivalLandIds.add(landId);
@@ -934,6 +953,7 @@ public class CampaignService {
             case AMBUSH -> 40;
             case KNIGHT -> 90;
             case TEMPLE -> 70;
+            case OUTER -> 110;
             case LEGENDARY -> 140;
             case AKHAR -> 250;
         });
@@ -1138,6 +1158,149 @@ public class CampaignService {
         }
     }
 
+    // ---- Quest 2: the Outer Knight's squire, training and the four Outer trials (docs/STORYBOARD.md 1.6-1.8) ----
+
+    /** Caves whose raider Bob has driven out: the Outer Knight's training counts them. */
+    static int trainingCaves(CampaignRun run) {
+        return run.ambushCleared.size();
+    }
+
+    /**
+     * Where Quest 2 stands: LOCKED (Quest 1 not done), MEET (the Outer Knight waits in Sanctuary City), TRAINING
+     * (clear caves), SIEGE / ARENA (the next Outer trial), CEREMONY (all four passed) or DONE (Act 1 over).
+     */
+    static String outerNext(CampaignRun run) {
+        if (run.outerKnightId == null) return "LOCKED";
+        if (run.actOneComplete) return "DONE";
+        if (!run.squireSworn) return "MEET";
+        if (trainingCaves(run) < CampaignContent.OUTER_TRAINING_CAVES) return "TRAINING";
+        if (run.outerTrials >= CampaignContent.OUTER_TRIAL_LANDS.size()) return "CEREMONY";
+        return CampaignContent.TEMPLE_TRIALS.get(run.outerTrials).name();
+    }
+
+    private static void requireOuterTrial(CampaignRun run, String expected) {
+        if (!"sanctuary".equals(run.area) || run.interior != null) {
+            throw new IllegalArgumentException("The Outer trials are held in Sanctuary City.");
+        }
+        String next = outerNext(run);
+        if (!expected.equals(next)) {
+            throw new IllegalArgumentException(switch (next) {
+                case "LOCKED" -> "Finish Quest 1 first.";
+                case "MEET" -> "Find your Outer Knight by the fountain first.";
+                case "TRAINING" -> "Drive the raiders out of " + CampaignContent.OUTER_TRAINING_CAVES + " Wildlands caves first.";
+                case "CEREMONY", "DONE" -> "You have passed every Outer trial.";
+                default -> "The next Outer trial is a " + next.toLowerCase() + " battle.";
+            });
+        }
+    }
+
+    /** 1.6: Bob meets his Outer Knight by the Sanctuary fountain and swears as their personal squire. */
+    public CampaignRun swearSquire(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            if (!"sanctuary".equals(run.area) || run.interior != null || !"MEET".equals(outerNext(run))) {
+                throw new IllegalArgumentException("Nobody is waiting for you here.");
+            }
+            run.squireSworn = true;
+            String outer = outerKnightName(run);
+            int caves = trainingCaves(run);
+            run.lastMessage = "You are " + outer + "’s personal squire. Training: drive the raiders out of "
+                    + CampaignContent.OUTER_TRAINING_CAVES + " Wildlands caves (" + Math.min(caves, CampaignContent.OUTER_TRAINING_CAVES)
+                    + "/" + CampaignContent.OUTER_TRAINING_CAVES + ").";
+            journal(run, "story", "Swore as " + outer + "’s personal squire by the Sanctuary fountain. Quest 2 begins: train in the"
+                    + " Wildlands caves, then face the four Outer trials. Pass them and you will be knighted.");
+            return persist(run);
+        }
+    }
+
+    /** 1.7: starts an Outer trial's Siege (trials 1 and 3): an elite pack of that Outer Knight's element. */
+    public CampaignRun startOuterSiege(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            settleArenaIfNeeded(run);
+            requireWalking(run);
+            requireOuterTrial(run, "SIEGE");
+            String landId = CampaignContent.OUTER_TRIAL_LANDS.get(run.outerTrials);
+            SiegeLand land = SiegeLand.byId(landId);
+            TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
+                    .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
+            List<String> partyIds = run.squadInOrder();
+            if (partyIds.isEmpty()) {
+                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
+                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
+            }
+            Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
+            wildSupport.startOuterTrial(run.token, squire, partyIds, land, rng, CampaignContent.OUTER_SIEGE_FLOOR + run.outerTrials);
+            String knight = trialKnightName(landId);
+            run.pendingCaptureCardId = null;
+            run.pendingCaptureName = knight + "’s trial pack";
+            run.pendingTempleLandId = null;
+            run.pendingOuterTrial = true;
+            run.pendingArenaArea = run.area;
+            run.phase = Phase.WILD_BATTLE;
+            run.lastMessage = "Outer trial " + (run.outerTrials + 1) + " of " + CampaignContent.OUTER_TRIAL_LANDS.size()
+                    + ": " + knight + " looses their pack!";
+            return persist(run);
+        }
+    }
+
+    private String trialKnightName(String landId) {
+        String id = CampaignContent.OUTER_KNIGHT_BY_LAND.get(landId);
+        return id == null ? "The Outer Knight" : cardDefs.getActiveTrainerById(id).map(TrainerCard::getName).orElse("The Outer Knight");
+    }
+
+    /** An Outer trial in the Arena: the Outer Knight of that element, leveled, with one more Siegeling than Bob. */
+    private EncounterSpec outerKnightEncounter(String landId, int n) {
+        SiegeLand land = SiegeLand.byId(landId);
+        if (land == null) throw new IllegalArgumentException("No Outer trial is ready.");
+        String trainerId = CampaignContent.OUTER_KNIGHT_BY_LAND.get(landId);
+        TrainerCard trainer = trainerId == null ? null : cardDefs.getActiveTrainerById(trainerId)
+                .map(t -> gameService.leveledTrainer(t, CampaignContent.OUTER_KNIGHT_LEVEL))
+                .orElse(null);
+        int size = Math.min(CampaignRun.ARENA_PARTY_MAX, Math.max(3, n + 1));
+        List<String> ids = elementPack(land.elements().get(0), size);
+        String label = (trainer != null ? trainer.getName() : "Outer Knight") + ", Outer trial";
+        return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(size),
+                placements(ids, CampaignContent.ENEMY_SLOTS));
+    }
+
+    private String outerTrialCleared(CampaignRun run) {
+        int total = CampaignContent.OUTER_TRIAL_LANDS.size();
+        String landId = CampaignContent.OUTER_TRIAL_LANDS.get(Math.min(run.outerTrials, total - 1));
+        String knight = trialKnightName(landId);
+        run.outerTrials = Math.min(total, run.outerTrials + 1);
+        if (run.outerTrials >= total) {
+            String msg = "All four Outer trials passed! " + outerKnightName(run) + " says your knighting will be held at the Sanctuary Arena.";
+            journal(run, "story", "Passed the fourth Outer trial against " + knight + ". All four Outer Knights agree: Squire Bob will be knighted"
+                    + " at the Sanctuary Arena.");
+            return msg;
+        }
+        String msg = "Outer trial " + run.outerTrials + " of " + total + " passed: " + knight + " salutes you.";
+        journal(run, "story", "Passed Outer trial " + run.outerTrials + " of " + total + " against " + knight + ".");
+        return msg;
+    }
+
+    /**
+     * 1.8: Bob's knighting at the Sanctuary Arena. The sword touches his shoulder as Cosmosis tears the sky open:
+     * he is knighted in name, and the world breaks. The end of Act 1; the game stops here for now.
+     */
+    public CampaignRun knightingCeremony(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            if (!"sanctuary".equals(run.area) || run.interior != null || !"CEREMONY".equals(outerNext(run))) {
+                throw new IllegalArgumentException("Your knighting is not ready yet.");
+            }
+            run.actOneComplete = true;
+            run.lastMessage = "Act 1 complete. Cosmosis has broken the sky.";
+            journal(run, "story", "Knelt at the Sanctuary Arena to be knighted by " + outerKnightName(run) + ". As the blade touched your"
+                    + " shoulder, Cosmosis tore the sky open. You are a Knight in name. Everyone still calls you Squire Bob.");
+            journal(run, "story", "Act 1 complete: The Squire's Road. To be continued in Act 2: Cosmosis.");
+            return persist(run);
+        }
+    }
+
     private String outerKnightName(CampaignRun run) {
         String id = run.outerKnightId;
         if (id == null) return null;
@@ -1167,6 +1330,42 @@ public class CampaignService {
             outer.put("artUrl", t.getCardArtUrl());
         });
         m.put("outerKnight", outer);
+        // Quest 2
+        String next = outerNext(run);
+        m.put("outerNext", next);
+        m.put("squireSworn", run.squireSworn);
+        m.put("trainingCaves", Math.min(trainingCaves(run), CampaignContent.OUTER_TRAINING_CAVES));
+        m.put("trainingCavesNeeded", CampaignContent.OUTER_TRAINING_CAVES);
+        m.put("outerTrials", run.outerTrials);
+        List<Map<String, Object>> trials = new ArrayList<>();
+        for (int i = 0; i < CampaignContent.OUTER_TRIAL_LANDS.size(); i++) {
+            String landId = CampaignContent.OUTER_TRIAL_LANDS.get(i);
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("landId", landId);
+            t.put("element", landId.toUpperCase());
+            t.put("kind", CampaignContent.TEMPLE_TRIALS.get(i).name());
+            String kid = CampaignContent.OUTER_KNIGHT_BY_LAND.get(landId);
+            t.put("knightId", kid);
+            if (kid != null) cardDefs.getActiveTrainerById(kid).ifPresent(k -> {
+                t.put("knight", k.getName());
+                t.put("artUrl", k.getCardArtUrl());
+            });
+            t.put("passed", i < run.outerTrials);
+            trials.add(t);
+        }
+        m.put("outerTrialList", trials);
+        m.put("actOneComplete", run.actOneComplete);
+        if ("CEREMONY".equals(next) || "DONE".equals(next)) {
+            // Cosmosis's art is the live catalog card's (the scene frames it in the sky).
+            Map<String, Object> cosmosis = new LinkedHashMap<>();
+            cosmosis.put("id", CampaignContent.COSMOSIS_ID);
+            cardDefs.findCardCopy(CampaignContent.COSMOSIS_ID).ifPresent(c -> {
+                cosmosis.put("name", c.getName());
+                cosmosis.put("artUrl", c.getCardArtUrl());
+                cosmosis.put("artMode", c.getCardArtMode());
+            });
+            m.put("cosmosis", cosmosis);
+        }
         return m;
     }
 
@@ -1658,6 +1857,7 @@ public class CampaignService {
             case "LEGENDARY" -> ArenaKind.LEGENDARY;
             case "TEMPLE" -> ArenaKind.TEMPLE;
             case "AMBUSH" -> ArenaKind.AMBUSH;
+            case "OUTER" -> ArenaKind.OUTER;
             default -> throw new IllegalArgumentException("Pick rival, knight, wild, legendary, or akhar.");
         };
     }

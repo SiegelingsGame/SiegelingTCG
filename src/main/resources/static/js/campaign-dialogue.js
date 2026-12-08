@@ -46,12 +46,16 @@
           say: 'Welcome to ' + shop + '! ' + wares,
           choices: [
             { text: 'Show me what you have.', act: 'shop' },
+            { text: 'Any work going?', next: 'work' },
             { text: 'Heard any news?', next: 'news' },
             { text: 'I have {gold} gold. Is that enough?', next: 'gold', if: 'gold>=1' },
             { text: 'Just looking, thanks.', act: 'end' }
           ]
         },
         news: { say: news, choices: [{ text: 'Interesting.', next: 'start' }] },
+        // Side quests (CampaignPlaces quests) are taken from the keeper's board in the room menu.
+        work: { say: 'Always. The jobs are pinned to my board: take one, find the thing out in the Wildlands, then come back here and I will pay you.',
+          choices: [{ text: 'Show me the board.', act: 'shop' }, { text: 'Maybe later.', next: 'start' }] },
         gold: { say: 'Every coin counts out in the wilds. Spend it where it helps your squad most.', choices: [{ text: 'Fair point.', next: 'start' }] }
       }
     };
@@ -473,6 +477,35 @@
     arena: '“A Siege. Noted. Squires do not battle like that: we duel in the Arena, by the Charter. {foilName} broke form. I am writing that down.”',
     later: '“Go. I will update my notes when you come back stronger. Or weaker.”'
   });
+
+  /*
+   * Bob's Outer Knight during Quest 2 (docs/STORYBOARD.md 1.6-1.8). ctx: speaker, role, line (what they say now),
+   * outer, need, caves; flags training, trialReady, ceremony. 'battle' starts the next Outer trial.
+   */
+  TREES['outer-knight'] = {
+    speaker: 'Outer Knight', role: 'Outer Knight',
+    nodes: {
+      start: {
+        say: '{line}',
+        choices: [
+          { text: 'I am ready. Begin the trial.', act: 'battle', if: 'trialReady' },
+          { text: 'Where are the caves?', next: 'caves', if: 'training' },
+          { text: 'Tell me about the trials.', next: 'trials' },
+          { text: 'Take me to the Arena.', act: 'battle', if: 'ceremony' },
+          { text: 'What happens at the knighting?', next: 'knighting', if: 'ceremony' },
+          { text: 'Later.', act: 'end' }
+        ]
+      },
+      caves: { say: '“Out past the gate, in the Wildlands. The raiders jump anyone who walks in. Beat them, and they stay out. {caves} of {need} so far.”',
+        choices: [{ text: 'On my way.', act: 'end' }, { text: 'Back.', next: 'start' }] },
+      trials: { say: '“Four of us Outer Knights, four trials: Water, then Metal, then Electric, then Poison. Sieges and Arena duels, turn about. Each one tests the thing you are worst at.”',
+        choices: [{ text: 'Why those four?', next: 'why' }, { text: 'Back.', next: 'start' }] },
+      why: { say: '“The realm Knights guard what people love. We guard what people forget: the tides, the mines, the storms, the fens. Somebody has to.”',
+        choices: [{ text: 'Back.', next: 'start' }] },
+      knighting: { say: '“You kneel, I speak, the blade touches your shoulder, the crowd cheers. Simple. Nothing ever goes wrong at a knighting.”',
+        choices: [{ text: 'Famous last words.', act: 'end' }, { text: 'Back.', next: 'start' }] }
+    }
+  };
 
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 

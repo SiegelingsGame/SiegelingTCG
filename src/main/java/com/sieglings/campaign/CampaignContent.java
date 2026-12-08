@@ -103,6 +103,25 @@ public final class CampaignContent {
             "earth", "trainer23",
             "wind", "trainer08"
     );
+    /**
+     * Quest 2 (docs/STORYBOARD.md 1.6-1.7). Bob trains with his Outer Knight: first he drives the raiders out of
+     * {@link #OUTER_TRAINING_CAVES} Wildlands caves, then he faces the four Outer trials, one per Outer Knight, in
+     * {@link #TEMPLE_TRIALS} order (Siege, Arena, Siege, Arena). Passing all four readies his knighting (1.8).
+     */
+    public static final List<String> OUTER_TRIAL_LANDS = List.of("water", "metal", "electric", "poison");
+    public static final Map<String, String> OUTER_KNIGHT_BY_LAND = Map.of(
+            "water", "trainer04",
+            "metal", "trainer23",
+            "electric", "trainer08",
+            "poison", "trainer32"
+    );
+    public static final int OUTER_TRAINING_CAVES = 2;
+    /** Outer Siege trials run a step past the temples' (TEMPLE_SIEGE_FLOOR); Outer Knights fight at this level. */
+    public static final int OUTER_SIEGE_FLOOR = 6;
+    public static final int OUTER_KNIGHT_LEVEL = 5;
+    /** The cosmic Legendary that interrupts Bob's knighting (live catalog card; art lives in the catalog). */
+    public static final String COSMOSIS_ID = "cosmicoracle";
+
     public static final Map<String, String> OUTER_KNIGHT_ELEMENT_BY_STARTER_LAND = Map.of(
             "fire", "WATER",
             "ice", "POISON",
