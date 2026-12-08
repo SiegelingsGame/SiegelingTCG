@@ -2016,12 +2016,10 @@ body[data-screen="start"] .cm-title h1 {
 
 /* The Order's squires pop up (Bob's cutout, retinted) and reach for the Siegelings. */
 .pp-squire.is-mara img { filter: sepia(.6) saturate(1.6) hue-rotate(-25deg) var(--pp-cut); }
-.pp-squire.is-corwin img { filter: hue-rotate(150deg) saturate(.8) brightness(.92) var(--pp-cut); }
+.pp-squire.is-corwin img { filter: saturate(.3) brightness(.92) contrast(1.05) var(--pp-cut); }
 #screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story [data-in="squires"] {
   animation: pp-pop .75s var(--d, 0s) cubic-bezier(.3, .7, .4, 1) both;
 }
-.pp-story .pp-squire { transition: left 1.2s cubic-bezier(.4, 0, .2, 1); }
-#screenStart[data-prologue="squires"] .pp-story .pp-squire { left: calc(var(--x) + 22%); }
 #screenStart[data-prologue="squires"] .pp-story .pp-squire img { animation: pp-reach .5s ease-in-out infinite alternate; }
 @keyframes pp-reach { to { rotate: 8deg; translate: calc(var(--pu) * 1) 0; } }
 #screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-squire img {
@@ -2029,10 +2027,6 @@ body[data-screen="start"] .cm-title h1 {
 }
 
 /* They shy away from the grabbing hands and run to Bob. */
-.pp-story .pp-critter { transition: left 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), transform 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), height .6s ease; }
-#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter {
-  left: var(--sx); transform: translateZ(var(--sz));
-}
 #screenStart:is([data-prologue="shy"], [data-prologue="choose"]) .pp-story .pp-critter img { animation: pp-sway 1.4s ease-in-out infinite alternate; }
 #screenStart[data-prologue="shy"] .pp-story .pp-critter img { animation: pp-hop .5s ease-in-out 3; animation-delay: calc(var(--i) * .12s); }
 /* Choosing: the picked one glows yellow and hops. */
@@ -2041,8 +2035,6 @@ body[data-screen="start"] .cm-title h1 {
   animation: pp-hop .9s ease-in-out infinite;
 }
 /* The affinity: the partner runs to Bob's side, hearts pop, the others step back. */
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on { --h: 17; left: 21%; transform: translateZ(200px); transition-delay: 0s; }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter:not(.is-on) { left: calc(var(--sx) + 14%); transform: translateZ(calc(var(--sz) - 120px)); }
 #screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter:not(.is-on) img { animation: none; filter: saturate(.5) brightness(.95) var(--pp-cut); }
 .pp-heart {
   position: absolute; left: calc(var(--pu) * 1); bottom: calc(100% + var(--pu) * 1); z-index: 1;
@@ -2057,13 +2049,9 @@ body[data-screen="start"] .cm-title h1 {
   filter: var(--pp-cut) drop-shadow(3px 0 0 var(--pp-yellow)) drop-shadow(-3px 0 0 var(--pp-yellow)) drop-shadow(0 -3px 0 var(--pp-yellow));
 }
 /* The Knight who shares the affinity steps forward and cheers; the other three hang back. */
-.pp-story .pp-knight { transition: left .9s cubic-bezier(.4, 0, .2, 1), transform .9s cubic-bezier(.4, 0, .2, 1); }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight.is-affinity { left: 34%; transform: translateZ(calc(var(--z) + 140px)); }
 #screenStart[data-prologue="affinity"] .pp-story .pp-knight.is-affinity img { animation: pp-cheer .45s .9s ease-out 3; }
 @keyframes pp-cheer { 50% { translate: 0 calc(var(--pu) * -3); rotate: -4deg; } }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight:not(.is-affinity) { left: calc(var(--x) + 12%); }
 #screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight:not(.is-affinity) img { filter: saturate(.45) brightness(.95) var(--pp-cut); }
-#screenStart[data-prologue="invite"] .pp-story .pp-world { transform: translateZ(60px) translateX(4%); }
 
 /* Dialogue: a paper card with a skewed speaker tag; it pops each new line (paintPrologue). */
 .cm-prologue-dialogue {
@@ -2173,8 +2161,77 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 }
 #screenStart .cm-starters { flex: 0 0 clamp(104px, 17vh, 150px); order: -1; }
 #screenStart .cm-cta.sn-dock { --sn-dock-fill: transparent; }
-#screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 22%; }   /* clear of the starter cards */
+#screenStart.cm-prologue:is([data-prologue="shy"], [data-prologue="affinity"], [data-prologue="invite"]) { --pp-lift: 22%; }
+#screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 32%; }   /* clear of the starter cards */
 @media (orientation: portrait) {
-  #screenStart.cm-prologue { --pp-lift: 20%; }
-  #screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 27%; }
+  #screenStart.cm-prologue { --pp-lift: 22%; }
+  #screenStart.cm-prologue:is([data-prologue="shy"], [data-prologue="affinity"], [data-prologue="invite"]) { --pp-lift: 30%; }
+  #screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 38%; }
+  /* Seen from above, the table fills nearly the whole frame: grass right up to a strip of sky. */
+  #screenStart .cm-paper.pp-story .pp-sky {
+    background: repeating-linear-gradient(100deg, transparent 0 46px, rgba(255,255,255,.07) 46px 48px),
+      linear-gradient(#7ec8f0, #bfe6f7 8%, #6aae52 8.1%);
+  }
 }
+
+.cm-paper.pp-story .pp-layer:nth-child(1) { transform: translateZ(-900px); }
+.cm-paper.pp-story .pp-layer:nth-child(2) { transform: translateZ(-640px); }
+/* ---- Prologue layout ----
+   Every actor is placed here from its index (--i, --odd), in rows of depth so nobody hides
+   behind anybody: raiders at the back, the four cages, the four Knights, Bob in front. The
+   tokens are per orientation: landscape spreads the rows across, portrait stacks them deeper.
+   x is % across the diorama, z is px toward the camera. Godot: Marker3D slots per beat. */
+.cm-prologue-scene .cm-paper.pp-story { perspective-origin: 50% var(--pp-eye); }
+.pp-story {
+  --pp-eye: -30%;
+  --bob-x: 22%; --bob-z: 170px;
+  --sq-x: 15%; --sq-dx: -5%; --sq-z: -60px; --sq-reach-x: 52%; --sq-reach-dx: 6%; --sq-reach-z: -150px;
+  --kn-x: 20%; --kn-dx: 11.5%; --kn-z: 0px; --kn-dz: 0px;
+  --cg-x: 57%; --cg-dx: 11%; --cg-z: -250px; --cg-dz: 0px;
+  --ra-x: 62%; --rb-x: 84%; --rr-z: -330px;
+  --shy-x: 32%; --shy-dx: 7%; --shy-z: 200px; --shy-dz: 30px;
+  --pick-x: 28%; --pick-z: 230px; --pick-h: 16;
+  --aff-x: 62%; --aff-z: 150px; --back-dx: 6%; --back-z: -80px;
+}
+@media (orientation: portrait) {
+  /* The camera looks down on the table (eye well above the frame), so every row of depth gets
+     its own band of the screen instead of standing in one crowded line. */
+  .pp-story {
+    --pp-eye: -45%;
+    --bob-x: 28%; --bob-z: 190px;
+    --sq-x: 16%; --sq-dx: 68%; --sq-z: 110px; --sq-reach-x: 24%; --sq-reach-dx: 52%; --sq-reach-z: -150px;
+    --kn-x: 14%; --kn-dx: 24%; --kn-z: 0px; --kn-dz: 0px;
+    --cg-x: 18%; --cg-dx: 21.3%; --cg-z: -250px; --cg-dz: 0px;
+    --ra-x: 32%; --rb-x: 68%; --rr-z: -330px;
+    --shy-x: 44%; --shy-dx: 10.5%; --shy-z: 200px; --shy-dz: 30px;
+    --pick-x: 41%; --pick-z: 230px; --pick-h: 16;
+    --aff-x: 74%; --aff-z: 150px; --back-dx: -4%; --back-z: -80px;
+  }
+}
+.pp-story .pp-bob { --x: var(--bob-x); --z: var(--bob-z); }
+.pp-story .pp-squire { --x: calc(var(--sq-x) + var(--sq-dx) * var(--k, 0)); --z: calc(var(--sq-z) - 80px * var(--k, 0)); transition: left 1.2s cubic-bezier(.4, 0, .2, 1), transform 1.2s cubic-bezier(.4, 0, .2, 1); }
+.pp-story .pp-squire.is-corwin { --k: 1; }
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-squire { --x: calc(var(--sq-reach-x) + var(--sq-reach-dx) * var(--k, 0)); --z: var(--sq-reach-z); }
+.pp-story .pp-knight {
+  --x: calc(var(--kn-x) + var(--kn-dx) * var(--i)); --z: calc(var(--kn-z) + var(--kn-dz) * var(--odd));
+  transition: left .9s cubic-bezier(.4, 0, .2, 1), transform .9s cubic-bezier(.4, 0, .2, 1);
+}
+.pp-story .pp-critter {
+  --x: calc(var(--cg-x) + var(--cg-dx) * var(--i)); --z: calc(var(--cg-z) + var(--cg-dz) * var(--odd));
+  transition: left 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), transform 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), height .6s ease;
+}
+.cm-paper.pp-story .pp-raider { transition: none; }
+.cm-paper.pp-story .pp-raider-a { left: var(--ra-x); transform: translateZ(var(--rr-z)); }
+.cm-paper.pp-story .pp-raider-b { left: var(--rb-x); transform: translateZ(calc(var(--rr-z) + 60px)); }
+/* They shy away from the squires and run to Bob. */
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter {
+  --x: calc(var(--shy-x) + var(--shy-dx) * var(--i)); --z: calc(var(--shy-z) + var(--shy-dz) * var(--odd));
+}
+/* The partner runs to Bob's side; the other three step back. */
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on { --x: var(--pick-x); --z: var(--pick-z); --h: var(--pick-h); transition-delay: 0s; }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter:not(.is-on) {
+  --x: calc(var(--shy-x) + var(--shy-dx) * var(--i) + var(--back-dx)); --z: calc(var(--shy-z) + var(--back-z));
+}
+/* The Knight who shares the affinity steps forward; the other three hang back. */
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight.is-affinity { --x: var(--aff-x); --z: var(--aff-z); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight:not(.is-affinity) { --z: calc(var(--kn-z) - 140px); }
