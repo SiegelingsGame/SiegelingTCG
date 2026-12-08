@@ -104,6 +104,20 @@ public class CampaignWildSupport {
      */
     public void startTrial(String campaignToken, TrainerCard squire, List<String> partyCardIds,
                            SiegeLand land, Random rng, int floor, int segment) {
+        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.ELITE, floor, segment, "Temple trial");
+    }
+
+    /**
+     * A friendly Siege against a rival squire's team (Bob's first battle, the Siege tutorial): an ordinary
+     * first-floor pack of the rival's element, nothing to catch.
+     */
+    public void startSpar(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                          SiegeLand land, Random rng) {
+        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.BATTLE, 1, 0, "Friendly siege");
+    }
+
+    private void startPack(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                           SiegeLand land, Random rng, NodeType type, int floor, int segment, String label) {
         SiegeRun siege = new SiegeRun("campaign-temple-" + campaignToken);
         siege.setKnightId(squire.getId());
         siege.setKnightName(squire.getName());
@@ -123,15 +137,15 @@ public class CampaignWildSupport {
             siege.getDeckTemplates().addAll(content.deckCardsFor(opt.get(), member.getId()));
             slot++;
         }
-        if (siege.getParty().isEmpty()) throw new IllegalStateException("No warband ready for the temple trial.");
+        if (siege.getParty().isEmpty()) throw new IllegalStateException("No warband ready for the battle.");
         if (siege.getKnightActive() != null) {
             siege.getDeckTemplates().add(new SiegeCard("knightcard", "knight-" + squire.getId(), siege.getKnightActive()));
         }
         siege.setLand(land);
-        siege.getMap().add(new SiegeNode(0, 0, 0, NodeType.ELITE, "Temple trial"));
+        siege.getMap().add(new SiegeNode(0, 0, 0, type, label));
         siege.setCurrentNodeId(0);
         List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
-        List<Combatant> foes = content.generateEnemies(NodeType.ELITE, Math.max(1, floor),
+        List<Combatant> foes = content.generateEnemies(type, Math.max(1, floor),
                 Math.max(1, siege.getParty().size()), Math.max(0, segment), rng, palette);
         if (foes.isEmpty()) throw new IllegalStateException("The temple stands empty.");
         java.util.Set<String> avoid = new java.util.HashSet<>(partyCardIds);
@@ -139,7 +153,7 @@ public class CampaignWildSupport {
             paintFoeSilhouette(foe, avoid, rng);
             if (foe.getDisplayCardId() != null) avoid.add(foe.getDisplayCardId());
         }
-        combat.startBattle(siege, NodeType.ELITE, foes, rng);
+        combat.startBattle(siege, type, foes, rng);
         byCampaignToken.put(campaignToken, siege);
     }
 

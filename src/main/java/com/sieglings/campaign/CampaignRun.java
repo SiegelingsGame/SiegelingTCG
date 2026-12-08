@@ -114,6 +114,15 @@ public class CampaignRun {
      *  Talking to one sends them home; leaving the city sends the rest. Empty on saves from before the scene. */
     public Set<String> cityKnights = new LinkedHashSet<>();
 
+    /** Act 1 story (docs/STORYBOARD.md). The foil's friendly Siege at the Sanctuary gate is done (won). */
+    public boolean sparDone;
+    /** Set while that friendly Siege is underway. */
+    public boolean pendingSpar;
+    /** Realm Land ids whose Knight has shown Bob the squire they knighted (the reveal plays once each). */
+    public Set<String> knightingsSeen = new LinkedHashSet<>();
+    /** The Outer Knight (trainer id) Bob was assigned to at the knighting ceremony; set = Quest 1 complete (where the game ends for now). */
+    public String outerKnightId;
+
     public int gold;
     public String lastMessage = "";
     public String battleToken;

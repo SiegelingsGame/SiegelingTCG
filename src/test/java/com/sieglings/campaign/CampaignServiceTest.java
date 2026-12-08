@@ -422,11 +422,9 @@ class CampaignServiceTest {
     }
 
     @Test
-    void akharOpensAfterFourTempleLegendariesNotFourRallies() {
+    void akharStaysSealedInQuestOneAndTheFourthSigilPointsBackToYourKnight() {
         CampaignRun run = runWith();
         run.ralliedLandIds.addAll(List.of("fire", "ice", "wind", "earth"));
-        assertFalse(CampaignService.akharOpen(run));
-        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "akhar", null, null, null));
         run.sigils.addAll(List.of("fire", "ice", "wind"));
         run.templeTrials.put("earth", CampaignContent.TEMPLE_TRIALS.size());
         run.area = "earth";
@@ -436,8 +434,103 @@ class CampaignServiceTest {
         run.pendingArenaArea = "earth";
         finishBattle(run, true);
         CampaignRun after = campaign.view(run.token);
-        assertTrue(CampaignService.akharOpen(after));
-        assertTrue(after.lastMessage.contains("Akhar"), after.lastMessage);
+        assertEquals(4, after.sigils.size());
+        assertFalse(CampaignService.akharOpen(after));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "akhar", null, null, null));
+        assertTrue(after.lastMessage.contains("Show it to Tweeg"), after.lastMessage);
+        assertTrue(after.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("knighting ceremony")));
+        assertEquals(Boolean.TRUE, story(after).get("ceremonyReady"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> story(CampaignRun run) {
+        return (Map<String, Object>) campaign.runView(run).get("story");
+    }
+
+    @Test
+    void theFoilWaitsAtTheGateForAFriendlySiegeThatClearsTheirRoad() {
+        // Sundile (Fire): the foil is Kellan, Tweeg's squire, who guards the Rootwild (earth) road.
+        CampaignRun run = runWith();
+        campaign.setArea(run.token, "wildlands");
+        assertEquals("Kellan is waiting just outside the gate.", run.lastMessage);
+        Map<String, Object> story = story(run);
+        assertEquals("Kellan", story.get("foil"));
+        assertEquals("earth", story.get("foilRoad"));
+        assertEquals(Boolean.TRUE, story.get("sparOpen"));
+
+        when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        CampaignRun started = campaign.startSpar(run.token);
+        assertEquals(CampaignRun.Phase.WILD_BATTLE, started.phase);
+        assertTrue(started.pendingSpar);
+        verify(wildSupport).startSpar(eq(run.token), any(), eq(List.of("sundile")),
+                eq(com.sieglings.adventure.SiegeLand.byId("earth")), any());
+
+        // A loss is friendly: the foil stays at the gate.
+        when(wildSupport.isOver(run.token)).thenReturn(true);
+        when(wildSupport.won(run.token)).thenReturn(false);
+        campaign.finishWild(run.token);
+        assertFalse(run.sparDone);
+        assertEquals("wildlands", run.area);
+        assertEquals(Boolean.TRUE, story(run).get("sparOpen"));
+
+        campaign.startSpar(run.token);
+        when(wildSupport.won(run.token)).thenReturn(true);
+        int gold = run.gold;
+        campaign.finishWild(run.token);
+        assertTrue(run.sparDone);
+        assertFalse(run.pendingSpar);
+        assertTrue(run.clearedRivalLandIds.contains("earth"));
+        assertEquals(gold + 10, run.gold);
+        assertTrue(run.roster.equals(List.of("sundile")), "a friendly Siege catches nothing");
+        assertEquals(Boolean.FALSE, story(run).get("sparOpen"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startSpar(run.token));
+    }
+
+    @Test
+    void theSparOnlyHappensInTheWildlands() {
+        CampaignRun run = runWith();
+        assertThrows(IllegalArgumentException.class, () -> campaign.startSpar(run.token));
+    }
+
+    @Test
+    void eachKnightRevealsWhoTheyKnightedAndYourOwnKnightEndsQuestOne() {
+        CampaignRun run = runWith();
+        com.sieglings.model.TrainerCard outer = new com.sieglings.model.TrainerCard();
+        outer.setId("trainer04");
+        outer.setName("Ser Tidewell");
+        lenient().when(cardDefs.getActiveTrainerById("trainer04")).thenReturn(Optional.of(outer));
+        // Glacia (ice): no Sigil yet, nothing to show.
+        enter(run, "ice");
+        assertThrows(IllegalArgumentException.class, () -> campaign.showSigil(run.token));
+        // With Frostveil's Sigil, Glacia has already knighted Milo (Sundile's table).
+        run.sigils.add("ice");
+        campaign.showSigil(run.token);
+        assertTrue(run.knightingsSeen.contains("ice"));
+        assertEquals("Glacia already knighted Milo.", run.lastMessage);
+        // Pyla, Bob's own Knight, says nothing of a knighting until all four Sigils are in.
+        run.sigils.add("fire");
+        enter(run, "fire");
+        campaign.showSigil(run.token);
+        assertFalse(run.knightingsSeen.contains("fire"));
+        assertNull(run.outerKnightId);
+        run.sigils.addAll(List.of("wind", "earth"));
+        campaign.showSigil(run.token);
+        assertEquals("trainer04", run.outerKnightId);
+        Map<String, Object> story = story(run);
+        assertEquals(Boolean.TRUE, story.get("questOneComplete"));
+        assertEquals(Boolean.FALSE, story.get("ceremonyReady"));
+        assertEquals("Kellan", ((Map<?, ?>) story.get("knighted")).get("fire"));
+        assertEquals("Ser Tidewell", ((Map<?, ?>) story.get("outerKnight")).get("name"));
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("Quest 1 complete")));
+        // Free roam goes on: the world is still open.
+        campaign.setArea(run.token, "wildlands");
+        assertEquals(CampaignRun.Phase.WORLD, run.phase);
+    }
+
+    private void enter(CampaignRun run, String landId) {
+        run.area = landId;
+        run.currentLandId = landId;
+        run.phase = CampaignRun.Phase.LAND;
     }
 
     private static com.sieglings.model.SpellCard spell(String id, com.sieglings.model.enums.Element el, int cost) {

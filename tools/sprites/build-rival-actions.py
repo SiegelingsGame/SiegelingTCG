@@ -65,7 +65,11 @@ def cut_frame(rgb):
     # The floor oval is a bluish grey (~155,155,172); white soles (>230) and the paper (241,232,233) are not.
     oval = (spread < 30) & (rgb.max(2) > 110) & (rgb.max(2) < 215) & (rgb[..., 2].astype(int) >= rgb[..., 0] + 4) & keep
     oval[:low] = False
-    keep &= ~oval
+    # Paper trapped between the legs (the flood fill from the edge cannot reach it): pale and pink-tinted,
+    # where white soles are neutral.
+    paper = (spread < 30) & (rgb.max(2) >= 150) & (rgb[..., 0].astype(int) >= rgb[..., 2] + 4) & keep
+    paper[:low] = False
+    keep &= ~(oval | paper)
     label, found = stage.pieces(keep)
     if not found:
         return None

@@ -128,7 +128,8 @@ public class CampaignService {
                 + " sensed your shared affinity and invited you to " + homeName + ". Rally "
                 + CampaignContent.OPENING_RALLY_TARGET + " more " + titleCase(starter.element().name())
                 + " Siegelings there, then defeat " + knight + ".");
-        journal(run, "story", "The road ahead: beat Glacia, Tweeg, Pyla and Airek, conquer their Legendary Temples, then face Raidlord Akhar.");
+        journal(run, "story", "The road ahead: beat Glacia, Tweeg, Pyla and Airek, earn the Sigil of each Legendary Temple, and show every"
+                + " Knight their Sigil. Bring all four to " + knight + " for the knighting ceremony.");
         return persist(run);
     }
 
@@ -246,7 +247,9 @@ public class CampaignService {
             // Walking out of the city: the Knights you did not talk to have set off for their realms.
             if (!"sanctuary".equals(clean)) run.cityKnights.clear();
             if ("wildlands".equals(clean)) {
-                run.lastMessage = "Frostveil lies north, Zephyr Reach west, and Emberfall east.";
+                run.lastMessage = sparOpen(run)
+                        ? foilName(run) + " is waiting just outside the gate."
+                        : "Frostveil lies north, Zephyr Reach west, and Emberfall east.";
             } else if ("sanctuary".equals(clean)) {
                 run.lastMessage = "The south gate leads to the Wildlands.";
             }
@@ -504,8 +507,16 @@ public class CampaignService {
                 persist(run);
                 return Map.of();
             }
-            return wildSupport.battleView(run.token);
+            return sparTag(run, run.pendingSpar, wildSupport.battleView(run.token));
         }
+    }
+
+    /** The foil's friendly Siege carries who is coaching it, so the Siege page can show their tutorial tips. */
+    private Map<String, Object> sparTag(CampaignRun run, boolean spar, Map<String, Object> view) {
+        if (!spar || view == null) return view;
+        Map<String, Object> out = new LinkedHashMap<>(view);
+        out.put("campaignSpar", Map.of("foil", foilName(run)));
+        return out;
     }
 
     public Map<String, Object> wildPlay(String token, String cardId, String targetId) {
@@ -529,10 +540,11 @@ public class CampaignService {
                 persist(run);
                 return Map.of();
             }
+            boolean spar = run.pendingSpar;
             action.run();
             // Keep the final play and its animations in the response even though
             // the Campaign outcome is committed before the player goes back.
-            Map<String, Object> result = wildSupport.battleView(run.token);
+            Map<String, Object> result = sparTag(run, spar, wildSupport.battleView(run.token));
             finishWildIfOver(run);
             persist(run);
             return result;
@@ -556,7 +568,11 @@ public class CampaignService {
         if (run.pendingArenaArea != null) run.area = run.pendingArenaArea;
         String templeLand = run.pendingTempleLandId;
         run.pendingTempleLandId = null;
-        if (templeLand != null) {
+        boolean spar = run.pendingSpar;
+        run.pendingSpar = false;
+        if (spar) {
+            finishSpar(run, wildSupport.won(run.token));
+        } else if (templeLand != null) {
             if (wildSupport.won(run.token)) {
                 run.lastMessage = templeTrialCleared(run, templeLand);
                 run.gold += 20;
@@ -861,6 +877,15 @@ public class CampaignService {
             journal(run, "sigil", "Defeated " + legend + " in the " + CampaignContent.templeName(landId, land == null ? null : land.name())
                     + " and earned the " + titleCase(el) + " Sigil.");
             run.phase = Phase.LAND;
+            String knightName = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(landId, "the SiegeKnight");
+            run.lastMessage += " Show it to " + knightName + ".";
+            if (run.sigils.size() >= CampaignContent.SIGILS_TO_UNLOCK_AKHAR) {
+                String home = homeLandId(run);
+                SiegeLand homeLand = SiegeLand.byId(home);
+                String affinity = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(home, "your Knight");
+                journal(run, "story", "All four Sigils are yours. " + affinity + " awaits you in "
+                        + (homeLand != null ? homeLand.name() : "their realm") + " for the knighting ceremony.");
+            }
             if (akharOpen(run)) {
                 run.lastMessage += " Raidlord Akhar's fortress stirs.";
                 journal(run, "story", "Four Legendaries have fallen. Raidlord Akhar's fortress opens in the Sanctuary.");
@@ -923,7 +948,7 @@ public class CampaignService {
 
     /** Raidlord Akhar's fortress opens once enough temple Legendaries have fallen. */
     static boolean akharOpen(CampaignRun run) {
-        return run.sigils.size() >= CampaignContent.SIGILS_TO_UNLOCK_AKHAR;
+        return CampaignContent.AKHAR_OPEN_IN_QUEST_ONE && run.sigils.size() >= CampaignContent.SIGILS_TO_UNLOCK_AKHAR;
     }
 
     static int templeStep(CampaignRun run, String landId) {
@@ -995,6 +1020,154 @@ public class CampaignService {
                 : temple + " trial " + step + " of " + total + " cleared.";
         journal(run, "rival", msg);
         return msg;
+    }
+
+    // ---- Act 1 story: the foil's friendly Siege and the knighting reveals (docs/STORYBOARD.md) ----
+
+    /** The starter's Land id: Bob's affinity Knight's realm. */
+    static String homeLandId(CampaignRun run) {
+        CampaignContent.Starter s = CampaignContent.starterById(run.starterId);
+        return s != null ? s.landId() : run.currentLandId;
+    }
+
+    /** The road the foil guards (the rival who takes Bob's place with his affinity Knight). */
+    static String foilRoad(CampaignRun run) {
+        return CampaignContent.FOIL_ROAD_BY_STARTER_LAND.get(homeLandId(run));
+    }
+
+    static String foilName(CampaignRun run) {
+        return CampaignContent.ROAD_RIVAL_SQUIRE.getOrDefault(foilRoad(run), "A squire");
+    }
+
+    /** The foil still waits at the Sanctuary gate: no friendly Siege yet, and their road not beaten another way. */
+    static boolean sparOpen(CampaignRun run) {
+        String road = foilRoad(run);
+        return !run.sparDone && road != null && !run.clearedRivalLandIds.contains(road);
+    }
+
+    /**
+     * Bob's first battle: the foil's friendly Siege just outside the Sanctuary gate, the Siege tutorial. The foil's
+     * team is a first-floor pack of their element; nothing is caught. Winning also clears the foil's road post.
+     */
+    public CampaignRun startSpar(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            settleArenaIfNeeded(run);
+            requirePhase(run, Phase.WORLD, Phase.AKHAR_READY);
+            if (!"wildlands".equals(run.area) || run.interior != null || !sparOpen(run)) {
+                throw new IllegalArgumentException("Nobody is waiting to spar here.");
+            }
+            TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
+                    .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
+            List<String> partyIds = run.squadInOrder();
+            if (partyIds.isEmpty()) {
+                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
+                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
+            }
+            SiegeLand land = SiegeLand.byId(foilRoad(run));
+            Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
+            wildSupport.startSpar(run.token, squire, partyIds, land, rng);
+            String foil = foilName(run);
+            run.pendingCaptureCardId = null;
+            run.pendingCaptureName = foil + "’s team";
+            run.pendingTempleLandId = null;
+            run.pendingSpar = true;
+            run.pendingArenaArea = run.area;
+            run.phase = Phase.WILD_BATTLE;
+            run.lastMessage = foil + " sends out their team. A friendly Siege!";
+            return persist(run);
+        }
+    }
+
+    private void finishSpar(CampaignRun run, boolean won) {
+        String foil = foilName(run);
+        if (!won) {
+            run.lastMessage = foil + " helps you up. “Not bad for a first Siege. Again whenever you are ready.”";
+            return;
+        }
+        run.sparDone = true;
+        String road = foilRoad(run);
+        if (road != null && run.clearedRivalLandIds.add(road)) unlockNeighbors(run, road);
+        run.gold += 10;
+        gainXp(run, 30);
+        SiegeLand land = road == null ? null : SiegeLand.byId(road);
+        run.lastMessage = foil + " grins. “You can really fight! The road to " + (land != null ? land.name() : "my realm")
+                + " is open, I will tell my Knight you passed.”";
+        journal(run, "rival", "Won a friendly Siege against " + foil + " outside the Sanctuary gate, your first battle. "
+                + foil + " let you pass on the road to " + (land != null ? land.name() : "their realm") + ".");
+    }
+
+    /**
+     * Bob shows a Knight the Sigil of their realm. Each of the other three Knights has already knighted a rival who
+     * got there first (the reveal plays once each). Bob's affinity Knight is last: with all four Sigils in hand, Bob
+     * arrives as they knight the foil, and he is recommended to an Outer Knight. That ends Quest 1, as far as the game goes for now; free roam goes on.
+     */
+    public CampaignRun showSigil(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
+            SiegeLand land = SiegeLand.byId(run.currentLandId);
+            if (land == null || !land.id().equals(run.area)) throw new IllegalArgumentException("Enter a Land first.");
+            String el = land.elements().get(0).name().toLowerCase();
+            if (!run.sigils.contains(el)) throw new IllegalArgumentException("Earn " + land.name() + "’s Sigil first.");
+            String home = homeLandId(run);
+            Map<String, String> knighted = CampaignContent.KNIGHTED_BY_STARTER_LAND.getOrDefault(home, Map.of());
+            String knight = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(land.id(), "The SiegeKnight");
+            String squire = knighted.getOrDefault(land.id(), "a squire");
+            if (!land.id().equals(home)) {
+                if (run.knightingsSeen.add(land.id())) {
+                    run.lastMessage = knight + " already knighted " + squire + ".";
+                    journal(run, "story", "Showed " + knight + " the " + land.name() + " Sigil, but " + squire
+                            + " got there first: " + knight + " has knighted them.");
+                }
+                return persist(run);
+            }
+            if (run.sigils.size() < CampaignContent.SIGILS_TO_UNLOCK_AKHAR) {
+                run.lastMessage = knight + " wants to see all four Sigils.";
+                return persist(run);
+            }
+            if (run.outerKnightId != null) return run;
+            run.knightingsSeen.add(land.id());
+            run.outerKnightId = CampaignContent.OUTER_KNIGHT_BY_STARTER_LAND.get(home);
+            String outer = outerKnightName(run);
+            run.lastMessage = "You are now squire to " + outer + ". Quest 1 complete!";
+            journal(run, "story", "Arrived in " + land.name() + " with all four Sigils as " + knight + " knighted " + squire
+                    + ". Only two squires are knighted a year.");
+            journal(run, "story", knight + " recommended you to " + outer + ", an Outer Knight. You are their squire now. Quest 1 complete: to be continued.");
+            return persist(run);
+        }
+    }
+
+    private String outerKnightName(CampaignRun run) {
+        String id = run.outerKnightId;
+        if (id == null) return null;
+        return cardDefs.getActiveTrainerById(id).map(TrainerCard::getName).orElse("an Outer Knight");
+    }
+
+    /** The Act 1 story as the client draws it: who waits at the gate, who knighted whom, and the end of Quest 1. */
+    private Map<String, Object> storyView(CampaignRun run) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        String home = homeLandId(run);
+        m.put("homeLandId", home);
+        m.put("foilRoad", foilRoad(run));
+        m.put("foil", foilName(run));
+        m.put("sparOpen", sparOpen(run));
+        m.put("sparDone", run.sparDone);
+        m.put("knighted", CampaignContent.KNIGHTED_BY_STARTER_LAND.getOrDefault(home, Map.of()));
+        m.put("knightingsSeen", new ArrayList<>(run.knightingsSeen));
+        boolean done = run.outerKnightId != null;
+        m.put("ceremonyReady", !done && run.sigils.size() >= CampaignContent.SIGILS_TO_UNLOCK_AKHAR);
+        m.put("questOneComplete", done);
+        String outerId = done ? run.outerKnightId : CampaignContent.OUTER_KNIGHT_BY_STARTER_LAND.get(home);
+        Map<String, Object> outer = new LinkedHashMap<>();
+        outer.put("id", outerId);
+        outer.put("element", CampaignContent.OUTER_KNIGHT_ELEMENT_BY_STARTER_LAND.get(home));
+        if (outerId != null) cardDefs.getActiveTrainerById(outerId).ifPresent(t -> {
+            outer.put("name", t.getName());
+            outer.put("artUrl", t.getCardArtUrl());
+        });
+        m.put("outerKnight", outer);
+        return m;
     }
 
     /** After a battle Bob returns to where he was walking. */
@@ -1077,6 +1250,7 @@ public class CampaignService {
         m.put("lastMessage", run.lastMessage);
         m.put("currentLandId", run.currentLandId);
         m.put("cityKnights", new ArrayList<>(run.cityKnights));
+        m.put("story", storyView(run));
         m.put("roster", new ArrayList<>(run.roster));
         m.put("arenaPreset", new ArrayList<>(run.arenaPreset));
         m.put("presetCells", new LinkedHashMap<>(run.presetCells));

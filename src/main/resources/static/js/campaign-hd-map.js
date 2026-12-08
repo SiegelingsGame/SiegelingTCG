@@ -102,7 +102,8 @@
         return hot && hot.id;
       }
       if (actor.act === 'room-keeper' || actor.act === 'leave-room') return 'a-' + actor.act + '-' + Math.round(actor.x) + '-' + Math.round(actor.y);
-      if ((actor.act === 'knight' || actor.act === 'talk' || actor.act === 'city-knight' || actor.act === 'road-rival') && actor.person && actor.person !== 'squire-bob') return actor.person;
+      if ((actor.act === 'knight' || actor.act === 'talk' || actor.act === 'city-knight' || actor.act === 'road-rival' ||
+        actor.act === 'spar-rival' || actor.act === 'knighted') && actor.person && actor.person !== 'squire-bob') return actor.person;
       return 'a-' + actor.act + '-' + Math.round(actor.x) + '-' + Math.round(actor.y);
     }
 

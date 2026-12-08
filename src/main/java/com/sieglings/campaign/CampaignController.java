@@ -137,6 +137,16 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.startTempleSiege(token)));
     }
 
+    @PostMapping("/api/campaign/spar")
+    public Map<String, Object> spar(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.startSpar(token)));
+    }
+
+    @PostMapping("/api/campaign/show-sigil")
+    public Map<String, Object> showSigil(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.showSigil(token)));
+    }
+
     @PostMapping("/api/campaign/wild/start")
     public Map<String, Object> wildStart(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                          @RequestBody(required = false) Map<String, Object> req) {
