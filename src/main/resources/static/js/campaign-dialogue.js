@@ -425,6 +425,21 @@
     ready: '“I will explain each turn as we go. Take notes if you like. I always do.”',
     later: '“Of course. I will wait. I am patient about the things that matter.”'
   });
+  // Back from the friendly Siege (Return to Adventure): the foil picks the talk up where it left off. The speaker,
+  // role and {line} come from the caller (the server's own words for how the Siege went).
+  TREES['spar-after'] = {
+    speaker: 'Squire', role: 'Squire',
+    nodes: {
+      start: {
+        say: '{line}',
+        choices: [
+          { text: 'Rematch!', act: 'battle', if: 'lost' },
+          { text: 'See you on the road!', act: 'end', if: 'won' },
+          { text: 'Later.', act: 'end', if: 'lost' }
+        ]
+      }
+    }
+  };
 
   /* A rival knighted ahead of Bob, standing beside their new Knight after the reveal. ctx: knight. */
   TREES['new-knight'] = {

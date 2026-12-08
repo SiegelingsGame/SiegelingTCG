@@ -9736,3 +9736,9 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - `hub-music.js` tries again once the page has finished loading (`load`), when it comes back from the back/forward cache (`pageshow`), and whenever the tab becomes visible while music is on, not only after it had already played once.
 - Browsers that still hold sound until a gesture start it on the first tap, click or key anywhere on the page: the starter now also listens for `pointerup` and `click` (iOS Safari counts `touchend` and `click`, not `pointerdown`). Taps on the music controls still handle themselves.
 - iPhone and iPad Safari never allow sound before a tap on each page load, so there the song starts on the first touch.
+
+## 2026-12-08 — Return to Adventure goes back to the squire after the Friendly Siege
+- Leaving a battle with Return to Adventure reloaded `/campaign`, which always opened on the title (Recap / Continue), so the run seemed to restart from the main page.
+- `rememberBattleLocation` now also stores when the battle started and what kind it was (`'spar'` for the foil's Friendly Siege). When `/campaign` loads with a fresh note for the same run (under three hours old, same tab), `boot` skips the title and settles straight into the map where Bob stood.
+- Back from the Friendly Siege, the foil picks the talk up at the gate (`sparReturn`, new `spar-after` tree): their words come from the server's `lastMessage` for the result. A win offers "See you on the road!"; a loss offers "Rematch!" (straight into another Friendly Siege) or "Later.".
+- Older notes (a tab left for hours) and a missing run fall back to the title as before. Pins: `campaign.js` v56, `campaign-dialogue.js` v11.
