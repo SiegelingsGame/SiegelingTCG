@@ -9731,3 +9731,8 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - The rival's tip card in the Campaign's first Siege (`adventure.js` `renderSparCoach`) sat over the foes' name, health and intent plates on a phone.
 - Each new tip now opens as before, then folds into the rival's face at the left edge once read (reading time from the tip's length), on a tap on its text, or as soon as a card is dragged. A tap on the face opens the tip again; × still hides it until the next tip.
 - While any card is dragged the coach turns almost transparent and lets the drop through (`body.siege-card-dragging`).
+
+## 2026-12-08 — Music tries to start on load, then on the first tap anywhere
+- `hub-music.js` tries again once the page has finished loading (`load`), when it comes back from the back/forward cache (`pageshow`), and whenever the tab becomes visible while music is on, not only after it had already played once.
+- Browsers that still hold sound until a gesture start it on the first tap, click or key anywhere on the page: the starter now also listens for `pointerup` and `click` (iOS Safari counts `touchend` and `click`, not `pointerdown`). Taps on the music controls still handle themselves.
+- iPhone and iPad Safari never allow sound before a tap on each page load, so there the song starts on the first touch.
