@@ -920,20 +920,27 @@
     var cast = { stage: null, at: 0 };
     var raf = 0, finished = false, paper = null, welcomeAt = 0;
 
+    // The canvas must match the box it is shown in, or the browser stretches it. Phones change the visible area after
+    // load (toolbars collapsing, safe areas, resuming a home-screen app) without always sending a resize event, so the
+    // size is checked every frame and the canvas rebuilt whenever the box or the pixel ratio differs.
+    var shownW = 0, shownH = 0;
     function size() {
-      var r = root.getBoundingClientRect();
-      W = Math.max(200, r.width); H = Math.max(200, r.height);
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      var r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (r.width === shownW && r.height === shownH && dpr === DPR && canvas.width) return;
+      shownW = r.width; shownH = r.height; DPR = dpr;
+      W = Math.max(1, r.width); H = Math.max(1, r.height);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
     }
     size();
     window.addEventListener('resize', size);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', size);
 
     function frame(now) {
       // rAF can stamp the first frame just before start; a negative t would index past the walk cycle.
       // Reduced motion holds the clock still, a few seconds in so every prop already stands.
       var t = reduce ? 3 : Math.max(0, (now - start) / 1000);
+      size();
       if (scene === 'title') drawTitle(g, t);
       else if (!paper) drawWelcome(g, t, cast, reduce ? 9 : t - welcomeAt);
       if (scene === 'welcome' && WELCOME[line]) {
@@ -987,6 +994,7 @@
       setTimeout(function () {
         cancelAnimationFrame(raf);
         window.removeEventListener('resize', size);
+        if (window.visualViewport) window.visualViewport.removeEventListener('resize', size);
         document.removeEventListener('keydown', onKey);
         root.remove();
         if (onDone) onDone();
