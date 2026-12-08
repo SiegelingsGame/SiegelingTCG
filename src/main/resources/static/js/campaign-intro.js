@@ -1056,7 +1056,7 @@
       '<canvas class="cm-intro-hi" aria-hidden="true"></canvas>' +
       '<div class="cm-intro-title">' +
         '<span class="cm-intro-kicker">Siegelings</span>' +
-        '<h1>Rally of the<br>Realms</h1>' +
+        '<h1>Rally of the Realms</h1>' +
       '</div>' +
       (chapter ? '<p class="cm-intro-press">Continue journey</p>' :
         '<div class="cm-cta sn-dock cm-intro-dock">' +
@@ -1082,6 +1082,13 @@
     }
     setMode(mode);
     if (!chapter) document.body.classList.add('cm-title-on', 'cm-intro-on');
+    // The title's colours follow the legendary walking across it (campaign.css [data-legend]).
+    var LEGEND_OF = { coast: 'wind', ice: 'ice', canyon: 'earth', volcano: 'fire' }, legendShown = '';
+    function showLegend(t) {
+      var st = titleState(t), id = LEGEND_OF[BIOMES[st.sweep > 0.5 ? st.next : st.cur].id] || 'wind';
+      if (id !== legendShown) { legendShown = id; root.dataset.legend = id; }
+    }
+    if (!chapter) showLegend(0);
     var titleEnded = false;
     function endTitle() {
       if (chapter || titleEnded) return;
@@ -1118,7 +1125,7 @@
       var t = reduce ? 3 : Math.max(0, (now - start) / 1000);
       size();
       if (chapter) chapterScene(g, t, chapter, reduce);
-      else if (scene === 'title') drawTitle(g, t);
+      else if (scene === 'title') { drawTitle(g, t); showLegend(t); }
       else if (!paper) drawWelcome(g, t, cast, reduce ? 9 : t - welcomeAt);
       if (scene === 'welcome' && WELCOME[line]) {
         // Typewriter: about 40 characters a second.

@@ -15,7 +15,7 @@
 
   var BOB = '/img/sprites/squire-bob/';
   var BOB_ASSET_VERSION = '3';
-  var KNIGHT_ASSET_VERSION = '2';
+  var KNIGHT_ASSET_VERSION = '3';
   var SANC = '/img/campaign/sanctuary/';
   var PX = 32;
   var BOB_DIRS = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'];
@@ -2902,6 +2902,7 @@
     var S = AREA_PX, self = this, T = area.theme || {};
     var W = Math.ceil(area.width / S), H = Math.ceil(area.height / S);
     this._newScene('room', W, H, hash(area.id));
+    this.origin = { x: 0, z: 0 };   // room map px are tiles straight (knightLeave adds the origin)
     this.interiorKeeper = null;
     var scene = this.scene, rnd = rng(hash(area.id) + 3);
     var X0 = 2, X1 = 14, Z0 = 3, Z1 = 15, WALL = 2.8;
@@ -3053,6 +3054,9 @@
         k.mesh.material.color.set(tints[T.keeper] || '#ffe0b0');
         k.mesh.position.set(x, 0, kz); k.shadow.position.set(x, 0.012, kz);
         self._register({ id: id, act: a.act, label: a.label, sub: 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
+      } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
+        // A Knight waiting in the shop: the same walking sprite as on the street, with a Talk hotspot
+        self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: 'SiegeKnight', r: 0.6 }]);
       } else {
         self._doorMark({ id: id, act: a.act, label: a.label, sub: a.sub, x: x, z: z });
       }

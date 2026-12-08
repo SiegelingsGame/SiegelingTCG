@@ -73,6 +73,16 @@
       ] }
   };
 
+  // SiegeKnights who wait inside a shop after the opening (run.cityKnights), where Bob can find them: their spot beside
+  // the rug and the way out through the door (map px). Ser Airek stays on the Arena steps outside.
+  const roomKnights = {
+    forge: { id: 'pyla', name: 'Lady Pyla' },
+    provisions: { id: 'tweeg', name: 'Tweeg' },
+    lodge: { id: 'glacia', name: 'Glacia' }
+  };
+  const knightSpot = [430, 400];
+  const knightExit = [[400, 520], [320, 560], [320, 680]];
+
   function caveRoom(run) {
     const id = run.interior, door = doors[id], theme = caveThemes[id];
     const cave = caveLayout(id), looted = run.lootedChests || [];
@@ -106,7 +116,9 @@
         { x: 320, y: 558, label: 'Leave ' + doors[id].name, act: 'leave-room', portal: true, entrance: true },
         { x: 320, y: 343, actorY: 253, label: 'Talk to ' + theme.keeper, act: 'room-keeper',
           roomId: id, keeper: true }
-      ]
+      ].concat(roomKnights[id] && (run.cityKnights || []).includes(roomKnights[id].id)
+        ? [{ x: knightSpot[0], y: knightSpot[1], label: roomKnights[id].name, act: 'city-knight', person: roomKnights[id].id }]
+        : [])
     };
   }
 
@@ -293,5 +305,5 @@
     });
   }
 
-  window.CampaignRooms = { doors, room, ground, shell, prop, accents, caveLayout };
+  window.CampaignRooms = { doors, room, ground, shell, prop, accents, caveLayout, roomKnights, knightExit };
 })();

@@ -942,7 +942,9 @@
       if (ow && ow.area) ow.area.actors = ow.area.actors.filter(function (a) { return a !== actor; });
       if (ow && ow.near === actor) { ow.near = null; syncActButton(null); }
       var w3 = ow && ow.world3d;
-      if (w3 && w3.knightLeave && spot) w3.knightLeave(id, spot[3]);
+      // Inside a shop they walk out through its door; on the street, along the road to the south gate.
+      var rooms = window.CampaignRooms, path = state.run && state.run.interior && rooms && rooms.knightExit ? rooms.knightExit : spot && spot[3];
+      if (w3 && w3.knightLeave && path) w3.knightLeave(id, path);
       api('/api/campaign/city-knight', { method: 'POST', body: { knightId: id } }).then(function (run) {
         // Keep the scene as it is (the Knight is already walking away); the next load leaves them out.
         state.run = run;

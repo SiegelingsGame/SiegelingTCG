@@ -27,6 +27,10 @@ FOOT_CLIP = 228
 # (walk_sheet, concept_sheet, out_folder)
 # Sheets with a label header and uneven columns: pixel boundaries of the columns and rows.
 GRIDS = {
+    # Pyla, Ser Airek and Glacia were first cut on the 256px lattice, which clipped heads and feet and made the walk bob.
+    'pyla': {'cols': [36, 300, 557, 807, 1058, 1300, 1543, 1785, 2021], 'rows': [72, 298, 522, 750], 'top': 0, 'shadow': True},
+    'ser-airek': {'cols': [16, 283, 549, 807, 1051, 1293, 1537, 1787, 2036], 'rows': [73, 306, 531, 759], 'top': 0, 'shadow': True},
+    'glacia': {'cols': [35, 298, 556, 808, 1058, 1315, 1569, 1812, 2025], 'rows': [70, 297, 520, 751], 'top': 0, 'shadow': True},
     'tweeg': {'cols': [16, 289, 555, 807, 1059, 1306, 1549, 1796, 2035], 'rows': [72, 301, 523, 753], 'top': 0, 'shadow': True},
     # The generic raider (1774x887): a label column on the left and a direction header on top.
     'raider': {'cols': [161, 367, 568, 770, 967, 1165, 1364, 1560, 1763], 'rows': [159, 395, 628, 865], 'top': 0, 'oval': True},
