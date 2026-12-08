@@ -317,7 +317,7 @@
     bye: '“There. The team is registered. The winds are turning west, and so am I. Come find me in Zephyr Reach, Squire.”'
   });
   TREES['city-pyla'] = cityKnight('Lady Pyla', 'Ember & Anvil', {
-    hello: 'Pyla twirls a freshly sharpened blade outside the forge. “Squire! Rowan finally fixed the nick I put in this on a raider’s helmet.”',
+    hello: 'Pyla twirls a freshly sharpened blade by Rowan’s anvil. “Squire! Rowan finally fixed the nick I put in this on a raider’s helmet.”',
     errand: '“Team registered, blade sharpened, and Rowan paid back in gossip. That is a good morning in Sanctuary City.”',
     partner: '“{partner} tried to eat a hot coal off the forge floor. I like this one already.”',
     yours: '“{starter} has a spark, Squire. Feed it, train it, and never let anyone tell you it is too small.”',
@@ -325,17 +325,17 @@
     bye: '“Right! The forges of Emberfall will not light themselves. Do not keep me waiting too long, Squire.”'
   });
   TREES['city-tweeg'] = cityKnight('Tweeg', 'Sunleaf Provisions', {
-    hello: 'Tweeg is juggling three seed pouches outside Sunleaf Provisions. “Squire! Mira has the good moss-bread in today.”',
+    hello: 'Tweeg is juggling three seed pouches by Mira’s shelves. “Squire! Mira has the good moss-bread in today.”',
     errand: '“Registered my team at the Arena, and now I am stocking up for the long walk to Rootwild. Seeds, snacks, more snacks.”',
     partner: '“{partner} has already buried two of my snacks for later. A true Rootwild spirit.”',
     yours: '“{starter} dug its heels in and picked you. Roots like that do not let go, Squire.”',
     advice: '“Rootwild lies south-east past the Wildlands crossroads. Earth holds firm, but watch for anything that flies.”',
     bye: '“Pack is full and the roots are calling. Come visit Rootwild, Squire. Bring your boots, it gets muddy.”'
   });
-  TREES['city-glacia'] = cityKnight('Glacia', 'the fountain', {
-    hello: 'Glacia trails her fingers in the fountain. “This city is far too warm, Squire. The water helps.”',
-    errand: '“Our teams are registered at the Arena. I came to sit by the water for a moment before the long road north.”',
-    partner: '“{partner} keeps breathing frost on the fountain to make little ice boats. Frostveil will suit it.”',
+  TREES['city-glacia'] = cityKnight('Glacia', 'Scout Lodge', {
+    hello: 'Glacia is bent over the lodge’s map table, tracing the Frostpine Trail. “This city is far too warm, Squire. At least Iona keeps the hearth low.”',
+    errand: '“Our teams are registered at the Arena. I came to check Iona’s maps of the long road north before I set out.”',
+    partner: '“{partner} keeps breathing frost on Iona’s maps to draw little snowflakes. Frostveil will suit it.”',
     yours: '“{starter} did not even shiver when it chose you. That is rare. Be patient with it, and it will be patient with you.”',
     advice: '“Frostveil is north along the Frostpine Trail. Patience wins in the cold. Do not rush the ice.”',
     bye: '“Rested enough. The north is waiting. I will see you in Frostveil, Squire, when you are ready.”'

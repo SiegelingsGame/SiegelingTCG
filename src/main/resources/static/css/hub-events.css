@@ -8,9 +8,9 @@
 
 /* ==========================================================================
    PLAY: four ways to play on one screen
-   Portrait phones: Adventure and Siege share the top row, Arena and Events
-   run full width beneath; the rows split whatever height the screen has, so
-   nothing scrolls. Landscape and desktop: one row of four.
+   Portrait phones: Adventure runs full width on top as the biggest plate,
+   Siege and Arena share the middle row and Events runs full width beneath;
+   the rows split whatever height the screen has, so nothing scrolls. Landscape and desktop: one row of four.
    ========================================================================== */
 .sg-app[data-screen="play"] .sg-mode-events .sg-mode-tag { white-space:normal; }
 .sg-app[data-screen="play"] .sg-mode-campaign .sg-mode-tag { letter-spacing:.12em; }
@@ -24,12 +24,14 @@
   .sg-play-onepage .sg-modes {
     flex:1 1 auto; min-height:0; margin:0; padding:4px 14px 0;
     display:grid; grid-template-columns:repeat(2, minmax(0, 1fr));
-    grid-template-rows:minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.05fr); gap:10px;
+    grid-template-rows:minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, .9fr); gap:10px;
   }
   .sg-play-onepage :is(.sg-mode, .sg-mode.is-primary) { height:auto; min-height:0; }
-  .sg-play-onepage :is(.sg-mode-battle, .sg-mode-events) { grid-column:1 / -1; }
+  .sg-play-onepage :is(.sg-mode-campaign, .sg-mode-events) { grid-column:1 / -1; }
   /* Full-width plates read like banners: copy on the left over the art. */
-  .sg-play-onepage :is(.sg-mode-battle, .sg-mode-events) .sg-mode-body { max-width:78%; padding-bottom:52px; }
+  .sg-play-onepage :is(.sg-mode-campaign, .sg-mode-events) .sg-mode-body { max-width:78%; padding-bottom:52px; }
+  /* Adventure's tag reads in full on its wide plate. */
+  .sg-play-onepage .sg-mode-campaign .sg-mode-tag { overflow:visible; text-overflow:clip; }
   .sg-play-onepage .sg-mode-body p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .sg-play-onepage .sg-mode-tag { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 }

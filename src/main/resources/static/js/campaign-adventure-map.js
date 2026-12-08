@@ -126,14 +126,12 @@
     citizen('guard', 59, 1.1, [[684, 898], [684, 984, 1.5], [757, 984], [757, 898, .8]])
   ];
 
-  // Where each SiegeKnight runs an errand in Sanctuary City after the opening (run.cityKnights): the Arena steps,
-  // the forge, the provisions shop and the fountain. Talking to one, or leaving the city, sends them home.
+  // Where a SiegeKnight runs an errand out on the streets of Sanctuary City after the opening (run.cityKnights): Ser
+  // Airek on the Arena steps. Pyla, Tweeg and Glacia wait inside the shops (CampaignRooms.roomKnights). Talking to one,
+  // or leaving the city, sends them home.
   // [x, y, name, the way out along the streets to the south gate (map px)]
   const CITY_KNIGHT_SPOTS = {
-    'ser-airek': [806, 318, 'Ser Airek', [[720, 340], [720, 1220]]],
-    pyla: [1108, 702, 'Lady Pyla', [[1020, 702], [1020, 755], [720, 760], [720, 1220]]],
-    tweeg: [332, 702, 'Tweeg', [[420, 702], [420, 755], [720, 760], [720, 1220]]],
-    glacia: [792, 690, 'Glacia', [[760, 700], [740, 790], [720, 1220]]]
+    'ser-airek': [806, 318, 'Ser Airek', [[720, 340], [720, 1220]]]
   };
 
   /**
