@@ -449,6 +449,87 @@
         { k: 'deadTree', at: 0.68, z: 0.25 }, { k: 'lavaRock', at: 0.84, z: 0.09 }],
       fore: [{ k: 'lavaRock', at: 0.12, z: 0.06 }, { k: 'deadTree', at: 0.42, z: 0.1 }, { k: 'lavaRock', at: 0.7, z: 0.07 }] }
   ];
+  // Later story pages use the actual transparent card overlay, trimmed and served
+  // locally so the paper stencil never reads pixels from a cross-origin canvas.
+  var CHAPTERS = [
+    ['water', 'conchious', 'Conchious', 'Tidal Grotto', ['#124a70','#287da5','#6bc6ce'], ['#155f88','#39a4ac','#b2edef'], 'shell'],
+    ['metal', 'siegebot', 'Siegebot', 'Ironworks', ['#39394e','#667684','#a5b7ba'], ['#4b5664','#78858c','#f1ae70'], 'gear'],
+    ['poison', 'toxsleaf', 'Toxsleaf', 'Sporefen', ['#243741','#56674f','#acaa6b'], ['#4e563f','#74884b','#d2de71'], 'mushroom'],
+    ['electric', 'new-siegli', 'Zeel', 'Storm Ridge', ['#302857','#5765a9','#a6b9ed'], ['#434b83','#6b7dba','#ffe271'], 'bolt'],
+    ['light', 'patience', 'Patience', 'Dawn Sanctum', ['#9d7a9f','#ddb7ad','#ffe6ad'], ['#b9949d','#e2ba78','#fff3bd'], 'window'],
+    ['shadow', 'penitence', 'Penitence', 'Eclipse Ruins', ['#24213f','#4e3c70','#8775a0'], ['#393250','#62507a','#d1a0e4'], 'eclipse'],
+    ['psychic', 'gos', 'Gos', 'Astral Observatory', ['#332656','#765590','#cf92bf'], ['#584471','#9c6d9d','#ffd0ee'], 'orbit'],
+    ['undead', 'mors', 'Mors', 'Lantern Necropolis', ['#222f42','#41546b','#839587'], ['#35475b','#63766c','#adf3c1'], 'lantern']
+  ].reduce(function (pages, row) {
+    pages[row[0]] = { id: row[0], legend: { src: '/img/sprites/legendaries/' + row[1] + '-paper.webp' },
+      name: row[2], subtitle: row[3], sky: row[4], paper: row[5], motif: row[6] };
+    return pages;
+  }, {});
+
+  function chapterProp(g, z, t, page) {
+    var c = page.paper, mode = page.motif;
+    if (mode === 'shell') {
+      paper(g, blobs([[-z*.22,-z*.32,z*.25],[0,-z*.52,z*.34],[z*.23,-z*.34,z*.26]]), c[2]);
+      [-.34,-.15,.15,.34].forEach(function (x) { paper(g, poly([0,-z*.12,z*x,-z*.64,z*(x+.023),-z*.62]), c[1], {edge:0,shadow:0}); });
+    } else if (mode === 'gear') {
+      paper(g, star(0,-z*.49,z*.49,12,.8), c[2]);
+      paper(g, oval(0,-z*.49,z*.18,z*.18), c[0]);
+    } else if (mode === 'mushroom') {
+      paper(g, pills([[-z*.11,-z*.52,z*.22,z*.54,z*.07]]), c[2]);
+      paper(g, blobs([[-z*.22,-z*.53,z*.21],[0,-z*.72,z*.28],[z*.24,-z*.53,z*.2]]), c[1]);
+      paper(g, oval(-z*.08,-z*.76,z*.08,z*.048), c[2], {edge:0,shadow:0});
+    } else if (mode === 'bolt') {
+      paper(g, poly([z*.16,-z,-z*.34,-z*.42,-z*.02,-z*.42,-z*.19,0,z*.36,-z*.62,z*.03,-z*.62]), c[2]);
+    } else if (mode === 'window') {
+      paper(g, poly([-z*.29,0,-z*.29,-z*.62,0,-z,z*.29,-z*.62,z*.29,0]), c[2]);
+      paper(g, star(0,-z*.48,z*.21,6,.42), c[1], {edge:0,shadow:0});
+    } else if (mode === 'eclipse') {
+      paper(g, oval(0,-z*.51,z*.46,z*.46), c[2]);
+      paper(g, oval(z*.13,-z*.59,z*.35,z*.35), c[0], {edge:0,shadow:0});
+    } else if (mode === 'orbit') {
+      paper(g, oval(0,-z*.44,z*.52,z*.15), c[2]);
+      paper(g, oval(0,-z*.44,z*.42,z*.07), c[0], {edge:0,shadow:0});
+      paper(g, star(0,-z*.55,z*.29,4,.42), c[2]);
+    } else {
+      paper(g, poly([-z*.27,-z*.2,-z*.21,-z*.71,0,-z*.92,z*.21,-z*.71,z*.27,-z*.2]), c[0]);
+      paper(g, poly([-z*.13,-z*.3,-z*.1,-z*.63,0,-z*.75,z*.1,-z*.63,z*.13,-z*.3]), c[2], {edge:0,shadow:0});
+    }
+  }
+
+  function chapterScene(g, t, page, still) {
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.clearRect(0, 0, W, H);
+    var L = layout(), c = page.paper, im = img(page.legend.src);
+    sky(g, page.sky, L.horizon + 60, 1);
+    for (var i = 0; i < 7; i++) {
+      var sx = (i + .5) * W / 7, sy = L.horizon * (.56 + hash(i + 6) * .32);
+      paper(g, star(sx, sy, 4 + hash(i + 20) * 7, 4, .4), c[2], {edge:0,shadow:0});
+    }
+    strip(g, L.horizon, H*.045, .01, t, 9, c[1], {edge:2,shadow:4});
+    strip(g, L.shore, H*.018, .016, t, 13, c[0], {edge:3,shadow:4});
+    if (ready(im)) {
+      var art = sticker(page.legend.src, im, 0, 0, im.naturalWidth, im.naturalHeight, 1, false);
+      var h = Math.min(H*.33, W*.59*im.naturalHeight/im.naturalWidth);
+      var w = h * im.naturalWidth/im.naturalHeight;
+      popAt(g, W*.49, L.shore + H*.015, still ? 1 : springUp((t-.25)/.72), function (ctx) {
+        drawSticker(ctx, art, -w/2, -h, w, h);
+      });
+    }
+    [[.12,.24,.22],[.83,.22,.47],[.96,.15,.67],[.23,.105,.74],[.74,.10,.91]].forEach(function (v, n) {
+      var isFront = n >= 3;
+      popAt(g, W*v[0], isFront ? H*.984 : L.mid, still ? 1 : springUp((t-v[2])/.45), function (ctx) {
+        chapterProp(ctx, H*v[1], t, page);
+      });
+    });
+    var f = still ? 1 : Math.floor(t * 8) % ART.bob.length, frame = img(ART.bob[f]);
+    if (ready(frame)) {
+      var bs = sticker('bob-run-' + f, frame, 0, 0, frame.naturalWidth, frame.naturalHeight, 2, true);
+      var bh = Math.min(H*.20, 180), bw = bh * frame.naturalWidth / frame.naturalHeight;
+      drawSticker(g, bs, W*(still ? .61 : .70 - Math.min(t/5,.9)*.16), L.feet-bh, bw, bh);
+    }
+    paperGrain(g);
+  }
+
   function layout() {
     var horizon = Math.round(H * 0.5), shore = Math.round(H * 0.68);
     return { horizon: horizon, shore: shore, mid: shore + (H - shore) * 0.1, feet: shore + (H - shore) * 0.7, fore: H + 4 };
@@ -924,7 +1005,7 @@
 
   // ---- Player --------------------------------------------------------------
 
-  function play(onDone) {
+  function play(onDone, chapter) {
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var root = document.createElement('div');
     root.className = 'cm-intro';
@@ -939,7 +1020,18 @@
       '<p class="cm-intro-press">Tap to start</p>' +
       '<div class="cm-intro-box" hidden><p></p><i aria-hidden="true">&#9660;</i></div>' +
       '<button type="button" class="cm-intro-skip">Skip</button>';
+    if (chapter) {
+      root.setAttribute('aria-label', chapter.name + ' paper chapter');
+      root.setAttribute('aria-modal', 'true');
+      root.dataset.legendaryChapter = chapter.id;
+      root.querySelector('.cm-intro-kicker').textContent = chapter.id + ' · ' + chapter.subtitle;
+      root.querySelector('h1').textContent = chapter.name;
+      root.querySelector('.cm-intro-press').textContent = 'Continue journey';
+      root.querySelector('.cm-intro-skip').textContent = 'Continue';
+    }
     document.body.appendChild(root);
+    var previousFocus = document.activeElement;
+    if (chapter) root.querySelector('.cm-intro-skip').focus();
     // The paper stage (title and welcome), drawn at screen resolution.
     var canvas = root.querySelector('.cm-intro-hi'), g = canvas.getContext('2d');
     var box = root.querySelector('.cm-intro-box'), text = box.querySelector('p');
@@ -968,7 +1060,8 @@
       // Reduced motion holds the clock still, a few seconds in so every prop already stands.
       var t = reduce ? 3 : Math.max(0, (now - start) / 1000);
       size();
-      if (scene === 'title') drawTitle(g, t);
+      if (chapter) chapterScene(g, t, chapter, reduce);
+      else if (scene === 'title') drawTitle(g, t);
       else if (!paper) drawWelcome(g, t, cast, reduce ? 9 : t - welcomeAt);
       if (scene === 'welcome' && WELCOME[line]) {
         // Typewriter: about 40 characters a second.
@@ -1002,6 +1095,7 @@
     }
     function advance() {
       if (finished) return;
+      if (chapter) return finish();
       if (scene === 'title') {
         scene = 'welcome';
         welcomeAt = (performance.now() - start) / 1000;
@@ -1024,10 +1118,12 @@
         if (window.visualViewport) window.visualViewport.removeEventListener('resize', size);
         document.removeEventListener('keydown', onKey);
         root.remove();
+        if (chapter && previousFocus && previousFocus.isConnected) previousFocus.focus();
         if (onDone) onDone();
       }, reduce ? 0 : 450);
     }
     function onKey(ev) {
+      if (chapter && ev.key === 'Tab') { ev.preventDefault(); root.querySelector('.cm-intro-skip').focus(); return; }
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); advance(); }
       else if (ev.key === 'Escape') finish();
     }
@@ -1040,5 +1136,10 @@
   }
 
   // The prologue's standing stage (campaign.js renderStarters). starters: [{ id }].
-  window.CampaignIntro = { play: play, paperStage: function (starters) { return paperHtml({ starters: starters || [] }); } };
+  window.CampaignIntro = { play: play,
+    chapter: function (element) { return Object.prototype.hasOwnProperty.call(CHAPTERS, element) ? CHAPTERS[element] : null; },
+    playChapter: function (element, done) {
+      var page = window.CampaignIntro.chapter(element);
+      return page ? play(done, page) : null;
+    }, paperStage: function (starters) { return paperHtml({ starters: starters || [] }); } };
 })();

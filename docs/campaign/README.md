@@ -68,3 +68,17 @@ Land backgrounds from `img/lands/{element}.webp`. Characters are OVERLAY cutouts
 - [x] Named realm NPCs: Lady Pyla (Fire), Ser Airek (Wind), Glacia (Ice) — Sanctuary walkabouts + home-realm duels
 - [ ] Full rival trainer scripts per Land (starter set ships)
 - [ ] Polished story VO / cutscenes
+
+## Legendary paper loading pages
+
+The four original title pages still introduce the core realms. Eight additional
+pages reuse the original card OVERLAY art as paper silhouettes: Water (Conchious),
+Metal (Siegebot), Poison (Toxsleaf), Electric (Zeel), Light (Patience), Shadow
+(Penitence), Psychic (Gos), and Undead (Mors). Neutral legendaries are excluded.
+
+The current campaign unlocks the page when that realm's rally opens its shrine
+(or its Sigil is already earned on an old save). The page plays once per save on
+this device when Bob is in that realm; **Journal → Log** can replay unlocked
+pages. Availability comes from saved campaign progression, not a client-side
+unlock switch. Future story chapters can replace the eligibility rule in
+`chapterPages()` without changing the scene renderer or assets.

@@ -2178,3 +2178,9 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   #screenStart.cm-prologue { --pp-lift: 20%; }
   #screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 27%; }
 }
+
+/* The realm's unlocked pages sit above the story log without changing quests. */
+.cm-chapter-gallery { margin: 0 0 1rem; }
+.cm-chapter-gallery > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+.cm-intro[data-legendary-chapter] .cm-intro-kicker { text-transform: uppercase; }
+.cm-intro[data-legendary-chapter] .cm-intro-press { animation: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 5vh); }
