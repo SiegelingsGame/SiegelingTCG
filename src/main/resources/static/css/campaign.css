@@ -1754,13 +1754,71 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
 @media (prefers-reduced-motion: reduce) {
   .cm-intro, .cm-intro.is-leaving, .cm-intro-press, .cm-intro-box.is-done i { animation: none; }
 }
-/* The title carries the game's FAB row: Main Menu | Adventure options (the FAB) | Start or Continue.
-   body.cm-title-on lifts the shield FAB and the options tray over the scene (z 2000) while the title is up. */
+/* The title and Maddi's welcome carry the game's FAB row: Recap | Adventure options (the FAB) | Start, Continue or Next.
+   body.cm-intro-on lifts the shield FAB and the options tray over the scene (z 2000) while the intro is up. */
 .cm-intro-dock { z-index: 3; --sn-dock-fill: rgba(11, 19, 34, .35); }
-.cm-intro.is-welcome .cm-intro-dock, .cm-intro.is-leaving .cm-intro-dock { opacity: 0; pointer-events: none; }
+.cm-intro.is-leaving .cm-intro-dock { opacity: 0; pointer-events: none; }
 .cm-intro-dock .sn-flank { text-decoration: none; }
-body.cm-title-on .sn-root { z-index: 2100; }
-body.cm-title-on .cm-menu { z-index: 2050; }
+/* The welcome's dialogue box rides just above the dock. */
+.cm-intro.is-welcome .cm-intro-box { bottom: calc(var(--sn-dock-h, 88px) + 10px); }
+body:is(.cm-title-on, .cm-intro-on) .sn-root { z-index: 2100; }
+body:is(.cm-title-on, .cm-intro-on) .cm-menu { z-index: 2050; }
+
+/* Recap: the intro's log, every line said so far, as paper dialogue cards in the options tray (campaign.js recapPanel).
+   The tray turns to paper while it is open, like the prologue's own dialogue card. */
+.cm-tray[data-tray-panel="recap"] {
+  --tray-rim: #1d1a24;
+  background:
+    radial-gradient(circle at 50% var(--tray-divot-y),
+      transparent calc(var(--tray-divot-r) + .5px),
+      var(--tray-rim) calc(var(--tray-divot-r) + 1px), var(--tray-rim) calc(var(--tray-divot-r) + 2px),
+      transparent calc(var(--tray-divot-r) + 2.5px)) border-box,
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(29, 26, 36, .05) 27px 28px),
+    linear-gradient(180deg, #f6eedb 0%, #efe3c6 100%) border-box;
+  border-width: 3px; box-shadow: 0 -10px 0 rgba(29, 26, 36, .18), 0 -14px 30px rgba(0, 0, 0, .35);
+}
+.cm-tray[data-tray-panel="recap"] .cm-tray-head h2 {
+  font: 400 26px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .08em; color: #1d1a24; text-shadow: 2px 2px 0 #ffd84a;
+}
+.cm-tray[data-tray-panel="recap"] .cm-tray-head .cm-eyebrow { color: #7a6a52; font-weight: 800; }
+.cm-tray[data-tray-panel="recap"] .cm-tray-head::after { background: #1d1a24; opacity: .25; }
+.cm-recap { list-style: none; margin: 0; padding: 4px 4px 10px; display: flex; flex-direction: column; gap: 18px; counter-reset: none; }
+.cm-recap-chapter { display: flex; align-items: center; gap: 8px; margin: 2px 0 -6px; color: #1d1a24; }
+.cm-recap-chapter::before, .cm-recap-chapter::after { content: ''; flex: 1 1 auto; height: 2px; background: #1d1a24; opacity: .2; }
+.cm-recap-chapter span {
+  padding: 2px 8px 1px; border-radius: 4px; background: #1d1a24; color: #ffd84a;
+  font: 400 13px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .1em;
+}
+.cm-recap-chapter b { font: 400 18px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .06em; }
+.cm-recap-entry {
+  position: relative; padding: 16px 14px 10px; color: #1d1a24; background: #fffaf0;
+  border: 3px solid #1d1a24; border-radius: 14px; box-shadow: 0 5px 0 #1d1a24;
+  animation: cm-recap-in .35s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.cm-recap-entry p { margin: 0; font: 700 14.5px/1.42 ui-rounded, system-ui, -apple-system, sans-serif; }
+.cm-recap-who {
+  position: absolute; left: 12px; top: 0; translate: 0 -62%; max-width: calc(100% - 70px);
+  padding: 3px 11px 1px; transform: skew(-8deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #ff6f9f; color: #fff; border: 2.5px solid #1d1a24; box-shadow: 0 3px 0 #1d1a24;
+  font: 400 17px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em; text-shadow: 1px 1px 0 #1d1a24;
+}
+.cm-recap-entry.is-story { background: #fdf6e2; }
+.cm-recap-entry.is-story p { font-style: italic; color: #4a4152; }
+.cm-recap-entry.is-story .cm-recap-who { background: #ffd84a; color: #1d1a24; text-shadow: none; }
+.cm-recap-no {
+  position: absolute; right: 10px; top: 0; translate: 0 -55%; padding: 1px 6px;
+  background: #fffaf0; border: 2px solid #1d1a24; border-radius: 6px;
+  font: 400 13px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .08em; font-style: normal; color: #7a6a52;
+}
+.cm-recap-entry.is-latest { background: #fff3b8; }
+.cm-recap-now {
+  position: absolute; right: 44px; top: 0; translate: 0 -55%; rotate: 6deg; padding: 2px 7px 1px;
+  background: #1d1a24; color: #ffd84a; border-radius: 5px;
+  font: 400 13px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .1em; font-style: normal;
+}
+.cm-recap-empty { margin: 18px 8px; text-align: center; color: #4a4152; font: italic 700 14px/1.4 ui-rounded, system-ui, sans-serif; }
+@keyframes cm-recap-in { from { transform: translateY(8px) scale(.97) rotate(-.6deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cm-recap-entry { animation: none; } }
 
 /* ---- Paper cutscene (campaign-intro.js paperHtml) ----
    A papercraft diorama in CSS 3D: a perspective stage, a felt ground plane,
@@ -2028,20 +2086,27 @@ body[data-screen="start"] .cm-title h1 {
   35% { translate: calc(var(--pu) * 10) calc(var(--pu) * -2.5); }
   55% { translate: calc(var(--pu) * 8) 0; }
 }
+/* Each raider's hit box stands where that raider stands (same --x, --z and height), drawn over the whole fight. */
+.cm-paper.pp-story .pp-hits { z-index: 4200; transition: none; pointer-events: none; }
+.cm-paper.pp-story .pp-hits-a { --x: var(--ra-x); --z: var(--rr-z); }
+.cm-paper.pp-story .pp-hits-b { --x: var(--rb-x); --z: calc(var(--rr-z) + 60); }
+#screenStart:is([data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-hits { visibility: hidden; }
+/* The burst keeps its on-screen size at any depth (the hit box is scaled by --pk like its raider). */
 .pp-pow {
-  position: absolute; left: var(--x); top: var(--y); z-index: 2; translate: -50% -50%;
-  display: grid; place-items: center; width: calc(var(--pu) * 19); aspect-ratio: 1;
-  color: var(--pp-ink); font: 400 calc(var(--pu) * 4.6)/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .04em;
+  position: absolute; left: calc(var(--pu) * var(--bx, 0)); top: var(--by, 40%); z-index: 2; translate: -50% -50%;
+  display: grid; place-items: center; width: calc(var(--pu) * 17 / var(--pk, 1)); aspect-ratio: 1;
+  color: var(--pp-ink); font: 400 calc(var(--pu) * 4.2 / var(--pk, 1))/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .04em;
   font-style: normal; scale: 0; rotate: -10deg; pointer-events: none;
 }
-.pp-pow:nth-of-type(2) { rotate: 8deg; }
+.pp-pow.is-bam { rotate: 8deg; }
+.pp-pow.is-wham { rotate: -4deg; }
 .pp-pow::before, .pp-pow::after {
   content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pp-ink);
   clip-path: polygon(50% 0%, 59% 17%, 75% 7%, 74% 26%, 93% 25%, 83% 41%, 100% 50%, 83% 59%, 93% 75%, 74% 74%, 75% 93%, 59% 83%, 50% 100%, 41% 83%, 25% 93%, 26% 74%, 7% 75%, 17% 59%, 0% 50%, 17% 41%, 7% 25%, 26% 26%, 25% 7%, 41% 17%);
 }
 .pp-pow::after { inset: calc(var(--pu) * 1); background: var(--pp-yellow); }
-.pp-pow:nth-of-type(2)::after { background: var(--pp-pink); }
-.pp-pow:nth-of-type(3)::after { background: #fff; }
+.pp-pow.is-bam::after { background: var(--pp-pink); }
+.pp-pow.is-wham::after { background: #fff; }
 #screenStart[data-prologue="ambush"] .pp-pow { animation: pp-burst .9s var(--d) cubic-bezier(.3, 1.8, .5, 1) both; }
 @keyframes pp-burst { 0% { scale: 0; } 35% { scale: 1.15; } 100% { scale: 1; } }
 

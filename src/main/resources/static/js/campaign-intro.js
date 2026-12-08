@@ -1002,6 +1002,16 @@
     // Raider frames are 160x200 with the figure in the lower 64%, so the image is taller than the Knights' cut cells.
     html += story ? cutout('pp-raider pp-raider-a', raiderSide, null, 0, 35, 0, 'meadow') + cutout('pp-raider pp-raider-b', raider, null, 0, 35, 0, 'meadow')
       : cutout('pp-raider pp-raider-a', raiderSide, 87, -40, 35, 0, 'meadow') + cutout('pp-raider pp-raider-b', raider, 95, 50, 35, 0, 'meadow');
+    // Comic paper bursts over the fight (the ambush beat only). Each raider has a hit box that stands where it stands
+    // (campaign.css .pp-hits), so the bursts land on the raiders in either orientation; --bx is across in --pu from the
+    // raider's centre line, --by down from the top of its frame (the figure fills the lower two thirds).
+    function pow(word, cls, bx, by, d) {
+      return '<i class="pp-pow ' + cls + '" style="--bx:' + bx + ';--by:' + by + '%;--d:' + d + 's">' + word + '</i>';
+    }
+    if (story) {
+      html += '<div class="pp-actor pp-hits pp-hits-a" style="--h:35">' + pow('POW!', 'is-pow', -5, 40, 0.35) + pow('WHAM!', 'is-wham', 6, 72, 0.85) + '</div>' +
+        '<div class="pp-actor pp-hits pp-hits-b" style="--h:35">' + pow('BAM!', 'is-bam', 2, 46, 0.6) + '</div>';
+    }
     var keys = ['pyla', 'tweeg', 'glacia', 'ser-airek'];
     ART.knights.forEach(function (src, i) {
       html += story ? cutout('pp-knight cm-prologue-knight', src, null, 0, 24, 0.3 + i * 0.14, 'knights')
@@ -1017,9 +1027,6 @@
     // Sanctuary City, folded flat until the party reaches it (the arrive beat): walls, the gatehouse, the Arena.
     if (story) html += cityHtml();
     html += '</div>';
-    // Comic paper bursts over the fight (shown on the ambush beat only).
-    if (story) html += '<i class="pp-pow" style="--x:78%;--y:30%;--d:.35s">POW!</i><i class="pp-pow" style="--x:88%;--y:48%;--d:.6s">BAM!</i>' +
-      '<i class="pp-pow" style="--x:70%;--y:52%;--d:.85s">WHAM!</i>';
     return html + '</div>';
   }
 
@@ -1027,9 +1034,12 @@
 
   /*
    * opts.mode: 'new' (Start opens Maddi's welcome) or 'continue' (Continue ends the scene at once and onDone gets
-   * 'continue'). While the title is up it carries the game's FAB row: Main Menu on the left flank, Start/Continue on
-   * the right, and the host's centre FAB above it (body.cm-title-on raises it over the scene).
+   * 'continue'). The title and the welcome carry the game's FAB row: Recap on the left flank, Start/Continue (then
+   * Next) on the right, and the host's centre FAB above it (body.cm-intro-on raises it over the scene).
    * opts.onTitleEnd runs once when the title gives way (Start, Continue or Skip).
+   * opts.onLine(entry) runs as each welcome line starts, with { speaker, line, section }, for the host's Recap log.
+   * opts.onRecap() runs when Recap is pressed. While opts.paused() is true (the host's tray is open) taps and keys do
+   * not advance; a tap on the scene calls opts.onResume() instead.
    * Godot: the title is a Control with the shared FabRow scene; Start/Continue emit a signal the campaign scene handles.
    */
   function play(onDone, opts) {
@@ -1050,7 +1060,7 @@
       '</div>' +
       (chapter ? '<p class="cm-intro-press">Continue journey</p>' :
         '<div class="cm-cta sn-dock cm-intro-dock">' +
-          '<a class="sn-flank is-left" href="/home">Main Menu</a>' +
+          '<button type="button" class="sn-flank is-left cm-intro-recap" aria-label="Recap: everything said so far">Recap</button>' +
           '<button type="button" class="sn-flank is-right is-gold cm-intro-go"></button>' +
         '</div>') +
       '<div class="cm-intro-box" hidden><p></p><i aria-hidden="true">&#9660;</i></div>' +
@@ -1071,7 +1081,7 @@
       if (goBtn) goBtn.textContent = mode === 'continue' ? 'Continue' : 'Start';
     }
     setMode(mode);
-    if (!chapter) document.body.classList.add('cm-title-on');
+    if (!chapter) document.body.classList.add('cm-title-on', 'cm-intro-on');
     var titleEnded = false;
     function endTitle() {
       if (chapter || titleEnded) return;
@@ -1128,6 +1138,11 @@
       typingFrom = performance.now();
       text.textContent = '';
       // Reduced motion holds the clock at 0, so the cast is simply there (no fade).
+      if (opts.onLine) {
+        var said = WELCOME[line];
+        opts.onLine({ speaker: said.stage === 'paper' ? '' : 'Medic Maddi', line: said.line,
+          section: said.stage === 'paper' ? 'How it began' : 'The Checkpoint' });
+      }
       if (WELCOME[line].stage !== cast.stage) cast = { stage: WELCOME[line].stage, at: reduce ? -10 : (performance.now() - start) / 1000 };
       if (WELCOME[line].beat) {
         if (!paper) {
@@ -1149,6 +1164,7 @@
         scene = 'welcome';
         welcomeAt = (performance.now() - start) / 1000;
         root.classList.add('is-welcome');
+        if (goBtn) goBtn.textContent = 'Next';
         box.hidden = false;
         nextLine();
         return;
@@ -1161,6 +1177,7 @@
       if (finished) return;
       finished = true;
       endTitle();
+      if (!chapter) document.body.classList.remove('cm-intro-on');
       root.classList.add('is-leaving');
       setTimeout(function () {
         cancelAnimationFrame(raf);
@@ -1172,7 +1189,9 @@
         if (onDone) onDone(result === 'continue' ? 'continue' : 'done');
       }, reduce ? 0 : 450);
     }
+    function paused() { return !chapter && !!(opts.paused && opts.paused()); }
     function onKey(ev) {
+      if (paused()) return;   // the host's tray has the keys (Escape closes it)
       if (chapter && ['Enter', ' ', 'Escape', 'Tab'].indexOf(ev.key) >= 0) {
         // The chapter owns its modal keys, not the Journal or HUD behind it.
         ev.stopImmediatePropagation();
@@ -1184,8 +1203,10 @@
     root.addEventListener('click', function (ev) {
       if (ev.target.closest('.cm-intro-skip')) { finish(mode === 'continue' && scene === 'title' ? 'continue' : 'done'); return; }
       if (chapter) { ev.stopPropagation(); advance(); return; }
+      if (ev.target.closest('.cm-intro-recap')) { if (opts.onRecap) opts.onRecap(); return; }
+      if (paused()) { if (opts.onResume) opts.onResume(); return; }
       if (scene === 'title') {
-        // The title waits for its right flank; Main Menu is a plain link. A tap elsewhere only wakes the music.
+        // The title waits for its right flank. A tap elsewhere only wakes the music.
         if (ev.target.closest('.cm-intro-go')) advance();
         return;
       }
