@@ -101,6 +101,7 @@
 
   function applyRun(run) {
     state.run = run;
+    if (run) endIntroFab();
     if (run && run.token) store(RUN_TOKEN_KEY, run.token);
     var stats = $('cmStats');
     if (stats) {
@@ -255,20 +256,82 @@
     var M = window.SiegelingsHubMusic;
     if (M && M.setContext) { try { M.setContext('campaign-title', [TITLE_SONG], 'Rally of the Realms'); state.titleSong = true; } catch (e) { /* no music */ } }
     state.titleOn = true;
+    if (mode === 'new') state.recap = [];
+    // The centre FAB opens the Adventure options for the whole intro (title, welcome, prologue); applyRun hands it back.
+    state.introFab = true;
     if (state.nav) state.nav.setFabFace({ mode: 'icon', src: TITLE_OPTIONS_FACE, alt: '', label: 'Adventure options' });
     state.intro = window.CampaignIntro.play(function (result) {
       state.intro = null;
+      // The prologue's opening line was painted under the intro; it is said now, so it joins the Recap.
+      if (result !== 'continue' && !state.run) logPrologueLine();
       if (result === 'continue' && onContinue) onContinue();
     }, {
       mode: mode,
       onTitleEnd: function () {
         state.titleOn = false;
         if (menuOpen()) closeMenu();
-        if (state.nav) state.nav.setFabFace({ mode: 'siegelings', animate: true });
-      }
+      },
+      onLine: function (said) { recapAdd(said.section, said.speaker, said.line); },
+      onRecap: toggleRecap,
+      paused: menuOpen,
+      onResume: closeMenu
     });
     return state.intro;
   }
+  /** True from the title until a run is loaded: the title, Maddi's welcome and the Old South Road prologue. */
+  function introOn() {
+    return !!state.titleOn || (!state.run && (!!state.intro || document.body.dataset.screen === 'start'));
+  }
+  /** Once a run is loaded, the FAB goes back to the Siegelings face (the SiegelinQ menu). */
+  function endIntroFab() {
+    if (!state.introFab) return;
+    state.introFab = false;
+    if (state.nav) state.nav.setFabFace({ mode: 'siegelings', animate: true });
+  }
+
+  /* Recap: every line said in the intro, in order, as a log in the options tray. The left flank of the intro's
+     dock opens it (and closes it again). Godot: an Array of Dictionaries on the campaign scene, drawn into the
+     tray's ScrollContainer as dialogue cards. */
+  function recapAdd(section, speaker, line) {
+    if (!line) return;
+    state.recap = state.recap || [];
+    var last = state.recap[state.recap.length - 1];
+    if (last && last.line === line && last.speaker === speaker) return;
+    state.recap.push({ section: section, speaker: speaker || '', line: line });
+    if (menuOpen() && state.menuPanel === 'recap') menuPanel('recap');
+  }
+  /** The prologue line on screen, into the Recap (repeats are skipped, so it is safe to call on every paint). */
+  function logPrologueLine() {
+    var step = state.prologue, copy = PROLOGUE[step];
+    if (!copy) return;
+    var knightBeat = step === 'affinity' || step === 'invite';
+    recapAdd('The Old South Road', knightBeat ? affinityKnight().name : copy[0], knightBeat ? affinityLine(step) : copy[1]);
+  }
+  function toggleRecap() {
+    if (menuOpen() && state.menuPanel === 'recap') { closeMenu(); return; }
+    if (menuOpen()) { menuPanel('recap'); return; }
+    openMenu('recap');
+  }
+  function recapPanel() {
+    var log = state.recap || [];
+    if (!log.length) return '<p class="cm-recap-empty">Nothing has been said yet. Every line of the story lands here as it is spoken.</p>';
+    var html = '<ol class="cm-recap">', section = null, chapter = 0;
+    log.forEach(function (e, i) {
+      if (e.section !== section) {
+        section = e.section;
+        chapter += 1;
+        html += '<li class="cm-recap-chapter"><span>Part ' + chapter + '</span><b>' + esc(section) + '</b></li>';
+      }
+      var latest = i === log.length - 1;
+      html += '<li class="cm-recap-entry' + (e.speaker ? '' : ' is-story') + (latest ? ' is-latest' : '') + '">' +
+        '<b class="cm-recap-who">' + esc(e.speaker || 'Story') + '</b>' +
+        '<p>' + esc(e.line) + '</p>' +
+        '<i class="cm-recap-no" aria-hidden="true">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</i>' +
+        (latest ? '<em class="cm-recap-now">Now</em>' : '') + '</li>';
+    });
+    return html + '</ol>';
+  }
+
   /** Once Bob is out walking, the title's song plays to its end and then hands over to the soundtrack. */
   function releaseTitleSong() {
     if (!state.titleSong) return;
@@ -343,6 +406,7 @@
       void card.offsetWidth;
       card.classList.add('is-pop');
     }
+    if (!state.intro) logPrologueLine();   // under the intro it is not said yet
     // The Knight who shares the starter's affinity steps forward.
     document.querySelectorAll('.cm-prologue-knight').forEach(function (img) {
       img.classList.toggle('is-affinity', !!knight && img.dataset.knight === knight.key);
@@ -1546,8 +1610,8 @@
   function menuOpen() { var m = $('cmMenu'); return !!(m && !m.hidden); }
 
   function openMenu(panel) {
-    if (!state.run && !state.titleOn) return false;
-    if (!state.run && state.titleOn) panel = panel && panel !== 'home' ? panel : 'title';
+    if (!state.run && !introOn()) return false;
+    if (!state.run) panel = panel && panel !== 'home' ? panel : 'title';
     var m = $('cmMenu');
     m.hidden = false;
     document.body.classList.add('cm-menu-open');
@@ -1574,7 +1638,7 @@
     var body = $('cmMenuBody');
     var title = $('cmMenuTitle'), eyebrow = $('cmMenuEyebrow');
     if (id === 'siegelings') id = state.menuPanel = 'box';
-    $('cmMenuBack').hidden = id === 'home' || id === 'title';
+    $('cmMenuBack').hidden = id === 'home' || id === 'title' || id === 'recap';
     var tray = document.querySelector('#cmMenu .cm-tray');
     if (tray) tray.dataset.trayPanel = id.split(':')[0]; // not data-panel: menuClick treats that as a tap target
     var run = state.run || {};
@@ -1592,6 +1656,11 @@
         return '<button type="button" class="cm-fan-btn is-' + it.id + '" data-panel="' + it.id + '">' +
           '<span class="cm-fan-ico" aria-hidden="true">' + it.icon + '</span><b>' + it.title + '</b></button>';
       }).join('') + '</div>';
+    } else if (id === 'recap') {
+      title.textContent = 'Recap';
+      var said = (state.recap || []).length;
+      eyebrow.textContent = said ? said + (said === 1 ? ' line' : ' lines') + ' so far' : 'Story so far';
+      html = recapPanel();
     } else if (id === 'home') {
       title.textContent = 'SiegelinQ';
       eyebrow.textContent = squireName(run) + ' · Lv ' + (run.level || 1) + ' · ' + (run.gold || 0) + ' gold';
@@ -1639,7 +1708,7 @@
     tabHost.hidden = !tabs;
     tabHost.innerHTML = tabs;
     body.innerHTML = html;
-    body.scrollTop = 0;
+    body.scrollTop = id === 'recap' ? body.scrollHeight : 0;   // the Recap opens on the newest line
     fitCutouts(body);
     if (id === 'music' && window.SiegelingsHubMusic && window.SiegelingsHubMusic.mountPanel) {
       try { window.SiegelingsHubMusic.mountPanel($('cmMusicHost')); } catch (e) { $('cmMusicHost').textContent = 'Music is unavailable.'; }
@@ -2220,7 +2289,7 @@
     nav.setPrimaryClickHandler(function (info) {
       if (info && info.shieldOpen) return false;
       if (menuOpen()) { closeMenu(); return true; }
-      if (state.titleOn) return openMenu('title');
+      if (!state.run && introOn()) return openMenu('title');
       var screen = document.body.dataset.screen;
       if (state.run && (screen === 'world' || screen === 'land')) return openMenu('home');
       return false;
@@ -2241,7 +2310,8 @@
     });
     $('cmMenuBack').addEventListener('click', menuBack);
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && menuOpen()) closeMenu();
+      // stopImmediatePropagation: the intro's own Escape (skip) must not also run.
+      if (ev.key === 'Escape' && menuOpen()) { ev.stopImmediatePropagation(); closeMenu(); }
     });
     show('loading');
     api('/api/campaign/options').then(function (options) {
@@ -2298,6 +2368,7 @@
       }
     });
 
+    $('cmRecapBtn').addEventListener('click', toggleRecap);
     $('cmStartBtn').addEventListener('click', function () {
       var step = state.prologue;
       if (step !== PROLOGUE_ORDER[PROLOGUE_ORDER.length - 1]) {
