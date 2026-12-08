@@ -1755,7 +1755,8 @@ body.cm-title-on .cm-menu { z-index: 2050; }
 .cm-paper {
   --pu: min(1vh, 1vw);              /* one diorama unit */
   position: absolute; inset: 0; overflow: hidden;
-  perspective: 1100px; perspective-origin: 50% 18%;
+  --pp-eye: 18%;                    /* the eye height (perspective-origin y); the prologue raises it */
+  perspective: 1100px; perspective-origin: 50% var(--pp-eye);
   animation: pp-fade .6s ease-out both;
 }
 @keyframes pp-fade { from { opacity: 0; } }
@@ -1794,27 +1795,38 @@ body.cm-title-on .cm-menu { z-index: 2050; }
 .pp-cloud::after { width: 34%; height: 110%; left: 50%; bottom: 40%; border-bottom-color: transparent; }
 @keyframes pp-drift { to { translate: calc(var(--pu) * 4) calc(var(--pu) * -.6); } }
 
+/* Depth is drawn in 2D. iOS Safari paints a big 3D scene flat once it runs out of compositing memory (perspective
+   dropped: every translateZ row lands on one line and the floor, turned edge-on, vanishes). So rows of depth no longer
+   use translateZ: each actor and backdrop layer is placed and scaled the way the 1100px perspective would, about the
+   eye point --oy (pk = 1100 / (1100 - z), z a plain number of px toward the camera). Only small local folds (cutouts
+   popping up, cage faces) still use 3D, and those read fine if a browser flattens them.
+   Godot: Camera3D with the same field of view; Sprite3D z positions = these z values. */
 .pp-world {
   position: absolute; top: 0; bottom: 0; left: 50%; width: min(100%, 170vh); translate: -50% 0;
-  transform-style: preserve-3d;
+  --oy: calc(var(--pp-eye, 18%) + var(--pp-lift, 0%));   /* the eye point, as % of the world's height */
+  transform-style: flat;   /* actors stack by depth (z-index below), not by 3D sorting */
   transition: transform 2.2s cubic-bezier(.4, 0, .2, 1);
 }
 .cm-paper.pp-standoff .pp-world { transform: translateZ(70px) rotateY(-5deg) translateX(3%); }
-.pp-layer { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(var(--lz)); pointer-events: none; }
-.pp-ground {
-  /* Drawn as strips (paperHtml): Chromium skips tiles of one huge 3D plane. */
-  position: absolute; left: calc(-130% + var(--gi) * 60%); width: calc(60% + 2px); top: 72%; height: 1500px;
-  transform-origin: 50% 0; transform: translateZ(-760px) rotateX(90deg);
+.pp-layer {
+  position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; perspective: 1100px;
+  transform-origin: 50% var(--oy); transform: scale(calc(1100 / (1100 - var(--lz, 0))));
+}
+.pp-floor {                              /* the felt table, from its far edge (z -760 on the floor at 72%) down */
+  position: absolute; left: -100%; right: -100%; bottom: -100%;
+  top: calc(var(--oy) + (72% - var(--oy)) * .59140);
   background:
     radial-gradient(circle, #ffffff55 0 2px, transparent 3px) 0 0 / 26px 26px,
     linear-gradient(#7cc062, #6aae52);
 }
-.pp-road {                              /* a tan paper strip, stitched down the middle */
-  position: absolute; left: 0; right: 0; top: 41%; height: 22%;
+.pp-road {                              /* the road (z -145 .. 185 on the floor), a tan paper strip stitched down the middle */
+  position: absolute; left: -100%; right: -100%;
+  top: calc(var(--oy) + (72% - var(--oy)) * .88353);
+  height: calc((72% - var(--oy)) * .31866);
   background:
-    repeating-linear-gradient(90deg, #a77f4c 0 18px, transparent 18px 34px) 0 50% / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, #a77f4c 0 18px, transparent 18px 34px) 0 42% / 100% 3px no-repeat,
     #e4c48e;
-  border-top: 5px solid #fff6e6; border-bottom: 5px solid #fff6e6;
+  border-top: 4px solid #fff6e6; border-bottom: 6px solid #fff6e6;
 }
 
 /* Cardboard hills and trees: thick white edge, darker card underneath. */
@@ -1840,8 +1852,13 @@ body.cm-title-on .cm-menu { z-index: 2050; }
 
 /* Cutouts: an actor stands at (--x, --z); its .pp-pop folds up from the ground. */
 .pp-actor {
-  position: absolute; left: var(--x); bottom: 28%; width: 0; height: calc(var(--pu) * var(--h));
-  transform-style: preserve-3d; transform: translateZ(var(--z));
+  --pk: calc(1100 / (1100 - var(--z, 0)));   /* perspective scale at this depth */
+  position: absolute; width: 0; height: calc(var(--pu) * var(--h));
+  left: calc(50% + (var(--x) - 50%) * var(--pk));
+  bottom: calc(100% - var(--oy) - (72% - var(--oy)) * var(--pk));
+  transform-style: preserve-3d; transform-origin: 0 100%; transform: scale(var(--pk));
+  z-index: calc(2000 + var(--z, 0));   /* nearer rows draw over farther ones */
+  perspective: 1100px;                 /* its own fold (pop-up, cage) keeps a little depth */
   transition: left 2.4s linear;
 }
 .pp-pop {
@@ -1882,9 +1899,9 @@ body.cm-title-on .cm-menu { z-index: 2050; }
 @keyframes pp-shake { 25% { rotate: -6deg; } 75% { rotate: 6deg; } }
 
 /* Raiders slide in on their paper track. */
-.pp-raider { left: 130%; }
-.cm-paper.pp-raiders .pp-raider-a { left: 84%; }
-.cm-paper.pp-raiders .pp-raider-b { left: 92%; transition-delay: .3s; }
+.pp-raider { --x: 130%; }
+.cm-paper.pp-raiders .pp-raider-a { --x: 84%; }
+.cm-paper.pp-raiders .pp-raider-b { --x: 92%; transition-delay: .3s; }
 .cm-paper.pp-raiders:not(.pp-cages) .pp-raider img { animation: pp-walk .28s ease-in-out 8 alternate; }
 @keyframes pp-walk { from { translate: 0 0; rotate: -5deg; } to { translate: 0 calc(var(--pu) * -1.4); rotate: 5deg; } }
 .cm-paper.pp-cages .pp-raider img { animation: pp-pounce .5s ease-out both; }
@@ -2182,8 +2199,8 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   }
 }
 
-.cm-paper.pp-story .pp-layer:nth-child(1) { transform: translateZ(-900px); }
-.cm-paper.pp-story .pp-layer:nth-child(2) { transform: translateZ(-640px); }
+.cm-paper.pp-story .pp-layer:nth-child(1) { transform: scale(calc(1100 / 2000)); }   /* z -900 */
+.cm-paper.pp-story .pp-layer:nth-child(2) { transform: scale(calc(1100 / 1740)); }   /* z -640 */
 /* ---- Prologue layout ----
    Every actor is placed here from its index (--i, --odd), in rows of depth so nobody hides
    behind anybody: raiders at the back, the four cages, the four Knights, Bob in front. The
@@ -2192,45 +2209,45 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .cm-prologue-scene .cm-paper.pp-story { perspective-origin: 50% var(--pp-eye); }
 .pp-story {
   --pp-eye: -30%;
-  --bob-x: 22%; --bob-z: 170px;
-  --sq-x: 15%; --sq-dx: -5%; --sq-z: -60px; --sq-reach-x: 52%; --sq-reach-dx: 6%; --sq-reach-z: -150px;
-  --kn-x: 20%; --kn-dx: 11.5%; --kn-z: 0px; --kn-dz: 0px;
-  --cg-x: 57%; --cg-dx: 11%; --cg-z: -250px; --cg-dz: 0px;
-  --ra-x: 62%; --rb-x: 84%; --rr-z: -330px;
-  --shy-x: 32%; --shy-dx: 7%; --shy-z: 200px; --shy-dz: 30px;
-  --pick-x: 28%; --pick-z: 230px; --pick-h: 16;
-  --aff-x: 62%; --aff-z: 150px; --back-dx: 6%; --back-z: -80px;
+  --bob-x: 22%; --bob-z: 170;
+  --sq-x: 15%; --sq-dx: -5%; --sq-z: -60; --sq-reach-x: 52%; --sq-reach-dx: 6%; --sq-reach-z: -150;
+  --kn-x: 20%; --kn-dx: 11.5%; --kn-z: 0; --kn-dz: 0;
+  --cg-x: 57%; --cg-dx: 11%; --cg-z: -250; --cg-dz: 0;
+  --ra-x: 62%; --rb-x: 84%; --rr-z: -330;
+  --shy-x: 32%; --shy-dx: 7%; --shy-z: 200; --shy-dz: 30;
+  --pick-x: 28%; --pick-z: 230; --pick-h: 16;
+  --aff-x: 62%; --aff-z: 150; --back-dx: 6%; --back-z: -80;
 }
 @media (orientation: portrait) {
   /* The camera looks down on the table (eye well above the frame), so every row of depth gets
      its own band of the screen instead of standing in one crowded line. */
   .pp-story {
     --pp-eye: -45%;
-    --bob-x: 28%; --bob-z: 190px;
-    --sq-x: 16%; --sq-dx: 68%; --sq-z: 110px; --sq-reach-x: 24%; --sq-reach-dx: 52%; --sq-reach-z: -150px;
-    --kn-x: 14%; --kn-dx: 24%; --kn-z: 0px; --kn-dz: 0px;
-    --cg-x: 18%; --cg-dx: 21.3%; --cg-z: -250px; --cg-dz: 0px;
-    --ra-x: 32%; --rb-x: 68%; --rr-z: -330px;
-    --shy-x: 44%; --shy-dx: 10.5%; --shy-z: 200px; --shy-dz: 30px;
-    --pick-x: 41%; --pick-z: 230px; --pick-h: 16;
-    --aff-x: 74%; --aff-z: 150px; --back-dx: -4%; --back-z: -80px;
+    --bob-x: 28%; --bob-z: 190;
+    --sq-x: 16%; --sq-dx: 68%; --sq-z: 110; --sq-reach-x: 24%; --sq-reach-dx: 52%; --sq-reach-z: -150;
+    --kn-x: 14%; --kn-dx: 24%; --kn-z: 0; --kn-dz: 0;
+    --cg-x: 18%; --cg-dx: 21.3%; --cg-z: -250; --cg-dz: 0;
+    --ra-x: 32%; --rb-x: 68%; --rr-z: -330;
+    --shy-x: 44%; --shy-dx: 10.5%; --shy-z: 200; --shy-dz: 30;
+    --pick-x: 41%; --pick-z: 230; --pick-h: 16;
+    --aff-x: 74%; --aff-z: 150; --back-dx: -4%; --back-z: -80;
   }
 }
 .pp-story .pp-bob { --x: var(--bob-x); --z: var(--bob-z); }
-.pp-story .pp-squire { --x: calc(var(--sq-x) + var(--sq-dx) * var(--k, 0)); --z: calc(var(--sq-z) - 80px * var(--k, 0)); transition: left 1.2s cubic-bezier(.4, 0, .2, 1), transform 1.2s cubic-bezier(.4, 0, .2, 1); }
+.pp-story .pp-squire { --x: calc(var(--sq-x) + var(--sq-dx) * var(--k, 0)); --z: calc(var(--sq-z) - 80 * var(--k, 0)); transition: left 1.2s cubic-bezier(.4, 0, .2, 1), bottom 1.2s cubic-bezier(.4, 0, .2, 1), transform 1.2s cubic-bezier(.4, 0, .2, 1); }
 .pp-story .pp-squire.is-corwin { --k: 1; }
 #screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-squire { --x: calc(var(--sq-reach-x) + var(--sq-reach-dx) * var(--k, 0)); --z: var(--sq-reach-z); }
 .pp-story .pp-knight {
   --x: calc(var(--kn-x) + var(--kn-dx) * var(--i)); --z: calc(var(--kn-z) + var(--kn-dz) * var(--odd));
-  transition: left .9s cubic-bezier(.4, 0, .2, 1), transform .9s cubic-bezier(.4, 0, .2, 1);
+  transition: left .9s cubic-bezier(.4, 0, .2, 1), bottom .9s cubic-bezier(.4, 0, .2, 1), transform .9s cubic-bezier(.4, 0, .2, 1);
 }
 .pp-story .pp-critter {
   --x: calc(var(--cg-x) + var(--cg-dx) * var(--i)); --z: calc(var(--cg-z) + var(--cg-dz) * var(--odd));
-  transition: left 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), transform 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), height .6s ease;
+  transition: left 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), bottom 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), transform 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), height .6s ease;
 }
 .cm-paper.pp-story .pp-raider { transition: none; }
-.cm-paper.pp-story .pp-raider-a { left: var(--ra-x); transform: translateZ(var(--rr-z)); }
-.cm-paper.pp-story .pp-raider-b { left: var(--rb-x); transform: translateZ(calc(var(--rr-z) + 60px)); }
+.cm-paper.pp-story .pp-raider-a { --x: var(--ra-x); --z: var(--rr-z); }
+.cm-paper.pp-story .pp-raider-b { --x: var(--rb-x); --z: calc(var(--rr-z) + 60); }
 /* They shy away from the squires and run to Bob. */
 #screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter {
   --x: calc(var(--shy-x) + var(--shy-dx) * var(--i)); --z: calc(var(--shy-z) + var(--shy-dz) * var(--odd));
@@ -2242,7 +2259,7 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 }
 /* The Knight who shares the affinity steps forward; the other three hang back. */
 #screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-knight.is-affinity { --x: var(--aff-x); --z: var(--aff-z); }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-knight:not(.is-affinity) { --z: calc(var(--kn-z) - 140px); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-knight:not(.is-affinity) { --z: calc(var(--kn-z) - 140); }
 
 /* ---- The road to Sanctuary City (beats depart and arrive) ----
    depart: each freed Siegeling trots to the Knight of its element (--k) and the four pairs walk off the right edge.
@@ -2255,7 +2272,7 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 }
 #screenStart[data-prologue="depart"] .pp-story .pp-actor.pp-knight img { filter: var(--pp-cut); animation: pp-walk .3s 1.5s ease-in-out infinite alternate; }
 #screenStart[data-prologue="depart"] .pp-story .pp-critter:not(.is-on) {
-  --x: calc(var(--kn-x) + var(--kn-dx) * var(--k) + 5%); --z: calc(var(--kn-z) + 70px); --h: 11;
+  --x: calc(var(--kn-x) + var(--kn-dx) * var(--k) + 5%); --z: calc(var(--kn-z) + 70); --h: 11;
   animation: pp-exit 2.6s calc(1.6s + var(--k) * .18s) cubic-bezier(.5, 0, .8, .6) both;
 }
 #screenStart[data-prologue="depart"] .pp-story .pp-critter:not(.is-on) img { filter: var(--pp-cut); animation: pp-hop .45s ease-in-out infinite; }
@@ -2306,7 +2323,7 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 }
 /* The party walks in from the left and through the gate (they shrink into the arch and are gone). */
 #screenStart[data-prologue="arrive"] .pp-story :is(.pp-knight, .pp-critter:not(.is-on)) {
-  --x: 50%; --z: -230px; transition: none; translate: 0 0; opacity: 0;
+  --x: 50%; --z: -230; transition: none; translate: 0 0; opacity: 0;
   animation: pp-to-gate 2.6s calc(.6s + var(--i, 0) * .25s) ease-in-out both;
 }
 #screenStart[data-prologue="arrive"] .pp-story .pp-critter:not(.is-on) { animation-delay: calc(.75s + var(--k, 0) * .25s); }
@@ -2317,8 +2334,8 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   100% { translate: 0 0; opacity: 0; scale: .55; }
 }
 /* Bob and his partner follow and stop in front of the gate. */
-#screenStart[data-prologue="arrive"] .pp-story .pp-bob { --x: 44%; --z: 60px; transition: none; animation: pp-walk-in 2.4s 1.2s ease-out both; }
-#screenStart[data-prologue="arrive"] .pp-story .pp-critter.is-on { --x: 53%; --z: 90px; --h: 14; transition: none; animation: pp-walk-in 2.4s 1.35s ease-out both; }
+#screenStart[data-prologue="arrive"] .pp-story .pp-bob { --x: 44%; --z: 60; transition: none; animation: pp-walk-in 2.4s 1.2s ease-out both; }
+#screenStart[data-prologue="arrive"] .pp-story .pp-critter.is-on { --x: 53%; --z: 90; --h: 14; transition: none; animation: pp-walk-in 2.4s 1.35s ease-out both; }
 #screenStart[data-prologue="arrive"] .pp-story :is(.pp-bob, .pp-critter.is-on) .pp-heart { scale: 0; }
 @keyframes pp-walk-in { from { translate: -90cqw 0; } }
 
@@ -2327,8 +2344,8 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 #screenStart.is-exiting :is(.cm-prologue-dialogue, .cm-starters, .cm-cta) { visibility: hidden; }
 /* Bob and his partner walk up to the arch first, so the zoom goes through the gate rather than into them. */
 #screenStart.is-exiting[data-prologue="arrive"] .pp-story :is(.pp-bob, .pp-critter.is-on) {
-  --x: 50%; --z: -200px; opacity: 0; animation: none;
-  transition: left .9s ease-in-out, transform .9s ease-in-out, opacity .3s .7s ease;
+  --x: 50%; --z: -200; opacity: 0; animation: none;
+  transition: left .9s ease-in-out, bottom .9s ease-in-out, transform .9s ease-in-out, opacity .3s .7s ease;
 }
 /* transform-origin is set on the gate arch from JS (enterCityFromPaper); 50% 30% is the fallback. */
 #screenStart.is-exiting .cm-prologue-scene { transform-origin: 50% 30%; transition: transform 1.2s cubic-bezier(.6, 0, .9, .5), opacity .5s .7s ease; }

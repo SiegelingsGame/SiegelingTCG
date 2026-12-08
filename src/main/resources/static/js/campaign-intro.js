@@ -852,7 +852,8 @@
    *  (+ toward the camera), h is height in --pu units, d the pop-up delay. */
   function cutout(cls, src, x, z, h, d, inBeat, extra) {
     // x/z null: the stylesheet places the actor (the prologue stage lays out per orientation).
-    var at = x === null ? '' : '--x:' + x + '%;--z:' + z + 'px;';
+    // z: depth toward the camera as a plain number of px (campaign.css projects it in 2D, see .pp-actor).
+    var at = x === null ? '' : '--x:' + x + '%;--z:' + z + ';';
     return '<div class="pp-actor ' + cls + '" style="' + at + '--h:' + h + ';--d:' + d + 's">' +
       (extra || '') +
       '<div class="pp-pop" data-in="' + inBeat + '"><img src="' + src + '" alt=""><i class="pp-stand"></i></div></div>';
@@ -873,10 +874,10 @@
     function piece(cls, x, w, h, d, extra) {
       return '<i class="pp-city-piece ' + cls + ' pp-pop" data-in="city" style="--x:' + x + '%;--w:' + w + '%;--h:' + h + ';--d:' + d + 's">' + (extra || '') + '</i>';
     }
-    return '<div class="pp-layer pp-city" style="--lz:-420px">' +
+    return '<div class="pp-layer pp-city" style="--lz:-420">' +
         piece('pp-arena', 30, 40, 44, 0.1, '<b></b>') +
       '</div>' +
-      '<div class="pp-layer pp-city" style="--lz:-260px">' +
+      '<div class="pp-layer pp-city" style="--lz:-260">' +
         piece('pp-tower', 0, 11, 40, 0.25) + piece('pp-wall', 10, 30, 27, 0.3) +
         piece('pp-gatehouse', 38, 24, 46, 0.4, '<b>Sanctuary City</b>') +
         piece('pp-wall', 60, 30, 27, 0.3) + piece('pp-tower', 89, 11, 40, 0.25) +
@@ -895,14 +896,14 @@
       '<div class="pp-sky"><i class="pp-sun"></i>' +
         '<i class="pp-cloud" style="--x:8%;--y:10%;--s:1.1"></i><i class="pp-cloud" style="--x:46%;--y:4%;--s:.8"></i>' +
         '<i class="pp-cloud" style="--x:74%;--y:16%;--s:1"></i></div>' +
-      '<div class="pp-world">' +
-        '<div class="pp-layer" style="--lz:-520px">' +
+      '<div class="pp-world"><i class="pp-floor"></i>' +
+        '<div class="pp-layer" style="--lz:-520">' +
           hill(-4, 46, 30, '#9fd08a', 0) + hill(28, 52, 38, '#8cc47a', 0.05) + hill(62, 48, 32, '#a8d796', 0.1) + hill(88, 40, 26, '#93c982', 0.15) +
         '</div>' +
-        '<div class="pp-layer" style="--lz:-320px">' +
+        '<div class="pp-layer" style="--lz:-320">' +
           hill(8, 34, 18, '#6fb35c', 0.2) + tree(22, 22, 0.25) + hill(46, 40, 22, '#79bb64', 0.25) + tree(68, 26, 0.3) + hill(84, 30, 16, '#6fb35c', 0.3) + tree(94, 20, 0.35) +
         '</div>' +
-        [0, 1, 2, 3, 4, 5].map(function (i) { return '<div class="pp-ground" style="--gi:' + i + '"><i class="pp-road"></i></div>'; }).join('');
+        '<i class="pp-road"></i>';
     // On the prologue stage campaign.css places every actor from its index (--i, --odd for a
     // staggered row) with one layout for landscape and one for portrait.
     function idx(i) { return '--i:' + i + ';--odd:' + (i % 2) + ';'; }
