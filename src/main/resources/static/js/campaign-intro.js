@@ -455,7 +455,7 @@
   }
   var CLOUDS = [0.05, 0.27, 0.46, 0.7, 0.88].map(function (at, i) { return { at: at, y: 0.1 + hash(i + 3) * 0.24, w: 0.07 + hash(i + 9) * 0.06, speed: 6 + hash(i) * 6 }; });
 
-  function backCoast(g, t, u) {
+  function backCoast(g, t, u, legend) {
     var L = layout(), hz = L.horizon, sh = L.shore;
     sky(g, ['#7cc4f4', '#8fcdfb', '#a2d8ff', '#b6e3ff', '#cdeeff'], hz + 8, 0);
     // The sun, a paper disc with cut rays turning slowly.
@@ -478,6 +478,7 @@
       }
     });
     strip(g, sh - 6, 3, 0.03, t, 30, '#f3dca0', { edge: 3, shadow: 4 });   // beach
+    legend();   // Aerovane flies behind the palms and trees
     propRow(g, BIOMES[0].mid, t, u, 30, L.mid);
     strip(g, sh + (H - sh) * 0.3, 4, 0.045, t, 50, '#8fd16a', { edge: 3, shadow: 4 });   // grass Bob runs on
   }
@@ -487,7 +488,7 @@
     propRow(g, BIOMES[0].fore, t, u, 70, L.fore);
   }
 
-  function backIce(g, t, u) {
+  function backIce(g, t, u, legend) {
     var L = layout(), hz = L.horizon, sh = L.shore, i;
     sky(g, ['#2f3f7c', '#3e5394', '#5670ac', '#7a95c8', '#a9c0e2'], hz, 2);
     for (i = 0; i < 18; i++) {   // stars twinkling
@@ -516,6 +517,7 @@
       g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 14, cy + 3); g.lineTo(cx + 24, cy - 2); g.lineTo(cx + 34, cy + 2); g.stroke();
     }
     g.restore();
+    legend();   // Glaciemperor walks the ice behind the snowbank, pines and snowmen
     strip(g, sh - 4, 4, 0.035, t, 30, '#eef5fc', { edge: 3, shadow: 4 });   // snowbank
     propRow(g, BIOMES[1].mid, t, u, 30, L.mid);
     strip(g, sh + (H - sh) * 0.3, 4, 0.05, t, 50, '#f8fbff', { edge: 3, shadow: 4 });
@@ -531,7 +533,7 @@
   }
 
   function canyonRidgeY() { return Math.round(layout().horizon * 0.72); }
-  function backCanyon(g, t, u) {
+  function backCanyon(g, t, u, legend) {
     var L = layout(), hz = L.horizon, sh = L.shore, ry = canyonRidgeY();
     sky(g, ['#ef9550', '#f3a35b', '#f6b56c', '#f8c682', '#fbdca8'], ry + 10, 4);
     var sx = W * 0.2, sy = hz * 0.3, sr = Math.min(W, H) * 0.055;
@@ -540,7 +542,9 @@
     // The far ridge Gymstone walks along: a long mesa line with buttes breaking the skyline.
     range(g, [{ at: 0.1, w: 0.12, h: 0.08 }, { at: 0.45, w: 0.08, h: 0.11 }, { at: 0.8, w: 0.14, h: 0.06 }], t, 2, ry + 2, '#b86a52', { edge: 2, shadow: 3 });
     paper(g, sheet(function () { return ry; }, hz + 20), '#b86a52', { edge: 3, shadow: 4 });
-    range(g, [{ at: 0.02, w: 0.3, h: 0.16 }, { at: 0.35, w: 0.22, h: 0.12 }, { at: 0.62, w: 0.34, h: 0.18 }, { at: 0.9, w: 0.2, h: 0.1 }],
+    legend();   // Gymstone walks the lighter far ridge, behind the big red buttes
+    // The big red buttes top out at the ridge line, so they hide only Gymstone's feet as he passes behind them.
+    range(g, [{ at: 0.02, w: 0.3, h: 0.13 }, { at: 0.35, w: 0.22, h: 0.1 }, { at: 0.62, w: 0.34, h: 0.15 }, { at: 0.9, w: 0.2, h: 0.09 }],
       t, 7, hz + 10, '#a4492f', { edge: 3, shadow: 5 }, '#c96a48');
     strip(g, hz + 8, 2, 0.02, t, 12, '#d98a4e', { edge: 2, shadow: 4 });
     strip(g, hz + (sh - hz) * 0.55, 2.5, 0.03, t, 18, '#cf7c42', { edge: 0, shadow: 3, line: 1.2 });
@@ -594,7 +598,7 @@
       g.restore();
     }
   }
-  function backVolcano(g, t, u) {
+  function backVolcano(g, t, u, legend) {
     var L = layout(), hz = L.horizon, sh = L.shore, i;
     sky(g, ['#2a0f1c', '#4a1420', '#7a1f1e', '#b33b1c', '#e0662a'], hz, 6);
     volcano(g, W * 0.68, hz + 6, hz * 0.62, t);
@@ -611,6 +615,7 @@
       }, i % 2 ? '#ff7a26' : '#ffb347', { edge: 0, shadow: 2, line: 1.2 });
     }
     strip(g, sh - 4, 4, 0.035, t, 30, '#3b201c', { edge: 3, shadow: 4 });
+    legend();   // Pylord stomps behind the dead trees and lava rocks
     propRow(g, BIOMES[3].mid, t, u, 30, L.mid);
     strip(g, sh + (H - sh) * 0.3, 4, 0.05, t, 50, '#4a2420', { edge: 3, shadow: 4 });
   }
@@ -650,7 +655,8 @@
     g.clearRect(0, 0, W, H);
     img(BIOMES[(st.cur + 1) % BIOMES.length].legend.src);   // fetch the next walk strip ahead of its sweep
     function page(biome, u, part) {
-      if (part === 'back') { BIOMES[biome].back(g, t, u); drawLegend(g, t, u, biome); }
+      // Each biome draws its legendary at its own depth: behind the props, in front of the far scenery.
+      if (part === 'back') BIOMES[biome].back(g, t, u, function () { drawLegend(g, t, u, biome); });
       else BIOMES[biome].front(g, t, u);
     }
     function both(part) {
@@ -694,11 +700,11 @@
     var p = Math.max(-0.3, Math.min(1.3, u / ZONE));   // progress through the zone
     var id = BIOMES[biome].id, w, h, x, y, tilt = 0;
     if (id === 'coast') {
-      // Aerovane soars across the sky, rising and dipping; right of the title on a wide screen, centred on a phone.
+      // Aerovane flies across the sky from left to right over the zone, rising and dipping, leaning into the flight.
       w = Math.min(W * 0.4, (horizon * 0.8) / aspect); h = w * aspect;
-      x = W * (W > 700 ? 0.72 : 0.5) - w / 2 + Math.sin(t * 0.5) * W * 0.08;
+      x = W * (0.1 + p * 0.8) - w / 2;
       y = Math.max(horizon * 0.3, horizon - h) + Math.sin(t * 1.3) * 8;
-      tilt = Math.sin(t * 0.5 + 1.2) * 0.05;
+      tilt = 0.06 + Math.sin(t * 1.3 + 1.2) * 0.03;
     } else if (id === 'ice') {
       // Glaciemperor plods across the frozen sea, reflected in the ice.
       h = Math.min(H * 0.32, (shore - horizon) * 2.0, W * 0.42 * aspect); w = h / aspect;
