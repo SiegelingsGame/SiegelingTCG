@@ -3,7 +3,8 @@
  * exported to JSON for other clients. A tree is { speaker, nodes: { start: { say, choices } } }.
  * A choice is { text, next?, act?, if? }: `next` jumps to a node, `act` asks the page to do something
  * ('battle', 'shop', 'end'), `if` gates it on the context ('rallied', '!rallied', 'gold>=30').
- * Text may use {name} (speaker), {city}, {gold}. Context comes from the run: { rallied, gold }.
+ * Text may use {name} (speaker), {city}, {gold}. Context comes from the run: { rallied, gold }; ctx.speaker and
+ * ctx.role, when set, name a shared tree's speaker (the 'new-knight' tree).
  */
 (function (root) {
   'use strict';
@@ -351,6 +352,7 @@
             { text: 'Why are you guarding this road?', next: 'why' },
             { text: 'What do you make of {starter}?', next: 'warm', if: 'foil' },
             { text: 'What do you make of {starter}?', next: 'cold', if: '!foil' },
+            { text: '{foilName} and I had a Siege by the gate. One of those?', next: 'arena', if: 'sparred' },
             { text: 'Let’s battle!', act: 'battle' },
             { text: 'Not yet.', next: 'later' }
           ]
@@ -359,16 +361,89 @@
         why: { say: lines.why, choices: [{ text: 'Back.', next: 'start' }] },
         warm: { say: lines.warm, choices: [{ text: 'Thanks. Really.', next: 'start' }] },
         cold: { say: lines.cold, choices: [{ text: 'We will see.', next: 'start' }] },
+        // The clue: squires duel in the Arena. The foil's Siege at the gate was not how squires fight.
+        arena: { say: lines.arena, choices: [{ text: 'Huh. The Arena it is.', act: 'battle' }, { text: 'Back.', next: 'start' }] },
         later: { say: lines.later, choices: [{ text: 'Bye.', act: 'end' }] }
       }
     };
   }
+
+  /* The foil waiting just outside the Sanctuary gate (CampaignService.startSpar): friendly from the first word, and
+   * the one who offers Bob his first battle, a Siege, which is the Siege tutorial. lines: { hello, who, siege, ready,
+   * later } */
+  function sparRival(name, role, lines) {
+    return {
+      speaker: name, role: role,
+      nodes: {
+        start: {
+          say: lines.hello,
+          choices: [
+            { text: 'Who are you?', next: 'who' },
+            { text: 'A friendly battle?', next: 'siege' },
+            { text: 'Let’s battle!', next: 'ready' },
+            { text: 'Not yet.', next: 'later' }
+          ]
+        },
+        who: { say: lines.who, choices: [{ text: 'Back.', next: 'start' }] },
+        siege: { say: lines.siege, choices: [{ text: 'Show me.', next: 'ready' }, { text: 'Back.', next: 'start' }] },
+        ready: { say: lines.ready, choices: [{ text: 'Ready!', act: 'battle' }, { text: 'Give me a minute.', next: 'later' }] },
+        later: { say: lines.later, choices: [{ text: 'See you soon.', act: 'end' }] }
+      }
+    };
+  }
+  var SIEGE_HOW = 'In a Siege your three Siegelings stand left, centre and right. Each turn you get AP to play cards: ' +
+    'drag one onto a foe to hit it. When your AP is spent, End Turn and my team answers. I will talk you through it.';
+  TREES['spar-tessa'] = sparRival('Tessa', 'Squire · Lady Pyla', {
+    hello: '“Hey! You! The one {starter} picked!” A girl with a copper bob jogs up to the gate. “You are heading out? Perfect. Nobody should walk into the Wildlands without warming up first.”',
+    who: '“Tessa, Lady Pyla’s squire. I was supposed to be guarding the Cinderwood Road, but this is more fun. Pyla will never know.”',
+    siege: '“Not one of those stiff Arena duels. A Siege! ' + SIEGE_HOW + '”',
+    ready: '“Wooden swords out! I go easy on nobody, but I explain everything. Deal?”',
+    later: '“I will be right here by the gate. Do not make me come find you!”'
+  });
+  TREES['spar-kellan'] = sparRival('Kellan', 'Squire · Tweeg', {
+    hello: 'A boy in a plum hoodie is leaning on the gate post, buckler on his arm. “There you are. I waited. You are the squire {starter} chose, right? First time out?”',
+    who: '“Kellan. Tweeg’s squire. I am meant to be on the Rootwild road, but you looked like you could use a friend more than the road needs a guard.”',
+    siege: '“A Siege, the way the old garrisons trained. ' + SIEGE_HOW + '”',
+    ready: '“Shield up. I will tell you what I am doing as I do it. That is how Tweeg taught me.”',
+    later: '“No rush. I am very good at staying put.”'
+  });
+  TREES['spar-milo'] = sparRival('Milo', 'Squire · Glacia', {
+    hello: 'A boy with silver hair and amber goggles drops down from the gate arch. “Gotcha! You are Bob. {starter}’s Bob. I have been waiting ages. Want to see a trick?”',
+    who: '“Milo, Glacia’s squire. Officially I guard the Frostpine Trail. Unofficially, I wanted to meet you first.”',
+    siege: '“A Siege! Way better than a duel. ' + SIEGE_HOW + '”',
+    ready: '“I will call every move before I make it. Mostly. Okay, always. Today.”',
+    later: '“Sure. I will be here, being patient. Glacia would be so proud.”'
+  });
+  TREES['spar-nia'] = sparRival('Nia', 'Squire · Ser Airek', {
+    hello: 'A girl with a white headband closes her notebook at the gate. “Squire Bob. I hoped you would come this way. You have not had a real battle yet, have you?”',
+    who: '“Nia, Ser Airek’s squire. I am supposed to be on the road to Zephyr Reach, testing travellers. I would rather test you here, where it is safe.”',
+    siege: '“A Siege. It teaches more than any duel. ' + SIEGE_HOW + '”',
+    ready: '“I will explain each turn as we go. Take notes if you like. I always do.”',
+    later: '“Of course. I will wait. I am patient about the things that matter.”'
+  });
+
+  /* A rival knighted ahead of Bob, standing beside their new Knight after the reveal. ctx: knight. */
+  TREES['new-knight'] = {
+    speaker: 'New Knight', role: 'New Knight',
+    nodes: {
+      start: {
+        say: '“Knighted! Me! I still cannot believe it. {knight} says I start patrols next week.”',
+        choices: [
+          { text: 'You earned it.', next: 'earned' },
+          { text: 'Good luck out there.', act: 'end' }
+        ]
+      },
+      earned: { say: '“So did you, Bob. Only two of us a year... it is not fair, and I know it. Your Knight will see it, I am sure.”',
+        choices: [{ text: 'Thanks.', act: 'end' }] }
+    }
+  };
   TREES['road-tessa'] = roadRival('Tessa', 'Squire · Lady Pyla', {
     hello: 'A girl with a copper bob is practising lunges in the middle of the road. “Halt! Nobody walks to Emberfall without crossing swords with me first. Well, wooden swords.”',
     who: '“Tessa, Lady Pyla’s squire. Best blade on the Cinderwood Road, give or take a Knight.”',
     why: '“Pyla says a squire who cannot pass me is not ready for Emberfall. I say I just like a good fight. We are both right.”',
     warm: '“{starter}? It looks at you like you hung the sun. Honestly, I am a little jealous. Someone has to keep up with me, though, so I am glad it is you.”',
     cold: '“{starter}, huh. A Siegeling does not make the squire, you know. Show me you can fight with it.”',
+    arena: '“A Siege? With {foilName}? Ha! Squires do not battle like that. We settle it in the Arena, face to face, the way the Charter says. Whatever {foilName} was playing at, that was not a squire’s duel.”',
     later: '“Go on, then. And practise! I want a real fight when you come back.”'
   });
   TREES['road-kellan'] = roadRival('Kellan', 'Squire · Tweeg', {
@@ -377,6 +452,7 @@
     why: '“Tweeg says the mud in Rootwild eats squires who are not ready. Better I stop you here than the mud does.”',
     warm: '“{starter} trusts you, I can tell. That does not happen to people who grab. Stick close to people like that. People like you, I mean.”',
     cold: '“Nice partner. Luck runs out, though. Steady work does not.”',
+    arena: '“A Siege. Huh. We do not battle like that, Bob. Squires meet in the Arena. {foilName} knows that as well as I do. Strange.”',
     later: '“Watch your footing. I will still be here. I am very good at staying put.”'
   });
   TREES['road-milo'] = roadRival('Milo', 'Squire · Glacia', {
@@ -385,6 +461,7 @@
     why: '“Glacia says patience wins in the cold. I say a good sidestep wins faster. She sent me to find out which one you are.”',
     warm: '“{starter} picked you because you were the only one not showing off. I noticed. I notice everything. We are going to get along, Bob.”',
     cold: '“{starter}? Cute. I would have picked something flashier. Then again, nobody asked me. Yet.”',
+    arena: '“{foilName} took you for a Siege? Sneaky. Squires duel in the Arena, everyone knows that. Wonder what {foilName} wanted to see.”',
     later: '“Catch you later, Bob. Or I will catch you. One of the two.”'
   });
   TREES['road-nia'] = roadRival('Nia', 'Squire · Ser Airek', {
@@ -393,6 +470,7 @@
     why: '“Ser Airek says the wind tests you before he does. I am the wind today. Metaphorically.”',
     warm: '“For what it is worth, I wrote down that you were the calmest one I have met. That is a compliment. I do not give many.”',
     cold: '“{starter}: one bond, no training, no team. You are on page two. You will have to earn page one.”',
+    arena: '“A Siege. Noted. Squires do not battle like that: we duel in the Arena, by the Charter. {foilName} broke form. I am writing that down.”',
     later: '“Go. I will update my notes when you come back stronger. Or weaker.”'
   });
 
@@ -409,7 +487,7 @@
   }
 
   function fill(text, tree, ctx) {
-    return String(text).replace(/\{name\}/g, tree.speaker).replace(/\{city\}/g, tree.city || '').replace(/\{gold\}/g, String((ctx && ctx.gold) || 0))
+    return String(text).replace(/\{name\}/g, (ctx && ctx.speaker) || tree.speaker).replace(/\{city\}/g, tree.city || '').replace(/\{gold\}/g, String((ctx && ctx.gold) || 0))
       .replace(/\{(\w+)\}/g, function (all, key) { return ctx && typeof ctx[key] === 'string' ? ctx[key] : all; });
   }
 
@@ -424,7 +502,7 @@
     var tree = TREES[session.tree], node = tree.nodes[session.node];
     var choices = [];
     (node.choices || []).forEach(function (c, i) { if (fits(c.if, session.ctx)) choices.push({ i: i, text: fill(c.text, tree, session.ctx) }); });
-    return { speaker: tree.speaker, role: tree.role, text: fill(node.say, tree, session.ctx), choices: choices };
+    return { speaker: session.ctx.speaker || tree.speaker, role: session.ctx.role || tree.role, text: fill(node.say, tree, session.ctx), choices: choices };
   }
 
   /** Picks a choice by its original index; returns { act } if it ends the talk or asks the page to act, else null. */

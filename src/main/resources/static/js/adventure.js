@@ -823,6 +823,44 @@
     });
   }
 
+  /*
+   * The Campaign's first battle is a friendly Siege against the foil rival (CampaignService.startSpar): the server tags
+   * the battle view with campaignSpar, and the rival coaches it from the corner with the tips in
+   * js/campaign-story.js (SPAR_TIPS), picked by round. Closing the card hides it until the next tip.
+   * Godot: a coach panel fed by the battle's round_started / card_played signals.
+   */
+  var sparCoach = { closed: null };
+  function renderSparCoach(b) {
+    var spar = campaignBattle && state.run && state.run.campaignSpar, S = window.CampaignStory;
+    var box = $('sparCoach');
+    if (!spar || !S) { if (box) box.classList.add('hidden'); return; }
+    var title = document.querySelector('.siege-title span');
+    if (title) title.textContent = 'Friendly Siege';
+    var round = b.roundNumber || 1;
+    var played = round <= 1 && (b.actionPoints || 0) < (b.maxActionPoints || 5);
+    var tip = S.sparTip({ round: round, played: played, won: b.phase === 'WON' });
+    var rival = S.rivalByName(spar.foil);
+    if (!tip || sparCoach.closed === tip) { if (box) box.classList.add('hidden'); return; }
+    if (!box) {
+      box = el('aside', 'spar-coach');
+      box.id = 'sparCoach';
+      box.setAttribute('aria-live', 'polite');
+      box.addEventListener('click', function (e) {
+        if (!e.target.closest('.spar-coach-x')) return;
+        sparCoach.closed = sparCoach.tip;
+        box.classList.add('hidden');
+      });
+      document.body.appendChild(box);
+    }
+    if (sparCoach.tip !== tip || box.classList.contains('hidden')) {
+      box.innerHTML = (rival ? '<img class="spar-coach-face" alt="" src="/img/sprites/' + rival.id + '/stage.webp">' : '') +
+        '<div class="spar-coach-body"><b>' + esc(spar.foil) + '</b><span>' + esc(tip.text) + '</span></div>' +
+        '<button type="button" class="spar-coach-x" aria-label="Hide tip">×</button>';
+    }
+    sparCoach.tip = tip;
+    box.classList.remove('hidden');
+  }
+
   // The shield FAB belongs to the launch screens (loading, resume, setup), the
   // same as the Arena loadout; a run's map, stops and battles keep their own
   // bottom HUD, so it hides as soon as the run is under way.
@@ -4667,6 +4705,7 @@
     showScreen('battleScreen');
     var b = state.run.battle;
     if (!b) { renderMap(); return; }
+    renderSparCoach(b);
 
     var node = (state.run.map || []).find(function (n) { return n.id === state.run.currentNodeId; });
     applyBattleMap(node);

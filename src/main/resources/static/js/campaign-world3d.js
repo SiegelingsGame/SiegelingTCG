@@ -2608,7 +2608,8 @@
       var x = a.x / S, z = a.y / S;
       if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label }); return; }
       if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
-      if (a.act === 'road-rival' && KNIGHT_NPCS[a.person] && KNIGHT_NPCS[a.person].lazy && self.knightTex) {
+      // Rival squires: guarding a road, waiting at the Sanctuary gate (the foil), or newly knighted beside a Knight.
+      if ((a.act === 'road-rival' || a.act === 'spar-rival' || a.act === 'knighted') && KNIGHT_NPCS[a.person] && KNIGHT_NPCS[a.person].lazy && self.knightTex) {
         var def = KNIGHT_NPCS[a.person];
         if (!self.knightTex[a.person]) self.knightTex[a.person] = self._atlasBag(def.dir + 'atlas.webp?v=' + def.v);
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub || 'Rival' }]);

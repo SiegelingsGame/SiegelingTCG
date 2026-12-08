@@ -408,6 +408,7 @@
     return api('/api/campaign/area', { method: 'POST', body: { area: area } }).then(function (run) {
       var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
       state.arrival = area === 'wildlands' ? gates[from] : null;
+      state.gateExit = area === 'wildlands' && from === 'sanctuary';
       applyRun(run);
     });
   }
@@ -459,8 +460,15 @@
       var story = window.CampaignStory, rival = story && story.RIVALS[actor.person];
       if (!rival) { fightRival(); return; }
       // A first chat with the rival squire; "Let's battle!" starts the road duel.
-      var foil = story.foilFor(state.run && state.run.starterElement);
-      talkTo('road-' + rival.id, actor, fightRival, { starter: starterName(state.run && state.run.starterId), foil: !!(foil && foil.id === rival.id) });
+      var foil = story.foilFor(state.run && state.run.starterElement), tale = (state.run && state.run.story) || {};
+      talkTo('road-' + rival.id, actor, fightRival, { starter: starterName(state.run && state.run.starterId), foil: !!(foil && foil.id === rival.id),
+        sparred: !!tale.sparDone && !(foil && foil.id === rival.id), foilName: tale.foil || '' });
+    } else if (act === 'spar-rival') {
+      talkToFoil(actor);
+    } else if (act === 'knighted') {
+      talkTo('new-knight', actor, null, { speaker: actor.label, role: actor.sub, knight: knightName(state.run && state.run.area) });
+    } else if (act === 'talk' && knightingScene()) {
+      playKnighting(actor, knightingScene());
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
     } else if (act === 'cave-ambush') {
@@ -481,6 +489,112 @@
     } else if (act === 'temple') {
       enterTemple();
     }
+  }
+
+  // ---- Act 1 story (docs/STORYBOARD.md 1.3-1.8): the foil's friendly Siege and the knighting reveals ----
+
+  var KNIGHT_NAMES = { fire: 'Lady Pyla', earth: 'Tweeg', ice: 'Glacia', wind: 'Ser Airek' };
+  var KNIGHT_SPRITE = { fire: 'pyla', earth: 'tweeg', ice: 'glacia', wind: 'ser-airek' };
+  function knightName(landId) { return KNIGHT_NAMES[landId] || 'the SiegeKnight'; }
+
+  /** The foil at the Sanctuary gate: a friendly chat, then "Ready!" starts Bob's first battle, a Siege. */
+  function talkToFoil(actor) {
+    talkTo('spar-' + actor.person, actor, startSpar, { starter: starterName(state.run && state.run.starterId) });
+  }
+
+  function startSpar() {
+    var map = state.overworld;
+    setOverworldActive(false);
+    busy(function () {
+      coverBattle('wild', (state.run.story && state.run.story.foil) || 'your rival');
+      return api('/api/campaign/spar', { method: 'POST', body: {} }).then(function (run) {
+        rememberBattleLocation();
+        applyRun(run);
+        leaveFor('/siege?campaign=1');
+      }).catch(function (error) {
+        uncoverBattle();
+        if (map) map.setBanner(error.message || 'Not now.');
+        if (!menuOpen()) setOverworldActive(true);
+        throw error;
+      });
+    });
+  }
+
+  /** Walking out of the Sanctuary gate while the foil waits there: they call Bob over (once per visit to the page). */
+  function greetFoilAtGate() {
+    var story = state.run && state.run.story, ow = state.overworld;
+    if (!story || !story.sparOpen || state.foilGreeted || !ow || !ow.area) return;
+    var foil = (ow.area.actors || []).filter(function (a) { return a.act === 'spar-rival'; })[0];
+    if (!foil) return;
+    state.foilGreeted = true;
+    ow.setBanner(foil.label + ': “Hey! Bob! Over here!”');
+    setTimeout(function () {
+      if (state.busy || menuOpen() || document.body.dataset.screen !== 'world' || (state.run && state.run.area) !== 'wildlands') return;
+      if (ow.clearInput) ow.clearInput();
+      talkToFoil(foil);
+    }, 1400);
+  }
+
+  /** What talking to this Land's Knight plays now: 'reveal', 'ceremony', 'early' or null (an ordinary talk). */
+  function knightingScene() {
+    var run = state.run || {}, story = run.story, land = run.currentLand, id = run.area;
+    if (!story || !land || !land.sigilEarned || !KNIGHT_NAMES[id] || !window.CampaignCutscene || !window.CampaignStory) return null;
+    if (id !== story.homeLandId) return (story.knightingsSeen || []).indexOf(id) >= 0 ? null : 'reveal';
+    if (story.ceremonyReady) return 'ceremony';
+    if (story.questOneComplete) return null;
+    return state.earlySeen === id ? null : 'early';
+  }
+
+  /**
+   * Bob shows a Knight their realm's Sigil. Another Knight has already knighted the rival beside them; Bob's own
+   * Knight is last, and knights the foil as he arrives, then sends him to an Outer Knight: the end of Quest 1.
+   * The lines are data (CampaignStory.REVEAL); the server records the reveal (/api/campaign/show-sigil).
+   */
+  function playKnighting(actor, kind) {
+    var run = state.run, story = run.story || {}, id = run.area, S = window.CampaignStory, R = S.REVEAL;
+    var knighted = (story.knighted || {})[id], rival = S.rivalByName(knighted);
+    var outer = story.outerKnight || {}, land = run.currentLand || {};
+    var starter = ((state.options && state.options.starters) || []).filter(function (s) { return s.id === run.starterId; })[0] || {};
+    var titleCase = function (t) { t = String(t || '').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+    var ctx = {
+      knight: knightName(id), squire: knighted || 'a squire', foil: story.foil || 'your rival', realm: land.name || id,
+      starter: starterName(run.starterId), starterEl: titleCase(starter.element || run.starterElement),
+      outer: outer.name || 'an Outer Knight', outerEl: titleCase(outer.element)
+    };
+    var sprite = function (k) { return '/img/sprites/' + k + '/stage.webp'; };
+    var cast = {
+      bob: { name: 'Squire Bob', img: sprite('squire-bob') },
+      knight: { name: ctx.knight, img: sprite(KNIGHT_SPRITE[id]) }
+    };
+    if (rival) cast.squire = cast.foil = { name: rival.name, actions: '/img/sprites/' + rival.id + '/actions.webp' };
+    var opts = { backdrop: '/img/lands/thumbs/' + id + '.webp', ctx: ctx, cast: cast, left: ['bob'], label: 'The knighting of ' + ctx.squire };
+    if (kind === 'reveal') {
+      opts.right = ['knight', 'squire'];
+      opts.lines = R.other;
+    } else if (kind === 'early') {
+      opts.right = ['knight'];
+      opts.lines = [{ who: 'knight', say: R.early }];
+    } else {
+      cast.outer = { name: ctx.outer, img: outer.artUrl || sprite('squire-bob'), card: !!outer.artUrl, late: true };
+      opts.right = ['knight', 'foil'];
+      opts.left = ['bob', 'outer'];
+      opts.lines = R.ceremony;
+      opts.end = { kicker: 'Quest 1 complete', title: 'Squire to ' + ctx.outer,
+        sub: 'Your training with ' + ctx.outer + ' is the next chapter, still to come. Until then the realms are yours: explore, catch Siegelings and battle.',
+        button: 'Keep exploring' };
+    }
+    setOverworldActive(false);
+    if (kind === 'early') state.earlySeen = id;
+    var server = kind === 'early' ? Promise.resolve(null)
+      : api('/api/campaign/show-sigil', { method: 'POST', body: {} }).catch(function (e) { toast(e.message); return null; });
+    window.CampaignCutscene.play(opts).then(function () { return server; }).then(function (fresh) {
+      if (fresh) state.run = fresh;
+      var ow = state.overworld;
+      if (ow && ow.setBanner && fresh && fresh.lastMessage) ow.setBanner(fresh.lastMessage);
+      setOverworldActive(!menuOpen());
+      // Bob's own Knight before the ceremony: the line, then the usual talk.
+      if (kind === 'early') talkTo(actor.person, actor, function () { openPreBattle({ kind: 'talk' }, actor.label); });
+    });
   }
 
   /** The Land's Legendary Temple: runs its next trial (Siege or Arena), then the Legendary. */
@@ -570,6 +684,7 @@
   // quiet "Look around" rather than a bare A.
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
+    'spar-rival': '\u275D', knighted: '\u275D',
     legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726'
@@ -666,6 +781,7 @@
     renderHudParty(run);
     $('cmWorldOverlay').hidden = true;
     setOverworldActive(!menuOpen());
+    if (state.gateExit) { state.gateExit = false; greetFoilAtGate(); }
   }
 
   // The website's now-playing pill, carried into the game: waveform + song, tinted by the song's element; tap for Music.

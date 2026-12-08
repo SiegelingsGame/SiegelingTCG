@@ -214,8 +214,18 @@
         const [x, y, label, objective] = objectives[quest.id];
         entrants.push(trainer(x, y, label, 'quest-find', { questId: quest.id, objective }));
       }
+      // Act 1 (docs/STORYBOARD.md): the foil, the rival who will take Bob's place, waits just outside the gate for a
+      // friendly Siege, Bob's first battle. Their road post stays empty until then.
+      const story = run.story || {};
+      const tales = typeof window !== 'undefined' ? window.CampaignStory : null;
+      const foil = story.sparOpen && tales ? tales.rivalByName(story.foil) : null;
+      if (foil) {
+        const knight = (ROADS.find(r => r.id === story.foilRoad) || {}).knight;
+        entrants.push(trainer(2575, 3945, foil.name, 'spar-rival', { person: foil.id, sub: (knight ? knight + '’s squire' : 'Squire') }));
+      }
       ROADS.forEach(road => {
         entrants.push(trainer(road.x, road.y, road.city, 'travel', { landId: road.id, portal: true }));
+        if (foil && road.id === story.foilRoad) return;
         if (!(run.clearedRivalLandIds || []).includes(road.id)) {
           // The realm's Knight sent their squire (Bob's rival, CampaignStory.squireOf) to guard the road.
           const story = typeof window !== 'undefined' ? window.CampaignStory : null;
@@ -256,6 +266,15 @@
     const rallied = (run.ralliedLandIds || []).includes(id);
     actors.push(trainer(560, 248, road ? road.knight : 'Realm SiegeKnight', rallied ? 'talk' : 'knight',
       { person: road ? road.sprite : 'squire-bob' }));
+    // The squire this Knight knighted (run.story.knighted) stands beside them once Bob holds the realm's Sigil.
+    // Bob's own Knight is last: their new knight (the foil) appears only for the ceremony.
+    const story = run.story || {}, tales = typeof window !== 'undefined' ? window.CampaignStory : null;
+    const knightedName = road && (story.knighted || {})[id];
+    const home = id === story.homeLandId;
+    if (tales && knightedName && land.sigilEarned && (!home || story.ceremonyReady || story.questOneComplete)) {
+      const newKnight = tales.rivalByName(knightedName);
+      if (newKnight) actors.push(trainer(650, 262, newKnight.name, 'knighted', { person: newKnight.id, sub: 'New Knight of ' + road.city }));
+    }
     // The Legendary Temple (the stepped pyramid): its knight's defeat opens it; trials, then the Legendary.
     const next = land.templeNext;
     if (rallied && next && next !== 'LOCKED' && next !== 'DONE') {
@@ -541,7 +560,7 @@
     actionLabel(actor) {
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
-      if (actor.act === 'villager' || actor.act === 'city-knight') return 'Talk to ' + actor.label;
+      if (actor.act === 'villager' || actor.act === 'city-knight' || actor.act === 'spar-rival' || actor.act === 'knighted') return 'Talk to ' + actor.label;
       if (actor.act === 'wild-foe' || actor.act === 'knight' || actor.act === 'rival' || actor.act === 'road-rival') {
         return 'Challenge ' + actor.label;
       }

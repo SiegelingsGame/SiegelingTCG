@@ -73,6 +73,46 @@ public final class CampaignContent {
             "wind", "Nia"
     );
 
+    /*
+     * Act 1 story tables, keyed by the starter's Land id (docs/STORYBOARD.md; the client's copy is
+     * js/campaign-story.js and CampaignStoryTablesTest keeps them in step).
+     */
+
+    /** The foil: the rival squire whose element beats the starter, by the road they guard. They meet Bob at the
+     *  Sanctuary gate for a friendly Siege (his first battle) instead of an Arena duel on their road. */
+    public static final Map<String, String> FOIL_ROAD_BY_STARTER_LAND = Map.of(
+            "fire", "earth",
+            "earth", "wind",
+            "ice", "fire",
+            "wind", "ice"
+    );
+
+    /** Who each Knight (by realm Land id) knights at the end of Quest 1, by the starter's Land id. The affinity
+     *  Knight knights the foil, last, in front of Bob; the other three have already done it when he brings their Sigil. */
+    public static final Map<String, Map<String, String>> KNIGHTED_BY_STARTER_LAND = Map.of(
+            "fire", Map.of("fire", "Kellan", "earth", "Tessa", "ice", "Milo", "wind", "Nia"),
+            "earth", Map.of("fire", "Tessa", "earth", "Nia", "ice", "Milo", "wind", "Kellan"),
+            "ice", Map.of("fire", "Milo", "earth", "Kellan", "ice", "Tessa", "wind", "Nia"),
+            "wind", Map.of("fire", "Tessa", "earth", "Kellan", "ice", "Nia", "wind", "Milo")
+    );
+
+    /** The Outer Knight who takes Bob as personal squire at the end of Quest 1 (an element that beats the starter). */
+    public static final Map<String, String> OUTER_KNIGHT_BY_STARTER_LAND = Map.of(
+            "fire", "trainer04",
+            "ice", "trainer32",
+            "earth", "trainer23",
+            "wind", "trainer08"
+    );
+    public static final Map<String, String> OUTER_KNIGHT_ELEMENT_BY_STARTER_LAND = Map.of(
+            "fire", "WATER",
+            "ice", "POISON",
+            "earth", "METAL",
+            "wind", "ELECTRIC"
+    );
+
+    /** The game currently ends when Bob is assigned to his Outer Knight (end of Quest 1); Raidlord Akhar is Act 3, so his fortress stays sealed. */
+    public static final boolean AKHAR_OPEN_IN_QUEST_ONE = false;
+
     /** The Legendary guarding each element's shrine; beating it earns that element's Sigil. */
     public static final Map<String, String> LEGENDARY_BY_ELEMENT = Map.ofEntries(
             Map.entry("fire", "pylord"),

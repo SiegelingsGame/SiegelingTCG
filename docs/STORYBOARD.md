@@ -125,35 +125,42 @@ shy away from the squires, but one comes to Bob: the starter pick. The Knight of
 affinity Knight) invites him along. The named rivals are **not** in this scene.
 - Paper pop-up diorama, beats `approach → ambush → secured → squires → shy → choose → affinity → invite`.
 - Code: `js/campaign.js` (`PROLOGUE`, `PROLOGUE_ORDER`), `js/campaign-intro.js` (`paperStage`), `css/campaign.css` (`.pp-story`).
-- PRs: #1385 ✅, #1386 (cutouts in rows of depth) 🔶.
+- PRs: #1385 ✅, #1386 (cutouts in rows of depth) ✅.
 
-#### 1.2 To Sanctuary City 🔶
+#### 1.2 To Sanctuary City ✅
 The three Siegelings Bob didn't pick go with the Knights of their elements. The party walks to Sanctuary
 City, and the paper scene zooms through the gate into the 2.5D city. The Knights register their teams at
 the Arena before heading home, and Bob can find them around town: Ser Airek at the Arena steps, Pyla at the
 forge, Tweeg at the provisions shop, Glacia by the fountain. Each has a short chat, then leaves. Leaving the
 city sends the rest home.
 - Code: beats `depart → arrive`, `enterCityFromPaper()`, `CampaignRun.cityKnights`, `POST /api/campaign/city-knight`, dialogue trees `city-<knight>`.
-- PR: #1387 🔶.
+- PR: #1387 ✅.
 
 #### 1.3 The rivals on the road 🔶
-Bob meets the four rival squires on the Wildlands roads, each guarding the way to their Knight's realm.
-Each has a first-meeting chat, then a road duel. The foil is warm toward Bob; the others needle him.
-- Code: `road-rival` actors (`campaign-adventure-map.js`), `road-<rival>` dialogue trees, `CampaignContent.ROAD_RIVAL_SQUIRE` (names the duel), `js/campaign-story.js`.
-- PR: #1390 🔶.
+The foil is the first one Bob meets: they wait just outside the Sanctuary gate, call him over, and offer his
+first battle, a friendly **Siege** that doubles as the Siege tutorial (the foil coaches it, one tip a round).
+Winning clears the foil's road post. The other three guard the Wildlands roads to their Knight's realms, each
+with a first-meeting chat and an **Arena** duel. Once Bob has sparred, they tell him squires don't battle like
+that, they settle it in the Arena: the first clue that the foil is different. The foil is warm toward Bob; the
+others needle him.
+- Code: `spar-rival` and `road-rival` actors (`campaign-adventure-map.js`), `spar-<rival>` and `road-<rival>` dialogue trees, `CampaignService.startSpar` (`POST /api/campaign/spar`, `CampaignWildSupport.startSpar`), the coach on the Siege page (`adventure.js renderSparCoach`, `CampaignStory.SPAR_TIPS`), `CampaignContent.ROAD_RIVAL_SQUIRE` / `FOIL_ROAD_BY_STARTER_LAND`.
+- PRs: #1390 ✅ (road rivals), knighting-reveals PR 🔶 (the foil at the gate).
 
 #### 1.4 The realms and the first four Sigils ✅ (current game loop)
 Bob rallies the four core realms. In each he beats the realm Knight, passes the temple's four trials (Siege,
 Arena, Siege, Arena) and beats its Legendary for a Sigil.
 - Code: `CampaignContent` (`REALM_KNIGHT_BY_LAND`, `TEMPLE_TRIALS`, `LEGENDARY_BY_ELEMENT`, `SIGILS_TO_UNLOCK_AKHAR`), `CampaignService`.
-- ⬜ Akhar's fortress currently opens after four Sigils. In this story Akhar waits until Act 3, so that gate moves.
+- Akhar's fortress no longer opens at four Sigils (`CampaignContent.AKHAR_OPEN_IN_QUEST_ONE = false`); he returns in Act 3.
 
-#### 1.5 The knighting ceremony: passed over ⬜
-With four Sigils, Bob goes to the knighting ceremony. The four Knights knight the four rivals (see
-[the table](#who-takes-bobs-place-and-who-knights-whom-quest-1s-knighting-ceremony)). A Knight can only knight
-**two a year**, so there's no room left. Bob's affinity Knight, the first to believe in him, has knighted the
-foil in his place. Instead, the Knights recommend Bob to an Outer Knight who only takes squires on recommendation.
-- New: the ceremony scene at the Sanctuary Arena (paper or 2.5D), and the rivals' change of title from squire to SiegeKnight.
+#### 1.5 The knighting reveals: passed over 🔶
+Each time Bob brings a realm's Sigil back to its Knight, a cutscene shows that Knight has **already knighted**
+the rival who got there first (see [the table](#who-takes-bobs-place-and-who-knights-whom-quest-1s-knighting-ceremony));
+the new knight stands beside them from then on. Bob's affinity Knight is the last, and never mentions a
+knighting. With all four Sigils Bob arrives as they knight the **foil**, the friend from the gate. A Knight
+knights only **two a year**, so there's no place left; the affinity Knight recommends Bob to an Outer Knight,
+who takes him as squire. **The game ends here for now** (end card "Quest 1 complete"), and free roam goes on.
+- Code: `CampaignService.showSigil` (`POST /api/campaign/show-sigil`), `CampaignRun.knightingsSeen` / `outerKnightId`, `runView.story`, `CampaignStory.REVEAL` (the lines), `js/campaign-cutscene.js` (the scene), `campaign.js playKnighting`.
+- ⬜ The Outer Knights still use their trainer-card art; they need cutouts like the Knights.
 
 ### Quest 2: The Outer Knight
 
@@ -241,9 +248,10 @@ Newest first. One line per change that moves a beat: date, beat, PR, what change
 
 | Date | Beat | PR | Change |
 |---|---|---|---|
+| 2026-12-08 | 1.3, 1.5 | knighting-reveals 🔶 | The foil waits at the Sanctuary gate for a friendly Siege (Bob's first battle, the Siege tutorial, coached by the foil); the other rivals call it out ("we battle in the Arena"). Knighting-reveal cutscenes for each Sigil, the ceremony with the foil, Bob assigned to his Outer Knight, "Quest 1 complete" end card, free roam after. Akhar sealed until Act 3. |
 | 2026-12-08 | all | #1388 | Owner's decisions recorded: three-act structure (Act 3 is Akhar); rivals first met on the road, not in the prologue; knighting and foil table by starter; Outer Knight mapping now follows counters (Fire→Water, Ice→Poison, Earth→Metal, Wind→Electric); the cataclysm interrupts Bob's knighting. |
-| 2026-12-08 | 1.3 | #1390 🔶 | Rival squires guard the Wildlands roads: 2.5D characters, first-meeting chats (warm for the foil), road duels named after them. Art pipeline for the rival sheets. |
+| 2026-12-08 | 1.3 | #1390 ✅ | Rival squires guard the Wildlands roads: 2.5D characters, first-meeting chats (warm for the foil), road duels named after them. Art pipeline for the rival sheets. |
 | 2026-12-08 | — | #1388 | Storyboard created, rival concept art added (`docs/story/rivals/`), `AGENTS.md` points every agent here. |
-| 2026-12-08 | 1.2 | #1387 🔶 | Depart and arrive paper beats, zoom through the gate into the 2.5D city, Knights waiting in town (talk, then they leave). |
-| 2026-12-08 | 1.1 | #1386 🔶 | Prologue cutouts laid out in rows of depth: all four Knights, cages and Siegelings visible in portrait. |
+| 2026-12-08 | 1.2 | #1387 ✅ | Depart and arrive paper beats, zoom through the gate into the 2.5D city, Knights waiting in town (talk, then they leave). |
+| 2026-12-08 | 1.1 | #1386 ✅ | Prologue cutouts laid out in rows of depth: all four Knights, cages and Siegelings visible in portrait. |
 | 2026-12-08 | 1.1 | #1385 ✅ | Prologue rebuilt as a full-screen paper pop-up diorama. |
