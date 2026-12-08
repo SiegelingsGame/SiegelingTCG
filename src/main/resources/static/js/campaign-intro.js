@@ -36,15 +36,10 @@
 
   // Stage size in CSS pixels; size() sets them from the screen.
   var W = 960, H = 600;
-  // Full-body frames from the overworld sheets (DOWN column, idle row), whose
-  // opaque backdrop cutCell keys out. The single-pose frames are waist-up.
-  // Each sheet's grid sits slightly differently, so the cell is measured per
-  // character ([x, y, w, h], a few pixels inside its grid lines).
-  var OVERWORLD_DOWN = {
-    'pyla': [40, 76, 256, 218], 'tweeg': [20, 68, 266, 230], 'glacia': [39, 74, 255, 219],
-    'ser-airek': [19, 75, 260, 226], 'squire-bob': [42, 82, 251, 211]
-  };
-  function overworld(id) { return { sheet: '/img/sprites/' + id + '/overworld-sheet.webp', cell: OVERWORLD_DOWN[id] }; }
+  // Full-body stage cutouts of the Knights and Bob, cut cleanly from their overworld sheets (DOWN column, idle row)
+  // by tools/sprites/build-stage-figures.py: no floor oval, no scraps of neighbouring cells. The single-pose frames
+  // are waist-up.
+  function stage(id) { return '/img/sprites/' + id + '/stage.webp'; }
   var ART = {
     bob: ['/img/sprites/squire-bob/left-walk-a.webp', '/img/sprites/squire-bob/left-idle.webp',
       '/img/sprites/squire-bob/left-walk-b.webp', '/img/sprites/squire-bob/left-idle.webp'],
@@ -52,8 +47,8 @@
     // once as she stands up from the counter, then 'idle' loops.
     maddi: { up: { src: '/img/sprites/medic-maddi/medic-maddi-up.webp', frames: 4, fps: 8 },
       idle: { src: '/img/sprites/medic-maddi/medic-maddi-idle.webp', frames: 6, fps: 6 }, w: 256, h: 300 },
-    knights: [overworld('pyla'), overworld('tweeg'), overworld('glacia'), overworld('ser-airek')],
-    squire: overworld('squire-bob'),
+    knights: [stage('pyla'), stage('tweeg'), stage('glacia'), stage('ser-airek')],
+    squire: stage('squire-bob'),
     // The four starters' card art (transparent).
     siegelings: ['sundile', 'cacty', 'fawny', 'breezee'].map(function (id) { return '/swarm/art/' + id + '.webp'; })
   };
@@ -85,45 +80,6 @@
     return im;
   }
   function ready(im) { return im && im.complete && im.naturalWidth > 0; }
-
-  /** One cell of a sheet with an opaque backdrop, the backdrop flood-filled away
-   *  from the cell's edges (so light colours inside the figure survive). */
-  var cells = {};
-  function cutCell(src, cell) {
-    var key = src + cell.join(',');
-    if (cells[key]) return cells[key];
-    var sheet = img(src);
-    if (!ready(sheet)) return null;
-    var w = cell[2], h = cell[3], cv = document.createElement('canvas');
-    cv.width = w; cv.height = h;
-    var cx = cv.getContext('2d', { willReadFrequently: true });
-    cx.drawImage(sheet, cell[0], cell[1], w, h, 0, 0, w, h);
-    var data = cx.getImageData(0, 0, w, h), d = data.data;
-    // Seed from the brightest corner: a corner can sit on a faint grid shadow.
-    var best = 0;
-    [0, w - 1, (h - 1) * w, h * w - 1].forEach(function (n) {
-      if (d[n * 4] + d[n * 4 + 1] + d[n * 4 + 2] > d[best * 4] + d[best * 4 + 1] + d[best * 4 + 2]) best = n;
-    });
-    var br = d[best * 4], bg = d[best * 4 + 1], bb = d[best * 4 + 2], seen = new Uint8Array(w * h), stack = [];
-    function near(i) { return Math.abs(d[i] - br) + Math.abs(d[i + 1] - bg) + Math.abs(d[i + 2] - bb) < 48; }
-    for (var x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
-    for (var y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
-    while (stack.length) {
-      var n = stack.pop();
-      if (seen[n]) continue;
-      seen[n] = 1;
-      if (!near(n * 4)) continue;
-      d[n * 4 + 3] = 0;
-      var px = n % w, py = (n - px) / w;
-      if (px > 0) stack.push(n - 1);
-      if (px < w - 1) stack.push(n + 1);
-      if (py > 0) stack.push(n - w);
-      if (py < h - 1) stack.push(n + w);
-    }
-    cx.putImageData(data, 0, 0);
-    cells[key] = cv;
-    return cv;
-  }
 
   // ---- Paper stage: shared cutout helpers ------------------------------------
   /* The title and the welcome are a pop-up book drawn at screen resolution. Every shape is a paper cutout (an ink edge,
@@ -838,18 +794,22 @@
     popAt(g, cx, cy + h * 0.06, springUp(since / 0.55), function (c) { drawSticker(c, st, -w / 2, -h, w, h); });
   }
 
+  /** A row of stage figures (the Knights, or Bob alone), each folding up in turn. Heights keep the figures'
+   *  relative sizes (the cutouts share one source scale). */
   function drawLineup(g, cx, cy, list, t, since) {
-    var cut = list.map(function (a) { return cutCell(a.sheet, a.cell); });
-    if (cut.some(function (c) { return !c; })) return;
-    var n = cut.length;
-    // A figure fills about 60% of its cell's width, so neighbours sit 0.62 cells apart; the row is sized to fit.
-    var ratio = cut[0].width / cut[0].height, spread = 1 + (n - 1) * 0.62;
-    var h = Math.min(H * (n > 1 ? 0.34 : 0.42), n > 1 ? 330 : 390, (W * 0.94 / spread) / ratio), w = h * ratio;
-    var step = w * 0.62, left = cx - ((n - 1) * step) / 2;
-    cut.forEach(function (c, i) {
-      var st = sticker('cell-' + list[i].sheet, c, 0, 0, c.width, c.height, 2, true);
+    var ims = list.map(function (src) { return img(src); });
+    if (ims.some(function (im) { return !ready(im); })) return;
+    var tallest = Math.max.apply(null, ims.map(function (im) { return im.naturalHeight; }));
+    var gap = 0.04, widths = ims.map(function (im) { return im.naturalWidth / tallest; });
+    var span = widths.reduce(function (a, b) { return a + b; }, 0) + gap * (ims.length - 1);
+    var h = Math.min(H * (ims.length > 1 ? 0.3 : 0.4), ims.length > 1 ? 300 : 380, (W * 0.94) / span);
+    var x = cx - (span * h) / 2;
+    ims.forEach(function (im, i) {
+      var st = sticker('stage-' + list[i], im, 0, 0, im.naturalWidth, im.naturalHeight, 2, true);
+      var w = widths[i] * h, hh = h * im.naturalHeight / tallest;
       var breathe = 1 + Math.sin(t * 2.4 + i) * 0.012;
-      popAt(g, left + i * step, cy + h * 0.1, springUp((since - i * 0.1) / 0.55) * breathe, function (k) { drawSticker(k, st, -w / 2, -h, w, h); });
+      popAt(g, x + w / 2, cy + h * 0.06, springUp((since - i * 0.1) / 0.55) * breathe, function (k) { drawSticker(k, st, -w / 2, -hh, w, hh); });
+      x += w + gap * h;
     });
   }
   /** The four starters in a row, each hopping on its own beat. */
@@ -882,12 +842,6 @@
 
   // ---- Paper cutscene ------------------------------------------------------
 
-  /** A cut sprite as an image URL for the paper scene (falls back to a plain frame). */
-  function cutUrl(a, fallback) {
-    var c = cutCell(a.sheet, a.cell);
-    return c ? c.toDataURL() : fallback;
-  }
-
   /** A cutout on a paper stand. x is % across the diorama, z is depth in px
    *  (+ toward the camera), h is height in --pu units, d the pop-up delay. */
   function cutout(cls, src, x, z, h, d, inBeat, extra) {
@@ -907,8 +861,6 @@
   }
 
   function paperHtml() {
-    var knightFallback = ['pyla', 'tweeg', 'glacia', 'ser-airek'].map(function (id) { return '/img/sprites/' + id + '/down-idle.webp'; });
-    var squire = cutUrl(ART.squire, '/img/sprites/squire-bob/down-idle.webp');
     var critters = [[46, -30], [56, 40], [66, -70], [76, 10]];
     var html = '<div class="cm-paper" aria-hidden="true">' +
       '<div class="pp-sky"><i class="pp-sun"></i>' +
@@ -930,10 +882,10 @@
     // Raider frames are 160x200 with the figure in the lower 64%, so the image is taller than the Knights' cut cells.
     html += cutout('pp-raider pp-raider-a', raiderSide, 87, -40, 35, 0, 'meadow') +
       cutout('pp-raider pp-raider-b', raider, 95, 50, 35, 0, 'meadow');
-    ART.knights.forEach(function (a, i) {
-      html += cutout('pp-knight', cutUrl(a, knightFallback[i]), 8 + i * 9, i % 2 ? 70 : 10, 27, i * 0.14, 'knights');
+    ART.knights.forEach(function (src, i) {
+      html += cutout('pp-knight', src, 8 + i * 9, i % 2 ? 70 : 10, 24, i * 0.14, 'knights');
     });
-    html += cutout('pp-bob', squire, 41, -260, 24, 0.2, 'standoff', '<b class="pp-bubble">?</b>');
+    html += cutout('pp-bob', ART.squire, 41, -260, 21, 0.2, 'standoff', '<b class="pp-bubble">?</b>');
     return html + '</div></div>';
   }
 
