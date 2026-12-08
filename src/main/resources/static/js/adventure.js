@@ -829,7 +829,24 @@
    * js/campaign-story.js (SPAR_TIPS), picked by round. Closing the card hides it until the next tip.
    * Godot: a coach panel fed by the battle's round_started / card_played signals.
    */
-  var sparCoach = { closed: null };
+  var sparCoach = { closed: null, collapsed: null, timer: 0 };
+  // A tip covers the foes' plates, so it folds into the rival's face at the edge once read: after the reading
+  // time, on a tap on its text, or as soon as a card is dragged. A tap on the face opens it again; × hides it.
+  function collapseSparCoach() {
+    var box = $('sparCoach');
+    if (!box || !sparCoach.tip) return;
+    clearTimeout(sparCoach.timer);
+    sparCoach.collapsed = sparCoach.tip;
+    box.classList.add('is-collapsed');
+  }
+  function expandSparCoach() {
+    var box = $('sparCoach');
+    if (!box || !sparCoach.tip) return;
+    sparCoach.collapsed = null;
+    box.classList.remove('is-collapsed');
+    clearTimeout(sparCoach.timer);
+    sparCoach.timer = setTimeout(collapseSparCoach, 5000 + 45 * (sparCoach.tip.text || '').length);
+  }
   function renderSparCoach(b) {
     var spar = campaignBattle && state.run && state.run.campaignSpar, S = window.CampaignStory;
     var box = $('sparCoach');
@@ -840,25 +857,31 @@
     var played = round <= 1 && (b.actionPoints || 0) < (b.maxActionPoints || 5);
     var tip = S.sparTip({ round: round, played: played, won: b.phase === 'WON' });
     var rival = S.rivalByName(spar.foil);
-    if (!tip || sparCoach.closed === tip) { if (box) box.classList.add('hidden'); return; }
+    if (!tip || sparCoach.closed === tip) { if (box) box.classList.add('hidden'); clearTimeout(sparCoach.timer); return; }
     if (!box) {
       box = el('aside', 'spar-coach');
       box.id = 'sparCoach';
       box.setAttribute('aria-live', 'polite');
       box.addEventListener('click', function (e) {
-        if (!e.target.closest('.spar-coach-x')) return;
-        sparCoach.closed = sparCoach.tip;
-        box.classList.add('hidden');
+        if (e.target.closest('.spar-coach-x')) {
+          clearTimeout(sparCoach.timer);
+          sparCoach.closed = sparCoach.tip;
+          box.classList.add('hidden');
+        } else if (box.classList.contains('is-collapsed')) expandSparCoach();
+        else collapseSparCoach();
       });
       document.body.appendChild(box);
     }
-    if (sparCoach.tip !== tip || box.classList.contains('hidden')) {
+    var fresh = sparCoach.tip !== tip;
+    if (fresh || box.classList.contains('hidden')) {
       box.innerHTML = (rival ? '<img class="spar-coach-face" alt="" src="/img/sprites/' + rival.id + '/stage.webp">' : '') +
         '<div class="spar-coach-body"><b>' + esc(spar.foil) + '</b><span>' + esc(tip.text) + '</span></div>' +
         '<button type="button" class="spar-coach-x" aria-label="Hide tip">×</button>';
     }
     sparCoach.tip = tip;
     box.classList.remove('hidden');
+    if (fresh) expandSparCoach();
+    else box.classList.toggle('is-collapsed', sparCoach.collapsed === tip);
   }
 
   // The shield FAB belongs to the launch screens (loading, resume, setup), the
@@ -6857,7 +6880,7 @@
       if (node.parentNode) node.parentNode.removeChild(node);
     });
     clearDragArrow();
-    document.body.classList.remove('siege-drag-active');
+    document.body.classList.remove('siege-drag-active', 'siege-card-dragging');
     var stage = $('battleStage');
     if (stage) stage.classList.remove('drop-hover');
     Array.prototype.forEach.call(document.querySelectorAll('.sprite.targetable, .sprite.drop-hover'), function (n) {
@@ -6894,6 +6917,9 @@
       ghost.style.setProperty('--fan-scale', '1');
       document.body.appendChild(ghost);
       cardEl.classList.add('playcard-dragsource');
+      // Any card in flight: overlays over the arena (the spar coach) fade so the targets show through.
+      document.body.classList.add('siege-card-dragging');
+      collapseSparCoach();
       // Targeted drag: dim the arena behind the overlays so the lock-on ring +
       // trajectory arc read as the focus (CSS scrim keyed off this body class).
       if (cardNeedsSpriteTarget(card, state.run.battle)) {
@@ -6959,7 +6985,7 @@
       if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
       ghost = null;
       clearDragArrow();
-      document.body.classList.remove('siege-drag-active');
+      document.body.classList.remove('siege-drag-active', 'siege-card-dragging');
       if (cardEl && cardEl.classList) {
         cardEl.classList.remove('playcard-dragsource');
         cardEl.classList.remove('playcard-pressed');
