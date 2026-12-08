@@ -494,23 +494,35 @@
 
   var BATTLE_LOCATION_KEY = 'sieglingsAdventureBattleLocation';
 
-  function rememberBattleLocation() {
+  // kind: 'spar' for the foil's friendly Siege, whose return reopens the talk with the foil (sparReturn).
+  function rememberBattleLocation(kind) {
     var ow = state.overworld;
     if (!ow) return;
     var position = ow.snapshot();
     try {
       sessionStorage.setItem(BATTLE_LOCATION_KEY, JSON.stringify({
-        token: state.run.token, area: position.area, player: position.player
+        token: state.run.token, area: position.area, player: position.player, kind: kind || '', at: Date.now()
       }));
     } catch (e) {}
+  }
+
+  /* Coming back from a battle this run started in this tab (Return to Adventure): the page skips the title and
+     drops Bob back where he stood. A note older than a few hours is a stale tab, and gets the title as usual. */
+  var BATTLE_RETURN_MAX_MS = 3 * 60 * 60 * 1000;
+  function returningFromBattle(token) {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(BATTLE_LOCATION_KEY));
+      return !!(saved && token && saved.token === token && Date.now() - (saved.at || 0) < BATTLE_RETURN_MAX_MS);
+    } catch (e) { return false; }
   }
 
   function battleArrival(run) {
     try {
       var saved = JSON.parse(sessionStorage.getItem(BATTLE_LOCATION_KEY));
-      if (saved && saved.token === run.token && saved.area === (run.interior || run.area)) {
+      if (saved && saved.token === run.token) {
         sessionStorage.removeItem(BATTLE_LOCATION_KEY);
-        return saved.player;
+        if (saved.kind === 'spar') state.sparReturn = true;
+        if (saved.area === (run.interior || run.area)) return saved.player;
       }
     } catch (e) {}
     return null;
@@ -652,7 +664,7 @@
     busy(function () {
       coverBattle('wild', (state.run.story && state.run.story.foil) || 'your rival');
       return api('/api/campaign/spar', { method: 'POST', body: {} }).then(function (run) {
-        rememberBattleLocation();
+        rememberBattleLocation('spar');
         applyRun(run);
         leaveFor('/siege?campaign=1');
       }).catch(function (error) {
@@ -677,6 +689,26 @@
       if (ow.clearInput) ow.clearInput();
       talkToFoil(foil);
     }, 1400);
+  }
+
+  /**
+   * Back from the foil's friendly Siege: Bob is still at the gate, talking to them. The foil's own words come from the
+   * server (finishSpar's lastMessage); a loss offers a rematch on the spot.
+   */
+  function sparReturn(run) {
+    if (!state.sparReturn) return false;
+    state.sparReturn = false;
+    var story = run.story || {}, S = window.CampaignStory, foil = S && S.rivalByName(story.foil);
+    if (!foil || run.area !== 'wildlands' || run.interior) return false;
+    state.foilGreeted = true;   // already talking: the gate's own hello stays quiet
+    var won = !!story.sparDone, name = story.foil;
+    var line = run.lastMessage && run.lastMessage.indexOf(name) === 0 ? run.lastMessage
+      : (won ? name + ' grins. “You can really fight!”' : name + ' helps you up. “Again whenever you are ready.”');
+    if (state.overworld && state.overworld.clearInput) state.overworld.clearInput();
+    var D = window.CampaignDialogue, sparTree = D && D.trees['spar-' + foil.id];
+    talkTo('spar-after', { person: foil.id }, won ? null : startSpar,
+      { speaker: name, role: (sparTree && sparTree.role) || 'Squire', line: line, won: won, lost: !won });
+    return true;
   }
 
   /** What talking to this Land's Knight plays now: 'reveal', 'ceremony', 'early' or null (an ordinary talk). */
@@ -1083,6 +1115,7 @@
     $('cmWorldOverlay').hidden = true;
     setOverworldActive(!menuOpen());
     if (state.gateExit) { state.gateExit = false; greetFoilAtGate(); }
+    if (sparReturn(run)) return;
     if (!outerTrialStinger(run)) outerCallout(run);
   }
 
@@ -2434,6 +2467,21 @@
       }
       if (!existing) { prepPrologue(); playIntro('new'); return; }
       store(RUN_TOKEN_KEY, existing);
+      // Return to Adventure from a battle this tab started: straight back to the map, no title.
+      if (returningFromBattle(existing)) {
+        api('/api/campaign/settle', { method: 'POST' }).then(applyRun).catch(function (e) {
+          try { sessionStorage.removeItem(BATTLE_LOCATION_KEY); } catch (err) {}
+          if (e.message !== 'Campaign run not found.') {
+            $('screenLoading').querySelector('p').textContent = 'Could not load Adventure. Reload to retry.';
+            toast(e.message);
+            return;
+          }
+          store(RUN_TOKEN_KEY, null);
+          prepPrologue();
+          playIntro('new');
+        });
+        return;
+      }
       // A saved run opens on the title too, with Continue; the run settles while the title plays.
       var pressed = false, settled = null, failed = null;
       function resume() {
