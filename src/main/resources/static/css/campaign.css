@@ -2005,24 +2005,24 @@ body[data-screen="start"] .cm-title h1 {
 @keyframes pp-burst { 0% { scale: 0; } 35% { scale: 1.15; } 100% { scale: 1; } }
 
 /* The cages: shut and rattling until the squires beat, then the walls fall open flat. */
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-face {
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-face {
   transform: rotateY(var(--a)) translateZ(calc(var(--cw) / 2)) rotateX(-88deg); transition-delay: var(--cd), 0s;
 }
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-roof {
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-roof {
   opacity: 0; transform: translateZ(calc(var(--cw) / -2)) rotateX(90deg) scale(.2); transition-delay: 0s;
 }
-#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story :is(.pp-face, .pp-roof) { visibility: hidden; }
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story :is(.pp-face, .pp-roof) { visibility: hidden; }
 #screenStart[data-prologue="squires"] .pp-story .pp-critter img { animation: pp-cower .4s ease-in-out infinite alternate; }
 
 /* The Order's squires pop up (Bob's cutout, retinted) and reach for the Siegelings. */
 .pp-squire.is-mara img { filter: sepia(.6) saturate(1.6) hue-rotate(-25deg) var(--pp-cut); }
 .pp-squire.is-corwin img { filter: saturate(.3) brightness(.92) contrast(1.05) var(--pp-cut); }
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story [data-in="squires"] {
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story [data-in="squires"] {
   animation: pp-pop .75s var(--d, 0s) cubic-bezier(.3, .7, .4, 1) both;
 }
 #screenStart[data-prologue="squires"] .pp-story .pp-squire img { animation: pp-reach .5s ease-in-out infinite alternate; }
 @keyframes pp-reach { to { rotate: 8deg; translate: calc(var(--pu) * 1) 0; } }
-#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-squire img {
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-squire img {
   animation: none; rotate: -7deg;
 }
 
@@ -2030,12 +2030,12 @@ body[data-screen="start"] .cm-title h1 {
 #screenStart:is([data-prologue="shy"], [data-prologue="choose"]) .pp-story .pp-critter img { animation: pp-sway 1.4s ease-in-out infinite alternate; }
 #screenStart[data-prologue="shy"] .pp-story .pp-critter img { animation: pp-hop .5s ease-in-out 3; animation-delay: calc(var(--i) * .12s); }
 /* Choosing: the picked one glows yellow and hops. */
-#screenStart:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on img {
+#screenStart:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter.is-on img {
   filter: var(--pp-cut) drop-shadow(3px 0 0 var(--pp-yellow)) drop-shadow(-3px 0 0 var(--pp-yellow)) drop-shadow(0 3px 0 var(--pp-yellow)) drop-shadow(0 -3px 0 var(--pp-yellow));
   animation: pp-hop .9s ease-in-out infinite;
 }
 /* The affinity: the partner runs to Bob's side, hearts pop, the others step back. */
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter:not(.is-on) img { animation: none; filter: saturate(.5) brightness(.95) var(--pp-cut); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter:not(.is-on) img { animation: none; filter: saturate(.5) brightness(.95) var(--pp-cut); }
 .pp-heart {
   position: absolute; left: calc(var(--pu) * 1); bottom: calc(100% + var(--pu) * 1); z-index: 1;
   width: calc(var(--pu) * 6); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
@@ -2043,15 +2043,15 @@ body[data-screen="start"] .cm-title h1 {
   box-shadow: 0 0 0 2px var(--pp-ink), 0 3px 0 2px var(--pp-ink);
   scale: 0; transition: scale .35s .9s cubic-bezier(.3, 1.8, .5, 1);
 }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on .pp-heart { scale: 1; animation: pp-float 1.4s 1.3s ease-in-out infinite alternate; }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter.is-on .pp-heart { scale: 1; animation: pp-float 1.4s 1.3s ease-in-out infinite alternate; }
 @keyframes pp-float { to { translate: 0 calc(var(--pu) * -1.5); } }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-bob img {
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-bob img {
   filter: var(--pp-cut) drop-shadow(3px 0 0 var(--pp-yellow)) drop-shadow(-3px 0 0 var(--pp-yellow)) drop-shadow(0 -3px 0 var(--pp-yellow));
 }
 /* The Knight who shares the affinity steps forward and cheers; the other three hang back. */
 #screenStart[data-prologue="affinity"] .pp-story .pp-knight.is-affinity img { animation: pp-cheer .45s .9s ease-out 3; }
 @keyframes pp-cheer { 50% { translate: 0 calc(var(--pu) * -3); rotate: -4deg; } }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight:not(.is-affinity) img { filter: saturate(.45) brightness(.95) var(--pp-cut); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-knight:not(.is-affinity) img { filter: saturate(.45) brightness(.95) var(--pp-cut); }
 
 /* Dialogue: a paper card with a skewed speaker tag; it pops each new line (paintPrologue). */
 .cm-prologue-dialogue {
@@ -2161,11 +2161,11 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 }
 #screenStart .cm-starters { flex: 0 0 clamp(104px, 17vh, 150px); order: -1; }
 #screenStart .cm-cta.sn-dock { --sn-dock-fill: transparent; }
-#screenStart.cm-prologue:is([data-prologue="shy"], [data-prologue="affinity"], [data-prologue="invite"]) { --pp-lift: 22%; }
+#screenStart.cm-prologue:is([data-prologue="shy"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) { --pp-lift: 22%; }
 #screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 32%; }   /* clear of the starter cards */
 @media (orientation: portrait) {
   #screenStart.cm-prologue { --pp-lift: 22%; }
-  #screenStart.cm-prologue:is([data-prologue="shy"], [data-prologue="affinity"], [data-prologue="invite"]) { --pp-lift: 30%; }
+  #screenStart.cm-prologue:is([data-prologue="shy"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) { --pp-lift: 30%; }
   #screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 38%; }
   /* Seen from above, the table fills nearly the whole frame: grass right up to a strip of sky. */
   #screenStart .cm-paper.pp-story .pp-sky {
@@ -2211,7 +2211,7 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .pp-story .pp-bob { --x: var(--bob-x); --z: var(--bob-z); }
 .pp-story .pp-squire { --x: calc(var(--sq-x) + var(--sq-dx) * var(--k, 0)); --z: calc(var(--sq-z) - 80px * var(--k, 0)); transition: left 1.2s cubic-bezier(.4, 0, .2, 1), transform 1.2s cubic-bezier(.4, 0, .2, 1); }
 .pp-story .pp-squire.is-corwin { --k: 1; }
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-squire { --x: calc(var(--sq-reach-x) + var(--sq-reach-dx) * var(--k, 0)); --z: var(--sq-reach-z); }
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-squire { --x: calc(var(--sq-reach-x) + var(--sq-reach-dx) * var(--k, 0)); --z: var(--sq-reach-z); }
 .pp-story .pp-knight {
   --x: calc(var(--kn-x) + var(--kn-dx) * var(--i)); --z: calc(var(--kn-z) + var(--kn-dz) * var(--odd));
   transition: left .9s cubic-bezier(.4, 0, .2, 1), transform .9s cubic-bezier(.4, 0, .2, 1);
@@ -2224,14 +2224,110 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .cm-paper.pp-story .pp-raider-a { left: var(--ra-x); transform: translateZ(var(--rr-z)); }
 .cm-paper.pp-story .pp-raider-b { left: var(--rb-x); transform: translateZ(calc(var(--rr-z) + 60px)); }
 /* They shy away from the squires and run to Bob. */
-#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter {
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter {
   --x: calc(var(--shy-x) + var(--shy-dx) * var(--i)); --z: calc(var(--shy-z) + var(--shy-dz) * var(--odd));
 }
 /* The partner runs to Bob's side; the other three step back. */
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on { --x: var(--pick-x); --z: var(--pick-z); --h: var(--pick-h); transition-delay: 0s; }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter:not(.is-on) {
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter.is-on { --x: var(--pick-x); --z: var(--pick-z); --h: var(--pick-h); transition-delay: 0s; }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter:not(.is-on) {
   --x: calc(var(--shy-x) + var(--shy-dx) * var(--i) + var(--back-dx)); --z: calc(var(--shy-z) + var(--back-z));
 }
 /* The Knight who shares the affinity steps forward; the other three hang back. */
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight.is-affinity { --x: var(--aff-x); --z: var(--aff-z); }
-#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight:not(.is-affinity) { --z: calc(var(--kn-z) - 140px); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-knight.is-affinity { --x: var(--aff-x); --z: var(--aff-z); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-knight:not(.is-affinity) { --z: calc(var(--kn-z) - 140px); }
+
+/* ---- The road to Sanctuary City (beats depart and arrive) ----
+   depart: each freed Siegeling trots to the Knight of its element (--k) and the four pairs walk off the right edge.
+   arrive: the meadow folds away, the paper city pops up, the party walks in from the left and through the gate,
+   Bob and his partner follow; "Enter the city" then zooms through the gate into the 2.5D city (is-exiting).
+   Godot: two AnimationPlayer tracks, then a camera dolly into the gate as the city scene fades in. */
+#screenStart[data-prologue="depart"] .pp-story .pp-actor.pp-knight {
+  --x: calc(var(--kn-x) + var(--kn-dx) * var(--i)); --z: var(--kn-z);
+  animation: pp-exit 2.6s calc(1.5s + var(--i) * .18s) cubic-bezier(.5, 0, .8, .6) both;
+}
+#screenStart[data-prologue="depart"] .pp-story .pp-actor.pp-knight img { filter: var(--pp-cut); animation: pp-walk .3s 1.5s ease-in-out infinite alternate; }
+#screenStart[data-prologue="depart"] .pp-story .pp-critter:not(.is-on) {
+  --x: calc(var(--kn-x) + var(--kn-dx) * var(--k) + 5%); --z: calc(var(--kn-z) + 70px); --h: 11;
+  animation: pp-exit 2.6s calc(1.6s + var(--k) * .18s) cubic-bezier(.5, 0, .8, .6) both;
+}
+#screenStart[data-prologue="depart"] .pp-story .pp-critter:not(.is-on) img { filter: var(--pp-cut); animation: pp-hop .45s ease-in-out infinite; }
+@keyframes pp-exit { to { translate: 170cqw 0; } }
+/* Everyone else from the road has gone: the folded raiders and the two squires. */
+#screenStart:is([data-prologue="depart"], [data-prologue="arrive"]) .pp-story :is(.pp-raider, .pp-squire) { visibility: hidden; }
+
+/* Arrive: the meadow folds down, the city folds up. */
+#screenStart[data-prologue="arrive"] .pp-story :is(.pp-hill, .pp-tree) { animation: pp-fold .5s ease-in both; }
+@keyframes pp-fold { from { transform: rotateX(0); opacity: 1; } to { transform: rotateX(-90deg); opacity: 0; } }
+#screenStart[data-prologue="arrive"] .pp-story [data-in="city"] { animation: pp-pop .75s calc(.35s + var(--d, 0s)) cubic-bezier(.3, .7, .4, 1) both; }
+.pp-city-piece {
+  position: absolute; left: var(--x); bottom: 28%; width: var(--w); height: calc(var(--pu) * var(--h));
+  box-sizing: border-box; border-radius: 3px 3px 0 0;
+  box-shadow: 0 0 0 calc(var(--pu) * .5) #fffdf6, 0 calc(var(--pu) * .7) 0 calc(var(--pu) * .5) #5a4a3255;
+}
+/* Stone wall: paper bricks under a crenellated top. */
+.pp-wall, .pp-tower, .pp-gatehouse {
+  background:
+    linear-gradient(90deg, #e9dcc0 0 60%, transparent 60%) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 2.6) repeat-x,
+    repeating-linear-gradient(0deg, #d6c39f 0 2px, transparent 2px calc(var(--pu) * 3)),
+    #e9dcc0;
+  background-color: #e9dcc0;
+  -webkit-mask: linear-gradient(#000, #000) 0 calc(var(--pu) * 2.6) / 100% 100% no-repeat,
+    linear-gradient(90deg, #000 0 60%, transparent 60%) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 2.6) repeat-x;
+  mask: linear-gradient(#000, #000) 0 calc(var(--pu) * 2.6) / 100% 100% no-repeat,
+    linear-gradient(90deg, #000 0 60%, transparent 60%) 0 0 / calc(var(--pu) * 4) calc(var(--pu) * 2.6) repeat-x;
+}
+.pp-tower { background-color: #ddcca8; }
+/* The gatehouse: a dark arch to walk through, a red banner with the city's name. */
+.pp-gatehouse { background-color: #e3d3b2; }
+.pp-gatehouse::after {
+  content: ''; position: absolute; left: 26%; right: 26%; bottom: 0; height: 52%;
+  border-radius: 999px 999px 0 0; background: #3b2f3a; box-shadow: inset 0 0 0 calc(var(--pu) * .6) #b49a74;
+}
+.pp-gatehouse b {
+  position: absolute; left: 50%; top: 18%; translate: -50% 0; padding: calc(var(--pu) * .6) calc(var(--pu) * 1.4);
+  white-space: nowrap; background: #d9473c; color: #fff; border: 2px solid var(--pp-ink, #1d1a24);
+  font: 400 calc(var(--pu) * 3)/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em;
+  box-shadow: 0 3px 0 var(--pp-ink, #1d1a24);
+}
+/* The Arena dome behind the walls. */
+.pp-arena { background: transparent; box-shadow: none; }
+.pp-arena b {
+  position: absolute; inset: 0; border-radius: 50% 50% 6% 6% / 70% 70% 6% 6%;
+  background: repeating-linear-gradient(90deg, #f1e5cc 0 calc(var(--pu) * 3), #e2cfa8 calc(var(--pu) * 3) calc(var(--pu) * 3.4)), #f1e5cc;
+  box-shadow: 0 0 0 calc(var(--pu) * .5) #fffdf6, inset 0 calc(var(--pu) * 3) 0 #d9473c;
+}
+/* The party walks in from the left and through the gate (they shrink into the arch and are gone). */
+#screenStart[data-prologue="arrive"] .pp-story :is(.pp-knight, .pp-critter:not(.is-on)) {
+  --x: 50%; --z: -230px; transition: none; translate: 0 0; opacity: 0;
+  animation: pp-to-gate 2.6s calc(.6s + var(--i, 0) * .25s) ease-in-out both;
+}
+#screenStart[data-prologue="arrive"] .pp-story .pp-critter:not(.is-on) { animation-delay: calc(.75s + var(--k, 0) * .25s); }
+#screenStart[data-prologue="arrive"] .pp-story :is(.pp-knight, .pp-critter:not(.is-on)) img { filter: var(--pp-cut); animation: pp-walk .3s ease-in-out infinite alternate; }
+@keyframes pp-to-gate {
+  0% { translate: -90cqw 0; opacity: 1; scale: 1; }
+  75% { translate: 0 0; opacity: 1; scale: 1; }
+  100% { translate: 0 0; opacity: 0; scale: .55; }
+}
+/* Bob and his partner follow and stop in front of the gate. */
+#screenStart[data-prologue="arrive"] .pp-story .pp-bob { --x: 44%; --z: 60px; transition: none; animation: pp-walk-in 2.4s 1.2s ease-out both; }
+#screenStart[data-prologue="arrive"] .pp-story .pp-critter.is-on { --x: 53%; --z: 90px; --h: 14; transition: none; animation: pp-walk-in 2.4s 1.35s ease-out both; }
+#screenStart[data-prologue="arrive"] .pp-story :is(.pp-bob, .pp-critter.is-on) .pp-heart { scale: 0; }
+@keyframes pp-walk-in { from { translate: -90cqw 0; } }
+
+/* Into the city: the prologue screen stays up as a fixed layer over the loading city, then flies through the gate. */
+#screenStart.is-exiting { display: flex !important; position: fixed; inset: 0; z-index: 9000; pointer-events: none; }
+#screenStart.is-exiting :is(.cm-prologue-dialogue, .cm-starters, .cm-cta) { visibility: hidden; }
+/* Bob and his partner walk up to the arch first, so the zoom goes through the gate rather than into them. */
+#screenStart.is-exiting[data-prologue="arrive"] .pp-story :is(.pp-bob, .pp-critter.is-on) {
+  --x: 50%; --z: -200px; opacity: 0; animation: none;
+  transition: left .9s ease-in-out, transform .9s ease-in-out, opacity .3s .7s ease;
+}
+/* transform-origin is set on the gate arch from JS (enterCityFromPaper); 50% 30% is the fallback. */
+#screenStart.is-exiting .cm-prologue-scene { transform-origin: 50% 30%; transition: transform 1.2s cubic-bezier(.6, 0, .9, .5), opacity .5s .7s ease; }
+#screenStart.is-leaving .cm-prologue-scene { transform: scale(3.2); opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  #screenStart[data-prologue="depart"] .pp-story :is(.pp-knight, .pp-critter:not(.is-on)) { visibility: hidden; }
+  #screenStart[data-prologue="arrive"] .pp-story :is(.pp-knight, .pp-critter:not(.is-on), .pp-hill, .pp-tree) { visibility: hidden; }
+  #screenStart[data-prologue="arrive"] .pp-story [data-in="city"] { transform: none; opacity: 1; }
+}

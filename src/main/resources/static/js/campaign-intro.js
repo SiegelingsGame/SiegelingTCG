@@ -868,12 +868,27 @@
     return '<i class="pp-tree pp-pop" data-in="meadow" style="--x:' + x + '%;--h:' + h + ';--d:' + d + 's"><b></b></i>';
   }
 
+  /** The paper Sanctuary City for the prologue's arrive beat; every piece pops up with data-in="city". */
+  function cityHtml() {
+    function piece(cls, x, w, h, d, extra) {
+      return '<i class="pp-city-piece ' + cls + ' pp-pop" data-in="city" style="--x:' + x + '%;--w:' + w + '%;--h:' + h + ';--d:' + d + 's">' + (extra || '') + '</i>';
+    }
+    return '<div class="pp-layer pp-city" style="--lz:-420px">' +
+        piece('pp-arena', 30, 40, 44, 0.1, '<b></b>') +
+      '</div>' +
+      '<div class="pp-layer pp-city" style="--lz:-260px">' +
+        piece('pp-tower', 0, 11, 40, 0.25) + piece('pp-wall', 10, 30, 27, 0.3) +
+        piece('pp-gatehouse', 38, 24, 46, 0.4, '<b>Sanctuary City</b>') +
+        piece('pp-wall', 60, 30, 27, 0.3) + piece('pp-tower', 89, 11, 40, 0.25) +
+      '</div>';
+  }
+
   /** The diorama. With no options it is Pyla's welcome cutscene; with { starters } it is the
    *  standing stage of the Old South Road prologue (campaign.js), where every actor is up from
    *  the start and campaign.css moves them per beat from #screenStart[data-prologue]. */
   function paperHtml(opts) {
     var story = !!(opts && opts.starters);
-    var cast = story ? opts.starters.map(function (s) { return { id: s.id, src: '/swarm/art/' + s.id + '.webp' }; })
+    var cast = story ? opts.starters.map(function (s) { return { id: s.id, el: String(s.element || '').toUpperCase(), src: '/swarm/art/' + s.id + '.webp' }; })
       : ART.siegelings.map(function (src) { return { id: '', src: src }; });
     var critters = [[46, -30], [56, 40], [66, -70], [76, 10]];
     var html = '<div class="cm-paper' + (story ? ' pp-story pp-meadow pp-raiders pp-cages pp-knights' : '') + '" aria-hidden="true">' +
@@ -891,11 +906,14 @@
     // On the prologue stage campaign.css places every actor from its index (--i, --odd for a
     // staggered row) with one layout for landscape and one for portrait.
     function idx(i) { return '--i:' + i + ';--odd:' + (i % 2) + ';'; }
+    // Each freed Siegeling's Knight (the one of its element), by the Knights' order below: they leave together.
+    var KNIGHT_AT = { FIRE: 0, EARTH: 1, ICE: 2, WIND: 3 };
     cast.slice(0, 4).forEach(function (c, i) {
       var extra = cage(i) + (story ? '<b class="pp-heart">&#9829;</b>' : '');
       if (!story) { html += cutout('pp-critter', c.src, critters[i][0], critters[i][1], 13, 0.35 + i * 0.08, 'meadow', extra); return; }
       html += cutout('pp-critter', c.src, null, 0, 13, 0.35 + i * 0.08, 'meadow', extra)
-        .replace('class="pp-actor pp-critter" style="', 'class="pp-actor pp-critter" data-captive="' + c.id + '" style="' + idx(i));
+        .replace('class="pp-actor pp-critter" style="', 'class="pp-actor pp-critter" data-captive="' + c.id + '" style="' + idx(i) +
+          '--k:' + (KNIGHT_AT[c.el] != null ? KNIGHT_AT[c.el] : i) + ';');
     });
     // The generic raider, facing left toward the Siegelings.
     var raider = '/img/sprites/raider/down-left-idle.webp', raiderSide = '/img/sprites/raider/left-idle.webp';
@@ -916,6 +934,8 @@
     } else {
       html += cutout('pp-bob', ART.squire, 41, -260, 21, 0.2, 'standoff', '<b class="pp-bubble">?</b>');
     }
+    // Sanctuary City, folded flat until the party reaches it (the arrive beat): walls, the gatehouse, the Arena.
+    if (story) html += cityHtml();
     html += '</div>';
     // Comic paper bursts over the fight (shown on the ambush beat only).
     if (story) html += '<i class="pp-pow" style="--x:78%;--y:30%;--d:.35s">POW!</i><i class="pp-pow" style="--x:88%;--y:48%;--d:.6s">BAM!</i>' +

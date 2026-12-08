@@ -110,6 +110,8 @@ public class CampaignService {
         run.items.add("oak-charm");
         run.strategyCards.addAll(starterStrategies(starter.element()));
         run.area = "sanctuary";
+        // The four Knights ride in with Bob and register their teams at the Arena before heading home.
+        run.cityKnights.addAll(CITY_KNIGHTS);
         run.unlockedLandIds.add(starter.landId());
         // Soft-unlock adjacent starter lands so the world map is not a single tile.
         for (CampaignContent.Starter s : CampaignContent.STARTERS) {
@@ -241,6 +243,8 @@ public class CampaignService {
             }
             run.area = clean;
             run.interior = null;
+            // Walking out of the city: the Knights you did not talk to have set off for their realms.
+            if (!"sanctuary".equals(clean)) run.cityKnights.clear();
             if ("wildlands".equals(clean)) {
                 run.lastMessage = "Frostveil lies north, Zephyr Reach west, and Emberfall east.";
             } else if ("sanctuary".equals(clean)) {
@@ -253,6 +257,24 @@ public class CampaignService {
             return persist(run);
         }
     }
+
+    /** Sprite ids of the Knights who walk into Sanctuary City with Bob after the opening. */
+    static final List<String> CITY_KNIGHTS = List.of("ser-airek", "pyla", "tweeg", "glacia");
+
+    /** Bob talked to a Knight in Sanctuary City: they finish their errand and leave for their realm. */
+    public CampaignRun meetCityKnight(String token, String knightId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            String id = knightId == null ? "" : knightId.trim().toLowerCase();
+            if (!run.cityKnights.remove(id)) return run;
+            String name = CITY_KNIGHT_NAMES.getOrDefault(id, "The SiegeKnight");
+            run.lastMessage = name + " heads out of the city gate.";
+            return persist(run);
+        }
+    }
+
+    private static final Map<String, String> CITY_KNIGHT_NAMES = Map.of(
+            "pyla", "Pyla", "tweeg", "Tweeg", "glacia", "Glacia", "ser-airek", "Ser Airek");
 
     public CampaignRun visitRoom(String token, String roomId) {
         CampaignRun run = require(token);
@@ -1049,6 +1071,7 @@ public class CampaignService {
         m.put("gold", run.gold);
         m.put("lastMessage", run.lastMessage);
         m.put("currentLandId", run.currentLandId);
+        m.put("cityKnights", new ArrayList<>(run.cityKnights));
         m.put("roster", new ArrayList<>(run.roster));
         m.put("arenaPreset", new ArrayList<>(run.arenaPreset));
         m.put("presetCells", new LinkedHashMap<>(run.presetCells));

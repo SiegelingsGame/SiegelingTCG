@@ -110,6 +110,9 @@ public class CampaignRun {
     public Set<String> lootedChests = new LinkedHashSet<>();
     /** Caves whose ambushing trainer has been beaten. */
     public Set<String> ambushCleared = new LinkedHashSet<>();
+    /** SiegeKnights still in Sanctuary City after the opening (sprite ids: pyla, tweeg, glacia, ser-airek).
+     *  Talking to one sends them home; leaving the city sends the rest. Empty on saves from before the scene. */
+    public Set<String> cityKnights = new LinkedHashSet<>();
 
     public int gold;
     public String lastMessage = "";

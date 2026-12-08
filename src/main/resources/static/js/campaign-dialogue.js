@@ -275,19 +275,82 @@
     }));
   });
 
+  /**
+   * A SiegeKnight in Sanctuary City after the opening: a short chat at their errand, then they leave for their realm
+   * (campaign.js sends them out of the gate whichever way the talk ends). Context: partner (the freed Siegeling that
+   * went with this Knight, '' for the Knight who shares the starter's affinity) and starter (Bob's partner).
+   * lines: { hello, errand, partner, yours, advice, bye }
+   */
+  function cityKnight(name, place, lines) {
+    return {
+      speaker: name, role: 'SiegeKnight · ' + place,
+      nodes: {
+        start: {
+          say: lines.hello,
+          choices: [
+            { text: 'What brings you here?', next: 'errand' },
+            { text: 'How is {partner} settling in?', next: 'partner', if: 'partner' },
+            { text: 'What do you think of {starter}?', next: 'yours', if: '!partner' },
+            { text: 'Any advice before I head out?', next: 'advice' },
+            { text: 'Safe travels!', next: 'bye' }
+          ]
+        },
+        errand: { say: lines.errand, choices: [{ text: 'Back.', next: 'start' }] },
+        partner: { say: lines.partner, choices: [{ text: 'Back.', next: 'start' }] },
+        yours: { say: lines.yours, choices: [{ text: 'Back.', next: 'start' }] },
+        advice: { say: lines.advice, choices: [{ text: 'Thanks.', next: 'start' }] },
+        bye: { say: lines.bye, choices: [{ text: 'See you there.', act: 'end' }] }
+      }
+    };
+  }
+  TREES['city-ser-airek'] = cityKnight('Ser Airek', 'Arena steps', {
+    hello: 'Ser Airek looks up from the Arena ledger. “Squire. The clerk wants every Siegeling’s name, element and favourite snack. I am on page three.”',
+    errand: '“Every Knight registers their team at the Sanctuary Arena before going home, so the realms know who travels under the Charter. You will register yours at the Arena gate too.”',
+    partner: '“{partner} has not stopped circling my head since we left the road. The wind chose well, I think.”',
+    yours: '“{starter} flew straight to you on the road. I have seen Knights wait years for a bond like that. Keep it close.”',
+    advice: '“Zephyr Reach is west along the Wildlands road. Beat the rival squire who guards the road first; they stand there for a reason.”',
+    bye: '“There. The team is registered. The winds are turning west, and so am I. Come find me in Zephyr Reach, Squire.”'
+  });
+  TREES['city-pyla'] = cityKnight('Lady Pyla', 'Ember & Anvil', {
+    hello: 'Pyla twirls a freshly sharpened blade outside the forge. “Squire! Rowan finally fixed the nick I put in this on a raider’s helmet.”',
+    errand: '“Team registered, blade sharpened, and Rowan paid back in gossip. That is a good morning in Sanctuary City.”',
+    partner: '“{partner} tried to eat a hot coal off the forge floor. I like this one already.”',
+    yours: '“{starter} has a spark, Squire. Feed it, train it, and never let anyone tell you it is too small.”',
+    advice: '“Emberfall is east along the Cinderwood Road. Pack something that can stand up to water. Trust me.”',
+    bye: '“Right! The forges of Emberfall will not light themselves. Do not keep me waiting too long, Squire.”'
+  });
+  TREES['city-tweeg'] = cityKnight('Tweeg', 'Sunleaf Provisions', {
+    hello: 'Tweeg is juggling three seed pouches outside Sunleaf Provisions. “Squire! Mira has the good moss-bread in today.”',
+    errand: '“Registered my team at the Arena, and now I am stocking up for the long walk to Rootwild. Seeds, snacks, more snacks.”',
+    partner: '“{partner} has already buried two of my snacks for later. A true Rootwild spirit.”',
+    yours: '“{starter} dug its heels in and picked you. Roots like that do not let go, Squire.”',
+    advice: '“Rootwild lies south-east past the Wildlands crossroads. Earth holds firm, but watch for anything that flies.”',
+    bye: '“Pack is full and the roots are calling. Come visit Rootwild, Squire. Bring your boots, it gets muddy.”'
+  });
+  TREES['city-glacia'] = cityKnight('Glacia', 'the fountain', {
+    hello: 'Glacia trails her fingers in the fountain. “This city is far too warm, Squire. The water helps.”',
+    errand: '“Our teams are registered at the Arena. I came to sit by the water for a moment before the long road north.”',
+    partner: '“{partner} keeps breathing frost on the fountain to make little ice boats. Frostveil will suit it.”',
+    yours: '“{starter} did not even shiver when it chose you. That is rare. Be patient with it, and it will be patient with you.”',
+    advice: '“Frostveil is north along the Frostpine Trail. Patience wins in the cold. Do not rush the ice.”',
+    bye: '“Rested enough. The north is waiting. I will see you in Frostveil, Squire, when you are ready.”'
+  });
+
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 
   function fits(cond, ctx) {
     if (!cond) return true;
     ctx = ctx || {};
-    if (cond === 'rallied') return !!ctx.rallied;
-    if (cond === '!rallied') return !ctx.rallied;
     var m = /^gold>=(\d+)$/.exec(cond);
-    return m ? (ctx.gold || 0) >= Number(m[1]) : true;
+    if (m) return (ctx.gold || 0) >= Number(m[1]);
+    // Any other condition is a context flag, optionally negated: 'rallied', '!partner'.
+    var neg = cond.charAt(0) === '!', key = neg ? cond.slice(1) : cond;
+    return neg ? !ctx[key] : !!ctx[key];
   }
 
   function fill(text, tree, ctx) {
-    return String(text).replace(/\{name\}/g, tree.speaker).replace(/\{city\}/g, tree.city || '').replace(/\{gold\}/g, String((ctx && ctx.gold) || 0));
+    return String(text).replace(/\{name\}/g, tree.speaker).replace(/\{city\}/g, tree.city || '').replace(/\{gold\}/g, String((ctx && ctx.gold) || 0))
+      .replace(/\{(\w+)\}/g, function (all, key) { return ctx && typeof ctx[key] === 'string' ? ctx[key] : all; });
   }
 
   /** Dialogue session: plain data, safe to serialise. */

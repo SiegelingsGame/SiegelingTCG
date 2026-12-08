@@ -2601,7 +2601,7 @@
       var x = a.x / S, z = a.y / S;
       if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label }); return; }
       if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
-      if (a.act === 'knight' || a.act === 'talk') {
+      if (a.act === 'knight' || a.act === 'talk' || a.act === 'city-knight') {
         if (KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
           self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.label }]);
           return;
@@ -3016,14 +3016,21 @@
   World3D.prototype._stepNpcs = function (dt, t) {
     var self = this;
     this.npcs.forEach(function (n) {
+      if (n.gone) return;
+      if (n.leaving && !n.moving) {
+        // Walking out (knightLeave): on to the next waypoint, or off the map at the last one.
+        var next = n.leaving.shift();
+        if (next) { n.tx = next[0]; n.tz = next[1]; n.moving = true; }
+        else { n.gone = true; self.scene.remove(n.a.mesh); self.scene.remove(n.a.shadow); if (n.onGone) n.onGone(); return; }
+      }
       if (n.moving) {
         var dx = n.tx - n.x, dz = n.tz - n.z, d = Math.sqrt(dx * dx + dz * dz);
         if (d < 0.05) { n.moving = false; n.wait = 1.5 + self.rnd() * 3.5; }
         else {
-          var speed = n.kind === 'knight' ? 0.7 : 0.9;
+          var speed = n.leaving ? 2.6 : n.kind === 'knight' ? 0.7 : 0.9;
           var s = Math.min(d, speed * dt);
           var nx = n.x + dx / d * s, nz = n.z + dz / d * s;
-          if (self.isBlocked(nx, nz, 0.2)) { n.moving = false; n.wait = 0.8; }
+          if (!n.leaving && self.isBlocked(nx, nz, 0.2)) { n.moving = false; n.wait = 0.8; }
           else {
             n.x = nx; n.z = nz;
             if (n.kind === 'knight') {
@@ -3068,6 +3075,22 @@
       n.a.shadow.position.set(n.x, 0.012, n.z);
       self._animSiegeling(n.a, n.moving, n.left, t + n.phase);
     });
+  };
+
+  /**
+   * A named Knight walks out of the area along `path` (map px, the area's own coordinates, as in describeArea) and
+   * is removed at the end; their interact hotspot goes at once. Used when a Sanctuary Knight heads for their realm.
+   */
+  World3D.prototype.knightLeave = function (knightId, path, onGone) {
+    var S = AREA_PX, o = this.origin || { x: 0, z: 0 };
+    var n = (this.npcs || []).filter(function (q) { return q.kind === 'knight' && q.knightId === knightId && !q.gone; })[0];
+    this.npcHotspots = (this.npcHotspots || []).filter(function (h) { return h.id !== 'npc-' + knightId; });
+    this.circles = (this.circles || []).filter(function (c) { return !n || c.x !== n.hx || c.z !== n.hz; });
+    if (!n) { if (onGone) onGone(); return false; }
+    n.leaving = path.map(function (p) { return [o.x + p[0] / S, o.z + p[1] / S]; });
+    n.moving = false;
+    n.onGone = onGone;
+    return true;
   };
 
   /** state: { x, z, dir, walking, frame, nearId } — Bob's position in tile units. */

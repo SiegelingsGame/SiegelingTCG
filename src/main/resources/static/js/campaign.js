@@ -168,6 +168,40 @@
     paintPrologue();
   }
 
+  /**
+   * The seam between the paper prologue and the 2.5D city: the paper stage is lifted onto a fixed layer above the
+   * page, the city loads underneath, then the paper zooms through the gate and fades away. Returns the function that
+   * starts the zoom (call it once the city is showing), or null when there is no paper stage.
+   * Godot: a CanvasLayer snapshot of the diorama tweened (scale + modulate) over the newly loaded city scene.
+   */
+  function enterCityFromPaper() {
+    var screen = $('screenStart');
+    if (!screen || !screen.querySelector('.cm-paper')) return null;
+    // The prologue screen stays up as a fixed layer (its beat styles intact) while the city screen shows beneath.
+    screen.classList.add('is-exiting');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var scene = screen.querySelector('.cm-prologue-scene');
+    return function () {
+      // Bob walks up to the arch while the city builds, then the camera flies through the gate.
+      setTimeout(function () {
+        // Aim the zoom at the gate's arch, wherever the layout put it.
+        var gate = screen.querySelector('.pp-gatehouse');
+        if (gate && scene) {
+          var g = gate.getBoundingClientRect(), s = scene.getBoundingClientRect();
+          if (s.width && s.height) {
+            scene.style.transformOrigin = ((g.left + g.width / 2 - s.left) / s.width * 100).toFixed(1) + '% ' +
+              ((g.top + g.height * 0.72 - s.top) / s.height * 100).toFixed(1) + '%';
+          }
+        }
+        screen.classList.add('is-leaving');
+        setTimeout(function () {
+          screen.classList.remove('is-exiting', 'is-leaving');
+          if (scene) scene.style.transformOrigin = '';
+        }, reduce ? 0 : 1300);
+      }, reduce ? 0 : 900);
+    };
+  }
+
   /** The title scene and Pyla's welcome (campaign-intro.js), over the road scene. */
   function playIntro() {
     if (window.CampaignIntro) window.CampaignIntro.play();
@@ -179,7 +213,7 @@
      Knight of its element feels the shared affinity and invites him to their
      Land, which is the opening quest (CampaignService#start, run.opening).
      The last two beats are spoken by that Knight (AFFINITY_KNIGHT). */
-  var PROLOGUE_ORDER = ['approach', 'ambush', 'secured', 'squires', 'shy', 'choose', 'affinity', 'invite'];
+  var PROLOGUE_ORDER = ['approach', 'ambush', 'secured', 'squires', 'shy', 'choose', 'affinity', 'invite', 'depart', 'arrive'];
   var PROLOGUE = {
     approach: ['Squire Bob', 'The road to Sanctuary City is blocked. Four SiegeKnights up ahead, and raiders hauling caged Siegelings!', 'Approach'],
     ambush: ['Pyla', 'Drop those cages, raiders! Tweeg, take the left. Glacia, freeze their boots. Airek, with me!', 'Watch them fight'],
@@ -188,7 +222,10 @@
     shy: ['', 'The Siegelings shy away from the grabbing hands. Four small faces turn toward you, the quiet squire at the back.', 'Kneel down'],
     choose: ['Glacia', 'Gently, Squire. Hold out your hand. Only one will come to you, so choose the one that calls to you.', 'Reach out'],
     affinity: ['', '', 'An affinity?'],
-    invite: ['', '', 'Set out']
+    invite: ['', '', 'Set out'],
+    // The road to the city: the freed Siegelings go home with the Knight of their element, Bob follows the party.
+    depart: ['', 'The Knights gather the freed Siegelings. Each one trots to the Knight who shares its element, and the party sets off up the road.', 'Follow them'],
+    arrive: ['Squire Bob', 'Sanctuary City! The Knights are off to the Arena to register their teams before they head home. Maybe I can catch them in town.', 'Enter the city']
   };
   /** The Knight of each starter element, who speaks the affinity and invite beats. */
   var AFFINITY_KNIGHT = {
@@ -432,6 +469,8 @@
       updatePlace('/api/campaign/cave/loot', { chestId: actor.chestId });
     } else if (act === 'villager') {
       talkTo(actor.person, actor, null);
+    } else if (act === 'city-knight') {
+      talkToCityKnight(actor);
     } else if (act === 'legendary') {
       openPreBattle({ kind: act }, actor.label);
     } else if (act === 'temple') {
@@ -469,8 +508,41 @@
     }
   }
 
-  /** Opens a dialogue tree; the 'battle' choice runs `fight`, 'shop' opens the keeper's menu. */
-  function talkTo(treeId, actor, fight) {
+  /** The Knight of each element, as sprite ids (the Knights who walk into Sanctuary City with Bob). */
+  var KNIGHT_OF_ELEMENT = { FIRE: 'pyla', EARTH: 'tweeg', ICE: 'glacia', WIND: 'ser-airek' };
+
+  /** Name of the freed Siegeling that went with this Knight ('' for the Knight who shares the starter's affinity). */
+  function knightPartner(knightId) {
+    var run = state.run || {}, name = '';
+    ((state.options && state.options.starters) || []).forEach(function (s) {
+      if (s.id !== run.starterId && KNIGHT_OF_ELEMENT[String(s.element || '').toUpperCase()] === knightId) name = s.name;
+    });
+    return name;
+  }
+
+  /**
+   * A Knight in Sanctuary City after the opening: a short chat at their errand, then (however the talk ends) the
+   * server lets them go and they walk out through the south gate for their realm.
+   */
+  function talkToCityKnight(actor) {
+    var id = actor.person;
+    talkTo('city-' + id, actor, null, { partner: knightPartner(id), starter: starterName(state.run && state.run.starterId) }, function () {
+      var ow = state.overworld, spot = window.CampaignAdventureMap.cityKnightSpots && window.CampaignAdventureMap.cityKnightSpots[id];
+      // Out of reach at once: no second prompt while they walk away.
+      if (ow && ow.area) ow.area.actors = ow.area.actors.filter(function (a) { return a !== actor; });
+      if (ow && ow.near === actor) { ow.near = null; syncActButton(null); }
+      var w3 = ow && ow.world3d;
+      if (w3 && w3.knightLeave && spot) w3.knightLeave(id, spot[3]);
+      api('/api/campaign/city-knight', { method: 'POST', body: { knightId: id } }).then(function (run) {
+        // Keep the scene as it is (the Knight is already walking away); the next load leaves them out.
+        state.run = run;
+        if (ow && ow.setBanner && run.lastMessage) ow.setBanner(run.lastMessage);
+      }).catch(function (e) { toast(e.message); });
+    });
+  }
+
+  /** Opens a dialogue tree; the 'battle' choice runs `fight`, 'shop' opens the keeper's menu. `after` runs when it closes. */
+  function talkTo(treeId, actor, fight, extra, after) {
     var D = window.CampaignDialogue, ow = state.overworld;
     if (!D || !window.CampaignDialogueBox) { fight && fight(); return; }
     if (!D.trees[treeId]) treeId = 'town-talk';
@@ -480,10 +552,13 @@
       setOverworldActive(!menuOpen());
       if (act === 'battle' && cb && cb.fight) cb.fight();
       else if (act === 'shop' && cb && cb.shop) cb.shop();
+      if (cb && cb.after) cb.after(act);
     });
-    state.talkAct = { fight: fight, shop: function () { openMenu('room:' + actor.roomId); } };
+    state.talkAct = { fight: fight, after: after, shop: function () { openMenu('room:' + actor.roomId); } };
     setOverworldActive(false);
-    state.talk.open(treeId, { gold: state.run.gold, rallied: (state.run.ralliedLandIds || []).indexOf(actor.landId || (actor.person && ({ pyla: 'fire', 'ser-airek': 'wind', glacia: 'ice', tweeg: 'earth' })[actor.person])) >= 0 });
+    var ctx = { gold: state.run.gold, rallied: (state.run.ralliedLandIds || []).indexOf(actor.landId || (actor.person && ({ pyla: 'fire', 'ser-airek': 'wind', glacia: 'ice', tweeg: 'earth' })[actor.person])) >= 0 };
+    Object.keys(extra || {}).forEach(function (k) { ctx[k] = extra[k]; });
+    state.talk.open(treeId, ctx);
   }
 
   // The action flank names what is in reach with a matching glyph; idle, it reads as a
@@ -491,7 +566,7 @@
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
-    talk: '\u275D', villager: '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
+    talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726'
   };
   function syncActButton(near, text) {
@@ -1853,7 +1928,11 @@
         return api('/api/campaign/start', {
           method: 'POST',
           body: { starterId: state.selectedStarter, playerName: 'Squire' }
-        }).then(applyRun);
+        }).then(function (run) {
+          var paper = enterCityFromPaper();
+          applyRun(run);
+          if (paper) paper();
+        });
       });
     });
     var worldClose = $('cmWorldClose');

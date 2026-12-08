@@ -91,6 +91,12 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.setArea(token, str(req, "area"))));
     }
 
+    @PostMapping("/api/campaign/city-knight")
+    public Map<String, Object> cityKnight(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                          @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.meetCityKnight(token, str(req, "knightId"))));
+    }
+
     @PostMapping("/api/campaign/room")
     public Map<String, Object> room(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                     @RequestBody Map<String, Object> req) {

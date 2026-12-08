@@ -126,14 +126,27 @@
     citizen('guard', 59, 1.1, [[684, 898], [684, 984, 1.5], [757, 984], [757, 898, .8]])
   ];
 
+  // Where each SiegeKnight runs an errand in Sanctuary City after the opening (run.cityKnights): the Arena steps,
+  // the forge, the provisions shop and the fountain. Talking to one, or leaving the city, sends them home.
+  // [x, y, name, the way out along the streets to the south gate (map px)]
+  const CITY_KNIGHT_SPOTS = {
+    'ser-airek': [806, 318, 'Ser Airek', [[720, 340], [720, 1220]]],
+    pyla: [1108, 702, 'Lady Pyla', [[1020, 702], [1020, 755], [720, 760], [720, 1220]]],
+    tweeg: [332, 702, 'Tweeg', [[420, 702], [420, 755], [720, 760], [720, 1220]]],
+    glacia: [792, 690, 'Glacia', [[760, 700], [740, 790], [720, 1220]]]
+  };
+
   function sanctuary(run) {
     const gate = { ...prop(720, 996, 'sanctuary-gate', 394, 180), passage: 64 };
+    const knights = (run.cityKnights || []).filter(id => CITY_KNIGHT_SPOTS[id])
+      .map(id => trainer(CITY_KNIGHT_SPOTS[id][0], CITY_KNIGHT_SPOTS[id][1], CITY_KNIGHT_SPOTS[id][2], 'city-knight', { person: id }));
     return {
       id: 'sanctuary', name: 'Sanctuary City', palette: 'city', width: 1440, height: 1120,
       spawn: [720, 905], citizens: SANCTUARY_TOWNSFOLK,
       actors: [
         trainer(720, 1015, 'The Wildlands', 'woods', { portal: true, entrance: true }),
         trainer(720, 270, 'Manage ArenaTeam', 'preset', { portal: true }),
+        ...knights,
         ...(run.rooms || []).filter(room => room.area === 'sanctuary' && CampaignRooms.doors[room.id])
           .map(room => {
             const door = CampaignRooms.doors[room.id];
@@ -523,7 +536,7 @@
     actionLabel(actor) {
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
-      if (actor.act === 'villager') return 'Talk to ' + actor.label;
+      if (actor.act === 'villager' || actor.act === 'city-knight') return 'Talk to ' + actor.label;
       if (actor.act === 'wild-foe' || actor.act === 'knight' || actor.act === 'rival' || actor.act === 'road-rival') {
         return 'Challenge ' + actor.label;
       }
@@ -1018,5 +1031,6 @@
   };
   // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
   AdventureMap.describeArea = describeArea;
+  AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
   window.CampaignAdventureMap = AdventureMap;
 })();
