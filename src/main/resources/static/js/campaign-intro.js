@@ -928,10 +928,8 @@
         : cutout('pp-knight', src, 8 + i * 9, i % 2 ? 70 : 10, 24, i * 0.14, 'knights');
     });
     if (story) {
-      // Bob up front; two other squires of the Order wait for the cages to open.
-      html += cutout('pp-bob', ART.squire, null, 0, 22, 0.1, 'meadow', '<b class="pp-bubble">!</b>') +
-        cutout('pp-squire is-mara', ART.squire, null, 0, 20, 0, 'squires') +
-        cutout('pp-squire is-corwin', ART.squire, null, 0, 19, 0.15, 'squires');
+      // Bob up front.
+      html += cutout('pp-bob', ART.squire, null, 0, 22, 0.1, 'meadow', '<b class="pp-bubble">!</b>');
     } else {
       html += cutout('pp-bob', ART.squire, 41, -260, 21, 0.2, 'standoff', '<b class="pp-bubble">?</b>');
     }

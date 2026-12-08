@@ -119,13 +119,14 @@ the action sheet (`actions.webp`: idle, walk, attack, cheer, hurt, fainted, 4 fr
 ### Quest 1: The first four Sigils
 
 #### 1.1 Prologue: the Old South Road ✅
-Bob tags along with four SiegeKnights and the Order's squires. They find Siegelings caught in raider
-cage traps and lie in wait. The raiders return and are beaten, and the cages open. The freed Siegelings
-shy away from the squires, but one comes to Bob: the starter pick. The Knight of that element (Bob's
-affinity Knight) invites him along. The named rivals are **not** in this scene.
-- Paper pop-up diorama, beats `approach → ambush → secured → squires → shy → choose → affinity → invite`.
+Bob tags along with four SiegeKnights. They find Siegelings caught in raider cage traps and lie in wait.
+The raiders return and are beaten, and the Knights open the cages. The freed Siegelings turn to Bob and one
+comes to him: the starter pick. The Knight of that element (Bob's affinity Knight) invites him along. The
+other three bond with the Knights of their elements and leave with them. No other squires are in this
+scene, and the named rivals are **not** in it either.
+- Paper pop-up diorama, beats `approach → ambush → secured → shy → choose → affinity → invite → depart → arrive`.
 - Code: `js/campaign.js` (`PROLOGUE`, `PROLOGUE_ORDER`), `js/campaign-intro.js` (`paperStage`), `css/campaign.css` (`.pp-story`).
-- PRs: #1385 ✅, #1386 (cutouts in rows of depth) ✅.
+- PRs: #1385 ✅, #1386 (cutouts in rows of depth) ✅, #1395 (depth drawn in 2D for iPhone) ✅, squires removed 🔶.
 
 #### 1.2 To Sanctuary City ✅
 The three Siegelings Bob didn't pick go with the Knights of their elements. The party walks to Sanctuary

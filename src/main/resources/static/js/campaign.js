@@ -247,23 +247,23 @@
   }
 
   /* The opening, one beat per tap: [speaker ('' = narration), line, button].
-     Four SiegeKnights subdue the raiders and the freed Siegelings shy away from
-     the Order's squires. One of them comes to Bob: the starter he picks. The
-     Knight of its element feels the shared affinity and invites him to their
-     Land, which is the opening quest (CampaignService#start, run.opening).
+     Four SiegeKnights subdue the raiders and open the cages. The freed Siegelings
+     turn to Bob and one comes to him: the starter he picks. The Knight of its
+     element feels the shared affinity and invites him to their Land, which is the
+     opening quest (CampaignService#start, run.opening). The other three bond with
+     the Knights of their elements and leave with them (depart).
      The last two beats are spoken by that Knight (AFFINITY_KNIGHT). */
-  var PROLOGUE_ORDER = ['approach', 'ambush', 'secured', 'squires', 'shy', 'choose', 'affinity', 'invite', 'depart', 'arrive'];
+  var PROLOGUE_ORDER = ['approach', 'ambush', 'secured', 'shy', 'choose', 'affinity', 'invite', 'depart', 'arrive'];
   var PROLOGUE = {
     approach: ['Squire Bob', 'The road to Sanctuary City is blocked. Four SiegeKnights up ahead, and raiders hauling caged Siegelings!', 'Approach'],
     ambush: ['Pyla', 'Drop those cages, raiders! Tweeg, take the left. Glacia, freeze their boots. Airek, with me!', 'Watch them fight'],
-    secured: ['Ser Airek', 'That is the last of them, bound and beaten. Squires! Open the cages and see if any of these Siegelings will bond with you.', 'Free the captives'],
-    squires: ['Squire Mara', 'Over here, little one! Come on, I have treats. Pick me!', 'Keep watching'],
-    shy: ['', 'The Siegelings shy away from the grabbing hands. Four small faces turn toward you, the quiet squire at the back.', 'Kneel down'],
+    secured: ['Ser Airek', 'That is the last of them, bound and beaten. Open the cages. Gently, now, they have had a fright.', 'Free the captives'],
+    shy: ['', 'The cages fall open. Four small Siegelings tumble out, look past the Knights, and turn toward you, the quiet squire at the back.', 'Kneel down'],
     choose: ['Glacia', 'Gently, Squire. Hold out your hand. Only one will come to you, so choose the one that calls to you.', 'Reach out'],
     affinity: ['', '', 'An affinity?'],
     invite: ['', '', 'Set out'],
     // The road to the city: the freed Siegelings go home with the Knight of their element, Bob follows the party.
-    depart: ['', 'The Knights gather the freed Siegelings. Each one trots to the Knight who shares its element, and the party sets off up the road.', 'Follow them'],
+    depart: ['', 'The other three Siegelings each trot to the SiegeKnight who shares their element and bond with them on the spot. Then the party sets off up the road.', 'Follow them'],
     arrive: ['Squire Bob', 'Sanctuary City! The Knights are off to the Arena to register their teams before they head home. Maybe I can catch them in town.', 'Enter the city']
   };
   /** The Knight of each starter element, who speaks the affinity and invite beats. */
