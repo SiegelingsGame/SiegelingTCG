@@ -1547,11 +1547,27 @@ body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
 
 .cm-talk { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px calc(var(--sn-dock-h, 88px) + 14px); background: linear-gradient(180deg, transparent 40%, #0007); }
 .cm-talk[hidden] { display: none; }
-.cm-talk-card { position: relative; width: min(560px, 100%); padding: 22px 16px 14px; border: 3px solid #fff3d0; border-radius: 18px; background: linear-gradient(180deg, #fff7e2, #f1dfb8); color: #2c2118; box-shadow: 0 5px 0 #1a1020, 0 14px 30px #0008; }
-.cm-talk-plate { position: absolute; left: 14px; top: -16px; padding: 4px 14px; border: 2px solid #fff3d0; border-radius: 999px; background: linear-gradient(100deg, #1f3b57, #6a2f66 62%, #c4582f); box-shadow: 0 3px 0 #1a1020; display: flex; align-items: baseline; gap: 8px; }
-.cm-talk-plate b { font: 700 16px var(--cm-serif); color: #fff3d0; }
-.cm-talk-plate small { font: 600 10px ui-sans-serif, system-ui; color: #ffe08a; }
-.cm-talk-text { margin: 0; min-height: 3.6em; font: 600 15px/1.45 ui-sans-serif, system-ui; }
+.cm-talk-card { box-sizing: border-box; position: relative; width: min(560px, 100%); padding: 22px 16px 14px; border: 3px solid #fff3d0; border-radius: 18px; background: linear-gradient(180deg, #fff7e2, #f1dfb8); color: #2c2118; box-shadow: 0 5px 0 #1a1020, 0 14px 30px #0008; }
+.cm-talk-plate { position: absolute; max-width: calc(100% - 28px); box-sizing: border-box; left: 14px; top: -16px; padding: 4px 14px; border: 2px solid #fff3d0; border-radius: 999px; background: linear-gradient(100deg, #1f3b57, #6a2f66 62%, #c4582f); box-shadow: 0 3px 0 #1a1020; display: flex; align-items: baseline; gap: 8px; }
+.cm-talk-plate[hidden], .cm-talk-portrait[hidden], .cm-talk-portrait img[hidden] { display: none; }
+.cm-talk-line { display: flex; align-items: center; gap: clamp(8px, 2.5vw, 14px); }
+.cm-talk-portrait {
+  position: relative; flex: 0 0 clamp(54px, 16vw, 82px); aspect-ratio: 1; display: grid; place-items: center;
+  overflow: hidden; border: 2px solid #463448; border-radius: 12px;
+  background: linear-gradient(145deg, #fff9e9, #e4d2ba); color: #695466;
+  box-shadow: 0 2px 0 #49384b33;
+}
+.cm-talk-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cm-talk-portrait-glyph { font-size: 23px; line-height: 1; }
+@media (max-height: 560px) {
+  .cm-talk-card { display: flex; flex-direction: column; max-height: calc(100% - 18px); }
+  .cm-talk-line { flex-shrink: 0; }
+  .cm-talk-card .cm-talk-choices { min-height: 0; overflow: auto; padding-bottom: 3px; }
+  .cm-talk-portrait { flex-basis: 52px; }
+}
+.cm-talk-plate b { flex-shrink: 0; font: 700 16px var(--cm-serif); color: #fff3d0; }
+.cm-talk-plate small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px ui-sans-serif, system-ui; color: #ffe08a; }
+.cm-talk-text { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: 0; min-height: 3.6em; font: 600 15px/1.45 ui-sans-serif, system-ui; }
 .cm-talk-choices { display: grid; gap: 6px; margin-top: 10px; }
 .cm-talk-choices button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 2px solid #2c2118; border-radius: 12px; background: #fff; color: #2c2118; font: 700 14px ui-sans-serif, system-ui; text-align: left; box-shadow: 0 3px 0 #2c2118; cursor: pointer; }
 .cm-talk-choices button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2c2118; }

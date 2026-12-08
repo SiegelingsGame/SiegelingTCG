@@ -70,3 +70,15 @@ Land backgrounds from `img/lands/{element}.webp`. Characters are OVERLAY cutouts
 - [x] Named realm NPCs: Lady Pyla (Fire), Ser Airek (Wind), Glacia (Ice) — Sanctuary walkabouts + home-realm duels
 - [ ] Full rival trainer scripts per Land (starter set ships)
 - [ ] Polished story VO / cutscenes
+
+
+## Walkabout visibility and dialogue portraits
+
+Sanctuary buildings and other eligible foreground structures have a soft visibility window
+around Bob when they cover him. The rest of the building stays intact. This is a presentation
+effect only: paths, solid boundaries, and interactions do not change.
+
+Dialogue shows the current speaker's portrait from the character concept art when available.
+Portraits belong to the speaker, not the person who started the dialogue, so they update when
+the conversation changes hands. Narration and unidentified speakers do not reuse another
+character's face.

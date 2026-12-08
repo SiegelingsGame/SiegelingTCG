@@ -599,19 +599,93 @@
     return g;
   }
 
+  // A feathered viewport aperture around each party member. Dither coverage instead of blending
+  // whole structures: foreground roofs/masonry and their fold lines still sort and write depth
+  // normally outside the aperture, even when walls, eaves and gates overlap.
+  var CUTAWAY_GLSL = [
+    'uniform vec4 cutPlayer; uniform vec4 cutFollower;', // centre.xy, inverse radius.zw (UV)
+    'uniform vec2 cutPlayerDepth; uniform vec2 cutFollowerDepth;', // depth at centre, slope per UV y
+    'float cutCoverage(vec2 uv, float depth, vec4 lens, vec2 plane) {',
+    '  if (lens.z == 0.0) return 0.0;',
+    '  vec2 delta = uv - lens.xy;',
+    '  if (depth >= plane.x + delta.y * plane.y - 0.00001) return 0.0;',
+    '  vec2 q = delta * lens.zw;',
+    '  q *= q;',
+    '  return 1.0 - smoothstep(0.42, 1.0, dot(q, q));',
+    '}',
+    'float partyCutCoverage(vec2 uv, float depth) {',
+    '  return max(cutCoverage(uv, depth, cutPlayer, cutPlayerDepth),',
+    '             cutCoverage(uv, depth, cutFollower, cutFollowerDepth));',
+    '}'
+  ].join('\n');
+
+  World3D.prototype._cutawayMaterial = function (m) {
+    if (m.userData.partyCutaway) return;
+    m.userData.partyCutaway = true;
+    var uniforms = this._cutaway;
+    m.onBeforeCompile = function (sh) {
+      Object.assign(sh.uniforms, uniforms);
+      sh.fragmentShader = 'uniform vec2 cutResolution;\n' + CUTAWAY_GLSL + '\n' + sh.fragmentShader;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', [
+        '#include <clipping_planes_fragment>',
+        'float cut = partyCutCoverage(gl_FragCoord.xy / cutResolution, gl_FragCoord.z);',
+        'if (cut > 0.0) {',
+        '  float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));',
+        '  if (grain < cut) discard;',
+        '}'
+      ].join('\n'));
+    };
+    m.customProgramCacheKey = function () { return 'campaign-party-cutaway'; };
+  };
+
+  World3D.prototype._cutawayPart = function (part) {
+    part.userData.building = true;
+    var self = this;
+    [].concat(part.material).forEach(function (m) { self._cutawayMaterial(m); });
+    part.children.forEach(function (line) { if (line.isLineSegments) self._cutawayMaterial(line.material); });
+  };
+
+  function cutawayProject(out, mesh, camera, x, y) {
+    return out.set(x, y, 0).applyMatrix4(mesh.matrixWorld).project(camera).multiplyScalar(0.5).addScalar(0.5);
+  }
+
+  World3D.prototype._placeCutaway = function (actor, lens, plane, player) {
+    if (!actor || !actor.mesh.visible) { lens.set(0, 0, 0, 0); return; }
+    var mesh = actor.mesh, v = this._cutawayScratch, camera = this.camera;
+    mesh.updateMatrixWorld();
+    // The atlas has padding around Bob; strips and overlay sprites carry their own frames.
+    var low = cutawayProject(v[0], mesh, camera, 0, player ? 0.025 : 0);
+    var high = cutawayProject(v[1], mesh, camera, 0, player ? 0.69 : 1);
+    var half = cutawayProject(v[2], mesh, camera, 0.5, 0.5);
+    var h = high.y - low.y;
+    if (h <= 0 || low.z < 0 || low.z > 1) { lens.set(0, 0, 0, 0); return; }
+    var cx = (low.x + high.x) * 0.5, cy = (low.y + high.y) * 0.5;
+    // Don't collapse the reveal while the cutout animates its paper flip edge-on.
+    var flatWidth = actor.flipAt != null ? actor.flipW : mesh.scale.x;
+    var rx = Math.abs(half.x - cx) * flatWidth / Math.max(0.001, mesh.scale.x) * (player ? 0.88 : 1.45);
+    rx = Math.max(rx, h * this._h / this._w * 0.45);
+    lens.set(cx, cy, 1 / rx, 1 / (0.82 * h));
+    plane.set((low.z + high.z) * 0.5, (high.z - low.z) / h);
+  };
+
   // ------------------------------------------------------------------ post (grade + soft vignette; no tilt-shift — clarity first)
   var POST_FS = [
     'uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float ink; uniform vec2 res; uniform vec3 grade; uniform float night; varying vec2 vUv;',
-    'float lin(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return (2.0 * 0.5 * 120.0) / (120.0 + 0.5 - z * (120.0 - 0.5)); }',
+    CUTAWAY_GLSL,
+    'float linearDepth(float rawDepth) { float z = rawDepth * 2.0 - 1.0; return (2.0 * 0.5 * 120.0) / (120.0 + 0.5 - z * (120.0 - 0.5)); }',
+    'float lin(vec2 uv) { return linearDepth(texture2D(tDepth, uv).x); }',
     'float ph(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
     'void main() {',
     '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
     '  // Papercraft ink: a dark outline wherever depth jumps (the silhouettes of props, trees and cut-outs).',
     '  if (ink > 0.0) {',
-    '    float d0 = lin(vUv), e = 0.0; vec2 px = ink / res;',
+    '    float depth = texture2D(tDepth, vUv).x;',
+    '    float d0 = linearDepth(depth), e = 0.0; vec2 px = ink / res;',
     '    e = max(e, lin(vUv + vec2(px.x, 0.0)) - d0); e = max(e, lin(vUv - vec2(px.x, 0.0)) - d0);',
     '    e = max(e, lin(vUv + vec2(0.0, px.y)) - d0); e = max(e, lin(vUv - vec2(0.0, px.y)) - d0);',
-    '    float edge = smoothstep(0.05, 0.12, e / d0);',
+    // Dither pixels are not a physical fold. Keep ink on real edges outside the aperture.
+    '    float cut = partyCutCoverage(vUv, depth);',
+    '    float edge = smoothstep(0.05, 0.12, e / d0) * (1.0 - smoothstep(0.0, 0.12, cut));',
     '    c = mix(c, vec3(0.17, 0.13, 0.2), edge * 0.85);',
     '  }',
     '  // Night lamps alone keep a mild bloom; daytime stays sharp.',
@@ -674,8 +748,16 @@
     // Depth for the papercraft ink outline in the post pass. Godot: a screen-space edge shader reading DEPTH_TEXTURE.
     this.rt.depthTexture = new THREE.DepthTexture(4, 4);
     this.rt.depthTexture.type = THREE.UnsignedIntType;
+    this._cutaway = {
+      cutResolution: { value: new THREE.Vector2(4, 4) },
+      cutPlayer: { value: new THREE.Vector4(0, 0, 0, 0) },
+      cutFollower: { value: new THREE.Vector4(0, 0, 0, 0) },
+      cutPlayerDepth: { value: new THREE.Vector2() },
+      cutFollowerDepth: { value: new THREE.Vector2() }
+    };
+    this._cutawayScratch = [V3(0, 0, 0), V3(0, 0, 0), V3(0, 0, 0)];
     this.post = new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture }, ink: { value: 0 }, res: { value: new THREE.Vector2(4, 4) }, grade: { value: V3(1, 1, 1) }, night: { value: 0 } },
+      uniforms: Object.assign({ tDiffuse: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture }, ink: { value: 0 }, res: { value: new THREE.Vector2(4, 4) }, grade: { value: V3(1, 1, 1) }, night: { value: 0 } }, this._cutaway),
       vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false
     });
     this.postScene = new THREE.Scene();
@@ -780,6 +862,7 @@
     var bw = Math.max(1, Math.round(w * pr)), bh = Math.max(1, Math.round(h * pr));
     this.rt.setSize(bw, bh);
     this.post.uniforms.res.value.set(bw, bh);
+    this._cutaway.cutResolution.value.set(bw, bh);
     this.post.uniforms.ink.value = Math.max(1.5, pr * 1.6);   // outline width in buffer pixels
     this.camera.aspect = w / h;
     this.camera.fov = this._fov();
@@ -793,7 +876,7 @@
   // ------------------------------------------------------------------ scene lifecycle
   World3D.prototype._newScene = function (lookKey, mapW, mapH, seed) {
     this._disposeScene();
-    this._pop = null; this._popPending = false; this._popOnly = [];   // pop-up pieces that are not fade-out buildings
+    this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
     var L = this.L = LOOK[lookKey] || LOOK.oasis;
     this.mapW = mapW; this.mapH = mapH;
     this.rnd = rng(seed);
@@ -1001,10 +1084,7 @@
 
   // ------------------------------------------------------------------ buildings
   World3D.prototype._register = function (def, parts, bounds, approach) {
-    parts.forEach(function (p) {
-      p.userData.building = true;   // see-through only to fade when it hides the player; inkScene still inks it
-      [].concat(p.material).forEach(function (m) { m.transparent = true; });
-    });
+    parts.forEach(this._cutawayPart, this);
     // The prompt fires within reach of the approach point, so it must be standable.
     for (var nudge = 0; nudge < 8 && this.isBlocked(approach[0], approach[1]); nudge++) approach[1] += 0.25;
     var entry = {
@@ -1473,6 +1553,7 @@
       var w = 1.5 + r() * 0.7, d = 1.3 + r() * 0.5, h = 1.0 + r() * 0.6;
       var hs = self._paperHouse(w, d, h, th.wall, i % 2 ? th.roof : self._tint(th.roof, 0.12));
       add(hs, sp[0], sp[1], true, (r() - 0.5) * 0.18);
+      hs.traverse(function (part) { if (part.isMesh) self._cutawayPart(part); });
       self._solidRect(x + sp[0] - w * K / 2 - 0.1, z + sp[1] - d * K / 2 - 0.1, x + sp[0] + w * K / 2 + 0.1, z + sp[1] + d * K / 2 + 0.1);
     });
     var top = 2.2;
@@ -2581,22 +2662,21 @@
       if (p.art === 'house') {
         var w = Math.max(3, Math.min(6, Math.round(tw * 0.85))), d = Math.max(3, Math.min(5, Math.round(th * 0.6)));
         self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme });
-        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
+        self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'arena') {
         self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
-        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
+        self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'shrine') {
         self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
-        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
+        self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'fountain') {
         self._fountain(cx, bz - th * 0.3);
       } else if (p.art === 'waystone' && !city && aactors.some(function (a) { return a.act === 'realms'; })) {
         return; // the Caravan post's paper camp stands here instead
       } else if (p.art === 'pillar' || p.art === 'waystone') {
         self._obelisk({ id: id, x: cx, z: bz - 0.4, glow: '#9cff9c', h: p.art === 'pillar' ? 1.8 : 2.6 });
-        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
+        self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'sanctuary-gate') {
-        // Stays registered (no act, no label): like the walls, it fades when it stands between the camera and Bob.
         self._gate({ id: id, x: cx, z: bz - 0.6, span: Math.max(2.4, tw * 0.6) });
       }
     });
@@ -2604,7 +2684,7 @@
     fillers.forEach(function (f, i) {
       var x0 = Math.round(f.rect[0] / S), z0 = Math.round(f.rect[1] / S);
       self._house({ id: area.id + '-home' + i, x: x0, z: z0, w: f.w, d: f.d, wallH: f.wallH, theme: f.theme, awning: i % 3 === 0 ? ['#c0392b', '#f4e8d0'] : null });
-      self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
+      self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
     });
     // Natural clutter: bushes beside houses, flower patches, rocks, crates and barrels near doors.
     (function () {
@@ -3331,23 +3411,10 @@
     this.sun.target.position.copy(this.camLook);
     this.sun.target.updateMatrixWorld();
 
-    var sight = this.camPos.clone().sub(tgt), distance = sight.length();
-    this._cutTrees(tgt, sight, first);
-    var ray = new THREE.Ray(tgt, sight.clone().normalize()), box = new THREE.Box3(), hit = V3(0, 0, 0);
-    this.buildings.forEach(function (bd) {
-      box.min.set(bd.x0 - 0.3, 0, bd.z0 - 0.3);
-      box.max.set(bd.x1 + 0.3, bd.top, bd.z1 + 0.3);
-      var hides = box.containsPoint(tgt) || (ray.intersectBox(box, hit) && hit.distanceToSquared(tgt) < distance * distance);
-      var op = hides ? 0.12 : 1;
-      bd.parts.forEach(function (part) {
-        var mo = 1;
-        [].concat(part.material).forEach(function (m) {
-          m.opacity += (op - m.opacity) * (hides ? 0.35 : 0.15); mo = m.opacity;
-          m.depthWrite = mo > 0.6;   // a faded wall must not write depth, or the ink pass outlines its ghost
-        });
-        part.children.forEach(function (c) { if (c.isLineSegments) c.visible = mo > 0.6; });   // ink fades with its wall
-      });
-    });
+    this._cutTrees(tgt, this.camPos.clone().sub(tgt), first);
+    var cutaway = this._cutaway;
+    this._placeCutaway(p, cutaway.cutPlayer.value, cutaway.cutPlayerDepth.value, true);
+    this._placeCutaway(f, cutaway.cutFollower.value, cutaway.cutFollowerDepth.value, false);
 
     if (this.motes) {
       var mp = this.motes.geometry.attributes.position;
@@ -3392,7 +3459,8 @@
   var INK = new THREE.LineBasicMaterial({ color: col('#2b2233'), transparent: true, opacity: 0.75 });
   World3D.prototype.inkScene = function () {
     if (!this.scene) return;
-    var todo = [], cache = {};
+    var todo = [], cache = {}, self = this;
+    var buildingInk;
     // See-through effects (beams, glows, markers) must not write depth, or the post pass inks their outline.
     this.scene.traverse(function (o) {
       [].concat(o.material || []).forEach(function (m) {
@@ -3410,7 +3478,11 @@
     });
     todo.forEach(function (o) {
       var key = o.geometry.uuid, eg = cache[key] || (cache[key] = new THREE.EdgesGeometry(o.geometry, 30));
-      var line = new THREE.LineSegments(eg, INK);
+      if (o.userData.building && !buildingInk) {
+        buildingInk = INK.clone();
+        self._cutawayMaterial(buildingInk);
+      }
+      var line = new THREE.LineSegments(eg, o.userData.building ? buildingInk : INK);
       line.raycast = function () {};
       o.add(line);
     });

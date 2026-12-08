@@ -2,6 +2,21 @@
 (function () {
   'use strict';
   var D = window.CampaignDialogue;
+  // Match the line's actual speaker, not the NPC who opened the conversation. Shared trees
+  // (e.g. New Knight) and individual story lines can change speakers without changing tree.
+  var PORTRAITS = new Map([
+    ['squire bob', 'squire-bob'], ['ser bob', 'squire-bob'], ['bob', 'squire-bob'],
+    ['tessa', 'tessa'], ['kellan', 'kellan'], ['milo', 'milo'], ['nia', 'nia'],
+    ['lady pyla', 'pyla'], ['ser airek', 'ser-airek'], ['glacia', 'glacia'],
+    ['tweeg', 'tweeg/portrait.webp'], ['raider', 'raider/portrait.webp']
+  ]);
+  var NON_SPEAKER = /^(?:narration|narrator|scene|townsfolk|unknown|new knight|\?+)$/i;
+
+  function portraitFor(speaker) {
+    var id = PORTRAITS.get(speaker.toLowerCase());
+    if (!id) return '';
+    return '/img/sprites/' + (id.indexOf('/') < 0 ? id + '/dialogue.webp' : id);
+  }
 
   function Box(host, onAct) {
     this.onAct = onAct;
@@ -9,14 +24,23 @@
     this.el.className = 'cm-talk';
     this.el.hidden = true;
     this.el.innerHTML = '<div class="cm-talk-card" role="dialog" aria-live="polite">' +
-      '<div class="cm-talk-plate"><b></b><small></small></div><p class="cm-talk-text"></p>' +
+      '<div class="cm-talk-plate"><b></b><small></small></div>' +
+      '<div class="cm-talk-line"><span class="cm-talk-portrait" aria-hidden="true" hidden>' +
+      '<span class="cm-talk-portrait-glyph">❧</span><img alt="" decoding="async" hidden></span>' +
+      '<p class="cm-talk-text"></p></div>' +
       '<div class="cm-talk-choices"></div><span class="cm-talk-more" aria-hidden="true">▼</span></div>';
     host.appendChild(this.el);
     this.nameEl = this.el.querySelector('b');
     this.roleEl = this.el.querySelector('small');
     this.textEl = this.el.querySelector('.cm-talk-text');
+    this.plateEl = this.el.querySelector('.cm-talk-plate');
+    this.portraitEl = this.el.querySelector('.cm-talk-portrait');
+    this.portraitImg = this.portraitEl.querySelector('img');
     this.choicesEl = this.el.querySelector('.cm-talk-choices');
     var self = this;
+    this.portraitImg.addEventListener('load', function () {
+      if (self.portraitImg.getAttribute('src') && self.portraitImg.naturalWidth) self.portraitImg.hidden = false;
+    });
     this.el.addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-pick]');
       if (btn) { self.pick(Number(btn.getAttribute('data-pick'))); return; }
@@ -36,14 +60,30 @@
     this.show();
   };
 
+  Box.prototype.showSpeaker = function (v) {
+    var speaker = (v.speaker || '').trim();
+    this.plateEl.hidden = !speaker;
+    this.nameEl.textContent = speaker;
+    this.roleEl.textContent = v.role || '';
+    this.portraitEl.hidden = !speaker || NON_SPEAKER.test(speaker);
+    var src = this.portraitEl.hidden ? '' : portraitFor(speaker);
+    if (src === this.portraitImg.getAttribute('src')) return;
+    // Clear the old face immediately while a new one loads. The neutral glyph remains on an error.
+    this.portraitImg.hidden = true;
+    if (src) {
+      this.portraitImg.setAttribute('src', src);
+      if (this.portraitImg.complete && this.portraitImg.naturalWidth) this.portraitImg.hidden = false;
+    } else this.portraitImg.removeAttribute('src');
+  };
+
   Box.prototype.show = function () {
     var v = D.view(this.session), self = this;
     this.view = v;
-    this.nameEl.textContent = v.speaker;
-    this.roleEl.textContent = v.role || '';
+    this.showSpeaker(v);
     this.choicesEl.innerHTML = '';
     this.el.classList.remove('is-ready');
     this.done = false;
+    this.textEl.textContent = '';
     this.full = v.text;
     this.pos = 0;
     clearInterval(this.timer);
