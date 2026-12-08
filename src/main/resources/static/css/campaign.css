@@ -1763,6 +1763,10 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
 .cm-intro.is-welcome .cm-intro-box { bottom: calc(var(--sn-dock-h, 88px) + 10px); }
 body:is(.cm-title-on, .cm-intro-on) .sn-root { z-index: 2100; }
 body:is(.cm-title-on, .cm-intro-on) .cm-menu { z-index: 2050; }
+/* The options tray sits over the intro (z 2050) but its box is the whole screen. Let taps on its empty dock band fall
+   through to the intro's own FAB row, so Close Recap on the title and the welcome is pressable while the tray is open. */
+body:is(.cm-title-on, .cm-intro-on) .cm-menu { pointer-events: none; }
+body:is(.cm-title-on, .cm-intro-on) .cm-menu > * { pointer-events: auto; }
 
 /* Recap: the intro's log, every line said so far, as paper dialogue cards in the options tray (campaign.js recapPanel).
    The tray turns to paper while it is open, like the prologue's own dialogue card. */
