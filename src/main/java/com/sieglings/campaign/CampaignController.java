@@ -142,6 +142,21 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.startSpar(token)));
     }
 
+    @PostMapping("/api/campaign/outer/swear")
+    public Map<String, Object> swearSquire(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.swearSquire(token)));
+    }
+
+    @PostMapping("/api/campaign/outer/siege")
+    public Map<String, Object> outerSiege(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.startOuterSiege(token)));
+    }
+
+    @PostMapping("/api/campaign/outer/knighting")
+    public Map<String, Object> knighting(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.knightingCeremony(token)));
+    }
+
     @PostMapping("/api/campaign/show-sigil")
     public Map<String, Object> showSigil(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.runView(campaign.showSigil(token)));

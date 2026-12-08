@@ -2780,9 +2780,18 @@
           return;
         }
       }
+      // Bob's Outer Knight (Quest 2): a marker in their element's colour, with their card stood up beside it like a paper
+      // standee until they get a walking sprite. The card only shows once its art loads.
+      if (a.act === 'outer-knight') {
+        var OUTER_GLOW = { WATER: '#7cc8ff', METAL: '#d8dde6', ELECTRIC: '#ffe45a', POISON: '#c48aff' };
+        if (a.artUrl && root.SiegeSprites) self._cutout(root.SiegeSprites.cutoutSrc(a.artUrl, 360), x - 0.95, z - 0.1, 1.9, 0.72);
+        self._obelisk({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub, x: x, z: z,
+          glow: OUTER_GLOW[String(a.element || '').toUpperCase()] || '#ffe08a', h: 1.9 });
+        return;
+      }
       if (a.doorway) {
         self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z,
-          glow: a.act === 'temple' ? '#ffe08a' : undefined });
+          glow: a.act === 'temple' || a.act === 'ceremony' ? '#ffe08a' : undefined });
         return;
       }
       if (a.act === 'travel' || a.act === 'realms') {

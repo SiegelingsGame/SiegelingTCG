@@ -136,6 +136,25 @@
     glacia: [792, 690, 'Glacia', [[760, 700], [740, 790], [720, 1220]]]
   };
 
+  /**
+   * Quest 2 in Sanctuary City (docs/STORYBOARD.md 1.6-1.8): Bob's Outer Knight waits by the fountain from the end of
+   * Quest 1 and runs the four Outer trials; once all are passed, the knighting is held on the Arena steps.
+   * The Outer Knights have no walking sprite yet, so the 3D map stands their card beside a marker (knightId, artUrl).
+   */
+  function outerActors(run) {
+    const story = run.story || {}, next = story.outerNext, outer = story.outerKnight || {};
+    if (!next || next === 'LOCKED' || next === 'DONE' || !outer.id) return [];
+    const name = outer.name || 'Outer Knight';
+    const trial = (story.outerTrialList || [])[story.outerTrials || 0];
+    const sub = next === 'MEET' ? 'Your Outer Knight'
+      : next === 'TRAINING' ? 'Training · caves ' + (story.trainingCaves || 0) + '/' + (story.trainingCavesNeeded || 2)
+      : next === 'CEREMONY' ? 'Your knighting awaits'
+      : 'Outer trial ' + ((story.outerTrials || 0) + 1) + '/4 · ' + (trial ? trial.knight || trial.element : '') + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
+    const list = [trainer(955, 690, name, 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
+    if (next === 'CEREMONY') list.push(trainer(720, 372, 'The Knighting', 'ceremony', { doorway: true, sub: 'Sanctuary Arena · Act 1 finale' }));
+    return list;
+  }
+
   function sanctuary(run) {
     const gate = { ...prop(720, 996, 'sanctuary-gate', 394, 180), passage: 64 };
     const knights = (run.cityKnights || []).filter(id => CITY_KNIGHT_SPOTS[id])
@@ -149,6 +168,7 @@
         trainer(720, 1015, 'The Wildlands', 'woods', { portal: true, entrance: true }),
         trainer(720, 270, 'Manage ArenaTeam', 'preset', { portal: true }),
         ...knights,
+        ...outerActors(run),
         ...(run.rooms || []).filter(room => room.area === 'sanctuary' && CampaignRooms.doors[room.id])
           .map(room => {
             const door = CampaignRooms.doors[room.id];
@@ -209,7 +229,12 @@
       ];
       const objectives = {
         'missing-supplies': [1450, 1850, 'Supply crate', 'crate'],
-        'trail-beacon': [2700, 1060, 'Trail beacon', 'waystone']
+        'trail-beacon': [2700, 1060, 'Trail beacon', 'waystone'],
+        // Chapter 1 side quests (CampaignPlaces.QUESTS): each spot sits beside a hamlet or road Bob passes anyway.
+        'sunleaf-seeds': [1820, 3560, 'Seed sack', 'crate'],
+        'pinecrest-lantern': [2790, 980, 'Lantern post', 'waystone'],
+        'ashgrove-ore': [3830, 1960, 'Ore crate', 'crate'],
+        'rival-watch': [3220, 1230, 'Signal flag', 'waystone']
       };
       for (const quest of run.placeQuests || []) {
         if (quest.stage !== 'ACTIVE' || !objectives[quest.id]) continue;
@@ -564,7 +589,8 @@
     actionLabel(actor) {
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
-      if (actor.act === 'villager' || actor.act === 'city-knight' || actor.act === 'spar-rival' || actor.act === 'knighted') return 'Talk to ' + actor.label;
+      if (actor.act === 'villager' || actor.act === 'city-knight' || actor.act === 'spar-rival' || actor.act === 'knighted' ||
+        actor.act === 'outer-knight') return 'Talk to ' + actor.label;
       if (actor.act === 'wild-foe' || actor.act === 'knight' || actor.act === 'rival' || actor.act === 'road-rival') {
         return 'Challenge ' + actor.label;
       }

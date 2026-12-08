@@ -527,6 +527,65 @@ class CampaignServiceTest {
         assertEquals(CampaignRun.Phase.WORLD, run.phase);
     }
 
+    @Test
+    void questTwoRunsTheOathTrainingFourOuterTrialsAndTheKnightingThenStops() {
+        CampaignRun run = runWith();
+        com.sieglings.model.TrainerCard outer = new com.sieglings.model.TrainerCard();
+        outer.setId("trainer04");
+        outer.setName("Frost Sage");
+        lenient().when(cardDefs.getActiveTrainerById("trainer04")).thenReturn(Optional.of(outer));
+        // Before Quest 1 ends there is nobody to swear to.
+        assertEquals("LOCKED", story(run).get("outerNext"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.swearSquire(run.token));
+        run.outerKnightId = "trainer04";
+        // 1.6: the oath is taken in Sanctuary City, not out in the Wildlands.
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.swearSquire(run.token));
+        campaign.setArea(run.token, "sanctuary");
+        assertEquals("MEET", story(run).get("outerNext"));
+        campaign.swearSquire(run.token);
+        assertTrue(run.squireSworn);
+        assertEquals("TRAINING", story(run).get("outerNext"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.swearSquire(run.token));
+        // Training: two cave raiders beaten before any trial.
+        assertThrows(IllegalArgumentException.class, () -> campaign.startOuterSiege(run.token));
+        run.ambushCleared.addAll(List.of("cinder-maw", "frost-hollow"));
+        assertEquals("SIEGE", story(run).get("outerNext"));
+        // Trial 1 is a Siege, so an Arena start is refused until it is passed.
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "outer"));
+        run.outerTrials = 1;
+        assertEquals("ARENA", story(run).get("outerNext"));
+        // Trial 2 in the Arena: a win counts it and pays.
+        int gold = run.gold;
+        run.pendingArenaKind = CampaignRun.ArenaKind.OUTER;
+        run.pendingArenaArea = "sanctuary";
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals(2, run.outerTrials);
+        assertEquals(gold + 40, run.gold);
+        assertEquals("SIEGE", story(run).get("outerNext"));
+        List<?> trials = (List<?>) story(run).get("outerTrialList");
+        assertEquals(4, trials.size());
+        assertEquals(List.of(true, true, false, false), trials.stream().map(t -> ((Map<?, ?>) t).get("passed")).toList());
+        assertEquals(List.of("water", "metal", "electric", "poison"), trials.stream().map(t -> ((Map<?, ?>) t).get("landId")).toList());
+        // 1.8: all four passed, the knighting is held in Sanctuary City, and Cosmosis ends Act 1.
+        run.outerTrials = 4;
+        Map<String, Object> ready = story(run);
+        assertEquals("CEREMONY", ready.get("outerNext"));
+        assertEquals("cosmicoracle", ((Map<?, ?>) ready.get("cosmosis")).get("id"));
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.knightingCeremony(run.token));
+        campaign.setArea(run.token, "sanctuary");
+        campaign.knightingCeremony(run.token);
+        assertTrue(run.actOneComplete);
+        assertEquals("DONE", story(run).get("outerNext"));
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("Act 1 complete")));
+        assertThrows(IllegalArgumentException.class, () -> campaign.knightingCeremony(run.token));
+        // The world stays open after the end of Act 1.
+        campaign.setArea(run.token, "wildlands");
+        assertEquals(CampaignRun.Phase.WORLD, run.phase);
+    }
+
     private void enter(CampaignRun run, String landId) {
         run.area = landId;
         run.currentLandId = landId;

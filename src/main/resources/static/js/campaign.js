@@ -564,6 +564,10 @@
       openPreBattle({ kind: act }, actor.label);
     } else if (act === 'temple') {
       enterTemple();
+    } else if (act === 'outer-knight') {
+      talkToOuterKnight(actor);
+    } else if (act === 'ceremony') {
+      playFinale();
     }
   }
 
@@ -703,6 +707,153 @@
     }
   }
 
+  // ---- Quest 2 and the end of Act 1 (docs/STORYBOARD.md 1.6-1.8): the Outer Knight, the four trials, the knighting ----
+
+  var OUTER_TRIAL_KEY = 'sieglingsOuterTrial';
+  function titleCase(t) { t = String(t || '').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function fillText(text, ctx) { return String(text || '').replace(/\{(\w+)\}/g, function (all, k) { return ctx[k] != null ? String(ctx[k]) : all; }); }
+
+  /** Everything the Quest 2 scenes fill in ({outer}, {trialKnight}...) and the cast they draw from. */
+  function outerScene(run) {
+    var story = run.story || {}, S = window.CampaignStory, outer = story.outerKnight || {};
+    var starter = ((state.options && state.options.starters) || []).filter(function (s) { return s.id === run.starterId; })[0] || {};
+    var foil = S && S.rivalByName(story.foil), n = story.outerTrials || 0, list = story.outerTrialList || [];
+    var trial = list[Math.min(n, Math.max(0, list.length - 1))] || {};
+    // Another newly knighted rival heckles from the stands: the first rival who is not the foil.
+    var rival = null;
+    if (S) Object.keys(S.RIVALS).forEach(function (k) { if (!rival && (!foil || k !== foil.id)) rival = S.RIVALS[k]; });
+    var ctx = {
+      outer: outer.name || 'your Outer Knight', outerEl: titleCase(outer.element), knight: knightName(story.homeLandId),
+      starter: starterName(run.starterId), starterEl: titleCase(starter.element || run.starterElement),
+      foil: story.foil || 'your rival', rival: rival ? rival.name : 'a rival',
+      caves: story.trainingCaves || 0, need: story.trainingCavesNeeded || 2,
+      trialN: Math.min(n + 1, 4), trialKnight: trial.knight || 'An Outer Knight', trialEl: titleCase(trial.element)
+    };
+    var still = function (k) { return '/img/sprites/' + k + '/stage.webp'; };
+    var cast = {
+      bob: { name: 'Squire Bob', img: still('squire-bob') },
+      outer: { name: ctx.outer, img: outer.artUrl || still('squire-bob'), card: !!outer.artUrl },
+      trial: { name: ctx.trialKnight, img: trial.artUrl || still('squire-bob'), card: !!trial.artUrl }
+    };
+    if (foil) cast.foil = { name: foil.name, actions: '/img/sprites/' + foil.id + '/actions.webp' };
+    if (rival) cast.rival = { name: rival.name, actions: '/img/sprites/' + rival.id + '/actions.webp', late: true };
+    return { ctx: ctx, cast: cast, trial: trial, story: story };
+  }
+
+  /** Bob's Outer Knight in Sanctuary City: the oath (1.6) the first time, then training, the trials and the knighting. */
+  function talkToOuterKnight(actor) {
+    var run = state.run, S = window.CampaignStory, Q = S && S.QUEST2, story = run.story || {}, next = story.outerNext;
+    if (!Q) return;
+    if (next === 'MEET') { playOuterMeet(); return; }
+    var sc = outerScene(run), c = sc.ctx;
+    // The first talk after training praises the caves; later ones call the next trial.
+    var line = next === 'TRAINING' ? Q.training : next === 'CEREMONY' ? Q.ready
+      : !story.outerTrials ? Q.trainingDone : Q.trialReady;
+    talkTo('outer-knight', actor, next === 'CEREMONY' ? playFinale : function () { startOuterTrial(next); }, {
+      speaker: c.outer, role: 'Outer Knight · ' + c.outerEl, line: fillText(line, c),
+      caves: String(c.caves), need: String(c.need),
+      training: next === 'TRAINING', trialReady: next === 'SIEGE' || next === 'ARENA', ceremony: next === 'CEREMONY'
+    });
+  }
+
+  /** Plays a Quest 2 scene with the shared cast; `server` (a Promise of the new run, or null) settles before the map wakes. */
+  function playOuterScene(opts, server, after) {
+    setOverworldActive(false);
+    var done = window.CampaignCutscene ? window.CampaignCutscene.play(opts) : Promise.resolve();
+    return done.then(function () { return server; }).then(function (fresh) {
+      if (after) { after(fresh); return; }
+      if (fresh) state.run = fresh;
+      var ow = state.overworld;
+      if (ow && ow.setBanner && fresh && fresh.lastMessage) ow.setBanner(fresh.lastMessage);
+      setOverworldActive(!menuOpen());
+    });
+  }
+
+  /** 1.6 By the fountain: Bob kneels and becomes the Outer Knight's personal squire. Then the map shows the training. */
+  function playOuterMeet() {
+    var Q = window.CampaignStory.QUEST2, sc = outerScene(state.run);
+    var server = api('/api/campaign/outer/swear', { method: 'POST', body: {} }).catch(function (e) { toast(e.message); return null; });
+    playOuterScene({ backdrop: '/img/lands/locations/light-shelter.webp', ctx: sc.ctx, cast: sc.cast, left: ['bob'], right: ['outer'],
+      mood: 'dawn', lines: Q.meet, label: 'Quest 2: The Outer Knight' }, server, function (fresh) {
+      if (fresh) applyRun(fresh); else setOverworldActive(!menuOpen());
+    });
+  }
+
+  /** The next Outer trial: its Knight steps up (a short scene), then a Siege (trials 1 and 3) or an Arena duel (2 and 4). */
+  function startOuterTrial(kind) {
+    var Q = window.CampaignStory.QUEST2, run = state.run, sc = outerScene(run), map = state.overworld;
+    try { sessionStorage.setItem(OUTER_TRIAL_KEY, JSON.stringify({ token: run.token, n: (run.story || {}).outerTrials || 0 })); } catch (e) {}
+    var opts = { backdrop: '/img/lands/locations/' + (sc.trial.landId || 'light') + '-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: ['trial'], mood: 'dusk', lines: Q.trialIntro, label: 'Outer trial ' + sc.ctx.trialN };
+    playOuterScene(opts, null, function () {
+      if (kind === 'ARENA') { openPreBattle({ kind: 'outer' }, sc.ctx.trialKnight); return; }
+      map.setBanner(sc.ctx.trialKnight + ' looses their pack!');
+      busy(function () {
+        coverBattle('wild', sc.ctx.trialKnight + '’s pack');
+        return api('/api/campaign/outer/siege', { method: 'POST', body: {} }).then(function (fresh) {
+          rememberBattleLocation();
+          applyRun(fresh);
+          leaveFor('/siege?campaign=1');
+        }).catch(function (error) {
+          uncoverBattle();
+          map.setBanner(error.message || 'The trial is not ready.');
+          if (!menuOpen()) setOverworldActive(true);
+          throw error;
+        });
+      });
+    });
+  }
+
+  /**
+   * Back on the map after an Outer trial: if it was passed, its Knight salutes and the Outer Knight says what is left
+   * (a stinger). The trial in hand is remembered for the page load that follows the battle.
+   */
+  function outerTrialStinger(run) {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(OUTER_TRIAL_KEY)); } catch (e) {}
+    if (!saved || saved.token !== run.token || run.area !== 'sanctuary' || run.interior) return false;
+    sessionStorage.removeItem(OUTER_TRIAL_KEY);
+    var story = run.story || {}, n = story.outerTrials || 0;
+    if (n <= saved.n || !window.CampaignCutscene) return false;
+    var Q = window.CampaignStory.QUEST2, sc = outerScene(run), trial = (story.outerTrialList || [])[saved.n] || {};
+    sc.cast.trial = { name: trial.knight || 'Outer Knight', img: trial.artUrl || '/img/sprites/squire-bob/stage.webp', card: !!trial.artUrl };
+    sc.ctx.left = Q.trialLeft[Math.min(n, Q.trialLeft.length) - 1];
+    playOuterScene({ backdrop: '/img/lands/locations/' + (trial.landId || 'light') + '-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: ['trial'], mood: n >= 4 ? 'festival' : 'dusk', cinema: true, lines: Q.trialPassed,
+      label: 'Outer trial passed' }, null);
+    return true;
+  }
+
+  /** Walking in Sanctuary City while the Outer Knight waits to meet Bob: they call him over, once per page. */
+  function outerCallout(run) {
+    var story = run.story || {}, ow = state.overworld;
+    if (story.outerNext !== 'MEET' || run.area !== 'sanctuary' || run.interior || state.outerCalled || !ow || !ow.setBanner) return;
+    state.outerCalled = true;
+    ow.setBanner(((story.outerKnight || {}).name || 'Your Outer Knight') + ': “Squire. The fountain. Now.”');
+  }
+
+  /**
+   * 1.8 The knighting at the Sanctuary Arena, broken by Cosmosis: the end of Act 1. The server records it first;
+   * the scene plays the whole way, then the end card, then Bob is back in a Sanctuary with no ceremony in it.
+   */
+  function playFinale() {
+    var run = state.run, story = run.story || {}, Q = window.CampaignStory.QUEST2, sc = outerScene(run), cos = story.cosmosis || {};
+    var cast = sc.cast;
+    cast.outer.late = false;
+    cast.foil = cast.foil || { name: sc.ctx.foil, img: '/img/sprites/squire-bob/stage.webp' };
+    ['pyla', 'tweeg', 'glacia', 'ser-airek'].forEach(function (k) {
+      cast[k] = { name: ({ pyla: 'Lady Pyla', tweeg: 'Tweeg', glacia: 'Glacia', 'ser-airek': 'Ser Airek' })[k], img: '/img/sprites/' + k + '/stage.webp', late: true };
+    });
+    // Cosmosis is the live catalog card's art (cosmicoracle), framed as a card unless it is an overlay cutout.
+    cast.cosmosis = { name: 'Cosmosis', img: cos.artUrl || '', card: !!cos.artUrl && String(cos.artMode || '').toUpperCase() !== 'OVERLAY', sky: true, late: true };
+    var server = api('/api/campaign/outer/knighting', { method: 'POST', body: {} }).catch(function (e) { toast(e.message); return null; });
+    playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: cast,
+      left: ['bob', 'outer', 'pyla', 'tweeg'], right: ['foil', 'rival', 'glacia', 'ser-airek'], center: ['cosmosis'],
+      mood: 'festival', lines: Q.knighting, end: Q.end, label: 'Act 1 finale: The Knighting' }, server, function (fresh) {
+      if (fresh) applyRun(fresh); else setOverworldActive(!menuOpen());
+    });
+  }
+
   /** The Knight of each element, as sprite ids (the Knights who walk into Sanctuary City with Bob). */
   var KNIGHT_OF_ELEMENT = { FIRE: 'pyla', EARTH: 'tweeg', ICE: 'glacia', WIND: 'ser-airek' };
 
@@ -763,7 +914,7 @@
     'spar-rival': '\u275D', knighted: '\u275D',
     legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
-    'room-keeper': '\u275D', 'quest-find': '\u2726'
+    'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726'
   };
   function syncActButton(near, text) {
     state.actNear = near || null;
@@ -859,6 +1010,7 @@
     $('cmWorldOverlay').hidden = true;
     setOverworldActive(!menuOpen());
     if (state.gateExit) { state.gateExit = false; greetFoilAtGate(); }
+    if (!outerTrialStinger(run)) outerCallout(run);
   }
 
   // The website's now-playing pill, carried into the game: waveform + song, tinted by the song's element; tap for Music.

@@ -107,6 +107,12 @@ public class CampaignWildSupport {
         startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.ELITE, floor, segment, "Temple trial");
     }
 
+    /** Quest 2: an Outer trial's Siege, an elite pack of the Outer Knight's element (no capture). */
+    public void startOuterTrial(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                                SiegeLand land, Random rng, int floor) {
+        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.ELITE, floor, 2, "Outer trial");
+    }
+
     /**
      * A friendly Siege against a rival squire's team (Bob's first battle, the Siege tutorial): an ordinary
      * first-floor pack of the rival's element, nothing to catch.
