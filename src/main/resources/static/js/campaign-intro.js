@@ -700,11 +700,11 @@
     var p = Math.max(-0.3, Math.min(1.3, u / ZONE));   // progress through the zone
     var id = BIOMES[biome].id, w, h, x, y, tilt = 0;
     if (id === 'coast') {
-      // Aerovane soars across the sky, rising and dipping; right of the title on a wide screen, centred on a phone.
+      // Aerovane flies across the sky from left to right over the zone, rising and dipping, leaning into the flight.
       w = Math.min(W * 0.4, (horizon * 0.8) / aspect); h = w * aspect;
-      x = W * (W > 700 ? 0.72 : 0.5) - w / 2 + Math.sin(t * 0.5) * W * 0.08;
+      x = W * (0.1 + p * 0.8) - w / 2;
       y = Math.max(horizon * 0.3, horizon - h) + Math.sin(t * 1.3) * 8;
-      tilt = Math.sin(t * 0.5 + 1.2) * 0.05;
+      tilt = 0.06 + Math.sin(t * 1.3 + 1.2) * 0.03;
     } else if (id === 'ice') {
       // Glaciemperor plods across the frozen sea, reflected in the ice.
       h = Math.min(H * 0.32, (shore - horizon) * 2.0, W * 0.42 * aspect); w = h / aspect;
