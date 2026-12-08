@@ -133,7 +133,10 @@ project.
    energy, and targeting highlights that the backend independently enforces.
    Any rules change must land on **both** sides (e.g. `PlacementService` +
    `game.js` placement preview) or highlights will lie to the player.
-8. **Comment style**: comments explain *why*/constraints, not what the next
+8. **Campaign story**: `docs/STORYBOARD.md` is the story's source of truth. Read
+   the beat before building story work (cutscenes, dialogue, quests, characters,
+   bosses). When it ships, update that beat's status and add a Dev log line there.
+9. **Comment style**: comments explain *why*/constraints, not what the next
    line does. JS is ES5-flavored in `adventure.js` (`var`, IIFE) and mixed-modern
    in `game.js` — match the file you're in.
 
@@ -192,6 +195,7 @@ node --check src/main/resources/static/js/game.js   # JS syntax gate
 
 ## Where to look for history/design intent
 
+- `docs/STORYBOARD.md` — the campaign story act by act, with each beat's status, open story questions and a story dev log.
 - `progress.md` — dated change log with verification evidence (newest near top).
 - `CLAUDE_HANDOFF.md` — live-environment URLs, Firestore config, deploy
   verification checklist (its Windows paths/tooling are the owner's machine,
