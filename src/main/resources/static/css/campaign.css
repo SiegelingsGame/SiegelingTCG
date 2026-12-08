@@ -1303,6 +1303,41 @@ button.cm-item { cursor: pointer; }
 .cm-link-sum b { color: var(--cm-gold); }
 @media (prefers-reduced-motion: reduce) { .cm-link.is-same .cm-link-core, .cm-combo { animation: none; } }
 
+/* Board-edge sockets (the Arena's call wells): dim until a notch reaches one, then lit in its element. */
+.cm-well { fill: rgba(7,12,24,.9); stroke: rgba(160,190,230,.45); stroke-width: 1.5; }
+.cm-well.is-lit { fill: none; stroke: none; }
+.cm-well.is-lit line { stroke: var(--c); }
+.cm-well-dot { fill: var(--c); stroke: rgba(255,255,255,.8); stroke-width: 1.5; filter: drop-shadow(0 0 6px var(--c)); }
+.cm-well.is-lit:not(.is-neutral) .cm-well-dot { animation: cm-link-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cm-well.is-lit .cm-well-dot { animation: none; } }
+
+/* Energy and combo energy counts under the formation board. */
+.cm-pre-energy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; min-height: 30px; }
+.cm-en-stat {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 8px; border-radius: 999px;
+  border: 1px solid var(--cm-line-strong); background: var(--cm-panel); color: var(--cm-muted);
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.cm-en-stat b { font: 400 20px/1 var(--cm-serif); color: var(--cm-ink); letter-spacing: 0; }
+.cm-en-stat i { font-style: normal; font-size: 14px; }
+.cm-en-stat.is-on { color: var(--cm-ink); border-color: color-mix(in srgb, var(--cm-gold) 60%, transparent); }
+.cm-en-stat.is-on b { color: var(--cm-gold); }
+.cm-en-stat.is-combo.is-on { border-color: rgba(214,170,255,.6); }
+.cm-en-stat.is-combo.is-on b { color: #e2c4ff; }
+.cm-en-els { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.cm-en-el {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 2px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 22%, rgba(8,12,24,.8)); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
+}
+.cm-en-el img { width: 20px; height: 20px; }
+.cm-en-el b { font-size: 13px; color: #fff; }
+.cm-en-mix {
+  display: inline-flex; align-items: center; gap: 2px; padding: 4px 7px; border-radius: 999px;
+  background: rgba(8,12,24,.8); border: 1px solid rgba(214,170,255,.45);
+}
+.cm-en-mix i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.cm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* Walking map. */
 .cm-road-map { position: absolute; inset: 0; overflow: hidden; background: #384b39; }
 .cm-road-view { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
