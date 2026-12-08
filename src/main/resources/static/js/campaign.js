@@ -455,7 +455,12 @@
     } else if (act === 'preset') {
       openPresetFrom();
     } else if (act === 'road-rival') {
-      openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label);
+      var fightRival = function () { openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label); };
+      var story = window.CampaignStory, rival = story && story.RIVALS[actor.person];
+      if (!rival) { fightRival(); return; }
+      // A first chat with the rival squire; "Let's battle!" starts the road duel.
+      var foil = story.foilFor(state.run && state.run.starterElement);
+      talkTo('road-' + rival.id, actor, fightRival, { starter: starterName(state.run && state.run.starterId), foil: !!(foil && foil.id === rival.id) });
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
     } else if (act === 'cave-ambush') {

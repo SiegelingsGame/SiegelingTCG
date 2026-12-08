@@ -336,6 +336,66 @@
     bye: '“Rested enough. The north is waiting. I will see you in Frostveil, Squire, when you are ready.”'
   });
 
+  /* The rival squires (docs/STORYBOARD.md). Bob first meets them on the Wildlands road after Sanctuary City: each Knight
+   * sent their squire ahead to guard the road to their realm and test anyone heading that way. ctx.foil is true for the
+   * rival who will later take Bob's place with his affinity Knight (CampaignStory.foilFor). That one is friendly, so the
+   * Act 2 betrayal lands as "of course... I was starting to trust you". */
+  function roadRival(name, role, lines) {
+    return {
+      speaker: name, role: role,
+      nodes: {
+        start: {
+          say: lines.hello,
+          choices: [
+            { text: 'Who are you?', next: 'who' },
+            { text: 'Why are you guarding this road?', next: 'why' },
+            { text: 'What do you make of {starter}?', next: 'warm', if: 'foil' },
+            { text: 'What do you make of {starter}?', next: 'cold', if: '!foil' },
+            { text: 'Let’s battle!', act: 'battle' },
+            { text: 'Not yet.', next: 'later' }
+          ]
+        },
+        who: { say: lines.who, choices: [{ text: 'Back.', next: 'start' }] },
+        why: { say: lines.why, choices: [{ text: 'Back.', next: 'start' }] },
+        warm: { say: lines.warm, choices: [{ text: 'Thanks. Really.', next: 'start' }] },
+        cold: { say: lines.cold, choices: [{ text: 'We will see.', next: 'start' }] },
+        later: { say: lines.later, choices: [{ text: 'Bye.', act: 'end' }] }
+      }
+    };
+  }
+  TREES['road-tessa'] = roadRival('Tessa', 'Squire · Lady Pyla', {
+    hello: 'A girl with a copper bob is practising lunges in the middle of the road. “Halt! Nobody walks to Emberfall without crossing swords with me first. Well, wooden swords.”',
+    who: '“Tessa, Lady Pyla’s squire. Best blade on the Cinderwood Road, give or take a Knight.”',
+    why: '“Pyla says a squire who cannot pass me is not ready for Emberfall. I say I just like a good fight. We are both right.”',
+    warm: '“{starter}? It looks at you like you hung the sun. Honestly, I am a little jealous. Someone has to keep up with me, though, so I am glad it is you.”',
+    cold: '“{starter}, huh. A Siegeling does not make the squire, you know. Show me you can fight with it.”',
+    later: '“Go on, then. And practise! I want a real fight when you come back.”'
+  });
+  TREES['road-kellan'] = roadRival('Kellan', 'Squire · Tweeg', {
+    hello: 'A boy in a plum hoodie is sitting on a crate in the road, buckler on his arm. “Hey. Rootwild is that way. You have to get past me first. Sorry. Tweeg’s rules.”',
+    who: '“Kellan. Tweeg’s squire. I carry the shield and, apparently, all the snacks.”',
+    why: '“Tweeg says the mud in Rootwild eats squires who are not ready. Better I stop you here than the mud does.”',
+    warm: '“{starter} trusts you, I can tell. That does not happen to people who grab. Stick close to people like that. People like you, I mean.”',
+    cold: '“Nice partner. Luck runs out, though. Steady work does not.”',
+    later: '“Watch your footing. I will still be here. I am very good at staying put.”'
+  });
+  TREES['road-milo'] = roadRival('Milo', 'Squire · Glacia', {
+    hello: 'A boy with silver hair and amber goggles steps out from behind a pine. “Gotcha! Okay, not really. But I could have. The road to Frostveil is closed until you beat me.”',
+    who: '“Milo. Glacia’s squire, the brains of the operation, and the reason you did not see me coming.”',
+    why: '“Glacia says patience wins in the cold. I say a good sidestep wins faster. She sent me to find out which one you are.”',
+    warm: '“{starter} picked you because you were the only one not showing off. I noticed. I notice everything. We are going to get along, Bob.”',
+    cold: '“{starter}? Cute. I would have picked something flashier. Then again, nobody asked me. Yet.”',
+    later: '“Catch you later, Bob. Or I will catch you. One of the two.”'
+  });
+  TREES['road-nia'] = roadRival('Nia', 'Squire · Ser Airek', {
+    hello: 'A girl with a white headband looks up from a notebook. “Squire Bob. Good. You are next on my list. Nobody reaches Zephyr Reach without a test.”',
+    who: '“Nia, Ser Airek’s squire. I study everyone I might fight. So, everyone.”',
+    why: '“Ser Airek says the wind tests you before he does. I am the wind today. Metaphorically.”',
+    warm: '“For what it is worth, I wrote down that you were the calmest one I have met. That is a compliment. I do not give many.”',
+    cold: '“{starter}: one bond, no training, no team. You are on page two. You will have to earn page one.”',
+    later: '“Go. I will update my notes when you come back stronger. Or weaker.”'
+  });
+
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 
   function fits(cond, ctx) {

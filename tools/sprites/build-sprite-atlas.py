@@ -20,7 +20,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2] / 'src/main/resources/static/img/sprites'
 DIRS = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left']
 POSES = ['idle', 'walk-a', 'walk-b']
-FOLDERS = ['squire-bob', 'pyla', 'ser-airek', 'glacia', 'tweeg', 'raider']
+FOLDERS = ['squire-bob', 'pyla', 'ser-airek', 'glacia', 'tweeg', 'raider', 'tessa', 'kellan', 'milo', 'nia']
 CW, CH = 160, 200
 
 

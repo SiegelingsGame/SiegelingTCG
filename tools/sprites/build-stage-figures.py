@@ -24,6 +24,8 @@ SPRITES = os.path.join(ROOT, 'src', 'main', 'resources', 'static', 'img', 'sprit
 CELLS = {
     'pyla': [40, 76, 256, 218], 'tweeg': [20, 68, 266, 230], 'glacia': [39, 74, 255, 219],
     'ser-airek': [19, 75, 260, 226], 'squire-bob': [42, 82, 251, 211],
+    # The rival squires: measured grid (see RIVAL_GRID in slice-campaign-knight-sheets.py), a few px inside the lines.
+    'tessa': [42, 79, 260, 219], 'kellan': [42, 79, 260, 219], 'milo': [42, 79, 260, 219], 'nia': [42, 79, 260, 219],
 }
 
 
@@ -101,5 +103,6 @@ def cut(id_):
 
 
 if __name__ == '__main__':
-    for k in CELLS:
+    import sys
+    for k in (sys.argv[1:] or CELLS):
         cut(k)

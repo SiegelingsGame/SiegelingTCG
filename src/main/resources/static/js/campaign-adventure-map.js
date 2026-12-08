@@ -217,7 +217,12 @@
       ROADS.forEach(road => {
         entrants.push(trainer(road.x, road.y, road.city, 'travel', { landId: road.id, portal: true }));
         if (!(run.clearedRivalLandIds || []).includes(road.id)) {
-          entrants.push(trainer(road.rival[0], road.rival[1], road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
+          // The realm's Knight sent their squire (Bob's rival, CampaignStory.squireOf) to guard the road.
+          const story = typeof window !== 'undefined' ? window.CampaignStory : null;
+          const squire = story && story.squireOf(road.sprite);
+          entrants.push(squire
+            ? trainer(road.rival[0], road.rival[1], squire.name, 'road-rival', { landId: road.id, person: squire.id, sub: road.knight + '’s squire' })
+            : trainer(road.rival[0], road.rival[1], road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
         }
       });
       // Wild Siegelings live in three meadows, two to a meadow.

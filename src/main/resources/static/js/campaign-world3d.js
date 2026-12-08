@@ -59,6 +59,12 @@
     }
   };
 
+  // The rival squires (CampaignStory.RIVALS) guard the Wildlands roads to their Knights' realms. Same atlas layout as the
+  // Knights; `lazy` atlases load the first time an area needs them rather than with the Knights at start-up.
+  ['tessa', 'kellan', 'milo', 'nia'].forEach(function (id) {
+    KNIGHT_NPCS[id] = { id: id, name: id.charAt(0).toUpperCase() + id.slice(1), element: '', dir: '/img/sprites/' + id + '/', lazy: true, v: 1 };
+  });
+
   function V3(x, y, z) { return new THREE.Vector3(x, y, z); }
   function col(c) { return new THREE.Color(c); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -756,6 +762,7 @@
   World3D.prototype._preloadKnightNpcs = function () {
     var self = this;
     Object.keys(KNIGHT_NPCS).forEach(function (id) {
+      if (KNIGHT_NPCS[id].lazy) return;
       self.knightTex[id] = self._atlasBag(KNIGHT_NPCS[id].dir + 'atlas.webp?v=' + KNIGHT_ASSET_VERSION);
     });
   };
@@ -2601,6 +2608,12 @@
       var x = a.x / S, z = a.y / S;
       if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label }); return; }
       if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
+      if (a.act === 'road-rival' && KNIGHT_NPCS[a.person] && KNIGHT_NPCS[a.person].lazy && self.knightTex) {
+        var def = KNIGHT_NPCS[a.person];
+        if (!self.knightTex[a.person]) self.knightTex[a.person] = self._atlasBag(def.dir + 'atlas.webp?v=' + def.v);
+        self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub || 'Rival' }]);
+        return;
+      }
       if (a.act === 'knight' || a.act === 'talk' || a.act === 'city-knight') {
         if (KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
           self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.label }]);

@@ -1,0 +1,24 @@
+{
+  "cell": [
+    240,
+    210
+  ],
+  "foot": 204,
+  "frames": 4,
+  "rows": [
+    "idle",
+    "walk",
+    "attack",
+    "cheer",
+    "hurt",
+    "fainted"
+  ],
+  "fps": {
+    "idle": 4,
+    "walk": 8,
+    "attack": 8,
+    "cheer": 6,
+    "hurt": 6,
+    "fainted": 5
+  }
+}

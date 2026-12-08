@@ -62,6 +62,17 @@ public final class CampaignContent {
             Map.entry("light", "trainer34")
     );
 
+    /**
+     * The rival squire who guards the Wildlands road to each core realm: the squire of that realm's Knight
+     * (docs/STORYBOARD.md; the client's table is js/campaign-story.js). Road duels are named after them.
+     */
+    public static final Map<String, String> ROAD_RIVAL_SQUIRE = Map.of(
+            "fire", "Tessa",
+            "earth", "Kellan",
+            "ice", "Milo",
+            "wind", "Nia"
+    );
+
     /** The Legendary guarding each element's shrine; beating it earns that element's Sigil. */
     public static final Map<String, String> LEGENDARY_BY_ELEMENT = Map.ofEntries(
             Map.entry("fire", "pylord"),

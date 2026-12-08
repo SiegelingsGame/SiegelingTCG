@@ -689,6 +689,11 @@ public class CampaignService {
                     : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
+            if (roadLandId != null && CampaignContent.ROAD_RIVAL_SQUIRE.containsKey(roadLandId)) {
+                // The road's guard is the realm Knight's squire: the duel carries their name.
+                String squire = CampaignContent.ROAD_RIVAL_SQUIRE.get(roadLandId);
+                enemy = new EncounterSpec(squire, squire, enemy.hp(), enemy.trainer(), enemy.deck(), enemy.board());
+            }
             // Arena HP is the total health of the Siegelings each side fields (the old flat value is the fallback).
             int playerHp = sideHealth(playerBoard,
                     kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
