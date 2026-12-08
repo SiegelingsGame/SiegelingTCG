@@ -147,30 +147,24 @@
       '<i style="--n:' + n + ';background-image:url(' + esc(sheet.dir + pose + '.webp') + ')"></i></span>';
   }
 
-  function partnerArtHtml(s) { return figureHtml(s, 480); }
-
   function renderStarters(options) {
-    // Bob's frames carry a backdrop; the squires reuse them.
-    document.querySelectorAll('.cm-prologue-bob, .cm-prologue-squire').forEach(function (img) {
-      if (img.dataset.cleaned) return;
-      img.dataset.cleaned = 'true';
-      window.CampaignAdventureMap.cleanOpeningSprite(img);
-    });
     var host = $('cmStarters');
     if (!host) return;
     var list = options.starters || [];
+    // Paper cards: the Siegeling's sticker on a disc of its element colour.
     host.innerHTML = list.map(function (s) {
       return '<button type="button" class="cm-starter" role="radio" aria-checked="false" data-starter="' + esc(s.id) +
-        '" style="--cm-el-c:' + elColor(s.element) + ';--cm-land:url(' + esc(landThumb(s)) + ')">' +
-        '<span class="cm-starter-art">' + partnerArtHtml(s) + '</span>' +
+        '" style="--cm-el-c:' + elColor(s.element) + '">' +
+        '<span class="cm-starter-art"><img src="/swarm/art/' + esc(s.id) + '.webp" alt=""></span>' +
         '<span class="cm-starter-name"><b>' + esc(s.name) + '</b><small>' + esc(s.landName || s.element) + '</small></span>' +
         '</button>';
     }).join('');
-    fitCutouts(host);
-    $('cmPrologueCaptives').innerHTML = list.map(function (card) {
-      return '<span class="cm-prologue-creature" data-captive="' + esc(card.id) + '">' + figureHtml(card, 180, true) + '</span>';
-    }).join('');
-    fitCutouts($('cmPrologueCaptives'));
+    // The Old South Road is the paper diorama (campaign-intro.js), built once; the beats only
+    // change #screenStart[data-prologue] and campaign.css moves the cutouts.
+    var scene = $('cmPrologueScene');
+    if (scene && !scene.querySelector('.cm-paper') && window.CampaignIntro && window.CampaignIntro.paperStage) {
+      scene.insertAdjacentHTML('afterbegin', window.CampaignIntro.paperStage(list));
+    }
     paintPrologue();
   }
 
@@ -227,7 +221,15 @@
     var knight = knightBeat ? affinityKnight() : null;
     $('cmPrologueSpeaker').textContent = knight ? knight.name : copy[0];
     $('cmPrologueSpeaker').hidden = !(knight || copy[0]);
-    $('cmPrologueLine').textContent = knightBeat ? affinityLine(step) : copy[1];
+    var line = knightBeat ? affinityLine(step) : copy[1];
+    if ($('cmPrologueLine').textContent !== line) {
+      $('cmPrologueLine').textContent = line;
+      // Each new line pops its paper card again.
+      var card = $('cmPrologueLine').parentNode;
+      card.classList.remove('is-pop');
+      void card.offsetWidth;
+      card.classList.add('is-pop');
+    }
     // The Knight who shares the starter's affinity steps forward.
     document.querySelectorAll('.cm-prologue-knight').forEach(function (img) {
       img.classList.toggle('is-affinity', !!knight && img.dataset.knight === knight.key);

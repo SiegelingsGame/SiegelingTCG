@@ -802,45 +802,6 @@ body[data-screen="world"] #cmSanctuaryStage { display: block; }
 }
 @keyframes cm-strip { from { transform: translateX(0); } to { transform: translateX(-100%); } }
 
-/* Land tabs: each is a little painting with its Siegeling standing in it. */
-.cm-starters {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
-}
-.cm-starter {
-  --cm-el-c: var(--cm-gold);
-  position: relative; overflow: hidden; isolation: isolate;
-  appearance: none; padding: 0; cursor: pointer; color: var(--cm-ink); text-align: center;
-  aspect-ratio: 3 / 4; max-height: 22dvh; width: 100%;
-  border-radius: 14px; border: 1px solid var(--cm-line);
-  background: var(--cm-land) center 62%/cover no-repeat, var(--cm-panel);
-  display: flex; flex-direction: column; justify-content: flex-end;
-  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease, filter .15s ease;
-  filter: saturate(.7) brightness(.78);
-}
-.cm-starter::after {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(0deg, rgba(6,10,20,.92) 0%, rgba(6,10,20,.2) 48%, transparent 70%);
-}
-.cm-starter::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--cm-el-c);
-}
-.cm-starter.is-on {
-  filter: none; border-color: var(--cm-gold); transform: translateY(-3px);
-  box-shadow: 0 0 0 2px rgba(230,205,140,.45), 0 10px 22px rgba(0,0,0,.45),
-    0 0 18px color-mix(in srgb, var(--cm-el-c) 40%, transparent);
-}
-.cm-starter:focus-visible { outline: 2px solid var(--cm-gold); outline-offset: 2px; }
-@media (hover: hover) { .cm-starter:not(.is-on):hover { filter: saturate(.9) brightness(.95); } }
-.cm-starter-art { position: absolute; left: 8%; right: 8%; top: 14%; bottom: 34%; z-index: -1; }
-.cm-starter-art > img { width: 100%; height: 100%; object-fit: contain; }
-/* Tabs hold the first idle frame; only the stage plays the loop. */
-.cm-starter .cm-anim > i { animation: none; }
-.cm-starter.is-on .cm-anim > i { animation: cm-strip 1s steps(var(--n)) infinite; }
-.cm-starter-name { padding: 0 6px 7px; display: flex; flex-direction: column; gap: 1px; }
-.cm-starter-name b { font-size: 13px; font-weight: 700; }
-.cm-starter-name small { font-size: 10px; color: var(--cm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-@media (max-width: 360px) { .cm-starter-name small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cm-anim > i { animation: none !important; } }
 
 /* ---- Figures: sheet, else overlay cutout, else element dot ----
@@ -1342,174 +1303,7 @@ button.cm-item { cursor: pointer; }
 .cm-link-sum b { color: var(--cm-gold); }
 @media (prefers-reduced-motion: reduce) { .cm-link.is-same .cm-link-core, .cm-combo { animation: none; } }
 
-/* Adventure prologue and walking map. Existing card and dock styles are shared. */
-#screenStart.cm-prologue {
-  width: min(100%, 940px);
-  margin: 0 auto;
-  overflow: auto;
-}
-.cm-prologue-scene {
-  position: relative;
-  overflow: hidden;
-  flex: 1 1 230px;
-  min-height: 170px;
-  border: 1px solid var(--cm-line-strong);
-  border-radius: 18px;
-  isolation: isolate;
-  background:
-    linear-gradient(180deg, rgba(15,24,29,.16), transparent 40%, rgba(16,17,26,.76)),
-    url('/img/lands/locations/earth-journey.webp') center 60% / cover;
-}
-.cm-prologue-location {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: #1a2430d9;
-  color: #f0d8a8;
-  font: 600 12px var(--cm-sans);
-}
-.cm-prologue-actors {
-  position: absolute;
-  inset: 23% 3% 12%;
-}
-.cm-prologue-actors img {
-  position: absolute;
-  bottom: 0;
-  height: 84%;
-  max-height: 210px;
-  max-width: 32%;
-  object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(0 8px 6px #131619a6);
-}
-.cm-prologue-actors > .cm-prologue-bob { left: 1%; z-index: 3; filter: none; }
-
-/* The four SiegeKnights stand shoulder to shoulder in the middle of the road. */
-.cm-prologue-knights {
-  position: absolute; left: 33%; right: 10%; bottom: 8%; height: 74%;
-  display: flex; align-items: flex-end; justify-content: center; z-index: 2;
-}
-.cm-prologue-actors .cm-prologue-knights img {
-  position: relative; bottom: auto; flex: 0 1 auto;
-  height: 100%; max-height: 190px; max-width: 34%; margin: 0 -4%;
-  transition: filter .5s ease, transform .5s ease;
-}
-.cm-prologue-knights img:nth-child(even) { transform: translateY(-6%); height: 92%; }
-
-/* Raiders: grey silhouettes at the far edge; they fall in the fight and stay down. */
-.cm-prologue-raiders { position: absolute; width: 20%; height: 56%; right: -2%; bottom: 30%; z-index: 1; transition: opacity .6s ease, transform .6s ease; }
-.cm-prologue-raiders img { height: 100%; max-width: 70%; filter: drop-shadow(0 6px 4px #111a); }
-.cm-prologue-raiders img:first-child { right: 30%; }
-.cm-prologue-raiders img:last-child { right: 0; bottom: -8%; }
-
-/* The Order's squires: Bob's frames in other colours, waiting until the cages open. */
-.cm-prologue-squires {
-  position: absolute; left: 13%; width: 26%; bottom: 20%; height: 50%; z-index: 1;
-  opacity: 0; transform: translateX(-20px); transition: opacity .5s ease, transform .5s ease;
-}
-.cm-prologue-actors .cm-prologue-squires img { height: 100%; width: auto; max-width: none; max-height: 150px; }
-/* Bob's frames with a tint so they read as other squires, not his twins. */
-.cm-prologue-actors .cm-prologue-squire.is-mara { left: 0; filter: sepia(.55) saturate(1.3) brightness(.95) drop-shadow(0 6px 4px #131619a6); }
-.cm-prologue-actors .cm-prologue-squire.is-corwin { left: 42%; bottom: 6%; height: 92%; filter: grayscale(.45) brightness(.78) drop-shadow(0 6px 4px #131619a6); }
-
-/* The caged Siegelings sit at the Knights' feet until they choose Bob. */
-.cm-prologue-captives {
-  display: flex;
-  position: absolute;
-  right: 0;
-  left: 51%;
-  height: clamp(34px, 10vw, 72px);
-  bottom: 0;
-  align-items: stretch;
-  gap: 3px;
-  z-index: 4;
-  transition: left .9s cubic-bezier(.3,.7,.3,1), right .9s cubic-bezier(.3,.7,.3,1);
-}
-.cm-prologue-creature { position: relative; flex: 1; min-width: 0; transition: opacity .4s ease, transform .4s ease; }
-.cm-prologue-creature > .cm-anim { max-width: 190%; }
-
-/* ---- Beats ---- */
-.cm-prologue[data-prologue="approach"] .cm-prologue-bob { animation: cm-road-step-in .65s ease-out both; }
-.cm-prologue:is([data-prologue="approach"], [data-prologue="ambush"]) .cm-prologue-captives { opacity: .65; }
-.cm-prologue:is([data-prologue="approach"], [data-prologue="ambush"], [data-prologue="secured"]) .cm-prologue-creature::after {
-  content: "";
-  position: absolute;
-  inset: 0 3px;
-  border: 2px solid #b0a087a1;
-  border-radius: 4px;
-  background: repeating-linear-gradient(90deg, transparent 0 6px, #a7987a94 6px 8px);
-}
-/* The fight: the Knights lunge in turn, the raiders reel and go down. */
-.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img { animation: cm-road-lunge .5s ease-out both; }
-.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img:nth-child(2) { animation-delay: .12s; }
-.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img:nth-child(3) { animation-delay: .24s; }
-.cm-prologue[data-prologue="ambush"] .cm-prologue-knights img:nth-child(4) { animation-delay: .36s; }
-.cm-prologue[data-prologue="ambush"] .cm-prologue-raiders { animation: cm-road-reel .9s .35s ease-in both; }
-.cm-prologue:not(:is([data-prologue="approach"], [data-prologue="ambush"])) .cm-prologue-raiders {
-  opacity: .28; transform: translateY(18%) scaleY(.82); transform-origin: bottom;
-}
-@keyframes cm-road-lunge { 40% { transform: translateX(14%) scale(1.04); filter: drop-shadow(0 0 10px #ffe2a0) drop-shadow(0 8px 6px #131619a6); } }
-@keyframes cm-road-reel {
-  0% { transform: none; }
-  20% { transform: translateX(6%) rotate(4deg); }
-  45% { transform: translateX(-3%) rotate(-3deg); }
-  100% { transform: translateY(18%) scaleY(.82); opacity: .28; }
-}
-/* The squires step up once the cages open and reach for the Siegelings. */
-.cm-prologue:is([data-prologue="squires"], [data-prologue="shy"]) .cm-prologue-squires { opacity: 1; transform: none; }
-.cm-prologue[data-prologue="squires"] .cm-prologue-squires { animation: cm-road-hop .5s ease-in-out 2; }
-@keyframes cm-road-hop { 50% { transform: translateY(-6%); } }
-/* They shy away from the squires and come to Bob, where one will choose him. */
-.cm-prologue:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-captives {
-  left: 1%; right: 58%;
-}
-.cm-prologue[data-prologue="shy"] .cm-prologue-creature { animation: cm-road-hop .45s .9s ease-in-out 2; }
-.cm-prologue[data-prologue="shy"] .cm-prologue-squires { opacity: .55; }
-/* The raiders are gone once a Siegeling is chosen. */
-.cm-prologue:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-raiders { opacity: 0; }
-.cm-prologue[data-prologue="choose"] .cm-prologue-knights { opacity: .8; }
-.cm-prologue:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-creature.is-on {
-  filter: drop-shadow(0 0 10px #ffd975);
-  transform: translateY(-12%);
-}
-/* The affinity: the partner bonds, and the Knight of its element steps forward
-   glowing while the other three Knights (and Siegelings) fall back. */
-.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-creature:not(.is-on) { opacity: .3; }
-.cm-prologue[data-prologue="affinity"] .cm-prologue-creature.is-on { animation: cm-road-bond .55s ease-out both; }
-.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-bob { filter: drop-shadow(0 0 12px #ffd975); }
-.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-knights img:not(.is-affinity) { opacity: .45; }
-.cm-prologue:is([data-prologue="affinity"], [data-prologue="invite"]) .cm-prologue-knights img.is-affinity {
-  transform: translateX(-18%) scale(1.12); z-index: 2;
-  filter: drop-shadow(0 0 10px #ffd975) drop-shadow(0 8px 6px #131619a6);
-}
-.cm-prologue[data-prologue="affinity"] .cm-prologue-knights img.is-affinity { animation: cm-road-cheer .5s .2s ease-out 2; }
-@keyframes cm-road-cheer { 50% { translate: 0 -10%; } }
-@keyframes cm-road-step-in { from { transform: translateX(-48px); opacity: .2; } }
-@keyframes cm-road-bond { from { opacity: .4; transform: translateY(0); } to { transform: translateY(-22%); } }
-.cm-prologue-dialogue {
-  flex: 0 0 auto;
-  padding: 12px 16px;
-  border: 1px solid var(--cm-line-strong);
-  border-radius: 12px;
-  background: #172237;
-}
-.cm-prologue-dialogue span { color: var(--cm-gold); font: 700 17px var(--cm-serif); }
-.cm-prologue-dialogue span[hidden] { display: none; }
-.cm-prologue-dialogue span[hidden] + p { margin-top: 0; font-style: italic; color: #e9dcc0; }
-.cm-prologue-dialogue p { margin: 5px 0 0; color: var(--cm-ink); font-size: 14px; line-height: 1.46; }
-#screenStart.cm-prologue .cm-starters {
-  flex: 0 0 clamp(104px, 18vh, 153px);
-  display: grid;
-  grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr));
-  gap: 7px;
-  min-height: 104px;
-}
-.cm-prologue .cm-starter { min-width: 0; min-height: 0; max-height: none; height: 100%; aspect-ratio: auto; }
-.cm-prologue .cm-starter-name small { font-size: clamp(8px, 1.6vw, 12px); }
-.cm-prologue .cm-starter-name b { font-size: clamp(11px, 2.9vw, 18px); }
-
+/* Walking map. */
 .cm-road-map { position: absolute; inset: 0; overflow: hidden; background: #384b39; }
 .cm-road-view { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .cm-road-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -1562,9 +1356,6 @@ html[data-cm-filter="sepia"] .cm-road-view { filter: sepia(.75); }
 html[data-cm-filter="noir"] .cm-road-view { filter: grayscale(1) contrast(1.18); }
 @media (max-height: 540px) {
   .cm-road-stick { width: 84px; height: 84px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cm-prologue .cm-prologue-actors * { animation: none !important; }
 }
 
 /* ---- Walking dock flanks: Quests | FAB | action ----
@@ -2139,3 +1930,251 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
   .cm-paper:not(.pp-knights) .pp-pop[data-in="knights"], .cm-paper:not(.pp-standoff) .pp-pop[data-in="standoff"] { visibility: hidden; }
 }
 
+
+/* ---- Old South Road prologue: paper pop-up ----
+   The stage is the paper diorama (campaign-intro.js paperStage) standing in a paper frame;
+   #screenStart[data-prologue] (campaign.js paintPrologue) moves its cutouts beat by beat:
+   approach > ambush > secured > squires > shy > choose > affinity > invite.
+   Godot: the same Node3D diorama with one AnimationPlayer track per beat. */
+#screenStart.cm-prologue {
+  --pp-ink: #1d1a24; --pp-card: #fffaf0; --pp-yellow: #ffd84a; --pp-pink: #ff6f9f;
+  --pp-cut: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+  width: min(100%, 940px); margin: 0 auto; gap: 12px;
+}
+body[data-screen="start"] {
+  background: radial-gradient(circle, #cdb98f55 1.5px, transparent 2px) 0 0 / 18px 18px, #f3ead6;
+}
+body[data-screen="start"] .cm-top { background: #fffaf0; border-bottom: 3px solid #1d1a24; }
+body[data-screen="start"] .cm-eyebrow { color: #7a6a52; }
+body[data-screen="start"] .cm-title h1 {
+  color: #1d1a24; font: 400 26px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em; text-shadow: 2px 2px 0 #ffd84a;
+}
+.cm-prologue-scene {
+  position: relative; flex: 1 1 230px; min-height: 180px; overflow: hidden; isolation: isolate;
+  border: 3px solid var(--pp-ink); border-radius: 16px; box-shadow: 0 6px 0 var(--pp-ink);
+  background: #bfe6f7;
+  container-type: size;                 /* the diorama scales to the frame, not the window */
+}
+.cm-prologue-scene .cm-paper { --pu: min(1cqh, 1cqw); }
+.cm-prologue-scene .pp-world { width: min(100%, 170cqh); }
+.cm-prologue-location {
+  position: absolute; z-index: 3; top: 10px; left: 12px;
+  padding: 4px 12px 2px; transform: skew(-8deg) rotate(-2deg);
+  background: var(--pp-yellow); color: var(--pp-ink);
+  border: 2.5px solid var(--pp-ink); box-shadow: 0 3px 0 var(--pp-ink);
+  font: 400 18px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .06em;
+}
+
+/* Bob up front, with a pop-up "!" while he spots the raiders. */
+#screenStart[data-prologue="approach"] .pp-story .pp-bob .pp-bubble { scale: 1; }
+
+/* The raiders haul the cages until the Knights strike, turn and cower, then fold flat. */
+#screenStart[data-prologue="approach"] .pp-story .pp-raider .pp-pop { animation: pp-pop .75s cubic-bezier(.3, .7, .4, 1) both; }
+#screenStart[data-prologue="approach"] .pp-story .pp-raider img { animation: pp-walk .3s ease-in-out infinite alternate; }
+#screenStart:not([data-prologue="approach"]):not([data-prologue="ambush"]) .pp-story .pp-raider .pp-pop { animation: pp-knock .7s ease-in both; }
+#screenStart:not([data-prologue="approach"]):not([data-prologue="ambush"]) .pp-story .pp-raider img {
+  animation: none; filter: grayscale(.7) var(--pp-cut);
+}
+@keyframes pp-knock {
+  from { transform: rotateY(180deg); opacity: 1; }
+  30% { transform: rotateY(180deg) rotateZ(-10deg); }
+  to { transform: rotateX(-82deg) rotateY(180deg); opacity: 1; }
+}
+
+/* The ambush: each Knight lunges in turn and paper bursts pop over the raiders. */
+#screenStart[data-prologue="ambush"] .pp-story .pp-knight { animation: pp-lunge .9s calc(var(--i) * .15s) ease-out both; }
+@keyframes pp-lunge {
+  35% { translate: calc(var(--pu) * 10) calc(var(--pu) * -2.5); }
+  55% { translate: calc(var(--pu) * 8) 0; }
+}
+.pp-pow {
+  position: absolute; left: var(--x); top: var(--y); z-index: 2; translate: -50% -50%;
+  display: grid; place-items: center; width: calc(var(--pu) * 19); aspect-ratio: 1;
+  color: var(--pp-ink); font: 400 calc(var(--pu) * 4.6)/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .04em;
+  font-style: normal; scale: 0; rotate: -10deg; pointer-events: none;
+}
+.pp-pow:nth-of-type(2) { rotate: 8deg; }
+.pp-pow::before, .pp-pow::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pp-ink);
+  clip-path: polygon(50% 0%, 59% 17%, 75% 7%, 74% 26%, 93% 25%, 83% 41%, 100% 50%, 83% 59%, 93% 75%, 74% 74%, 75% 93%, 59% 83%, 50% 100%, 41% 83%, 25% 93%, 26% 74%, 7% 75%, 17% 59%, 0% 50%, 17% 41%, 7% 25%, 26% 26%, 25% 7%, 41% 17%);
+}
+.pp-pow::after { inset: calc(var(--pu) * 1); background: var(--pp-yellow); }
+.pp-pow:nth-of-type(2)::after { background: var(--pp-pink); }
+.pp-pow:nth-of-type(3)::after { background: #fff; }
+#screenStart[data-prologue="ambush"] .pp-pow { animation: pp-burst .9s var(--d) cubic-bezier(.3, 1.8, .5, 1) both; }
+@keyframes pp-burst { 0% { scale: 0; } 35% { scale: 1.15; } 100% { scale: 1; } }
+
+/* The cages: shut and rattling until the squires beat, then the walls fall open flat. */
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-face {
+  transform: rotateY(var(--a)) translateZ(calc(var(--cw) / 2)) rotateX(-88deg); transition-delay: var(--cd), 0s;
+}
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-roof {
+  opacity: 0; transform: translateZ(calc(var(--cw) / -2)) rotateX(90deg) scale(.2); transition-delay: 0s;
+}
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story :is(.pp-face, .pp-roof) { visibility: hidden; }
+#screenStart[data-prologue="squires"] .pp-story .pp-critter img { animation: pp-cower .4s ease-in-out infinite alternate; }
+
+/* The Order's squires pop up (Bob's cutout, retinted) and reach for the Siegelings. */
+.pp-squire.is-mara img { filter: sepia(.6) saturate(1.6) hue-rotate(-25deg) var(--pp-cut); }
+.pp-squire.is-corwin img { filter: hue-rotate(150deg) saturate(.8) brightness(.92) var(--pp-cut); }
+#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story [data-in="squires"] {
+  animation: pp-pop .75s var(--d, 0s) cubic-bezier(.3, .7, .4, 1) both;
+}
+.pp-story .pp-squire { transition: left 1.2s cubic-bezier(.4, 0, .2, 1); }
+#screenStart[data-prologue="squires"] .pp-story .pp-squire { left: calc(var(--x) + 22%); }
+#screenStart[data-prologue="squires"] .pp-story .pp-squire img { animation: pp-reach .5s ease-in-out infinite alternate; }
+@keyframes pp-reach { to { rotate: 8deg; translate: calc(var(--pu) * 1) 0; } }
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-squire img {
+  animation: none; rotate: -7deg;
+}
+
+/* They shy away from the grabbing hands and run to Bob. */
+.pp-story .pp-critter { transition: left 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), transform 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), height .6s ease; }
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter {
+  left: var(--sx); transform: translateZ(var(--sz));
+}
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"]) .pp-story .pp-critter img { animation: pp-sway 1.4s ease-in-out infinite alternate; }
+#screenStart[data-prologue="shy"] .pp-story .pp-critter img { animation: pp-hop .5s ease-in-out 3; animation-delay: calc(var(--i) * .12s); }
+/* Choosing: the picked one glows yellow and hops. */
+#screenStart:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on img {
+  filter: var(--pp-cut) drop-shadow(3px 0 0 var(--pp-yellow)) drop-shadow(-3px 0 0 var(--pp-yellow)) drop-shadow(0 3px 0 var(--pp-yellow)) drop-shadow(0 -3px 0 var(--pp-yellow));
+  animation: pp-hop .9s ease-in-out infinite;
+}
+/* The affinity: the partner runs to Bob's side, hearts pop, the others step back. */
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on { --h: 17; left: 21%; transform: translateZ(200px); transition-delay: 0s; }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter:not(.is-on) { left: calc(var(--sx) + 14%); transform: translateZ(calc(var(--sz) - 120px)); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter:not(.is-on) img { animation: none; filter: saturate(.5) brightness(.95) var(--pp-cut); }
+.pp-heart {
+  position: absolute; left: calc(var(--pu) * 1); bottom: calc(100% + var(--pu) * 1); z-index: 1;
+  width: calc(var(--pu) * 6); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; color: var(--pp-pink); font: 900 calc(var(--pu) * 4)/1 system-ui, sans-serif;
+  box-shadow: 0 0 0 2px var(--pp-ink), 0 3px 0 2px var(--pp-ink);
+  scale: 0; transition: scale .35s .9s cubic-bezier(.3, 1.8, .5, 1);
+}
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-critter.is-on .pp-heart { scale: 1; animation: pp-float 1.4s 1.3s ease-in-out infinite alternate; }
+@keyframes pp-float { to { translate: 0 calc(var(--pu) * -1.5); } }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-bob img {
+  filter: var(--pp-cut) drop-shadow(3px 0 0 var(--pp-yellow)) drop-shadow(-3px 0 0 var(--pp-yellow)) drop-shadow(0 -3px 0 var(--pp-yellow));
+}
+/* The Knight who shares the affinity steps forward and cheers; the other three hang back. */
+.pp-story .pp-knight { transition: left .9s cubic-bezier(.4, 0, .2, 1), transform .9s cubic-bezier(.4, 0, .2, 1); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight.is-affinity { left: 34%; transform: translateZ(calc(var(--z) + 140px)); }
+#screenStart[data-prologue="affinity"] .pp-story .pp-knight.is-affinity img { animation: pp-cheer .45s .9s ease-out 3; }
+@keyframes pp-cheer { 50% { translate: 0 calc(var(--pu) * -3); rotate: -4deg; } }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight:not(.is-affinity) { left: calc(var(--x) + 12%); }
+#screenStart:is([data-prologue="affinity"], [data-prologue="invite"]) .pp-story .pp-knight:not(.is-affinity) img { filter: saturate(.45) brightness(.95) var(--pp-cut); }
+#screenStart[data-prologue="invite"] .pp-story .pp-world { transform: translateZ(60px) translateX(4%); }
+
+/* Dialogue: a paper card with a skewed speaker tag; it pops each new line (paintPrologue). */
+.cm-prologue-dialogue {
+  position: relative; flex: 0 0 auto; margin-top: 6px; padding: 17px 16px 12px;
+  background: var(--pp-card); color: var(--pp-ink);
+  border: 3px solid var(--pp-ink); border-radius: 14px; box-shadow: 0 6px 0 var(--pp-ink);
+}
+.cm-prologue-dialogue.is-pop { animation: pp-card .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pp-card { from { transform: translateY(8px) scale(.97) rotate(-.6deg); } }
+#cmPrologueSpeaker {
+  position: absolute; left: 12px; top: 0; translate: 0 -62%;
+  padding: 3px 12px 1px; transform: skew(-8deg);
+  background: var(--pp-pink); color: #fff; border: 2.5px solid var(--pp-ink); box-shadow: 0 3px 0 var(--pp-ink);
+  font: 400 19px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em; text-shadow: 1px 1px 0 var(--pp-ink);
+}
+#cmPrologueSpeaker[hidden] { display: none; }
+#cmPrologueLine { margin: 0; font: 700 15px/1.42 ui-rounded, system-ui, -apple-system, sans-serif; }
+#cmPrologueSpeaker[hidden] + #cmPrologueLine { font-style: italic; color: #4a4152; }
+
+/* Starter cards: paper tabs, the Siegeling's sticker on a disc of its element colour. */
+#screenStart .cm-starters {
+  flex: 0 0 clamp(108px, 19vh, 160px); display: grid; gap: 8px;
+  grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr));
+}
+#screenStart .cm-starters[hidden] { display: none; }
+.cm-starter {
+  --cm-el-c: #ffd84a;
+  position: relative; min-width: 0; min-height: 0; margin: 0 0 6px; padding: 0; appearance: none; cursor: pointer;
+  display: flex; flex-direction: column; justify-content: flex-end; text-align: center;
+  background: var(--pp-card); color: var(--pp-ink);
+  border: 3px solid var(--pp-ink); border-radius: 14px; box-shadow: 0 5px 0 var(--pp-ink);
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  animation: pp-tab .45s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.cm-starter:nth-child(2) { animation-delay: .06s; }
+.cm-starter:nth-child(3) { animation-delay: .12s; }
+.cm-starter:nth-child(4) { animation-delay: .18s; }
+@keyframes pp-tab { from { transform: translateY(14px) scale(.8); opacity: 0; } }
+.cm-starter-art {
+  position: absolute; left: 50%; top: 9%; bottom: 38%; aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+  background: color-mix(in srgb, var(--cm-el-c) 35%, #fff); box-shadow: 0 0 0 2.5px var(--pp-ink);
+}
+.cm-starter-art img {
+  position: absolute; left: -14%; top: -18%; width: 128%; height: 128%; object-fit: contain;
+  filter: var(--pp-cut) drop-shadow(0 2px 0 #1d1a2444);
+}
+.cm-starter-name { position: relative; padding: 0 4px 6px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cm-starter-name b { font: 400 clamp(15px, 3.8vw, 22px)/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em; }
+.cm-starter-name small {
+  font: 800 clamp(8px, 1.8vw, 11px)/1.2 ui-rounded, system-ui, sans-serif; color: #7a6a52; text-transform: uppercase;
+  letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cm-starter.is-on { background: var(--pp-yellow); transform: translateY(-4px) rotate(-1.5deg); box-shadow: 0 9px 0 var(--pp-ink); }
+.cm-starter.is-on .cm-starter-art img { animation: pp-tab-hop .8s ease-in-out infinite; }
+@keyframes pp-tab-hop { 40% { translate: 0 -9%; } }
+.cm-starter:focus-visible { outline: 3px solid var(--pp-pink); outline-offset: 2px; }
+@media (hover: hover) { .cm-starter:not(.is-on):hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--pp-ink); } }
+@media (max-width: 360px) { .cm-starter-name small { display: none; } }
+
+/* The dock buttons as paper: ink rim, white / yellow card, Bebas label. */
+#screenStart .cm-cta.sn-dock { --sn-dock-fill: rgba(243, 234, 214, .94); }
+#screenStart .cm-cta .sn-flank {
+  --flank-rim: #1d1a24; --flank-bg: #fffaf0; --flank-ink: #1d1a24;
+  font: 400 21px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em; filter: drop-shadow(0 4px 0 #1d1a24);
+}
+#screenStart .cm-cta .sn-flank.is-gold { --flank-bg: #ffd84a; }
+#screenStart .cm-cta .sn-flank:disabled { --flank-bg: #e6dfcf; --flank-ink: #8d8474; filter: drop-shadow(0 4px 0 #1d1a24); opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  #screenStart .pp-story *, #screenStart .cm-starter, #screenStart .cm-prologue-dialogue { animation: none !important; transition: none !important; }
+  #screenStart:is([data-prologue="approach"], [data-prologue="ambush"], [data-prologue="secured"]) .pp-story [data-in="squires"] { visibility: hidden; }
+  #screenStart[data-prologue="ambush"] .pp-pow { scale: 1; }
+  #screenStart:not([data-prologue="approach"]):not([data-prologue="ambush"]) .pp-story .pp-raider .pp-pop { transform: rotateX(-82deg) rotateY(180deg); }
+}
+body[data-screen="start"] .cm-home {
+  background: #fffaf0; color: #1d1a24; border: 2.5px solid #1d1a24; box-shadow: 0 3px 0 #1d1a24;
+}
+
+/* Full screen: the paper stage fills the viewport (no top bar, no frame) and the dialogue and
+   starter picker ride in a paper tray over the dock and FAB. --pp-lift raises the diorama so
+   its actors stand clear of the tray. */
+body[data-screen="start"] .cm-top { display: none; }
+body[data-screen="start"] .cm-shell { max-width: none; }
+#screenStart.cm-prologue {
+  --pp-lift: 14%;
+  width: 100%; margin: 0; gap: 10px; justify-content: flex-end;
+  padding: 0 max(12px, env(safe-area-inset-right)) calc(var(--sn-dock-h, 88px) + 8px) max(12px, env(safe-area-inset-left));
+}
+#screenStart .cm-prologue-scene {
+  position: absolute; inset: 0; z-index: 0; min-height: 0; flex: none;
+  border: 0; border-radius: 0; box-shadow: none;
+}
+#screenStart .cm-prologue-scene .pp-world {
+  top: calc(var(--pp-lift) * -1); bottom: var(--pp-lift);
+  transition: transform 2.2s cubic-bezier(.4, 0, .2, 1), top .6s ease, bottom .6s ease;
+}
+#screenStart .cm-prologue-location { top: calc(env(safe-area-inset-top, 0px) + 12px); left: max(14px, env(safe-area-inset-left)); }
+#screenStart .cm-prologue-dialogue, #screenStart .cm-starters {
+  position: relative; z-index: 1; width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box;
+}
+/* The tray: a paper card whose tab points down at the FAB. */
+#screenStart .cm-prologue-dialogue { margin-top: 0; }
+#screenStart .cm-prologue-dialogue::after {
+  content: ''; position: absolute; left: 50%; top: 100%; width: 18px; height: 12px; translate: -50% -1px;
+  background: var(--pp-card); clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 3px 0 var(--pp-ink));
+}
+#screenStart .cm-starters { flex: 0 0 clamp(104px, 17vh, 150px); order: -1; }
+#screenStart .cm-cta.sn-dock { --sn-dock-fill: transparent; }
+#screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 22%; }   /* clear of the starter cards */
+@media (orientation: portrait) {
+  #screenStart.cm-prologue { --pp-lift: 20%; }
+  #screenStart.cm-prologue[data-prologue="choose"] { --pp-lift: 27%; }
+}
