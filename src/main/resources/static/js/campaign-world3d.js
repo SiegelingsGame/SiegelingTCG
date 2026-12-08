@@ -1238,6 +1238,67 @@
     return this._register(def, parts, [cx - span / 2 - 0.4, z - 0.4, cx + span / 2 + 0.4, z + 0.4, H + 0.6], [cx, z + 1.1]);
   };
 
+  /*
+   * City walls: papercraft ramparts from the gate posts, round the sides and across the back, with
+   * crenellations and paper towers at the corners and beside the gate. Each run is cut into short pieces
+   * registered like buildings, so the piece between the camera and Bob fades and he stays in view.
+   * `w` is the area's walls in map px (already shifted by the outskirts): { x0, y0, x1, y1, gate: [x, half] }.
+   * Godot: a wall scene (MeshInstance3D pieces + StaticBody3D) placed along the same tile rectangle, with the
+   * same see-through fade for occluders.
+   */
+  var WALL_PAPER = {
+    city: ['#efe4c8', '#b0563c'], fire: ['#f0c79c', '#9c3b22'], ice: ['#e6eef6', '#4f6f9c'],
+    earth: ['#dcc89e', '#5d7a3a'], wind: ['#e7f0d8', '#3f8a7a']
+  };
+  World3D.prototype._cityWalls = function (w, S, palette) {
+    var self = this, look = WALL_PAPER[palette] || WALL_PAPER.city, T = 0.5, H = 2.1, M = 0.36, CHUNK = 6;
+    var x0 = w.x0 / S, z0 = w.y0 / S, x1 = w.x1 / S, z1 = w.y1 / S, gx = w.gate[0] / S, gh = w.gate[1] / S, n = 0;
+    function piece(ax, az, bx, bz) {
+      var flat = az === bz, len = flat ? bx - ax : bz - az;
+      if (len < 0.2) return;
+      // Side profile with merlons along the top, extruded to the wall's thickness.
+      var top = [], c = 0, up = true, mw = 0.44, gw = 0.36;
+      while (c < len - 1e-6) { var e = Math.min(c + (up ? mw : gw), len), y = up ? H + M : H; top.push([c, y], [e, y]); c = e; up = !up; }
+      var sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.lineTo(len, 0);
+      for (var i = top.length - 1; i >= 0; i--) sh.lineTo(top[i][0], top[i][1]);
+      sh.closePath();
+      var geo = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false });
+      geo.translate(0, 0, -T / 2);
+      var mesh = self._paperPiece(geo, look[0], 'rampart');
+      // The faces towards the camera are in the sun's shade; a little self-light keeps them reading as paper.
+      mesh.material.emissive = col(look[0]).multiplyScalar(0.28);
+      if (flat) mesh.position.set(ax, 0, az);
+      else { mesh.rotation.y = -Math.PI / 2; mesh.position.set(ax, 0, az); }
+      self.scene.add(mesh);
+      var b = flat ? [ax, az - T / 2, bx, az + T / 2] : [ax - T / 2, az, ax + T / 2, bz];
+      self._solidRect(b[0], b[1], b[2], b[3]);
+      self._register({ id: 'wall-' + (n++) }, [mesh], [b[0], b[1], b[2], b[3], H + M], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
+    }
+    function run(ax, az, bx, bz) {
+      var len = Math.max(Math.abs(bx - ax), Math.abs(bz - az)), k = Math.max(1, Math.ceil(len / CHUNK));
+      for (var i = 0; i < k; i++) piece(ax + (bx - ax) * i / k, az + (bz - az) * i / k, ax + (bx - ax) * (i + 1) / k, az + (bz - az) * (i + 1) / k);
+    }
+    function tower(x, z, r) {
+      var body = self._paperPiece(new THREE.CylinderGeometry(r, r * 1.08, H + 1.0, 8), look[0]);
+      body.material.emissive = col(look[0]).multiplyScalar(0.22);
+      body.position.set(x, (H + 1.0) / 2, z);
+      var roof = self._paperPiece(new THREE.ConeGeometry(r * 1.3, 1.3, 8), look[1]);
+      roof.position.set(x, H + 1.0 + 0.65, z);
+      self.scene.add(body, roof);
+      self.circles.push({ x: x, z: z, r: r });
+      self._register({ id: 'tower-' + (n++) }, [body, roof], [x - r, z - r, x + r, z + r, H + 2.3], [x, z + r + 0.6]);
+    }
+    run(x0, z0, x1, z0);              // the back
+    run(x0, z0, x0, z1);              // west side
+    run(x1, z0, x1, z1);              // east side
+    run(x0, z1, gx - gh, z1);         // front, west of the gate
+    run(gx + gh, z1, x1, z1);         // front, east of the gate
+    [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(function (c) { tower(c[0], c[1], 0.85); });
+    tower(gx - gh - 0.9, z1, 0.6);
+    tower(gx + gh + 0.9, z1, 0.6);
+  };
+
   /** Obelisk waystone with a floating element crystal and a glowing rune ring. */
   World3D.prototype._obelisk = function (def) {
     var S = this.scene, L = this.L, parts = [];
@@ -1301,6 +1362,11 @@
           g.fillStyle = '#ffd98a'; g.fillRect(q[0], q[1], 12, 16);
           g.fillStyle = '#2b2233'; g.fillRect(q[0] + 5, q[1], 2, 16); g.fillRect(q[0], q[1] + 7, 12, 2);
         });
+      } else if (kind === 'rampart') {
+        // Paper stone courses: two staggered rows of blocks per tile, pencilled in.
+        g.fillStyle = 'rgba(60,45,40,.22)';
+        g.fillRect(0, 0, w, 1); g.fillRect(0, h / 2, w, 1);
+        g.fillRect(w / 2, 0, 1, h / 2); g.fillRect(0, h / 2, 1, h / 2);
       } else if (kind === 'roof') {
         g.fillStyle = 'rgba(0,0,0,.14)';
         for (i = 6; i < h; i += 8) g.fillRect(0, i, w, 1);
@@ -1308,6 +1374,7 @@
       }
     });
     t.userData.shared = true;
+    if (kind === 'rampart') { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     this._paperTexes[kind] = t;
     return t;
   };
@@ -2403,7 +2470,9 @@
       width: pw, height: ph, roads: roads,
       actors: (area.actors || []).map(pt), props: (area.props || []).map(pt),
       trees: (area.trees || []).map(function (q) { return [q[0] + l, q[1] + t, q[2]]; }),
-      spawn: area.spawn ? mv(area.spawn) : null
+      spawn: area.spawn ? mv(area.spawn) : null,
+      walls: area.walls ? { x0: area.walls.x0 + l, y0: area.walls.y0 + t, x1: area.walls.x1 + l, y1: area.walls.y1 + t,
+        gate: [area.walls.gate[0] + l, area.walls.gate[1]] } : null
     });
     res.ex = {
       ponds: (ex.ponds || []).map(function (q) { return [q[0] + l, q[1] + t, q[2]]; }),
@@ -2462,6 +2531,11 @@
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
       var blockers = aprops.map(function (q) { return [q.x - q.w / 2, q.y - q.h, q.x + q.w / 2, q.y]; });
+      // Inside the city wall only: houses never straddle it or stand outside it.
+      var wl = area.walls;
+      if (wl) {
+        blockers.push([0, 0, PW, wl.y0 + 40], [0, wl.y1 - 50, PW, PH], [0, 0, wl.x0 + 40, PH], [wl.x1 - 40, 0, PW, PH]);
+      }
       ex.ponds.forEach(function (q) { blockers.push([q[0] - q[2], q[1] - q[2], q[0] + q[2], q[1] + q[2]]); });
       ex.farms.forEach(function (q) { blockers.push([q[0], q[1], q[0] + q[2], q[1] + q[3]]); });
       ex.orchards.forEach(function (q) { blockers.push([q[0], q[1], q[0] + q[2] * 70, q[1] + q[3] * 70]); });
@@ -2521,10 +2595,11 @@
         self._obelisk({ id: id, x: cx, z: bz - 0.4, glow: '#9cff9c', h: p.art === 'pillar' ? 1.8 : 2.6 });
         self.buildings.pop();
       } else if (p.art === 'sanctuary-gate') {
+        // Stays registered (no act, no label): like the walls, it fades when it stands between the camera and Bob.
         self._gate({ id: id, x: cx, z: bz - 0.6, span: Math.max(2.4, tw * 0.6) });
-        self.buildings.pop();
       }
     });
+    if (area.walls) this._cityWalls(area.walls, S, area.palette);
     fillers.forEach(function (f, i) {
       var x0 = Math.round(f.rect[0] / S), z0 = Math.round(f.rect[1] / S);
       self._house({ id: area.id + '-home' + i, x: x0, z: z0, w: f.w, d: f.d, wallH: f.wallH, theme: f.theme, awning: i % 3 === 0 ? ['#c0392b', '#f4e8d0'] : null });
@@ -2584,6 +2659,9 @@
       for (i = 0; i < paths.length; i++) if (segDist(px, py, paths[i][0], paths[i][1]) < 34) return false;
       for (i = 0; i < actors.length; i++) if (Math.hypot(px - actors[i].x, py - actors[i].y) < 70) return false;
       for (i = 0; i < placed.length; i++) if (Math.hypot(px - placed[i][0], py - placed[i][1]) < 90) return false;
+      var wl = area.walls;
+      if (wl && px > wl.x0 - pad - 40 && px < wl.x1 + pad + 40 && py > wl.y0 - pad - 40 && py < wl.y1 + pad + 40 &&
+        !(px > wl.x0 + pad + 40 && px < wl.x1 - pad - 40 && py > wl.y0 + pad + 40 && py < wl.y1 - pad - 40)) return false;
       return px > 50 && py > 50 && px < area.width - 50 && py < area.height - 50;
     }
     if (city) {

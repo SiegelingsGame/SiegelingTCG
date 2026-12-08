@@ -143,6 +143,8 @@
     return {
       id: 'sanctuary', name: 'Sanctuary City', palette: 'city', width: 1440, height: 1120,
       spawn: [720, 905], citizens: SANCTUARY_TOWNSFOLK,
+      // City wall (map px): from the south gate's posts, round the sides and across the back.
+      walls: { x0: 30, y0: -40, x1: 1410, y1: 972, gate: [720, 118] },
       actors: [
         trainer(720, 1015, 'The Wildlands', 'woods', { portal: true, entrance: true }),
         trainer(720, 270, 'Manage ArenaTeam', 'preset', { portal: true }),
@@ -287,6 +289,8 @@
     return {
       id, name: land.name || 'Realm City', palette: id,
       spawn: [560, 639], actors,
+      // City wall (map px): the gate is the pair of pillars on the south road.
+      walls: { x0: 40, y0: -40, x1: 1080, y1: 701, gate: [560, 42] },
       roads: [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
       props: [
         prop(560, 192, 'arena', 226, 151, true),
