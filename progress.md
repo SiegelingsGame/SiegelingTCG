@@ -9726,3 +9726,8 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - The location bar and party cards now sit in one left column (`.cm-hud-top`) that stops short of the minimap, so the message no longer runs under it; long messages wrap to two lines and push the party cards down.
 - Restyled in the hub's look: frosted translucent panels, thin light rims, soft shadows; the place name follows the Settings UI colour (`--cm-gold`). Party cards are glass with an element-coloured top edge. The minimap gets the same rim.
 - A now-playing pill (waveform + song, tinted by the song's element, animated while playing) sits under the minimap, like the home screen's music line; tapping it opens the Music panel.
+
+## 2026-12-08 — Friendly Siege coach stops covering the foes
+- The rival's tip card in the Campaign's first Siege (`adventure.js` `renderSparCoach`) sat over the foes' name, health and intent plates on a phone.
+- Each new tip now opens as before, then folds into the rival's face at the left edge once read (reading time from the tip's length), on a tap on its text, or as soon as a card is dragged. A tap on the face opens the tip again; × still hides it until the next tip.
+- While any card is dragged the coach turns almost transparent and lets the drop through (`body.siege-card-dragging`).
