@@ -28,6 +28,8 @@
   }
   .sg-play-onepage :is(.sg-mode, .sg-mode.is-primary) { height:auto; min-height:0; }
   .sg-play-onepage :is(.sg-mode-campaign, .sg-mode-events) { grid-column:1 / -1; }
+  /* home-redesign.css spans Arena across the row; here it shares the middle row with Siege. */
+  .sg-play-onepage :is(.sg-modes .sg-mode-siege, .sg-modes .sg-mode-battle) { grid-column:auto; }
   /* Full-width plates read like banners: copy on the left over the art. */
   .sg-play-onepage :is(.sg-mode-campaign, .sg-mode-events) .sg-mode-body { max-width:78%; padding-bottom:52px; }
   /* Adventure's tag reads in full on its wide plate. */

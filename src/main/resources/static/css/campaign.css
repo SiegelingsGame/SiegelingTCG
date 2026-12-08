@@ -1801,13 +1801,14 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
 .cm-intro:not([data-legendary-chapter]) .cm-intro-title { left: 12px; right: 12px; }
 .cm-intro:not([data-legendary-chapter]) .cm-intro-kicker {
   padding: 0; border-radius: 0; box-shadow: none;
-  font: 900 clamp(34px, 11.5vw, 72px)/1 'Cinzel', 'Trajan Pro', Georgia, serif; letter-spacing: .06em; text-transform: uppercase;
+  font: 900 clamp(30px, 10.5vw, 72px)/1 'Cinzel', 'Trajan Pro', Georgia, serif; letter-spacing: .06em; text-transform: uppercase;
   color: var(--cm-leg-a);
   background: linear-gradient(100deg, var(--cm-leg-b) 0%, var(--cm-leg-a) 38%, #fff 50%, var(--cm-leg-a) 62%, var(--cm-leg-b) 100%);
   background-size: 220% 100%; background-position: 0% 50%;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, .18);
-  filter: drop-shadow(0 0 16px var(--cm-leg-b)) drop-shadow(0 0 10px rgba(255, 255, 255, .18)) drop-shadow(0 3px 5px rgba(0, 0, 0, .9));
+  /* A deep outline and step keep the letters clear on the pale skies (coast, canyon) as well as the night ones. */
+  -webkit-text-stroke: 1.5px var(--cm-leg-deep);
+  filter: drop-shadow(0 3px 0 var(--cm-leg-deep)) drop-shadow(0 0 14px var(--cm-leg-b)) drop-shadow(0 3px 5px rgba(0, 0, 0, .75));
   animation: cm-title-sheen 7s ease-in-out infinite alternate;
 }
 .cm-intro:not([data-legendary-chapter]) .cm-intro-title h1 {
