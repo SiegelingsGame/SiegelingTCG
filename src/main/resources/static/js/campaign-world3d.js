@@ -793,6 +793,7 @@
   // ------------------------------------------------------------------ scene lifecycle
   World3D.prototype._newScene = function (lookKey, mapW, mapH, seed) {
     this._disposeScene();
+    this._pop = null; this._popPending = false; this._popOnly = [];   // pop-up pieces that are not fade-out buildings
     var L = this.L = LOOK[lookKey] || LOOK.oasis;
     this.mapW = mapW; this.mapH = mapH;
     this.rnd = rng(seed);
@@ -2580,20 +2581,20 @@
       if (p.art === 'house') {
         var w = Math.max(3, Math.min(6, Math.round(tw * 0.85))), d = Math.max(3, Math.min(5, Math.round(th * 0.6)));
         self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme });
-        self.buildings.pop();
+        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
       } else if (p.art === 'arena') {
         self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
-        self.buildings.pop();
+        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
       } else if (p.art === 'shrine') {
         self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
-        self.buildings.pop();
+        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
       } else if (p.art === 'fountain') {
         self._fountain(cx, bz - th * 0.3);
       } else if (p.art === 'waystone' && !city && aactors.some(function (a) { return a.act === 'realms'; })) {
         return; // the Caravan post's paper camp stands here instead
       } else if (p.art === 'pillar' || p.art === 'waystone') {
         self._obelisk({ id: id, x: cx, z: bz - 0.4, glow: '#9cff9c', h: p.art === 'pillar' ? 1.8 : 2.6 });
-        self.buildings.pop();
+        self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
       } else if (p.art === 'sanctuary-gate') {
         // Stays registered (no act, no label): like the walls, it fades when it stands between the camera and Bob.
         self._gate({ id: id, x: cx, z: bz - 0.6, span: Math.max(2.4, tw * 0.6) });
@@ -2603,7 +2604,7 @@
     fillers.forEach(function (f, i) {
       var x0 = Math.round(f.rect[0] / S), z0 = Math.round(f.rect[1] / S);
       self._house({ id: area.id + '-home' + i, x: x0, z: z0, w: f.w, d: f.d, wallH: f.wallH, theme: f.theme, awning: i % 3 === 0 ? ['#c0392b', '#f4e8d0'] : null });
-      self.buildings.pop();
+      self._popOnly.push(self.buildings.pop());   // no fade, but it still pops up
     });
     // Natural clutter: bushes beside houses, flower patches, rocks, crates and barrels near doors.
     (function () {
@@ -2720,6 +2721,64 @@
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);
+    // Cities open like a pop-up book: every building, wall piece and tower lies flat and folds up on the first frame.
+    this._popPending = city && !cfg.noPopUp && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  };
+
+  // ------------------------------------------------------------------ pop-up book
+  /**
+   * Fold every registered building up from the page, rippling out from Bob. Each one swings on a hinge at its edge
+   * farthest from the city's middle (wide pieces on their north or south edge, long side walls on their outer edge),
+   * from flat to upright with a small overshoot. When all are up the parts go back to their own parents unchanged.
+   * Godot: a Tween per building on a hinge Node3D (rotation from -90 deg to 0, TRANS_BACK / EASE_OUT), staggered by distance.
+   */
+  World3D.prototype._startPopUp = function (px, pz) {
+    var S = this.scene, list = [], mx = 0, mz = 0, n = 0, rnd = this.rnd, all = this.buildings.concat(this._popOnly || []);
+    all.forEach(function (bd) { if (bd.parts.length) { mx += bd.cx; mz += bd.cz; n++; } });
+    if (!n) return;
+    mx /= n; mz /= n;
+    all.forEach(function (bd) {
+      var parts = bd.parts.filter(function (p) { return p.parent; });
+      if (!parts.length) return;
+      var wide = bd.x1 - bd.x0 >= bd.z1 - bd.z0, hinge = new THREE.Group(), axis, from;
+      if (wide) {
+        var south = bd.cz > mz;
+        hinge.position.set(bd.cx, 0, south ? bd.z1 : bd.z0);
+        axis = 'x'; from = south ? Math.PI / 2 : -Math.PI / 2;
+      } else {
+        var east = bd.cx > mx;
+        hinge.position.set(east ? bd.x1 : bd.x0, 0, bd.cz);
+        axis = 'z'; from = east ? -Math.PI / 2 : Math.PI / 2;
+      }
+      S.add(hinge);
+      hinge.updateMatrixWorld(true);
+      var homes = parts.map(function (p) { return p.parent; });
+      parts.forEach(function (p) { hinge.attach(p); });
+      hinge.rotation[axis] = from;
+      var delay = Math.min(1.3, Math.hypot(bd.cx - px, bd.cz - pz) * 0.055) + rnd() * 0.08;
+      list.push({ hinge: hinge, parts: parts, homes: homes, axis: axis, from: from, delay: delay });
+    });
+    // Timed by frame time (capped per frame) so a first-frame hitch (shader compile, textures) cannot skip the show.
+    this._pop = { t: -0.25, list: list };
+  };
+
+  World3D.prototype._stepPopUp = function (dt) {
+    var pop = this._pop, S = this.scene, DUR = 0.65, left = 0;
+    if (!pop) return;
+    pop.t += Math.min(dt, 1 / 30);
+    function backOut(t) { var c = 1.9, u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; }
+    pop.list.forEach(function (e) {
+      if (e.done) return;
+      var t = Math.max(0, Math.min(1, (pop.t - e.delay) / DUR));
+      e.hinge.rotation[e.axis] = e.from * (1 - backOut(t));
+      if (t < 1) { left++; return; }
+      e.hinge.rotation[e.axis] = 0;
+      e.hinge.updateMatrixWorld(true);
+      e.parts.forEach(function (p, i) { e.homes[i].attach(p); });
+      S.remove(e.hinge);
+      e.done = true;
+    });
+    if (!left) this._pop = null;
   };
 
   // ------------------------------------------------------------------ interiors (rooms from campaign-rooms.js)
@@ -3250,6 +3309,8 @@
       this._animSiegeling(f, fMoving, this._fPrev.left, now);
     }
     this._stepNpcs(dt, now);
+    if (this._popPending) { this._popPending = false; this._startPopUp(px, pz); }
+    if (this._pop) this._stepPopUp(dt);
 
     // Offset HD-2D camera (AnimeVs 'offset' pose), eased.
     var tgt = V3(px, 0.62, pz + 0.55);
