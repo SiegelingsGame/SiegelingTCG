@@ -1268,6 +1268,82 @@
     return Object.keys(at).map(function (k) { return at[k]; }).filter(function (p) { return p.elements.length >= 2; });
   }
 
+  // ---- Board-edge sockets: the Arena's call wells (PlacementService.resolveExternalSocketKey) ----
+  // LEFT off column 0, RIGHT off column 2, BOTTOM off the back row (row 0). Diagonals reach none.
+  function wellKey(r, c, dir) {
+    if (dir === 'LEFT' && c === 0) return 'left-' + r;
+    if (dir === 'RIGHT' && c === 2) return 'right-' + r;
+    if (dir === 'BOTTOM' && r === 0) return 'outer-' + c;
+    return null;
+  }
+
+  /** Notches that reach a board-edge socket, one per socket, as the Arena lights them. */
+  function formationWells(board) {
+    var wells = [], seen = {};
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) {
+      var a = board[r][c];
+      if (!a) continue;
+      a.notches.forEach(function (n) {
+        var d = DELTA[n.direction];
+        if (!d) return;
+        var nr = r + d[1], nc = c + d[0];
+        if (nr >= 0 && nr <= 2 && nc >= 0 && nc <= 2) return;
+        var key = wellKey(r, c, n.direction);
+        if (!key || seen[key]) return;
+        seen[key] = 1;
+        wells.push({ key: key, r: r, c: c, dir: n.direction, element: n.element });
+      });
+    }
+    return wells;
+  }
+
+  /**
+   * The formation's energy as the Arena's EnergyService counts it: 1 for each link whose two notches
+   * share an element, 1 for each board-edge socket an elemental notch claims (neutral makes none),
+   * and a combo where linked notches of two or more elements meet inside the board.
+   * Passive energy_boost abilities add theirs in battle and are not counted here.
+   */
+  function formationEnergy() {
+    var board = formationBoard(null);
+    var links = formationLinks(board), wells = formationWells(board);
+    var by = {}, total = 0;
+    function add(e, kind) {
+      if (!e || e === 'NEUTRAL') return;
+      var x = by[e] = by[e] || { links: 0, wells: 0 };
+      x[kind] += 1;
+      total += 1;
+    }
+    links.forEach(function (l) { if (l.ea === l.eb) add(l.ea, 'links'); });
+    wells.forEach(function (w) { add(w.element, 'wells'); });
+    return { links: links, wells: wells, by: by, total: total, combos: formationCombos(links) };
+  }
+
+  /** Energy and combo energy counts under the board. */
+  function drawEnergy() {
+    var host = $('cmPreEnergy');
+    if (!host) return;
+    var en = formationEnergy();
+    var els = Object.keys(en.by).sort().map(function (e) {
+      var x = en.by[e], n = x.links + x.wells, k = e.toLowerCase();
+      var why = [x.links ? x.links + ' link' + (x.links > 1 ? 's' : '') : '', x.wells ? x.wells + ' edge socket' + (x.wells > 1 ? 's' : '') : '']
+        .filter(Boolean).join(' + ');
+      return '<span class="cm-en-el" style="--c:' + elColor(k) + '" title="' + esc(titleCase(e) + ': ' + why) + '">' +
+        '<img src="/img/notches/notch-' + esc(k) + '.webp" alt="">' + '<b>' + n + '</b>' +
+        '<span class="cm-sr">' + esc(titleCase(e)) + ' energy</span></span>';
+    }).join('');
+    var combos = en.combos.map(function (p) {
+      var names = p.elements.map(titleCase).join(' + ');
+      return '<span class="cm-en-mix" title="' + esc(names) + '">' + p.elements.map(function (e) {
+        return '<i style="--c:' + elColor(e.toLowerCase()) + '"></i>';
+      }).join('') + '<span class="cm-sr">' + esc(names) + '</span></span>';
+    }).join('');
+    host.innerHTML =
+      '<span class="cm-en-stat' + (en.total ? ' is-on' : '') + '"><i aria-hidden="true">⚡</i><b>' + en.total + '</b>Energy</span>' +
+      (els ? '<span class="cm-en-els">' + els + '</span>' : '') +
+      '<span class="cm-en-stat is-combo' + (en.combos.length ? ' is-on' : '') + '"><i aria-hidden="true">✦</i><b>' + en.combos.length + '</b>Combo energy</span>' +
+      (combos ? '<span class="cm-en-els">' + combos + '</span>' : '');
+  }
+
   /** Would `id` be legal on (r, c)? First unit anywhere; later ones must link or anchor a socket. */
   function placementGuide(id, r, c) {
     var board = formationBoard(id);
@@ -1323,6 +1399,7 @@
     board.innerHTML = cells.join('') + '<svg class="cm-links" aria-hidden="true"></svg>';
     fitCutouts(board);
     drawLinks();
+    drawEnergy();
     var placed = formationIds().length;
     $('cmPreCount').textContent = placed + '/' + max;
     $('cmPresetSave').disabled = placed === 0;
@@ -1353,15 +1430,13 @@
   }
 
   function linkSummary() {
-    var links = formationLinks(formationBoard(null));
-    if (!links.length) return '';
-    var same = links.filter(function (l) { return l.ea === l.eb; }).length;
-    var combos = formationCombos(links);
-    return '<span class="cm-link-sum">🔗 <b>' + links.length + '</b> link' + (links.length > 1 ? 's' : '') +
-      (same ? ' · ' + same + ' energy' : '') +
-      (combos.length ? ' · ✦ <b>' + combos.length + '</b> combo' + (combos.length > 1 ? 's' : '') + ' (' +
-        combos.map(function (p) { return p.elements.map(function (e) { return e.charAt(0) + e.slice(1).toLowerCase(); }).join('+'); }).join(', ') + ')' : '') +
-      '</span>';
+    var en = formationEnergy();
+    if (!en.links.length && !en.wells.length) return '';
+    var bits = [];
+    if (en.links.length) bits.push('🔗 <b>' + en.links.length + '</b> link' + (en.links.length > 1 ? 's' : ''));
+    if (en.wells.length) bits.push('⚓ <b>' + en.wells.length + '</b> edge socket' + (en.wells.length > 1 ? 's' : '') + ' lit');
+    if (en.combos.length) bits.push('✦ ' + en.combos.map(function (p) { return p.elements.map(titleCase).join('+'); }).join(', '));
+    return '<span class="cm-link-sum">' + bits.join(' · ') + '</span>';
   }
 
   /** Link and combo overlay: a glowing bridge across the gap for every reciprocal link. */
@@ -1422,6 +1497,33 @@
       defs += '<linearGradient id="' + gid + '" x1="0" y1="0" x2="1" y2="1">' + stops + '</linearGradient>';
       body += '<g class="cm-combo" transform="translate(' + x + ' ' + y + ')">' +
         '<circle r="13" fill="url(#' + gid + ')" class="cm-combo-orb"/><text y="4" text-anchor="middle">✦' + p.elements.length + '</text></g>';
+    });
+    // Board-edge sockets: a dim point beside every edge square; a notch that reaches one lights it
+    // and bridges to it in its element's colour, as the Arena draws its call wells.
+    var lit = {};
+    formationWells(formationBoard(null)).forEach(function (w) { lit[w.key] = w; });
+    var OFF = 9;
+    var sockets = [];
+    for (var sr = 0; sr < 3; sr++) {
+      sockets.push({ key: 'left-' + sr, cell: sr * 3, dir: 'LEFT' });
+      sockets.push({ key: 'right-' + sr, cell: sr * 3 + 2, dir: 'RIGHT' });
+      sockets.push({ key: 'outer-' + sr, cell: sr, dir: 'BOTTOM' });
+    }
+    sockets.forEach(function (k) {
+      var edge = anchor(k.cell, k.dir);
+      if (!edge) return;
+      var pt = { x: edge.x + (k.dir === 'LEFT' ? -OFF : k.dir === 'RIGHT' ? OFF : 0), y: edge.y + (k.dir === 'BOTTOM' ? OFF : 0) };
+      var w = lit[k.key];
+      if (!w) {
+        body += '<circle class="cm-well" cx="' + pt.x + '" cy="' + pt.y + '" r="4.5"/>';
+        return;
+      }
+      var col = elColor(String(w.element).toLowerCase());
+      var from = { x: edge.x - (pt.x - edge.x) * 1.1, y: edge.y - (pt.y - edge.y) * 1.1 };
+      body += '<g class="cm-well is-lit' + (w.element === 'NEUTRAL' ? ' is-neutral' : '') + '" style="--c:' + col + '">' +
+        '<line x1="' + from.x + '" y1="' + from.y + '" x2="' + pt.x + '" y2="' + pt.y + '" class="cm-link-glow"/>' +
+        '<line x1="' + from.x + '" y1="' + from.y + '" x2="' + pt.x + '" y2="' + pt.y + '" class="cm-link-core"/>' +
+        '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="6.5" class="cm-well-dot"/></g>';
     });
     svg.innerHTML = '<defs>' + defs + '</defs>' + body;
   }
