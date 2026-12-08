@@ -1003,6 +1003,13 @@
   function syncDock() {
     var open = menuOpen();
     var panel = state.menuPanel || 'home';
+    // The intro's left flank (title, welcome, prologue) reads Close Recap while the Recap tray is open.
+    var recapOpen = open && panel === 'recap';
+    document.querySelectorAll('.cm-intro-recap, #cmRecapBtn').forEach(function (btn) {
+      btn.textContent = recapOpen ? 'Close Recap' : 'Recap';
+      btn.setAttribute('aria-label', recapOpen ? 'Close the Recap' : 'Recap: everything said so far');
+      btn.setAttribute('aria-expanded', String(recapOpen));
+    });
     document.querySelectorAll('.cm-walk-dock').forEach(function (dock) {
       var left = dock.querySelector('[data-dock-left]');
       var right = dock.querySelector('[data-act-btn]');
