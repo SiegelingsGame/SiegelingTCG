@@ -31,6 +31,10 @@ GRIDS = {
     # The generic raider (1774x887): a label column on the left and a direction header on top.
     'raider': {'cols': [161, 367, 568, 770, 967, 1165, 1364, 1560, 1763], 'rows': [159, 395, 628, 865], 'top': 0, 'oval': True},
 }
+# The rival squires' sheets (2048x768): a direction header on top, measured grid lines, a purple-grey floor oval.
+RIVAL_GRID = {'cols': [39, 305, 565, 811, 1061, 1305, 1545, 1787, 2019], 'rows': [76, 301, 525, 747], 'top': 0, 'shadow': True}
+for _rival in ('tessa', 'kellan', 'milo', 'nia'):
+    GRIDS[_rival] = RIVAL_GRID
 
 # Concept sheets whose hero is not on the left edge: explicit portrait crop (x0, y0, x1, y1).
 PORTRAIT_BOX = {'tweeg': (380, 30, 725, 375), 'raider': (15, 80, 200, 255)}
@@ -41,6 +45,11 @@ KNIGHTS = [
     ('glacia-walk.jpg', 'glacia-concept.jpg', 'glacia'),
     ('tweeg-walk.jpg', 'tweeg-concept.jpg', 'tweeg'),
     ('raider-walk.jpg', 'raider-concept.jpg', 'raider'),
+    # The rival squires (docs/STORYBOARD.md): same 8x3 layout as Bob's sheet.
+    ('tessa-walk.jpg', 'tessa-concept.jpg', 'tessa'),
+    ('kellan-walk.jpg', 'kellan-concept.jpg', 'kellan'),
+    ('milo-walk.jpg', 'milo-concept.jpg', 'milo'),
+    ('nia-walk.jpg', 'nia-concept.jpg', 'nia'),
 ]
 
 

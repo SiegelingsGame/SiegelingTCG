@@ -851,7 +851,9 @@
   /** A cutout on a paper stand. x is % across the diorama, z is depth in px
    *  (+ toward the camera), h is height in --pu units, d the pop-up delay. */
   function cutout(cls, src, x, z, h, d, inBeat, extra) {
-    return '<div class="pp-actor ' + cls + '" style="--x:' + x + '%;--z:' + z + 'px;--h:' + h + ';--d:' + d + 's">' +
+    // x/z null: the stylesheet places the actor (the prologue stage lays out per orientation).
+    var at = x === null ? '' : '--x:' + x + '%;--z:' + z + 'px;';
+    return '<div class="pp-actor ' + cls + '" style="' + at + '--h:' + h + ';--d:' + d + 's">' +
       (extra || '') +
       '<div class="pp-pop" data-in="' + inBeat + '"><img src="' + src + '" alt=""><i class="pp-stand"></i></div></div>';
   }
@@ -866,14 +868,29 @@
     return '<i class="pp-tree pp-pop" data-in="meadow" style="--x:' + x + '%;--h:' + h + ';--d:' + d + 's"><b></b></i>';
   }
 
+  /** The paper Sanctuary City for the prologue's arrive beat; every piece pops up with data-in="city". */
+  function cityHtml() {
+    function piece(cls, x, w, h, d, extra) {
+      return '<i class="pp-city-piece ' + cls + ' pp-pop" data-in="city" style="--x:' + x + '%;--w:' + w + '%;--h:' + h + ';--d:' + d + 's">' + (extra || '') + '</i>';
+    }
+    return '<div class="pp-layer pp-city" style="--lz:-420px">' +
+        piece('pp-arena', 30, 40, 44, 0.1, '<b></b>') +
+      '</div>' +
+      '<div class="pp-layer pp-city" style="--lz:-260px">' +
+        piece('pp-tower', 0, 11, 40, 0.25) + piece('pp-wall', 10, 30, 27, 0.3) +
+        piece('pp-gatehouse', 38, 24, 46, 0.4, '<b>Sanctuary City</b>') +
+        piece('pp-wall', 60, 30, 27, 0.3) + piece('pp-tower', 89, 11, 40, 0.25) +
+      '</div>';
+  }
+
   /** The diorama. With no options it is Pyla's welcome cutscene; with { starters } it is the
    *  standing stage of the Old South Road prologue (campaign.js), where every actor is up from
    *  the start and campaign.css moves them per beat from #screenStart[data-prologue]. */
   function paperHtml(opts) {
     var story = !!(opts && opts.starters);
-    var cast = story ? opts.starters.map(function (s) { return { id: s.id, src: '/swarm/art/' + s.id + '.webp' }; })
+    var cast = story ? opts.starters.map(function (s) { return { id: s.id, el: String(s.element || '').toUpperCase(), src: '/swarm/art/' + s.id + '.webp' }; })
       : ART.siegelings.map(function (src) { return { id: '', src: src }; });
-    var critters = story ? [[58, -30], [66, 40], [74, -70], [82, 10]] : [[46, -30], [56, 40], [66, -70], [76, 10]];
+    var critters = [[46, -30], [56, 40], [66, -70], [76, 10]];
     var html = '<div class="cm-paper' + (story ? ' pp-story pp-meadow pp-raiders pp-cages pp-knights' : '') + '" aria-hidden="true">' +
       '<div class="pp-sky"><i class="pp-sun"></i>' +
         '<i class="pp-cloud" style="--x:8%;--y:10%;--s:1.1"></i><i class="pp-cloud" style="--x:46%;--y:4%;--s:.8"></i>' +
@@ -886,35 +903,39 @@
           hill(8, 34, 18, '#6fb35c', 0.2) + tree(22, 22, 0.25) + hill(46, 40, 22, '#79bb64', 0.25) + tree(68, 26, 0.3) + hill(84, 30, 16, '#6fb35c', 0.3) + tree(94, 20, 0.35) +
         '</div>' +
         [0, 1, 2, 3, 4, 5].map(function (i) { return '<div class="pp-ground" style="--gi:' + i + '"><i class="pp-road"></i></div>'; }).join('');
+    // On the prologue stage campaign.css places every actor from its index (--i, --odd for a
+    // staggered row) with one layout for landscape and one for portrait.
+    function idx(i) { return '--i:' + i + ';--odd:' + (i % 2) + ';'; }
+    // Each freed Siegeling's Knight (the one of its element), by the Knights' order below: they leave together.
+    var KNIGHT_AT = { FIRE: 0, EARTH: 1, ICE: 2, WIND: 3 };
     cast.slice(0, 4).forEach(function (c, i) {
-      var html1 = cutout('pp-critter', c.src, critters[i][0], critters[i][1], 13, 0.35 + i * 0.08, 'meadow',
-        cage(i) + (story ? '<b class="pp-heart">&#9829;</b>' : ''));
-      // The story stage tags each Siegeling with its starter id (selectStarter) and where it
-      // runs to when it shies away from the squires (--sx, --sz).
-      if (story) html1 = html1.replace('class="pp-actor pp-critter" style="', 'class="pp-actor pp-critter" data-captive="' + c.id +
-        '" style="--i:' + i + ';--sx:' + (20 + i * 6) + '%;--sz:' + (150 + (i % 2) * 40) + 'px;');
-      html += html1;
+      var extra = cage(i) + (story ? '<b class="pp-heart">&#9829;</b>' : '');
+      if (!story) { html += cutout('pp-critter', c.src, critters[i][0], critters[i][1], 13, 0.35 + i * 0.08, 'meadow', extra); return; }
+      html += cutout('pp-critter', c.src, null, 0, 13, 0.35 + i * 0.08, 'meadow', extra)
+        .replace('class="pp-actor pp-critter" style="', 'class="pp-actor pp-critter" data-captive="' + c.id + '" style="' + idx(i) +
+          '--k:' + (KNIGHT_AT[c.el] != null ? KNIGHT_AT[c.el] : i) + ';');
     });
     // The generic raider, facing left toward the Siegelings.
     var raider = '/img/sprites/raider/down-left-idle.webp', raiderSide = '/img/sprites/raider/left-idle.webp';
     // Raider frames are 160x200 with the figure in the lower 64%, so the image is taller than the Knights' cut cells.
-    html += cutout('pp-raider pp-raider-a', raiderSide, 87, -40, 35, 0, 'meadow') +
-      cutout('pp-raider pp-raider-b', raider, 95, 50, 35, 0, 'meadow');
+    html += story ? cutout('pp-raider pp-raider-a', raiderSide, null, 0, 35, 0, 'meadow') + cutout('pp-raider pp-raider-b', raider, null, 0, 35, 0, 'meadow')
+      : cutout('pp-raider pp-raider-a', raiderSide, 87, -40, 35, 0, 'meadow') + cutout('pp-raider pp-raider-b', raider, 95, 50, 35, 0, 'meadow');
     var keys = ['pyla', 'tweeg', 'glacia', 'ser-airek'];
     ART.knights.forEach(function (src, i) {
-      var k = story ? cutout('pp-knight cm-prologue-knight', src, 32 + i * 7, i % 2 ? 70 : 10, 24, 0.3 + i * 0.14, 'knights')
-          .replace('style="', 'data-knight="' + keys[i] + '" style="--i:' + i + ';')
+      html += story ? cutout('pp-knight cm-prologue-knight', src, null, 0, 24, 0.3 + i * 0.14, 'knights')
+          .replace('style="', 'data-knight="' + keys[i] + '" style="' + idx(i))
         : cutout('pp-knight', src, 8 + i * 9, i % 2 ? 70 : 10, 24, i * 0.14, 'knights');
-      html += k;
     });
     if (story) {
-      // Bob up front on the left; two other squires of the Order behind him wait for the cages to open.
-      html += cutout('pp-bob', ART.squire, 12, 120, 22, 0.1, 'meadow', '<b class="pp-bubble">!</b>') +
-        cutout('pp-squire is-mara', ART.squire, 21, -60, 20, 0, 'squires') +
-        cutout('pp-squire is-corwin', ART.squire, 27, -140, 19, 0.15, 'squires');
+      // Bob up front; two other squires of the Order wait for the cages to open.
+      html += cutout('pp-bob', ART.squire, null, 0, 22, 0.1, 'meadow', '<b class="pp-bubble">!</b>') +
+        cutout('pp-squire is-mara', ART.squire, null, 0, 20, 0, 'squires') +
+        cutout('pp-squire is-corwin', ART.squire, null, 0, 19, 0.15, 'squires');
     } else {
       html += cutout('pp-bob', ART.squire, 41, -260, 21, 0.2, 'standoff', '<b class="pp-bubble">?</b>');
     }
+    // Sanctuary City, folded flat until the party reaches it (the arrive beat): walls, the gatehouse, the Arena.
+    if (story) html += cityHtml();
     html += '</div>';
     // Comic paper bursts over the fight (shown on the ambush beat only).
     if (story) html += '<i class="pp-pow" style="--x:78%;--y:30%;--d:.35s">POW!</i><i class="pp-pow" style="--x:88%;--y:48%;--d:.6s">BAM!</i>' +
