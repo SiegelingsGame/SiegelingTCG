@@ -985,7 +985,11 @@
   }
 
   function armGestureStart() {
-    var events = ['pointerdown', 'touchend', 'keydown'];
+    // Every event a browser counts as the user's go-ahead for sound: iOS Safari
+    // takes touchend and click (not pointerdown or touchstart), Chrome and
+    // Firefox take pointerdown, pointerup, click and keydown. play() runs
+    // straight inside the handler so the browser sees it as part of the tap.
+    var events = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
     function starter(e) {
       // A tap on a music control, the Arena speaker, or a page control that
       // drives the player through the API (data-music-self) handles itself.
@@ -1033,8 +1037,17 @@
     window.addEventListener('pagehide', saveResume);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { saveResume(); if (audio) audio.pause(); }
-      else if (on && started) play();
+      else if (on) play();
     });
+    // Try again once the page has finished loading, and when it comes back from
+    // the back/forward cache: a browser that allows sound without a tap (Chrome
+    // and Edge once the player has used the site, or Safari with Auto-Play set
+    // to Allow) starts it then. One that still holds it waits for the first tap
+    // or key anywhere on the page (armGestureStart).
+    function retry() { if (on && !playing()) play(); }
+    if (document.readyState === 'complete') setTimeout(retry, 0);
+    else window.addEventListener('load', retry);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) retry(); });
     if (on) { play(); armGestureStart(); }
     paint();
     // Autoinit runs from <head>, before the note button exists, so a muted

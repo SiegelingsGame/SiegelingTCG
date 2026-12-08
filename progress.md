@@ -9726,3 +9726,8 @@ Original prompt: Fix the outline on Bob, bring back a 2.5D world, and restore ra
 - The location bar and party cards now sit in one left column (`.cm-hud-top`) that stops short of the minimap, so the message no longer runs under it; long messages wrap to two lines and push the party cards down.
 - Restyled in the hub's look: frosted translucent panels, thin light rims, soft shadows; the place name follows the Settings UI colour (`--cm-gold`). Party cards are glass with an element-coloured top edge. The minimap gets the same rim.
 - A now-playing pill (waveform + song, tinted by the song's element, animated while playing) sits under the minimap, like the home screen's music line; tapping it opens the Music panel.
+
+## 2026-12-08 — Music tries to start on load, then on the first tap anywhere
+- `hub-music.js` tries again once the page has finished loading (`load`), when it comes back from the back/forward cache (`pageshow`), and whenever the tab becomes visible while music is on, not only after it had already played once.
+- Browsers that still hold sound until a gesture start it on the first tap, click or key anywhere on the page: the starter now also listens for `pointerup` and `click` (iOS Safari counts `touchend` and `click`, not `pointerdown`). Taps on the music controls still handle themselves.
+- iPhone and iPad Safari never allow sound before a tap on each page load, so there the song starts on the first touch.
