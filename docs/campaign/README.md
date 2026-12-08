@@ -82,3 +82,17 @@ Dialogue shows the current speaker's portrait from the character concept art whe
 Portraits belong to the speaker, not the person who started the dialogue, so they update when
 the conversation changes hands. Narration and unidentified speakers do not reuse another
 character's face.
+
+## Legendary paper loading pages
+
+The four original title pages still introduce the core realms. Eight additional
+pages reuse the original card OVERLAY art as paper silhouettes: Water (Conchious),
+Metal (Siegebot), Poison (Toxsleaf), Electric (Zeel), Light (Patience), Shadow
+(Penitence), Psychic (Gos), and Undead (Mors). Neutral legendaries are excluded.
+
+The current campaign unlocks the page when that realm's rally opens its shrine
+(or its Sigil is already earned on an old save). The page plays once per save on
+this device when Bob is in that realm; **Journal → Log** can replay unlocked
+pages. Availability comes from saved campaign progression, not a client-side
+unlock switch. Future story chapters can replace the eligibility rule in
+`chapterPages()` without changing the scene renderer or assets.

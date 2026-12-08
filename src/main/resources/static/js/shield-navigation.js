@@ -36,7 +36,7 @@
     settings: '<path d="m9 3 1-2h4l1 2 3 2 3 1v4l-2 2 2 3v4l-3 1-3 2h-5l-2-2-4-1v-4l2-3-2-2V6l3-1z"/><circle cx="12" cy="12" r="4"/>',
     home: '<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',
     messages: '<path d="M3 5h18v12H8l-5 4z"/><path d="M7 9h10M7 13h6"/>',
-    campaign: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2"/>',
+    dominion: '<path d="M3 21V6h3v3h3V6h6v3h3V6h3v15H3zM9 21v-4a3 3 0 0 1 6 0v4"/>',
     swarm: '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="m7 7 3 3m7-3-3 3m-7 7 3-3m7 3-3-3"/>'
   };
   // Beta modes swap in for the main grid, so they share its option styling.
@@ -73,7 +73,7 @@
             return '<button type="button" class="sn-option sn-' + item[0] + '" data-destination="' + item[0] + '" data-group="' + item[2] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icons[item[0]] + '</svg><span>' + item[1] + '</span><b aria-hidden="true">›</b><i class="sn-option-light" aria-hidden="true"></i></button>';
           }).join('') + '</nav>' +
           '<nav class="sn-beta" aria-label="Beta modes" hidden><p class="sn-beta-title">Beta modes<small>Early test builds — progress may reset</small></p>' +
-            betaOption('campaign', 'Adventure', 'Rally of the Realms') + betaOption('swarm', 'Swarm', '3D survival') + '</nav>' +
+            betaOption('dominion', 'Dominion', 'Knight &amp; Keep') + betaOption('swarm', 'Swarm', '3D survival') + '</nav>' +
           '<nav class="sn-utilities" aria-label="More destinations"><button data-destination="social">Social</button><button data-destination="help">Help</button><button type="button" class="sn-beta-toggle" aria-expanded="false">Beta modes</button></nav></div>' +
         corner('settings', 'Settings') + corner('messages', 'Messages') +
         '<button class="sn-close" type="button" aria-label="Close navigation">×</button>' +
@@ -431,8 +431,8 @@
     home: '/home', play: '/home?screen=play', collection: '/cards', decks: '/decks',
     shop: '/shop', profile: '/profile', settings: '/settings', social: '/social',
     messages: '/social', help: '/help',
-    // Swarm and Campaign (test modes) are their own pages.
-    swarm: '/swarm', campaign: '/campaign'
+    // Beta modes are their own pages.
+    swarm: '/swarm', dominion: '/dominion'
   };
   function mountLinks() {
     if (navigator.standalone) document.documentElement.classList.add('sg-standalone');
