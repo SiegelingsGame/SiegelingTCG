@@ -8,11 +8,12 @@
 
 /* ==========================================================================
    PLAY: four ways to play on one screen
-   Portrait phones: Arena and Siege share the top row, Dominion and Events
+   Portrait phones: Adventure and Siege share the top row, Arena and Events
    run full width beneath; the rows split whatever height the screen has, so
    nothing scrolls. Landscape and desktop: one row of four.
    ========================================================================== */
 .sg-app[data-screen="play"] .sg-mode-events .sg-mode-tag { white-space:normal; }
+.sg-app[data-screen="play"] .sg-mode-campaign .sg-mode-tag { letter-spacing:.12em; }
 @media (orientation:portrait) and (max-width:1023px) {
   .sg-app[data-screen="play"] > .sg-scroll.sg-play-onepage {
     position:absolute; left:0; right:0; overflow:hidden; padding:0; display:flex;
@@ -26,9 +27,9 @@
     grid-template-rows:minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.05fr); gap:10px;
   }
   .sg-play-onepage :is(.sg-mode, .sg-mode.is-primary) { height:auto; min-height:0; }
-  .sg-play-onepage :is(.sg-mode-dominion, .sg-mode-events) { grid-column:1 / -1; }
+  .sg-play-onepage :is(.sg-mode-battle, .sg-mode-events) { grid-column:1 / -1; }
   /* Full-width plates read like banners: copy on the left over the art. */
-  .sg-play-onepage :is(.sg-mode-dominion, .sg-mode-events) .sg-mode-body { max-width:78%; padding-bottom:52px; }
+  .sg-play-onepage :is(.sg-mode-battle, .sg-mode-events) .sg-mode-body { max-width:78%; padding-bottom:52px; }
   .sg-play-onepage .sg-mode-body p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .sg-play-onepage .sg-mode-tag { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 }

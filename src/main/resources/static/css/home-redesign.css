@@ -5114,7 +5114,7 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
     border:1px solid rgba(180,140,255,.36); box-shadow:0 6px 18px rgba(0,0,0,.35);
     backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
   }
-  .sg-app .sg-stage-mode.is-keep { border-color:rgba(84,168,240,.36); }
+  .sg-app .sg-stage-mode.is-arena { border-color:rgba(84,168,240,.36); }
   .sg-stage-mode-kicker { font-size:9px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); }
   .sg-stage-mode strong { font-family:var(--serif); font-size:16px; font-weight:600; line-height:1.15; }
   .sg-app a.sg-stage-play {
@@ -5518,7 +5518,7 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
       ". . tiles"
       "deck deck deck"
       "play play play"
-      "siege siege keep";
+      "siege siege arena";
     gap:8px 8px;
   }
   .has-shield-navigation .sg-stage-ui {
@@ -5529,7 +5529,7 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
       ". . tiles"
       "deck deck deck"
       "play play play"
-      "siege fab keep";
+      "siege fab arena";
   }
 
   /* The lead area is half the grid, but the tile rail beside it is only 58px
@@ -5551,7 +5551,7 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
   .sg-app .sg-stage-mode {
     grid-area:siege; align-self:center; justify-self:end; width:min(100%, 260px); min-height:46px; padding:6px 12px;
   }
-  .sg-app .sg-stage-mode.is-keep { grid-area:keep; justify-self:start; }
+  .sg-app .sg-stage-mode.is-arena { grid-area:arena; justify-self:start; }
   .sg-stage-mode-kicker { font-size:8px; letter-spacing:.14em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .sg-stage-mode strong { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .sg-app a.sg-stage-play {
@@ -5561,8 +5561,8 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
   .sg-stage-caption strong { font-size:21px; }
 
   /* With the shield, the three ways to play wrap the S button as one control:
-     Siege and Dominion are its flanks (the shield's own flank shape, a
-     semicircle cut where they meet the FAB, pointing outward) and Arena is the
+     Siege and Arena are its flanks (the shield's own flank shape, a
+     semicircle cut where they meet the FAB, pointing outward) and Adventure is the
      crown across the top, notched where the FAB rises into it. The last row is
      the FAB's height and ends at its bottom inset, so its centre is the FAB's;
      the middle column is the width the flank cuts reach into. */
@@ -5593,21 +5593,21 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
     -webkit-mask:radial-gradient(circle at var(--cut-x) 50%, transparent calc(var(--sn-flank-r) + 1.5px), #000 calc(var(--sn-flank-r) + 2px));
     mask:radial-gradient(circle at var(--cut-x) 50%, transparent calc(var(--sn-flank-r) + 1.5px), #000 calc(var(--sn-flank-r) + 2px));
   }
-  .has-shield-navigation .sg-app .sg-stage-mode.is-keep {
+  .has-shield-navigation .sg-app .sg-stage-mode.is-arena {
     --mode-fill:linear-gradient(180deg, #23527f 0%, #173a66 52%, #0e2547 100%);
     --cut-x:calc(var(--sn-flank-tuck) * -1);
     justify-self:start; align-items:flex-start; text-align:left;
     padding:0 22px 0 calc(var(--sn-flank-r) - var(--sn-flank-tuck) + 8px);
     clip-path:polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
   }
-  .has-shield-navigation .sg-app .sg-stage-mode.is-keep::before {
+  .has-shield-navigation .sg-app .sg-stage-mode.is-arena::before {
     clip-path:polygon(0 2px, calc(100% - 17.2px) 2px, calc(100% - 2.3px) 50%, calc(100% - 17.2px) calc(100% - 2px), 0 calc(100% - 2px));
   }
   .has-shield-navigation .sg-stage-mode-kicker { color:rgba(244,236,214,.72); }
   .has-shield-navigation .sg-stage-mode strong { color:#f4ecd6; }
   .has-shield-navigation .sg-app .sg-stage-mode:active { transform:scale(.97); }
 
-  /* Arena spans both flanks, sitting 2px above the FAB's top; the notch is a
+  /* Adventure spans both flanks, sitting 2px above the FAB's top; the notch is a
      circle on the FAB's centre a few px wider than the flank cuts. */
   .has-shield-navigation .sg-app a.sg-stage-play {
     --notch-y:calc(100% + var(--sn-fab-size) / 2 + 2px);
@@ -7076,11 +7076,11 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
 .sg-gauntlet .sg-lobbies-dot { background:#c896ff; box-shadow:0 0 8px rgba(200,150,255,.8); }
 .sg-gauntlet em, .sg-gauntlet .go { color:#c896ff; }
 
-/* Three destinations: Dominion fills the second phone row. */
-.sg-modes .sg-mode-dominion { grid-column: 1 / -1; }
+/* Arena fills the second phone row. */
+.sg-modes .sg-mode-battle { grid-column: 1 / -1; }
 @media (min-width: 901px) {
   .sg-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .sg-modes .sg-mode-dominion { grid-column: auto; }
+  .sg-modes .sg-mode-battle { grid-column: auto; }
 }
 /* Profile/social use the same framed navigation plates as the Shop. */
 .sg-profile-nav { position:absolute; z-index:6; top:calc(68px + var(--sg-sat, 0px)); left:16px; width:180px; display:flex; flex-direction:column; gap:10px; }
