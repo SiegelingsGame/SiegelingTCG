@@ -96,7 +96,7 @@
   }
 
   function setOverworldActive(on) {
-    if (state.overworld) state.overworld.enable(!!on);
+    if (state.overworld) state.overworld.enable(!!on && !state.chapterPage);
   }
 
   function applyRun(run) {
@@ -130,6 +130,43 @@
       return;
     }
     renderWalking(run);
+    maybePlayChapter(run);
+  }
+
+  // Rallies are today's durable chapter milestone: the legendary's shrine opens
+  // then. Future plot chapters can swap this predicate without changing the art.
+  function chapterPages(run) {
+    var intro = window.CampaignIntro;
+    return intro && intro.chapter ? (run.sigils || []).filter(function (sigil) {
+      return (sigil.shrineOpen || sigil.earned) && intro.chapter(sigil.element);
+    }) : [];
+  }
+
+  function showChapter(element) {
+    if (state.chapterPage) return false;
+    state.chapterPage = window.CampaignIntro.playChapter(element, function () {
+      state.chapterPage = null;
+      var screen = document.body.dataset.screen;
+      setOverworldActive(!menuOpen() && (screen === 'world' || screen === 'land'));
+    });
+    if (state.chapterPage) setOverworldActive(false);
+    return !!state.chapterPage;
+  }
+
+  function maybePlayChapter(run) {
+    if (run.phase !== 'LAND' || run.interior || !run.token || menuOpen() || state.chapterPage) return;
+    var eligible = chapterPages(run).find(function (sigil) { return sigil.landId === run.area; });
+    if (!eligible) return;
+    var key = 'sieglingsCampaignChapterPages:' + run.token, seen = [];
+    try { seen = JSON.parse(load(key) || '[]'); } catch (e) {}
+    if (!Array.isArray(seen)) seen = [];
+    var memory = state.chapterSeen || (state.chapterSeen = {});
+    if (seen.indexOf(eligible.element) >= 0 || memory[key + ':' + eligible.element]) return;
+    if (showChapter(eligible.element)) {
+      memory[key + ':' + eligible.element] = true;
+      seen.push(eligible.element);
+      store(key, JSON.stringify(seen));
+    }
   }
 
   function landThumb(s) {
@@ -1814,11 +1851,17 @@
     });
     var log = (run.journal || []).slice().reverse();
     if (tab === 'log') {
+      var intro = window.CampaignIntro;
+      var pages = chapterPages(run).map(function (sigil) {
+        var page = intro.chapter(sigil.element);
+        return '<button type="button" class="cm-btn" data-chapter-page="' + esc(page.id) + '">' + esc(page.name) + '</button>';
+      });
+      var gallery = pages.length ? '<section class="cm-chapter-gallery"><b>Legendary paper pages</b><div>' + pages.join('') + '</div></section>' : '';
       var entries = (run.journal || []).slice().reverse();
-      return entries.length ? '<ol class="cm-log">' + entries.map(function (e) {
+      return gallery + (entries.length ? '<ol class="cm-log">' + entries.map(function (e) {
         var d = new Date(e.at || 0);
         return '<li class="is-' + esc(e.kind || 'story') + '"><time>' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '</time>' + esc(e.text) + '</li>';
-      }).join('') + '</ol>' : '<p class="cm-muted">Your story starts here.</p>';
+      }).join('') + '</ol>' : '<p class="cm-muted">Your story starts here.</p>');
     }
     return '<div class="cm-quests">' + quests.map(function (q) {
       return '<div class="cm-quest' + (q.main ? ' is-main' : '') + (q.done ? ' is-done' : '') + '"' + (q.el ? ' style="--cm-el-c:' + elColor(q.el) + '"' : '') + '>' +
@@ -1888,6 +1931,12 @@
 
   function menuClick(ev) {
     var t = ev.target;
+    var page = t.closest('[data-chapter-page]');
+    if (page && state.run) {
+      var element = page.getAttribute('data-chapter-page');
+      if (chapterPages(state.run).some(function (sigil) { return sigil.element === element; })) showChapter(element);
+      return;
+    }
     var buy = t.closest('[data-room-buy]'), quest = t.closest('[data-place-quest]');
     var learn = t.closest('[data-learn]');
     if (learn) {

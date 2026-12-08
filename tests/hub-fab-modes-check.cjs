@@ -14,6 +14,7 @@ const executablePath = process.env.CHROMIUM_PATH || undefined;
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', hasTouch: width < 1000 });
       const errors = [];
       page.setDefaultTimeout(10000);
+      await page.addInitScript(() => localStorage.setItem('siegelingsInstallGuideDismissed.v2', '1'));
       page.on('pageerror', error => errors.push(error.message));
       await page.route('**/api/**', route => route.fulfill({ status: 503, body: '{}' }));
       // Model Hosting's static rewrites, while keeping the real hub boot and navigation.

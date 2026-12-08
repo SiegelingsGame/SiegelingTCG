@@ -1,6 +1,6 @@
 /*
  * Campaign dialogue trees: pure data plus a tiny state machine (no DOM, no network), so the same tables can be
- * exported to JSON for other clients. A tree is { speaker, nodes: { start: { say, choices } } }.
+ * exported to JSON for other clients. A tree is { speaker, nodes: { start: { say, choices, speaker?, role? } } }. An empty node speaker is narration.
  * A choice is { text, next?, act?, if? }: `next` jumps to a node, `act` asks the page to do something
  * ('battle', 'shop', 'end'), `if` gates it on the context ('rallied', '!rallied', 'gold>=30').
  * Text may use {name} (speaker), {city}, {gold}. Context comes from the run: { rallied, gold }; ctx.speaker and
@@ -502,7 +502,11 @@
     var tree = TREES[session.tree], node = tree.nodes[session.node];
     var choices = [];
     (node.choices || []).forEach(function (c, i) { if (fits(c.if, session.ctx)) choices.push({ i: i, text: fill(c.text, tree, session.ctx) }); });
-    return { speaker: session.ctx.speaker || tree.speaker, role: session.ctx.role || tree.role, text: fill(node.say, tree, session.ctx), choices: choices };
+    return {
+      speaker: node.speaker != null ? node.speaker : (session.ctx.speaker || tree.speaker),
+      role: node.role != null ? node.role : (node.speaker != null ? '' : (session.ctx.role || tree.role)),
+      text: fill(node.say, tree, session.ctx), choices: choices
+    };
   }
 
   /** Picks a choice by its original index; returns { act } if it ends the talk or asks the page to act, else null. */
