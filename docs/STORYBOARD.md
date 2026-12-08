@@ -144,7 +144,7 @@ with a first-meeting chat and an **Arena** duel. Once Bob has sparred, they tell
 that, they settle it in the Arena: the first clue that the foil is different. The foil is warm toward Bob; the
 others needle him.
 - Code: `spar-rival` and `road-rival` actors (`campaign-adventure-map.js`), `spar-<rival>` and `road-<rival>` dialogue trees, `CampaignService.startSpar` (`POST /api/campaign/spar`, `CampaignWildSupport.startSpar`), the coach on the Siege page (`adventure.js renderSparCoach`, `CampaignStory.SPAR_TIPS`), `CampaignContent.ROAD_RIVAL_SQUIRE` / `FOIL_ROAD_BY_STARTER_LAND`.
-- PRs: #1390 ✅ (road rivals), knighting-reveals PR 🔶 (the foil at the gate).
+- PRs: #1390 ✅ (road rivals), #1391 🔶 (the foil at the gate).
 
 #### 1.4 The realms and the first four Sigils ✅ (current game loop)
 Bob rallies the four core realms. In each he beats the realm Knight, passes the temple's four trials (Siege,
@@ -248,7 +248,7 @@ Newest first. One line per change that moves a beat: date, beat, PR, what change
 
 | Date | Beat | PR | Change |
 |---|---|---|---|
-| 2026-12-08 | 1.3, 1.5 | knighting-reveals 🔶 | The foil waits at the Sanctuary gate for a friendly Siege (Bob's first battle, the Siege tutorial, coached by the foil); the other rivals call it out ("we battle in the Arena"). Knighting-reveal cutscenes for each Sigil, the ceremony with the foil, Bob assigned to his Outer Knight, "Quest 1 complete" end card, free roam after. Akhar sealed until Act 3. |
+| 2026-12-08 | 1.3, 1.5 | #1391 🔶 | The foil waits at the Sanctuary gate for a friendly Siege (Bob's first battle, the Siege tutorial, coached by the foil); the other rivals call it out ("we battle in the Arena"). Knighting-reveal cutscenes for each Sigil, the ceremony with the foil, Bob assigned to his Outer Knight, "Quest 1 complete" end card, free roam after. Akhar sealed until Act 3. |
 | 2026-12-08 | all | #1388 | Owner's decisions recorded: three-act structure (Act 3 is Akhar); rivals first met on the road, not in the prologue; knighting and foil table by starter; Outer Knight mapping now follows counters (Fire→Water, Ice→Poison, Earth→Metal, Wind→Electric); the cataclysm interrupts Bob's knighting. |
 | 2026-12-08 | 1.3 | #1390 ✅ | Rival squires guard the Wildlands roads: 2.5D characters, first-meeting chats (warm for the foil), road duels named after them. Art pipeline for the rival sheets. |
 | 2026-12-08 | — | #1388 | Storyboard created, rival concept art added (`docs/story/rivals/`), `AGENTS.md` points every agent here. |
