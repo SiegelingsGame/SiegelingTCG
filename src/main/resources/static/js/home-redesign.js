@@ -583,11 +583,11 @@
     'Gallery': 'art', 'Events': 'events', 'Lobbies': 'lobbies', 'Tournaments': 'tournaments'
   };
   var EXTERNAL = {
-    'Arena': '/battle', 'Battle': '/battle', 'Siege': '/siege', 'Gauntlet': '/gauntlet', 'Campaign': '/campaign', 'Keep': '/keep', 'Chronicles': '/chronicles', 'Dominion': '/dominion',
+    'Arena': '/battle', 'Battle': '/battle', 'Siege': '/siege', 'Gauntlet': '/gauntlet', 'Campaign': '/campaign', 'Adventure': '/campaign', 'Keep': '/keep', 'Chronicles': '/chronicles', 'Dominion': '/dominion',
     'Social Lobbies': 'social',
     'Featured Packs': 'shop', 'Open Packs': 'shop', 'Siegelcoins': 'shop'
   };
-  var HREF = { battle: '/battle', siege: '/siege', keep: '/keep', chronicles: '/chronicles',
+  var HREF = { battle: '/battle', siege: '/siege', campaign: '/campaign', keep: '/keep', chronicles: '/chronicles',
                lobbies: '/lobbies', login: '/login', help: '/help' };
 
   // Every "Lobbies" control opens the Lobbies screen (open tables plus the
@@ -1925,9 +1925,9 @@
           link('lobbies', 'Lobbies', HREF.lobbies, lobbiesAttrs().replace(' href="' + HREF.lobbies + '"', '')) +
         '</nav>' +
           stageSiegeMarkup(opts) +
-          '<a class="sg-stage-mode is-keep" href="/dominion">' +
-            '<span class="sg-stage-mode-kicker">Knight &amp; Keep</span><strong>Dominion</strong></a>' +
-          '<a class="sg-stage-play" href="' + HREF.battle + '">Arena</a>' +
+          '<a class="sg-stage-mode is-arena" href="' + HREF.battle + '">' +
+            '<span class="sg-stage-mode-kicker">Deck Battles</span><strong>Arena</strong></a>' +
+          '<a class="sg-stage-play" href="' + HREF.campaign + '">Adventure</a>' +
         '</div>' +
         '<div class="sg-stage-deck">' +
           // The title of the piece on the wall holds the far bottom-left corner.
@@ -3272,19 +3272,16 @@
   // Graphic-first mode picker: every mode is a full-bleed plate, the copy is a
   // label and one line. Art source is deliberately mixed - gallery scenes where
   // one exists for the mode, production Land plates otherwise.
-  // The shipping /play mode picker spends ~60 words of body copy explaining
-  // Battle vs Siege before showing a single image. Same two modes, same
-  // vocabulary, but each is a full-bleed plate carrying a label and one line.
   var MODES = [
-    { id: 'battle', label: 'Arena', tag: 'Battle · Gauntlet · Tutorial',
-      line: 'Levels off — all deck and reads.',
-      art: '/img/gallery/frostag-training.webp', el: 'ICE', primary: true, cta: 'Play' },
-    { id: 'siege', label: 'Siege', tag: 'Adventure · Battlegrounds · Endless',
+    { id: 'campaign', label: 'Adventure', tag: 'Rally of the Realms',
+      line: 'Bond with Siegelings and explore the realms.',
+      art: '/img/lands/locations/earth-journey.webp', el: 'EARTH', primary: true, cta: 'Play' },
+    { id: 'siege', label: 'Siege', tag: 'Expedition · Battlegrounds · Endless',
       line: 'Roguelike expedition — build a warband.',
       art: '/img/gallery/bearzooka-rampage.webp', el: 'FIRE', cta: 'Enter' },
-    { id: 'dominion', label: 'Dominion', tag: 'Kingdom & Idle RPG',
-      line: 'Build your keep, train your SiegeKnight, and explore.',
-      art: '/img/gallery/cactyjackedty-ruins.webp', el: 'EARTH', cta: 'Enter' },
+    { id: 'battle', label: 'Arena', tag: 'Battle · Gauntlet · Tutorial',
+      line: 'Levels off — all deck and reads.',
+      art: '/img/gallery/frostag-training.webp', el: 'ICE', cta: 'Play' },
     { id: 'events', label: 'Events', tag: 'Daily Battle · Weekly Challenge · Lobbies · Tournaments',
       line: 'A new rival every day, a seeded run every week, and tables to join.',
       art: '/img/gallery/hurricrane-skyruins.webp', el: 'WIND', cta: 'Open' }
@@ -11914,10 +11911,11 @@
   var HELP = [
     ["Game modes", "Choose your next adventure", "/img/lands/earth.webp", "EARTH", [
       ["defs", [
+        ["Adventure", "Rally of the Realms follows Bob and his first Siegeling. Choose Adventure above the Home shield or in Play."],
         ["Battle Table / Arena", "Solo against AI or live 1v1 with a deck and SiegeKnight. Standard Battle starts at 50 HP; Siege leveling bonuses do not apply."],
         ["Siege, Endless & Battlegrounds", "AP-based expedition combat. Siege banks veterans; Endless chases a score; Battlegrounds fields an extracted squad. Open /siege to choose a mode or its simulated Tutorial."],
         ["Gauntlet", "Draft ten cards and climb floors using Battle Table combat, with 25 HP each fight and three losses per run."],
-        ["Dominion", "Build your keep, train your SiegeKnight, and explore — the kingdom and idle RPG in one save."]
+        ["Dominion (Beta)", "Build your keep and train your SiegeKnight. Open it from the shield menu under Beta modes."]
       ]],
       ["link", ["/battle", "Choose a Battle mode"]]
     ]],
@@ -12088,7 +12086,7 @@
       ]]
     ]],
     ['Dominion', 'Kingdom & idle RPG', '/img/lands/relic.webp', 'NEUTRAL', [
-      ['p', 'Dominion is the kingdom and idle RPG: rebuild your keep, train your own SiegeKnight, and explore from one save. Open it from Play › Dominion.'],
+      ['p', 'Dominion is the kingdom and idle RPG: rebuild your keep, train your own SiegeKnight, and explore from one save. Open it from the shield menu under Beta modes.'],
       ['defs', [
         ['Base', 'Raise the hall, workshops, Storehouse, Builder’s Yard crews and Akhar’s Wall. Visitors bring requests and trust; decorations and tools deepen production.'],
         ['Knight & companions', 'Create your knight (name, title, elemental portrait, crest and calling). After founding you land on the Knight page. Craft gear through Work, tame Siegelings on journeys, assign jobs, build bonds, and level, evolve or rename them.'],
@@ -12703,14 +12701,15 @@
       ['/profile',             'More tray › Profile',                     'more'],
       ['/achievements',        'Profile › Badges › All 42',               'more'],
       ['/shop',                'Shop tab',                                'shop'],
-      ['/play arena',          'Play tray › Arena · PLAY on hero',        'play'],
+      ['/play arena',          'Home right flank or Play › Arena',        'play'],
       ['/siege expedition',    'Play tray › Siege Expedition',            'play'],
       ['/gauntlet',            'Battle modes › Gauntlet',                 'play'],
-      ['/dominion',            'Play tray › Dominion',                   'play'],
+      ['/campaign',            'Home or Play › Adventure',               'play'],
+      ['/dominion',            'Shield menu › Beta modes › Dominion',  'more'],
       ['/help',                'More tray › Help',                        'more']
     ]},
     { area: 'Dashboard actions', rows: [
-      ['PVE battle',           'Play › Arena (primary panel)',            'play'],
+      ['PVE battle',           'Home right flank or Play › Arena',            'play'],
       ['Create 1v1 lobby',     'Play › Ranked 1v1',                       'play'],
       ['Owned cards',          'Collection tab',                          'collection'],
       ['Deck builder',         'Collection tray › Deck Builder',          'collection'],
@@ -12724,7 +12723,7 @@
       ['Loadout shelf',        'Home › Continue Playing · Play › Loadout','play'],
       ['Element starters',     'Shop › Packs',                            'shop'],
       ['Siegelcoin balance',   'Top bar chip (every screen)',             'home'],
-      ['Remnants / craft',     'Play tray › Dominion',                    'play'],
+      ['Remnants / craft',     'Shield menu › Beta modes › Dominion',   'more'],
       ['Daily missions',       'Home › Daily Objectives strip',           'home'],
       ['Match history',        'Profile › Recent',                        'more'],
       ['Pack odds',            'Shop › Packs › Odds',                     'shop'],
@@ -13142,9 +13141,9 @@
         if (screen === 'messages') { setSocialTab('messages'); screen = 'social'; }
         // Social from the shield opens on Friends.
         else if (screen === 'social') setSocialTab('friends');
-        // Swarm and Campaign are separate test-mode pages, not hub screens.
+        // Beta modes live on separate pages rather than inside the hub.
         if (screen === 'swarm') { window.location.href = '/swarm'; return; }
-        if (screen === 'campaign') { window.location.href = '/campaign'; return; }
+        if (screen === 'dominion') { window.location.href = '/dominion'; return; }
         show(screen, true, true);
       }, function () { return current; });
       hubShield = shieldNavigation;
