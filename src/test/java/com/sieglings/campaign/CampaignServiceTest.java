@@ -327,14 +327,14 @@ class CampaignServiceTest {
     }
 
     @Test
-    void roadRivalUsesItsCityAndReturnsToTheWildlandsAfterVictory() {
+    void roadRivalIsTheKnightsSquireAndReturnsToTheWildlandsAfterVictory() {
         CampaignRun run = runWith();
         assertThrows(IllegalArgumentException.class, () ->
                 campaign.startArena(run.token, "rival", null, null, "ice"));
         campaign.setArea(run.token, "wildlands");
         assertThrows(IllegalArgumentException.class, () ->
                 campaign.startArena(run.token, "rival", null, null, "water"));
-        when(gameService.newCampaignGame(any(), any(), eq("Rival Trainer of Frostveil"), eq(false), eq(true), eq(0)))
+        when(gameService.newCampaignGame(any(), any(), eq("Milo"), eq(false), eq(true), eq(0)))
                 .thenReturn(new GameService.SoloHandle("battle-1", null));
 
         assertEquals("battle-1", campaign.startArena(run.token, "rival", null, null, "ice"));
