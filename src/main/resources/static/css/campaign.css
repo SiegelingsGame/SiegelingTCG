@@ -1959,7 +1959,7 @@ body.cm-title-on .cm-menu { z-index: 2050; }
 /* ---- Old South Road prologue: paper pop-up ----
    The stage is the paper diorama (campaign-intro.js paperStage) standing in a paper frame;
    #screenStart[data-prologue] (campaign.js paintPrologue) moves its cutouts beat by beat:
-   approach > ambush > secured > squires > shy > choose > affinity > invite.
+   approach > ambush > secured > shy > choose > affinity > invite.
    Godot: the same Node3D diorama with one AnimationPlayer track per beat. */
 #screenStart.cm-prologue {
   --pp-ink: #1d1a24; --pp-card: #fffaf0; --pp-yellow: #ffd84a; --pp-pink: #ff6f9f;
@@ -2029,29 +2029,17 @@ body[data-screen="start"] .cm-title h1 {
 #screenStart[data-prologue="ambush"] .pp-pow { animation: pp-burst .9s var(--d) cubic-bezier(.3, 1.8, .5, 1) both; }
 @keyframes pp-burst { 0% { scale: 0; } 35% { scale: 1.15; } 100% { scale: 1; } }
 
-/* The cages: shut and rattling until the squires beat, then the walls fall open flat. */
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-face {
+/* The cages: shut and rattling until the shy beat, then the walls fall open flat. */
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-face {
   transform: rotateY(var(--a)) translateZ(calc(var(--cw) / 2)) rotateX(-88deg); transition-delay: var(--cd), 0s;
 }
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-roof {
+#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-roof {
   opacity: 0; transform: translateZ(calc(var(--cw) / -2)) rotateX(90deg) scale(.2); transition-delay: 0s;
 }
-#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story :is(.pp-face, .pp-roof) { visibility: hidden; }
-#screenStart[data-prologue="squires"] .pp-story .pp-critter img { animation: pp-cower .4s ease-in-out infinite alternate; }
+#screenStart:is([data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story :is(.pp-face, .pp-roof) { visibility: hidden; }
 
-/* The Order's squires pop up (Bob's cutout, retinted) and reach for the Siegelings. */
-.pp-squire.is-mara img { filter: sepia(.6) saturate(1.6) hue-rotate(-25deg) var(--pp-cut); }
-.pp-squire.is-corwin img { filter: saturate(.3) brightness(.92) contrast(1.05) var(--pp-cut); }
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story [data-in="squires"] {
-  animation: pp-pop .75s var(--d, 0s) cubic-bezier(.3, .7, .4, 1) both;
-}
-#screenStart[data-prologue="squires"] .pp-story .pp-squire img { animation: pp-reach .5s ease-in-out infinite alternate; }
-@keyframes pp-reach { to { rotate: 8deg; translate: calc(var(--pu) * 1) 0; } }
-#screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-squire img {
-  animation: none; rotate: -7deg;
-}
 
-/* They shy away from the grabbing hands and run to Bob. */
+/* Out of the cages, they turn to Bob. */
 #screenStart:is([data-prologue="shy"], [data-prologue="choose"]) .pp-story .pp-critter img { animation: pp-sway 1.4s ease-in-out infinite alternate; }
 #screenStart[data-prologue="shy"] .pp-story .pp-critter img { animation: pp-hop .5s ease-in-out 3; animation-delay: calc(var(--i) * .12s); }
 /* Choosing: the picked one glows yellow and hops. */
@@ -2147,7 +2135,6 @@ body[data-screen="start"] .cm-title h1 {
 
 @media (prefers-reduced-motion: reduce) {
   #screenStart .pp-story *, #screenStart .cm-starter, #screenStart .cm-prologue-dialogue { animation: none !important; transition: none !important; }
-  #screenStart:is([data-prologue="approach"], [data-prologue="ambush"], [data-prologue="secured"]) .pp-story [data-in="squires"] { visibility: hidden; }
   #screenStart[data-prologue="ambush"] .pp-pow { scale: 1; }
   #screenStart:not([data-prologue="approach"]):not([data-prologue="ambush"]) .pp-story .pp-raider .pp-pop { transform: rotateX(-82deg) rotateY(180deg); }
 }
@@ -2210,7 +2197,6 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .pp-story {
   --pp-eye: -30%;
   --bob-x: 22%; --bob-z: 170;
-  --sq-x: 15%; --sq-dx: -5%; --sq-z: -60; --sq-reach-x: 52%; --sq-reach-dx: 6%; --sq-reach-z: -150;
   --kn-x: 20%; --kn-dx: 11.5%; --kn-z: 0; --kn-dz: 0;
   --cg-x: 57%; --cg-dx: 11%; --cg-z: -250; --cg-dz: 0;
   --ra-x: 62%; --rb-x: 84%; --rr-z: -330;
@@ -2224,7 +2210,6 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   .pp-story {
     --pp-eye: -45%;
     --bob-x: 28%; --bob-z: 190;
-    --sq-x: 16%; --sq-dx: 68%; --sq-z: 110; --sq-reach-x: 24%; --sq-reach-dx: 52%; --sq-reach-z: -150;
     --kn-x: 14%; --kn-dx: 24%; --kn-z: 0; --kn-dz: 0;
     --cg-x: 18%; --cg-dx: 21.3%; --cg-z: -250; --cg-dz: 0;
     --ra-x: 32%; --rb-x: 68%; --rr-z: -330;
@@ -2234,9 +2219,6 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   }
 }
 .pp-story .pp-bob { --x: var(--bob-x); --z: var(--bob-z); }
-.pp-story .pp-squire { --x: calc(var(--sq-x) + var(--sq-dx) * var(--k, 0)); --z: calc(var(--sq-z) - 80 * var(--k, 0)); transition: left 1.2s cubic-bezier(.4, 0, .2, 1), bottom 1.2s cubic-bezier(.4, 0, .2, 1), transform 1.2s cubic-bezier(.4, 0, .2, 1); }
-.pp-story .pp-squire.is-corwin { --k: 1; }
-#screenStart:is([data-prologue="squires"], [data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-squire { --x: calc(var(--sq-reach-x) + var(--sq-reach-dx) * var(--k, 0)); --z: var(--sq-reach-z); }
 .pp-story .pp-knight {
   --x: calc(var(--kn-x) + var(--kn-dx) * var(--i)); --z: calc(var(--kn-z) + var(--kn-dz) * var(--odd));
   transition: left .9s cubic-bezier(.4, 0, .2, 1), bottom .9s cubic-bezier(.4, 0, .2, 1), transform .9s cubic-bezier(.4, 0, .2, 1);
@@ -2248,7 +2230,7 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .cm-paper.pp-story .pp-raider { transition: none; }
 .cm-paper.pp-story .pp-raider-a { --x: var(--ra-x); --z: var(--rr-z); }
 .cm-paper.pp-story .pp-raider-b { --x: var(--rb-x); --z: calc(var(--rr-z) + 60); }
-/* They shy away from the squires and run to Bob. */
+/* Out of the cages, they run to Bob. */
 #screenStart:is([data-prologue="shy"], [data-prologue="choose"], [data-prologue="affinity"], [data-prologue="invite"], [data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-critter {
   --x: calc(var(--shy-x) + var(--shy-dx) * var(--i)); --z: calc(var(--shy-z) + var(--shy-dz) * var(--odd));
 }
@@ -2277,8 +2259,8 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 }
 #screenStart[data-prologue="depart"] .pp-story .pp-critter:not(.is-on) img { filter: var(--pp-cut); animation: pp-hop .45s ease-in-out infinite; }
 @keyframes pp-exit { to { translate: 170cqw 0; } }
-/* Everyone else from the road has gone: the folded raiders and the two squires. */
-#screenStart:is([data-prologue="depart"], [data-prologue="arrive"]) .pp-story :is(.pp-raider, .pp-squire) { visibility: hidden; }
+/* The folded raiders are gone from the road. */
+#screenStart:is([data-prologue="depart"], [data-prologue="arrive"]) .pp-story .pp-raider { visibility: hidden; }
 
 /* Arrive: the meadow folds down, the city folds up. */
 #screenStart[data-prologue="arrive"] .pp-story :is(.pp-hill, .pp-tree) { animation: pp-fold .5s ease-in both; }
