@@ -27,8 +27,96 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
+  # Flag what this push touched so each surface deploys only when it changed:
+  #   web       -> Firebase Hosting (and the art thumbnails it serves)
+  #   server    -> Cloud Run (gcloud run deploy --source ., a full Maven build)
+  #   functions -> Firebase Functions (functions:api)
+  # A web-only push used to rebuild and roll out the whole backend image too,
+  # which is the slow part of every deploy and what fills Artifact Registry.
+  #
+  # The diff runs from the commit of the last *successful* deploy run, not from
+  # this push's `before`: a burst of pushes cancels the pending runs in between
+  # (see concurrency above), so `before` alone could miss a server change that
+  # only a cancelled run carried. A failed run also stays in the next diff, so a
+  # surface that failed to ship is retried by the next push. Anything we cannot
+  # work out (manual run, first run, a force-push, an API error) deploys all.
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      web: ${{ steps.flags.outputs.web }}
+      server: ${{ steps.flags.outputs.server }}
+      functions: ${{ steps.flags.outputs.functions }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full history for the diff, but no file contents: the static folder
+          # is hundreds of MB and the diff only needs trees.
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Flag web, server and functions changes
+        id: flags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          all() {
+            echo "Deploying everything: $1"
+            { echo "web=true"; echo "server=true"; echo "functions=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          [ "$EVENT_NAME" = "push" ] || all "manual run ($EVENT_NAME)"
+
+          base="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)"
+          [ -n "$base" ] || all "no earlier successful deploy found"
+          git cat-file -e "${base}^{commit}" 2>/dev/null || all "last deployed commit $base is not in history"
+          git merge-base --is-ancestor "$base" "$GITHUB_SHA" || all "last deployed commit $base is not an ancestor (force-push?)"
+
+          files="$(git diff --name-only "$base" "$GITHUB_SHA")"
+          echo "Changes since last deploy ($base..$GITHUB_SHA):"
+          printf '%s\n' "$files" | sed 's/^/  /'
+
+          web=false; server=false; functions=false
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              # This workflow itself: redeploy everything so a deploy change is exercised.
+              .github/workflows/deploy.yml)
+                web=true; server=true; functions=true ;;
+              # The backend lists these folders from inside its JAR at runtime
+              # (ArtGalleryController's loading-art and gallery lists), so a new
+              # or removed file there needs a server rebuild as well as Hosting,
+              # or the lists go stale.
+              src/main/resources/static/img/art/loading/*|src/main/resources/static/img/gallery/*)
+                web=true; server=true ;;
+              # Everything else under static is served by Hosting only.
+              src/main/resources/static/*)
+                web=true ;;
+              # Hosting config and the functions source.
+              firebase.json|.firebaserc)
+                web=true; functions=true ;;
+              functions/*)
+                functions=true ;;
+              # The Maven project that `gcloud run deploy --source .` builds.
+              src/*|pom.xml|mvnw|mvnw.cmd|.mvn/*|Dockerfile|.gcloudignore|.gitignore|project.toml|env.yaml)
+                server=true ;;
+              # Docs, tests, tools, scripts, mobile, output, notes: nothing to ship.
+            esac
+          done <<< "$files"
+
+          echo "web=$web server=$server functions=$functions"
+          { echo "web=$web"; echo "server=$server"; echo "functions=$functions"; } >> "$GITHUB_OUTPUT"
+
   deploy-cloud-run:
     name: Cloud Run Deploy
+    needs: changes
+    if: ${{ needs.changes.outputs.server == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -91,8 +179,11 @@ jobs:
     # Hosting must still ship when Cloud Run's container build expires
     # (EXPIRED) — otherwise a frontend-only pin bump (e.g. adventure.css)
     # stays stuck behind a backend builder outage. Skip only on cancel.
-    needs: deploy-cloud-run
-    if: ${{ always() && needs.deploy-cloud-run.result != 'cancelled' }}
+    #
+    # It still waits for Cloud Run when both ship, so a new frontend never goes
+    # live in front of an old API. Runs only when web or functions changed.
+    needs: [changes, deploy-cloud-run]
+    if: ${{ always() && needs.changes.result == 'success' && needs.deploy-cloud-run.result != 'cancelled' && (needs.changes.outputs.web == 'true' || needs.changes.outputs.functions == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -140,6 +231,7 @@ jobs:
         # that are missing (older art) before the new pages go live. It only
         # creates what is missing, always exits 0 and is time-capped - a card
         # without a thumbnail falls back to the art mirror.
+        if: ${{ needs.changes.outputs.web == 'true' }}
         continue-on-error: true
         timeout-minutes: 12
         env:
@@ -155,6 +247,8 @@ jobs:
         # authenticate with), overriding the ADC file for this step only. Retry
         # to ride out genuinely transient network/API errors; deploy is
         # idempotent so retries are safe.
+        # Skipped when only functions changed.
+        if: ${{ needs.changes.outputs.web == 'true' }}
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
         run: |
@@ -199,7 +293,8 @@ jobs:
         # `if: !cancelled()` makes this run even when the hosting step above
         # failed (e.g. a hosting no-op or transient error) so a functions-only
         # change can still ship — hosting and functions are independent.
-        if: ${{ !cancelled() }}
+        # Skipped when the functions source did not change.
+        if: ${{ !cancelled() && needs.changes.outputs.functions == 'true' }}
         continue-on-error: true
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
