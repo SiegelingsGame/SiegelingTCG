@@ -1738,6 +1738,14 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
 @media (prefers-reduced-motion: reduce) {
   .cm-intro, .cm-intro.is-leaving, .cm-intro-press, .cm-intro-box.is-done i { animation: none; }
 }
+/* The title carries the game's FAB row: Main Menu | Adventure options (the FAB) | Start or Continue.
+   body.cm-title-on lifts the shield FAB and the options tray over the scene (z 2000) while the title is up. */
+.cm-intro-dock { z-index: 3; --sn-dock-fill: rgba(11, 19, 34, .35); }
+.cm-intro.is-welcome .cm-intro-dock, .cm-intro.is-leaving .cm-intro-dock { opacity: 0; pointer-events: none; }
+.cm-intro-dock .sn-flank { text-decoration: none; }
+body.cm-title-on .sn-root { z-index: 2100; }
+body.cm-title-on .cm-menu { z-index: 2050; }
+
 /* ---- Paper cutscene (campaign-intro.js paperHtml) ----
    A papercraft diorama in CSS 3D: a perspective stage, a felt ground plane,
    layered cardboard hills and cutouts on stands. Anything inside .pp-world keeps

@@ -203,8 +203,47 @@
   }
 
   /** The title scene and Pyla's welcome (campaign-intro.js), over the road scene. */
-  function playIntro() {
-    if (window.CampaignIntro) window.CampaignIntro.play();
+  /* The title (CampaignIntro) carries the game's FAB row: Main Menu | Adventure options | Start or Continue.
+     The centre FAB wears an options face while the title is up and morphs into the S when the title gives way.
+     The title plays the Siegelings Theme (hub-music scene), handed back to the soundtrack once Bob is walking.
+     mode: 'new' | 'continue'; onContinue runs when Continue closes the title. Returns the intro's handle. */
+  var TITLE_OPTIONS_FACE = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#142b43"/>' +
+    '<g fill="#ffd84a" stroke="#6b2a10" stroke-width="2"><rect x="14" y="17" width="36" height="7" rx="3.5"/>' +
+    '<rect x="14" y="29" width="36" height="7" rx="3.5"/><rect x="14" y="41" width="36" height="7" rx="3.5"/></g>' +
+    '<g fill="#fff6c8" stroke="#6b2a10" stroke-width="2"><circle cx="24" cy="20.5" r="5"/><circle cx="40" cy="32.5" r="5"/><circle cx="28" cy="44.5" r="5"/></g></svg>');
+  var TITLE_SONG = 'main';
+  function playIntro(mode, onContinue) {
+    if (!window.CampaignIntro) { if (mode === 'continue' && onContinue) onContinue(); return null; }
+    var M = window.SiegelingsHubMusic;
+    if (M && M.setContext) { try { M.setContext('campaign-title', [TITLE_SONG], 'Rally of the Realms'); state.titleSong = true; } catch (e) { /* no music */ } }
+    state.titleOn = true;
+    if (state.nav) state.nav.setFabFace({ mode: 'icon', src: TITLE_OPTIONS_FACE, alt: '', label: 'Adventure options' });
+    state.intro = window.CampaignIntro.play(function (result) {
+      state.intro = null;
+      if (result === 'continue' && onContinue) onContinue();
+    }, {
+      mode: mode,
+      onTitleEnd: function () {
+        state.titleOn = false;
+        if (menuOpen()) closeMenu();
+        if (state.nav) state.nav.setFabFace({ mode: 'siegelings', animate: true });
+      }
+    });
+    return state.intro;
+  }
+  /** Once Bob is out walking, the title's song plays to its end and then hands over to the soundtrack. */
+  function releaseTitleSong() {
+    if (!state.titleSong) return;
+    state.titleSong = false;
+    var M = window.SiegelingsHubMusic;
+    if (!M || !M.clearContext) return;
+    function release() {
+      try { if ((M.state() || {}).scene === 'campaign-title') M.clearContext(); } catch (e) { /* no music */ }
+    }
+    var audio = M.element && M.element();
+    if (audio && !audio.paused) audio.addEventListener('ended', function () { setTimeout(release, 0); }, { once: true });
+    else release();
   }
 
   /* The opening, one beat per tap: [speaker ('' = narration), line, button].
@@ -774,6 +813,7 @@
   function renderWalking(run) {
     var city = run.area && run.area !== 'wildlands' && run.area !== 'sanctuary';
     show(city ? 'land' : 'world');
+    releaseTitleSong();
     if (!state.overworld) state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
     var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
     state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run));
@@ -1292,6 +1332,8 @@
     { id: 'site', title: 'Hub', icon: '\u2302' }
   ];
 
+  var TITLE_ITEMS = FAN_ITEMS.filter(function (it) { return it.id === 'music' || it.id === 'settings' || it.id === 'site'; });
+
   function fanBadge(id, run) {
     if (id === 'formation') return (run.arenaPreset || []).length + '/' + (run.arenaPartyMax || 5);
     if (id === 'squad') return (run.siegeSquad || []).filter(Boolean).length + '/' + (run.siegeSquadMax || 3);
@@ -1315,7 +1357,8 @@
   function menuOpen() { var m = $('cmMenu'); return !!(m && !m.hidden); }
 
   function openMenu(panel) {
-    if (!state.run) return false;
+    if (!state.run && !state.titleOn) return false;
+    if (!state.run && state.titleOn) panel = panel && panel !== 'home' ? panel : 'title';
     var m = $('cmMenu');
     m.hidden = false;
     document.body.classList.add('cm-menu-open');
@@ -1342,7 +1385,7 @@
     var body = $('cmMenuBody');
     var title = $('cmMenuTitle'), eyebrow = $('cmMenuEyebrow');
     if (id === 'siegelings') id = state.menuPanel = 'box';
-    $('cmMenuBack').hidden = id === 'home';
+    $('cmMenuBack').hidden = id === 'home' || id === 'title';
     var tray = document.querySelector('#cmMenu .cm-tray');
     if (tray) tray.dataset.trayPanel = id.split(':')[0]; // not data-panel: menuClick treats that as a tap target
     var run = state.run || {};
@@ -1353,6 +1396,13 @@
       title.textContent = room ? room.keeper : 'Conversation';
       eyebrow.textContent = room ? room.name + ' · ' + run.gold + ' gold' : '';
       html = room ? roomPanel(run, room) : '';
+    } else if (id === 'title') {
+      // The title's options: what works before a run is loaded.
+      title.textContent = 'Adventure'; eyebrow.textContent = 'Rally of the Realms';
+      html = '<div class="cm-fan">' + TITLE_ITEMS.map(function (it) {
+        return '<button type="button" class="cm-fan-btn is-' + it.id + '" data-panel="' + it.id + '">' +
+          '<span class="cm-fan-ico" aria-hidden="true">' + it.icon + '</span><b>' + it.title + '</b></button>';
+      }).join('') + '</div>';
     } else if (id === 'home') {
       title.textContent = 'SiegelinQ';
       eyebrow.textContent = squireName(run) + ' · Lv ' + (run.level || 1) + ' · ' + (run.gold || 0) + ' gold';
@@ -1832,7 +1882,7 @@
         return '<button type="button" class="cm-filter is-' + k + (k === filter ? ' is-on' : '') + '" data-filter="' + k + '"><i></i>' + FILTERS[k] + '</button>';
       }).join('') + '</div>' +
       '<h3 class="cm-menu-h">Map</h3><label class="cm-toggle"><input type="checkbox" data-minimap' + (cfg.minimap === false ? '' : ' checked') + '> Show minimap</label>' +
-      '<h3 class="cm-menu-h">Campaign</h3><button type="button" class="cm-menu-danger" data-end-campaign>End this campaign</button>' +
+      (state.run ? '<h3 class="cm-menu-h">Campaign</h3><button type="button" class="cm-menu-danger" data-end-campaign>End this campaign</button>' : '') +
       '<p class="cm-muted">Colour and filter are saved on this device.</p>';
   }
 
@@ -1925,7 +1975,7 @@
     if (id.indexOf('room:') === 0) closeMenu();
     else if (id.indexOf('mon:') === 0) menuPanel('box');
     else if (id.indexOf('dex:') === 0) { menuPanel('codex'); }
-    else menuPanel('home');
+    else menuPanel(state.run ? 'home' : 'title');
   }
 
   function renderEncounterResume(run) {
@@ -1969,6 +2019,7 @@
     nav.setPrimaryClickHandler(function (info) {
       if (info && info.shieldOpen) return false;
       if (menuOpen()) { closeMenu(); return true; }
+      if (state.titleOn) return openMenu('title');
       var screen = document.body.dataset.screen;
       if (state.run && (screen === 'world' || screen === 'land')) return openMenu('home');
       return false;
@@ -1995,17 +2046,26 @@
     api('/api/campaign/options').then(function (options) {
       state.options = options;
       var existing = load(RUN_TOKEN_KEY) || options.accountRunToken;
-      function openPrologue() {
+      function prepPrologue() {
         renderStarters(options);
         show('start');
-        playIntro();
       }
-      if (!existing) return openPrologue();
+      if (!existing) { prepPrologue(); playIntro('new'); return; }
       store(RUN_TOKEN_KEY, existing);
-      return api('/api/campaign/settle', { method: 'POST' }).then(applyRun).catch(function (e) {
-        if (e.message === 'Campaign run not found.') store(RUN_TOKEN_KEY, null);
-        else throw e;
-        openPrologue();
+      // A saved run opens on the title too, with Continue; the run settles while the title plays.
+      var pressed = false, settled = null, failed = null;
+      function resume() {
+        if (!pressed || failed) return;
+        if (settled) applyRun(settled);
+      }
+      var intro = playIntro('continue', function () { pressed = true; resume(); });
+      api('/api/campaign/settle', { method: 'POST' }).then(function (run) { settled = run; resume(); }).catch(function (e) {
+        failed = e;
+        if (e.message !== 'Campaign run not found.') { toast(e.message); return; }
+        store(RUN_TOKEN_KEY, null);
+        prepPrologue();
+        if (intro && intro.setMode && state.titleOn) intro.setMode('new');   // still on the title: it becomes a new game
+        else playIntro('new');
       });
     }).catch(function (e) {
       $('screenLoading').querySelector('p').textContent = 'Could not load Adventure. Reload to retry.';
@@ -2115,7 +2175,7 @@
       state.selectedStarter = null;
       applyRun(null);
       renderStarters(state.options);
-      playIntro();
+      playIntro('new');
     });
 
   }

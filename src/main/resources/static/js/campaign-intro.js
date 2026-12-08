@@ -945,7 +945,16 @@
 
   // ---- Player --------------------------------------------------------------
 
-  function play(onDone) {
+  /*
+   * opts.mode: 'new' (Start opens Maddi's welcome) or 'continue' (Continue ends the scene at once and onDone gets
+   * 'continue'). While the title is up it carries the game's FAB row: Main Menu on the left flank, Start/Continue on
+   * the right, and the host's centre FAB above it (body.cm-title-on raises it over the scene).
+   * opts.onTitleEnd runs once when the title gives way (Start, Continue or Skip).
+   * Godot: the title is a Control with the shared FabRow scene; Start/Continue emit a signal the campaign scene handles.
+   */
+  function play(onDone, opts) {
+    opts = opts || {};
+    var mode = opts.mode === 'continue' ? 'continue' : 'new';
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var root = document.createElement('div');
     root.className = 'cm-intro';
@@ -957,10 +966,27 @@
         '<span class="cm-intro-kicker">Siegelings</span>' +
         '<h1>Rally of the<br>Realms</h1>' +
       '</div>' +
-      '<p class="cm-intro-press">Tap to start</p>' +
+      '<div class="cm-cta sn-dock cm-intro-dock">' +
+        '<a class="sn-flank is-left" href="/home">Main Menu</a>' +
+        '<button type="button" class="sn-flank is-right is-gold cm-intro-go"></button>' +
+      '</div>' +
       '<div class="cm-intro-box" hidden><p></p><i aria-hidden="true">&#9660;</i></div>' +
       '<button type="button" class="cm-intro-skip">Skip</button>';
     document.body.appendChild(root);
+    var goBtn = root.querySelector('.cm-intro-go');
+    function setMode(m) {
+      mode = m === 'continue' ? 'continue' : 'new';
+      goBtn.textContent = mode === 'continue' ? 'Continue' : 'Start';
+    }
+    setMode(mode);
+    document.body.classList.add('cm-title-on');
+    var titleEnded = false;
+    function endTitle() {
+      if (titleEnded) return;
+      titleEnded = true;
+      document.body.classList.remove('cm-title-on');
+      if (opts.onTitleEnd) opts.onTitleEnd();
+    }
     // The paper stage (title and welcome), drawn at screen resolution.
     var canvas = root.querySelector('.cm-intro-hi'), g = canvas.getContext('2d');
     var box = root.querySelector('.cm-intro-box'), text = box.querySelector('p');
@@ -1024,6 +1050,8 @@
     function advance() {
       if (finished) return;
       if (scene === 'title') {
+        endTitle();
+        if (mode === 'continue') { finish('continue'); return; }
         scene = 'welcome';
         welcomeAt = (performance.now() - start) / 1000;
         root.classList.add('is-welcome');
@@ -1035,9 +1063,10 @@
       if (shown < full.length) { typingFrom = -1e9; return; }   // first tap completes the line
       nextLine();
     }
-    function finish() {
+    function finish(result) {
       if (finished) return;
       finished = true;
+      endTitle();
       root.classList.add('is-leaving');
       setTimeout(function () {
         cancelAnimationFrame(raf);
@@ -1045,19 +1074,24 @@
         if (window.visualViewport) window.visualViewport.removeEventListener('resize', size);
         document.removeEventListener('keydown', onKey);
         root.remove();
-        if (onDone) onDone();
+        if (onDone) onDone(result === 'continue' ? 'continue' : 'done');
       }, reduce ? 0 : 450);
     }
     function onKey(ev) {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); advance(); }
-      else if (ev.key === 'Escape') finish();
+      else if (ev.key === 'Escape') finish(mode === 'continue' && scene === 'title' ? 'continue' : 'done');
     }
     root.addEventListener('click', function (ev) {
-      if (ev.target.closest('.cm-intro-skip')) { finish(); return; }
+      if (ev.target.closest('.cm-intro-skip')) { finish(mode === 'continue' && scene === 'title' ? 'continue' : 'done'); return; }
+      if (scene === 'title') {
+        // The title waits for its right flank; Main Menu is a plain link. A tap elsewhere only wakes the music.
+        if (ev.target.closest('.cm-intro-go')) advance();
+        return;
+      }
       advance();
     });
     document.addEventListener('keydown', onKey);
-    return { skip: finish };
+    return { skip: finish, setMode: setMode };
   }
 
   // The prologue's standing stage (campaign.js renderStarters). starters: [{ id }].
