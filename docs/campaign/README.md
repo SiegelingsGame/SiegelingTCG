@@ -1,5 +1,7 @@
 # Campaign Mode: Rally of the Realms
 
+The story (acts, beats, cast, status) lives in [`docs/STORYBOARD.md`](../STORYBOARD.md).
+
 Sellable single-player story: start as a **Squire**, pick one of four starters, travel the twelve elemental Lands in a **2.5D cutout overworld**, capture wild Siegelings in **Siege AP** fights, duel trainers and realm SiegeKnights on the **Arena Battle Table**, rally each kingdom, then face **Raidlord Akhar**.
 
 ## Fantasy

@@ -1,0 +1,249 @@
+# Campaign Storyboard: Bob's Road to the Iternal Lord
+
+The single source of truth for the campaign story. It is meant for anyone working on the
+project: Claude, Codex, Cursor, other agents, and people.
+
+- **Before** you build anything that touches the story (cutscenes, dialogue, quests, characters, bosses), read the act and beat it belongs to.
+- **After** you ship it, update that beat's **Status** and add a line to the [Dev log](#dev-log).
+- If the story itself changes, edit the beat here first, then build. Don't let code and this file drift apart.
+- Don't settle an [open question](#open-questions) yourself. Ask the owner, then record the answer here.
+
+Status legend: ✅ shipped (merged and deployed) · 🔶 in review (open PR) · 🛠 in progress · ⬜ planned · ❓ needs a decision.
+
+---
+
+## Logline
+
+Squire Bob wants to become a SiegeKnight. After he earns his first four Sigils, the four Knights
+knight his rivals instead, and Bob is recommended to serve an Outer Knight. His knighting
+ceremony is interrupted by the cosmic Siegeling **Cosmosis**, which tears the world apart. Still
+"Squire" Bob, he watches champion after champion fail to bond with the legendary **Iternity**,
+until his friends convince him to try. He passes the Elder Trials and the Trial of Lords, bonds
+with Iternity as the **Iternal Lord**, and defeats Cosmosis and the rival who betrayed him. Then,
+in the false peace that follows, **Raidlord Akhar** strikes. What is left of the kingdoms band
+together, rebuild while the raiders tear things down, carry the war to Akhar, and build the wall.
+The game ends with no more divided kingdoms, and a world to rebuild.
+
+## Structure at a glance
+
+| Act | Arc | Ends with |
+|---|---|---|
+| **1. The Squire's Road** | Quest 1: the first four Sigils, then the knighting ceremony where the rivals are knighted and Bob is recommended to an Outer Knight. Quest 2: training with the Outer Knight, dungeons, four trials with the Outer Knights. | Bob's knighting, interrupted by Cosmosis |
+| **2. Cosmosis** | Bob, technically knighted but not truly a Knight, watches others fail to bond with Iternity. His friends convince him to finish his trials: the Elder Trials (his real knighting), then the Trial of Lords. He bonds with Iternity. | Battle with Cosmosis and the rival who bonded with it. Both legendaries disappear |
+| **3. Akhar** | Peace is feigned. Akhar is revealed. The surviving kingdoms band together and rebuild while the raiders destroy. They carry the war to Akhar and build the wall. | One united world, to be rebuilt |
+
+## Elements
+
+| Group | Elements | Who belongs to it |
+|---|---|---|
+| Core (the starters) | Fire, Earth, Ice, Wind | The four SiegeKnights of the opening, their squires (the rivals), the starters |
+| Outer | Water, Metal, Electric, Poison | The Outer Knights. One of them takes Bob as personal squire |
+| Elder (the old orders) | Light, Shadow, Psychic, Undead | Woken by Cosmosis's cataclysm. Their Knights and legendaries are the Elder Trials |
+| All twelve | — | The twelve **Siegelords**, one per element: the Trial of Lords |
+
+Weakness chart (from `CLAUDE.md`): Fire > Ice > Wind > Earth > Fire; Water > Fire/Ice;
+Metal > Earth/Wind; Electric > Wind/Fire; Poison > Ice/Earth; Shadow > Psychic > Light > Undead > Shadow.
+
+## Tables set by Bob's starter
+
+These tables live in code in `js/campaign-story.js` (the client) and in `CampaignContent` (the server).
+Change them there and here together.
+
+### Who takes Bob's place, and who knights whom (Quest 1's knighting ceremony)
+Bob's affinity Knight knights the rival whose element **beats Bob's starter**: the foil. That rival's
+own Knight takes the squire the affinity Knight passed over. The other two Knights keep their own squires.
+
+| Bob's starter | Lady Pyla (Fire) knights | Tweeg (Earth) knights | Glacia (Ice) knights | Ser Airek (Wind) knights | **Took Bob's place (the foil)** |
+|---|---|---|---|---|---|
+| Sundile (Fire) | Kellan | Tessa | Milo | Nia | **Kellan** (Earth beats Fire) |
+| Cacty (Earth) | Tessa | Nia | Milo | Kellan | **Nia** (Wind beats Earth) |
+| Fawny (Ice) | Milo | Kellan | Tessa | Nia | **Tessa** (Fire beats Ice) |
+| Breezee (Wind) | Tessa | Kellan | Nia | Milo | **Milo** (Ice beats Wind) |
+
+The foil is also the rival who later bonds with Cosmosis (beat 2.6). Until then they are the friendliest
+of the four toward Bob (`CampaignStory.foilFor`; their road chat is warm), so the betrayal lands as an
+"of course... I was starting to trust you" shock: hinted at, but not expected.
+
+### Which Outer Knight takes Bob (Quest 2)
+The Outer Knight's element beats Bob's starter, so the training covers his partner's weakness.
+
+| Bob's starter | Outer Knight's element | Content id today |
+|---|---|---|
+| Sundile (Fire) | Water | `trainer04` |
+| Fawny (Ice) | Poison | `trainer32` |
+| Cacty (Earth) | Metal | `trainer23` |
+| Breezee (Wind) | Electric | `trainer08` |
+
+## Cast
+
+### Bob and his partner
+- **Squire Bob** (`squire-bob`): the player character. He wants to be a squire, then a Knight, and ends as the Iternal Lord.
+- **The starter**: whichever of Sundile, Cacty, Fawny or Breezee comes to Bob in the prologue. It decides Bob's affinity Knight, the foil rival and his Outer Knight.
+
+### The four SiegeKnights (core elements)
+| Knight | Element | Home realm | Legendary | In-game id |
+|---|---|---|---|---|
+| Lady Pyla | Fire | Emberfall | Pylord | `pyla` |
+| Tweeg | Earth | Rootwild | Gymstone | `tweeg` |
+| Glacia | Ice | Frostveil | Glaciemperor | `glacia` |
+| Ser Airek | Wind | Zephyr Reach | Aerovane | `ser-airek` |
+
+### The rival squires
+Bob first meets them on the Wildlands road after Sanctuary City (beat 1.3). Each Knight sent their squire
+ahead to guard the road to their realm. They may become playable characters later (not decided).
+
+| Rival | Archetype | Look | Signature move | Squire of (road) | Art |
+|---|---|---|---|---|---|
+| **Tessa** | the duelist | copper bob, red vest, wooden practice sword | quick sword lunge | Lady Pyla (Emberfall road) | [concept](story/rivals/tessa-concept.webp) · [8-dir](story/rivals/tessa-moves.webp) |
+| **Kellan** | the defender | plum hoodie, cargo shorts, round buckler | shield shove | Tweeg (Rootwild road) | [concept](story/rivals/kellan-concept.webp) · [8-dir](story/rivals/kellan-moves.webp) |
+| **Milo** | the trickster | silver hair, amber goggles, teal windbreaker | bait with a sidestep, then dart in | Glacia (Frostveil road) | [concept](story/rivals/milo-concept.webp) · [8-dir](story/rivals/milo-moves.webp) |
+| **Nia** | the tactician | twin puffs, white headband, green scarf, field vest | wind feint | Ser Airek (Zephyr Reach road) | [concept](story/rivals/nia-concept.webp) · [8-dir](story/rivals/nia-moves.webp) |
+
+In-game art: `img/sprites/<id>/`. It holds the 2.5D walk atlas (`atlas.webp`), the paper cutout (`stage.webp`) and
+the action sheet (`actions.webp`: idle, walk, attack, cheer, hurt, fainted, 4 frames each). Sources are in
+`tools/sprites/campaign-knight-source/`, and the tools are `slice-campaign-knight-sheets.py`, `build-sprite-atlas.py`,
+`build-stage-figures.py` and `build-rival-actions.py`.
+
+### Later cast
+- **The Outer Knights** (Water, Metal, Electric, Poison). Today they are roster trainers (see the table above) and need names and art ❓.
+- **The Elder Knights** (Light, Shadow, Psychic, Undead): `trainer35`, `trainer07`, `trainer29`, `trainer26`. Their legendaries are Patience, Penitence, Gos and Mors.
+- **The twelve Siegelords**: one per element. They don't exist in campaign content yet. The name "Siegelord" is already used for Siege-mode bosses (`SiegeContentService`) ❓.
+- **Iternity**: the legendary of the Trials. No Lord has bonded with it in centuries. Needs a new card and art.
+- **Cosmosis**: the cosmic legendary whose arrival causes the cataclysm. It ends bonded to the foil rival. Needs a new card and art.
+- **Raidlord Akhar** (`raidlord-akhar`): behind the raiders from the very first scene. He reveals himself in Act 3, once the world thinks it is safe.
+
+---
+
+## Act 1: The Squire's Road
+
+### Quest 1: The first four Sigils
+
+#### 1.1 Prologue: the Old South Road ✅
+Bob tags along with four SiegeKnights and the Order's squires. They find Siegelings caught in raider
+cage traps and lie in wait. The raiders return and are beaten, and the cages open. The freed Siegelings
+shy away from the squires, but one comes to Bob: the starter pick. The Knight of that element (Bob's
+affinity Knight) invites him along. The named rivals are **not** in this scene.
+- Paper pop-up diorama, beats `approach → ambush → secured → squires → shy → choose → affinity → invite`.
+- Code: `js/campaign.js` (`PROLOGUE`, `PROLOGUE_ORDER`), `js/campaign-intro.js` (`paperStage`), `css/campaign.css` (`.pp-story`).
+- PRs: #1385 ✅, #1386 (cutouts in rows of depth) 🔶.
+
+#### 1.2 To Sanctuary City 🔶
+The three Siegelings Bob didn't pick go with the Knights of their elements. The party walks to Sanctuary
+City, and the paper scene zooms through the gate into the 2.5D city. The Knights register their teams at
+the Arena before heading home, and Bob can find them around town: Ser Airek at the Arena steps, Pyla at the
+forge, Tweeg at the provisions shop, Glacia by the fountain. Each has a short chat, then leaves. Leaving the
+city sends the rest home.
+- Code: beats `depart → arrive`, `enterCityFromPaper()`, `CampaignRun.cityKnights`, `POST /api/campaign/city-knight`, dialogue trees `city-<knight>`.
+- PR: #1387 🔶.
+
+#### 1.3 The rivals on the road 🔶
+Bob meets the four rival squires on the Wildlands roads, each guarding the way to their Knight's realm.
+Each has a first-meeting chat, then a road duel. The foil is warm toward Bob; the others needle him.
+- Code: `road-rival` actors (`campaign-adventure-map.js`), `road-<rival>` dialogue trees, `CampaignContent.ROAD_RIVAL_SQUIRE` (names the duel), `js/campaign-story.js`.
+- PR: #1390 🔶.
+
+#### 1.4 The realms and the first four Sigils ✅ (current game loop)
+Bob rallies the four core realms. In each he beats the realm Knight, passes the temple's four trials (Siege,
+Arena, Siege, Arena) and beats its Legendary for a Sigil.
+- Code: `CampaignContent` (`REALM_KNIGHT_BY_LAND`, `TEMPLE_TRIALS`, `LEGENDARY_BY_ELEMENT`, `SIGILS_TO_UNLOCK_AKHAR`), `CampaignService`.
+- ⬜ Akhar's fortress currently opens after four Sigils. In this story Akhar waits until Act 3, so that gate moves.
+
+#### 1.5 The knighting ceremony: passed over ⬜
+With four Sigils, Bob goes to the knighting ceremony. The four Knights knight the four rivals (see
+[the table](#who-takes-bobs-place-and-who-knights-whom-quest-1s-knighting-ceremony)). A Knight can only knight
+**two a year**, so there's no room left. Bob's affinity Knight, the first to believe in him, has knighted the
+foil in his place. Instead, the Knights recommend Bob to an Outer Knight who only takes squires on recommendation.
+- New: the ceremony scene at the Sanctuary Arena (paper or 2.5D), and the rivals' change of title from squire to SiegeKnight.
+
+### Quest 2: The Outer Knight
+
+#### 1.6 Personal squire ⬜
+Bob becomes the personal squire of the Outer Knight chosen by his starter (see
+[the table](#which-outer-knight-takes-bob-quest-2)). He trains with them and clears some dungeons.
+- New: the Outer Knight NPC and dialogue, training encounters, dungeon rooms (`CampaignRooms` caves are a starting point).
+
+#### 1.7 The four Outer trials ⬜
+Bob faces four trials with the Outer Knights (Water, Metal, Electric, Poison). If he does well, he will be knighted.
+- The temple trial structure (`TEMPLE_TRIALS`) can be reused.
+
+#### 1.8 The interrupted knighting ⬜ (end of Act 1)
+At Bob's knighting ceremony, **Cosmosis** appears and causes a cataclysm that breaks the world apart and wakes
+the old orders (Light, Shadow, Psychic, Undead). Bob is technically knighted, but in Act 2 he is not truly a
+Knight: everyone still calls him "Squire" Bob.
+- World-state change: the overworld is scarred, and new areas open.
+
+---
+
+## Act 2: Cosmosis
+
+#### 2.1 The worldwide notice ⬜
+The old orders know they can't stand against Cosmosis alone. Only **Iternity** can, but no Knight, or rather
+Lord, has bonded with it in centuries. A notice goes out to the whole world: any Knight or Lord may try. It will
+be a great battle, and many may be hurt or die.
+
+#### 2.2 Watching others fail ⬜
+"Squire" Bob watches challenger after challenger try to bond with Iternity and fail.
+- Rivals may appear among the challengers.
+
+#### 2.3 His friends convince him ⬜
+Bob's friends believe he can do it, and convince him to complete his trials and earn his real knighting.
+
+#### 2.4 The Elder Trials ⬜
+Bob beats the Light, Shadow, Psychic and Undead Knights and their legendaries (Patience, Penitence, Gos, Mors).
+This is the knighting that counts.
+- These Knights and legendaries already exist as realm content (`trainer35/07/29/26`, `LEGENDARY_BY_ELEMENT`). They need story wrappers and gating.
+
+#### 2.5 The Trial of Lords ⬜
+A "final four" style test: Bob must beat the twelve Siegelords, one per element. The Lords then let him battle
+Iternity. He wins, bonds with it, and becomes the **Iternal Lord**.
+
+#### 2.6 Cosmosis and the rival ⬜ (end of Act 2)
+Bob goes after Cosmosis. The foil rival, still jealous of him, has secretly bonded with Cosmosis through a
+ritual, and that bond is how Cosmosis tracked the party. The reveal is an expected shock: "of course... I was
+starting to trust you." In the final battle, Iternity and Cosmosis both disappear.
+
+---
+
+## Act 3: Akhar
+
+#### 3.1 Peace, feigned ⬜
+The world thinks the worst is over. Then **Raidlord Akhar**, behind the raiders since the Old South Road,
+reveals himself.
+
+#### 3.2 Banding together ⬜
+What's left of the kingdoms must band together. They rebuild the world while Akhar's raiders tear it down.
+
+#### 3.3 War on Akhar ⬜
+The coalition carries the war back to Akhar.
+- The current Akhar fight (`raidlord-akhar`, coalition modifiers from rallies) is a starting point.
+
+#### 3.4 Building the wall ⬜
+They build the wall.
+- ❓ What the wall is: a defence for the united kingdoms, a rebuilding project, or the last level?
+
+#### 3.5 Ending ⬜
+The game ends with no more divided kingdoms: one world, and a world to rebuild.
+
+---
+
+## Open questions
+
+1. **Names and art** for the Outer Knights, Iternity and Cosmosis.
+2. **Siegelord naming**: it clashes with the Siege-mode boss tier.
+3. **Spelling**: this file uses *Iternity* and *Iternal Lord* (earlier notes had Iterity and Itenity). Confirm.
+4. **The wall** (3.4): what it is and how it plays.
+5. **Playable rivals**: possible later. Their sheets already match Bob's layout.
+6. **Bob's friends** (2.3): who convinces him? The non-foil rivals, the Knights, the Outer Knight?
+
+## Dev log
+
+Newest first. One line per change that moves a beat: date, beat, PR, what changed.
+
+| Date | Beat | PR | Change |
+|---|---|---|---|
+| 2026-12-08 | all | #1388 | Owner's decisions recorded: three-act structure (Act 3 is Akhar); rivals first met on the road, not in the prologue; knighting and foil table by starter; Outer Knight mapping now follows counters (Fire→Water, Ice→Poison, Earth→Metal, Wind→Electric); the cataclysm interrupts Bob's knighting. |
+| 2026-12-08 | 1.3 | #1390 🔶 | Rival squires guard the Wildlands roads: 2.5D characters, first-meeting chats (warm for the foil), road duels named after them. Art pipeline for the rival sheets. |
+| 2026-12-08 | — | #1388 | Storyboard created, rival concept art added (`docs/story/rivals/`), `AGENTS.md` points every agent here. |
+| 2026-12-08 | 1.2 | #1387 🔶 | Depart and arrive paper beats, zoom through the gate into the 2.5D city, Knights waiting in town (talk, then they leave). |
+| 2026-12-08 | 1.1 | #1386 🔶 | Prologue cutouts laid out in rows of depth: all four Knights, cages and Siegelings visible in portrait. |
+| 2026-12-08 | 1.1 | #1385 ✅ | Prologue rebuilt as a full-screen paper pop-up diorama. |
