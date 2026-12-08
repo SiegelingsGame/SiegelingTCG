@@ -76,15 +76,11 @@
   ];
 
   var images = {};
-  function img(src, clean) {
+  function img(src) {
     if (images[src]) return images[src];
     var im = new Image();
     im.decoding = 'async';
     im.src = src;
-    // Bob's frames carry a light matte the opening map already knows how to clean.
-    if (clean && window.CampaignAdventureMap && window.CampaignAdventureMap.cleanOpeningSprite) {
-      window.CampaignAdventureMap.cleanOpeningSprite(im);
-    }
     images[src] = im;
     return im;
   }
@@ -713,11 +709,13 @@
     function outside(seam) { tornPath(seam)(g); g.rect(-50, -50, W + 100, H + 100); }
     both('back');
     // Squire Bob running along the shore, his walk cycle at a running pace, as a paper sticker.
-    var f = Math.floor(t * 8) % ART.bob.length, frame = img(ART.bob[f], true);
+    // Raw frames: they are already clean cutouts, and the map's matte cleaner punched holes and left edge pixels that the
+    // sticker border then outlined.
+    var f = Math.floor(t * 8) % ART.bob.length, frame = img(ART.bob[f]);
     var bs = ready(frame) && sticker('bob-run-' + f, frame, 0, 0, frame.naturalWidth, frame.naturalHeight, 2, true);
     if (bs) {
       var L = layout(), bh = Math.min(H * 0.24, 230), bw = bh * frame.naturalWidth / frame.naturalHeight;
-      drawSticker(g, bs, W * 0.6, L.feet - bh - (f % 2 ? 3 : 0), bw, bh);
+      drawSticker(g, bs, W * 0.6, L.feet - bh - Math.abs(Math.sin(t * Math.PI * 4)) * bh * 0.025, bw, bh);   // a soft bounce per step
     }
     both('front');
     if (st.sweep >= 0) {   // the incoming page's torn edge: a shadow on the old page, then a white cut edge
