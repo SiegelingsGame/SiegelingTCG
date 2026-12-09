@@ -82,6 +82,13 @@ public class GameState {
     private boolean campaignOfficial;
     private boolean campaignWipeWin;
     private int campaignCoalitionBonus;
+    private AdventureArenaResults adventureArenaResults;
+
+    public record AdventureArenaResults(Element element, String landName, AdventureCompanion companion) {}
+    public record AdventureCompanion(String id, String name, String artUrl) {}
+
+    public AdventureArenaResults getAdventureArenaResults() { return adventureArenaResults; }
+    public void setAdventureArenaResults(AdventureArenaResults results) { adventureArenaResults = results; }
     /** NORMAL or FORFEIT when the match ends. */
     private String endReason = "NORMAL";
     /** Display name of the player who forfeited, if any. */
