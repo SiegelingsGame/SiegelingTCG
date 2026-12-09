@@ -1,5 +1,5 @@
 {
-  "schema": "siegelings.adventure.region-atlas.v0",
+  "schema": "siegelings.adventure.region-atlas.v1",
   "status": "design-only",
   "direction": "undirected unless gated",
   "existingStoryProgressionUnchanged": true,
@@ -72,7 +72,316 @@
           "name": "Watchwall Lookout"
         }
       ],
-      "edges": [
+      "localPuzzle": "Use the plaza map to follow the bell posts. Open the side wicket from inside so the way back from the practice ring is shorter.",
+      "taughtSkill": null,
+      "returnDiscovery": "Run a pennant line up the outer wall, then ride its lift to the lookout. Unlock the wall stair back to the plaza.",
+      "quest": {
+        "id": "SAN-Q",
+        "objective": "Relight three route lanterns. Choose the final lantern's post to mark the path you use most; the Scout Lodge updates its sign."
+      },
+      "activity": {
+        "id": "SAN-M",
+        "description": "Toss the shield at three moving targets. The practice ring relay repeats with new bell orders; its rewards are supplies, not elemental Sigils."
+      },
+      "replay": {
+        "id": "SAN-R",
+        "rewardFocus": "Field supply bundle or a choice of common practice gear"
+      },
+      "npcNotes": "Road Courier gives directions; Veteran Duelist coaches. A patrol can host practice without replacing the foil’s first Siege.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "SAN-D",
+          "row": 4,
+          "col": 3
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "M",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            ".",
+            "V",
+            "U",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "D",
+            "#",
+            "R",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "Q",
+            ".",
+            ".",
+            ".",
+            ".",
+            ".",
+            "C",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "P",
+            ".",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "COMB",
+            ".",
+            "N",
+            "T",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟨",
+          "blocked": "🧱",
+          "accent": "🌳"
+        },
+        "markers": [
+          {
+            "id": "SAN-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Caravan Yard",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "SAN-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Sanctuary City",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "SAN-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Old South Road / Sanctuary gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "SAN-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Watchwall Lookout",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "SAN-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "South Gate Camp",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "SAN-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Old South Road practice ring",
+            "row": 8,
+            "col": 2
+          },
+          {
+            "id": "SAN-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Arena Undercroft (optional training vault)",
+            "row": 4,
+            "col": 3
+          },
+          {
+            "id": "SAN-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Shield Toss at the Fair",
+            "row": 1,
+            "col": 3
+          },
+          {
+            "id": "SAN-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "Lights Along the Road",
+            "row": 6,
+            "col": 1
+          },
+          {
+            "id": "SAN-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Gatekeeper Relay",
+            "row": 4,
+            "col": 5
+          },
+          {
+            "id": "SAN-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Gate orientation",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "SAN-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 4
+          },
+          {
+            "id": "SAN-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "SAN-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Gust",
+          "learnedIn": "wind"
+        },
+        "shortcut": {
+          "id": "SAN-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "SAN-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "SAN-G",
           "to": "SAN-C",
@@ -137,23 +446,7 @@
           "opensFrom": "SAN-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Use the plaza map to follow the bell posts. Open the side wicket from inside so the way back from the practice ring is shorter.",
-      "taughtSkill": null,
-      "returnDiscovery": "Run a pennant line up the outer wall, then ride its lift to the lookout. Unlock the wall stair back to the plaza.",
-      "quest": {
-        "id": "SAN-Q",
-        "objective": "Relight three route lanterns. Choose the final lantern's post to mark the path you use most; the Scout Lodge updates its sign."
-      },
-      "activity": {
-        "id": "SAN-M",
-        "description": "Toss the shield at three moving targets. The practice ring relay repeats with new bell orders; its rewards are supplies, not elemental Sigils."
-      },
-      "replay": {
-        "id": "SAN-R",
-        "rewardFocus": "Field supply bundle or a choice of common practice gear"
-      },
-      "npcNotes": "Road Courier gives directions; Veteran Duelist coaches. A patrol can host practice without replacing the foil’s first Siege."
+      ]
     },
     {
       "id": "fire",
@@ -223,7 +516,319 @@
           "name": "Lower Smelter"
         }
       ],
-      "edges": [
+      "localPuzzle": "Read pulsing steam vents, then use Heat to open one of two channels. The upstream gate diverts heat away from a public walkway; the walkway is safe when the lamp turns blue.",
+      "taughtSkill": {
+        "id": "Heat",
+        "use": "Open thermal latches and redirect marked steam vents."
+      },
+      "returnDiscovery": "Turn the dry cooling wheel and cross the lower smelter. Lower a lift back into Emberfall.",
+      "quest": {
+        "id": "FIR-Q",
+        "objective": "Trace Ashgrove's missing ore shipment; return it to the forge or reopen the village kiln first. Both routes restore the public path."
+      },
+      "activity": {
+        "id": "FIR-M",
+        "description": "Match the forge bell and release before the metal goes white. On Pressure Shift replays, vents switch sequence; yield is for readable routing, not mashing."
+      },
+      "replay": {
+        "id": "FIR-R",
+        "rewardFocus": "Rare forge gear or Fire evolution crafting material"
+      },
+      "npcNotes": "Forge Squire in the yard; Hill Shepherd at Cinderrest; a Road Courier variant carries the ore lead.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "FIR-D",
+          "row": 1,
+          "col": 5
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "D",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "M",
+            ".",
+            ".",
+            ".",
+            ".",
+            "V",
+            "COMB",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "R",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            ".",
+            ".",
+            "C",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "U",
+            "#",
+            ".",
+            "#",
+            "P",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            ".",
+            "Q",
+            "N",
+            "T",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟫",
+          "blocked": "🪨",
+          "accent": "🌋"
+        },
+        "markers": [
+          {
+            "id": "FIR-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Cinder Maw rehearsal yard",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "FIR-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Emberfall",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "FIR-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "FIR-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Lower Smelter",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "FIR-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Ashgrove",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "FIR-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Cinderrest",
+            "row": 7,
+            "col": 1
+          },
+          {
+            "id": "FIR-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Cinder Temple",
+            "row": 1,
+            "col": 5
+          },
+          {
+            "id": "FIR-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Ember Forge: Temper Timing",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "FIR-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "Ore for Two Fires",
+            "row": 8,
+            "col": 3
+          },
+          {
+            "id": "FIR-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Pressure Shift",
+            "row": 5,
+            "col": 3
+          },
+          {
+            "id": "FIR-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Heat",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "FIR-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 4
+          },
+          {
+            "id": "FIR-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "FIR-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Current",
+          "learnedIn": "water"
+        },
+        "shortcut": {
+          "id": "FIR-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "FIR-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "FIR-G",
           "to": "FIR-C",
@@ -278,26 +883,7 @@
           "opensFrom": "FIR-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Read pulsing steam vents, then use Heat to open one of two channels. The upstream gate diverts heat away from a public walkway; the walkway is safe when the lamp turns blue.",
-      "taughtSkill": {
-        "id": "Heat",
-        "use": "Open thermal latches and redirect marked steam vents."
-      },
-      "returnDiscovery": "Turn the dry cooling wheel and cross the lower smelter. Lower a lift back into Emberfall.",
-      "quest": {
-        "id": "FIR-Q",
-        "objective": "Trace Ashgrove's missing ore shipment; return it to the forge or reopen the village kiln first. Both routes restore the public path."
-      },
-      "activity": {
-        "id": "FIR-M",
-        "description": "Match the forge bell and release before the metal goes white. On Pressure Shift replays, vents switch sequence; yield is for readable routing, not mashing."
-      },
-      "replay": {
-        "id": "FIR-R",
-        "rewardFocus": "Rare forge gear or Fire evolution crafting material"
-      },
-      "npcNotes": "Forge Squire in the yard; Hill Shepherd at Cinderrest; a Road Courier variant carries the ore lead."
+      ]
     },
     {
       "id": "ice",
@@ -367,7 +953,319 @@
           "name": "Sealed Freight Depot"
         }
       ],
-      "edges": [
+      "localPuzzle": "Follow snow flags before accepting a slide. Frost makes marked meltwater into temporary walkways; warm reset alcoves let you retry without losing progress.",
+      "taughtSkill": {
+        "id": "Frost",
+        "use": "Freeze marked shallow water and hold cooling pistons in place."
+      },
+      "returnDiscovery": "Thaw the depot latch; use Frost to hold the opposite piston. Shovel out the town-side service door.",
+      "quest": {
+        "id": "ICE-Q",
+        "objective": "Extend the existing Pinecrest lantern job with a route that discovers a safe lookout. Keep the quest’s current completion state."
+      },
+      "activity": {
+        "id": "ICE-M",
+        "description": "Sled gates score for control, not just speed. Whiteout Circuit changes the safe ice pattern and displays it before the attempt."
+      },
+      "replay": {
+        "id": "ICE-R",
+        "rewardFocus": "Rare cold-weather gear or Ice evolution crafting material"
+      },
+      "npcNotes": "Hill Shepherd gives weather hints; the older Veteran Duelist waits at the trail shelter.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "ICE-D",
+          "row": 1,
+          "col": 3
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "D",
+            "#",
+            "#",
+            "#",
+            "#",
+            "M",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "X",
+            "K",
+            "U",
+            "V",
+            ".",
+            ".",
+            ".",
+            "R",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "S",
+            "C",
+            ".",
+            ".",
+            ".",
+            ".",
+            "Q",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            ".",
+            "P",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "T",
+            "N",
+            ".",
+            "COMB",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "⬜",
+          "blocked": "🪨",
+          "accent": "🌨️"
+        },
+        "markers": [
+          {
+            "id": "ICE-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Frostpine",
+            "row": 3,
+            "col": 3
+          },
+          {
+            "id": "ICE-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Frostveil",
+            "row": 6,
+            "col": 3
+          },
+          {
+            "id": "ICE-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "ICE-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Sealed Freight Depot",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "ICE-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Pinecrest",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "ICE-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Frozen Gullet side caverns",
+            "row": 8,
+            "col": 8
+          },
+          {
+            "id": "ICE-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Glacier Temple",
+            "row": 1,
+            "col": 3
+          },
+          {
+            "id": "ICE-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Sled Slalom",
+            "row": 1,
+            "col": 8
+          },
+          {
+            "id": "ICE-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "A Lantern for Pinecrest",
+            "row": 6,
+            "col": 8
+          },
+          {
+            "id": "ICE-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Whiteout Circuit",
+            "row": 3,
+            "col": 8
+          },
+          {
+            "id": "ICE-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Frost",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "ICE-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 6
+          },
+          {
+            "id": "ICE-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 4
+          }
+        ],
+        "returnGate": {
+          "id": "ICE-K",
+          "row": 3,
+          "col": 2,
+          "requires": "Heat",
+          "learnedIn": "fire"
+        },
+        "shortcut": {
+          "id": "ICE-S",
+          "row": 6,
+          "col": 2,
+          "initiallyClosed": true,
+          "opensFrom": "ICE-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "ICE-G",
           "to": "ICE-T",
@@ -427,26 +1325,7 @@
           "opensFrom": "ICE-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Follow snow flags before accepting a slide. Frost makes marked meltwater into temporary walkways; warm reset alcoves let you retry without losing progress.",
-      "taughtSkill": {
-        "id": "Frost",
-        "use": "Freeze marked shallow water and hold cooling pistons in place."
-      },
-      "returnDiscovery": "Thaw the depot latch; use Frost to hold the opposite piston. Shovel out the town-side service door.",
-      "quest": {
-        "id": "ICE-Q",
-        "objective": "Extend the existing Pinecrest lantern job with a route that discovers a safe lookout. Keep the quest’s current completion state."
-      },
-      "activity": {
-        "id": "ICE-M",
-        "description": "Sled gates score for control, not just speed. Whiteout Circuit changes the safe ice pattern and displays it before the attempt."
-      },
-      "replay": {
-        "id": "ICE-R",
-        "rewardFocus": "Rare cold-weather gear or Ice evolution crafting material"
-      },
-      "npcNotes": "Hill Shepherd gives weather hints; the older Veteran Duelist waits at the trail shelter."
+      ]
     },
     {
       "id": "wind",
@@ -516,7 +1395,319 @@
           "name": "Lower Eyrie"
         }
       ],
-      "edges": [
+      "localPuzzle": "Read wind socks, then use Gust on marked sails to change direction. A low suspended bridge teaches the action before the drop into Skyspire.",
+      "taughtSkill": {
+        "id": "Gust",
+        "use": "Drive marked sails, rotors, and light cargo lifts."
+      },
+      "returnDiscovery": "Grow an anchor at the empty ledge to steady a hanging bridge. Unroll an Eyrie rope back to town.",
+      "quest": {
+        "id": "WIND-Q",
+        "objective": "Find who moved the wind sock. Put it above the hidden downdraft to protect the town’s gliders."
+      },
+      "activity": {
+        "id": "WIND-M",
+        "description": "Steer a kite through rings or take the untimed practice lane. Three Updrafts changes wind direction and awards a trackable rare encounter lead."
+      },
+      "replay": {
+        "id": "WIND-R",
+        "rewardFocus": "Rare glide gear or a regional rare Wind Siegeling encounter"
+      },
+      "npcNotes": "Gale Squire races kites; Trail Scout and Lantern Squire can reappear together as a Night Patrol challenge.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "WIND-D",
+          "row": 1,
+          "col": 3
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "D",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "M",
+            ".",
+            ".",
+            ".",
+            ".",
+            "V",
+            "COMB",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "Q",
+            ".",
+            ".",
+            ".",
+            ".",
+            ".",
+            "T",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "R",
+            "#",
+            "P",
+            ".",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "N",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "U",
+            ".",
+            ".",
+            "C",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟩",
+          "blocked": "☁️",
+          "accent": "⛰️"
+        },
+        "markers": [
+          {
+            "id": "WIND-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Whisper Hollow scout course",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "WIND-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Windrow",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "WIND-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "WIND-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Lower Eyrie",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "WIND-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Zephyr Reach",
+            "row": 9,
+            "col": 5
+          },
+          {
+            "id": "WIND-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Galemoor",
+            "row": 9,
+            "col": 2
+          },
+          {
+            "id": "WIND-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Skyspire Temple",
+            "row": 1,
+            "col": 3
+          },
+          {
+            "id": "WIND-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Kite Slalom",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "WIND-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "The Missing Wind Sock",
+            "row": 6,
+            "col": 1
+          },
+          {
+            "id": "WIND-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Three Updrafts",
+            "row": 7,
+            "col": 3
+          },
+          {
+            "id": "WIND-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Gust",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "WIND-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "WIND-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "WIND-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Root",
+          "learnedIn": "earth"
+        },
+        "shortcut": {
+          "id": "WIND-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "WIND-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "WIND-G",
           "to": "WIND-C",
@@ -571,26 +1762,7 @@
           "opensFrom": "WIND-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Read wind socks, then use Gust on marked sails to change direction. A low suspended bridge teaches the action before the drop into Skyspire.",
-      "taughtSkill": {
-        "id": "Gust",
-        "use": "Drive marked sails, rotors, and light cargo lifts."
-      },
-      "returnDiscovery": "Grow an anchor at the empty ledge to steady a hanging bridge. Unroll an Eyrie rope back to town.",
-      "quest": {
-        "id": "WIND-Q",
-        "objective": "Find who moved the wind sock. Put it above the hidden downdraft to protect the town’s gliders."
-      },
-      "activity": {
-        "id": "WIND-M",
-        "description": "Steer a kite through rings or take the untimed practice lane. Three Updrafts changes wind direction and awards a trackable rare encounter lead."
-      },
-      "replay": {
-        "id": "WIND-R",
-        "rewardFocus": "Rare glide gear or a regional rare Wind Siegeling encounter"
-      },
-      "npcNotes": "Gale Squire races kites; Trail Scout and Lantern Squire can reappear together as a Night Patrol challenge."
+      ]
     },
     {
       "id": "earth",
@@ -660,7 +1832,319 @@
           "name": "High Canopy Orchard"
         }
       ],
-      "edges": [
+      "localPuzzle": "Grow roots from clearly marked beds to carry pressure across gaps. At a fork choose whether to raise the walkable trail or the sluice ramp, then open their connecting path.",
+      "taughtSkill": {
+        "id": "Root",
+        "use": "Grow climbable roots and anchors at marked soil."
+      },
+      "returnDiscovery": "Lift orchard baskets to pull down the canopy stairs. Open a path through the tree crown back to Mossbank.",
+      "quest": {
+        "id": "EAR-Q",
+        "objective": "Trace a blocked irrigation line, then pick which dry grove gets water first. Neither choice locks a route or reward permanently."
+      },
+      "activity": {
+        "id": "EAR-M",
+        "description": "Arrange roots to irrigate three plants. Burrow Routes changes which gates and enemies are active but keeps the entrance and return marker fixed."
+      },
+      "replay": {
+        "id": "EAR-R",
+        "rewardFocus": "Rare guard gear or Earth evolution crafting material"
+      },
+      "npcNotes": "Orchard Keeper tends the garden; Road Courier and Hill Shepherd cover the two hamlets.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "EAR-D",
+          "row": 1,
+          "col": 6
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "D",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "X",
+            "K",
+            "T",
+            "V",
+            ".",
+            ".",
+            ".",
+            "M",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "S",
+            "U",
+            ".",
+            ".",
+            ".",
+            ".",
+            "Q",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            "P",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            ".",
+            ".",
+            "C",
+            "N",
+            "R",
+            ".",
+            "COMB",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟫",
+          "blocked": "🌲",
+          "accent": "🪨"
+        },
+        "markers": [
+          {
+            "id": "EAR-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Mossbank",
+            "row": 3,
+            "col": 3
+          },
+          {
+            "id": "EAR-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Fernhollow",
+            "row": 6,
+            "col": 3
+          },
+          {
+            "id": "EAR-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "EAR-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "High Canopy Orchard",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "EAR-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Rootwild",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "EAR-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Mossroot Cavern",
+            "row": 8,
+            "col": 9
+          },
+          {
+            "id": "EAR-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Rootheart Temple",
+            "row": 1,
+            "col": 6
+          },
+          {
+            "id": "EAR-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Root Garden",
+            "row": 3,
+            "col": 8
+          },
+          {
+            "id": "EAR-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "Which Grove Gets Water?",
+            "row": 6,
+            "col": 8
+          },
+          {
+            "id": "EAR-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Burrow Routes",
+            "row": 8,
+            "col": 7
+          },
+          {
+            "id": "EAR-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Root",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "EAR-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 6
+          },
+          {
+            "id": "EAR-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 4
+          }
+        ],
+        "returnGate": {
+          "id": "EAR-K",
+          "row": 3,
+          "col": 2,
+          "requires": "Gust",
+          "learnedIn": "wind"
+        },
+        "shortcut": {
+          "id": "EAR-S",
+          "row": 6,
+          "col": 2,
+          "initiallyClosed": true,
+          "opensFrom": "EAR-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "EAR-G",
           "to": "EAR-T",
@@ -715,26 +2199,7 @@
           "opensFrom": "EAR-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Grow roots from clearly marked beds to carry pressure across gaps. At a fork choose whether to raise the walkable trail or the sluice ramp, then open their connecting path.",
-      "taughtSkill": {
-        "id": "Root",
-        "use": "Grow climbable roots and anchors at marked soil."
-      },
-      "returnDiscovery": "Lift orchard baskets to pull down the canopy stairs. Open a path through the tree crown back to Mossbank.",
-      "quest": {
-        "id": "EAR-Q",
-        "objective": "Trace a blocked irrigation line, then pick which dry grove gets water first. Neither choice locks a route or reward permanently."
-      },
-      "activity": {
-        "id": "EAR-M",
-        "description": "Arrange roots to irrigate three plants. Burrow Routes changes which gates and enemies are active but keeps the entrance and return marker fixed."
-      },
-      "replay": {
-        "id": "EAR-R",
-        "rewardFocus": "Rare guard gear or Earth evolution crafting material"
-      },
-      "npcNotes": "Orchard Keeper tends the garden; Road Courier and Hill Shepherd cover the two hamlets."
+      ]
     },
     {
       "id": "water",
@@ -804,7 +2269,319 @@
           "name": "Mirror Bay Isle"
         }
       ],
-      "edges": [
+      "localPuzzle": "Switch the local tide at a marked sluice. Cross at low tide, then raise the water to float to a second dock. A return bell resets without using real time.",
+      "taughtSkill": {
+        "id": "Current",
+        "use": "Power water wheels and move floats in marked channels."
+      },
+      "returnDiscovery": "Freeze the shallow channel to the island you saw from the first dock. Lower a ferry plank back to Shellquay.",
+      "quest": {
+        "id": "WAT-Q",
+        "objective": "Recover a bell from the rescue marker and ring it at Brinewatch so the town reopens its ferry."
+      },
+      "activity": {
+        "id": "WAT-M",
+        "description": "Fishing has a tension rhythm. In Salvage Window, choose the low- or high-tide cache and fight or navigate out; the other route returns next attempt."
+      },
+      "replay": {
+        "id": "WAT-R",
+        "rewardFocus": "Rare salvage gear or a rare tidal Siegeling encounter"
+      },
+      "npcNotes": "Ferry Captain and Retired Ferryman appear together as the Ferrykeepers; Hill Shepherd adapts as a saltmarsh tender.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "WAT-D",
+          "row": 2,
+          "col": 5
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "COMB",
+            ".",
+            ".",
+            ".",
+            "D",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "V",
+            "T",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "M",
+            ".",
+            "R",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            ".",
+            "U",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "P",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "Q",
+            ".",
+            "N",
+            "C",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟨",
+          "blocked": "🌊",
+          "accent": "🪸"
+        },
+        "markers": [
+          {
+            "id": "WAT-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Shellquay",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "WAT-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Brinewatch",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "WAT-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "WAT-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Mirror Bay Isle",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "WAT-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Tideglass",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "WAT-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Drowned Grotto",
+            "row": 2,
+            "col": 1
+          },
+          {
+            "id": "WAT-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Conch Vault",
+            "row": 2,
+            "col": 5
+          },
+          {
+            "id": "WAT-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Tide Fishing",
+            "row": 5,
+            "col": 1
+          },
+          {
+            "id": "WAT-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "Bells Beneath the Bay",
+            "row": 8,
+            "col": 2
+          },
+          {
+            "id": "WAT-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Salvage Window",
+            "row": 5,
+            "col": 3
+          },
+          {
+            "id": "WAT-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Current",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "WAT-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 4
+          },
+          {
+            "id": "WAT-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "WAT-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Frost",
+          "learnedIn": "ice"
+        },
+        "shortcut": {
+          "id": "WAT-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "WAT-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "WAT-G",
           "to": "WAT-C",
@@ -864,26 +2641,7 @@
           "opensFrom": "WAT-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Switch the local tide at a marked sluice. Cross at low tide, then raise the water to float to a second dock. A return bell resets without using real time.",
-      "taughtSkill": {
-        "id": "Current",
-        "use": "Power water wheels and move floats in marked channels."
-      },
-      "returnDiscovery": "Freeze the shallow channel to the island you saw from the first dock. Lower a ferry plank back to Shellquay.",
-      "quest": {
-        "id": "WAT-Q",
-        "objective": "Recover a bell from the rescue marker and ring it at Brinewatch so the town reopens its ferry."
-      },
-      "activity": {
-        "id": "WAT-M",
-        "description": "Fishing has a tension rhythm. In Salvage Window, choose the low- or high-tide cache and fight or navigate out; the other route returns next attempt."
-      },
-      "replay": {
-        "id": "WAT-R",
-        "rewardFocus": "Rare salvage gear or a rare tidal Siegeling encounter"
-      },
-      "npcNotes": "Ferry Captain and Retired Ferryman appear together as the Ferrykeepers; Hill Shepherd adapts as a saltmarsh tender."
+      ]
     },
     {
       "id": "electric",
@@ -953,7 +2711,319 @@
           "name": "Highline Observatory"
         }
       ],
-      "edges": [
+      "localPuzzle": "Turn junctions so a low-voltage pulse lights the safe path before bridging the gap. Telegraph active tiles by pattern and sound as well as color.",
+      "taughtSkill": {
+        "id": "Charge",
+        "use": "Send a pulse through a marked circuit to start a device."
+      },
+      "returnDiscovery": "Pull a conductor across an insulated break. Power the observatory lift and restore its direct ride back.",
+      "quest": {
+        "id": "ELE-Q",
+        "objective": "Ask residents which signal they lost, then restore the beacon’s town and rescue channels from separate paths."
+      },
+      "activity": {
+        "id": "ELE-M",
+        "description": "Stack contacts for a streak, with a slow mode. Rolling Blackout rearranges a small network to earn crafting marks once per completed run."
+      },
+      "replay": {
+        "id": "ELE-R",
+        "rewardFocus": "Rare charge gear or Electric evolution crafting material"
+      },
+      "npcNotes": "Lantern Squire works the night shift; Forge Squire variant repairs a junction; Night Patrol can challenge near Rainpost.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "ELE-D",
+          "row": 3,
+          "col": 7
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "COMB",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "M",
+            ".",
+            ".",
+            ".",
+            "V",
+            "D",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "Q",
+            ".",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            ".",
+            "C",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "P",
+            ".",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            ".",
+            "R",
+            "N",
+            "T",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "U",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟪",
+          "blocked": "🪨",
+          "accent": "🌩️"
+        },
+        "markers": [
+          {
+            "id": "ELE-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Thunder Relay Tower",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "ELE-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Stormspire",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "ELE-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "ELE-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Highline Observatory",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "ELE-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Copperbreak",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "ELE-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Rainpost",
+            "row": 9,
+            "col": 2
+          },
+          {
+            "id": "ELE-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Arc Drain",
+            "row": 1,
+            "col": 7
+          },
+          {
+            "id": "ELE-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Storm Stack",
+            "row": 3,
+            "col": 2
+          },
+          {
+            "id": "ELE-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "Ground the Beacon",
+            "row": 5,
+            "col": 2
+          },
+          {
+            "id": "ELE-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Rolling Blackout",
+            "row": 8,
+            "col": 3
+          },
+          {
+            "id": "ELE-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Charge",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "ELE-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 4
+          },
+          {
+            "id": "ELE-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "ELE-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Magnet",
+          "learnedIn": "metal"
+        },
+        "shortcut": {
+          "id": "ELE-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "ELE-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "ELE-G",
           "to": "ELE-C",
@@ -1013,26 +3083,7 @@
           "opensFrom": "ELE-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Turn junctions so a low-voltage pulse lights the safe path before bridging the gap. Telegraph active tiles by pattern and sound as well as color.",
-      "taughtSkill": {
-        "id": "Charge",
-        "use": "Send a pulse through a marked circuit to start a device."
-      },
-      "returnDiscovery": "Pull a conductor across an insulated break. Power the observatory lift and restore its direct ride back.",
-      "quest": {
-        "id": "ELE-Q",
-        "objective": "Ask residents which signal they lost, then restore the beacon’s town and rescue channels from separate paths."
-      },
-      "activity": {
-        "id": "ELE-M",
-        "description": "Stack contacts for a streak, with a slow mode. Rolling Blackout rearranges a small network to earn crafting marks once per completed run."
-      },
-      "replay": {
-        "id": "ELE-R",
-        "rewardFocus": "Rare charge gear or Electric evolution crafting material"
-      },
-      "npcNotes": "Lantern Squire works the night shift; Forge Squire variant repairs a junction; Night Patrol can challenge near Rainpost."
+      ]
     },
     {
       "id": "metal",
@@ -1102,7 +3153,319 @@
           "name": "Counterweight Vault"
         }
       ],
-      "edges": [
+      "localPuzzle": "Pull or push marked rail blocks onto paired plates. A visible weight scale shows the result before the player commits; reset levers return carts to stations.",
+      "taughtSkill": {
+        "id": "Magnet",
+        "use": "Move tagged iron blocks, rails, and counterweights."
+      },
+      "returnDiscovery": "Power the dead winch, then drag the balance block. Open the maintenance cage straight back to town.",
+      "quest": {
+        "id": "MET-Q",
+        "objective": "Find why a crew was logged in the wrong shaft, then send the correct route to Slagbank so workers unlock a storehouse."
+      },
+      "activity": {
+        "id": "MET-M",
+        "description": "Sort mine carts by destination before they arrive at a crossing. Shift Change uses a new switch order, not a new permanent layout."
+      },
+      "replay": {
+        "id": "MET-R",
+        "rewardFocus": "Rare foundry gear or Metal evolution crafting material"
+      },
+      "npcNotes": "Forge Squire is an apprentice; the retired Ferryman silhouette can be an older rail foreman variant later.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "MET-D",
+          "row": 1,
+          "col": 5
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "D",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "X",
+            "K",
+            "COMB",
+            "V",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            ".",
+            "R",
+            ".",
+            "M",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "S",
+            "C",
+            ".",
+            ".",
+            ".",
+            ".",
+            "Q",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            "P",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            ".",
+            ".",
+            "T",
+            "N",
+            ".",
+            "U",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "⬜",
+          "blocked": "🪨",
+          "accent": "⚙️"
+        },
+        "markers": [
+          {
+            "id": "MET-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Loose Rail Mine",
+            "row": 3,
+            "col": 3
+          },
+          {
+            "id": "MET-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Ironhold",
+            "row": 6,
+            "col": 3
+          },
+          {
+            "id": "MET-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "MET-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Counterweight Vault",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "MET-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Rivet Row",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "MET-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Slagbank",
+            "row": 8,
+            "col": 8
+          },
+          {
+            "id": "MET-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Iron Foundry Depths",
+            "row": 1,
+            "col": 5
+          },
+          {
+            "id": "MET-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Rail Cart Sort",
+            "row": 4,
+            "col": 9
+          },
+          {
+            "id": "MET-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "The Lost Shift Ledger",
+            "row": 6,
+            "col": 8
+          },
+          {
+            "id": "MET-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Shift Change",
+            "row": 4,
+            "col": 7
+          },
+          {
+            "id": "MET-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Magnet",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "MET-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 6
+          },
+          {
+            "id": "MET-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 4
+          }
+        ],
+        "returnGate": {
+          "id": "MET-K",
+          "row": 3,
+          "col": 2,
+          "requires": "Charge",
+          "learnedIn": "electric"
+        },
+        "shortcut": {
+          "id": "MET-S",
+          "row": 6,
+          "col": 2,
+          "initiallyClosed": true,
+          "opensFrom": "MET-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "MET-G",
           "to": "MET-T",
@@ -1157,26 +3520,7 @@
           "opensFrom": "MET-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Pull or push marked rail blocks onto paired plates. A visible weight scale shows the result before the player commits; reset levers return carts to stations.",
-      "taughtSkill": {
-        "id": "Magnet",
-        "use": "Move tagged iron blocks, rails, and counterweights."
-      },
-      "returnDiscovery": "Power the dead winch, then drag the balance block. Open the maintenance cage straight back to town.",
-      "quest": {
-        "id": "MET-Q",
-        "objective": "Find why a crew was logged in the wrong shaft, then send the correct route to Slagbank so workers unlock a storehouse."
-      },
-      "activity": {
-        "id": "MET-M",
-        "description": "Sort mine carts by destination before they arrive at a crossing. Shift Change uses a new switch order, not a new permanent layout."
-      },
-      "replay": {
-        "id": "MET-R",
-        "rewardFocus": "Rare foundry gear or Metal evolution crafting material"
-      },
-      "npcNotes": "Forge Squire is an apprentice; the retired Ferryman silhouette can be an older rail foreman variant later."
+      ]
     },
     {
       "id": "poison",
@@ -1246,7 +3590,319 @@
           "name": "High Reed Nursery"
         }
       ],
-      "edges": [
+      "localPuzzle": "Use vents and a Filter action to cross tagged spore lanes. Safe islands remain visible, and refills reset at each breathe point rather than consuming an inventory item.",
+      "taughtSkill": {
+        "id": "Filter",
+        "use": "Clear marked mist pockets or recover safe passage through them."
+      },
+      "returnDiscovery": "Turn the bellows uphill to clear the reed nursery. Drop a dry footbridge to Sporecross.",
+      "quest": {
+        "id": "POI-Q",
+        "objective": "Follow colored trail knots to locate a traveler’s missing remedy, then choose delivery by skiff or by the newly cleared footpath."
+      },
+      "activity": {
+        "id": "POI-M",
+        "description": "Deduce a requested scent blend from three hints. Bloom Watch rotates spore lanes and tracks where a rare fen Siegeling has been seen."
+      },
+      "replay": {
+        "id": "POI-R",
+        "rewardFocus": "Rare antidote gear or a rare fen Siegeling encounter"
+      },
+      "npcNotes": "Orchard Keeper variant as herblore mentor; Trail Scout flags the safe lanes.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "POI-D",
+          "row": 1,
+          "col": 3
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "D",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "M",
+            ".",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            "V",
+            "U",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "Q",
+            ".",
+            "R",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            ".",
+            ".",
+            "T",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "COMB",
+            ".",
+            "N",
+            "P",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "C",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟫",
+          "blocked": "🟪",
+          "accent": "🍄"
+        },
+        "markers": [
+          {
+            "id": "POI-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Reedwick",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "POI-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Sporecross",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "POI-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "POI-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "High Reed Nursery",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "POI-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Venomfen",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "POI-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Sourmire Warrens",
+            "row": 7,
+            "col": 2
+          },
+          {
+            "id": "POI-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Glassroot Conservatory",
+            "row": 1,
+            "col": 3
+          },
+          {
+            "id": "POI-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Apothecary Blend",
+            "row": 2,
+            "col": 2
+          },
+          {
+            "id": "POI-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "The Missing Dose",
+            "row": 5,
+            "col": 2
+          },
+          {
+            "id": "POI-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Bloom Watch",
+            "row": 5,
+            "col": 4
+          },
+          {
+            "id": "POI-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Filter",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "POI-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 7,
+            "col": 4
+          },
+          {
+            "id": "POI-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "POI-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Gust",
+          "learnedIn": "wind"
+        },
+        "shortcut": {
+          "id": "POI-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "POI-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "POI-G",
           "to": "POI-C",
@@ -1306,26 +3962,7 @@
           "opensFrom": "POI-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Use vents and a Filter action to cross tagged spore lanes. Safe islands remain visible, and refills reset at each breathe point rather than consuming an inventory item.",
-      "taughtSkill": {
-        "id": "Filter",
-        "use": "Clear marked mist pockets or recover safe passage through them."
-      },
-      "returnDiscovery": "Turn the bellows uphill to clear the reed nursery. Drop a dry footbridge to Sporecross.",
-      "quest": {
-        "id": "POI-Q",
-        "objective": "Follow colored trail knots to locate a traveler’s missing remedy, then choose delivery by skiff or by the newly cleared footpath."
-      },
-      "activity": {
-        "id": "POI-M",
-        "description": "Deduce a requested scent blend from three hints. Bloom Watch rotates spore lanes and tracks where a rare fen Siegeling has been seen."
-      },
-      "replay": {
-        "id": "POI-R",
-        "rewardFocus": "Rare antidote gear or a rare fen Siegeling encounter"
-      },
-      "npcNotes": "Orchard Keeper variant as herblore mentor; Trail Scout flags the safe lanes."
+      ]
     },
     {
       "id": "light",
@@ -1395,7 +4032,319 @@
           "name": "Moonless Cloister"
         }
       ],
-      "edges": [
+      "localPuzzle": "Walk a beam along marked receivers to create temporary light bridges. Use shapes and lit outlines to identify destinations independent of hue.",
+      "taughtSkill": {
+        "id": "Prism",
+        "use": "Redirect marked light beams to power receivers and reveal paths."
+      },
+      "returnDiscovery": "Cross the unlit portion of the cloister, then light its hidden receiver. Unbolt the stair to the city.",
+      "quest": {
+        "id": "LIT-Q",
+        "objective": "Repair a prism window and point its light toward the infirmary so the pilgrim can reopen it."
+      },
+      "activity": {
+        "id": "LIT-M",
+        "description": "Solve postcard-size prism mosaics without a timer. First Light Circuit rearranges receiver order and scores moves over speed."
+      },
+      "replay": {
+        "id": "LIT-R",
+        "rewardFocus": "Rare healing gear or Light evolution crafting material"
+      },
+      "npcNotes": "Veteran Duelist oversees the circuit; Orchard Keeper variant runs the infirmary garden.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "LIT-D",
+          "row": 3,
+          "col": 3
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            ".",
+            "COMB",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "X",
+            "K",
+            "D",
+            "V",
+            ".",
+            ".",
+            ".",
+            ".",
+            "M",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "S",
+            "C",
+            ".",
+            ".",
+            "R",
+            ".",
+            ".",
+            "Q",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            ".",
+            "P",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "T",
+            "N",
+            ".",
+            "U",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟨",
+          "blocked": "🪨",
+          "accent": "🌻"
+        },
+        "markers": [
+          {
+            "id": "LIT-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Temple of the First Lantern",
+            "row": 3,
+            "col": 3
+          },
+          {
+            "id": "LIT-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Dawnhaven",
+            "row": 6,
+            "col": 3
+          },
+          {
+            "id": "LIT-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "LIT-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Moonless Cloister",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "LIT-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Sunstep",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "LIT-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Bell Terrace",
+            "row": 8,
+            "col": 8
+          },
+          {
+            "id": "LIT-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Gleam Quarry",
+            "row": 1,
+            "col": 7
+          },
+          {
+            "id": "LIT-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Prism Mosaics",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "LIT-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "A Light Through the Window",
+            "row": 6,
+            "col": 9
+          },
+          {
+            "id": "LIT-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "First Light Circuit",
+            "row": 6,
+            "col": 6
+          },
+          {
+            "id": "LIT-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Prism",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "LIT-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 6
+          },
+          {
+            "id": "LIT-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 4
+          }
+        ],
+        "returnGate": {
+          "id": "LIT-K",
+          "row": 3,
+          "col": 2,
+          "requires": "Veil",
+          "learnedIn": "shadow"
+        },
+        "shortcut": {
+          "id": "LIT-S",
+          "row": 6,
+          "col": 2,
+          "initiallyClosed": true,
+          "opensFrom": "LIT-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "LIT-G",
           "to": "LIT-C",
@@ -1450,26 +4399,7 @@
           "opensFrom": "LIT-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Walk a beam along marked receivers to create temporary light bridges. Use shapes and lit outlines to identify destinations independent of hue.",
-      "taughtSkill": {
-        "id": "Prism",
-        "use": "Redirect marked light beams to power receivers and reveal paths."
-      },
-      "returnDiscovery": "Cross the unlit portion of the cloister, then light its hidden receiver. Unbolt the stair to the city.",
-      "quest": {
-        "id": "LIT-Q",
-        "objective": "Repair a prism window and point its light toward the infirmary so the pilgrim can reopen it."
-      },
-      "activity": {
-        "id": "LIT-M",
-        "description": "Solve postcard-size prism mosaics without a timer. First Light Circuit rearranges receiver order and scores moves over speed."
-      },
-      "replay": {
-        "id": "LIT-R",
-        "rewardFocus": "Rare healing gear or Light evolution crafting material"
-      },
-      "npcNotes": "Veteran Duelist oversees the circuit; Orchard Keeper variant runs the infirmary garden."
+      ]
     },
     {
       "id": "shadow",
@@ -1539,7 +4469,319 @@
           "name": "Sunshaft Archives"
         }
       ],
-      "edges": [
+      "localPuzzle": "Switch between shade and lit paths with clearly outlined safe pools. Veil bridges marked shadow seams; leaving cover returns Bob to the last safe pool.",
+      "taughtSkill": {
+        "id": "Veil",
+        "use": "Cross marked shadow seams and interact with sheltered switches."
+      },
+      "returnDiscovery": "Angle a beam to read a buried map by its shadow. Open the archive’s return hatch back into Nightmarket.",
+      "quest": {
+        "id": "SHA-Q",
+        "objective": "Use silhouette clues to reunite three wandering lantern carriers without confusing their overlapping routes."
+      },
+      "activity": {
+        "id": "SHA-M",
+        "description": "Find hidden siblings by pattern and sound in an untimed practice mode. Moving Cover rotates lantern routes and rewards an encounter lead."
+      },
+      "replay": {
+        "id": "SHA-R",
+        "rewardFocus": "Rare stealth gear or a rare nocturnal Siegeling encounter"
+      },
+      "npcNotes": "Trail Scout and Lantern Squire make a Night Patrol rematch; Road Courier variant carries clues.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "SHA-D",
+          "row": 3,
+          "col": 7
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "COMB",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "M",
+            ".",
+            ".",
+            ".",
+            ".",
+            "V",
+            "D",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "Q",
+            ".",
+            ".",
+            ".",
+            ".",
+            ".",
+            "U",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "R",
+            "#",
+            "P",
+            ".",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "N",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "T",
+            ".",
+            ".",
+            "C",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟪",
+          "blocked": "🌲",
+          "accent": "🌑"
+        },
+        "markers": [
+          {
+            "id": "SHA-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "The Unlit Archive",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "SHA-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Nightmarket",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "SHA-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "SHA-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Sunshaft Archives",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "SHA-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Gloamwood",
+            "row": 9,
+            "col": 5
+          },
+          {
+            "id": "SHA-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Wickshade",
+            "row": 9,
+            "col": 2
+          },
+          {
+            "id": "SHA-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Veilbreak Woods",
+            "row": 1,
+            "col": 7
+          },
+          {
+            "id": "SHA-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Lantern Hide and Seek",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "SHA-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "Three Familiar Shadows",
+            "row": 6,
+            "col": 1
+          },
+          {
+            "id": "SHA-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Moving Cover",
+            "row": 7,
+            "col": 3
+          },
+          {
+            "id": "SHA-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Veil",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "SHA-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "SHA-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "SHA-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Prism",
+          "learnedIn": "light"
+        },
+        "shortcut": {
+          "id": "SHA-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "SHA-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "SHA-G",
           "to": "SHA-U",
@@ -1599,26 +4841,7 @@
           "opensFrom": "SHA-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Switch between shade and lit paths with clearly outlined safe pools. Veil bridges marked shadow seams; leaving cover returns Bob to the last safe pool.",
-      "taughtSkill": {
-        "id": "Veil",
-        "use": "Cross marked shadow seams and interact with sheltered switches."
-      },
-      "returnDiscovery": "Angle a beam to read a buried map by its shadow. Open the archive’s return hatch back into Nightmarket.",
-      "quest": {
-        "id": "SHA-Q",
-        "objective": "Use silhouette clues to reunite three wandering lantern carriers without confusing their overlapping routes."
-      },
-      "activity": {
-        "id": "SHA-M",
-        "description": "Find hidden siblings by pattern and sound in an untimed practice mode. Moving Cover rotates lantern routes and rewards an encounter lead."
-      },
-      "replay": {
-        "id": "SHA-R",
-        "rewardFocus": "Rare stealth gear or a rare nocturnal Siegeling encounter"
-      },
-      "npcNotes": "Trail Scout and Lantern Squire make a Night Patrol rematch; Road Courier variant carries clues."
+      ]
     },
     {
       "id": "psychic",
@@ -1688,7 +4911,319 @@
           "name": "Locked Memory Annex"
         }
       ],
-      "edges": [
+      "localPuzzle": "Some doors share a shape but link to different halls. Use Echo at a marked node to preview its true partner. A fixed return arch never changes.",
+      "taughtSkill": {
+        "id": "Echo",
+        "use": "Reveal linked destinations and hidden routes at marked anchors."
+      },
+      "returnDiscovery": "Ask the caretaker’s echo to turn the annex key and fix one shortcut back to Glasswake.",
+      "quest": {
+        "id": "PSY-Q",
+        "objective": "Use the letter's physical clues to match a resident, then show what changes after they remember; no random guessing required."
+      },
+      "activity": {
+        "id": "PSY-M",
+        "description": "Mark pairs on a board that the player can relaunch freely. False Paths generates new door pairings from a small validated set."
+      },
+      "replay": {
+        "id": "PSY-R",
+        "rewardFocus": "Rare focus gear or Psychic evolution crafting material"
+      },
+      "npcNotes": "The Veteran Duelist appears as a memory mentor, with a Road Courier variant as the letter keeper.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "PSY-D",
+          "row": 3,
+          "col": 3
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            ".",
+            ".",
+            "COMB",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "X",
+            "K",
+            "D",
+            "V",
+            ".",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            ".",
+            ".",
+            "M",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "S",
+            "T",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            ".",
+            "P",
+            ".",
+            "R",
+            ".",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "C",
+            "N",
+            ".",
+            ".",
+            "U",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "Q",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟦",
+          "blocked": "🌌",
+          "accent": "✨"
+        },
+        "markers": [
+          {
+            "id": "PSY-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "The Folded Observatory",
+            "row": 3,
+            "col": 3
+          },
+          {
+            "id": "PSY-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Glasswake",
+            "row": 6,
+            "col": 3
+          },
+          {
+            "id": "PSY-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "PSY-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Locked Memory Annex",
+            "row": 3,
+            "col": 1
+          },
+          {
+            "id": "PSY-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Dreamfold",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "PSY-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Pillowcross",
+            "row": 8,
+            "col": 9
+          },
+          {
+            "id": "PSY-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "Fractured Gallery",
+            "row": 2,
+            "col": 8
+          },
+          {
+            "id": "PSY-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Dream Tile Match",
+            "row": 4,
+            "col": 8
+          },
+          {
+            "id": "PSY-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "The Letter With No Address",
+            "row": 9,
+            "col": 8
+          },
+          {
+            "id": "PSY-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "False Paths",
+            "row": 7,
+            "col": 7
+          },
+          {
+            "id": "PSY-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Echo",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "PSY-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 6
+          },
+          {
+            "id": "PSY-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 4
+          }
+        ],
+        "returnGate": {
+          "id": "PSY-K",
+          "row": 3,
+          "col": 2,
+          "requires": "Spirit",
+          "learnedIn": "undead"
+        },
+        "shortcut": {
+          "id": "PSY-S",
+          "row": 6,
+          "col": 2,
+          "initiallyClosed": true,
+          "opensFrom": "PSY-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "PSY-G",
           "to": "PSY-C",
@@ -1748,26 +5283,7 @@
           "opensFrom": "PSY-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Some doors share a shape but link to different halls. Use Echo at a marked node to preview its true partner. A fixed return arch never changes.",
-      "taughtSkill": {
-        "id": "Echo",
-        "use": "Reveal linked destinations and hidden routes at marked anchors."
-      },
-      "returnDiscovery": "Ask the caretaker’s echo to turn the annex key and fix one shortcut back to Glasswake.",
-      "quest": {
-        "id": "PSY-Q",
-        "objective": "Use the letter's physical clues to match a resident, then show what changes after they remember; no random guessing required."
-      },
-      "activity": {
-        "id": "PSY-M",
-        "description": "Mark pairs on a board that the player can relaunch freely. False Paths generates new door pairings from a small validated set."
-      },
-      "replay": {
-        "id": "PSY-R",
-        "rewardFocus": "Rare focus gear or Psychic evolution crafting material"
-      },
-      "npcNotes": "The Veteran Duelist appears as a memory mentor, with a Road Courier variant as the letter keeper."
+      ]
     },
     {
       "id": "undead",
@@ -1837,7 +5353,319 @@
           "name": "Names Beneath the Bell"
         }
       ],
-      "edges": [
+      "localPuzzle": "Map out which spirits respond to each bell. Spirit lets Bob interact with their markers and open paired stair gates; inscriptions stay readable without audio.",
+      "taughtSkill": {
+        "id": "Spirit",
+        "use": "Speak to marked echoes and open spirit mechanisms."
+      },
+      "returnDiscovery": "Recover the missing section of the watch list by tracing two true names. Clear an ossuary stair to Bellrest.",
+      "quest": {
+        "id": "UND-Q",
+        "objective": "Find who the Last Watch was waiting for. Deliver their message, then help the watch stand down on their own terms."
+      },
+      "activity": {
+        "id": "UND-M",
+        "description": "Play short call-and-response bell patterns with a visual beat guide. Only the optional ranked replay uses a timer; practice teaches each phrase."
+      },
+      "replay": {
+        "id": "UND-R",
+        "rewardFocus": "Rare ward gear or Undead evolution crafting material"
+      },
+      "npcNotes": "Hill Shepherd as a caretaker variant, Lantern Squire as a bellkeeper, the Ferryman as an elder guide at the crossing.",
+      "grid": {
+        "width": 11,
+        "height": 11,
+        "spawnPortal": {
+          "row": 10,
+          "col": 5
+        },
+        "standingOn": "G",
+        "exitPoints": [
+          {
+            "row": 10,
+            "col": 5,
+            "direction": "south",
+            "destination": "arriving-route"
+          }
+        ],
+        "door": {
+          "pin": "UND-D",
+          "row": 1,
+          "col": 1
+        },
+        "tileRows": [
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "D",
+            ".",
+            ".",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            "Q",
+            "#",
+            ".",
+            "V",
+            "U",
+            "K",
+            "X",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "M",
+            ".",
+            "R",
+            ".",
+            ".",
+            ".",
+            "T",
+            "S",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "P",
+            "#",
+            ".",
+            "#",
+            ".",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "COMB",
+            ".",
+            "N",
+            "C",
+            ".",
+            ".",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            ".",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ],
+          [
+            "#",
+            "#",
+            "#",
+            "#",
+            "#",
+            "G",
+            "#",
+            "#",
+            "#",
+            "#",
+            "#"
+          ]
+        ],
+        "terrain": {
+          "path": "🟫",
+          "blocked": "🪦",
+          "accent": "🪨"
+        },
+        "markers": [
+          {
+            "id": "UND-U",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Lantern Barrow",
+            "row": 3,
+            "col": 7
+          },
+          {
+            "id": "UND-T",
+            "kind": "town",
+            "icon": "🏘️",
+            "name": "Bellrest",
+            "row": 6,
+            "col": 7
+          },
+          {
+            "id": "UND-G",
+            "kind": "entry",
+            "icon": "🚪",
+            "name": "Road or regional gate",
+            "row": 10,
+            "col": 5
+          },
+          {
+            "id": "UND-X",
+            "kind": "returnCache",
+            "icon": "💎",
+            "name": "Names Beneath the Bell",
+            "row": 3,
+            "col": 9
+          },
+          {
+            "id": "UND-C",
+            "kind": "city",
+            "icon": "🏙️",
+            "name": "Hollow March",
+            "row": 8,
+            "col": 5
+          },
+          {
+            "id": "UND-COMB",
+            "kind": "combat",
+            "icon": "⚔️",
+            "name": "March of Mounds",
+            "row": 8,
+            "col": 2
+          },
+          {
+            "id": "UND-D",
+            "kind": "dungeon",
+            "icon": "🏛️",
+            "name": "Crypt of the Last Watch",
+            "row": 1,
+            "col": 1
+          },
+          {
+            "id": "UND-M",
+            "kind": "leisure",
+            "icon": "🎮",
+            "name": "Grave Bell Ensemble",
+            "row": 6,
+            "col": 1
+          },
+          {
+            "id": "UND-Q",
+            "kind": "sideQuest",
+            "icon": "📜",
+            "name": "The Watch That Never Ended",
+            "row": 3,
+            "col": 3
+          },
+          {
+            "id": "UND-R",
+            "kind": "replayTrial",
+            "icon": "🔁",
+            "name": "Chimes of the Watch",
+            "row": 6,
+            "col": 3
+          },
+          {
+            "id": "UND-P",
+            "kind": "puzzle",
+            "icon": "🧩",
+            "name": "Teach Spirit",
+            "row": 7,
+            "col": 5
+          },
+          {
+            "id": "UND-N",
+            "kind": "local",
+            "icon": "💬",
+            "name": "Suggested local dialogue",
+            "row": 8,
+            "col": 4
+          },
+          {
+            "id": "UND-V",
+            "kind": "challenger",
+            "icon": "🥊",
+            "name": "Suggested optional challenger",
+            "row": 3,
+            "col": 6
+          }
+        ],
+        "returnGate": {
+          "id": "UND-K",
+          "row": 3,
+          "col": 8,
+          "requires": "Echo",
+          "learnedIn": "psychic"
+        },
+        "shortcut": {
+          "id": "UND-S",
+          "row": 6,
+          "col": 8,
+          "initiallyClosed": true,
+          "opensFrom": "UND-X",
+          "persists": true
+        }
+      },
+      "itineraryEdges": [
         {
           "from": "UND-G",
           "to": "UND-T",
@@ -1892,26 +5720,10 @@
           "opensFrom": "UND-X",
           "saved": true
         }
-      ],
-      "localPuzzle": "Map out which spirits respond to each bell. Spirit lets Bob interact with their markers and open paired stair gates; inscriptions stay readable without audio.",
-      "taughtSkill": {
-        "id": "Spirit",
-        "use": "Speak to marked echoes and open spirit mechanisms."
-      },
-      "returnDiscovery": "Recover the missing section of the watch list by tracing two true names. Clear an ossuary stair to Bellrest.",
-      "quest": {
-        "id": "UND-Q",
-        "objective": "Find who the Last Watch was waiting for. Deliver their message, then help the watch stand down on their own terms."
-      },
-      "activity": {
-        "id": "UND-M",
-        "description": "Play short call-and-response bell patterns with a visual beat guide. Only the optional ranked replay uses a timer; practice teaches each phrase."
-      },
-      "replay": {
-        "id": "UND-R",
-        "rewardFocus": "Rare ward gear or Undead evolution crafting material"
-      },
-      "npcNotes": "Hill Shepherd as a caretaker variant, Lantern Squire as a bellkeeper, the Ferryman as an elder guide at the crossing."
+      ]
     }
-  ]
+  ],
+  "gridReference": "Anime VS+ Discord Adventure",
+  "coordinates": "zero-based row,column; north is up; NESW only",
+  "note": "Grid is spatial source. Abstract edges are itinerary notes only. Player glyph overlays spawn marker, never replaces underlying terrain."
 }
