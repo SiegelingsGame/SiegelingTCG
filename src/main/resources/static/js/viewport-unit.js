@@ -35,16 +35,8 @@
   // itself is the true height. The correction is bounded so a keyboard, which
   // legitimately takes ~300px, is never mistaken for the bug.
   var MAX_STANDALONE_SHORTFALL = 200;
-  // A page inside the music shell's frame (music-shell.js) is not the glass: the
-  // frame stops short of the notch and the home indicator, so the screen is
-  // ~100px taller than it. Taking the screen's height there sized the hub past
-  // the frame's bottom and pushed the tab bar off it, under the S button. Inside
-  // a frame the visual viewport is already the frame, which is the true height.
-  function framed() {
-    try { return window.self !== window.top; } catch (e) { return true; }
-  }
   function fullScreenHeight() {
-    if (framed() || !isStandalone() || !window.screen) return 0;
+    if (!isStandalone() || !window.screen) return 0;
     var sw = window.screen.width;
     var sh = window.screen.height;
     if (!sw || !sh) return 0;
