@@ -69,28 +69,6 @@
   var started = false;   // true once a gesture has let play() through
   var pendingSeek = 0;   // where a restored song picks up, applied once it loads
 
-  /* One player for the whole visit. From the landing page the rest of the site
-     opens in a full-screen frame (music-shell.js), and the landing's document
-     never unloads, so neither does its <audio> element. The copy of this module
-     in each page inside the frame borrows that element (a lease) instead of
-     making its own: it takes over the landing player's place (song, shuffle,
-     queue, scene), and gives it back when the page goes, so the song plays
-     straight through the change while the landing's player minds it. Only the
-     current holder reacts to the element's events. */
-  var api = {};
-  var bus = null;
-  var leased = false;
-  try {
-    var parentWin = window.parent;
-    if (parentWin !== window && parentWin.__sgMusicBus && parentWin.SiegelingsMusicShell &&
-        parentWin.SiegelingsMusicShell.hosts(window)) {
-      bus = parentWin.__sgMusicBus;
-      leased = true;
-    }
-  } catch (e) { bus = null; }
-  if (!bus) bus = window.__sgMusicBus = { root: api, owner: api, audio: null };
-  function mine() { return bus.owner === api; }
-
   /* The player's own controls, kept across visits: favourites (track ids, in
      the order starred - they lead the list), shuffle, and repeat (off, all,
      one). The queue is the songs the player has lined up to play next; it
@@ -128,11 +106,11 @@
   var lastSave = 0;
 
   function saveResume() {
-    if (!order.length || !mine()) return;
+    if (!order.length) return;
     try {
       localStorage.setItem(RESUME_KEY, JSON.stringify({
         order: order, pos: pos,
-        t: ctx ? hubSeek : (!retunePending && audio && audio.currentTime ? Math.round(audio.currentTime * 10) / 10 : pendingSeek),
+        t: ctx ? hubSeek : (audio && audio.currentTime ? Math.round(audio.currentTime * 10) / 10 : pendingSeek),
         // Only a song that was sounding keeps running through the page change.
         playing: Boolean(!ctx && audio && !audio.paused),
         queue: queue,
@@ -173,12 +151,10 @@
   var fadeIn = false;          // the next start continues a song, so it swells in
 
   // Continuing mid-song after a page change: ramp up instead of cutting in.
-  var swellMs = 900;
   function swellIn() {
-    if (!fadeIn || !audio || !mine()) return;
+    if (!fadeIn || !audio) return;
     fadeIn = false;
-    var start = Date.now(), DURATION = swellMs;
-    swellMs = 900;
+    var start = Date.now(), DURATION = 900;
     audio.volume = 0;
     (function tick() {
       var k = Math.min(1, (Date.now() - start) / DURATION);
@@ -281,12 +257,7 @@
 
   function setContext(id, refs, label) {
     if (!id) { clearContext(); return; }
-    if (ctx && ctx.id === id) {
-      // The page that came next claimed the scene it inherited: it stays.
-      if (adoptedScene === id) adoptedScene = null;
-      return;
-    }
-    if (dismissed === id) return;
+    if ((ctx && ctx.id === id) || dismissed === id) return;
     var list = [];
     (refs || []).forEach(function (r) {
       var i = trackIndex(r);
@@ -294,158 +265,31 @@
     });
     if (!list.length) { clearContext(); return; }
     ensureAudio();
-    if (!ctx) hubSeek = (!retunePending && audio.currentTime) ? Math.floor(audio.currentTime) : pendingSeek;
+    if (!ctx) hubSeek = audio.currentTime ? Math.floor(audio.currentTime) : pendingSeek;
     dismissed = null;
-    adoptedScene = null;
     ctx = { id: id, list: list, at: 0, label: label || '' };
     pendingSeek = 0;
-    retune();
+    load();
+    if (on) play(); else paint();
   }
 
   function clearContext() {
     dismissed = null;
     if (!ctx) return;
     ctx = null;
-    adoptedScene = null;
     ensureAudio();
     pendingSeek = hubSeek;
-    retune();
-  }
-
-  /* A scene change (into a battle, the Arena, a Siege land, out again) dips
-     the old song out and swells the new one in, rather than cutting. A song
-     that is not sounding just switches. iOS keeps page audio at full volume,
-     so there it is a short pause and a clean cut. */
-  var FADE_OUT_MS = 320;
-  var SCENE_SWELL_MS = 700;
-  var fadeTimer = 0;
-  var retunePending = false;
-  function stopFade() {
-    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = 0; }
-  }
-  function retune() {
-    ensureAudio();
-    stopFade();
-    if (!on || !started || audio.paused || !mine()) {
-      retunePending = false;
-      load();
-      if (on) play(); else paint();
-      return;
-    }
-    retunePending = true;
-    paint();
-    var from = audio.volume, t0 = Date.now();
-    fadeTimer = setInterval(function () {
-      var k = Math.min(1, (Date.now() - t0) / FADE_OUT_MS);
-      try { audio.volume = from * (1 - k); } catch (e) { /* read-only volume */ }
-      if (k >= 1) finishRetune();
-    }, 30);
-  }
-  function finishRetune() {
-    stopFade();
-    if (!retunePending) return;
-    retunePending = false;
-    fadeIn = true;
-    swellMs = SCENE_SWELL_MS;
     load();
     if (on) play(); else paint();
   }
 
-  /* A page inside the frame inherits whatever scene the page before it was
-     playing. It keeps that song only if it asks for the same scene once it has
-     loaded (a Siege land reloaded); otherwise, a few seconds after loading,
-     the shuffle comes back as it would have on a fresh page. */
-  var adoptedScene = null;
-  var SCENE_CLAIM_MS = 3000;
-  function settleAdoptedScene() {
-    var id = adoptedScene;
-    adoptedScene = null;
-    if (id && ctx && ctx.id === id && mine()) clearContext();
-  }
-
-  function exportState() {
-    return JSON.stringify({ order: order, pos: pos, ctx: ctx, hubSeek: hubSeek, started: started,
-      pendingSeek: pendingSeek, queue: queue, fadeIn: fadeIn, retunePending: retunePending });
-  }
-  function importState(json) {
-    var s = null;
-    try { s = JSON.parse(json); } catch (e) { s = null; }
-    if (!s || !Array.isArray(s.order) || s.order.length !== TRACKS.length) return false;
-    order = s.order;
-    pos = Math.max(0, Math.min(order.length - 1, Number(s.pos) || 0));
-    ctx = s.ctx && Array.isArray(s.ctx.list) && s.ctx.list.length ? s.ctx : null;
-    hubSeek = Number(s.hubSeek) || 0;
-    started = Boolean(s.started);
-    pendingSeek = Number(s.pendingSeek) || 0;
-    queue = Array.isArray(s.queue) ? s.queue : [];
-    fadeIn = Boolean(s.fadeIn);
-    retunePending = false;
-    dismissed = null;
-    return true;
-  }
-  // The holder stops its own fades before another copy takes over; a switch
-  // half way through its fade lands on the new song first, so the element and
-  // the state handed over agree.
-  function yieldLease() {
-    if (retunePending) finishRetune();
-    stopFade();
-    if (audio && !fadeIn) { try { audio.volume = VOLUME; } catch (e) { /* read-only */ } }
-  }
-  function takeLease() {
-    var prev = bus.owner;
-    var json = null;
-    try { if (prev && prev !== api) { prev.yieldLease(); json = prev.exportState(); } } catch (e) { json = null; }
-    if (!json) { try { json = bus.root.exportState(); } catch (e) { json = null; } }
-    bus.owner = api;
-    if (!json || !importState(json)) return false;
-    if (ctx) adoptedScene = ctx.id;
-    return true;
-  }
-  function releaseLease() {
-    if (!leased || !mine()) return;
-    saveResume();
-    yieldLease();
-    var json = exportState();
-    detachAudio();
-    bus.owner = bus.root;
-    try { bus.root.importState(json); bus.root.sync(); } catch (e) { /* the landing went too */ }
-  }
-  // The landing's own player takes the song back (the frame is closing).
-  function reclaim() {
-    if (mine()) return;
-    var prev = bus.owner, json = null;
-    try { prev.yieldLease(); json = prev.exportState(); } catch (e) { json = null; }
-    bus.owner = api;
-    if (json) importState(json);
-    if (ctx) clearContext(); else paint();
-  }
-
-  var handlers = [];
-  function listen(type, fn) {
-    var h = function (e) { if (mine()) fn(e); };
-    handlers.push([type, h]);
-    audio.addEventListener(type, h);
-  }
-  function detachAudio() {
-    if (!audio) return;
-    handlers.forEach(function (p) { audio.removeEventListener(p[0], p[1]); });
-    handlers = [];
-  }
-
   function ensureAudio() {
     if (audio) return audio;
-    var shared = Boolean(bus.audio);
-    // The element always belongs to the landing's document when there is a
-    // frame, so it outlives every page inside it.
-    audio = bus.audio || (bus.audio = document.createElement('audio'));
-    if (!shared) {
-      audio.preload = 'none';
-      audio.volume = VOLUME;
-    }
-    listen('ended', function () {
+    audio = document.createElement('audio');
+    audio.preload = 'none';
+    audio.volume = VOLUME;
+    audio.addEventListener('ended', function () {
       if (!on) return;
-      // The old song ran out during a scene switch's fade: finish the switch.
-      if (retunePending) { finishRetune(); return; }
       if (repeat === 'one') {
         try { audio.currentTime = 0; } catch (e) { /* not seekable */ }
         play();
@@ -453,7 +297,7 @@
       }
       step(1, true);
     });
-    listen('loadedmetadata', function () {
+    audio.addEventListener('loadedmetadata', function () {
       if (!pendingSeek) return;
       var to = pendingSeek;
       pendingSeek = 0;
@@ -462,32 +306,27 @@
         try { audio.currentTime = to; } catch (e) { /* not seekable yet */ }
       }
     });
-    listen('timeupdate', function () {
+    audio.addEventListener('timeupdate', function () {
       paintProgress();
       var now = Date.now();
       if (now - lastSave > 3000) { lastSave = now; saveResume(); }
     });
-    listen('play', paint);
-    listen('playing', swellIn);
-    listen('durationchange', paintProgress);
-    listen('pause', paint);
+    audio.addEventListener('play', paint);
+    audio.addEventListener('playing', swellIn);
+    audio.addEventListener('durationchange', paintProgress);
+    audio.addEventListener('pause', paint);
     // A missing or undecodable file skips on rather than leaving silence.
-    listen('error', function () { if (on && started) step(1, true); });
-    // A borrowed element is already on the right song.
-    if (!shared || !audio.getAttribute('src')) load();
+    audio.addEventListener('error', function () { if (on && started) step(1, true); });
+    load();
     return audio;
   }
 
   function load() {
-    // Any switch replaces one still fading out.
-    stopFade();
-    retunePending = false;
     audio.src = current().src;
-    if (!fadeIn) { try { audio.volume = VOLUME; } catch (e) { /* read-only */ } }
   }
 
   function play() {
-    if (!on || document.hidden || !mine()) return;
+    if (!on || document.hidden) return;
     // A carried-over song starts silent and swells in once it is sounding.
     if (fadeIn) ensureAudio().volume = 0;
     var p = ensureAudio().play();
@@ -1173,8 +1012,6 @@
     if (ready) return;
     ready = true;
     ensureAudio();
-    // A borrowed song the player has since switched off (or the speaker holds) stops here.
-    if (!on && audio && !audio.paused && mine()) audio.pause();
     document.addEventListener('click', onClick);
     // The seek bar: dragging previews the time, letting go moves the song.
     document.addEventListener('input', function (e) {
@@ -1197,17 +1034,11 @@
     // Rotation or the iOS toolbar moves the FAB; the open tray follows it.
     window.addEventListener('resize', function () { placeTray(panel()); });
     // pagehide is the reliable "leaving" signal on iOS, where unload never fires.
-    window.addEventListener('pagehide', function () { if (leased) releaseLease(); else saveResume(); });
+    window.addEventListener('pagehide', saveResume);
     document.addEventListener('visibilitychange', function () {
-      if (!mine()) return;
       if (document.hidden) { saveResume(); if (audio) audio.pause(); }
       else if (on) play();
     });
-    if (leased && adoptedScene) {
-      var settleLater = function () { setTimeout(settleAdoptedScene, SCENE_CLAIM_MS); };
-      if (document.readyState === 'complete') settleLater();
-      else window.addEventListener('load', settleLater);
-    }
     // Try again once the page has finished loading, and when it comes back from
     // the back/forward cache: a browser that allows sound without a tap (Chrome
     // and Edge once the player has used the site, or Safari with Auto-Play set
@@ -1228,9 +1059,7 @@
   // init() runs, and they should already show the right state and song.
   on = readPref();
   readPrefs();
-  if (leased && takeLease()) {
-    // Carrying on the landing player's song: nothing to restore.
-  } else if (!restoreResume()) {
+  if (!restoreResume()) {
     if (shuffleOn) shuffle();
     else { order = displayOrder(); pos = Math.max(0, order.indexOf(trackIndex(LEAD_IDS[0]))); }
   } else if (!shuffleOn && order.join() !== displayOrder().join()) {
@@ -1244,7 +1073,7 @@
     writePref();
   }
 
-  var exported = {
+  window.SiegelingsHubMusic = {
     init: init,
     sync: paint,
     setContext: setContext,
@@ -1261,17 +1090,9 @@
         scene: ctx ? ctx.id : null, heldBySpeaker: readHeld(),
         shuffle: shuffleOn, repeat: repeat, favorites: favs.slice(),
         queue: queue.map(function (n) { return TRACKS[n].id; }),
-        upNext: (queue.length ? queue : []).concat(upNext(5)).map(function (n) { return TRACKS[n].id; }),
-        lease: leased ? (mine() ? 'held' : 'lent') : (mine() ? 'root' : 'lent') };
-    },
-    // For the music shell and the lease between pages.
-    reclaim: reclaim,
-    exportState: exportState,
-    importState: importState,
-    yieldLease: yieldLease
+        upNext: (queue.length ? queue : []).concat(upNext(5)).map(function (n) { return TRACKS[n].id; }) };
+    }
   };
-  for (var k in exported) if (Object.prototype.hasOwnProperty.call(exported, k)) api[k] = exported[k];
-  window.SiegelingsHubMusic = api;
 
   // Pages other than the hub ask for the player with data-autoinit on the tag.
   // It starts at once, from <head>, so the song is already going while a
@@ -1286,9 +1107,7 @@
   if (self && self.hasAttribute('data-autoinit')) {
     var mode = self.getAttribute('data-autoinit');
     var continueOnly = mode === 'continue';
-    if (leased) {
-      init();
-    } else if (mode === 'landing') {
+    if (mode === 'landing') {
       if (!(on && savedRecently)) {
         shuffle();
         pos = 0;
