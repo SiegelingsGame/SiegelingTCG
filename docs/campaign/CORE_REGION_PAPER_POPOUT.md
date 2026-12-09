@@ -2,6 +2,8 @@
 
 **Design reference, not runtime data.** Adapt the verified 11×11 layouts in the [region atlas](REGION_ATLAS.md). This sheet gives terrain and art teams a shared construction/interaction plan for Emberfall, Frostveil, Rootwild, and Zephyr Reach. No new area replaces an existing story location. Finish these four before stylizing the eight other regions.
 
+[Continue to the four Outer Knight region plates](OUTER_REGION_PAPER_POPOUT.md).
+
 ## Shared visual and build rules
 
 - Build the world like a full pop-up spread: continuous lower paper terrain, feathered low steps, layered ridges, then upright buildings cut against the skyline. Use a fixed elevated gameplay view from the south with north at the back. Keep the cream cut edges, visible V-folds, hinged paper structures and short ambient shadows.
