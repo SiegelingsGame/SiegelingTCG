@@ -607,6 +607,14 @@
       engageWild(actor, act === 'wild-ambush');
     } else if (act === 'preset') {
       openPresetFrom();
+    } else if (act === 'challenger' && actor && actor.challenger) {
+      var c = actor.challenger, lead = c.members[0], partner = c.members[1];
+      talkTo('optional-challenger', actor, function () {
+        openPreBattle({ kind: 'challenger', challengerId: c.id, label: c.name,
+          intro: partner ? '/img/sprites/challengers/' + c.id + '.webp' : null }, c.name);
+      }, { speaker: lead.name, opening: lead.line, duo: !!partner, role: partner ? 'Duo duel' : 'Friendly duel',
+        partner: partner ? partner.name : '', followup: partner ? partner.line : '',
+        cleared: c.cleared, firstSolo: !partner && !c.cleared, repeatSolo: !partner && c.cleared });
     } else if (act === 'road-rival') {
       var fightRival = function () { openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label); };
       var story = window.CampaignStory, rival = story && story.RIVALS[actor.person];
@@ -1009,7 +1017,7 @@
   // quiet "Look around" rather than a bare A.
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
-    'spar-rival': '\u275D', knighted: '\u275D',
+    'challenger': '\u2694', 'spar-rival': '\u275D', knighted: '\u275D',
     legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726'
@@ -1698,6 +1706,12 @@
     $('cmPreEyebrow').textContent = battle ? 'Before the duel' : 'ArenaTeam formation';
     $('cmPreTitle').innerHTML = battle ? 'Your ArenaTeam vs <b>' + esc(foeName || 'the foe') + '</b>'
       : 'Place up to ' + (state.run.arenaPartyMax || 5) + ' Siegelings';
+    var intro = $('cmPreOpponent');
+    if (intro) {
+      intro.hidden = !(battle && battle.intro);
+      if (intro.hidden) intro.removeAttribute('src');
+      else intro.src = battle.intro;
+    }
     $('cmPresetSave').textContent = battle ? 'Fight!' : 'Save ArenaTeam';
     show('preset');
   }

@@ -39,7 +39,9 @@ public class CampaignRun {
         /** An Arena trial inside a Land's Legendary Temple; winning advances that temple's trials. */
         TEMPLE,
         /** Quest 2: an Outer trial in the Arena against an Outer Knight; winning advances CampaignRun.outerTrials. */
-        OUTER
+        OUTER,
+        /** Optional solo or duo trainer challenge; rewards only the first win. */
+        CHALLENGER
     }
 
     /** ArenaTeam: most Siegelings placed on the Battle Table board. */
@@ -138,6 +140,8 @@ public class CampaignRun {
     public String battleToken;
     public ArenaKind pendingArenaKind;
     public String pendingArenaLandId;
+    public String pendingChallengerId;
+    public Set<String> clearedChallengers = new LinkedHashSet<>();
     public boolean lastBattleWon;
     public String lastBattleEncounter;
 

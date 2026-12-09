@@ -1619,7 +1619,11 @@
     this.circles.push({ x: x - 3, z: z + 0.8, r: 0.5 }, { x: x + 3, z: z + 0.9, r: 0.5 });
   };
 
-  /** Villagers: Bob-sheet sprites in assorted tints that wander near their post; a speech bubble marks them as talkable. */
+  World3D.prototype._challengerTex = function (id) {
+    return this._atlasBag('/img/sprites/challengers/' + id + '/atlas.webp?v=1');
+  };
+
+  /** Road villagers use the same reusable atlas catalog, while keeping their dialogue and wander paths. */
   World3D.prototype._travelers = function (list) {
     var self = this, tints = ['#ffffff', '#ffb3a8', '#a8d8ff', '#c8ffb0', '#ffe08a', '#e0b0ff'];
     if (!this.bobTex) return;
@@ -1633,13 +1637,14 @@
     }
     list.forEach(function (v, i) {
       var a = self._actorMesh(1.28, 1.6, true);
-      a.mesh.material.color.set(tints[i % tints.length]);
-      self._setActorTex(a, self.bobTex['down-idle']);
+      var tex = v.sprite ? self._challengerTex(v.sprite) : self.bobTex;
+      if (!v.sprite) a.mesh.material.color.set(tints[i % tints.length]);
+      self._setActorTex(a, tex['down-idle']);
       a.mesh.position.set(v.x, 0, v.z); a.shadow.position.set(v.x, 0.012, v.z);
       var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: self.bubbleTex, transparent: true, depthWrite: false }));
       bubble.scale.set(0.55, 0.55, 1); bubble.position.set(v.x, 1.95, v.z); self.scene.add(bubble);
       self.npcs.push({
-        kind: 'knight', knightId: v.id, a: a, tex: self.bobTex, bubble: bubble,
+        kind: 'knight', knightId: v.id, a: a, tex: tex, bubble: bubble,
         hx: v.x, hz: v.z, x: v.x, z: v.z, tx: v.x, tz: v.z,
         wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: 2.2
       });
@@ -2147,16 +2152,17 @@
   World3D.prototype._knightNpcs = function (list) {
     var self = this;
     list.forEach(function (n) {
-      var def = KNIGHT_NPCS[n.id];
-      if (!def || !self.knightTex[n.id]) return;
+      var def = n.def || KNIGHT_NPCS[n.id];
+      var tex = n.tex || self.knightTex[n.id];
+      if (!def || !tex) return;
       var a = self._actorMesh(1.28, 1.6, true);
-      self._setActorTex(a, self.knightTex[n.id]['down-idle']);
+      self._setActorTex(a, tex['down-idle']);
       a.mesh.position.set(n.x, 0, n.z);
       a.shadow.position.set(n.x, 0.012, n.z);
       var act = n.act || 'meet-knight';
       var sub = n.sub || def.element;
       self.npcs.push({
-        kind: 'knight', knightId: def.id, a: a, tex: self.knightTex[n.id],
+        kind: 'knight', knightId: def.id, a: a, tex: tex,
         hx: n.x, hz: n.z, x: n.x, z: n.z, tx: n.x, tz: n.z,
         wait: 1.2 + self.rnd() * 2.5, dir: 'down', moving: false,
         phase: self.rnd() * 1000, r: n.r || 1.1
@@ -2765,7 +2771,12 @@
     var villagers = [];
     (area.actors || []).forEach(function (a) {
       var x = a.x / S, z = a.y / S;
-      if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label }); return; }
+      if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label, sprite: a.sprite }); return; }
+      if (a.act === 'challenger') {
+        self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub, r: 0.45,
+          def: { id: a.person, name: a.label }, tex: self._challengerTex(a.person) }]);
+        return;
+      }
       if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
       // Rival squires: guarding a road, waiting at the Sanctuary gate (the foil), or newly knighted beside a Knight.
       if ((a.act === 'road-rival' || a.act === 'spar-rival' || a.act === 'knighted') && KNIGHT_NPCS[a.person] && KNIGHT_NPCS[a.person].lazy && self.knightTex) {
