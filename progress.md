@@ -1,5 +1,6 @@
 Original prompt: Update the tutorials with the new fab layout for all modes
 
+- December 9, 2026: Adventure Arena decks now carry evolution cards. CampaignService.addEvolutionCards adds one copy of every later stage of each fielded Siegeling to the player's strategy deck (then shuffles), so the preset can evolve on the Battle Table instead of drawing only strategies. Verified: Campaign* JUnit tests pass.
 - December 9, 2026 **Adventure battle results and Siegeling bonding.** Arena results use the encounter's element and report turn count, foes defeated, and final HP. Wild Siege uses a Western dispatch with the battle's biome, rounds, foes defeated, gold, and any recruit or item found. Both show an optional three-choice bonding prompt with an immediate reply. Siege features the newly rallied Siegeling when available. Bonding choices are local to the results screen.
 
   Verified Arena wins, defeats, and draws and Siege wins and defeats with Playwright against battle response fixtures in Chromium and WebKit. Checked the Siege playback delay, answer changes, skipping the question, return to Adventure, and 320 px to desktop layouts. All 25 focused Campaign and Siege tests passed using Byte Buddy's experimental JVM flag on Java 25.
