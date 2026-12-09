@@ -1,0 +1,1917 @@
+{
+  "schema": "siegelings.adventure.region-atlas.v0",
+  "status": "design-only",
+  "direction": "undirected unless gated",
+  "existingStoryProgressionUnchanged": true,
+  "regions": [
+    {
+      "id": "sanctuary",
+      "mapPrefix": "SAN",
+      "element": "Hub",
+      "city": "Sanctuary City",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "SAN-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Old South Road / Sanctuary gate"
+        },
+        {
+          "id": "SAN-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Sanctuary City"
+        },
+        {
+          "id": "SAN-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "South Gate Camp"
+        },
+        {
+          "id": "SAN-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Caravan Yard"
+        },
+        {
+          "id": "SAN-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Old South Road practice ring"
+        },
+        {
+          "id": "SAN-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Arena Undercroft (optional training vault)"
+        },
+        {
+          "id": "SAN-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Shield Toss at the Fair"
+        },
+        {
+          "id": "SAN-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "Lights Along the Road"
+        },
+        {
+          "id": "SAN-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Gatekeeper Relay"
+        },
+        {
+          "id": "SAN-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Watchwall Lookout"
+        }
+      ],
+      "edges": [
+        {
+          "from": "SAN-G",
+          "to": "SAN-C",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-C",
+          "to": "SAN-T",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-T",
+          "to": "SAN-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-COMB",
+          "to": "SAN-D",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-C",
+          "to": "SAN-M",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-C",
+          "to": "SAN-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-Q",
+          "to": "SAN-T",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-C",
+          "to": "SAN-U",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-U",
+          "to": "SAN-T",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-COMB",
+          "to": "SAN-R",
+          "kind": "trail"
+        },
+        {
+          "from": "SAN-U",
+          "to": "SAN-X",
+          "kind": "returnGate",
+          "requires": "Gust",
+          "learnedIn": "wind"
+        },
+        {
+          "from": "SAN-X",
+          "to": "SAN-C",
+          "kind": "shortcut",
+          "opensFrom": "SAN-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Use the plaza map to follow the bell posts. Open the side wicket from inside so the way back from the practice ring is shorter.",
+      "taughtSkill": null,
+      "returnDiscovery": "Run a pennant line up the outer wall, then ride its lift to the lookout. Unlock the wall stair back to the plaza.",
+      "quest": {
+        "id": "SAN-Q",
+        "objective": "Relight three route lanterns. Choose the final lantern's post to mark the path you use most; the Scout Lodge updates its sign."
+      },
+      "activity": {
+        "id": "SAN-M",
+        "description": "Toss the shield at three moving targets. The practice ring relay repeats with new bell orders; its rewards are supplies, not elemental Sigils."
+      },
+      "replay": {
+        "id": "SAN-R",
+        "rewardFocus": "Field supply bundle or a choice of common practice gear"
+      },
+      "npcNotes": "Road Courier gives directions; Veteran Duelist coaches. A patrol can host practice without replacing the foil’s first Siege."
+    },
+    {
+      "id": "fire",
+      "mapPrefix": "FIR",
+      "element": "Fire",
+      "city": "Emberfall",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "FIR-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "FIR-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Emberfall"
+        },
+        {
+          "id": "FIR-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Ashgrove"
+        },
+        {
+          "id": "FIR-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Cinderrest"
+        },
+        {
+          "id": "FIR-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Cinder Maw rehearsal yard"
+        },
+        {
+          "id": "FIR-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Cinder Temple"
+        },
+        {
+          "id": "FIR-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Ember Forge: Temper Timing"
+        },
+        {
+          "id": "FIR-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "Ore for Two Fires"
+        },
+        {
+          "id": "FIR-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Pressure Shift"
+        },
+        {
+          "id": "FIR-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Lower Smelter"
+        }
+      ],
+      "edges": [
+        {
+          "from": "FIR-G",
+          "to": "FIR-C",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-C",
+          "to": "FIR-T",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-T",
+          "to": "FIR-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-COMB",
+          "to": "FIR-D",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-C",
+          "to": "FIR-U",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-U",
+          "to": "FIR-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-C",
+          "to": "FIR-M",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-T",
+          "to": "FIR-R",
+          "kind": "trail"
+        },
+        {
+          "from": "FIR-COMB",
+          "to": "FIR-X",
+          "kind": "returnGate",
+          "requires": "Current",
+          "learnedIn": "water"
+        },
+        {
+          "from": "FIR-X",
+          "to": "FIR-C",
+          "kind": "shortcut",
+          "opensFrom": "FIR-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Read pulsing steam vents, then use Heat to open one of two channels. The upstream gate diverts heat away from a public walkway; the walkway is safe when the lamp turns blue.",
+      "taughtSkill": {
+        "id": "Heat",
+        "use": "Open thermal latches and redirect marked steam vents."
+      },
+      "returnDiscovery": "Turn the dry cooling wheel and cross the lower smelter. Lower a lift back into Emberfall.",
+      "quest": {
+        "id": "FIR-Q",
+        "objective": "Trace Ashgrove's missing ore shipment; return it to the forge or reopen the village kiln first. Both routes restore the public path."
+      },
+      "activity": {
+        "id": "FIR-M",
+        "description": "Match the forge bell and release before the metal goes white. On Pressure Shift replays, vents switch sequence; yield is for readable routing, not mashing."
+      },
+      "replay": {
+        "id": "FIR-R",
+        "rewardFocus": "Rare forge gear or Fire evolution crafting material"
+      },
+      "npcNotes": "Forge Squire in the yard; Hill Shepherd at Cinderrest; a Road Courier variant carries the ore lead."
+    },
+    {
+      "id": "ice",
+      "mapPrefix": "ICE",
+      "element": "Ice",
+      "city": "Frostveil",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "ICE-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "ICE-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Frostveil"
+        },
+        {
+          "id": "ICE-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Pinecrest"
+        },
+        {
+          "id": "ICE-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Frostpine"
+        },
+        {
+          "id": "ICE-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Frozen Gullet side caverns"
+        },
+        {
+          "id": "ICE-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Glacier Temple"
+        },
+        {
+          "id": "ICE-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Sled Slalom"
+        },
+        {
+          "id": "ICE-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "A Lantern for Pinecrest"
+        },
+        {
+          "id": "ICE-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Whiteout Circuit"
+        },
+        {
+          "id": "ICE-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Sealed Freight Depot"
+        }
+      ],
+      "edges": [
+        {
+          "from": "ICE-G",
+          "to": "ICE-T",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-T",
+          "to": "ICE-C",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-C",
+          "to": "ICE-M",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-T",
+          "to": "ICE-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-Q",
+          "to": "ICE-U",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-U",
+          "to": "ICE-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-COMB",
+          "to": "ICE-D",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-COMB",
+          "to": "ICE-R",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-C",
+          "to": "ICE-U",
+          "kind": "trail"
+        },
+        {
+          "from": "ICE-U",
+          "to": "ICE-X",
+          "kind": "returnGate",
+          "requires": "Heat",
+          "learnedIn": "fire"
+        },
+        {
+          "from": "ICE-X",
+          "to": "ICE-C",
+          "kind": "shortcut",
+          "opensFrom": "ICE-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Follow snow flags before accepting a slide. Frost makes marked meltwater into temporary walkways; warm reset alcoves let you retry without losing progress.",
+      "taughtSkill": {
+        "id": "Frost",
+        "use": "Freeze marked shallow water and hold cooling pistons in place."
+      },
+      "returnDiscovery": "Thaw the depot latch; use Frost to hold the opposite piston. Shovel out the town-side service door.",
+      "quest": {
+        "id": "ICE-Q",
+        "objective": "Extend the existing Pinecrest lantern job with a route that discovers a safe lookout. Keep the quest’s current completion state."
+      },
+      "activity": {
+        "id": "ICE-M",
+        "description": "Sled gates score for control, not just speed. Whiteout Circuit changes the safe ice pattern and displays it before the attempt."
+      },
+      "replay": {
+        "id": "ICE-R",
+        "rewardFocus": "Rare cold-weather gear or Ice evolution crafting material"
+      },
+      "npcNotes": "Hill Shepherd gives weather hints; the older Veteran Duelist waits at the trail shelter."
+    },
+    {
+      "id": "wind",
+      "mapPrefix": "WIND",
+      "element": "Wind",
+      "city": "Zephyr Reach",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "WIND-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "WIND-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Zephyr Reach"
+        },
+        {
+          "id": "WIND-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Windrow"
+        },
+        {
+          "id": "WIND-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Galemoor"
+        },
+        {
+          "id": "WIND-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Whisper Hollow scout course"
+        },
+        {
+          "id": "WIND-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Skyspire Temple"
+        },
+        {
+          "id": "WIND-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Kite Slalom"
+        },
+        {
+          "id": "WIND-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "The Missing Wind Sock"
+        },
+        {
+          "id": "WIND-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Three Updrafts"
+        },
+        {
+          "id": "WIND-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Lower Eyrie"
+        }
+      ],
+      "edges": [
+        {
+          "from": "WIND-G",
+          "to": "WIND-C",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-C",
+          "to": "WIND-T",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-T",
+          "to": "WIND-D",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-T",
+          "to": "WIND-M",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-T",
+          "to": "WIND-U",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-U",
+          "to": "WIND-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-U",
+          "to": "WIND-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-COMB",
+          "to": "WIND-R",
+          "kind": "trail"
+        },
+        {
+          "from": "WIND-COMB",
+          "to": "WIND-X",
+          "kind": "returnGate",
+          "requires": "Root",
+          "learnedIn": "earth"
+        },
+        {
+          "from": "WIND-X",
+          "to": "WIND-T",
+          "kind": "shortcut",
+          "opensFrom": "WIND-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Read wind socks, then use Gust on marked sails to change direction. A low suspended bridge teaches the action before the drop into Skyspire.",
+      "taughtSkill": {
+        "id": "Gust",
+        "use": "Drive marked sails, rotors, and light cargo lifts."
+      },
+      "returnDiscovery": "Grow an anchor at the empty ledge to steady a hanging bridge. Unroll an Eyrie rope back to town.",
+      "quest": {
+        "id": "WIND-Q",
+        "objective": "Find who moved the wind sock. Put it above the hidden downdraft to protect the town’s gliders."
+      },
+      "activity": {
+        "id": "WIND-M",
+        "description": "Steer a kite through rings or take the untimed practice lane. Three Updrafts changes wind direction and awards a trackable rare encounter lead."
+      },
+      "replay": {
+        "id": "WIND-R",
+        "rewardFocus": "Rare glide gear or a regional rare Wind Siegeling encounter"
+      },
+      "npcNotes": "Gale Squire races kites; Trail Scout and Lantern Squire can reappear together as a Night Patrol challenge."
+    },
+    {
+      "id": "earth",
+      "mapPrefix": "EAR",
+      "element": "Earth",
+      "city": "Rootwild",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "EAR-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "EAR-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Rootwild"
+        },
+        {
+          "id": "EAR-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Mossbank"
+        },
+        {
+          "id": "EAR-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Fernhollow"
+        },
+        {
+          "id": "EAR-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Mossroot Cavern"
+        },
+        {
+          "id": "EAR-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Rootheart Temple"
+        },
+        {
+          "id": "EAR-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Root Garden"
+        },
+        {
+          "id": "EAR-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "Which Grove Gets Water?"
+        },
+        {
+          "id": "EAR-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Burrow Routes"
+        },
+        {
+          "id": "EAR-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "High Canopy Orchard"
+        }
+      ],
+      "edges": [
+        {
+          "from": "EAR-G",
+          "to": "EAR-T",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-T",
+          "to": "EAR-C",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-C",
+          "to": "EAR-U",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-C",
+          "to": "EAR-M",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-T",
+          "to": "EAR-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-U",
+          "to": "EAR-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-COMB",
+          "to": "EAR-D",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-COMB",
+          "to": "EAR-R",
+          "kind": "trail"
+        },
+        {
+          "from": "EAR-T",
+          "to": "EAR-X",
+          "kind": "returnGate",
+          "requires": "Gust",
+          "learnedIn": "wind"
+        },
+        {
+          "from": "EAR-X",
+          "to": "EAR-U",
+          "kind": "shortcut",
+          "opensFrom": "EAR-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Grow roots from clearly marked beds to carry pressure across gaps. At a fork choose whether to raise the walkable trail or the sluice ramp, then open their connecting path.",
+      "taughtSkill": {
+        "id": "Root",
+        "use": "Grow climbable roots and anchors at marked soil."
+      },
+      "returnDiscovery": "Lift orchard baskets to pull down the canopy stairs. Open a path through the tree crown back to Mossbank.",
+      "quest": {
+        "id": "EAR-Q",
+        "objective": "Trace a blocked irrigation line, then pick which dry grove gets water first. Neither choice locks a route or reward permanently."
+      },
+      "activity": {
+        "id": "EAR-M",
+        "description": "Arrange roots to irrigate three plants. Burrow Routes changes which gates and enemies are active but keeps the entrance and return marker fixed."
+      },
+      "replay": {
+        "id": "EAR-R",
+        "rewardFocus": "Rare guard gear or Earth evolution crafting material"
+      },
+      "npcNotes": "Orchard Keeper tends the garden; Road Courier and Hill Shepherd cover the two hamlets."
+    },
+    {
+      "id": "water",
+      "mapPrefix": "WAT",
+      "element": "Water",
+      "city": "Tideglass",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "WAT-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "WAT-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Tideglass"
+        },
+        {
+          "id": "WAT-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Shellquay"
+        },
+        {
+          "id": "WAT-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Brinewatch"
+        },
+        {
+          "id": "WAT-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Drowned Grotto"
+        },
+        {
+          "id": "WAT-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Conch Vault"
+        },
+        {
+          "id": "WAT-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Tide Fishing"
+        },
+        {
+          "id": "WAT-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "Bells Beneath the Bay"
+        },
+        {
+          "id": "WAT-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Salvage Window"
+        },
+        {
+          "id": "WAT-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Mirror Bay Isle"
+        }
+      ],
+      "edges": [
+        {
+          "from": "WAT-G",
+          "to": "WAT-C",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-C",
+          "to": "WAT-T",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-T",
+          "to": "WAT-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-C",
+          "to": "WAT-M",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-T",
+          "to": "WAT-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-Q",
+          "to": "WAT-U",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-U",
+          "to": "WAT-D",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-COMB",
+          "to": "WAT-R",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-C",
+          "to": "WAT-U",
+          "kind": "trail"
+        },
+        {
+          "from": "WAT-T",
+          "to": "WAT-X",
+          "kind": "returnGate",
+          "requires": "Frost",
+          "learnedIn": "ice"
+        },
+        {
+          "from": "WAT-X",
+          "to": "WAT-U",
+          "kind": "shortcut",
+          "opensFrom": "WAT-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Switch the local tide at a marked sluice. Cross at low tide, then raise the water to float to a second dock. A return bell resets without using real time.",
+      "taughtSkill": {
+        "id": "Current",
+        "use": "Power water wheels and move floats in marked channels."
+      },
+      "returnDiscovery": "Freeze the shallow channel to the island you saw from the first dock. Lower a ferry plank back to Shellquay.",
+      "quest": {
+        "id": "WAT-Q",
+        "objective": "Recover a bell from the rescue marker and ring it at Brinewatch so the town reopens its ferry."
+      },
+      "activity": {
+        "id": "WAT-M",
+        "description": "Fishing has a tension rhythm. In Salvage Window, choose the low- or high-tide cache and fight or navigate out; the other route returns next attempt."
+      },
+      "replay": {
+        "id": "WAT-R",
+        "rewardFocus": "Rare salvage gear or a rare tidal Siegeling encounter"
+      },
+      "npcNotes": "Ferry Captain and Retired Ferryman appear together as the Ferrykeepers; Hill Shepherd adapts as a saltmarsh tender."
+    },
+    {
+      "id": "electric",
+      "mapPrefix": "ELE",
+      "element": "Electric",
+      "city": "Stormspire",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "ELE-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "ELE-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Stormspire"
+        },
+        {
+          "id": "ELE-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Copperbreak"
+        },
+        {
+          "id": "ELE-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Rainpost"
+        },
+        {
+          "id": "ELE-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Arc Drain"
+        },
+        {
+          "id": "ELE-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Thunder Relay Tower"
+        },
+        {
+          "id": "ELE-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Storm Stack"
+        },
+        {
+          "id": "ELE-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "Ground the Beacon"
+        },
+        {
+          "id": "ELE-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Rolling Blackout"
+        },
+        {
+          "id": "ELE-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Highline Observatory"
+        }
+      ],
+      "edges": [
+        {
+          "from": "ELE-G",
+          "to": "ELE-C",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-C",
+          "to": "ELE-T",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-T",
+          "to": "ELE-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-C",
+          "to": "ELE-M",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-C",
+          "to": "ELE-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-Q",
+          "to": "ELE-U",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-U",
+          "to": "ELE-D",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-COMB",
+          "to": "ELE-R",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-T",
+          "to": "ELE-U",
+          "kind": "trail"
+        },
+        {
+          "from": "ELE-D",
+          "to": "ELE-X",
+          "kind": "returnGate",
+          "requires": "Magnet",
+          "learnedIn": "metal"
+        },
+        {
+          "from": "ELE-X",
+          "to": "ELE-C",
+          "kind": "shortcut",
+          "opensFrom": "ELE-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Turn junctions so a low-voltage pulse lights the safe path before bridging the gap. Telegraph active tiles by pattern and sound as well as color.",
+      "taughtSkill": {
+        "id": "Charge",
+        "use": "Send a pulse through a marked circuit to start a device."
+      },
+      "returnDiscovery": "Pull a conductor across an insulated break. Power the observatory lift and restore its direct ride back.",
+      "quest": {
+        "id": "ELE-Q",
+        "objective": "Ask residents which signal they lost, then restore the beacon’s town and rescue channels from separate paths."
+      },
+      "activity": {
+        "id": "ELE-M",
+        "description": "Stack contacts for a streak, with a slow mode. Rolling Blackout rearranges a small network to earn crafting marks once per completed run."
+      },
+      "replay": {
+        "id": "ELE-R",
+        "rewardFocus": "Rare charge gear or Electric evolution crafting material"
+      },
+      "npcNotes": "Lantern Squire works the night shift; Forge Squire variant repairs a junction; Night Patrol can challenge near Rainpost."
+    },
+    {
+      "id": "metal",
+      "mapPrefix": "MET",
+      "element": "Metal",
+      "city": "Ironhold",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "MET-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "MET-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Ironhold"
+        },
+        {
+          "id": "MET-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Rivet Row"
+        },
+        {
+          "id": "MET-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Slagbank"
+        },
+        {
+          "id": "MET-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Loose Rail Mine"
+        },
+        {
+          "id": "MET-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Iron Foundry Depths"
+        },
+        {
+          "id": "MET-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Rail Cart Sort"
+        },
+        {
+          "id": "MET-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "The Lost Shift Ledger"
+        },
+        {
+          "id": "MET-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Shift Change"
+        },
+        {
+          "id": "MET-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Counterweight Vault"
+        }
+      ],
+      "edges": [
+        {
+          "from": "MET-G",
+          "to": "MET-T",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-T",
+          "to": "MET-C",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-C",
+          "to": "MET-U",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-C",
+          "to": "MET-M",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-T",
+          "to": "MET-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-U",
+          "to": "MET-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-COMB",
+          "to": "MET-D",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-COMB",
+          "to": "MET-R",
+          "kind": "trail"
+        },
+        {
+          "from": "MET-COMB",
+          "to": "MET-X",
+          "kind": "returnGate",
+          "requires": "Charge",
+          "learnedIn": "electric"
+        },
+        {
+          "from": "MET-X",
+          "to": "MET-C",
+          "kind": "shortcut",
+          "opensFrom": "MET-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Pull or push marked rail blocks onto paired plates. A visible weight scale shows the result before the player commits; reset levers return carts to stations.",
+      "taughtSkill": {
+        "id": "Magnet",
+        "use": "Move tagged iron blocks, rails, and counterweights."
+      },
+      "returnDiscovery": "Power the dead winch, then drag the balance block. Open the maintenance cage straight back to town.",
+      "quest": {
+        "id": "MET-Q",
+        "objective": "Find why a crew was logged in the wrong shaft, then send the correct route to Slagbank so workers unlock a storehouse."
+      },
+      "activity": {
+        "id": "MET-M",
+        "description": "Sort mine carts by destination before they arrive at a crossing. Shift Change uses a new switch order, not a new permanent layout."
+      },
+      "replay": {
+        "id": "MET-R",
+        "rewardFocus": "Rare foundry gear or Metal evolution crafting material"
+      },
+      "npcNotes": "Forge Squire is an apprentice; the retired Ferryman silhouette can be an older rail foreman variant later."
+    },
+    {
+      "id": "poison",
+      "mapPrefix": "POI",
+      "element": "Poison",
+      "city": "Venomfen",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "POI-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "POI-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Venomfen"
+        },
+        {
+          "id": "POI-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Sporecross"
+        },
+        {
+          "id": "POI-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Reedwick"
+        },
+        {
+          "id": "POI-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Sourmire Warrens"
+        },
+        {
+          "id": "POI-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Glassroot Conservatory"
+        },
+        {
+          "id": "POI-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Apothecary Blend"
+        },
+        {
+          "id": "POI-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "The Missing Dose"
+        },
+        {
+          "id": "POI-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Bloom Watch"
+        },
+        {
+          "id": "POI-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "High Reed Nursery"
+        }
+      ],
+      "edges": [
+        {
+          "from": "POI-G",
+          "to": "POI-C",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-C",
+          "to": "POI-T",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-T",
+          "to": "POI-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-C",
+          "to": "POI-M",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-T",
+          "to": "POI-U",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-U",
+          "to": "POI-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-COMB",
+          "to": "POI-D",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-COMB",
+          "to": "POI-R",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-U",
+          "to": "POI-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "POI-U",
+          "to": "POI-X",
+          "kind": "returnGate",
+          "requires": "Gust",
+          "learnedIn": "wind"
+        },
+        {
+          "from": "POI-X",
+          "to": "POI-T",
+          "kind": "shortcut",
+          "opensFrom": "POI-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Use vents and a Filter action to cross tagged spore lanes. Safe islands remain visible, and refills reset at each breathe point rather than consuming an inventory item.",
+      "taughtSkill": {
+        "id": "Filter",
+        "use": "Clear marked mist pockets or recover safe passage through them."
+      },
+      "returnDiscovery": "Turn the bellows uphill to clear the reed nursery. Drop a dry footbridge to Sporecross.",
+      "quest": {
+        "id": "POI-Q",
+        "objective": "Follow colored trail knots to locate a traveler’s missing remedy, then choose delivery by skiff or by the newly cleared footpath."
+      },
+      "activity": {
+        "id": "POI-M",
+        "description": "Deduce a requested scent blend from three hints. Bloom Watch rotates spore lanes and tracks where a rare fen Siegeling has been seen."
+      },
+      "replay": {
+        "id": "POI-R",
+        "rewardFocus": "Rare antidote gear or a rare fen Siegeling encounter"
+      },
+      "npcNotes": "Orchard Keeper variant as herblore mentor; Trail Scout flags the safe lanes."
+    },
+    {
+      "id": "light",
+      "mapPrefix": "LIT",
+      "element": "Light",
+      "city": "Dawnhaven",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "LIT-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "LIT-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Dawnhaven"
+        },
+        {
+          "id": "LIT-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Sunstep"
+        },
+        {
+          "id": "LIT-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Bell Terrace"
+        },
+        {
+          "id": "LIT-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Gleam Quarry"
+        },
+        {
+          "id": "LIT-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Temple of the First Lantern"
+        },
+        {
+          "id": "LIT-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Prism Mosaics"
+        },
+        {
+          "id": "LIT-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "A Light Through the Window"
+        },
+        {
+          "id": "LIT-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "First Light Circuit"
+        },
+        {
+          "id": "LIT-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Moonless Cloister"
+        }
+      ],
+      "edges": [
+        {
+          "from": "LIT-G",
+          "to": "LIT-C",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-C",
+          "to": "LIT-T",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-T",
+          "to": "LIT-D",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-C",
+          "to": "LIT-M",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-T",
+          "to": "LIT-U",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-U",
+          "to": "LIT-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-U",
+          "to": "LIT-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-COMB",
+          "to": "LIT-R",
+          "kind": "trail"
+        },
+        {
+          "from": "LIT-D",
+          "to": "LIT-X",
+          "kind": "returnGate",
+          "requires": "Veil",
+          "learnedIn": "shadow"
+        },
+        {
+          "from": "LIT-X",
+          "to": "LIT-C",
+          "kind": "shortcut",
+          "opensFrom": "LIT-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Walk a beam along marked receivers to create temporary light bridges. Use shapes and lit outlines to identify destinations independent of hue.",
+      "taughtSkill": {
+        "id": "Prism",
+        "use": "Redirect marked light beams to power receivers and reveal paths."
+      },
+      "returnDiscovery": "Cross the unlit portion of the cloister, then light its hidden receiver. Unbolt the stair to the city.",
+      "quest": {
+        "id": "LIT-Q",
+        "objective": "Repair a prism window and point its light toward the infirmary so the pilgrim can reopen it."
+      },
+      "activity": {
+        "id": "LIT-M",
+        "description": "Solve postcard-size prism mosaics without a timer. First Light Circuit rearranges receiver order and scores moves over speed."
+      },
+      "replay": {
+        "id": "LIT-R",
+        "rewardFocus": "Rare healing gear or Light evolution crafting material"
+      },
+      "npcNotes": "Veteran Duelist oversees the circuit; Orchard Keeper variant runs the infirmary garden."
+    },
+    {
+      "id": "shadow",
+      "mapPrefix": "SHA",
+      "element": "Shadow",
+      "city": "Gloamwood",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "SHA-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "SHA-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Gloamwood"
+        },
+        {
+          "id": "SHA-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Wickshade"
+        },
+        {
+          "id": "SHA-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Nightmarket"
+        },
+        {
+          "id": "SHA-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Veilbreak Woods"
+        },
+        {
+          "id": "SHA-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "The Unlit Archive"
+        },
+        {
+          "id": "SHA-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Lantern Hide and Seek"
+        },
+        {
+          "id": "SHA-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "Three Familiar Shadows"
+        },
+        {
+          "id": "SHA-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Moving Cover"
+        },
+        {
+          "id": "SHA-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Sunshaft Archives"
+        }
+      ],
+      "edges": [
+        {
+          "from": "SHA-G",
+          "to": "SHA-U",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-U",
+          "to": "SHA-C",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-C",
+          "to": "SHA-T",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-C",
+          "to": "SHA-M",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-T",
+          "to": "SHA-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-COMB",
+          "to": "SHA-D",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-COMB",
+          "to": "SHA-R",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-U",
+          "to": "SHA-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-Q",
+          "to": "SHA-T",
+          "kind": "trail"
+        },
+        {
+          "from": "SHA-D",
+          "to": "SHA-X",
+          "kind": "returnGate",
+          "requires": "Prism",
+          "learnedIn": "light"
+        },
+        {
+          "from": "SHA-X",
+          "to": "SHA-U",
+          "kind": "shortcut",
+          "opensFrom": "SHA-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Switch between shade and lit paths with clearly outlined safe pools. Veil bridges marked shadow seams; leaving cover returns Bob to the last safe pool.",
+      "taughtSkill": {
+        "id": "Veil",
+        "use": "Cross marked shadow seams and interact with sheltered switches."
+      },
+      "returnDiscovery": "Angle a beam to read a buried map by its shadow. Open the archive’s return hatch back into Nightmarket.",
+      "quest": {
+        "id": "SHA-Q",
+        "objective": "Use silhouette clues to reunite three wandering lantern carriers without confusing their overlapping routes."
+      },
+      "activity": {
+        "id": "SHA-M",
+        "description": "Find hidden siblings by pattern and sound in an untimed practice mode. Moving Cover rotates lantern routes and rewards an encounter lead."
+      },
+      "replay": {
+        "id": "SHA-R",
+        "rewardFocus": "Rare stealth gear or a rare nocturnal Siegeling encounter"
+      },
+      "npcNotes": "Trail Scout and Lantern Squire make a Night Patrol rematch; Road Courier variant carries clues."
+    },
+    {
+      "id": "psychic",
+      "mapPrefix": "PSY",
+      "element": "Psychic",
+      "city": "Dreamfold",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "PSY-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "PSY-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Dreamfold"
+        },
+        {
+          "id": "PSY-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Glasswake"
+        },
+        {
+          "id": "PSY-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Pillowcross"
+        },
+        {
+          "id": "PSY-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "Fractured Gallery"
+        },
+        {
+          "id": "PSY-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "The Folded Observatory"
+        },
+        {
+          "id": "PSY-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Dream Tile Match"
+        },
+        {
+          "id": "PSY-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "The Letter With No Address"
+        },
+        {
+          "id": "PSY-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "False Paths"
+        },
+        {
+          "id": "PSY-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Locked Memory Annex"
+        }
+      ],
+      "edges": [
+        {
+          "from": "PSY-G",
+          "to": "PSY-C",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-C",
+          "to": "PSY-T",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-T",
+          "to": "PSY-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-COMB",
+          "to": "PSY-D",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-C",
+          "to": "PSY-M",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-C",
+          "to": "PSY-U",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-U",
+          "to": "PSY-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-U",
+          "to": "PSY-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-COMB",
+          "to": "PSY-R",
+          "kind": "trail"
+        },
+        {
+          "from": "PSY-D",
+          "to": "PSY-X",
+          "kind": "returnGate",
+          "requires": "Spirit",
+          "learnedIn": "undead"
+        },
+        {
+          "from": "PSY-X",
+          "to": "PSY-T",
+          "kind": "shortcut",
+          "opensFrom": "PSY-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Some doors share a shape but link to different halls. Use Echo at a marked node to preview its true partner. A fixed return arch never changes.",
+      "taughtSkill": {
+        "id": "Echo",
+        "use": "Reveal linked destinations and hidden routes at marked anchors."
+      },
+      "returnDiscovery": "Ask the caretaker’s echo to turn the annex key and fix one shortcut back to Glasswake.",
+      "quest": {
+        "id": "PSY-Q",
+        "objective": "Use the letter's physical clues to match a resident, then show what changes after they remember; no random guessing required."
+      },
+      "activity": {
+        "id": "PSY-M",
+        "description": "Mark pairs on a board that the player can relaunch freely. False Paths generates new door pairings from a small validated set."
+      },
+      "replay": {
+        "id": "PSY-R",
+        "rewardFocus": "Rare focus gear or Psychic evolution crafting material"
+      },
+      "npcNotes": "The Veteran Duelist appears as a memory mentor, with a Road Courier variant as the letter keeper."
+    },
+    {
+      "id": "undead",
+      "mapPrefix": "UND",
+      "element": "Undead",
+      "city": "Hollow March",
+      "status": "concept",
+      "nodes": [
+        {
+          "id": "UND-G",
+          "kind": "entry",
+          "icon": "🚪",
+          "name": "Road or regional gate"
+        },
+        {
+          "id": "UND-C",
+          "kind": "city",
+          "icon": "🏙️",
+          "name": "Hollow March"
+        },
+        {
+          "id": "UND-T",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Bellrest"
+        },
+        {
+          "id": "UND-U",
+          "kind": "town",
+          "icon": "🏘️",
+          "name": "Lantern Barrow"
+        },
+        {
+          "id": "UND-COMB",
+          "kind": "combat",
+          "icon": "⚔️",
+          "name": "March of Mounds"
+        },
+        {
+          "id": "UND-D",
+          "kind": "dungeon",
+          "icon": "🏛️",
+          "name": "Crypt of the Last Watch"
+        },
+        {
+          "id": "UND-M",
+          "kind": "leisure",
+          "icon": "🎮",
+          "name": "Grave Bell Ensemble"
+        },
+        {
+          "id": "UND-Q",
+          "kind": "sideQuest",
+          "icon": "📜",
+          "name": "The Watch That Never Ended"
+        },
+        {
+          "id": "UND-R",
+          "kind": "replayTrial",
+          "icon": "🔁",
+          "name": "Chimes of the Watch"
+        },
+        {
+          "id": "UND-X",
+          "kind": "returnCache",
+          "icon": "💎",
+          "name": "Names Beneath the Bell"
+        }
+      ],
+      "edges": [
+        {
+          "from": "UND-G",
+          "to": "UND-T",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-T",
+          "to": "UND-C",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-C",
+          "to": "UND-U",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-C",
+          "to": "UND-M",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-T",
+          "to": "UND-Q",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-U",
+          "to": "UND-COMB",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-COMB",
+          "to": "UND-D",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-COMB",
+          "to": "UND-R",
+          "kind": "trail"
+        },
+        {
+          "from": "UND-U",
+          "to": "UND-X",
+          "kind": "returnGate",
+          "requires": "Echo",
+          "learnedIn": "psychic"
+        },
+        {
+          "from": "UND-X",
+          "to": "UND-T",
+          "kind": "shortcut",
+          "opensFrom": "UND-X",
+          "saved": true
+        }
+      ],
+      "localPuzzle": "Map out which spirits respond to each bell. Spirit lets Bob interact with their markers and open paired stair gates; inscriptions stay readable without audio.",
+      "taughtSkill": {
+        "id": "Spirit",
+        "use": "Speak to marked echoes and open spirit mechanisms."
+      },
+      "returnDiscovery": "Recover the missing section of the watch list by tracing two true names. Clear an ossuary stair to Bellrest.",
+      "quest": {
+        "id": "UND-Q",
+        "objective": "Find who the Last Watch was waiting for. Deliver their message, then help the watch stand down on their own terms."
+      },
+      "activity": {
+        "id": "UND-M",
+        "description": "Play short call-and-response bell patterns with a visual beat guide. Only the optional ranked replay uses a timer; practice teaches each phrase."
+      },
+      "replay": {
+        "id": "UND-R",
+        "rewardFocus": "Rare ward gear or Undead evolution crafting material"
+      },
+      "npcNotes": "Hill Shepherd as a caretaker variant, Lantern Squire as a bellkeeper, the Ferryman as an elder guide at the crossing."
+    }
+  ]
+}
