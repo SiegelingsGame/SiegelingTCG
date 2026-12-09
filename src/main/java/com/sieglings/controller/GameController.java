@@ -973,6 +973,7 @@ public class GameController {
             campaign.put("official", gs.isCampaignOfficial());
             campaign.put("wipeWin", gs.isCampaignWipeWin());
             campaign.put("coalition", gs.getCampaignCoalitionBonus());
+            if (gs.isGameOver()) campaign.put("results", gs.getAdventureArenaResults());
             resp.put("campaign", campaign);
         }
         resp.put("multiplayer", roomId != null);

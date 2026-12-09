@@ -8824,6 +8824,7 @@ function setGameOverOverlayVisible(visible) {
 
 function resetGameOverOverlayState() {
     setGameOverOverlayVisible(false);
+    window.AdventureBattleResults?.close();
     const overlay = document.getElementById('gameOverOverlay');
     if (overlay) delete overlay.dataset.soundPlayed;
     lastEndGameNoticeSeq = 0;
@@ -8883,6 +8884,28 @@ function renderGameOverOverlay() {
     }
     if (tutorialMatchActive && result === 'WIN' && authState?.token) {
         void claimTutorialReward();
+    }
+
+    if (gameState.campaign && window.AdventureBattleResults) {
+        const campaign = gameState.campaign;
+        const theme = campaign.results || {};
+        const stats = endScreen.stats || {};
+        window.AdventureBattleResults.show({
+            mode: 'arena',
+            theme: theme.element || gameState.enemy?.trainer?.element,
+            location: theme.landName,
+            encounter: campaign.encounter,
+            outcome: result,
+            companion: theme.companion,
+            stats: [
+                ['Turns', endScreen.turns ?? gameState.turnNumber],
+                ['Foes defeated', stats.siegelingsDefeated],
+                ['Your HP', stats.yourHealth],
+                ['Opponent HP', stats.opponentHealth]
+            ],
+            onContinue: returnToCampaign
+        });
+        return;
     }
 
     overlay.dataset.result = result.toLowerCase();
@@ -21081,6 +21104,7 @@ function renderBattleGameToText() {
     );
     return JSON.stringify({
         mode: 'battle',
+        battleResults: window.AdventureBattleResults?.snapshot() || null,
         coordinates: '3x3 boards; row 0 is back, row 2 is front, columns increase left-to-right',
         phase: gameState.currentPhase,
         turn: gameState.turnNumber,

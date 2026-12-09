@@ -1,6 +1,8 @@
 package com.sieglings.campaign;
 
 import com.sieglings.adventure.CampaignWildSupport;
+import com.sieglings.model.GameState;
+import com.sieglings.model.enums.Element;
 import com.sieglings.service.CardDefinitionService;
 import com.sieglings.service.GameService;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +18,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -260,7 +263,12 @@ class CampaignServiceTest {
 
         assertEquals(opening, campaign.wildBattle(run.token));
         int initialGold = run.gold;
-        assertEquals(victory, campaign.wildPlay(run.token, "card-1", "enemy-2"));
+        Map<String, Object> finalView = campaign.wildPlay(run.token, "card-1", "enemy-2");
+        assertEquals(victory.get("battle"), finalView.get("battle"));
+        Map<?, ?> results = assertInstanceOf(Map.class, finalView.get("campaignResults"));
+        assertEquals("Fawny", results.get("encounter"));
+        assertEquals(8, results.get("goldEarned"));
+        assertEquals("fawny", assertInstanceOf(GameState.AdventureCompanion.class, results.get("companion")).id());
         verify(wildSupport).play(eq(run.token), eq("card-1"), eq("enemy-2"), any());
         assertTrue(run.roster.contains("fawny"));
         assertTrue(run.siegeSquad.contains("fawny"));
@@ -334,10 +342,14 @@ class CampaignServiceTest {
         campaign.setArea(run.token, "wildlands");
         assertThrows(IllegalArgumentException.class, () ->
                 campaign.startArena(run.token, "rival", null, null, "water"));
+        GameState match = new GameState();
         when(gameService.newCampaignGame(any(), any(), eq("Milo"), eq(false), eq(true), eq(0)))
-                .thenReturn(new GameService.SoloHandle("battle-1", null));
+                .thenReturn(new GameService.SoloHandle("battle-1", match));
 
         assertEquals("battle-1", campaign.startArena(run.token, "rival", null, null, "ice"));
+        assertEquals(Element.ICE, match.getAdventureArenaResults().element());
+        assertEquals("Frostveil", match.getAdventureArenaResults().landName());
+        assertEquals("sundile", match.getAdventureArenaResults().companion().id());
         assertEquals("ice", run.pendingArenaLandId);
         assertEquals("wildlands", run.pendingArenaArea);
         finishBattle(run, true);
