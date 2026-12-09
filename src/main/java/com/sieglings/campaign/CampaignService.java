@@ -717,6 +717,7 @@ public class CampaignService {
             List<String> playerIds = new ArrayList<>(run.arenaPreset.subList(0, n));
             List<GameService.GauntletPlacement> playerBoard = presetPlacements(run, playerIds);
             List<Card> playerDeck = playerStrategyDeck(run, n);
+            addEvolutionCards(playerDeck, playerBoard);
 
             TrainerCard playerTrainer = cardDefs.getActiveTrainerById(run.trainerId)
                     .map(t -> gameService.leveledTrainer(t, run.level))
@@ -1782,6 +1783,32 @@ public class CampaignService {
             cardDefs.findCardCopy(id).map(Card::getElement).filter(e -> e != null && e != Element.NEUTRAL).ifPresent(els::add);
         }
         return els;
+    }
+
+    /**
+     * Strategy-only decks left fielded Siegelings unable to evolve: each fielded
+     * Siegeling's full later evolution line goes into the deck (one copy per stage).
+     */
+    private void addEvolutionCards(List<Card> deck, List<GameService.GauntletPlacement> board) {
+        Map<String, List<SieglingCard>> evolvesTo = new LinkedHashMap<>();
+        for (Card card : cardDefs.getDeckBuilderCatalog()) {
+            if (card instanceof SieglingCard s && s.isEvolutionCard()) {
+                evolvesTo.computeIfAbsent(s.getEvolvesFromId(), k -> new ArrayList<>()).add(s);
+            }
+        }
+        java.util.Set<String> added = new java.util.HashSet<>();
+        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+        for (GameService.GauntletPlacement p : board) {
+            if (p != null && p.card() != null) queue.add(p.card().getId());
+        }
+        while (!queue.isEmpty()) {
+            for (SieglingCard evo : evolvesTo.getOrDefault(queue.poll(), List.of())) {
+                if (!added.add(evo.getId())) continue;
+                cardDefs.findCardCopy(evo.getId()).ifPresent(deck::add);
+                queue.add(evo.getId());
+            }
+        }
+        java.util.Collections.shuffle(deck);
     }
 
     /** The player's Arena support deck: their learned cards, repeated to fill a deck of 8 + party size. */
