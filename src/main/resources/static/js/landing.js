@@ -1909,6 +1909,13 @@
     // very next page load asks the player to sign in all over again.
     const COOKIE_AUTH_CONFIRMED_KEY = 'sieglingsCookieAuthConfirmed';
     const POST_LOGIN_DESTINATION = '/home';
+    // Into the game through the music shell where it is on, so the song carries
+    // on (music-shell.js); a plain navigation otherwise.
+    function goTo(url) {
+        const shell = window.SiegelingsMusicShell;
+        if (shell && shell.go(url)) return;
+        window.location.assign(url);
+    }
 
     function cookieAuthConfirmed() {
         try {
@@ -2094,7 +2101,7 @@
                     AUTH_TOKEN_KEY,
                     (cookieAuthConfirmed() && !isStandalonePWA()) ? COOKIE_SESSION_VALUE : data.token
                 );
-                window.location.assign(POST_LOGIN_DESTINATION);
+                goTo(POST_LOGIN_DESTINATION);
             } catch (_networkError) {
                 showError('Network error. Check your connection and try again.');
             } finally {
@@ -2281,7 +2288,7 @@
             picker.open({
                 onArena: () => {
                     queueArenaLoadout();
-                    window.location.href = '/play';
+                    goTo('/play');
                 }
             });
         });
@@ -2355,10 +2362,13 @@
         if (!sync || typeof sync.onCatalogPublished !== 'function') return;
         let stale = false;
         const refresh = () => {
-            if (document.hidden) { stale = true; return; }
+            // A game page open over the landing (music-shell.js) is not interrupted;
+            // the landing catches up when it is shown again.
+            if (document.hidden || document.documentElement.classList.contains('sg-shell-open')) { stale = true; return; }
             window.setTimeout(() => window.location.reload(), 600);
         };
         sync.onCatalogPublished(refresh);
+        window.addEventListener('sg-shell-close', () => { if (stale) refresh(); });
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden && stale) refresh();
         });
