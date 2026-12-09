@@ -476,6 +476,8 @@ public class SiegeCombatEngine {
 
         expireShields(battle, Side.PLAYER);
         expireBuffs(battle, Side.PLAYER);
+        // The warband's own turn is here: last turn's Stun immunity lapses.
+        for (Combatant ally : battle.living(Side.PLAYER)) ally.setStunGuard(false);
 
         // Wither (Undead): clamp HP as if max were lower, then clear — mirrors
         // the battle-table Setup tick with Siege's turn-open cadence.
@@ -847,6 +849,7 @@ public class SiegeCombatEngine {
     private String vanguardUltimate(SiegeRun run, SiegeBattle battle, Combatant knight, int speed) {
         int stunned = 0;
         for (Combatant foe : battle.living(Side.ENEMY)) {
+            if (foe.isStunGuarded()) continue;
             foe.applyStatus(StatusKind.STUN, 1);
             foe.setIntent(null);
             stunned++;
@@ -948,6 +951,7 @@ public class SiegeCombatEngine {
         for (Combatant ally : battle.living(Side.PLAYER)) {
             if (ally.has(StatusKind.STUN)) {
                 ally.clearStatus(StatusKind.STUN);
+                ally.setStunGuard(true);
                 battle.event("status-consumed", "targetId", ally.getId(), "status", "STUN");
             }
         }
@@ -1357,6 +1361,10 @@ public class SiegeCombatEngine {
         if (!target.isAlive()) {
             return;
         }
+        if (status == StatusKind.STUN && target.isStunGuarded()) {
+            battle.log(target.getName() + " shrugs off the stun (just recovered).");
+            return;
+        }
         // Ice Slow reapplication freezes (Stun) — Siege's stand-in for Chill→Freeze.
         boolean freezeFromSlow = status == StatusKind.SLOW && target.has(StatusKind.SLOW);
 
@@ -1370,7 +1378,7 @@ public class SiegeCombatEngine {
         battle.event("status", "targetId", target.getId(), "status", status.name());
         battle.log(target.getName() + " is " + statusVerb(status) + "!");
 
-        if (freezeFromSlow) {
+        if (freezeFromSlow && !target.isStunGuarded()) {
             target.applyStatus(StatusKind.STUN, 2);
             battle.event("status", "targetId", target.getId(), "status", "STUN");
             battle.log(target.getName() + " freezes solid!");
@@ -1464,6 +1472,7 @@ public class SiegeCombatEngine {
         expireBuffs(battle, Side.ENEMY);
         for (Combatant foe : battle.living(Side.ENEMY)) {
             tickWither(battle, foe);
+            foe.setStunGuard(false);
         }
         List<Combatant> foes = new ArrayList<>(battle.living(Side.ENEMY));
         foes.sort(Comparator.comparingInt(Combatant::effectiveSpeed).reversed());
@@ -1472,6 +1481,7 @@ public class SiegeCombatEngine {
             if (!foe.isAlive() || battle.isOver()) break;
             if (foe.has(StatusKind.STUN)) {
                 foe.clearStatus(StatusKind.STUN);
+                foe.setStunGuard(true);
                 battle.event("stunned", "sourceId", foe.getId());
                 battle.log(foe.getName() + " is stunned and skips its action.");
                 battle.turnEntry("foe", foe.getName(), null, -1, "Stunned — skips its action");

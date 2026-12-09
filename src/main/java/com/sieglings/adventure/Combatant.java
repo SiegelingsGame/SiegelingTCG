@@ -341,7 +341,17 @@ class Combatant {
 
     boolean has(StatusKind kind) { return statuses.getOrDefault(kind, 0) > 0; }
 
+    /**
+     * Set when this unit loses an action to Stun; blocks re-stuns until the unit's
+     * own next turn opens, so Stun can never chain into a lock.
+     */
+    private boolean stunGuard;
+
+    boolean isStunGuarded() { return stunGuard; }
+    void setStunGuard(boolean stunGuard) { this.stunGuard = stunGuard; }
+
     void applyStatus(StatusKind kind, int rounds) {
+        if (kind == StatusKind.STUN && stunGuard) return;
         statuses.merge(kind, rounds, Math::max);
     }
 
