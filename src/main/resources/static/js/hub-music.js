@@ -110,7 +110,7 @@
     try {
       localStorage.setItem(RESUME_KEY, JSON.stringify({
         order: order, pos: pos,
-        t: ctx ? hubSeek : (audio && audio.currentTime ? Math.round(audio.currentTime * 10) / 10 : pendingSeek),
+        t: ctx ? hubSeek : (!retunePending && audio && audio.currentTime ? Math.round(audio.currentTime * 10) / 10 : pendingSeek),
         // Only a song that was sounding keeps running through the page change.
         playing: Boolean(!ctx && audio && !audio.paused),
         queue: queue,
@@ -151,10 +151,12 @@
   var fadeIn = false;          // the next start continues a song, so it swells in
 
   // Continuing mid-song after a page change: ramp up instead of cutting in.
+  var swellMs = 900;
   function swellIn() {
     if (!fadeIn || !audio) return;
     fadeIn = false;
-    var start = Date.now(), DURATION = 900;
+    var start = Date.now(), DURATION = swellMs;
+    swellMs = 900;
     audio.volume = 0;
     (function tick() {
       var k = Math.min(1, (Date.now() - start) / DURATION);
@@ -265,12 +267,11 @@
     });
     if (!list.length) { clearContext(); return; }
     ensureAudio();
-    if (!ctx) hubSeek = audio.currentTime ? Math.floor(audio.currentTime) : pendingSeek;
+    if (!ctx) hubSeek = (!retunePending && audio.currentTime) ? Math.floor(audio.currentTime) : pendingSeek;
     dismissed = null;
     ctx = { id: id, list: list, at: 0, label: label || '' };
     pendingSeek = 0;
-    load();
-    if (on) play(); else paint();
+    retune();
   }
 
   function clearContext() {
@@ -279,6 +280,45 @@
     ctx = null;
     ensureAudio();
     pendingSeek = hubSeek;
+    retune();
+  }
+
+  /* A scene change (into a battle, the Arena, a Siege land, out again) dips
+     the old song out and swells the new one in, rather than cutting. A song
+     that is not sounding just switches. iOS keeps page audio at full volume,
+     so there it is a short pause and a clean cut. Audio only: nothing here
+     touches the page or its layout. */
+  var FADE_OUT_MS = 320;
+  var SCENE_SWELL_MS = 700;
+  var fadeTimer = 0;
+  var retunePending = false;
+  function stopFade() {
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = 0; }
+  }
+  function retune() {
+    ensureAudio();
+    stopFade();
+    if (!on || !started || audio.paused) {
+      retunePending = false;
+      load();
+      if (on) play(); else paint();
+      return;
+    }
+    retunePending = true;
+    paint();
+    var from = audio.volume, t0 = Date.now();
+    fadeTimer = setInterval(function () {
+      var k = Math.min(1, (Date.now() - t0) / FADE_OUT_MS);
+      try { audio.volume = from * (1 - k); } catch (e) { /* read-only volume */ }
+      if (k >= 1) finishRetune();
+    }, 30);
+  }
+  function finishRetune() {
+    stopFade();
+    if (!retunePending) return;
+    retunePending = false;
+    fadeIn = true;
+    swellMs = SCENE_SWELL_MS;
     load();
     if (on) play(); else paint();
   }
@@ -290,6 +330,8 @@
     audio.volume = VOLUME;
     audio.addEventListener('ended', function () {
       if (!on) return;
+      // The old song ran out during a scene switch's fade: finish the switch.
+      if (retunePending) { finishRetune(); return; }
       if (repeat === 'one') {
         try { audio.currentTime = 0; } catch (e) { /* not seekable */ }
         play();
@@ -322,7 +364,11 @@
   }
 
   function load() {
+    // Any switch replaces one still fading out.
+    stopFade();
+    retunePending = false;
     audio.src = current().src;
+    if (!fadeIn) { try { audio.volume = VOLUME; } catch (e) { /* read-only */ } }
   }
 
   function play() {
