@@ -348,6 +348,70 @@ class CampaignServiceTest {
     }
 
     @Test
+    void optionalDuoSharesOneArenaAndPaysOnlyOnce() {
+        CampaignRun run = runWith();
+        assertThrows(IllegalArgumentException.class, () ->
+                campaign.startArena(run.token, "challenger", null, null, null, "ferrykeepers"));
+        campaign.setArea(run.token, "wildlands");
+        assertTrue(CampaignChallengers.view(run).isEmpty(), "the foil keeps the first battle");
+        run.sparDone = true;
+        assertThrows(IllegalArgumentException.class, () ->
+                campaign.startArena(run.token, "challenger", null, null, null, "forge-squire"));
+        assertThrows(IllegalArgumentException.class, () ->
+                campaign.startArena(run.token, "challenger", null, null, null, "retired-ferryman"));
+
+        var cacty = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("cacty").orElseThrow();
+        var sundile = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("sundile").orElseThrow();
+        cacty.setElement(com.sieglings.model.enums.Element.EARTH);
+        sundile.setElement(com.sieglings.model.enums.Element.WATER);
+        when(cardDefs.getDeckBuilderCatalog()).thenReturn(List.of(sundile, cacty));
+        when(gameService.newCampaignGame(any(), any(), eq("The Ferrykeepers"), eq(false), eq(true), eq(0)))
+                .thenReturn(new GameService.SoloHandle("battle-1", null));
+        int gold = run.gold, xp = run.xp;
+        assertEquals("battle-1", campaign.startArena(run.token, "challenger", null, null, null, "ferrykeepers"));
+        assertEquals("ferrykeepers", run.pendingChallengerId);
+        var foe = org.mockito.ArgumentCaptor.forClass(GameService.GauntletSide.class);
+        verify(gameService).newCampaignGame(any(), foe.capture(), eq("The Ferrykeepers"), eq(false), eq(true), eq(0));
+        assertEquals("The Ferrykeepers", foe.getValue().name());
+        assertEquals(List.of("sundile", "cacty"), foe.getValue().board().stream().map(p -> p.card().getId()).toList());
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals("wildlands", run.area);
+        assertEquals(gold + 18, run.gold);
+        assertEquals(xp + 40, run.xp);
+        assertEquals(java.util.Set.of("ferrykeepers"), run.clearedChallengers);
+        assertTrue(run.clearedRivalLandIds.isEmpty(), "no main-story unlocks");
+        assertNull(run.pendingChallengerId);
+
+        campaign.startArena(run.token, "challenger", null, null, null, "ferrykeepers");
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals(gold + 18, run.gold);
+        assertEquals(xp + 40, run.xp);
+        assertTrue(run.lastMessage.contains("rematch"));
+    }
+
+    @Test
+    void challengerCatalogHasTenActorsAndTwoSharedMatchIds() {
+        CampaignRun run = runWith();
+        run.sparDone = true;
+        int actorCount = 0, pairCount = 0;
+        for (String area : List.of("wildlands", "fire", "wind")) {
+            run.area = area;
+            for (Map<String, Object> match : CampaignChallengers.view(run)) {
+                var members = (List<?>) match.get("members");
+                actorCount += members.size();
+                pairCount += members.size() == 2 ? 1 : 0;
+            }
+        }
+        assertEquals(10, actorCount);
+        assertEquals(2, pairCount);
+        run.area = "wildlands";
+        run.interior = "cinder-maw";
+        assertTrue(CampaignChallengers.view(run).isEmpty());
+    }
+
+    @Test
     void beatingALandsLegendaryEarnsItsSigil() {
         CampaignRun run = runWith();
         run.pendingArenaKind = CampaignRun.ArenaKind.LEGENDARY;

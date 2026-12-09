@@ -10,10 +10,16 @@
     ['lady pyla', 'pyla'], ['ser airek', 'ser-airek'], ['glacia', 'glacia'],
     ['tweeg', 'tweeg/portrait.webp'], ['raider', 'raider/portrait.webp']
   ]);
+  var CHALLENGER_PORTRAITS = new Set([
+    'orchard keeper', 'road courier', 'forge squire', 'gale squire', 'veteran duelist', 'hill shepherd',
+    'ferry captain', 'retired ferryman', 'trail scout', 'lantern squire'
+  ]);
   var NON_SPEAKER = /^(?:narration|narrator|scene|townsfolk|unknown|new knight|\?+)$/i;
 
   function portraitFor(speaker) {
-    var id = PORTRAITS.get(speaker.toLowerCase());
+    var key = speaker.toLowerCase();
+    if (CHALLENGER_PORTRAITS.has(key)) return '/img/sprites/challengers/' + key.replace(/ /g, '-') + '/dialogue.webp';
+    var id = PORTRAITS.get(key);
     if (!id) return '';
     return '/img/sprites/' + (id.indexOf('/') < 0 ? id + '/dialogue.webp' : id);
   }

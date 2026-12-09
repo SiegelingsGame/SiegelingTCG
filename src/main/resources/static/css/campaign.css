@@ -874,6 +874,8 @@ html[data-cm-filter="noir"] .cm-ow-gl { filter: grayscale(1) contrast(1.18); }
 #screenPreset { gap: 8px; }
 #screenPreset > * { flex: 0 0 auto; min-width: 0; }
 .cm-pre-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.cm-pre-opponent { width: clamp(52px, 20vw, 116px); max-height: 62px; object-fit: contain; flex: 0 0 auto; }
+.cm-pre-opponent[hidden] { display: none; }
 .cm-pre-count {
   font-family: var(--cm-serif); font-size: 22px; color: var(--cm-gold);
   padding: 2px 12px; border-radius: 999px; border: 1px solid var(--cm-line-strong); background: var(--cm-panel);

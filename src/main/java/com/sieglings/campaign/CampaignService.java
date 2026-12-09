@@ -649,13 +649,22 @@ public class CampaignService {
     }
 
     public String startArena(String token, String kindRaw, String wildCardId, String area, String roadLandId) {
+        return startArena(token, kindRaw, wildCardId, area, roadLandId, null);
+    }
+
+    public String startArena(String token, String kindRaw, String wildCardId, String area, String roadLandId,
+                             String challengerId) {
         CampaignRun run = require(token);
         synchronized (run) {
             settleArenaIfNeeded(run);
             ArenaKind kind = parseKind(kindRaw);
             String fightArea = run.area;
             String battleLandId = run.currentLandId;
-            if (roadLandId != null) {
+            CampaignChallengers.Challenge challenger = null;
+            if (kind == ArenaKind.CHALLENGER) {
+                requireWalking(run);
+                challenger = CampaignChallengers.require(challengerId, run);
+            } else if (roadLandId != null) {
                 requirePhase(run, Phase.WORLD, Phase.AKHAR_READY);
                 if (kind != ArenaKind.RIVAL || !"wildlands".equals(run.area)
                         || !CampaignContent.SANCTUARY_NPC_KNIGHTS.containsValue(roadLandId)
@@ -714,13 +723,14 @@ public class CampaignService {
                     .orElse(null);
 
             String landId = kind == ArenaKind.AKHAR || kind == ArenaKind.WILD ? null : battleLandId;
-            EncounterSpec enemy = kind == ArenaKind.WILD ? wildEncounter(run, fightArea, wildCardId)
+            EncounterSpec enemy = challenger != null ? challengerEncounter(challenger, n)
+                    : kind == ArenaKind.WILD ? wildEncounter(run, fightArea, wildCardId)
                     : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId)
                     : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
                     : kind == ArenaKind.OUTER ? outerKnightEncounter(battleLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
-            if (roadLandId != null && CampaignContent.ROAD_RIVAL_SQUIRE.containsKey(roadLandId)) {
+            if (kind == ArenaKind.RIVAL && roadLandId != null && CampaignContent.ROAD_RIVAL_SQUIRE.containsKey(roadLandId)) {
                 // The road's guard is the realm Knight's squire: the duel carries their name.
                 String squire = CampaignContent.ROAD_RIVAL_SQUIRE.get(roadLandId);
                 enemy = new EncounterSpec(squire, squire, enemy.hp(), enemy.trainer(), enemy.deck(), enemy.board());
@@ -749,6 +759,7 @@ public class CampaignService {
             }
             run.battleToken = handle.token();
             run.pendingArenaKind = kind;
+            run.pendingChallengerId = challenger == null ? null : challenger.id();
             run.pendingArenaLandId = landId != null ? landId
                     : (kind == ArenaKind.LEGENDARY || kind == ArenaKind.TEMPLE ? run.currentLandId : null);
             run.pendingWildCardId = kind == ArenaKind.WILD ? wildCardId : null;
@@ -809,6 +820,7 @@ public class CampaignService {
             run.pendingArenaArea = null;
             run.pendingWildCardId = null;
             run.lastBattleWon = false;
+            run.pendingChallengerId = null;
             run.lastMessage = "You withdrew from the duel.";
             run.phase = phaseForArea(run, kind);
             return persist(run);
@@ -837,6 +849,7 @@ public class CampaignService {
             run.pendingArenaKind = null;
             run.pendingArenaArea = null;
             run.pendingWildCardId = null;
+            run.pendingChallengerId = null;
             run.lastMessage = "The duel was interrupted. Challenge them again.";
             return;
         }
@@ -845,6 +858,8 @@ public class CampaignService {
         boolean won = state.getWinner() != null && state.getWinner().equals(state.getPlayer().getName());
         run.lastBattleWon = won;
         ArenaKind kind = run.pendingArenaKind;
+        String challengerId = run.pendingChallengerId;
+        run.pendingChallengerId = null;
         String landId = run.pendingArenaLandId;
         String area = run.pendingArenaArea;
         String wildId = run.pendingWildCardId;
@@ -862,6 +877,20 @@ public class CampaignService {
             return;
         }
 
+        if (kind == ArenaKind.CHALLENGER) {
+            run.phase = phaseForArea(run, kind);
+            CampaignChallengers.Challenge c = CampaignChallengers.forId(challengerId);
+            if (c == null) { run.lastMessage = "You won the friendly duel."; return; }
+            boolean first = run.clearedChallengers.add(c.id());
+            run.lastMessage = "You beat " + c.name() + (first ? " and earned " + c.gold() + " gold." : " in a friendly rematch.");
+            if (first) {
+                run.gold += c.gold();
+                gainXp(run, c.xp());
+                journal(run, "rival", "Won an optional duel against " + c.name() + ".");
+            }
+            return;
+        }
+
         run.gold += switch (kind) {
             case AKHAR -> 100;
             case LEGENDARY -> 60;
@@ -871,6 +900,7 @@ public class CampaignService {
             case RIVAL -> 15;
             case AMBUSH -> 25;
             case WILD -> 8;
+            case CHALLENGER -> 0; // Settled above without story rewards.
         };
         Random rng = new Random(System.nanoTime());
         if (kind == ArenaKind.WILD) {
@@ -956,6 +986,7 @@ public class CampaignService {
             case OUTER -> 110;
             case LEGENDARY -> 140;
             case AKHAR -> 250;
+            case CHALLENGER -> 0;
         });
         int dropChance = switch (kind) { case WILD -> 30; case RIVAL -> 60; default -> 100; };
         if (rng.nextInt(100) < dropChance) {
@@ -1530,6 +1561,7 @@ public class CampaignService {
             }
             wilds.put("cave", rows);
         }
+        m.put("challengers", CampaignChallengers.view(run));
         m.put("ambushCleared", new ArrayList<>(run.ambushCleared));
         m.put("wilds", wilds);
         m.put("unlockedLandIds", new ArrayList<>(run.unlockedLandIds));
@@ -1604,6 +1636,19 @@ public class CampaignService {
 
     private record EncounterSpec(String name, String label, int hp, TrainerCard trainer,
                                  List<Card> deck, List<GameService.GauntletPlacement> board) {}
+
+    private EncounterSpec challengerEncounter(CampaignChallengers.Challenge c, int playerSize) {
+        int size = Math.max(c.members().size(), Math.min(3, playerSize));
+        List<String> ids = new ArrayList<>();
+        // Seed one starting unit from each partner, then fill the remaining slots from their elements.
+        for (int i = 0; i < size; i++) {
+            var member = c.members().get(i % c.members().size());
+            var pack = elementPack(member.element(), size);
+            if (!pack.isEmpty()) ids.add(pack.get(i / c.members().size()));
+        }
+        return new EncounterSpec(c.name(), c.name(), CampaignContent.RIVAL_HP, null, strategyDeck(size),
+                placements(ids, CampaignContent.ENEMY_SLOTS));
+    }
 
     private EncounterSpec enemyFor(ArenaKind kind, String landId, int n, int ralliedCount) {
         if (kind == ArenaKind.AKHAR) {
@@ -1858,6 +1903,7 @@ public class CampaignService {
             case "TEMPLE" -> ArenaKind.TEMPLE;
             case "AMBUSH" -> ArenaKind.AMBUSH;
             case "OUTER" -> ArenaKind.OUTER;
+            case "CHALLENGER" -> ArenaKind.CHALLENGER;
             default -> throw new IllegalArgumentException("Pick rival, knight, wild, legendary, or akhar.");
         };
     }

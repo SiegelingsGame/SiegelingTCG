@@ -57,7 +57,7 @@ public final class CampaignItems {
     /** A drop for a won battle: rarer kinds of fight roll from rarer tables. */
     public static Item roll(CampaignRun.ArenaKind kind, Random rng) {
         String rarity = switch (kind) {
-            case WILD, RIVAL, AMBUSH -> rng.nextInt(10) < 8 ? "COMMON" : "RARE";
+            case WILD, RIVAL, AMBUSH, CHALLENGER -> rng.nextInt(10) < 8 ? "COMMON" : "RARE";
             case KNIGHT, TEMPLE, OUTER -> rng.nextInt(10) < 3 ? "COMMON" : "RARE";
             case LEGENDARY, AKHAR -> rng.nextInt(10) < 6 ? "RARE" : "EPIC";
         };

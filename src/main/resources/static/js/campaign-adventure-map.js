@@ -216,6 +216,24 @@
     ['v-road-0', 2560, 3500], ['v-road-1', 1800, 2200], ['v-road-2', 3300, 2150], ['v-road-3', 2560, 1900], ['v-road-4', 3000, 1300]
   ];
 
+  function challengerActors(run) {
+    return (run.challengers || []).flatMap(c => c.members.map(member =>
+      trainer(member.x, member.y, c.name, 'challenger', {
+        person: member.sprite, challenger: c, sub: c.cleared ? 'Rematch' : (c.members.length > 1 ? 'Duo duel' : 'Friendly duel')
+      })));
+  }
+
+  // Give the ordinary travelers visual variety without renaming them or changing their tips.
+  const VILLAGER_VISUALS = {
+    'v-dewmoor': 'retired-ferryman', 'v-fernhollow': 'hill-shepherd', 'v-crossgate': 'veteran-duelist',
+    'v-windrow': 'gale-squire', 'v-pinecrest': 'lantern-squire', 'v-ashgrove': 'forge-squire',
+    'v-tinker': 'road-courier', 'v-harrow': 'ferry-captain', 'v-mossbank': 'orchard-keeper',
+    'v-galemoor': 'trail-scout', 'v-cinderrest': 'veteran-duelist', 'v-frostpine': 'hill-shepherd',
+    'v-meadow-0': 'trail-scout', 'v-meadow-1': 'retired-ferryman', 'v-meadow-2': 'orchard-keeper',
+    'v-road-0': 'road-courier', 'v-road-1': 'hill-shepherd', 'v-road-2': 'forge-squire',
+    'v-road-3': 'trail-scout', 'v-road-4': 'lantern-squire'
+  };
+
   function describeArea(run) {
     const interior = CampaignRooms.room(run);
     if (interior) return interior;
@@ -271,9 +289,10 @@
       });
       const dialogue = window.CampaignDialogue;
       const villagers = WILD_VILLAGERS.map(([tree, x, y]) =>
-        trainer(x, y, (dialogue && dialogue.trees[tree] && dialogue.trees[tree].speaker) || 'Villager', 'villager', { person: tree }));
+        trainer(x, y, (dialogue && dialogue.trees[tree] && dialogue.trees[tree].speaker) || 'Villager',
+          'villager', { person: tree, sprite: VILLAGER_VISUALS[tree] }));
       return {
-        id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, wilds),
+        id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, challengerActors(run), wilds),
         roads: WILD_ROADS,
         props: [
           { ...prop(2500, 4116, 'sanctuary-gate', 322, 150), passage: 52 }
@@ -284,7 +303,7 @@
     if (id === 'sanctuary') return sanctuary(run);
     const land = run.currentLand || {};
     const road = ROADS.find(item => item.id === id);
-    const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true })];
+    const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
     if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
       actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'squire-bob' }));
     }
@@ -585,6 +604,7 @@
     }
 
     actionLabel(actor) {
+      if (actor.act === 'challenger') return (actor.challenger.cleared ? 'Rematch ' : 'Challenge ') + actor.label;
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
       if (actor.act === 'villager' || actor.act === 'city-knight' || actor.act === 'spar-rival' || actor.act === 'knighted' ||
@@ -964,6 +984,9 @@
         ctx.font = 'bold 15px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(actor.x < 180 ? '←' : actor.x > 920 ? '→' : actor.y < 180 ? '↑' : actor.y > 650 ? '↓' : '◆', x, y - 26);
+      } else if (actor.act === 'challenger' || actor.sprite) {
+        const image = this.image('/img/sprites/challengers/' + (actor.sprite || actor.person) + '/down-idle.webp');
+        if (image) this.paintSprite(ctx, image, x, y + 2, 70, 70);
       } else if (actor.person === 'squire-bob') {
         this.paintBob(ctx, actor, x, y);
       } else if (actor.person) {

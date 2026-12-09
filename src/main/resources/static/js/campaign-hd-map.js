@@ -84,7 +84,7 @@
     }
 
     actorPosition(actor) {
-      if (this.hd && actor.act === 'villager' && this.world3d) {
+      if (this.hd && (actor.act === 'villager' || actor.act === 'challenger') && this.world3d) {
         var vn = (this.world3d.npcs || []).filter(function (n) { return n.knightId === actor.person; })[0];
         if (vn) { var vp = this.padFor(this.area); return { x: vn.x * TILE - vp.l, y: vn.z * TILE - vp.t }; }
       }
@@ -101,6 +101,7 @@
         var hot = (this.world3d.npcHotspots || []).filter(function (n) { return n.cardId === actor.cardId; })[0];
         return hot && hot.id;
       }
+      if (actor.act === 'challenger') return 'npc-' + actor.person;
       if (actor.act === 'room-keeper' || actor.act === 'leave-room') return 'a-' + actor.act + '-' + Math.round(actor.x) + '-' + Math.round(actor.y);
       if ((actor.act === 'knight' || actor.act === 'talk' || actor.act === 'city-knight' || actor.act === 'road-rival' ||
         actor.act === 'spar-rival' || actor.act === 'knighted') && actor.person && actor.person !== 'squire-bob') return actor.person;

@@ -522,6 +522,23 @@
     }
   };
 
+  TREES['optional-challenger'] = {
+    speaker: 'Challenger', role: 'Friendly duel',
+    nodes: {
+      start: { say: '{opening}', choices: [
+        { text: 'Hear their partner', next: 'partner', if: 'duo' },
+        { text: 'Let’s battle!', act: 'battle', if: 'firstSolo' },
+        { text: 'Rematch', act: 'battle', if: 'repeatSolo' },
+        { text: 'Not now', act: 'end' }
+      ] },
+      partner: { speaker: '{partner}', role: 'Duo duel', say: '{followup}', choices: [
+        { text: 'Battle the duo!', act: 'battle', if: '!cleared' },
+        { text: 'Rematch the duo', act: 'battle', if: 'cleared' },
+        { text: 'Not now', act: 'end' }
+      ] }
+    }
+  };
+
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 
   function fits(cond, ctx) {
@@ -551,7 +568,7 @@
     var choices = [];
     (node.choices || []).forEach(function (c, i) { if (fits(c.if, session.ctx)) choices.push({ i: i, text: fill(c.text, tree, session.ctx) }); });
     return {
-      speaker: node.speaker != null ? node.speaker : (session.ctx.speaker || tree.speaker),
+      speaker: node.speaker != null ? fill(node.speaker, tree, session.ctx) : (session.ctx.speaker || tree.speaker),
       role: node.role != null ? node.role : (node.speaker != null ? '' : (session.ctx.role || tree.role)),
       text: fill(node.say, tree, session.ctx), choices: choices
     };
