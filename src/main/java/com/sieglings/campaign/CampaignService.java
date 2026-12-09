@@ -545,7 +545,27 @@ public class CampaignService {
             // Keep the final play and its animations in the response even though
             // the Campaign outcome is committed before the player goes back.
             Map<String, Object> result = sparTag(run, spar, wildSupport.battleView(run.token));
-            finishWildIfOver(run);
+            if (wildSupport.isOver(run.token)) {
+                int goldBefore = run.gold;
+                String captureId = run.pendingCaptureCardId;
+                boolean newRecruit = wildSupport.won(run.token) && captureId != null && !run.roster.contains(captureId);
+                String encounter = run.pendingCaptureName;
+                finishWildIfOver(run);
+                String companionId = newRecruit && run.roster.contains(captureId) ? captureId : null;
+                if (companionId == null) {
+                    companionId = run.squadInOrder().stream().findFirst().orElse(run.followerId);
+                }
+
+                Map<String, Object> results = new LinkedHashMap<>();
+                results.put("encounter", encounter);
+                results.put("summary", run.lastMessage);
+                results.put("goldEarned", run.gold - goldBefore);
+                if (companionId != null) {
+                    cardDefs.findCardCopy(companionId).ifPresent(card -> results.put("companion", adventureCompanion(card)));
+                }
+                result = new LinkedHashMap<>(result);
+                result.put("campaignResults", results);
+            }
             persist(run);
             return result;
         }
@@ -753,7 +773,19 @@ public class CampaignService {
             GameService.SoloHandle handle = gameService.newCampaignGame(
                     playerSide, enemySide, enemy.label(), official, true,
                     kind == ArenaKind.AKHAR ? run.ralliedLandIds.size() : 0);
-            if (handle != null && handle.state() != null) applyHeldItems(run, handle.state());
+            if (handle != null && handle.state() != null) {
+                GameState match = handle.state();
+                applyHeldItems(run, match);
+                SiegeLand arenaLand = SiegeLand.byId(challenger == null ? landId : challenger.area());
+                Element arenaElement = arenaLand != null && !arenaLand.elements().isEmpty() ? arenaLand.elements().get(0)
+                        : kind == ArenaKind.AKHAR ? Element.SHADOW
+                        : challenger != null ? challenger.members().get(0).element()
+                        : enemy.board().stream().findFirst().map(p -> p.card().getElement()).orElse(Element.NEUTRAL);
+                GameState.AdventureCompanion companion = playerBoard.stream().findFirst()
+                        .map(p -> adventureCompanion(p.card())).orElse(null);
+                match.setAdventureArenaResults(new GameState.AdventureArenaResults(arenaElement,
+                        arenaLand == null ? null : arenaLand.name(), companion));
+            }
 
             for (GameService.GauntletPlacement p : enemy.board()) {
                 if (p != null && p.card() != null) run.seen.add(p.card().getId());
@@ -2069,6 +2101,10 @@ public class CampaignService {
         String label = cardName(legendId) + " of " + land.name();
         return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, null, strategyDeck(ids.size()),
                 placements(ids, CampaignContent.ENEMY_SLOTS));
+    }
+
+    private GameState.AdventureCompanion adventureCompanion(Card card) {
+        return new GameState.AdventureCompanion(card.getId(), card.getName(), card.getCardArtUrl());
     }
 
     private Map<String, Object> cardRow(Card card) {

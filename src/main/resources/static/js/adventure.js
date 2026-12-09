@@ -474,6 +474,7 @@
     return JSON.stringify({
       coordinateSystem: 'DOM viewport; origin top-left; x increases right; y increases down',
       screen: screen,
+      battleResults: window.AdventureBattleResults?.snapshot() || null,
       setup: screen === 'setupScreen' ? { step: state.setupStep, accountReady: state.roster && state.roster.accountReady,
         loggedIn: state.roster && state.roster.loggedIn, gold: state.roster && state.roster.gold,
         availabilityFilter: state.rosterFilter, elementFilter: state.elementFilter,
@@ -3048,8 +3049,29 @@
   function renderRun() {
     var run = state.run;
     if (campaignBattle) {
-      if (run && run.battle) renderBattle();
-      else window.location.replace(CAMPAIGN_PATH);
+      if (run && run.battle) {
+        renderBattle();
+        var battle = run.battle;
+        var results = run.campaignResults;
+        var over = battle.phase === 'WON' || battle.phase === 'LOST';
+        if (over && !state.busy && window.AdventureBattleResults) {
+          window.AdventureBattleResults.show({
+            mode: 'siege',
+            theme: run.land && run.land.id,
+            location: run.land && run.land.name,
+            encounter: results && results.encounter,
+            outcome: battle.phase === 'WON' ? 'WIN' : 'LOSS',
+            summary: results && results.summary,
+            companion: results && results.companion,
+            stats: [
+              ['Rounds', battle.roundNumber],
+              ['Foes defeated', (battle.enemies || []).filter(function (foe) { return !foe.alive; }).length],
+              ['Gold earned', results && results.goldEarned]
+            ],
+            onContinue: continueRun
+          });
+        }
+      } else window.location.replace(CAMPAIGN_PATH);
       return;
     }
     if (!run) { updateRunMenu(false); loadRoster(); return; }
@@ -6591,6 +6613,7 @@
     var prevScrollLeft = hand.scrollLeft;
     hand.innerHTML = '';
     if (over) {
+      if (campaignBattle && window.AdventureBattleResults) return;
       var wrap = el('div', 'battle-endwrap');
       wrap.appendChild(el('div', 'battle-endtitle ' + (b.phase === 'WON' ? 'win' : 'lose'),
         b.phase === 'WON' ? 'Victory!' : 'Defeat'));
