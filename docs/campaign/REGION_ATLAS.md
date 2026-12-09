@@ -4,7 +4,7 @@
 
 [Machine-readable node and route list](region-layouts.json) · [World links](#cross-region-return-routes) · [First playable maps](#first-playable-maps)
 
-[Core four paper-popout art and build guide](CORE_REGION_PAPER_POPOUT.md) · [Outer Knight paper-popout art and build guide](OUTER_REGION_PAPER_POPOUT.md)
+[Core four paper-popout art and build guide](CORE_REGION_PAPER_POPOUT.md) · [Outer Knight paper-popout art and build guide](OUTER_REGION_PAPER_POPOUT.md) · [Elder Knight paper-popout art and build guide](ELDER_REGION_PAPER_POPOUT.md)
 
 ## Anime VS Discord map format
 

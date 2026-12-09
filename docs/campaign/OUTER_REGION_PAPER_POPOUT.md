@@ -2,6 +2,8 @@
 
 **Art direction and build reference.** Second set after the [four core regions](CORE_REGION_PAPER_POPOUT.md), in existing Outer trial order: Water, Metal, Electric, Poison. Same physical book size, southern camera, folded cardstock, cream edge trim and landmark readability. Use the [emoji atlas](REGION_ATLAS.md) and [machine-readable tile definitions](region-layouts.json) for exact footpaths and coordinates. All images are visual reference plates, not a terrain texture or collision source. No changes to the Outer Knight affiliations, onboarding, trial combat mode, or story gates.
 
+[Continue to the four Elder Knight region plates](ELDER_REGION_PAPER_POPOUT.md).
+
 Each world has separate arrival, hub city, two villages, a dungeon entrance, cave/combat entry, mini-game, subquest, replay trial and optional return route. Build from **base terrain → walkable roads → thin raised layers → landmark massing → gates and movement props → small dressing**. Keep roads wide enough to read through foreground silhouettes, and avoid putting mist, tall rigging or effects over the travel lane. Animated folds should have a ready pose for reduced-motion mode.
 
 ## Tideglass (Water)
@@ -14,7 +16,7 @@ Each world has separate arrival, hub city, two villages, a dungeon entrance, cav
 
 **Paper layers:** Printed shore paths → layered tide sheets → folded harbor houses and wharf piles → conch-rib vault, buoy flags and curled foam.
 
-**Route, puzzle, and gate states:** undefined A local wheel changes between two discrete tide states. Raised floats and stranded dock posts preview the other state; a return bell can always recover the spawn-side crossing. The separate Frost gate is the pale shallow channel east of Shellquay. From Mirror Bay Isle, unfold the ferry plank toward Brinewatch and save its open state.
+**Route, puzzle, and gate states:** A local wheel changes between two discrete tide states. Raised floats and stranded dock posts preview the other state; a return bell can always recover the spawn-side crossing. The separate Frost gate is the pale shallow channel east of Shellquay. From Mirror Bay Isle, unfold the ferry plank toward Brinewatch and save its open state.
 
 **Side quest:** Recover a bell from the rescue marker and ring it at Brinewatch so the town reopens its ferry.
 
@@ -54,7 +56,7 @@ Each world has separate arrival, hub city, two villages, a dungeon entrance, cav
 
 **Paper layers:** Printed rail texture next to pale pedestrian strips → riveted terraces → folded foundry walls and two small mill towns → cutout gears, hanging weights and mine flags.
 
-**Route, puzzle, and gate states:** undefined Teach Magnet with a visibly tagged rail block and a reset handle. At the west vault, Charge powers the dead winch; the metal block shifts once the circuit lights. There is a separate maintenance cage that opens from the vault and remains available back to Ironhold.
+**Route, puzzle, and gate states:** Teach Magnet with a visibly tagged rail block and a reset handle. At the west vault, Charge powers the dead winch; the metal block shifts once the circuit lights. There is a separate maintenance cage that opens from the vault and remains available back to Ironhold.
 
 **Side quest:** Find why a crew was logged in the wrong shaft, then send the correct route to Slagbank so workers unlock a storehouse.
 
@@ -94,7 +96,7 @@ Each world has separate arrival, hub city, two villages, a dungeon entrance, cav
 
 **Paper layers:** Printed safe paths over patterned circuit plates → stepped stone shelves → blue roof city and a tall relay tower → low folded rain clouds, brass masts and lightning tabs.
 
-**Route, puzzle, and gate states:** undefined Teach Charge with a visible low-voltage pulse and show energized tiles by their striped shape. Magnet bridges the broken conductor at the northeast gate. Only from Highline Observatory does Bob restore the direct lift down to Stormspire.
+**Route, puzzle, and gate states:** Teach Charge with a visible low-voltage pulse and show energized tiles by their striped shape. Magnet bridges the broken conductor at the northeast gate. Only from Highline Observatory does Bob restore the direct lift down to Stormspire.
 
 **Side quest:** Ask residents which signal they lost, then restore the beacon’s town and rescue channels from separate paths.
 
@@ -134,7 +136,7 @@ Each world has separate arrival, hub city, two villages, a dungeon entrance, cav
 
 **Paper layers:** Printed safe boardwalks → thin swamp/tide sheets and root banks → stilt markets and translucent cardstock conservatory → separate reed clusters and semi-transparent curling mist only outside safe paths.
 
-**Route, puzzle, and gate states:** undefined Teach Filter with intermittent safe islands and a no-cost refill. Gust drives the bellows at Reedwick’s nursery gate; unfold a separate dry footbridge from the nursery down to Sporecross. The repeatable mist course may use different vent orders but the fixed boardwalk state does not reset.
+**Route, puzzle, and gate states:** Teach Filter with intermittent safe islands and a no-cost refill. Gust drives the bellows at Reedwick’s nursery gate; unfold a separate dry footbridge from the nursery down to Sporecross. The repeatable mist course may use different vent orders but the fixed boardwalk state does not reset.
 
 **Side quest:** Follow colored trail knots to locate a traveler’s missing remedy, then choose delivery by skiff or by the newly cleared footpath.
 

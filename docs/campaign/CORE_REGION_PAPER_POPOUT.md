@@ -1,8 +1,8 @@
 # Core Adventure paper-popout regions
 
-**Design reference, not runtime data.** Adapt the verified 11×11 layouts in the [region atlas](REGION_ATLAS.md). This sheet gives terrain and art teams a shared construction/interaction plan for Emberfall, Frostveil, Rootwild, and Zephyr Reach. No new area replaces an existing story location. Finish these four before stylizing the eight other regions.
+**Design reference, not runtime data.** Adapt the verified 11×11 layouts in the [region atlas](REGION_ATLAS.md). This sheet gives terrain and art teams a shared construction/interaction plan for Emberfall, Frostveil, Rootwild, and Zephyr Reach. No new area replaces an existing story location. Use these four as the visual baseline for the Outer and Elder sets.
 
-[Continue to the four Outer Knight region plates](OUTER_REGION_PAPER_POPOUT.md).
+[Outer Knight region plates](OUTER_REGION_PAPER_POPOUT.md) · [Elder Knight region plates](ELDER_REGION_PAPER_POPOUT.md)
 
 ## Shared visual and build rules
 
