@@ -4,6 +4,8 @@
 
 [Machine-readable node and route list](region-layouts.json) · [World links](#cross-region-return-routes) · [First playable maps](#first-playable-maps)
 
+[Core four paper-popout art and build guide](CORE_REGION_PAPER_POPOUT.md)
+
 ## Anime VS Discord map format
 
 The spatial reference is the [Anime VS+ Discord map system](https://github.com/partychatgaming/animevs/blob/a9dd6752d68d2a5514b4f3aeefda41fd20670936/cogs/classes/maps/naruto_maps.py): an 11×11 emoji tile grid with a coordinate-based spawn, interactable tiles, and explicit exits. Its [Adventure renderer](https://github.com/partychatgaming/animevs/blob/a9dd6752d68d2a5514b4f3aeefda41fd20670936/cogs/classes/rpg_class.py) keeps the tile under the player separate from the player token. In this atlas, Bob's marker overlays the entry tile; it is not terrain. Each cell is exactly one move north, east, south, or west, with no diagonal corner cutting. The grids are for blockout and shared review, not a request to put Discord controls in the live 2.5D game.
