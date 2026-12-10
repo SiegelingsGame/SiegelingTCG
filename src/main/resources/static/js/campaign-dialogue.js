@@ -397,6 +397,43 @@
   }
   var SIEGE_HOW = 'In a Siege your three Siegelings stand left, centre and right. Each turn you get AP to play cards: ' +
     'drag one onto a foe to hit it. When your AP is spent, End Turn and my team answers. I will talk you through it.';
+  // Raider ambushes (caves and the open Wildlands). Each raider prefers one way to fight, and says so: a Siege raider
+  // wants to battle it out the old way (three against three), an Arena raider wants a strategic challenge on a board.
+  // Bob answers in his own voice; either way the talk ends in the fight its raider asked for.
+  var BOB = 'Squire Bob';
+  TREES['raider-siege'] = {
+    speaker: 'Raider', role: 'Wants a Siege',
+    nodes: {
+      start: {
+        say: '“Hold it right there, squire!” A hooded raider drops from the rocks, knife flashing. “Nice warband. Shame to waste it on fancy board games. We settle this the old way: three of yours against three of mine, toe to toe, until one side drops.”',
+        choices: [
+          { text: 'The old way it is!', next: 'agree' },
+          { text: 'Not a duel on a board?', next: 'board' },
+          { text: 'Can I just walk on by?', next: 'pass' }
+        ]
+      },
+      board: { speaker: BOB, role: '', say: '“An Arena duel is a real test, though. Notches, links, planning ahead…”', choices: [{ text: '…', next: 'scoff' }] },
+      scoff: { say: '“Planning is for folk with time to spare.” The raider cracks their knuckles. “Out here you hit first and you hit hard. Squad up!”', choices: [{ text: 'Fine. Let’s battle!', act: 'battle' }] },
+      pass: { say: '“Walk on by?” The raider laughs and whistles; three shapes slink out of the dark behind them. “Not with a purse like yours. Fight or pay, and I see no coin.”', choices: [{ text: 'Then we fight!', act: 'battle' }] },
+      agree: { speaker: BOB, role: '', say: '“Three on three? {starter}, you heard them. Let’s show this raider how the old way is done!”', choices: [{ text: 'Battle!', act: 'battle' }] }
+    }
+  };
+  TREES['raider-arena'] = {
+    speaker: 'Raider', role: 'Wants an Arena duel',
+    nodes: {
+      start: {
+        say: '“Easy now. I’m not one of those road thugs who swing first.” The raider flicks a card between two fingers. “I want a real challenge: an Arena duel. A board, your notches against mine, every link a choice. Outthink me and you walk on with my purse.”',
+        choices: [
+          { text: 'A strategic challenge? You’re on!', next: 'agree' },
+          { text: 'Why not just brawl?', next: 'brawl' }
+        ]
+      },
+      brawl: { speaker: BOB, role: '', say: '“Wouldn’t a straight Siege be quicker?”', choices: [{ text: '…', next: 'think' }] },
+      think: { say: '“Quicker, sure. Brawlers win on luck and muscle.” The raider taps their temple. “I want to see if you can think. Set your ArenaTeam, squire.”', choices: [{ text: 'A duel, then!', act: 'battle' }] },
+      agree: { speaker: BOB, role: '', say: '“A duel of wits? {starter} loves those. Set up the board!”', choices: [{ text: 'To the Arena!', act: 'battle' }] }
+    }
+  };
+
   TREES['spar-tessa'] = sparRival('Tessa', 'Squire · Lady Pyla', {
     hello: '“Hey! You! The one {starter} picked!” A girl with a copper bob jogs up to the gate. “You are heading out? Perfect. Nobody should walk into the Wildlands without warming up first.”',
     who: '“Tessa, Lady Pyla’s squire. I was supposed to be guarding the Cinderwood Road, but this is more fun. Pyla will never know.”',

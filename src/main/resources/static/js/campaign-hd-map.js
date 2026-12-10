@@ -83,6 +83,11 @@
       this.world3d.ambusher((this.player.x + pad.l) / TILE, (this.player.y + pad.t) / TILE - 1.9);
     }
 
+    /** The ambushing raider leaves again (the talk ended without a fight, or the fight could not start). */
+    hideAmbusher() {
+      if (this.world3d && this.world3d.clearAmbusher) this.world3d.clearAmbusher();
+    }
+
     /** The 3D door (or city gate) standing in for a doorway actor, so the prompt and walk-in sit at the door itself. */
     doorFor(actor) {
       if (!this.hd || !this.world3d) return null;

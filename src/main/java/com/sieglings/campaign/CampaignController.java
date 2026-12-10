@@ -137,6 +137,12 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.startTempleSiege(token)));
     }
 
+    /** A raider who prefers the old way: their three-a-side Siege (the page plays the ambush and the talk first). */
+    @PostMapping("/api/campaign/raider/start")
+    public Map<String, Object> raider(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.startRaider(token)));
+    }
+
     @PostMapping("/api/campaign/spar")
     public Map<String, Object> spar(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.runView(campaign.startSpar(token)));

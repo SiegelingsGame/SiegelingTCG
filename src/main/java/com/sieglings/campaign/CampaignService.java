@@ -608,8 +608,12 @@ public class CampaignService {
         run.pendingSpar = false;
         boolean outer = run.pendingOuterTrial;
         run.pendingOuterTrial = false;
+        boolean raider = run.pendingRaider;
+        run.pendingRaider = false;
         if (spar) {
             finishSpar(run, wildSupport.won(run.token));
+        } else if (raider && !wildSupport.fled(run.token)) {
+            finishRaider(run, wildSupport.won(run.token));
         } else if (outer) {
             if (wildSupport.won(run.token)) {
                 run.lastMessage = outerTrialCleared(run);
@@ -711,15 +715,17 @@ public class CampaignService {
                 }
                 battleLandId = roadLandId;
             } else if (kind == ArenaKind.AMBUSH) {
-                requirePhase(run, Phase.WORLD, Phase.AKHAR_READY);
+                requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
                 String caveLand = CampaignPlaces.caveLand(run.interior);
-                if (caveLand == null || !"wildlands".equals(run.area)) {
+                // A cave's raider, or one who springs out on the open Wildlands (who prefers an Arena duel).
+                if (!"wildlands".equals(run.area) || (run.interior != null && caveLand == null)) {
                     throw new IllegalArgumentException("Nobody ambushes you here.");
                 }
-                if (run.ambushCleared.contains(run.interior)) {
+                if (caveLand != null && run.ambushCleared.contains(run.interior)) {
                     throw new IllegalArgumentException("This cave's raider has already been driven off.");
                 }
-                battleLandId = caveLand;
+                SiegeLand openLand = caveLand == null ? landFor(run, run.area, null) : null;
+                battleLandId = caveLand != null ? caveLand : openLand.id();
             } else if (kind == ArenaKind.AKHAR) {
                 requirePhase(run, Phase.AKHAR_READY, Phase.WORLD, Phase.LAND, Phase.RALLY);
                 if (!akharOpen(run)) {
@@ -1017,8 +1023,10 @@ public class CampaignService {
             journal(run, "story", lore != null ? lore : "The way into the " + temple + " is open.");
         } else if (kind == ArenaKind.AMBUSH) {
             if (run.interior != null) run.ambushCleared.add(run.interior);
-            run.lastMessage = "You drove off the cave raider and took 25 gold.";
-            journal(run, "rival", "Beat a trainer who ambushed you in a Wildlands cave.");
+            boolean inCave = run.interior != null;
+            run.lastMessage = "You drove off the " + (inCave ? "cave " : "") + "raider and took 25 gold.";
+            journal(run, "rival", inCave ? "Beat a trainer who ambushed you in a Wildlands cave."
+                    : "Outwitted a raider in an Arena duel on the Wildlands.");
             run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.AKHAR) {
             run.phase = Phase.VICTORY;
@@ -1179,6 +1187,63 @@ public class CampaignService {
             run.lastMessage = foil + " sends out their team. A friendly Siege!";
             return persist(run);
         }
+    }
+
+    /**
+     * A raider who prefers to fight the old way: a three-a-side Siege, sprung in a Wildlands cave (its ambush) or out
+     * on the open Wildlands. Nothing is caught; a win drives the raider off with their loot (and clears a cave's
+     * ambush, as winning its Arena duel does).
+     */
+    public CampaignRun startRaider(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            settleArenaIfNeeded(run);
+            requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
+            String caveLand = CampaignPlaces.caveLand(run.interior);
+            if (!"wildlands".equals(run.area) || (run.interior != null && caveLand == null)) {
+                throw new IllegalArgumentException("No raiders lurk here.");
+            }
+            if (caveLand != null && run.ambushCleared.contains(run.interior)) {
+                throw new IllegalArgumentException("This cave's raider has already been driven off.");
+            }
+            TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
+                    .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
+            List<String> partyIds = run.squadInOrder();
+            if (partyIds.isEmpty()) {
+                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
+                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
+            }
+            SiegeLand land = caveLand != null ? SiegeLand.byId(caveLand) : landFor(run, run.area, null);
+            Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
+            wildSupport.startRaider(run.token, squire, partyIds, land, rng);
+            run.pendingCaptureCardId = null;
+            run.pendingCaptureName = "the raider’s team";
+            run.pendingTempleLandId = null;
+            run.pendingRaider = true;
+            run.pendingArenaArea = run.area;
+            run.phase = Phase.WILD_BATTLE;
+            run.lastMessage = "The raider whistles, and their team charges in. A Siege, the old way!";
+            return persist(run);
+        }
+    }
+
+    private void finishRaider(CampaignRun run, boolean won) {
+        if (!won) {
+            run.lastMessage = "The raider’s team drove you back. They melt into the dark, laughing.";
+            return;
+        }
+        if (run.interior != null && CampaignPlaces.caveLand(run.interior) != null) run.ambushCleared.add(run.interior);
+        run.gold += 20;
+        gainXp(run, 35);
+        run.lastMessage = "The raider scatters and drops their loot: 20 gold.";
+        Random rng = new Random(System.nanoTime());
+        if (rng.nextInt(100) < 40) {
+            CampaignItems.Item item = CampaignItems.roll(ArenaKind.AMBUSH, rng);
+            run.items.add(item.id());
+            run.lastMessage += " Found " + item.name() + ".";
+            journal(run, "item", "Found " + item.name() + " (" + item.effectText() + ").");
+        }
+        journal(run, "rival", "Beat a raider’s team in a Siege, the old way.");
     }
 
     private void finishSpar(CampaignRun run, boolean won) {
@@ -1721,7 +1786,7 @@ public class CampaignService {
         String label = kind == ArenaKind.KNIGHT
                 ? (trainer != null ? trainer.getName() : "Realm SiegeKnight")
                 : (trainer != null ? trainer.getName() : "Rival Trainer");
-        if (kind == ArenaKind.AMBUSH) label = "Cave raider " + label;
+        if (kind == ArenaKind.AMBUSH) label = "Raider " + label;
         else if (land != null) label = label + " of " + land.name();
         List<String> boardIds = elementPack(land == null ? Element.NEUTRAL : land.elements().get(0), n);
         int hp = CampaignContent.playerHpFor(kind);

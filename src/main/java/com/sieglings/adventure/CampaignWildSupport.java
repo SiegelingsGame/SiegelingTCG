@@ -70,8 +70,9 @@ public class CampaignWildSupport {
         siege.setCurrentNodeId(0);
 
         List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
+        // Open-world fights are three a side; their strength still follows the warband's size.
         List<Combatant> foes = content.generateEnemies(NodeType.BATTLE, 1,
-                Math.max(1, siege.getParty().size()), 0, rng, palette);
+                Math.max(1, siege.getParty().size()), 0, rng, palette, 1.0, 1.0, 3);
         if (foes.isEmpty()) {
             throw new IllegalStateException("No wild Siegelings appeared.");
         }
@@ -124,8 +125,20 @@ public class CampaignWildSupport {
         startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.BATTLE, 1, 0, "Friendly siege");
     }
 
+    /** A raider's ambush fought the old way: a three-a-side pack of the area's element, nothing to catch. */
+    public void startRaider(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                            SiegeLand land, Random rng) {
+        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.BATTLE, 1, 1, "Raider siege", 3);
+    }
+
     private void startPack(String campaignToken, TrainerCard squire, List<String> partyCardIds,
                            SiegeLand land, Random rng, NodeType type, int floor, int segment, String label) {
+        startPack(campaignToken, squire, partyCardIds, land, rng, type, floor, segment, label, 0);
+    }
+
+    /** @param foeCount how many foes to field; 0 lets the encounter pick its usual squad. */
+    private void startPack(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                           SiegeLand land, Random rng, NodeType type, int floor, int segment, String label, int foeCount) {
         SiegeRun siege = new SiegeRun("campaign-temple-" + campaignToken);
         siege.setKnightId(squire.getId());
         siege.setKnightName(squire.getName());
@@ -153,8 +166,8 @@ public class CampaignWildSupport {
         siege.getMap().add(new SiegeNode(0, 0, 0, type, label));
         siege.setCurrentNodeId(0);
         List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
-        List<Combatant> foes = content.generateEnemies(type, Math.max(1, floor),
-                Math.max(1, siege.getParty().size()), Math.max(0, segment), rng, palette);
+        List<Combatant> foes = content.generateEnemies(type, Math.max(1, floor), Math.max(1, siege.getParty().size()),
+                Math.max(0, segment), rng, palette, 1.0, 1.0, foeCount);
         if (foes.isEmpty()) throw new IllegalStateException("The temple stands empty.");
         java.util.Set<String> avoid = new java.util.HashSet<>(partyCardIds);
         for (Combatant foe : foes) {

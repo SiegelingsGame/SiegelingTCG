@@ -275,7 +275,7 @@
           const squire = story && story.squireOf(road.sprite);
           entrants.push(squire
             ? trainer(road.rival[0], road.rival[1], squire.name, 'road-rival', { landId: road.id, person: squire.id, sub: road.knight + '’s squire' })
-            : trainer(road.rival[0], road.rival[1], road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
+            : trainer(road.rival[0], road.rival[1], road.city + ' rival', 'road-rival', { landId: road.id, person: 'veteran-duelist', sprite: 'veteran-duelist' }));
         }
       });
       // Wild Siegelings live in three meadows, two to a meadow.
@@ -305,7 +305,8 @@
     const road = ROADS.find(item => item.id === id);
     const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
     if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
-      actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'squire-bob' }));
+      // an unnamed duelist of the realm (not a Bob look-alike); the fight and its lines are unchanged
+      actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'veteran-duelist', sprite: 'veteran-duelist' }));
     }
     const rallied = (run.ralliedLandIds || []).includes(id);
     actors.push(trainer(560, 248, road ? road.knight : 'Realm SiegeKnight', rallied ? 'talk' : 'knight',
@@ -618,6 +619,11 @@
       this.encounterDistance -= distance;
       if (this.encounterDistance > 0) return;
       this.resetEncounterDistance();
+      // About one ambush in three is a raider rather than wild Siegelings (the page plays the ambush and their talk).
+      if (Math.random() < 0.34) {
+        this.onInteract('raider-ambush', { act: 'raider-ambush', label: 'Raider', x, y });
+        return;
+      }
       const lead = this.roamers[Math.floor(Math.random() * this.roamers.length)];
       this.onInteract('wild-ambush', lead);
     }

@@ -537,6 +537,61 @@
     }).catch(function (e) { uncoverBattle(); throw e; });
   }
 
+  /**
+   * A raider springs an ambush (in a cave, or now and then on the open Wildlands): the ambush plays (flash, letterbox,
+   * stamp, the raider leaping down in front of Bob), then Bob and the raider talk. Most raiders (7 in 10) want a Siege,
+   * three against three the old way; the rest want an Arena duel, a strategic challenge. Their talk says which, and the
+   * fight that follows is the one they asked for. Godot: an AnimationPlayer intro, then the dialogue scene.
+   */
+  function raiderAmbush(actor) {
+    if (state.busy) return;
+    var ow = state.overworld, pref = Math.random() < 0.7 ? 'siege' : 'arena';
+    if (ow.clearInput) ow.clearInput();
+    setOverworldActive(false);
+    state.busy = true;
+    if (ow.showAmbusher) ow.showAmbusher();
+    playAmbushIntro(pref, function () {
+      state.busy = false;
+      talkTo('raider-' + pref, actor, function () {
+        if (pref === 'siege') busy(startRaiderSiege);
+        else openPreBattle({ kind: 'ambush' }, 'the raider');
+      }, { starter: starterName(state.run && state.run.starterId) }, function (act) {
+        if (act !== 'battle' && ow.hideAmbusher) ow.hideAmbusher();
+      });
+    });
+  }
+
+  /** The ambush card: a flash, letterbox bars, and an AMBUSH! stamp with the raider's face and what they want. */
+  function playAmbushIntro(pref, done) {
+    var el = document.createElement('div');
+    el.className = 'cm-ambush';
+    el.setAttribute('data-pref', pref);
+    el.setAttribute('role', 'alert');
+    el.innerHTML = '<i class="cm-amb-flash"></i><i class="cm-amb-bar is-top"></i><i class="cm-amb-bar is-bottom"></i>' +
+      '<div class="cm-amb-stamp"><img src="/img/sprites/raider/portrait.webp" alt="" decoding="async">' +
+      '<b>Ambush!</b><small>' + (pref === 'siege' ? 'A raider wants a Siege, the old way' : 'A raider wants an Arena duel') + '</small></div>';
+    document.body.appendChild(el);
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(function () { el.classList.add('is-out'); }, reduced ? 900 : 1700);
+    setTimeout(function () { el.remove(); done(); }, reduced ? 1100 : 2050);
+  }
+
+  /** A Siege raider's fight: their three-a-side pack in the Siege screen (nothing to catch, loot on a win). */
+  function startRaiderSiege() {
+    coverBattle('wild', 'the raider');
+    return api('/api/campaign/raider/start', { method: 'POST', body: {} }).then(function (run) {
+      rememberBattleLocation();
+      applyRun(run);
+      leaveFor('/siege?campaign=1');
+    }).catch(function (e) {
+      uncoverBattle();
+      var ow = state.overworld;
+      if (ow && ow.hideAmbusher) ow.hideAmbusher();
+      setOverworldActive(!menuOpen());
+      throw e;
+    });
+  }
+
   function engageWild(actor, ambush) {
     if (state.busy) return;
     var map = state.overworld;
@@ -631,13 +686,8 @@
       playKnighting(actor, knightingScene());
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
-    } else if (act === 'cave-ambush') {
-      var ow = state.overworld;
-      if (ow.clearInput) ow.clearInput();
-      ow.setBanner('A trainer leaps out of the shadows!');
-      if (ow.showAmbusher) ow.showAmbusher();
-      state.busy = true;
-      setTimeout(function () { state.busy = false; openPreBattle({ kind: 'ambush' }, 'the cave raider'); }, 1100);
+    } else if (act === 'cave-ambush' || act === 'raider-ambush') {
+      raiderAmbush(actor);
     } else if (act === 'cave-chest') {
       updatePlace('/api/campaign/cave/loot', { chestId: actor.chestId });
     } else if (act === 'villager') {
@@ -1016,7 +1066,7 @@
   // The action flank names what is in reach with a matching glyph; idle, it reads as a
   // quiet "Look around" rather than a bare A.
   var ACT_ICONS = {
-    'wild-foe': '\u2694', 'wild-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
+    'wild-foe': '\u2694', 'wild-ambush': '\u2694', 'raider-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     'challenger': '\u2694', 'spar-rival': '\u275D', knighted: '\u275D',
     legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',

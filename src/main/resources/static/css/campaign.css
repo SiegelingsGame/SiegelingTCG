@@ -2708,3 +2708,24 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .cm-chapter-gallery > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
 .cm-intro[data-legendary-chapter] .cm-intro-kicker { text-transform: uppercase; }
 .cm-intro[data-legendary-chapter] .cm-intro-press { animation: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 5vh); }
+
+/* Raider ambush card: white flash, letterbox bars closing in, an AMBUSH! stamp slamming down (the talk follows). */
+.cm-ambush { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.cm-amb-flash { position: absolute; inset: 0; background: #fff; animation: cmAmbFlash .42s ease-out forwards; }
+.cm-amb-bar { position: absolute; left: 0; right: 0; height: 16vh; background: #0b0710; animation: cmAmbBar .32s cubic-bezier(.2,.9,.3,1) .08s both; }
+.cm-amb-bar.is-top { top: 0; transform-origin: top; }
+.cm-amb-bar.is-bottom { bottom: 0; transform-origin: bottom; }
+.cm-amb-stamp { position: absolute; left: 50%; top: 50%; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 14px;
+  padding: 12px 26px 12px 14px; border: 3px solid #f4d27a; border-radius: 14px; background: linear-gradient(160deg, #5a1222, #2a0910 70%);
+  box-shadow: 0 0 0 4px #0b0710, 0 18px 40px #000a; color: #fff6e0; transform: translate(-50%, -50%) rotate(-4deg);
+  animation: cmAmbStamp .5s cubic-bezier(.2,1.6,.4,1) .22s both; }
+.cm-ambush[data-pref="arena"] .cm-amb-stamp { background: linear-gradient(160deg, #1c2f5e, #0d1430 70%); border-color: #9fd4ff; }
+.cm-amb-stamp img { grid-row: span 2; width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 2px solid currentColor; background: #0006; }
+.cm-amb-stamp b { font: 900 clamp(28px, 7vw, 46px)/1 var(--sn-display, Georgia, serif); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 3px 0 #0008; }
+.cm-amb-stamp small { font-size: 13px; opacity: .85; }
+.cm-ambush.is-out { animation: cmAmbOut .35s ease-in forwards; }
+@keyframes cmAmbFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
+@keyframes cmAmbBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes cmAmbStamp { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(2.4); } 100% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1); } }
+@keyframes cmAmbOut { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cm-ambush *, .cm-ambush { animation-duration: .01s !important; animation-delay: 0s !important; } }

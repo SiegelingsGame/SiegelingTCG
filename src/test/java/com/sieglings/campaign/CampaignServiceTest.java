@@ -142,10 +142,26 @@ class CampaignServiceTest {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
         campaign.setArea(run.token, "wildlands");
-        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
+        // Out on the open Wildlands a raider may spring too (one who wants an Arena duel); a beaten cave's may not.
         campaign.visitRoom(run.token, "cinder-maw");
         run.ambushCleared.add("cinder-maw");
         assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+    }
+
+    @Test
+    void raiderSiegeStartsWithoutACatchInTheWildlands() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+        campaign.setArea(run.token, "wildlands");
+        when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        campaign.startRaider(run.token);
+        org.mockito.Mockito.verify(wildSupport).startRaider(org.mockito.ArgumentMatchers.eq(run.token),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        assertEquals(CampaignRun.Phase.WILD_BATTLE, run.phase);
+        assertTrue(run.pendingRaider);
+        assertNull(run.pendingCaptureCardId);
     }
 
     @Test

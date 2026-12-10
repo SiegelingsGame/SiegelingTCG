@@ -2491,10 +2491,15 @@
     return this._atlasBag('/img/sprites/challengers/' + id + '/atlas.webp?v=1');
   };
 
+  // The unnamed townsfolk sprite sets (challengers/<id>/atlas.webp), for anyone who is not a named character.
+  var TOWNSFOLK = ['road-courier', 'hill-shepherd', 'orchard-keeper', 'trail-scout', 'retired-ferryman', 'lantern-squire',
+    'ferry-captain', 'gale-squire', 'forge-squire', 'veteran-duelist'];
+  // Shopkeepers by name: the townsfolk set that suits each trade.
+  var KEEPER_SPRITE = { Mira: 'orchard-keeper', 'Smith Rowan': 'forge-squire', 'Scout Iona': 'trail-scout' };
+
   /** Road villagers use the same reusable atlas catalog, while keeping their dialogue and wander paths. */
   World3D.prototype._travelers = function (list) {
-    var self = this, tints = ['#ffffff', '#ffb3a8', '#a8d8ff', '#c8ffb0', '#ffe08a', '#e0b0ff'];
-    if (!this.bobTex) return;
+    var self = this;
     if (!this.bubbleTex) {
       this.bubbleTex = canvasTex(32, 32, function (g) {
         g.fillStyle = '#2b2233'; g.beginPath(); g.arc(16, 13, 12, 0, 6.3); g.fill(); g.fillRect(10, 20, 6, 8);
@@ -2505,12 +2510,15 @@
     }
     list.forEach(function (v, i) {
       var a = self._actorMesh(1.28, 1.6, true);
-      var tex = v.sprite ? self._challengerTex(v.sprite) : self.bobTex;
-      if (!v.sprite) a.mesh.material.color.set(tints[i % tints.length]);
+      // Every traveller wears one of the townsfolk atlases (never a recoloured Bob); v.tex supplies another set (raiders).
+      var tex = v.tex || self._challengerTex(v.sprite || TOWNSFOLK[i % TOWNSFOLK.length]);
       self._setActorTex(a, tex['down-idle']);
       a.mesh.position.set(v.x, 0, v.z); a.shadow.position.set(v.x, 0.012, v.z);
-      var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: self.bubbleTex, transparent: true, depthWrite: false }));
-      bubble.scale.set(0.55, 0.55, 1); bubble.position.set(v.x, 1.95, v.z); self.scene.add(bubble);
+      var bubble = null;
+      if (!v.quiet) {
+        bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: self.bubbleTex, transparent: true, depthWrite: false }));
+        bubble.scale.set(0.55, 0.55, 1); bubble.position.set(v.x, 1.95, v.z); self.scene.add(bubble);
+      }
       self.npcs.push({
         kind: 'knight', knightId: v.id, a: a, tex: tex, bubble: bubble,
         hx: v.x, hz: v.z, x: v.x, z: v.z, tx: v.x, tz: v.z,
@@ -3788,6 +3796,12 @@
         aentry.walkIn = true; aentry.door = ag.door;
         return;
       }
+      // Unnamed rivals are a townsfolk duelist on foot (they used to be a Bob look-alike / a marker spire).
+      if ((a.act === 'rival' || a.act === 'road-rival') && a.sprite) {
+        self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub || 'Rival', r: 0.6,
+          def: { id: a.person, name: a.label }, tex: self._challengerTex(a.sprite) }]);
+        return;
+      }
       var glow = a.act === 'rival' || a.act === 'road-rival' ? '#ff6a6a' : a.act === 'legendary' ? '#ffe08a' : '#a8b4ff';
       self._obelisk({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub, x: x, z: z, glow: glow, h: a.portal ? 2.4 : 1.6 });
     });
@@ -4220,8 +4234,9 @@
         var kz = (a.actorY || a.y) / S - 0.45;
         var k = self._actorMesh(1.28, 1.6, true);
         self.interiorKeeper = k;
-        var tints = { Mira: '#9fe0b0', 'Smith Rowan': '#ffb08a', 'Scout Iona': '#9ccfff' }; // placeholder until the keepers have art
-        k.mesh.material.color.set(tints[T.keeper] || '#ffe0b0');
+        // each keeper wears the townsfolk set that suits the shop (no longer a recoloured Bob)
+        self.interiorKeeperTex = self._challengerTex(KEEPER_SPRITE[T.keeper] || 'road-courier');
+        self._setActorTex(k, self.interiorKeeperTex['down-idle']);
         k.mesh.position.set(x, 0, kz); k.shadow.position.set(x, 0.012, kz);
         self._register({ id: id, act: a.act, label: a.label, sub: 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
       } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
@@ -4352,6 +4367,17 @@
       if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8', out: true, noDoor: true });
       else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
     });
+    // Raiders camp in the caves: two wander near the chambers (scenery; the ambush is still its own event).
+    if (this.raiderTex) {
+      var rr = rng(hash(area.id) + 404), raiders = [];
+      (area.actors || []).filter(function (a) { return a.act === 'wild-foe'; }).slice(0, 2).forEach(function (a, i) {
+        for (var t = 0; t < 40; t++) {
+          var ang = rr() * Math.PI * 2, d = 1.4 + rr() * 2.0, x = a.x / S + Math.cos(ang) * d, z = a.y / S + Math.sin(ang) * d;
+          if (!self.isBlocked(x, z, 0.4)) { raiders.push({ id: 'raider-' + i, x: x, z: z, tex: self.raiderTex, quiet: true }); break; }
+        }
+      });
+      if (raiders.length) this._travelers(raiders);
+    }
     var cwilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
     if (cwilds.length) this._wildRoamers(cwilds.map(function (a) { return a.card; }), cwilds.map(function (a) { return [a.x / S, a.y / S, 2.0]; }));
     this._motes();
@@ -4359,20 +4385,42 @@
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
-  /** Cave ambush: a raider pops in at (x,z) with an alert bubble. */
+  /** Ambush: a raider leaps down from behind (x,z) and lands there with an alert bubble (stepped in frame()). */
   World3D.prototype.ambusher = function (x, z) {
     if (!this.scene || !this.raiderTex || this._ambush) return;
     var a = this._actorMesh(1.28, 1.6, true);
     this._setActorTex(a, this.raiderTex['down-idle']);
-    a.mesh.position.set(x, 0, z); a.shadow.position.set(x, 0.012, z);
+    a.mesh.position.set(x, 2.4, z - 2.6); a.shadow.position.set(x, 0.012, z);
     var tex = canvasTex(32, 32, function (g) {
       g.fillStyle = '#2b2233'; g.beginPath(); g.arc(16, 13, 12, 0, 6.3); g.fill();
       g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(16, 13, 10, 0, 6.3); g.fill();
       g.fillStyle = '#2b2233'; g.fillRect(14, 6, 4, 9); g.fillRect(14, 17, 4, 4);
     });
     var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    bubble.scale.set(0.7, 0.7, 1); bubble.position.set(x, 2.0, z); this.scene.add(bubble);
-    this._ambush = { a: a, bubble: bubble };
+    bubble.scale.set(0.7, 0.7, 1); bubble.position.set(x, 2.0, z); bubble.visible = false; this.scene.add(bubble);
+    this._ambush = { a: a, bubble: bubble, x: x, z: z, t0: performance.now() };
+  };
+
+  /** The raider's leap: an arc from behind and above down to the spot, a squash on landing, then the alert bubble. */
+  World3D.prototype._stepAmbush = function (now) {
+    var am = this._ambush;
+    if (!am || am.t0 == null) return;
+    var t = Math.min(1, (now - am.t0) / 520), m = am.a.mesh;
+    m.position.set(am.x, Math.sin(t * Math.PI) * 1.4 + (1 - t) * 1.0, am.z - 2.6 * (1 - t));
+    var land = t >= 1 ? Math.max(0, 1 - (now - am.t0 - 520) / 180) : 0;   // squash, then spring back
+    m.scale.y = m.userData.baseSY || (m.userData.baseSY = m.scale.y);
+    m.scale.y = m.userData.baseSY * (1 - 0.18 * land);
+    am.a.shadow.scale.setScalar(0.6 + 0.4 * t);
+    am.bubble.visible = t >= 1;
+    if (t >= 1 && land <= 0) { m.scale.y = m.userData.baseSY; am.t0 = null; }
+  };
+
+  /** The raider goes again (the talk ended without a fight). */
+  World3D.prototype.clearAmbusher = function () {
+    var am = this._ambush;
+    if (!am) return;
+    this.scene.remove(am.a.mesh, am.a.shadow, am.bubble);
+    this._ambush = null;
   };
 
   World3D.prototype.getBuildings = function () {
@@ -4564,7 +4612,7 @@
     if (side != null && this._paperFlip(p, side, now) !== side && p.lastDir) dir = p.lastDir;
     else p.lastDir = dir;
     this._setActorTex(p, this.bobTex[dir + '-' + pose] || this.bobTex['down-idle']);
-    if (this.interiorKeeper && this.bobTex['down-idle']) this._setActorTex(this.interiorKeeper, this.bobTex['down-idle']);
+    if (this.interiorKeeper && this.interiorKeeperTex) this._setActorTex(this.interiorKeeper, this.interiorKeeperTex['down-idle']);   // until its atlas loads
     var bob = walking ? Math.abs(Math.sin(now / 105)) * 0.045 : 0; // small hop between steps keeps the 3-pose walk feeling smooth
     p.mesh.position.set(px, bob, pz);
     p.shadow.position.set(px, 0.012, pz);
@@ -4643,6 +4691,7 @@
     });
 
     this._paperUpdate(px, pz, now);
+    this._stepAmbush(now);
     this._stepDoors(px, pz, dt);
     this._labels(px, pz, state.nearId);
     this._lightPool(px, pz, now);
