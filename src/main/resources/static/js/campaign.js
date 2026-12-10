@@ -1234,8 +1234,10 @@
       var c = rosterCard(id);
       if (!c) return '';
       return '<button type="button" class="cm-hud-card" data-hud-card="' + esc(c.id) + '" aria-label="' + esc(c.name) + ' details" style="--cm-el-c:' + elColor(c.element) + '">' +
-        '<span class="cm-fig">' + figureHtml(c, 120, true) + '</span>' +
-        '<b>' + esc(c.name) + '</b><small>HP ' + esc(c.health != null ? c.health : '?') + '</small></button>';
+        '<span class="cm-hud-art"><span class="cm-fig">' + figureHtml(c, 120, true) + '</span>' +
+        '<i class="cm-hud-el"><img src="' + elementIcon(c.element) + '" alt=""></i></span>' +
+        '<b>' + esc(c.name) + '</b><small aria-label="Health ' + esc(c.health != null ? c.health : '?') + '">\u2665 ' +
+        esc(c.health != null ? c.health : '?') + '</small></button>';
     }).join('');
   }
 
