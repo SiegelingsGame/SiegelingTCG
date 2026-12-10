@@ -4766,6 +4766,154 @@
     });
   };
 
+
+  /**
+   * Draw-cost pass, run once after a scene is built and inked (campaign-hd-map.js).
+   * 1. Instanced scatter (forest edge, palms, ground tiles, bushes) is split into CHUNK-tile pieces. three r149's
+   *    InstancedMesh turns frustum culling off, because its culling test only knows the base geometry at the origin,
+   *    so every instance on the map was drawn in the main and shadow passes each frame. Each piece gets its own
+   *    geometry clone whose bounding sphere wraps its instances, so off-screen pieces drop out of both passes, and a
+   *    tree fading in _cutTrees re-uploads only its own piece's matrices.
+   * 2. Ink outlines on props that never move are merged into one LineSegments per (building or map chunk, material):
+   *    each outline was its own draw call. Anything that animates (doors, pop-ups, spinners, crystals) keeps its own.
+   * Godot: MultiMeshInstance3D per chunk with a custom AABB; static outlines baked into one ImmediateMesh per chunk.
+   */
+  var CHUNK = 16, CHUNK_MIN = 48, CHUNK_TRIS = 8000;
+  World3D.prototype.optimizeScene = function () {
+    if (!this.scene) return;
+    var S = this.scene, self = this;
+    S.updateMatrixWorld(true);
+    var inParts = new Map();   // object -> its building (or pop-up scenery) record
+    this.buildings.concat(this._popOnly || []).forEach(function (bd) {
+      (bd.parts || []).forEach(function (pt) { pt.traverse(function (o) { inParts.set(o, bd); }); });
+    });
+    this._chunkInstances(inParts);
+    this._mergeInk(inParts);
+  };
+
+  World3D.prototype._chunkInstances = function (inParts) {
+    var S = this.scene, remap = new Map(), oldGeos = [];
+    var m4 = new THREE.Matrix4(), p = V3(0, 0, 0), c = new THREE.Color();
+    S.children.slice().forEach(function (src) {
+      if (!src.isInstancedMesh || src.count < CHUNK_MIN || inParts.has(src)) return;
+      // Flat ground layers are a couple of triangles apiece: splitting them would add draw calls and save nothing.
+      var tg = src.geometry, perTri = (tg.index ? tg.index.count : tg.attributes.position.count) / 3;
+      if (perTri * src.count < CHUNK_TRIS) return;
+      var buckets = {}, keys = [], i;
+      for (i = 0; i < src.count; i++) {
+        src.getMatrixAt(i, m4); p.setFromMatrixPosition(m4);
+        var key = Math.floor(p.x / CHUNK) + ',' + Math.floor(p.z / CHUNK);
+        if (!buckets[key]) { buckets[key] = []; keys.push(key); }
+        buckets[key].push(i);
+      }
+      if (keys.length < 2) return;
+      var geo = src.geometry;
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
+      var gr = geo.boundingSphere.center.length() + geo.boundingSphere.radius, map = new Array(src.count);
+      keys.forEach(function (key) {
+        var ids = buckets[key], g = geo.clone(), mesh = new THREE.InstancedMesh(g, src.material, ids.length);
+        var box = new THREE.Box3();
+        ids.forEach(function (id, j) {
+          src.getMatrixAt(id, m4); mesh.setMatrixAt(j, m4);
+          if (src.instanceColor) { src.getColorAt(id, c); mesh.setColorAt(j, c); }
+          box.expandByPoint(p.setFromMatrixPosition(m4));
+          map[id] = { mesh: mesh, i: j };
+        });
+        var center = box.getCenter(V3(0, 0, 0)), r = 0;
+        ids.forEach(function (id) {
+          src.getMatrixAt(id, m4);
+          r = Math.max(r, p.setFromMatrixPosition(m4).distanceTo(center) + gr * m4.getMaxScaleOnAxis());
+        });
+        g.boundingSphere = new THREE.Sphere(center, r);
+        mesh.frustumCulled = true;
+        mesh.castShadow = src.castShadow; mesh.receiveShadow = src.receiveShadow;
+        mesh.renderOrder = src.renderOrder; mesh.name = src.name; mesh.userData = src.userData;
+        mesh.position.copy(src.position); mesh.quaternion.copy(src.quaternion); mesh.scale.copy(src.scale);
+        src.parent.add(mesh);
+      });
+      remap.set(src, map);
+      src.parent.remove(src);
+      src.dispose();   // frees its instance buffers; the material is shared by the pieces
+      oldGeos.push(geo);
+    });
+    if (!remap.size) return;
+    // Trees fade by instance (_cutTrees): point each record at its new piece and index.
+    this.trees.forEach(function (td) {
+      td.inst.forEach(function (it) {
+        var m = remap.get(it.mesh);
+        var to = m && m[it.i];
+        if (to) { it.mesh = to.mesh; it.i = to.i; }
+      });
+    });
+    this._treeMeshes = null;
+    // The originals' geometries are no longer drawn unless another mesh still shares one.
+    var used = new Set();
+    S.traverse(function (o) { if (o.geometry) used.add(o.geometry); });
+    oldGeos.forEach(function (g) { if (!used.has(g)) g.dispose(); });
+  };
+
+  World3D.prototype._mergeInk = function (inParts) {
+    var S = this.scene, self = this, moving = new Set(), groups = {}, order = [];
+    (this.doors || []).forEach(function (d) { d.hinges.forEach(function (h) { moving.add(h.g); }); });
+    (this.popups || []).forEach(function (pu) { pu.pieces.forEach(function (pc) { moving.add(pc.g); }); });
+    (this.paperSpin || []).forEach(function (sp) { moving.add(sp.mesh); });
+    (this.crystals || []).forEach(function (cr) { moving.add(cr.mesh); if (cr.rune) moving.add(cr.rune); });
+    (this.trees || []).forEach(function (td) { (td.ghost || []).forEach(function (g) { moving.add(g); }); });
+    S.traverse(function (o) {
+      if (!o.isLineSegments || o.isLine2 || !o.geometry || !o.geometry.attributes.position || o.geometry.index) return;
+      var q = o, bd = null;
+      for (; q && q !== S; q = q.parent) {
+        if (moving.has(q) || !q.visible || q.isSprite) return;
+        if (!bd && inParts.has(q)) bd = inParts.get(q);
+      }
+      if (!q) return;   // not attached to the scene
+      var key;
+      if (bd) key = 'b' + self.buildings.concat(self._popOnly || []).indexOf(bd);
+      else {
+        var g = o.geometry;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        var wc = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+        key = 'c' + Math.floor(wc.x / CHUNK) + ',' + Math.floor(wc.z / CHUNK);
+      }
+      // Paper pieces each make their own plain ink material; identical ones draw together. Shader-patched inks
+      // (the building cut-away) keep their identity.
+      var m = o.material;
+      key += '|' + (m.isLineBasicMaterial && !m.userData.partyCutaway && !m.map ?
+        m.color.getHexString() + m.opacity + m.transparent + m.depthWrite + m.depthTest : m.uuid) + '|' + o.renderOrder;
+      if (!groups[key]) { groups[key] = { bd: bd, lines: [] }; order.push(key); }
+      groups[key].lines.push(o);
+    });
+    var v = V3(0, 0, 0), oldGeos = new Set();
+    order.forEach(function (key) {
+      var grp = groups[key];
+      if (grp.lines.length < 2) return;
+      var n = 0;
+      grp.lines.forEach(function (o) { n += o.geometry.attributes.position.count; });
+      var arr = new Float32Array(n * 3), k = 0;
+      grp.lines.forEach(function (o) {
+        var pos = o.geometry.attributes.position;
+        for (var i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+          arr[k++] = v.x; arr[k++] = v.y; arr[k++] = v.z;
+        }
+        oldGeos.add(o.geometry);
+        o.parent.remove(o);
+      });
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      g.computeBoundingSphere();
+      var first = grp.lines[0], merged = new THREE.LineSegments(g, first.material);
+      merged.renderOrder = first.renderOrder;
+      merged.raycast = function () {};
+      S.add(merged);
+      // A building's outline rides its pop-up hinge and its cut-away fade with the rest of its parts.
+      if (grp.bd) grp.bd.parts.push(merged);
+    });
+    var used = new Set();
+    S.traverse(function (o) { if (o.geometry) used.add(o.geometry); });
+    oldGeos.forEach(function (g) { if (!used.has(g)) g.dispose(); });
+  };
+
   World3D.exploreFor = exploreFor; // pad/outskirts of an area, so the map adapter can size its walkable bounds
   root.CampaignWorld3D = World3D;
 })(window);
