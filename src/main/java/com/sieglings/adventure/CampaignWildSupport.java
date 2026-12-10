@@ -28,6 +28,33 @@ public class CampaignWildSupport {
 
     public record StartResult(String captureCardId, String captureName) {}
 
+    /**
+     * The AP-battle deck a roster Siegeling brings to wild fights, one row per move, so the campaign
+     * HUD can show Siege moves next to the Arena moves without the client re-deriving the conversion.
+     */
+    public List<Map<String, Object>> siegeMovesFor(String cardId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        var opt = content.findAnySiegling(cardId);
+        if (opt.isEmpty()) return out;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (SiegeCard card : content.deckCardsFor(opt.get(), cardId)) {
+            AbilitySpec a = card.getSpec();
+            if (a == null || !seen.add(a.name())) continue;
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("name", a.name());
+            row.put("element", a.element() == null ? null : a.element().name());
+            row.put("effect", a.effect() == null ? null : a.effect().name());
+            row.put("value", a.value());
+            row.put("target", a.target() == null ? null : a.target().name());
+            row.put("cost", a.actionCost());
+            row.put("description", a.description());
+            row.put("status", a.status() == null ? null : a.status().name());
+            row.put("statusChance", a.statusChance());
+            out.add(row);
+        }
+        return out;
+    }
+
     public StartResult start(String campaignToken, TrainerCard squire, List<String> partyCardIds,
                              SiegeLand land, Random rng) {
         return start(campaignToken, squire, partyCardIds, land, rng, null);
