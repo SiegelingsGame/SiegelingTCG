@@ -1707,6 +1707,35 @@ html.cm-no-minimap .cm-road-map { --hud-mini-w: 0px; }
 }
 .cm-hud-music[hidden] { display: none; }
 html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
+/* The now-playing chip rides on top of the FAB (the dock's centre), the first thing in its top tray. */
+.cm-road-map .cm-hud-music {
+  top: auto; right: auto; left: 50%; translate: -50% 0;
+  bottom: calc(var(--sn-dock-h, 88px) + 4px); z-index: 6;
+}
+/* Squire Bob's bubble rises out of the FAB above the music chip: a paper card whose tab points down at the FAB. */
+.cm-bob-say {
+  position: absolute; z-index: 7; left: 50%; bottom: calc(var(--sn-dock-h, 88px) + 44px);
+  width: min(460px, calc(100% - 28px)); box-sizing: border-box; translate: -50% 0;
+  padding: 16px 14px 10px; text-align: left; cursor: pointer; pointer-events: none;
+  background: #fff8e6; color: #2b2233; border: 3px solid #2b2233; border-radius: 14px; box-shadow: 0 5px 0 #2b2233;
+  font: 700 14px/1.4 ui-rounded, system-ui, -apple-system, sans-serif;
+  transform-origin: 50% calc(100% + 40px); transform: translateY(40px) scale(.2); opacity: 0;
+  transition: transform .38s cubic-bezier(.3, 1.5, .5, 1), opacity .2s ease;
+}
+.cm-bob-say[hidden] { display: none; }
+.cm-bob-say.is-up { transform: none; opacity: 1; pointer-events: auto; }
+.cm-bob-say::after {
+  content: ''; position: absolute; left: 50%; top: 100%; width: 18px; height: 12px; translate: -50% -1px;
+  background: #fff8e6; clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 3px 0 #2b2233);
+}
+.cm-bob-say-who {
+  position: absolute; left: 12px; top: 0; translate: 0 -62%; padding: 3px 12px 1px; transform: skew(-8deg);
+  background: #ff6f9f; color: #fff; border: 2.5px solid #2b2233; box-shadow: 0 3px 0 #2b2233;
+  font: 400 18px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em; text-shadow: 1px 1px 0 #2b2233;
+}
+.cm-bob-say-line { display: block; }
+body.cm-menu-open .cm-bob-say, body.cm-menu-open .cm-road-map .cm-hud-music { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .cm-bob-say { transition: opacity .2s ease; transform: none; } }
 .cm-hud-music[data-el="FIRE"] { --mel: #ff8a4a; } .cm-hud-music[data-el="WATER"] { --mel: #5ab8ff; }
 .cm-hud-music[data-el="EARTH"] { --mel: #9fd36a; } .cm-hud-music[data-el="WIND"] { --mel: #a8f0d8; }
 .cm-hud-music[data-el="ICE"] { --mel: #9fe2ff; } .cm-hud-music[data-el="ELECTRIC"] { --mel: #ffe25a; }
@@ -2389,6 +2418,8 @@ body[data-screen="start"] .cm-shell { max-width: none; }
   --x: calc(var(--cg-x) + var(--cg-dx) * var(--i)); --z: calc(var(--cg-z) + var(--cg-dz) * var(--odd));
   transition: left 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), bottom 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), transform 1.1s cubic-bezier(.4, 0, .2, 1) calc(var(--i) * .12s), height .6s ease;
 }
+/* The cages stay where they closed; their Siegelings leave them behind. */
+.pp-story .pp-cage-spot { --x: calc(var(--cg-x) + var(--cg-dx) * var(--i)); --z: calc(var(--cg-z) + var(--cg-dz) * var(--odd)); }
 .cm-paper.pp-story .pp-raider { transition: none; }
 .cm-paper.pp-story .pp-raider-a { --x: var(--ra-x); --z: var(--rr-z); }
 .cm-paper.pp-story .pp-raider-b { --x: var(--rb-x); --z: calc(var(--rr-z) + 60); }

@@ -202,6 +202,11 @@ public class CampaignController {
         return handle(() -> campaign.wildEndTurn(token));
     }
 
+    @PostMapping("/api/campaign/wild/flee")
+    public Map<String, Object> wildFlee(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.wildFlee(token));
+    }
+
     @PostMapping("/api/campaign/wild/ultimate")
     public Map<String, Object> wildUltimate(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.wildUltimate(token));

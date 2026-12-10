@@ -23,6 +23,8 @@ public class CampaignWildSupport {
     @Autowired private SiegeService siegeService;
 
     private final Map<String, SiegeRun> byCampaignToken = new ConcurrentHashMap<>();
+    private final Map<String, Integer> fleeTries = new ConcurrentHashMap<>();
+    private final java.util.Set<String> fled = ConcurrentHashMap.newKeySet();
 
     public record StartResult(String captureCardId, String captureName) {}
 
@@ -211,6 +213,41 @@ public class CampaignWildSupport {
         if (!result.ok) throw new IllegalArgumentException(result.message);
     }
 
+    /**
+     * Try to run from a wild fight. The odds follow team Speed (faster warbands get away more often) and climb 15% with
+     * every failed try, held between 25% and 90%. A failed try spends the turn: the enemy acts as after End Turn.
+     * A successful one ends the battle with no winner; {@link #fled} tells the campaign it was an escape, not a loss.
+     */
+    public boolean flee(String campaignToken, Random rng) {
+        SiegeRun siege = require(campaignToken);
+        SiegeBattle battle = siege.getBattle();
+        if (battle.getPhase() != BattlePhase.PLAYER_INPUT) throw new IllegalStateException("Wait for your turn to run.");
+        int tries = fleeTries.merge(campaignToken, 1, Integer::sum);
+        int odds = fleeOdds(battle.getPlayerSpeed(), battle.getEnemySpeed(), tries);
+        if (rng.nextInt(100) < odds) {
+            battle.log("You got away safely!");
+            battle.event("fled", "odds", odds);
+            battle.setPhase(BattlePhase.LOST);
+            fled.add(campaignToken);
+            return true;
+        }
+        battle.log("Couldn't get away! (" + odds + "% chance)");
+        battle.event("fleeFailed", "odds", odds);
+        battle.setActionPoints(0);   // the attempt is the turn: nothing left over to bank as Knight Charge
+        combat.endPlayerTurn(siege, rng);
+        return false;
+    }
+
+    static int fleeOdds(int playerSpeed, int enemySpeed, int tries) {
+        double ratio = (playerSpeed + 1.0) / (enemySpeed + 1.0);
+        int odds = (int) Math.round(20 + 30 * ratio) + 15 * (tries - 1);
+        return Math.max(25, Math.min(90, odds));
+    }
+
+    public boolean fled(String campaignToken) {
+        return fled.contains(campaignToken);
+    }
+
     public boolean isOver(String campaignToken) {
         SiegeRun siege = byCampaignToken.get(campaignToken);
         if (siege == null) return true;
@@ -227,6 +264,8 @@ public class CampaignWildSupport {
 
     public void clear(String campaignToken) {
         byCampaignToken.remove(campaignToken);
+        fleeTries.remove(campaignToken);
+        fled.remove(campaignToken);
     }
 
     /** Use the same battle payload and event stream as a regular Siege expedition. */

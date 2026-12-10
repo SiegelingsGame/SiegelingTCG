@@ -1218,6 +1218,7 @@
     $('startRunBtn').addEventListener('click', startRun);
     $('endTurnBtn').addEventListener('click', endTurn);
     $('knightUltBtn').addEventListener('click', useUltimate);
+    $('fleeBtn').addEventListener('click', tryFlee);
     $('rewardSkipBtn').addEventListener('click', function () { chooseReward('skip'); });
     $('ampSkipBtn').addEventListener('click', function () { chooseAmp('skip'); });
     $('gachaClaimBtn').addEventListener('click', claimRecruit);
@@ -3054,6 +3055,11 @@
         var battle = run.battle;
         var results = run.campaignResults;
         var over = battle.phase === 'WON' || battle.phase === 'LOST';
+        // An escape is neither a win nor a loss: no results card, straight back to the road (Bob says he slipped away).
+        if (over && results && results.fled) {
+          if (!state.fledOut) { state.fledOut = true; setTimeout(function () { window.location.replace(CAMPAIGN_PATH); }, 900); }
+          return;
+        }
         if (over && !state.busy && window.AdventureBattleResults) {
           window.AdventureBattleResults.show({
             mode: 'siege',
@@ -4652,6 +4658,12 @@
     if (ult) {
       ult.classList.toggle('hidden', over);
       ult.disabled = !(b.knight && b.knight.ultReady && canAct);
+    }
+    var flee = $('fleeBtn');
+    if (flee) {
+      // Only wild campaign fights can be run from; spars and trials are challenges taken on purpose.
+      flee.classList.toggle('hidden', over || !campaignBattle || !state.run.canFlee);
+      flee.disabled = !canAct;
     }
     var aimedCard = sfab && sfab.aimCardId && (b.hand || []).find(function (card) {
       return card.instanceId === sfab.aimCardId;
@@ -7487,6 +7499,24 @@
       .catch(onBattleActionError);
   }
 
+  /** Try to run from a wild campaign fight. A failed try spends the turn, so the enemy's moves play back as usual. */
+  function tryFlee() {
+    var b = state.run && state.run.battle;
+    if (state.busy || !b || b.phase !== 'PLAYER_INPUT') return;
+    state.pendingEndTurn = false;
+    state.busy = true;
+    state.selectedCardId = null;
+    syncBattleActionButtons();
+    battleAction('flee')
+      .then(function (run) {
+        state.busy = false;
+        var got = run && run.campaignResults && run.campaignResults.fled;
+        toast(got ? 'You got away safely!' : 'Couldn’t get away!');
+        applyRun(run);
+      })
+      .catch(onBattleActionError);
+  }
+
   function continueRun() {
     if (state.busy) return;
     if (campaignBattle) {
@@ -8219,6 +8249,10 @@
         '<button type="button" class="sfab-tile" data-go="quick"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.quick + '</span><b>Quick Move</b><small>' + (b.hand || []).length + ' cards by cost</small></button>' +
         '<button type="button" class="sfab-tile" data-act="music"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.music + '</span><b>Music</b><small>Soundtrack</small></button>' +
         '<button type="button" class="sfab-tile" data-go="help"><span class="sfab-tile-ico">' + SFAB_TILE_ICON.help + '</span><b>Help</b><small>How battles work</small></button>' +
+        // On phones the battle HUD (and its Flee button) is hidden, so a fleeable wild fight offers it here too.
+        (campaignBattle && state.run.canFlee && b.phase !== 'WON' && b.phase !== 'LOST'
+          ? '<button type="button" class="sfab-tile" data-act="flee"' + (b.phase === 'PLAYER_INPUT' && !state.busy ? '' : ' disabled') + '><span class="sfab-tile-ico">' +
+            SFAB_TILE_ICON.quit + '</span><b>Flee</b><small>Faster teams escape more often</small></button>' : '') +
         '<button type="button" class="sfab-tile' + (campaignBattle ? '' : ' is-danger') + '" data-act="quit"><span class="sfab-tile-ico">' +
         SFAB_TILE_ICON.quit + '</span><b>' + (campaignBattle ? 'Return to Adventure' : 'Quit') + '</b><small>' +
         (campaignBattle ? 'Resume this encounter later' : 'Saves the run') + '</small></button>' +
@@ -8376,6 +8410,7 @@
         // on any document tap outside it, so opening now would shut at once.
         else if (act === 'music') setTimeout(function () { var m = document.querySelector('.siege-music-btn[data-music-open]'); if (m) m.click(); }, 0);
         else if (act === 'quit') quitRun();
+        else if (act === 'flee') tryFlee();
       });
     });
   }

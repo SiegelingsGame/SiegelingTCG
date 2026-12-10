@@ -261,7 +261,9 @@ class CampaignServiceTest {
         when(wildSupport.battleView(run.token)).thenReturn(opening, victory);
         when(wildSupport.won(run.token)).thenReturn(true);
 
-        assertEquals(opening, campaign.wildBattle(run.token));
+        Map<String, Object> openingView = campaign.wildBattle(run.token);
+        assertEquals(opening.get("battle"), openingView.get("battle"));
+        assertEquals(true, openingView.get("canFlee"));   // a plain wild encounter can be run from
         int initialGold = run.gold;
         Map<String, Object> finalView = campaign.wildPlay(run.token, "card-1", "enemy-2");
         assertEquals(victory.get("battle"), finalView.get("battle"));

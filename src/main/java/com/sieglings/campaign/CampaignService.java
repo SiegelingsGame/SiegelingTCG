@@ -513,9 +513,10 @@ public class CampaignService {
 
     /** The foil's friendly Siege carries who is coaching it, so the Siege page can show their tutorial tips. */
     private Map<String, Object> sparTag(CampaignRun run, boolean spar, Map<String, Object> view) {
-        if (!spar || view == null) return view;
+        if (view == null) return view;
         Map<String, Object> out = new LinkedHashMap<>(view);
-        out.put("campaignSpar", Map.of("foil", foilName(run)));
+        out.put("canFlee", canFlee(run));   // read before the outcome clears the pending flags
+        if (spar) out.put("campaignSpar", Map.of("foil", foilName(run)));
         return out;
     }
 
@@ -525,6 +526,19 @@ public class CampaignService {
 
     public Map<String, Object> wildEndTurn(String token) {
         return applyWildAction(token, () -> wildSupport.endTurn(token, new Random(System.nanoTime())));
+    }
+
+    /** Run from a wild encounter. Spars and trials are challenges taken on purpose, so they cannot be fled. */
+    public Map<String, Object> wildFlee(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            if (run.phase == Phase.WILD_BATTLE && !canFlee(run)) throw new IllegalStateException("There is no running from this fight.");
+        }
+        return applyWildAction(token, () -> wildSupport.flee(token, new Random(System.nanoTime())));
+    }
+
+    private static boolean canFlee(CampaignRun run) {
+        return !run.pendingSpar && !run.pendingOuterTrial && run.pendingTempleLandId == null;
     }
 
     public Map<String, Object> wildUltimate(String token) {
@@ -550,6 +564,7 @@ public class CampaignService {
                 String captureId = run.pendingCaptureCardId;
                 boolean newRecruit = wildSupport.won(run.token) && captureId != null && !run.roster.contains(captureId);
                 String encounter = run.pendingCaptureName;
+                boolean fledNow = wildSupport.fled(run.token);
                 finishWildIfOver(run);
                 String companionId = newRecruit && run.roster.contains(captureId) ? captureId : null;
                 if (companionId == null) {
@@ -563,6 +578,7 @@ public class CampaignService {
                 if (companionId != null) {
                     cardDefs.findCardCopy(companionId).ifPresent(card -> results.put("companion", adventureCompanion(card)));
                 }
+                if (fledNow) results.put("fled", true);
                 result = new LinkedHashMap<>(result);
                 result.put("campaignResults", results);
             }
@@ -610,6 +626,8 @@ public class CampaignService {
             } else {
                 run.lastMessage = "The temple guardians drove you back. Rest and try the trial again.";
             }
+        } else if (wildSupport.fled(run.token)) {
+            run.lastMessage = "You slipped away from " + (run.pendingCaptureName != null ? run.pendingCaptureName : "the wild Siegelings") + ".";
         } else if (wildSupport.won(run.token)) {
             String captureId = run.pendingCaptureCardId;
             if (captureId != null && cardDefs.findCardCopy(captureId).isPresent() && !run.roster.contains(captureId)) {

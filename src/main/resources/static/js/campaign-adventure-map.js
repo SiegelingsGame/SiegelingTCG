@@ -418,10 +418,37 @@
       this.invalidate();
     }
 
+    /** Bob's lines rise out of the FAB as a speech bubble (tab pointing down at it) rather than sitting in the top card.
+     *  'Name: “…”' lines wear that speaker's tag; everything else is Squire Bob. Tap it, or wait, to fold it away. */
     setBanner(message) {
       const banner = this.root.querySelector('.cm-road-hud p');
-      banner.textContent = message || '';
-      banner.hidden = !message;
+      banner.textContent = '';
+      banner.hidden = true;
+      let say = this.root.querySelector('.cm-bob-say');
+      if (!say) {
+        say = document.createElement('button');
+        say.type = 'button';
+        say.className = 'cm-bob-say';
+        say.innerHTML = '<b class="cm-bob-say-who"></b><span class="cm-bob-say-line"></span>';
+        say.addEventListener('click', () => this.hideSay());
+        this.root.appendChild(say);
+      }
+      clearTimeout(this.sayTimer);
+      if (!message) { this.hideSay(); return; }
+      const m = /^([^:“"]{2,40}):\s*[“"](.*)[”"]\s*$/.exec(message);
+      say.querySelector('.cm-bob-say-who').textContent = m ? m[1] : 'Squire Bob';
+      say.querySelector('.cm-bob-say-line').textContent = m ? m[2] : message;
+      say.setAttribute('aria-label', (m ? m[1] : 'Squire Bob') + ': ' + (m ? m[2] : message));
+      say.hidden = false;
+      say.classList.remove('is-up');
+      void say.offsetWidth;   // restart the rise for every new line
+      say.classList.add('is-up');
+      this.sayTimer = setTimeout(() => this.hideSay(), Math.min(14000, 4500 + message.length * 45));
+    }
+
+    hideSay() {
+      const say = this.root.querySelector('.cm-bob-say');
+      if (say) say.classList.remove('is-up');
     }
 
     bindInput() {
