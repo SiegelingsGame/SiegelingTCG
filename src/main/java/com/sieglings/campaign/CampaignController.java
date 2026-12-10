@@ -115,6 +115,12 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.buyRoomItem(token, str(req, "itemId"))));
     }
 
+    @PostMapping("/api/campaign/village/point")
+    public Map<String, Object> villagePoint(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                           @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.useVillagePoint(token, str(req, "action"))));
+    }
+
     @PostMapping("/api/campaign/cave/loot")
     public Map<String, Object> lootChest(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                          @RequestBody Map<String, Object> req) {
@@ -135,6 +141,12 @@ public class CampaignController {
     @PostMapping("/api/campaign/temple/siege")
     public Map<String, Object> templeSiege(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.runView(campaign.startTempleSiege(token)));
+    }
+
+    /** A raider who prefers the old way: their three-a-side Siege (the page plays the ambush and the talk first). */
+    @PostMapping("/api/campaign/raider/start")
+    public Map<String, Object> raider(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.runView(campaign.startRaider(token)));
     }
 
     @PostMapping("/api/campaign/spar")
@@ -200,6 +212,11 @@ public class CampaignController {
     @PostMapping("/api/campaign/wild/end-turn")
     public Map<String, Object> wildEndTurn(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.wildEndTurn(token));
+    }
+
+    @PostMapping("/api/campaign/wild/flee")
+    public Map<String, Object> wildFlee(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.wildFlee(token));
     }
 
     @PostMapping("/api/campaign/wild/ultimate")

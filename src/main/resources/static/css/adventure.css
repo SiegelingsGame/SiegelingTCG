@@ -3937,3 +3937,8 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 /* While a card is in flight the coach turns see-through and lets the drop land on what is behind it. */
 body.siege-card-dragging .spar-coach{opacity:.12; pointer-events:none;}
 @media (prefers-reduced-motion:reduce){ .spar-coach, .spar-coach.is-collapsed{animation:none;} }
+
+/* Flee (wild campaign fights): a quiet secondary button beside End Turn, so it is never tapped instead of it.
+   order 3 keeps it with Ultimate/End Turn on the right of the overlay HUD rather than with the AP meter. */
+.siege-btn.flee { order: 3; align-self: flex-end; background: linear-gradient(180deg, #4a5068, #2c3146); color: #e8ecf6; border-color: #8a93b0; }
+.siege-btn.flee:disabled { opacity: .5; }

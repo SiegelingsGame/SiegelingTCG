@@ -76,6 +76,8 @@ public class CampaignRun {
     /** Where Bob is walking: "sanctuary", "wildlands", or a Land id. Battles return here. */
     public String area = "sanctuary";
     public String interior;
+    public String villageSave;
+    public Set<String> restedVillages = new LinkedHashSet<>();
     public Map<String, CampaignPlaces.QuestStage> placeQuests = new LinkedHashMap<>();
 
     /** Squire Bob's SiegeKnight level and experience toward the next one. */
@@ -122,6 +124,8 @@ public class CampaignRun {
     public boolean sparDone;
     /** Set while that friendly Siege is underway. */
     public boolean pendingSpar;
+    /** A raider's Siege (an ambush in a cave or out in the Wildlands) is under way: no catch, loot on a win. */
+    public boolean pendingRaider;
     /** Realm Land ids whose Knight has shown Bob the squire they knighted (the reveal plays once each). */
     public Set<String> knightingsSeen = new LinkedHashSet<>();
     /** The Outer Knight (trainer id) Bob was assigned to at the knighting ceremony; set = Quest 1 complete (where the game ends for now). */

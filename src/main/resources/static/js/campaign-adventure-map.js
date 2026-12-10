@@ -207,11 +207,8 @@
     [[2460, 1500], [3000, 1300], [3400, 1120], [3600, 1090]]
   ];
 
-  // Villagers on the Wildlands route: a dialogue tree id and a spot beside each hamlet, meadow and road.
+  // Residents are inside their villages. Travelers still stand by the meadows and roads.
   const WILD_VILLAGERS = [
-    ['v-dewmoor', 2900, 3735], ['v-fernhollow', 2000, 3435], ['v-crossgate', 2900, 2485], ['v-windrow', 1750, 1885],
-    ['v-pinecrest', 2900, 915], ['v-ashgrove', 3700, 1835], ['v-tinker', 1050, 2635], ['v-harrow', 3950, 2735],
-    ['v-mossbank', 3300, 3085], ['v-galemoor', 1100, 1785], ['v-cinderrest', 4400, 1585], ['v-frostpine', 1800, 835],
     ['v-meadow-0', 1620, 3440], ['v-meadow-1', 3420, 2680], ['v-meadow-2', 1520, 1130],
     ['v-road-0', 2560, 3500], ['v-road-1', 1800, 2200], ['v-road-2', 3300, 2150], ['v-road-3', 2560, 1900], ['v-road-4', 3000, 1300]
   ];
@@ -225,10 +222,6 @@
 
   // Give the ordinary travelers visual variety without renaming them or changing their tips.
   const VILLAGER_VISUALS = {
-    'v-dewmoor': 'retired-ferryman', 'v-fernhollow': 'hill-shepherd', 'v-crossgate': 'veteran-duelist',
-    'v-windrow': 'gale-squire', 'v-pinecrest': 'lantern-squire', 'v-ashgrove': 'forge-squire',
-    'v-tinker': 'road-courier', 'v-harrow': 'ferry-captain', 'v-mossbank': 'orchard-keeper',
-    'v-galemoor': 'trail-scout', 'v-cinderrest': 'veteran-duelist', 'v-frostpine': 'hill-shepherd',
     'v-meadow-0': 'trail-scout', 'v-meadow-1': 'retired-ferryman', 'v-meadow-2': 'orchard-keeper',
     'v-road-0': 'road-courier', 'v-road-1': 'hill-shepherd', 'v-road-2': 'forge-squire',
     'v-road-3': 'trail-scout', 'v-road-4': 'lantern-squire'
@@ -253,8 +246,11 @@
         'rival-watch': [3220, 1230, 'Signal flag', 'waystone']
       };
       for (const quest of run.placeQuests || []) {
-        if (quest.stage !== 'ACTIVE' || !objectives[quest.id]) continue;
-        const [x, y, label, objective] = objectives[quest.id];
+        if (quest.stage !== 'ACTIVE') continue;
+        const village = quest.objectiveLabel && CampaignRooms.villages.find(entry => entry.id === quest.room);
+        const spot = village ? [village.x - 160, village.y + 148, quest.objectiveLabel, 'crate'] : objectives[quest.id];
+        if (!spot) continue;
+        const [x, y, label, objective] = spot;
         entrants.push(trainer(x, y, label, 'quest-find', { questId: quest.id, objective }));
       }
       // Act 1 (docs/STORYBOARD.md): the foil, the rival who will take Bob's place, waits just outside the gate for a
@@ -275,7 +271,7 @@
           const squire = story && story.squireOf(road.sprite);
           entrants.push(squire
             ? trainer(road.rival[0], road.rival[1], squire.name, 'road-rival', { landId: road.id, person: squire.id, sub: road.knight + '’s squire' })
-            : trainer(road.rival[0], road.rival[1], road.city + ' rival', 'road-rival', { landId: road.id, person: 'squire-bob' }));
+            : trainer(road.rival[0], road.rival[1], road.city + ' rival', 'road-rival', { landId: road.id, person: 'veteran-duelist', sprite: 'veteran-duelist' }));
         }
       });
       // Wild Siegelings live in three meadows, two to a meadow.
@@ -283,9 +279,10 @@
         const spots = [[1440, 3260], [1580, 3370], [3240, 2520], [3390, 2620], [1340, 960], [1470, 1070]];
         return trainer(...spots[i], card.name, 'wild-foe', { card, cardId: card.id, roam: i + 1 });
       });
-      // Cave mouths: a door ring at each (the server only accepts the room in the Wildlands)
+      // Village lanes and cave mouths lead into their own maps.
       Object.entries(CampaignRooms.doors).filter(([, door]) => door.area === 'wildlands').forEach(([roomId, door]) => {
-        entrants.push(trainer(door.x, door.y, door.name, 'enter-room', { roomId, portal: true, entrance: true, doorway: true }));
+        entrants.push(trainer(door.x, door.y, door.name, 'enter-room',
+          { roomId, portal: true, entrance: true, doorway: true, villageGate: door.village }));
       });
       const dialogue = window.CampaignDialogue;
       const villagers = WILD_VILLAGERS.map(([tree, x, y]) =>
@@ -295,7 +292,11 @@
         id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, challengerActors(run), wilds),
         roads: WILD_ROADS,
         props: [
-          { ...prop(2500, 4116, 'sanctuary-gate', 322, 150), passage: 52 }
+          { ...prop(2500, 4116, 'sanctuary-gate', 322, 150), passage: 52 },
+          ...CampaignRooms.villages.flatMap(village => [
+            { ...prop(village.x - 49, village.y + 26, 'house', 84, 80, true), flatOnly: true },
+            { ...prop(village.x + 50, village.y + 10, 'house', 80, 82, true), flatOnly: true }
+          ])
         ]
       };
     }
@@ -305,7 +306,8 @@
     const road = ROADS.find(item => item.id === id);
     const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
     if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
-      actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'squire-bob' }));
+      // an unnamed duelist of the realm (not a Bob look-alike); the fight and its lines are unchanged
+      actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'veteran-duelist', sprite: 'veteran-duelist' }));
     }
     const rallied = (run.ralliedLandIds || []).includes(id);
     actors.push(trainer(560, 248, road ? road.knight : 'Realm SiegeKnight', rallied ? 'talk' : 'knight',
@@ -418,10 +420,37 @@
       this.invalidate();
     }
 
+    /** Bob's lines rise out of the FAB as a speech bubble (tab pointing down at it) rather than sitting in the top card.
+     *  'Name: “…”' lines wear that speaker's tag; everything else is Squire Bob. Tap it, or wait, to fold it away. */
     setBanner(message) {
       const banner = this.root.querySelector('.cm-road-hud p');
-      banner.textContent = message || '';
-      banner.hidden = !message;
+      banner.textContent = '';
+      banner.hidden = true;
+      let say = this.root.querySelector('.cm-bob-say');
+      if (!say) {
+        say = document.createElement('button');
+        say.type = 'button';
+        say.className = 'cm-bob-say';
+        say.innerHTML = '<b class="cm-bob-say-who"></b><span class="cm-bob-say-line"></span>';
+        say.addEventListener('click', () => this.hideSay());
+        this.root.appendChild(say);
+      }
+      clearTimeout(this.sayTimer);
+      if (!message) { this.hideSay(); return; }
+      const m = /^([^:“"]{2,40}):\s*[“"](.*)[”"]\s*$/.exec(message);
+      say.querySelector('.cm-bob-say-who').textContent = m ? m[1] : 'Squire Bob';
+      say.querySelector('.cm-bob-say-line').textContent = m ? m[2] : message;
+      say.setAttribute('aria-label', (m ? m[1] : 'Squire Bob') + ': ' + (m ? m[2] : message));
+      say.hidden = false;
+      say.classList.remove('is-up');
+      void say.offsetWidth;   // restart the rise for every new line
+      say.classList.add('is-up');
+      this.sayTimer = setTimeout(() => this.hideSay(), Math.min(14000, 4500 + message.length * 45));
+    }
+
+    hideSay() {
+      const say = this.root.querySelector('.cm-bob-say');
+      if (say) say.classList.remove('is-up');
     }
 
     bindInput() {
@@ -507,7 +536,8 @@
       this.previous = now;
       this.step(Math.min(milliseconds / 1000, .055));
       this.paint();
-      if (this.area.id === 'wildlands' || this.area.indoor || this.area.citizens?.length || this.keys.size || this.pointer != null) this.invalidate();
+      if (this.area.id === 'wildlands' || this.area.indoor || this.area.village || this.area.citizens?.length ||
+          this.keys.size || this.pointer != null) this.invalidate();
       else this.previous = 0;
     }
 
@@ -556,6 +586,11 @@
         this.near = nearest;
         this.onPrompt(nearest, nearest && this.actionLabel(nearest));
       }
+      if (!this.skipTerrain && this.moving && nearest?.villageGate &&
+          Math.hypot(p.x - nearest.x, p.y - nearest.y) < 18) {
+        this.onInteract(nearest.act, nearest);
+        return;
+      }
       this.checkAmbush();
       this.maybeRandomEncounter(Math.hypot(p.x - fromX, p.y - fromY));
     }
@@ -576,17 +611,26 @@
     }
 
     resetEncounterDistance() {
-      this.encounterDistance = 200 + Math.random() * 270;
+      // 14 to 28 tiles of off-road walking between ambushes (was 5 to 12, which felt like a fight every few steps)
+      this.encounterDistance = 560 + Math.random() * 560;
     }
 
     maybeRandomEncounter(distance) {
       if (!distance || !this.roamers.length || this.area.id !== 'wildlands') return;
       const { x, y } = this.player;
-      if (isOnRoad(this.area.roads, x, y, 58) || this.area.actors.some(actor =>
+      // Roads and dirt trails are safe: the margins cover their whole drawn width (the 3D ground paints road out to
+      // 52px from a road's line plus edge wobble, and trails to 24px), so walking anywhere on them never springs one.
+      const trails = (this.area.ex && this.area.ex.trails) || [];
+      if (isOnRoad(this.area.roads, x, y, 66) || isOnRoad(trails, x, y, 36) || this.area.actors.some(actor =>
         !actor.roam && Math.hypot(actor.x - x, actor.y - y) < 104)) return;
       this.encounterDistance -= distance;
       if (this.encounterDistance > 0) return;
       this.resetEncounterDistance();
+      // About one ambush in three is a raider rather than wild Siegelings (the page plays the ambush and their talk).
+      if (Math.random() < 0.34) {
+        this.onInteract('raider-ambush', { act: 'raider-ambush', label: 'Raider', x, y });
+        return;
+      }
       const lead = this.roamers[Math.floor(Math.random() * this.roamers.length)];
       this.onInteract('wild-ambush', lead);
     }
@@ -834,6 +878,10 @@
     }
 
     paintProp(ctx, p, x, y) {
+      if (p.art === 'campfire') {
+        CampaignRooms.prop(ctx, p, x, y, null, this.clock);
+        return;
+      }
       const image = this.image(SCENERY + p.art + '.webp');
       if (!image) return;
       ctx.save();
@@ -941,6 +989,10 @@
       if (actor.objective) {
         if (actor.objective === 'crate') CampaignRooms.prop(ctx, { art: 'crate', w: 46 }, x, y, null, this.clock);
         else this.paintProp(ctx, { art: 'waystone', w: 48, h: 52 }, x, y);
+        return;
+      }
+      if (actor.act === 'village-save') {
+        this.paintProp(ctx, { art: 'waystone', w: 58, h: 72 }, x, y - 18);
         return;
       }
       if (actor.doorway) {

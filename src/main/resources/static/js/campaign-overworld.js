@@ -690,7 +690,7 @@
   Overworld.prototype._scanNear3d = function () {
     var best = null;
     var bestD = 1.4;
-    var i, b, dx, dz, d;
+    var i, b, dx, dz, d, walkIn = null;
     for (i = 0; i < this.buildings.length; i++) {
       b = this.buildings[i];
       // Closed hotspots (sealed shrine, cleared arena) still answer, with the reason why.
@@ -698,10 +698,17 @@
       dz = this.player.z - (b.approachZ != null ? b.approachZ : b.z);
       d = Math.sqrt(dx * dx + dz * dz);
       if (d < bestD) { bestD = d; best = b; }
+      // Doors are walked through, not pressed. One only arms once Bob has stepped clear of it, so arriving at
+      // (or coming back out of) a door never bounces him straight back in.
+      if (b.walkIn) {
+        if (d > 1.0) b.armed = true;
+        else if (d < 0.45 && b.armed && this.player.walking && !b.disabled) walkIn = b;
+      }
     }
     var changed = (best && best.id) !== (this.near && this.near.id);
     this.near = best;
     if (changed) this._updatePrompt();
+    if (walkIn) { walkIn.armed = false; this.near = walkIn; this.tryInteract(); }
   };
 
   Overworld.prototype._scanNearCss = function () {

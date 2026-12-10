@@ -23,6 +23,8 @@ public class CampaignWildSupport {
     @Autowired private SiegeService siegeService;
 
     private final Map<String, SiegeRun> byCampaignToken = new ConcurrentHashMap<>();
+    private final Map<String, Integer> fleeTries = new ConcurrentHashMap<>();
+    private final java.util.Set<String> fled = ConcurrentHashMap.newKeySet();
 
     public record StartResult(String captureCardId, String captureName) {}
 
@@ -68,8 +70,9 @@ public class CampaignWildSupport {
         siege.setCurrentNodeId(0);
 
         List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
+        // Open-world fights are three a side; their strength still follows the warband's size.
         List<Combatant> foes = content.generateEnemies(NodeType.BATTLE, 1,
-                Math.max(1, siege.getParty().size()), 0, rng, palette);
+                Math.max(1, siege.getParty().size()), 0, rng, palette, 1.0, 1.0, 3);
         if (foes.isEmpty()) {
             throw new IllegalStateException("No wild Siegelings appeared.");
         }
@@ -122,8 +125,20 @@ public class CampaignWildSupport {
         startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.BATTLE, 1, 0, "Friendly siege");
     }
 
+    /** A raider's ambush fought the old way: a three-a-side pack of the area's element, nothing to catch. */
+    public void startRaider(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                            SiegeLand land, Random rng) {
+        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.BATTLE, 1, 1, "Raider siege", 3);
+    }
+
     private void startPack(String campaignToken, TrainerCard squire, List<String> partyCardIds,
                            SiegeLand land, Random rng, NodeType type, int floor, int segment, String label) {
+        startPack(campaignToken, squire, partyCardIds, land, rng, type, floor, segment, label, 0);
+    }
+
+    /** @param foeCount how many foes to field; 0 lets the encounter pick its usual squad. */
+    private void startPack(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+                           SiegeLand land, Random rng, NodeType type, int floor, int segment, String label, int foeCount) {
         SiegeRun siege = new SiegeRun("campaign-temple-" + campaignToken);
         siege.setKnightId(squire.getId());
         siege.setKnightName(squire.getName());
@@ -151,8 +166,8 @@ public class CampaignWildSupport {
         siege.getMap().add(new SiegeNode(0, 0, 0, type, label));
         siege.setCurrentNodeId(0);
         List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
-        List<Combatant> foes = content.generateEnemies(type, Math.max(1, floor),
-                Math.max(1, siege.getParty().size()), Math.max(0, segment), rng, palette);
+        List<Combatant> foes = content.generateEnemies(type, Math.max(1, floor), Math.max(1, siege.getParty().size()),
+                Math.max(0, segment), rng, palette, 1.0, 1.0, foeCount);
         if (foes.isEmpty()) throw new IllegalStateException("The temple stands empty.");
         java.util.Set<String> avoid = new java.util.HashSet<>(partyCardIds);
         for (Combatant foe : foes) {
@@ -211,6 +226,41 @@ public class CampaignWildSupport {
         if (!result.ok) throw new IllegalArgumentException(result.message);
     }
 
+    /**
+     * Try to run from a wild fight. The odds follow team Speed (faster warbands get away more often) and climb 15% with
+     * every failed try, held between 25% and 90%. A failed try spends the turn: the enemy acts as after End Turn.
+     * A successful one ends the battle with no winner; {@link #fled} tells the campaign it was an escape, not a loss.
+     */
+    public boolean flee(String campaignToken, Random rng) {
+        SiegeRun siege = require(campaignToken);
+        SiegeBattle battle = siege.getBattle();
+        if (battle.getPhase() != BattlePhase.PLAYER_INPUT) throw new IllegalStateException("Wait for your turn to run.");
+        int tries = fleeTries.merge(campaignToken, 1, Integer::sum);
+        int odds = fleeOdds(battle.getPlayerSpeed(), battle.getEnemySpeed(), tries);
+        if (rng.nextInt(100) < odds) {
+            battle.log("You got away safely!");
+            battle.event("fled", "odds", odds);
+            battle.setPhase(BattlePhase.LOST);
+            fled.add(campaignToken);
+            return true;
+        }
+        battle.log("Couldn't get away! (" + odds + "% chance)");
+        battle.event("fleeFailed", "odds", odds);
+        battle.setActionPoints(0);   // the attempt is the turn: nothing left over to bank as Knight Charge
+        combat.endPlayerTurn(siege, rng);
+        return false;
+    }
+
+    static int fleeOdds(int playerSpeed, int enemySpeed, int tries) {
+        double ratio = (playerSpeed + 1.0) / (enemySpeed + 1.0);
+        int odds = (int) Math.round(20 + 30 * ratio) + 15 * (tries - 1);
+        return Math.max(25, Math.min(90, odds));
+    }
+
+    public boolean fled(String campaignToken) {
+        return fled.contains(campaignToken);
+    }
+
     public boolean isOver(String campaignToken) {
         SiegeRun siege = byCampaignToken.get(campaignToken);
         if (siege == null) return true;
@@ -227,6 +277,8 @@ public class CampaignWildSupport {
 
     public void clear(String campaignToken) {
         byCampaignToken.remove(campaignToken);
+        fleeTries.remove(campaignToken);
+        fled.remove(campaignToken);
     }
 
     /** Use the same battle payload and event stream as a regular Siege expedition. */

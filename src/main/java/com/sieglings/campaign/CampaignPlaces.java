@@ -3,6 +3,7 @@ package com.sieglings.campaign;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 final class CampaignPlaces {
     record Stock(String itemId, int price) {}
@@ -10,9 +11,36 @@ final class CampaignPlaces {
     record Chest(String id, String cave, int gold, String itemId) {}
     record Room(String id, String area, String name, String keeper, List<Stock> stock) {}
     record Quest(String id, String room, String title, String brief, String found, int reward) {}
+    record Village(String id, String name, String keeper, String supply, String errand) {
+        Room room() {
+            return new Room(id, "wildlands", name, keeper, List.of(
+                    new Stock(supply, 12), new Stock("oak-charm", 10)));
+        }
+
+        Quest quest() {
+            return new Quest(id + "-errand", id, "A delivery for " + name,
+                    "Look for the " + errand + " southwest of " + name + " on the Wildlands map.",
+                    "You found the " + errand + ". Bring it to " + keeper + " in " + name + ".", 16);
+        }
+    }
     enum QuestStage { AVAILABLE, ACTIVE, FOUND, COMPLETE }
 
-    private static final List<Room> ROOMS = List.of(
+    private static final List<Village> VILLAGES = List.of(
+            new Village("dewmoor", "Dewmoor", "Old Marrow", "vital-seed", "seed box"),
+            new Village("fernhollow", "Fernhollow", "Pip Fernwhistle", "swift-feather", "mail satchel"),
+            new Village("crossgate", "Crossgate Stop", "Warden Hobb", "vital-seed", "road ledger"),
+            new Village("windrow", "Windrow", "Linnet Gale", "swift-feather", "kite spool"),
+            new Village("pinecrest", "Pinecrest", "Brother Aldous", "vital-seed", "bundle of candles"),
+            new Village("ashgrove", "Ashgrove", "Cinder Pell", "heart-ember", "charcoal sack"),
+            new Village("tinker", "Tinker Wagons", "Tilda Tinker", "swift-feather", "tool roll"),
+            new Village("harrow", "Harrow Rest", "Maud Harrow", "vital-seed", "linen bundle"),
+            new Village("mossbank", "Mossbank", "Fenwick Moss", "vital-seed", "garden trug"),
+            new Village("galemoor", "Galemoor", "Aster Quill", "swift-feather", "ink case"),
+            new Village("cinderrest", "Cinder Rest", "Bram Cinderrest", "heart-ember", "spice tin"),
+            new Village("frostpine", "Frostpine", "Nilla Frostpine", "swift-feather", "lamp oil crate")
+    );
+
+    private static final List<Room> ROOMS = Stream.concat(Stream.of(
             new Room("provisions", "sanctuary", "Sunleaf Provisions", "Mira", List.of(
                     new Stock("vital-seed", 12), new Stock("swift-feather", 16))),
             new Room("forge", "sanctuary", "Ember & Anvil", "Smith Rowan", List.of(
@@ -23,7 +51,7 @@ final class CampaignPlaces {
             new Room("frozen-gullet", "wildlands", "Frozen Gullet", "", List.of()),
             new Room("mossroot", "wildlands", "Mossroot Cavern", "", List.of()),
             new Room("whisper-hollow", "wildlands", "Whisper Hollow", "", List.of())
-    );
+    ), VILLAGES.stream().map(Village::room)).toList();
 
     /** Three chests per cave: two in side chambers and a richer one at the far end. */
     private static final List<Chest> CHESTS = List.of(
@@ -57,7 +85,7 @@ final class CampaignPlaces {
         return CHESTS.stream().filter(chest -> chest.id().equals(id)).findFirst().orElse(null);
     }
 
-    private static final List<Quest> QUESTS = List.of(
+    private static final List<Quest> QUESTS = Stream.concat(Stream.of(
             new Quest("missing-supplies", "lodge", "Missing Supplies",
                     "Recover the supply crate off the west road in the Wildlands, then bring it back to Scout Iona.",
                     "You recovered the supply crate. Return to Scout Iona at the Scout Lodge.", 24),
@@ -78,7 +106,11 @@ final class CampaignPlaces {
             new Quest("rival-watch", "lodge", "Scout's Flag",
                     "Scout Iona left a signal flag on the caravan road and lost sight of it. Find it and read which way the squires went.",
                     "The flag's knots say the squires ride for the realms. Report back to Scout Iona at the Scout Lodge.", 20)
-    );
+    ), VILLAGES.stream().map(Village::quest)).toList();
+
+    static Village village(String id) {
+        return VILLAGES.stream().filter(village -> village.id().equals(id)).findFirst().orElse(null);
+    }
 
     static Room room(String id) {
         return ROOMS.stream().filter(room -> room.id().equals(id)).findFirst().orElse(null);
@@ -104,6 +136,8 @@ final class CampaignPlaces {
             row.put("brief", quest.brief());
             row.put("found", quest.found());
             row.put("reward", quest.reward());
+            Village village = village(quest.room());
+            if (village != null) row.put("objectiveLabel", village.errand());
             row.put("stage", run.placeQuests.getOrDefault(quest.id(), QuestStage.AVAILABLE).name());
             return row;
         }).toList();

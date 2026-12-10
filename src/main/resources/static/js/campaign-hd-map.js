@@ -62,7 +62,7 @@
       var sig = this.area.id + '|' + run.token + '|' + this.area.actors.map(function (a) { return [a.act, a.x, a.y, a.label].join(','); }).join(';');
       if (sig !== this.signature) {
         this.signature = sig;
-        var cfg = { followerId: follower && follower.id, follower: follower };
+        var cfg = { followerId: follower && follower.id, follower: follower, fromIndoors: !!(prev && prev.indoor && !this.area.indoor) };
         if (this.area.cave) this.world3d.loadCave(this.area, cfg); else if (this.area.indoor) this.world3d.loadInterior(this.area, cfg); else this.world3d.loadArea(this.area, cfg);
         if (this.world3d.inkScene) this.world3d.inkScene();   // papercraft fold lines on every prop
         this.followerId = follower && follower.id;
@@ -83,7 +83,42 @@
       this.world3d.ambusher((this.player.x + pad.l) / TILE, (this.player.y + pad.t) / TILE - 1.9);
     }
 
+    /** The ambushing raider leaves again (the talk ended without a fight, or the fight could not start). */
+    hideAmbusher() {
+      if (this.world3d && this.world3d.clearAmbusher) this.world3d.clearAmbusher();
+    }
+
+    /** The 3D door (or city gate) standing in for a doorway actor, so the prompt and walk-in sit at the door itself. */
+    doorFor(actor) {
+      if (!this.hd || !this.world3d) return null;
+      // The 3D scene pads the map with outskirts, so its door ids carry the padded coordinates.
+      var pad = this.padFor(this.area), id = 'a-' + actor.act + '-' + Math.round(actor.x + pad.l) + '-' + Math.round(actor.y + pad.t);
+      return (this.world3d.buildings || []).filter(function (b) { return b.walkIn && (b.id === id || b.id === actor.id); })[0] || null;
+    }
+
+    /** Doors are walked through rather than pressed. One arms only after Bob has stepped clear of it, so arriving at
+     *  (or coming back out of) a door never bounces him straight back in. */
+    walkThroughDoors() {
+      if (!this.active || !this.moving) { if (this.active) this.armDoors(); return; }
+      var pad = this.padFor(this.area), px = (this.player.x + pad.l) / TILE, pz = (this.player.y + pad.t) / TILE;
+      var actors = this.area.actors || [];
+      for (var i = 0; i < actors.length; i++) {
+        var b = this.doorFor(actors[i]);
+        if (!b) continue;
+        var d = Math.hypot(px - b.approachX, pz - b.approachZ);
+        if (d > 1.0) b.armed = true;
+        else if (d < 0.45 && b.armed && !b.disabled) { b.armed = false; this.onInteract(actors[i].act, actors[i]); return; }
+      }
+    }
+
+    armDoors() {
+      var pad = this.padFor(this.area), px = (this.player.x + pad.l) / TILE, pz = (this.player.y + pad.t) / TILE;
+      (this.world3d.buildings || []).forEach(function (b) { if (b.walkIn && Math.hypot(px - b.approachX, pz - b.approachZ) > 1.0) b.armed = true; });
+    }
+
     actorPosition(actor) {
+      var door = this.doorFor(actor);
+      if (door) { var dp = this.padFor(this.area); return { x: door.approachX * TILE - dp.l, y: door.approachZ * TILE - dp.t }; }
       if (this.hd && (actor.act === 'villager' || actor.act === 'challenger') && this.world3d) {
         var vn = (this.world3d.npcs || []).filter(function (n) { return n.knightId === actor.person; })[0];
         if (vn) { var vp = this.padFor(this.area); return { x: vn.x * TILE - vp.l, y: vn.z * TILE - vp.t }; }
@@ -197,6 +232,7 @@
       var pad = this.padFor(this.area);
       if (!this.area.indoor) { this.ensureMini(); if (this.miniSig !== this.signature) { this.miniSig = this.signature; this.buildMini(); } this.mini.hidden = false; this.discover(); this.paintMini(); }
       else if (this.mini) this.mini.hidden = true;
+      this.walkThroughDoors();
       w.frame({
         x: (p.x + pad.l) / TILE, z: (p.y + pad.t) / TILE, dir: p.facing, walking: !!this.moving, frame: Math.floor(this.elapsed * 8) & 3,
         nearId: this.near ? this.markerId(this.near) : null

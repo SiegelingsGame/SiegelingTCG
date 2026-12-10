@@ -120,6 +120,27 @@ class CampaignServiceTest {
     }
 
     @Test
+    void villageRestSuppliesAreOneTimeAndWaystoneResumesTheCurrentVisit() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.useVillagePoint(run.token, "save"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "dewmoor"));
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "dewmoor");
+        campaign.useVillagePoint(run.token, "rest");
+        campaign.useVillagePoint(run.token, "rest");
+        assertEquals(List.of("oak-charm", "vital-seed"), run.items);
+
+        campaign.useVillagePoint(run.token, "save");
+        assertEquals("dewmoor", campaign.runView(run).get("villageSave"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+        campaign.visitRoom(run.token, null);
+        campaign.visitRoom(run.token, "dewmoor");
+        assertNull(run.villageSave);
+        campaign.useVillagePoint(run.token, "rest");
+        assertEquals(List.of("oak-charm", "vital-seed"), run.items);
+    }
+
+    @Test
     void caveChestsPayOnceAndOnlyInsideTheirCave() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "hollow-gaze"));
@@ -142,10 +163,26 @@ class CampaignServiceTest {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
         campaign.setArea(run.token, "wildlands");
-        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
+        // Out on the open Wildlands a raider may spring too (one who wants an Arena duel); a beaten cave's may not.
         campaign.visitRoom(run.token, "cinder-maw");
         run.ambushCleared.add("cinder-maw");
         assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+    }
+
+    @Test
+    void raiderSiegeStartsWithoutACatchInTheWildlands() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+        campaign.setArea(run.token, "wildlands");
+        when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        campaign.startRaider(run.token);
+        org.mockito.Mockito.verify(wildSupport).startRaider(org.mockito.ArgumentMatchers.eq(run.token),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        assertEquals(CampaignRun.Phase.WILD_BATTLE, run.phase);
+        assertTrue(run.pendingRaider);
+        assertNull(run.pendingCaptureCardId);
     }
 
     @Test
@@ -261,7 +298,9 @@ class CampaignServiceTest {
         when(wildSupport.battleView(run.token)).thenReturn(opening, victory);
         when(wildSupport.won(run.token)).thenReturn(true);
 
-        assertEquals(opening, campaign.wildBattle(run.token));
+        Map<String, Object> openingView = campaign.wildBattle(run.token);
+        assertEquals(opening.get("battle"), openingView.get("battle"));
+        assertEquals(true, openingView.get("canFlee"));   // a plain wild encounter can be run from
         int initialGold = run.gold;
         Map<String, Object> finalView = campaign.wildPlay(run.token, "card-1", "enemy-2");
         assertEquals(victory.get("battle"), finalView.get("battle"));

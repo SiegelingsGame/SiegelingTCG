@@ -991,7 +991,9 @@
     // Each freed Siegeling's Knight (the one of its element), by the Knights' order below: they leave together.
     var KNIGHT_AT = { FIRE: 0, EARTH: 1, ICE: 2, WIND: 3 };
     cast.slice(0, 4).forEach(function (c, i) {
-      var extra = cage(i) + (story ? '<b class="pp-heart">&#9829;</b>' : '');
+      // On the story stage the cage is its own actor so it stays put when its Siegeling runs off.
+      var extra = story ? '<b class="pp-heart">&#9829;</b>' : cage(i);
+      if (story) html += '<div class="pp-actor pp-cage-spot" style="' + idx(i) + '--h:13">' + cage(i) + '</div>';
       if (!story) { html += cutout('pp-critter', c.src, critters[i][0], critters[i][1], 13, 0.35 + i * 0.08, 'meadow', extra); return; }
       html += cutout('pp-critter', c.src, null, 0, 13, 0.35 + i * 0.08, 'meadow', extra)
         .replace('class="pp-actor pp-critter" style="', 'class="pp-actor pp-critter" data-captive="' + c.id + '" style="' + idx(i) +

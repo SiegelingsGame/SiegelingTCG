@@ -957,6 +957,15 @@ public class SiegeContentService {
      */
     List<Combatant> generateEnemies(NodeType type, int floor, int partySize, int segment, Random rng,
                                     List<Element> palette, double bgHpScalar, double bgDmgScalar) {
+        return generateEnemies(type, floor, partySize, segment, rng, palette, bgHpScalar, bgDmgScalar, 0);
+    }
+
+    /**
+     * @param squadSize a fixed number of foes (the campaign's raider Siege is always three a side); 0 lets the
+     *                  encounter pick its usual 2–3. Strength still scales with {@code partySize}.
+     */
+    List<Combatant> generateEnemies(NodeType type, int floor, int partySize, int segment, Random rng,
+                                    List<Element> palette, double bgHpScalar, double bgDmgScalar, int squadSize) {
         List<Combatant> enemies = new ArrayList<>();
         // Every encounter is a squad of 2–3. A lone foe telegraphs the same one or
         // two moves every round, so bosses and elites field an escort of minions
@@ -967,6 +976,7 @@ public class SiegeContentService {
         if (partySize <= 1) count = 2;
         else if (escorted) count = 3;
         else count = floor >= 3 ? 2 + rng.nextInt(2) : 2;
+        if (squadSize > 0) count = squadSize;
 
         int tier = Math.min(segment, 2);
         double bossHp = switch (tier) { case 0 -> 1.9; case 1 -> 2.2; default -> 2.6; };

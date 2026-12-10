@@ -197,6 +197,15 @@
     metal: '#c8d0dc', poison: '#b06aff', shadow: '#8a5aff', psychic: '#ff6ad0', light: '#fff0a0', undead: '#9affc8', neutral: '#e8e0c8'
   };
 
+  // Sanctuary City (redesign phase 1): the oasis palette under a whiter, softer sun so the paper reads cream, not
+  // yellow; fine sandstone setts, cool-grey side walks and layered card curbs.
+  LOOK.sanctuary = Object.assign({}, LOOK.oasis, {
+    stone: ['#ead9b8', '#dfcaa2', '#f2e4c6', '#d6bf96'], mortar: '#8f7656',
+    sky: '#f3c7a0', fog: '#f0cba8', sun: '#fff0dc', sunI: 0.86, hemiS: '#fff3e2', hemiG: '#6a5a66', hemiI: 0.6,
+    grade: [1.02, 1.0, 0.97], fineSetts: true, walkTint: '#b4a890',
+    paperHouses: true   // redesign phase 2: houses from the modular card kit (_paperHouseKit) with layered shingle roofs
+  });
+
   // Interiors: dusk-dim room, warm lamplight, no horizon. Shares the oasis palette for the shared builders.
   LOOK.room = Object.assign({}, LOOK.oasis, {
     sky: '#140e18', fog: '#1c1322', sun: '#ffcf9a', sunI: 0.3, hemiS: '#ffdcb0', hemiG: '#3a2a3a', hemiI: 0.78,
@@ -245,10 +254,14 @@
     g.globalAlpha = 1;
   }
   /** Cardstock flagstones: each voronoi cell is a cut piece with a pale cut edge and a soft drop shadow on the backing. */
-  function paperCobbleTex(L, seed) {
+  /** Irregular sandstone setts. n stones per texture (the texture spans 2x2 tiles); tint shifts the palette for side walks. */
+  function paperCobbleTex(L, seed, n, tint) {
     return paperTex(function (g, w, h) {
       var r = rng(seed), pts = [], P = [], i, x, y, dx, dy;
-      for (i = 0; i < 12; i++) pts.push([r() * w, r() * h, col(pick(r, L.stone))]);
+      for (i = 0; i < (n || 12); i++) {
+        var sc = col(pick(r, L.stone)).lerp(col('#ffffff'), (r() - 0.5) * 0.12);
+        pts.push([r() * w, r() * h, tint ? sc.lerp(col(tint), 0.28) : sc]);
+      }
       pts.forEach(function (p) {
         [-w, 0, w].forEach(function (ox) { [-h, 0, h].forEach(function (oy) { P.push([p[0] + ox, p[1] + oy, p[2]]); }); });
       });
@@ -263,7 +276,8 @@
             if (dd < a) { b = a; a = dd; c = P[i][2]; } else if (dd < b) b = dd;
           }
           var edge = Math.sqrt(b) - Math.sqrt(a), out;
-          if (edge < gap) out = edge < gap * 0.55 ? shade : back;   // the card backing, shaded in the seam else if (edge < rim) out = c.clone().lerp(col('#fffaf0'), 0.55);   // pale cut edge
+          if (edge < gap) out = edge < gap * 0.55 ? shade : back;   // the card backing, shaded in the seam
+          else if (edge < rim) out = c.clone().lerp(col('#fffaf0'), 0.55);   // pale cut edge
           else out = c;
           var o = (y * w + x) * 4;
           d[o] = out.r * 255; d[o + 1] = out.g * 255; d[o + 2] = out.b * 255; d[o + 3] = 255;
@@ -462,12 +476,12 @@
       } else {
         g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
       }
-      var rows = hUnits > 2.4 ? [0.18, 0.6] : [0.42];
+      var rows = hUnits > 2.4 ? (opts.big ? [0.14, 0.56] : [0.18, 0.6]) : (opts.big ? [0.34] : [0.42]);
       rows.forEach(function (ry) {
         for (var tx = 0.5; tx < wTiles - 0.4; tx += 2) {
           var cx = Math.round((tx + 0.5) * PX);
           if (opts.door != null && Math.abs(cx - (opts.door + 0.5) * PX) < PX) continue;
-          var wx = cx - 5, wy = Math.round(ry * h), ww = 10, wh = 9;
+          var ww = opts.big ? 14 : 10, wh = opts.big ? 16 : 9, wx = cx - ww / 2, wy = Math.round(ry * h);
           if (!emissive) {
             g.fillStyle = theme.trim; g.fillRect(wx - 1, wy - 1, ww + 2, wh + 2);
             g.fillStyle = theme.window; g.fillRect(wx, wy, ww, wh);
@@ -587,6 +601,47 @@
     g.computeVertexNormals();
     return g;
   }
+  /**
+   * Merges many small kit pieces into one vertex-coloured geometry, so a house's trim (frames, shutters, quoins,
+   * fascia, flower boxes) is one draw call instead of dozens. uScale tiles a texture along a piece's length.
+   */
+  function KitMesh() { this.pos = []; this.nor = []; this.uv = []; this.col = []; }
+  KitMesh.prototype.box = function (sx, sy, sz, x, y, z, color, rotX, rotY, uScale, uOff) {
+    var g = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed();
+    var m = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rotX || 0, rotY || 0, 0)), V3(1, 1, 1));
+    g.applyMatrix4(m);
+    var c = col(color), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, i;
+    for (i = 0; i < p.count; i++) {
+      this.pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      this.nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      this.uv.push(u.getX(i) * (uScale || 1) + (uOff || 0), u.getY(i));
+      this.col.push(c.r, c.g, c.b);
+    }
+    g.dispose();
+  };
+  KitMesh.prototype.geometry = function () {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    return g;
+  };
+  /** Tileable shingle tabs: white card with dark seams, tinted per row by vertex colour. */
+  var _tabTex = null;
+  function shingleTabTex() {
+    if (_tabTex) return _tabTex;
+    _tabTex = canvasTex(32, 16, function (g) {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 32, 16);
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(15, 0, 2, 16);           // seam between tabs
+      g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, 32, 2);            // shadow cast by the row above
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 13, 32, 3);     // pale cut edge at the tab foot
+    });
+    _tabTex.wrapS = THREE.RepeatWrapping;
+    srgb(_tabTex);
+    return _tabTex;
+  }
+
   /** Drooping palm frond: a bent strip pointing along +X from the crown. */
   function frondGeo() {
     var g = new THREE.PlaneGeometry(0.5, 1.7, 1, 6);
@@ -611,7 +666,8 @@
     '  if (depth >= plane.x + delta.y * plane.y - 0.00001) return 0.0;',
     '  vec2 q = delta * lens.zw;',
     '  q *= q;',
-    '  return 1.0 - smoothstep(0.42, 1.0, dot(q, q));',
+    // a soft-edged window (phase 6): coverage falls off gradually, so the reveal reads as a fade, not a punched hole
+  '  return 0.9 * (1.0 - smoothstep(0.12, 1.0, dot(q, q)));',
     '}',
     'float partyCutCoverage(vec2 uv, float depth) {',
     '  return max(cutCoverage(uv, depth, cutPlayer, cutPlayerDepth),',
@@ -630,7 +686,8 @@
         '#include <clipping_planes_fragment>',
         'float cut = partyCutCoverage(gl_FragCoord.xy / cutResolution, gl_FragCoord.z);',
         'if (cut > 0.0) {',
-        '  float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));',
+        '  vec2 bq = floor(gl_FragCoord.xy); vec2 bh = floor(bq * 0.5);',
+        '  float grain = fract(bq.x * 0.5 + bq.y * bq.y * 0.75) + 0.25 * fract(bh.x * 0.5 + bh.y * bh.y * 0.75);',
         '  if (grain < cut) discard;',
         '}'
       ].join('\n'));
@@ -666,6 +723,55 @@
     rx = Math.max(rx, h * this._h / this._w * 0.45);
     lens.set(cx, cy, 1 / rx, 1 / (0.82 * h));
     plane.set((low.z + high.z) * 0.5, (high.z - low.z) / h);
+  };
+
+  /**
+   * Redesign phase 6: a building standing between the camera and Bob fades as a whole to a see-through paper ghost
+   * (real transparency, depth off, so no speckled holes and no ink lines drawn through it), easing in and out; the
+   * soft window round Bob stays on top. A building counts when Bob is behind its front face, within its width, and
+   * his screen point falls inside its projected box. Godot: a per-building fade parameter on its materials.
+   */
+  World3D.prototype._fadeOccluders = function (px, pz, first) {
+    var lens = this._cutaway.cutPlayer.value, cam = this.camera, v = this._fadeV || (this._fadeV = V3(0, 0, 0));
+    var now = performance.now(), dt = Math.min(0.1, (now - (this._fadeT || now)) / 1000); this._fadeT = now;
+    var ease = first ? 1 : 1 - Math.pow(0.0005, dt), mats = [];
+    (this.buildings.concat(this._popOnly || [])).forEach(function (b) {
+      if (!b.parts || !b.parts.length || b.x0 == null) return;
+      var want = 0;
+      if (lens.z !== 0 && pz < b.z1 - 0.05 && px > b.x0 - 0.4 && px < b.x1 + 0.4) {
+        var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        [b.x0, b.x1].forEach(function (cx) { [0, b.top || 2].forEach(function (cy) { [b.z0, b.z1].forEach(function (cz) {
+          v.set(cx, cy, cz).project(cam);
+          var u = v.x * 0.5 + 0.5, w = v.y * 0.5 + 0.5;
+          x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, w); y1 = Math.max(y1, w);
+        }); }); });
+        if (lens.x > x0 && lens.x < x1 && lens.y > y0 && lens.y < y1) want = 0.6;
+      }
+      b.fade = b.fade || 0;
+      if (b.fade === want) return;
+      b.fade += (want - b.fade) * ease;
+      if (Math.abs(want - b.fade) < 0.01) b.fade = want;
+      if (!b._fadeMats || b._fadeN !== b.parts.length) {
+        b._fadeMats = []; b._fadeN = b.parts.length;
+        b.parts.forEach(function (part) {
+          part.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { if (b._fadeMats.indexOf(m) < 0) b._fadeMats.push(m); }); });
+        });
+      }
+      b._fadeMats.forEach(function (m) { m.userData.fadeWant = Math.max(m.userData.fadeWant || 0, b.fade); mats.push(m); });
+    });
+    mats.forEach(function (m) {
+      if (m.userData.fadeWant == null) return;
+      var f = m.userData.fadeWant, on = f > 0.005;
+      m.userData.fadeWant = null;
+      if (m.userData.fadeBase == null) { m.userData.fadeBase = m.opacity; m.userData.fadeWasT = m.transparent; m.userData.fadeDepth = m.depthWrite; }
+      if (on !== !!m.userData.fading) {
+        m.userData.fading = on;
+        m.transparent = on || m.userData.fadeWasT;
+        m.depthWrite = on ? false : m.userData.fadeDepth;
+        m.needsUpdate = true;
+      }
+      m.opacity = m.userData.fadeBase * (1 - f);
+    });
   };
 
   // ------------------------------------------------------------------ post (grade + soft vignette; no tilt-shift — clarity first)
@@ -909,6 +1015,9 @@
     this.trees = [];
     this.crystals = [];
     this.popups = [];
+    this.doors = [];
+    this._arenaAt = null;
+    this._circus = null; this._circTile = {};   // only loadArea's walled city sets a round plaza   // paper doors that swing open as Bob comes near (_stepDoors)
     this.paperSpin = [];
     this.npcs = [];
     this._ambush = null;
@@ -980,15 +1089,22 @@
   World3D.prototype._ground = function (kindAt) {
     var S = this.scene, L = this.L;
     var W = this.mapW, H = this.mapH, x, z, k;
-    var lists = { plaza: [], road: [], sand: [], grass: [], water: [] };
+    var lists = { plaza: [], walk: [], road: [], sand: [], grass: [], water: [] };
     var kinds = new Array(W * H);
+    var circ = this._circus, circTile = {};
     for (z = 0; z < H; z++) for (x = 0; x < W; x++) {
       k = kindAt(x, z) || 'sand';
+      // Tiles the round plaza touches count as paving (nothing grows or is dropped there) but draw as grass with no
+      // curbs: the plaza disc lies over them, so its edge is a true circle, not a tile staircase.
+      if (circ && Math.hypot(Math.max(Math.abs(x + 0.5 - circ.x) - 0.5, 0), Math.max(Math.abs(z + 0.5 - circ.z) - 0.5, 0)) < circ.r) {
+        // streets run on under the disc (its square corners showed grass gaps where they met the circle)
+        kinds[z * W + x] = 'plaza'; circTile[z * W + x] = k; lists[k === 'plaza' || k === 'walk' ? k : 'grass'].push([x, z]); continue;
+      }
       kinds[z * W + x] = k;
       lists[k].push([x, z]);
       if (k === 'water') this.solid[z * W + x] = 1;
     }
-    this.kinds = kinds;
+    this.kinds = kinds; this._circTile = circTile;
     var plane = new THREE.PlaneGeometry(1, 1);
     plane.rotateX(-Math.PI / 2);
     var m4 = new THREE.Matrix4();
@@ -1014,7 +1130,9 @@
         S.add(mesh);
       });
     }
-    groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(paperCobbleTex(L, 11 + i)); }));
+    var fine = L.fineSetts ? 34 : 12;   // the redesigned Sanctuary paves in small setts, not slabs
+    groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(paperCobbleTex(L, 11 + i, fine)); }));
+    groundSet(lists.walk, [0, 1].map(function (i) { return half(paperCobbleTex(L, 71 + i, 46, L.walkTint || '#b9a58a')); }));
     groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
     groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
     groundSet(lists.grass, [0, 1, 2].map(function (i) { return half(feltTex(L.grass, 31 + i, i === 1 ? 3 : 1)); }));
@@ -1060,26 +1178,36 @@
     outer.receiveShadow = true;
     S.add(outer);
 
-    // Curb: a slight raised edge where flagstones meet softer ground.
-    var curbG = new THREE.BoxGeometry(1, 0.06, 0.08), curbM = new THREE.MeshLambertMaterial({ color: col(L.mortar) });
-    var curbs = [];
-    lists.plaza.forEach(function (p) {
-      [[0, -1, 0], [0, 1, 0], [-1, 0, 1], [1, 0, 1]].forEach(function (n) {
-        var nx = p[0] + n[0], nz = p[1] + n[1];
-        var t = (nx < 0 || nz < 0 || nx >= W || nz >= H) ? 'sand' : kinds[nz * W + nx];
-        if (t === 'sand' || t === 'grass') curbs.push([p[0] + 0.5 + n[0] * 0.46, p[1] + 0.5 + n[1] * 0.46, n[2]]);
+    // Curb: layered cardstock where paving meets softer ground; the main streets add a gold-ink trim line.
+    var curbs = [], trims = [];
+    ['plaza', 'walk'].forEach(function (kind) {
+      lists[kind].forEach(function (p) {
+        [[0, -1, 0], [0, 1, 0], [-1, 0, 1], [1, 0, 1]].forEach(function (n) {
+          var nx = p[0] + n[0], nz = p[1] + n[1];
+          var t = (nx < 0 || nz < 0 || nx >= W || nz >= H) ? 'sand' : kinds[nz * W + nx];
+          var ccx = p[0] + 0.5 + n[0] * 0.45, ccz = p[1] + 0.5 + n[1] * 0.45;
+          if (circ && Math.hypot(ccx - circ.x, ccz - circ.z) < circ.r + 0.1) return;   // the disc's own curb ring covers it
+          if (t === 'sand' || t === 'grass') {
+            curbs.push([p[0] + 0.5 + n[0] * 0.45, p[1] + 0.5 + n[1] * 0.45, n[2]]);
+            if (kind === 'plaza' && L.fineSetts) trims.push([p[0] + 0.5 + n[0] * 0.36, p[1] + 0.5 + n[1] * 0.36, n[2]]);
+          }
+        });
       });
     });
-    if (curbs.length) {
-      var cm = new THREE.InstancedMesh(curbG, curbM, curbs.length), cq = new THREE.Quaternion();
-      curbs.forEach(function (c, i) {
+    function edgeRun(list, geo, mat, y) {
+      if (!list.length) return;
+      var cm = new THREE.InstancedMesh(geo, mat, list.length), cq = new THREE.Quaternion();
+      list.forEach(function (c, i) {
         cq.setFromAxisAngle(V3(0, 1, 0), c[2] ? Math.PI / 2 : 0);
-        m4.compose(V3(c[0], 0.03, c[1]), cq, V3(1, 1, 1));
+        m4.compose(V3(c[0], y, c[1]), cq, V3(1, 1, 1));
         cm.setMatrixAt(i, m4);
       });
-      cm.receiveShadow = true;
+      cm.receiveShadow = true; cm.castShadow = !!L.fineSetts;
       S.add(cm);
     }
+    edgeRun(curbs, new THREE.BoxGeometry(1.02, L.fineSetts ? 0.1 : 0.06, L.fineSetts ? 0.11 : 0.08),
+      new THREE.MeshLambertMaterial({ color: col(L.fineSetts ? '#f3e6c8' : L.mortar) }), L.fineSetts ? 0.05 : 0.03);
+    edgeRun(trims, new THREE.BoxGeometry(1.0, 0.012, 0.07), new THREE.MeshLambertMaterial({ color: col('#c9a24a') }), 0.006);
   };
 
   // ------------------------------------------------------------------ buildings
@@ -1115,9 +1243,10 @@
     var seed = hash(def.id);
     var glow = L.night > 0.5 ? '#ffd27a' : '#ffcf7a';
     var doorOff = def.door != null ? def.door : Math.floor(w / 2);
-    var front = wallTex(theme, w, wallH, { seed: seed, door: doorOff, glow: glow, braces: def.braces });
-    var side = wallTex(theme, d, wallH, { seed: seed + 1, glow: glow, braces: def.braces });
-    var back = wallTex(theme, w, wallH, { seed: seed + 2, glow: glow, braces: def.braces });
+    var kit = !!L.paperHouses;
+    var front = wallTex(theme, w, wallH, { seed: seed, door: doorOff, glow: glow, braces: def.braces, big: kit });
+    var side = wallTex(theme, d, wallH, { seed: seed + 1, glow: glow, braces: def.braces, big: kit });
+    var back = wallTex(theme, w, wallH, { seed: seed + 2, glow: glow, braces: def.braces, big: kit });
     var em = L.night > 0.5 ? 1.0 : 0.55;
     function mat(t) { return new THREE.MeshLambertMaterial({ map: srgb(t.map), emissiveMap: t.emissive, emissive: col('#ffffff'), emissiveIntensity: em }); }
     var plain = new THREE.MeshLambertMaterial({ color: col(theme.wall[1]) });
@@ -1130,6 +1259,20 @@
     base.castShadow = base.receiveShadow = true;
     S.add(base);
     var rise = Math.min(1.9, d * 0.42 + 0.4), over = 0.35;
+    if (kit) {
+      var kp = this._paperHouseKit(def, theme, { w: w, d: d, wallH: wallH, rise: rise, over: over, cx: cx, cz: cz, seed: seed, doorOff: doorOff });
+      var kitParts = [body, base].concat(kp);
+      if (def.awning) {
+        var aw2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.7), new THREE.MeshLambertMaterial({ map: srgb(stripeTex(def.awning[0], def.awning[1])) }));
+        aw2.position.set(def.x + doorOff + 0.5, wallH * 0.62, def.z + d + 0.3);
+        aw2.rotation.x = 0.32;
+        aw2.castShadow = true;
+        S.add(aw2);
+        kitParts.push(aw2);
+      }
+      this._solidRect(def.x, def.z, def.x + w, def.z + d);
+      return this._register(def, kitParts, [def.x, def.z, def.x + w, def.z + d, wallH + rise], [def.x + doorOff + 0.5, def.z + d + 0.45]);
+    }
     var rg = roofGeo(w, d, rise, over);
     var rt = srgb(shingleTex(theme, Math.round((w + over * 2) * PX), Math.round(rg.userData.slope * PX), seed));
     var roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide }));
@@ -1156,6 +1299,293 @@
     }
     this._solidRect(def.x, def.z, def.x + w, def.z + d);
     return this._register(def, parts, [def.x, def.z, def.x + w, def.z + d, wallH + rise], [def.x + doorOff + 0.5, def.z + d + 0.45]);
+  };
+
+  /**
+   * Sanctuary redesign phase 2: the modular paper-craft house kit. One house is the textured wall box plus:
+   *  - trim (one merged, vertex-coloured mesh): stacked corner quoins, a cream fascia under both eaves, raised card
+   *    frames, sills and shutters round every front window (lined up with wallTex's big windows), flower boxes under
+   *    the ground-floor ones, bargeboards up the gable ends, a ridge cap and a chimney with a cap;
+   *  - the roof (one merged mesh): rows of card shingle strips laid up each slope, every row standing a card's
+   *    thickness proud of the one above so the stepped edges read, tabs staggered row to row, tints alternating;
+   *  - the gable triangles.
+   * Footprint, height, door and collision are the plain house's, so IDs, doors and the pop-up fold are unchanged.
+   */
+  World3D.prototype._paperHouseKit = function (def, theme, o) {
+    var S = this.scene, r = rng(o.seed + 91), w = o.w, d = o.d, wallH = o.wallH, rise = o.rise, over = o.over;
+    var trim = new KitMesh(), roof = new KitMesh();
+    var CREAM = '#f3e6c8', CREAM2 = '#e9d8b4', INK = '#5a4632';
+    var SHUTTERS = ['#3f6f8f', '#6f8f4f', '#a5523a', '#2f5a6a', '#8a6a9a', '#c08a3a'];
+    var shutter = SHUTTERS[Math.floor(r() * SHUTTERS.length)];
+    var x0 = def.x, x1 = def.x + w, z0 = def.z, z1 = def.z + d, cx = o.cx, cz = o.cz;
+
+    // Corner quoins: alternating long/short card blocks up each corner.
+    [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(function (c, ci) {
+      var sx = c[0] === x0 ? 1 : -1, sz = c[1] === z0 ? 1 : -1, k = 0;
+      for (var y = 0.36; y < wallH - 0.05; y += 0.3, k++) {
+        var lx = k % 2 ? 0.34 : 0.2, lz = k % 2 ? 0.2 : 0.34;
+        trim.box(lx, 0.24, lz, c[0] + sx * (lx / 2 - 0.04), y + 0.12, c[1] + sz * (lz / 2 - 0.04), k % 2 ? CREAM : CREAM2);
+      }
+    });
+    // Fascia boards under the front and back eaves.
+    [1, -1].forEach(function (sd) {
+      trim.box(w + over * 2 + 0.04, 0.1, 0.06, cx, wallH + 0.01, cz + sd * (d / 2 + over - 0.02), CREAM);
+    });
+    // Front windows, matching wallTex(big): centred on tiles 0.5, 2.5, ... skipping the door; rows by wall height.
+    var hpx = Math.round(wallH * PX), rows = wallH > 2.4 ? [0.14, 0.56] : [0.34], fz = z1 + 0.02;
+    var WW = 14 / PX, WH = 16 / PX;
+    rows.forEach(function (ry, ri) {
+      for (var tx = 0.5; tx < w - 0.4; tx += 2) {
+        var cpx = Math.round((tx + 0.5) * PX);
+        if (Math.abs(cpx - (o.doorOff + 0.5) * PX) < PX) continue;
+        var wx = x0 + cpx / PX, wy = wallH - (Math.round(ry * hpx) + 8) / hpx * wallH;
+        trim.box(WW + 0.1, 0.06, 0.07, wx, wy + WH / 2 + 0.03, fz, CREAM);            // head
+        trim.box(WW + 0.18, 0.06, 0.12, wx, wy - WH / 2 - 0.03, fz + 0.02, CREAM);    // sill
+        trim.box(0.05, WH, 0.06, wx - WW / 2 - 0.025, wy, fz, CREAM2);                // jambs
+        trim.box(0.05, WH, 0.06, wx + WW / 2 + 0.025, wy, fz, CREAM2);
+        [-1, 1].forEach(function (sd) {                                                 // shutters, slightly ajar
+          trim.box(WW / 2 + 0.02, WH + 0.04, 0.03, wx + sd * (WW * 0.75 + 0.09), wy, fz + 0.03, shutter, 0, sd * 0.18);
+          trim.box(WW / 2 - 0.02, 0.025, 0.035, wx + sd * (WW * 0.75 + 0.09), wy + WH * 0.18, fz + 0.04, INK, 0, sd * 0.18);
+          trim.box(WW / 2 - 0.02, 0.025, 0.035, wx + sd * (WW * 0.75 + 0.09), wy - WH * 0.18, fz + 0.04, INK, 0, sd * 0.18);
+        });
+        if (ri === rows.length - 1) {                                                   // flower box under ground-floor windows
+          var by = wy - WH / 2 - 0.15;
+          trim.box(WW + 0.12, 0.13, 0.14, wx, by, fz + 0.08, '#8a5a32');
+          for (var f = 0; f < 5; f++) {
+            trim.box(0.06, 0.06, 0.06, wx - WW / 2 + 0.02 + f * (WW + 0.04) / 4.5, by + 0.1 + r() * 0.03, fz + 0.06 + r() * 0.05,
+              ['#e8506a', '#ffd04a', '#f4f0ff', '#ff8a3a', '#c86ae8'][Math.floor(r() * 5)]);
+            trim.box(0.07, 0.05, 0.07, wx - WW / 2 + 0.04 + f * (WW + 0.04) / 4.5, by + 0.07, fz + 0.1, '#5f8f3a');
+          }
+        }
+      }
+    });
+    // Roof: shingle strips laid up each slope from the eave to the ridge.
+    var half = d / 2 + over, slope = Math.hypot(half, rise), ang = Math.atan2(rise, half), n = Math.max(4, Math.round(slope / 0.32));
+    var step = slope / n, len = w + over * 2, tabs = len / 0.42;
+    // Each house draws one of a few paper roof stocks (terracotta most often), so a street is not one red sheet.
+    var ROOF_STOCKS = [theme.roof, theme.roof, ['#c4583c', '#b04a32', '#d06a48'], ['#4f6f8f', '#43607d', '#5d7f9f'],
+      ['#6f8a4a', '#5f7a3e', '#7f9a58'], ['#c8923e', '#b88232', '#d6a24e']];
+    var roofCols = ROOF_STOCKS[Math.floor(r() * ROOF_STOCKS.length)];
+    function rowTint(i, sd) {
+      var c = col(roofCols[(i + (sd > 0 ? 0 : 1)) % roofCols.length]), hsl = {};
+      c.getHSL(hsl);
+      return '#' + c.setHSL(hsl.h, hsl.s, clamp(hsl.l + (r() - 0.5) * 0.06 + (i % 2 ? 0.03 : -0.02), 0, 1)).getHexString();
+    }
+    [1, -1].forEach(function (sd) {
+      for (var i = 0; i < n; i++) {
+        var t = (i + 0.5) * step, lift = 0.04 + (n - i) * 0.03;   // eave rows sit proudest: each row laps the one below
+        var hz = half - t * Math.cos(ang), hy = t * Math.sin(ang);
+        var nx = Math.sin(ang), ny = Math.cos(ang);                  // outward normal of this slope (in z/y)
+        roof.box(len + (i % 2 ? 0.04 : 0), 0.06, step + 0.1,
+          cx, wallH + hy + ny * lift, cz + sd * (hz + nx * lift),
+          rowTint(i, sd), sd * ang, 0, tabs, r());
+        // a solid deck under each lifted row, so the eaves are not see-through from the gable ends
+        var dt = lift - 0.025;
+        trim.box(len - 0.04, dt, step + 0.06, cx, wallH + hy + ny * dt / 2, cz + sd * (hz + nx * dt / 2), theme.beam, sd * ang, 0);
+      }
+    });
+    roof.box(len + 0.06, 0.12, 0.2, cx, wallH + rise + 0.08, cz, theme.beam);           // ridge cap
+    [x0 - over + 0.02, x1 + over - 0.02].forEach(function (gx) {                          // bargeboards up the gables
+      [1, -1].forEach(function (sd) {
+        trim.box(0.08, 0.1, slope + 0.05, gx, wallH + rise / 2 + 0.07, cz + sd * half / 2, CREAM, sd * ang, 0);
+      });
+    });
+    // Chimney with a card cap, set back on the rear slope.
+    var chx = cx + w * 0.28, chz = cz - d * 0.18;
+    trim.box(0.45, 1.25, 0.45, chx, wallH + rise * 0.62 + 0.3, chz, theme.beam);
+    trim.box(0.58, 0.08, 0.58, chx, wallH + rise * 0.62 + 0.95, chz, CREAM);
+
+    var trimMesh = new THREE.Mesh(trim.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    trimMesh.castShadow = trimMesh.receiveShadow = true;
+    var roofMesh = new THREE.Mesh(roof.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: shingleTabTex() }));
+    roofMesh.castShadow = roofMesh.receiveShadow = true;
+    var gable = new THREE.Mesh(gableGeo(w, d, rise), new THREE.MeshLambertMaterial({ color: col(theme.wall[0]), side: THREE.DoubleSide }));
+    gable.position.set(cx, wallH, cz);
+    gable.castShadow = true;
+    S.add(trimMesh); S.add(roofMesh); S.add(gable);
+    return [roofMesh, gable, trimMesh];
+  };
+
+  /** A painted shop sign: cream card, inked border, an icon and the shop's name. */
+  function shopSignTex(name, bg, ink, icon) {
+    return srgb(canvasTex(160, 96, function (g, w, h) {
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.strokeStyle = ink; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
+      g.lineWidth = 1.5; g.strokeRect(10, 10, w - 20, h - 20);
+      g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 3;
+      icon(g, w / 2, 36);
+      g.font = 'bold 15px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(name, w / 2, 74);
+    }));
+  }
+  var SHOP_ICONS = {
+    anvil: function (g, x, y) {
+      g.beginPath(); g.moveTo(x - 26, y - 10); g.lineTo(x + 18, y - 10); g.lineTo(x + 30, y - 4); g.lineTo(x + 12, y - 2);
+      g.lineTo(x + 8, y + 6); g.lineTo(x + 16, y + 14); g.lineTo(x - 16, y + 14); g.lineTo(x - 8, y + 6); g.lineTo(x - 12, y - 2); g.lineTo(x - 26, y - 4); g.closePath(); g.fill();
+    },
+    leaf: function (g, x, y) {
+      g.beginPath(); g.moveTo(x - 18, y + 14); g.quadraticCurveTo(x - 20, y - 16, x + 20, y - 16); g.quadraticCurveTo(x + 18, y + 12, x - 18, y + 14); g.fill();
+      g.strokeStyle = '#f3e6c8'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 16, y + 12); g.lineTo(x + 14, y - 12); g.stroke();
+    },
+    compass: function (g, x, y) {
+      g.beginPath(); g.arc(x, y, 17, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(x, y - 22); g.lineTo(x + 6, y); g.lineTo(x, y + 22); g.lineTo(x - 6, y); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x - 22, y); g.lineTo(x, y + 5); g.lineTo(x + 22, y); g.lineTo(x, y - 5); g.closePath(); g.fill();
+    }
+  };
+  var SHOP_DRESS = {
+    forge: { name: 'Ember & Anvil', sign: ['#f3e6c8', '#5a2a1a'], icon: 'anvil' },
+    provisions: { name: 'Sunleaf Provisions', sign: ['#f3e6c8', '#2f5a2a'], icon: 'leaf' },
+    lodge: { name: 'Scout Lodge', sign: ['#f3e6c8', '#243a7a'], icon: 'compass' }
+  };
+
+  /**
+   * Sanctuary redesign phase 3: dresses a shop's house as that shop. Ember & Anvil gets a brick forge with a glowing
+   * mouth and a stone stack on its free side, an anvil, a quench barrel and a weapon rack; Sunleaf Provisions a
+   * striped, scalloped market awning across its front, produce crates and leafy planters; the Scout Lodge a timber
+   * porch over the door, a notice board of pinned maps, a pennant, a lantern and a log pile. Each hangs a painted
+   * sign beside its door. Pieces only go where the ground is free (no walkway, plaza or solid tile) and the clear
+   * door side is used, so paths and the walk-in door stay open; they join the house's parts, so they fold with it.
+   */
+  World3D.prototype._shopDress = function (kind, dx, dz) {
+    var spec = SHOP_DRESS[kind];
+    if (!spec) return;
+    var self = this, S = this.scene, all = (this._popOnly || []).concat(this.buildings), house = null, best = 3;
+    all.forEach(function (b) {
+      if (!b.parts || b.parts.length < 3 || dx < b.x0 - 0.2 || dx > b.x1 + 0.2) return;
+      var d = Math.abs(b.z1 - dz);
+      if (d < best) { best = d; house = b; }
+    });
+    if (!house) return;
+    house.dressed = kind;
+    var r = rng(hash(kind) + 5), kit = new KitMesh(), parts = [], fz = house.z1, W = this.mapW;
+    function free(x, z) {
+      var k = self.kinds[Math.floor(z) * W + Math.floor(x)];
+      return k !== 'walk' && k !== 'plaza' && !self.solid[Math.floor(z) * W + Math.floor(x)] && Math.abs(x - dx) > 0.75;
+    }
+    function add(mesh) { S.add(mesh); parts.push(mesh); self._cutawayPart(mesh); house.parts.push(mesh); return mesh; }
+    function glowBox(sx, sy, sz, x, y, z, c, e) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshLambertMaterial({ color: col(c), emissive: col(e || c), emissiveIntensity: 0.9 }));
+      m.position.set(x, y, z); return add(m);
+    }
+    function light(x, y, z, c, i, d) { var l = new THREE.PointLight(col(c), i, d, 1.8); l.position.set(x, y, z); S.add(l); self.lampLights.push(l); }
+    // the free side of the door: whichever way has more house front and no walkway in front of it
+    var room = function (sd) { var n = 0; for (var q = 1; q <= 3; q++) if (free(dx + sd * (0.6 + q * 0.6), fz + 0.6)) n++; return n + (sd > 0 ? house.x1 - dx : dx - house.x0) * 0.3; };
+    var sd = room(1) >= room(-1) ? 1 : -1;
+
+    // hanging sign on a bracket, on the other side of the door from the dressing (or beside it if that side is busy)
+    var signX = dx - sd * 0.95;
+    kit.box(0.06, 0.06, 0.62, signX, 2.05, fz + 0.29, '#3a2a1e');                 // bracket arm off the wall
+    kit.box(0.04, 0.2, 0.04, signX, 1.93, fz + 0.45, '#3a2a1e');
+    var sign = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.47, 0.04), [
+      new THREE.MeshLambertMaterial({ color: col(spec.sign[1]) }), new THREE.MeshLambertMaterial({ color: col(spec.sign[1]) }),
+      new THREE.MeshLambertMaterial({ color: col(spec.sign[1]) }), new THREE.MeshLambertMaterial({ color: col(spec.sign[1]) }),
+      new THREE.MeshLambertMaterial({ map: shopSignTex(spec.name, spec.sign[0], spec.sign[1], SHOP_ICONS[spec.icon]) }),
+      new THREE.MeshLambertMaterial({ color: col(spec.sign[0]) })]);
+    sign.position.set(signX, 1.6, fz + 0.5); sign.castShadow = true;
+    add(sign);
+
+    if (kind === 'forge') {
+      // brick forge against the house's free end, its mouth glowing toward the street
+      var hx = sd > 0 ? house.x1 + 0.55 : house.x0 - 0.55, hz = fz - 0.9;
+      if (free(hx, hz) || self.kinds[Math.floor(hz) * W + Math.floor(hx)] === 'grass') {
+        kit.box(1.1, 1.0, 1.5, hx, 0.5, hz, '#9a4a32');
+        kit.box(1.2, 0.12, 1.6, hx, 1.06, hz, '#6a5a4a');
+        kit.box(0.55, 2.4, 0.55, hx, 2.2, hz - 0.35, '#7a6a5a');                     // stone stack
+        kit.box(0.68, 0.1, 0.68, hx, 3.42, hz - 0.35, '#f3e6c8');
+        glowBox(0.5, 0.36, 0.06, hx, 0.52, hz + 0.76, '#ff7a2a', '#ff5a10');        // the fire's mouth
+        glowBox(0.3, 0.12, 0.3, hx, 3.52, hz - 0.35, '#ff9a4a', '#ff6a20');         // embers at the top of the stack
+        light(hx, 0.8, hz + 1.2, '#ff8a3a', 1.1, 5);
+        this.circles.push({ x: hx, z: hz, r: 0.75 });
+      }
+      var ax = dx + sd * 1.55, az = fz + 0.95;
+      if (free(ax, az)) {                                                            // anvil on a stump
+        kit.box(0.42, 0.42, 0.42, ax, 0.21, az, '#7a5232');
+        kit.box(0.22, 0.16, 0.18, ax, 0.5, az, '#3e4148');
+        kit.box(0.5, 0.14, 0.24, ax, 0.64, az, '#4c5058');
+        kit.box(0.18, 0.08, 0.14, ax + 0.33, 0.66, az, '#4c5058');
+        this.circles.push({ x: ax, z: az, r: 0.36 });
+      }
+      var bx = dx + sd * 2.35, bz = fz + 0.55;
+      if (free(bx, bz)) {                                                            // quench barrel
+        kit.box(0.42, 0.55, 0.42, bx, 0.28, bz, '#8a5a32'); kit.box(0.46, 0.05, 0.46, bx, 0.4, bz, '#3a3a3a'); kit.box(0.46, 0.05, 0.46, bx, 0.15, bz, '#3a3a3a');
+        kit.box(0.34, 0.02, 0.34, bx, 0.56, bz, '#3a6a8a');
+        this.circles.push({ x: bx, z: bz, r: 0.3 });
+      }
+      var wx = dx - sd * 1.7, wz = fz + 0.35;
+      if (free(wx, wz)) {                                                            // weapon rack against the wall
+        kit.box(0.9, 0.08, 0.12, wx, 0.95, wz, '#6b4a2b'); kit.box(0.9, 0.08, 0.12, wx, 0.35, wz, '#6b4a2b');
+        [-0.3, 0, 0.3].forEach(function (o, i) {
+          kit.box(0.05, 1.2, 0.05, wx + o, 0.75, wz + 0.04, '#b8bcc4');
+          kit.box(i === 1 ? 0.2 : 0.12, 0.08, 0.06, wx + o, 1.38, wz + 0.04, i === 1 ? '#b8bcc4' : '#8a5a2b');
+        });
+      }
+    } else if (kind === 'provisions') {
+      // striped market awning across the whole front, with a scalloped card edge
+      var aw = house.x1 - house.x0 + 0.3, stripes = Math.round(aw / 0.32);
+      for (var i = 0; i < stripes; i++) {
+        var sx0 = house.x0 - 0.15 + (i + 0.5) * aw / stripes;
+        kit.box(aw / stripes + 0.005, 0.05, 1.0, sx0, 1.98, fz + 0.45, i % 2 ? '#f3ecd8' : '#4f8a4a', -0.38, 0);
+        kit.box(aw / stripes * 0.8, 0.14, 0.03, sx0, 1.74, fz + 0.93, i % 2 ? '#f3ecd8' : '#4f8a4a');
+      }
+      [house.x0 - 0.05, house.x1 + 0.05].forEach(function (px) { if (free(px, fz + 0.9)) kit.box(0.07, 1.8, 0.07, px, 0.9, fz + 0.9, '#6b4a2b'); });
+      var crates = [[dx + sd * 1.35, fz + 0.75], [dx + sd * 2.05, fz + 0.7], [dx + sd * 1.7, fz + 1.35]];
+      var FRUIT = [['#e8506a', '#d8405a'], ['#ffb03a', '#f0a030'], ['#9ad04a', '#7ab03a'], ['#a05ad0', '#8a4ab8']];
+      crates.forEach(function (c, ci) {
+        if (!free(c[0], c[1])) return;
+        kit.box(0.55, 0.34, 0.42, c[0], 0.17, c[1], '#b8874e');
+        kit.box(0.57, 0.05, 0.44, c[0], 0.3, c[1], '#8a5a32');
+        var fr = FRUIT[ci % FRUIT.length];
+        for (var f = 0; f < 6; f++) kit.box(0.12, 0.12, 0.12, c[0] - 0.18 + (f % 3) * 0.18, 0.38 + r() * 0.03, c[1] - 0.08 + Math.floor(f / 3) * 0.16, fr[f % 2]);
+        self.circles.push({ x: c[0], z: c[1], r: 0.32 });
+      });
+      [[dx - sd * 1.6, fz + 0.45], [house.x0 - 0.5, fz - 0.4]].forEach(function (p2) {   // leafy planters
+        if (!free(p2[0], p2[1])) return;
+        kit.box(0.5, 0.36, 0.5, p2[0], 0.18, p2[1], '#a8643a');
+        kit.box(0.56, 0.06, 0.56, p2[0], 0.36, p2[1], '#f3e6c8');
+        var bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 0), new THREE.MeshLambertMaterial({ color: col('#5f9a3e'), flatShading: true }));
+        bush.position.set(p2[0], 0.66, p2[1]); bush.castShadow = true; add(bush);
+        self.circles.push({ x: p2[0], z: p2[1], r: 0.3 });
+      });
+    } else if (kind === 'lodge') {
+      // timber porch roof over the door on two posts
+      kit.box(1.9, 0.08, 1.0, dx, 2.0, fz + 0.48, '#7a5232', -0.22, 0);
+      kit.box(1.94, 0.06, 0.06, dx, 1.9, fz + 0.97, '#f3e6c8');
+      [-0.85, 0.85].forEach(function (o) { kit.box(0.12, 1.92, 0.12, dx + o, 0.96, fz + 0.9, '#6b4a2b'); });
+      var nx = dx + sd * 1.7, nz = fz + 0.6;
+      if (free(nx, nz)) {                                                            // notice board with pinned maps
+        kit.box(0.08, 1.3, 0.08, nx - 0.42, 0.65, nz, '#6b4a2b'); kit.box(0.08, 1.3, 0.08, nx + 0.42, 0.65, nz, '#6b4a2b');
+        kit.box(1.0, 0.7, 0.06, nx, 1.05, nz, '#8a6a42');
+        kit.box(1.08, 0.08, 0.14, nx, 1.44, nz, '#5a3a22');
+        [['#f3ecd8', -0.26, 1.12], ['#e8dcb4', 0.06, 0.98], ['#f8f0dc', 0.3, 1.14], ['#dfe8f0', -0.1, 0.86]].forEach(function (pp) {
+          kit.box(0.26 + r() * 0.06, 0.22, 0.02, nx + pp[1], pp[2], nz + 0.04, pp[0]);
+          kit.box(0.03, 0.03, 0.02, nx + pp[1], pp[2] + 0.08, nz + 0.06, '#c0392b');
+        });
+        this.circles.push({ x: nx, z: nz, r: 0.45 });
+      }
+      var fx = dx + sd * 2.6, fz2 = fz + 0.4;
+      if (free(fx, fz2)) {                                                           // pennant pole
+        kit.box(0.06, 2.6, 0.06, fx, 1.3, fz2, '#5a3a22');
+        var pen = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(0, -0.36, 0), V3(sd * 0.7, -0.18, 0)]),
+          new THREE.MeshLambertMaterial({ color: col('#243a7a'), side: THREE.DoubleSide }));
+        pen.geometry.computeVertexNormals(); pen.position.set(fx, 2.55, fz2); add(pen);
+      }
+      var lx = dx - sd * 0.62;                                                       // lantern by the door
+      kit.box(0.14, 0.2, 0.14, lx, 1.62, fz + 0.14, '#3a2a1e');
+      glowBox(0.1, 0.14, 0.1, lx, 1.62, fz + 0.2, '#ffd27a', '#ffb84a');
+      light(lx, 1.6, fz + 0.5, '#ffcf7a', 0.6, 3.5);
+      var gx2 = sd > 0 ? house.x1 + 0.45 : house.x0 - 0.45, gz2 = fz - 0.8;
+      if (self.kinds[Math.floor(gz2) * W + Math.floor(gx2)] === 'grass' && !self.solid[Math.floor(gz2) * W + Math.floor(gx2)]) {
+        [[-0.27, 0.13], [0, 0.13], [0.27, 0.13], [-0.135, 0.36], [0.135, 0.36]].forEach(function (lp, lg) {   // log pile
+          var log = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.9, 8), new THREE.MeshLambertMaterial({ color: col(lg % 2 ? '#8a5a32' : '#7a4e2a') }));
+          log.rotation.x = Math.PI / 2; log.position.set(gx2 + lp[0], lp[1], gz2); log.castShadow = true; add(log);
+        });
+        this.circles.push({ x: gx2, z: gz2, r: 0.45 });
+      }
+    }
+    var kitMesh = new THREE.Mesh(kit.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    kitMesh.castShadow = kitMesh.receiveShadow = true;
+    add(kitMesh);
   };
 
   /** Stepped sandstone pyramid with a glowing doorway and a gilded capstone. */
@@ -1199,8 +1629,9 @@
 
   /** Round colosseum opening toward the camera, with arched tiers, crenellations and banners. */
   World3D.prototype._arena = function (def) {
-    var S = this.scene, L = this.L, parts = [];
+    var S = this.scene, L = this.L, parts = [], self = this;
     var R = def.r || 3, H = 2.3, cx = def.x, cz = def.z, gap = 0.62;
+    this._arenaAt = { x0: cx - R, x1: cx + R, z1: cz + R };   // the city's props set up a training yard beside it
     var circ = 2 * Math.PI * R;
     var wtex = srgb(arenaWallTex(L, Math.round(circ * PX), Math.round(H * PX)));
     var wall = new THREE.Mesh(
@@ -1250,6 +1681,53 @@
       S.add(flag);
       parts.push(pole, flag);
     });
+    // The gate: paper double doors between the pillars that swing open as Bob walks up (_stepDoors), under a card
+    // beam carrying the Siegelings crest. The arena's collision circle stops him just short of the leaves.
+    var span = 2 * R * Math.sin(gap / 2), gw = Math.max(1.1, span - 0.5), gz = cz + R * Math.cos(gap / 2);
+    var adoor = this._paperDoor(cx, gz, gw, H - 0.35, '#ffd56a', { double: true, from: 1, color: '#9a6434', reach: 2.6 });
+    this._arenaAt.gate = { x: cx, z: gz, w: gw, h: H, door: adoor };
+    var gbeam = this._paperPiece(new THREE.BoxGeometry(span + 0.7, 0.36, 0.56), L.stone[1]);
+    gbeam.position.set(cx, H + 0.12, gz); S.add(gbeam); parts.push(gbeam);
+    var crestBack = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24), new THREE.MeshLambertMaterial({ color: col('#e8c060'), emissive: col('#a87a20'), emissiveIntensity: 0.3 }));
+    crestBack.rotation.x = Math.PI / 2; crestBack.position.set(cx, H + 0.5, gz + 0.3); S.add(crestBack); parts.push(crestBack);
+    var crestFace = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.07, 24), new THREE.MeshLambertMaterial({ color: col('#243a7a') }));
+    crestFace.rotation.x = Math.PI / 2; crestFace.position.set(cx, H + 0.5, gz + 0.32); S.add(crestFace); parts.push(crestFace);
+    var star = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 4), new THREE.MeshBasicMaterial({ color: col('#ffd56a') }));
+    star.rotation.x = Math.PI / 2; star.position.set(cx, H + 0.5, gz + 0.34); S.add(star); parts.push(star);
+    if (L.paperHouses) {
+      // Redesign phase 3: Sanctuary's arena dresses up as the city's showpiece. Element-coloured pennants stand round
+      // the rim, braziers burn either side of the gate and a red carpet with gold edging runs out of it.
+      var ELS = ['#ff7a3a', '#3aa8ff', '#9ad8ff', '#7ae0a0', '#c8a050', '#ffe04a', '#b06aff', '#fff0a0'], np = 12, kitA = new KitMesh();
+      for (var pi = 0; pi < np; pi++) {
+        var pa = gap / 2 + (pi + 0.5) * (Math.PI * 2 - gap) / np, ppx = cx + Math.sin(pa) * (R + 0.05), ppz = cz + Math.cos(pa) * (R + 0.05);
+        kitA.box(0.05, 1.3, 0.05, ppx, H + 0.6, ppz, '#5a3a22');
+        var pg = new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(0, -0.34, 0), V3(0.6, -0.17, 0)]);
+        pg.computeVertexNormals();
+        var pn = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ color: col(ELS[pi % ELS.length]), side: THREE.DoubleSide, emissive: col(ELS[pi % ELS.length]), emissiveIntensity: 0.18 }));
+        pn.position.set(ppx, H + 1.22, ppz); pn.rotation.y = pa + Math.PI / 2; S.add(pn); parts.push(pn);
+      }
+      var bzx = span / 2 + 0.05;   // in front of the gate pillars, beside the carpet (street palms grow just outside)
+      [-1, 1].forEach(function (sd) {                                              // braziers flanking the gate
+        var bxp = cx + sd * bzx, bzp = gz + 0.8;
+        kitA.box(0.16, 0.9, 0.16, bxp, 0.45, bzp, '#4c4038');
+        kitA.box(0.5, 0.2, 0.5, bxp, 0.98, bzp, '#6a5848');
+        kitA.box(0.56, 0.05, 0.56, bxp, 1.09, bzp, '#c9a24a');
+        var flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 6), new THREE.MeshBasicMaterial({ color: col('#ffb24a') }));
+        flame.position.set(bxp, 1.36, bzp); S.add(flame); parts.push(flame);
+        var core = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 6), new THREE.MeshBasicMaterial({ color: col('#fff0b0') }));
+        core.position.set(bxp, 1.28, bzp); S.add(core); parts.push(core);
+        var fl = new THREE.PointLight(col('#ffa040'), 0.9, 5, 1.8); fl.position.set(bxp, 1.6, bzp); S.add(fl); self.lampLights.push(fl);
+        self.circles.push({ x: bxp, z: bzp, r: 0.32 });
+      });
+      var carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3.2), new THREE.MeshLambertMaterial({ map: srgb(canvasTex(24, 64, function (g) {
+        g.fillStyle = '#c9a24a'; g.fillRect(0, 0, 24, 64);
+        g.fillStyle = '#a8322a'; g.fillRect(3, 0, 18, 64);
+        g.fillStyle = 'rgba(255,220,150,.25)'; for (var cy2 = 4; cy2 < 64; cy2 += 8) g.fillRect(11, cy2, 2, 3);
+      })) }));
+      carpet.rotation.x = -Math.PI / 2; carpet.position.set(cx, 0.03, gz + 1.65); carpet.receiveShadow = true; S.add(carpet); parts.push(carpet);
+      var am = new THREE.Mesh(kitA.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      am.castShadow = am.receiveShadow = true; S.add(am); parts.push(am);
+    }
     var torch = new THREE.PointLight(col('#ffb060'), 0.8, 6, 1.8);
     torch.position.set(cx, 1.2, cz + R + 0.4);
     S.add(torch);
@@ -1346,7 +1824,7 @@
       sh.closePath();
       var geo = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false });
       geo.translate(0, 0, -T / 2);
-      var mesh = self._paperPiece(geo, look[0], 'rampart');
+      var mesh = self._paperPiece(geo, look[0], self.L.paperHouses ? 'stones' : 'rampart');
       // The faces towards the camera are in the sun's shade; a little self-light keeps them reading as paper.
       mesh.material.emissive = col(look[0]).multiplyScalar(0.28);
       if (flat) mesh.position.set(ax, 0, az);
@@ -1360,7 +1838,9 @@
       var len = Math.max(Math.abs(bx - ax), Math.abs(bz - az)), k = Math.max(1, Math.ceil(len / CHUNK));
       for (var i = 0; i < k; i++) piece(ax + (bx - ax) * i / k, az + (bz - az) * i / k, ax + (bx - ax) * (i + 1) / k, az + (bz - az) * (i + 1) / k);
     }
+    var towers = [];
     function tower(x, z, r) {
+      towers.push([x, z, r]);
       var body = self._paperPiece(new THREE.CylinderGeometry(r, r * 1.08, H + 1.0, 8), look[0]);
       body.material.emissive = col(look[0]).multiplyScalar(0.22);
       body.position.set(x, (H + 1.0) / 2, z);
@@ -1378,6 +1858,379 @@
     [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(function (c) { tower(c[0], c[1], 0.85); });
     tower(gx - gh - 0.9, z1, 0.6);
     tower(gx + gh + 0.9, z1, 0.6);
+    if (this.L.paperHouses) this._wallDress({ x0: x0, z0: z0, x1: x1, z1: z1, gx: gx, gh: gh, T: T, H: H, M: M, towers: towers }, look);
+  };
+
+  /**
+   * Redesign phase 5: Sanctuary's walls dressed as a fortified settlement. On the faces the camera sees (the back
+   * wall's and side walls' inner faces, the front wall's outer face) a darker plinth course, a gold trim band under
+   * the merlons, buttress pillars with caps every few tiles and element banners in alternate bays; square watchtowers
+   * stand on the back and side walls; every round tower flies a pennant; the gatehouse gains merlons on its beam and
+   * two lit sconces. All trim is one merged mesh. Godot: a wall-dressing MultiMesh per piece kind.
+   */
+  World3D.prototype._wallDress = function (w, look) {
+    var self = this, S = this.scene, kit = new KitMesh(), T = w.T, H = w.H, extra = [];
+    var BAN = ['#1f3b6e', '#c0392b', '#2e7d4f', '#d08a1e', '#5b3f8a'], bi = 0;
+    function nearTower(x, z, pad) { return w.towers.some(function (t) { return Math.hypot(t[0] - x, t[1] - z) < t[2] + pad; }); }
+    function nearGate(x, z) { return Math.abs(z - w.z1) < 0.3 && Math.abs(x - w.gx) < w.gh + 1.6; }
+    // box on a wall face: u along the wall, the face normal (nx, nz) pointing at the viewer
+    function faceBox(alongX, u, out, y, len, h, dep, c, nx, nz, faceAt) {
+      if (alongX) kit.box(len, h, dep, u, y, faceAt + nz * (dep / 2 + out), c);
+      else kit.box(dep, h, len, faceAt + nx * (dep / 2 + out), y, u, c);
+    }
+    function dress(alongX, a, b, line, nx, nz) {
+      var faceAt = line + (alongX ? nz : nx) * T / 2, len = b - a, mid = (a + b) / 2;
+      var pos = function (u) { return alongX ? [u, line] : [line, u]; };
+      // plinth and trim run the length between towers and the gate
+      var segs = [], u0 = a;
+      for (var u = a; u <= b + 1e-6; u += 0.25) {
+        var q = pos(u), skip = nearTower(q[0], q[1], 0.1) || nearGate(q[0], q[1]);
+        if (skip) { if (u - u0 > 0.3) segs.push([u0, u]); u0 = u + 0.25; }
+      }
+      if (b - u0 > 0.3) segs.push([u0, b]);
+      segs.forEach(function (sg) {
+        var sl = sg[1] - sg[0], sm = (sg[0] + sg[1]) / 2;
+        faceBox(alongX, sm, -0.02, 0.16, sl, 0.32, 0.14, '#cbbd98', nx, nz, faceAt);
+        faceBox(alongX, sm, -0.02, H - 0.14, sl, 0.09, 0.08, '#c9a24a', nx, nz, faceAt);
+        // buttress pillars at a steady spacing, banners in every other bay
+        var n = Math.floor(sl / 3.2);
+        for (var i = 0; i <= n; i++) {
+          var pu = sg[0] + 0.4 + (sl - 0.8) * (n ? i / n : 0.5), pq = pos(pu);
+          if (nearTower(pq[0], pq[1], 0.5)) continue;
+          faceBox(alongX, pu, -0.02, (H + 0.1) / 2, 0.4, H + 0.1, 0.2, '#e3d6b6', nx, nz, faceAt);
+          faceBox(alongX, pu, -0.02, H + 0.12, 0.5, 0.1, 0.27, '#cbbd98', nx, nz, faceAt);
+          if (i < n && i % 2 === 0) {
+            var bu = pu + (sl - 0.8) / (n || 1) / 2, c = BAN[bi++ % BAN.length], bq = pos(bu);
+            if (nearTower(bq[0], bq[1], 0.6)) continue;
+            faceBox(alongX, bu, 0.0, H - 0.26, 0.6, 0.05, 0.05, '#d8b04a', nx, nz, faceAt);    // rod
+            faceBox(alongX, bu, 0.02, H - 0.78, 0.48, 0.98, 0.03, c, nx, nz, faceAt);       // cloth
+            faceBox(alongX, bu, 0.05, H - 1.2, 0.48, 0.07, 0.02, '#d8b04a', nx, nz, faceAt); // hem
+            faceBox(alongX, bu, 0.05, H - 0.7, 0.16, 0.16, 0.02, '#f3e6c8', nx, nz, faceAt); // emblem
+          }
+        }
+      });
+    }
+    dress(true, w.x0, w.x1, w.z0, 0, 1);      // back wall, inner face
+    dress(false, w.z0, w.z1, w.x0, 1, 0);     // west wall, inner face
+    dress(false, w.z0, w.z1, w.x1, -1, 0);    // east wall, inner face
+    dress(true, w.x0, w.x1, w.z1, 0, 1);      // front wall, outer face (the one the camera sees)
+    // square watchtowers on the back wall's quarters and each side wall's middle
+    var wt = [[w.x0 + (w.x1 - w.x0) * 0.25, w.z0], [w.x0 + (w.x1 - w.x0) * 0.75, w.z0], [w.x0, (w.z0 + w.z1) / 2], [w.x1, (w.z0 + w.z1) / 2]];
+    var roofM = new THREE.MeshLambertMaterial({ color: col(look[1]), flatShading: true });
+    wt.forEach(function (t) {
+      var x = t[0], z = t[1], TH = H + 1.5;
+      kit.box(1.5, TH, 1.5, x, TH / 2, z, look[0]);
+      kit.box(1.62, 0.3, 1.62, x, 0.15, z, '#cbbd98');
+      kit.box(1.62, 0.1, 1.62, x, TH - 0.05, z, '#c9a24a');
+      kit.box(0.12, 0.42, 0.03, x, TH - 0.65, z + 0.765, '#2b2233');       // arrow slits
+      kit.box(0.03, 0.42, 0.12, x + 0.765, TH - 0.65, z, '#2b2233');
+      kit.box(0.03, 0.42, 0.12, x - 0.765, TH - 0.65, z, '#2b2233');
+      [-0.6, 0, 0.6].forEach(function (o) {                               // merlons round the top
+        kit.box(0.3, 0.3, 0.3, x + o, TH + 0.15, z + 0.6, look[0]); kit.box(0.3, 0.3, 0.3, x + o, TH + 0.15, z - 0.6, look[0]);
+        if (o) { kit.box(0.3, 0.3, 0.3, x + 0.6, TH + 0.15, z + o, look[0]); kit.box(0.3, 0.3, 0.3, x - 0.6, TH + 0.15, z + o, look[0]); }
+      });
+      var roof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.1, 4), roofM);
+      roof.rotation.y = Math.PI / 4; roof.position.set(x, TH + 0.85, z); roof.castShadow = true; S.add(roof); extra.push(roof);
+      w.towers.push([x, z, 0.9, TH + 1.4]);
+      self._solidRect(x - 0.75, z - 0.75, x + 0.75, z + 0.75);
+    });
+    // a pennant on every tower: pole, flag and a gold finial
+    w.towers.forEach(function (t, k) {
+      var top = t[3] || (H + 1.0 + 1.3), c = BAN[k % BAN.length];
+      kit.box(0.05, 0.9, 0.05, t[0], top + 0.4, t[1], '#5a4632');
+      kit.box(0.5, 0.3, 0.02, t[0] + 0.27, top + 0.68, t[1], c);
+      kit.box(0.09, 0.09, 0.09, t[0], top + 0.88, t[1], '#d8b04a');
+    });
+    // gatehouse: an upper storey over the gate beam with arrow slits and merlons, sconces either side of the doors
+    var gw = Math.min(w.gh * 2, 3.2) + 0.9, gy = H + 0.55, gz = w.z1;
+    // kept low (a gold band and a row of merlons on the beam): a full upper storey hid Bob at the doors
+    kit.box(gw + 0.1, 0.08, 0.68, w.gx, gy + 0.04, gz, '#c9a24a');
+    for (var m = -2; m <= 2; m++) kit.box(0.3, 0.28, 0.6, w.gx + m * gw / 5, gy + 0.22, gz, look[0]);
+    [-1, 1].forEach(function (sd) {
+      var sx = w.gx + sd * (gw / 2 + 0.05), sz = gz + 0.32;
+      kit.box(0.14, 0.08, 0.3, sx, 1.45, sz, '#3a2a1e');
+      kit.box(0.18, 0.14, 0.18, sx, 1.53, sz + 0.12, '#3a2a1e');
+      var fl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.12), new THREE.MeshLambertMaterial({ color: col('#ffb347'), emissive: col('#ff8a1e'), emissiveIntensity: 1 }));
+      fl.position.set(sx, 1.68, sz + 0.12); S.add(fl); extra.push(fl);
+      var l = new THREE.PointLight(col('#ffb347'), 0.8, 4, 1.8); l.position.set(sx, 1.8, sz + 0.4); S.add(l); self.lampLights.push(l);
+    });
+    var km = new THREE.Mesh(kit.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    km.castShadow = km.receiveShadow = true; S.add(km);
+  };
+
+  /**
+   * The gatehouse doors in a walled city's front wall: a crenellated beam over the opening with the Siegelings crest
+   * and navy-and-gold banners, and two paper leaves that swing outward as Bob walks up from inside. Walking through
+   * them leaves the city. Godot: a gatehouse scene with two hinged door Node3Ds and an Area3D trigger.
+   */
+  World3D.prototype._wallGate = function (def, w, S, palette) {
+    var look = WALL_PAPER[palette] || WALL_PAPER.city, gx = w.gate[0] / S, gh = w.gate[1] / S, z1 = w.y1 / S, H = 2.1, self = this;
+    var gw = Math.min(gh * 2, 3.2), parts = [];   // the doors fill the middle; the wall closes up to them
+    var beam = this._paperPiece(new THREE.BoxGeometry(gw + 0.9, 0.55, 0.62), look[0], 'rampart');
+    beam.material.emissive = col(look[0]).multiplyScalar(0.25);
+    beam.position.set(gx, H + 0.27, z1); this.scene.add(beam); parts.push(beam);
+    var crest = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial({ color: col('#1f3b6e') }));
+    crest.position.set(gx, H + 0.3, z1 + 0.32);
+    var ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 20), new THREE.MeshBasicMaterial({ color: col('#d8b04a') }));
+    crest.add(ring); this.scene.add(crest); parts.push(crest);
+    [-1, 1].forEach(function (sd) {
+      var bn = self._paperPiece(new THREE.BoxGeometry(0.46, 1.0, 0.03), '#1f3b6e');
+      bn.position.set(gx + sd * (gw / 2 + 0.25), H - 0.45, z1 + 0.33); self.scene.add(bn); parts.push(bn);
+      var trim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.035), new THREE.MeshBasicMaterial({ color: col('#d8b04a') }));
+      trim.position.y = -0.42; bn.add(trim);
+      // wall the gap shut beside the doors
+      var fill = gh - gw / 2;
+      if (fill > 0.05) {
+        var f = self._paperPiece(new THREE.BoxGeometry(fill, H, 0.5), look[0], 'rampart');
+        f.material.emissive = col(look[0]).multiplyScalar(0.28);
+        f.position.set(gx + sd * (gw / 2 + fill / 2), H / 2, z1); self.scene.add(f); parts.push(f);
+        self._solidRect(gx + Math.min(sd * gw / 2, sd * gh), z1 - 0.25, gx + Math.max(sd * gw / 2, sd * gh), z1 + 0.25);
+      }
+    });
+    this._solidRect(gx - gw / 2, z1 + 0.1, gx + gw / 2, z1 + 0.5);   // Bob reaches the doors, never round them
+    var door = this._paperDoor(gx, z1, gw, H - 0.1, '#ffd56a', { double: true, from: -1, color: '#9a6434', reach: 2.4 });
+    // Collision is whole tiles, so the wall's tile row is solid: the trigger sits on the last free row inside.
+    var inZ = Math.floor(z1) - 0.35;
+    door.z = inZ;
+    var entry = this._register(def, parts, [gx - gh, z1 - 0.3, gx + gh, z1 + 0.3, H + 0.6], [gx, inZ]);
+    entry.walkIn = true; entry.door = door;
+    return entry;
+  };
+
+  /**
+   * Redesign phase 5: props that say who lives and works nearby, only on open ground (never a street, walk or door):
+   * training dummies and a target beside the arena, a mailbox and a barrel or pot at each home, café tables at the
+   * plaza's edge, a merchant cart and supply crates inside the gate, and flag bunting over the boulevard. Trim is one
+   * merged mesh; round parts are a few shared-material meshes. Each prop gets a small collision circle.
+   */
+  World3D.prototype._cityProps = function (gate, actorPts) {
+    var self = this, S = this.scene, W = this.mapW, kit = new KitMesh(), used = [], c = this._circus;
+    var approaches = this.buildings.filter(function (b) { return b.approachX != null; }).map(function (b) { return [b.approachX, b.approachZ]; });
+    function free(x, z, r) {
+      if (x < 1 || z < 1 || x > W - 1 || z > self.mapH - 1) return false;
+      for (var dx = -1; dx <= 1; dx++) for (var dz = -1; dz <= 1; dz++) {
+        var tx = Math.floor(x + dx * r), tz = Math.floor(z + dz * r), i = tz * W + tx, k = self._circTile[i] ? 'plaza' : self.kinds[i];
+        if ((k !== 'grass' && k !== 'sand') || self.solid[i]) return false;
+      }
+      if (self.isBlocked(x, z, r)) return false;
+      if (c && Math.hypot(x - c.x, z - c.z) < c.r + r + 0.2) return false;
+      var near = function (list, d) { return list.some(function (p) { return Math.hypot(p[0] - x, p[1] - z) < d; }); };
+      if (near(approaches, 1.6 + r) || near(actorPts, 1.4 + r) || near(used, 0.9 + r)) return false;
+      return !self.trees.some(function (t) { return Math.hypot(t.x - x, t.z - z) < 0.8 + r; });
+    }
+    function place(cands, r, build, max) {
+      var n = 0;
+      for (var i = 0; i < cands.length && n < (max || 1); i++) {
+        if (!free(cands[i][0], cands[i][1], r)) continue;
+        build(cands[i][0], cands[i][1]); used.push(cands[i]); self.circles.push({ x: cands[i][0], z: cands[i][1], r: r }); n++;
+      }
+      return n;
+    }
+    var wood = new THREE.MeshLambertMaterial({ color: col('#9a6434'), flatShading: true });
+    function cyl(r, h, x, y, z, mat, rotZ) {
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), mat);
+      if (rotZ) m.rotation.z = Math.PI / 2;
+      m.position.set(x, y, z); m.castShadow = true; S.add(m); return m;
+    }
+    function dummy(x, z) {
+      kit.box(0.44, 0.06, 0.44, x, 0.03, z, '#7a5a3a');
+      kit.box(0.1, 1.3, 0.1, x, 0.65, z, '#7a5a3a');
+      kit.box(0.84, 0.08, 0.08, x, 1.0, z, '#7a5a3a');
+      kit.box(0.36, 0.5, 0.3, x, 0.82, z, '#d9b25a');
+      kit.box(0.4, 0.06, 0.34, x, 0.62, z, '#8a5a2b');
+      kit.box(0.26, 0.26, 0.24, x, 1.27, z, '#e8c97a');
+      kit.box(0.2, 0.2, 0.02, x, 0.86, z + 0.16, '#c0392b');
+    }
+    function target(x, z) {
+      kit.box(0.06, 1.1, 0.06, x - 0.3, 0.55, z - 0.1, '#7a5a3a'); kit.box(0.06, 1.1, 0.06, x + 0.3, 0.55, z - 0.1, '#7a5a3a');
+      [['#f3e6c8', 0.72], ['#c0392b', 0.56], ['#f3e6c8', 0.38], ['#d8b04a', 0.2]].forEach(function (q, i) { kit.box(q[1], q[1], 0.04, x, 0.95, z + i * 0.012, q[0]); });
+    }
+    function mailbox(x, z) {
+      kit.box(0.08, 0.8, 0.08, x, 0.4, z, '#5a4632');
+      kit.box(0.28, 0.24, 0.42, x, 0.9, z, '#1f3b6e');
+      kit.box(0.3, 0.05, 0.44, x, 1.04, z, '#d8b04a');
+      kit.box(0.03, 0.2, 0.06, x + 0.16, 1.0, z - 0.1, '#c0392b');
+    }
+    function barrel(x, z) { cyl(0.24, 0.55, x, 0.28, z, wood); kit.box(0.5, 0.04, 0.5, x, 0.45, z, '#3a2a1e'); kit.box(0.5, 0.04, 0.5, x, 0.12, z, '#3a2a1e'); }
+    function pot(x, z) {
+      cyl(0.22, 0.32, x, 0.16, z, new THREE.MeshLambertMaterial({ color: col('#c98a5a'), flatShading: true }));
+      kit.box(0.3, 0.2, 0.3, x, 0.42, z, '#5f9a3e'); kit.box(0.08, 0.08, 0.08, x + 0.08, 0.55, z, '#e8506a'); kit.box(0.08, 0.08, 0.08, x - 0.08, 0.53, z + 0.05, '#ffd04a');
+    }
+    function cafe(x, z) {
+      kit.box(0.08, 0.7, 0.08, x, 0.35, z, '#3a2a1e');
+      var top = cyl(0.36, 0.05, x, 0.72, z, new THREE.MeshLambertMaterial({ color: col('#f3e6c8') }));
+      kit.box(0.05, 1.7, 0.05, x, 0.85, z, '#5a4632');
+      var um = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.4, 8, 1, true), new THREE.MeshLambertMaterial({ color: col('#c0392b'), side: THREE.DoubleSide, flatShading: true }));
+      um.position.set(x, 1.85, z); um.castShadow = true; S.add(um);
+      [-1, 1].forEach(function (sd) { kit.box(0.28, 0.06, 0.28, x + sd * 0.6, 0.42, z, '#9a6434'); kit.box(0.06, 0.42, 0.06, x + sd * 0.6, 0.21, z, '#3a2a1e'); });
+      kit.box(0.1, 0.12, 0.1, x + 0.1, 0.81, z, '#ffffff'); kit.box(0.1, 0.1, 0.1, x - 0.12, 0.8, z + 0.05, '#ffffff');
+    }
+    function cart(x, z) {
+      kit.box(1.3, 0.12, 0.8, x, 0.55, z, '#9a6434');
+      kit.box(1.3, 0.25, 0.05, x, 0.72, z + 0.38, '#7a5a3a'); kit.box(1.3, 0.25, 0.05, x, 0.72, z - 0.38, '#7a5a3a');
+      kit.box(0.5, 0.35, 0.5, x - 0.3, 0.8, z, '#c49a5a'); kit.box(0.4, 0.3, 0.4, x + 0.3, 0.78, z, '#b5824a');
+      kit.box(0.08, 0.08, 0.9, x + 0.95, 0.5, z - 0.2, '#7a5a3a'); kit.box(0.08, 0.08, 0.9, x + 0.95, 0.5, z + 0.2, '#7a5a3a');
+      [-0.45, 0.45].forEach(function (o) {
+        var wh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 12), wood);
+        wh.rotation.x = Math.PI / 2; wh.position.set(x - 0.2, 0.32, z + o); wh.castShadow = true; S.add(wh);
+      });
+    }
+    function crates(x, z) {
+      kit.box(0.5, 0.5, 0.5, x, 0.25, z, '#c49a5a'); kit.box(0.44, 0.44, 0.44, x + 0.5, 0.22, z + 0.05, '#b5824a');
+      kit.box(0.4, 0.4, 0.4, x + 0.15, 0.7, z, '#c49a5a'); kit.box(0.52, 0.04, 0.52, x, 0.5, z, '#8a5a2b');
+    }
+    function around(x, z, rs, n) { var out = []; rs.forEach(function (r) { for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; out.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } }); return out; }
+
+    // training yard beside the arena
+    var arena = this._arenaAt;
+    if (arena) {
+      [-1, 1].forEach(function (sd) {
+        var ex = sd < 0 ? arena.x0 - 1.0 : arena.x1 + 1.0, cands = [];
+        for (var dz = 0; dz < 6; dz++) for (var dx = 0; dx < 3; dx++) cands.push([ex + sd * dx * 0.7, arena.z1 - 0.5 - dz * 0.8]);
+        place(cands, 0.4, dummy, 2);
+        place(cands, 0.45, target, sd > 0 ? 1 : 0);
+      });
+    }
+    // homes: a mailbox by the door, and a barrel or a flower pot on the other side
+    (this._popOnly || []).concat(this.buildings).forEach(function (b, k) {
+      if (!b.parts || b.parts.length < 3 || b.dressed || b.id === 'arena' || b.x0 == null || /^(wall|tower)-/.test(b.id || '')) return;
+      if (b.x1 - b.x0 > 7) return;
+      var dx = b.approachX != null ? b.approachX : (b.x0 + b.x1) / 2, fz = b.z1;
+      [-1, 1].some(function (sd) { return place([[dx + sd * 1.15, fz + 0.45], [dx + sd * 1.6, fz + 0.45]], 0.22, mailbox); });
+      place([[b.x0 + 0.4, fz + 0.45], [b.x1 - 0.4, fz + 0.45]], 0.3, k % 2 ? barrel : pot);
+    });
+    // café tables on the grass at the plaza's edge
+    if (c) place(around(c.x, c.z, [c.r + 1.4, c.r + 2.2], 16), 0.75, cafe, 3);
+    // a merchant cart and supply crates just inside the gate
+    if (gate) {
+      var near = [];
+      for (var gz = 1.8; gz < 5; gz += 0.6) for (var gxo = 2.4; gxo < 6; gxo += 0.6) near.push([gate.gx - gxo, gate.z1 - gz], [gate.gx + gxo, gate.z1 - gz]);
+      place(near, 0.75, cart, 1);
+      place(near.slice().reverse(), 0.5, crates, 2);
+      place(near, 0.3, barrel, 2);
+    }
+    // bunting over the boulevard between the plaza and the arena: two poles and a sagging string of paper flags
+    if (c) {
+      var bz = c.z - c.r - 1.3, xs = [c.x - 2.3, c.x + 2.3];
+      for (var t = 0; t < 4 && !(free(xs[0], bz, 0.12) && free(xs[1], bz, 0.12)); t++) bz -= 0.5;
+      if (free(xs[0], bz, 0.12) && free(xs[1], bz, 0.12)) {
+        xs.forEach(function (x) { kit.box(0.08, 2.9, 0.08, x, 1.45, bz, '#5a4632'); kit.box(0.12, 0.12, 0.12, x, 2.95, bz, '#d8b04a'); self.circles.push({ x: x, z: bz, r: 0.12 }); });
+        var cols = ['#c0392b', '#d8b04a', '#1f3b6e', '#2e7d4f', '#f3e6c8'];
+        for (var f = 0; f <= 16; f++) {
+          var u = f / 16, fx = xs[0] + (xs[1] - xs[0]) * u, fy = 2.8 - Math.sin(u * Math.PI) * 0.35;
+          kit.box(0.28, 0.02, 0.02, fx, fy, bz, '#3a2a1e');
+          if (f % 2 && f < 16) kit.box(0.16, 0.2, 0.015, fx, fy - 0.12, bz, cols[(f >> 1) % cols.length]);
+        }
+      }
+    }
+    var km = new THREE.Mesh(kit.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    km.castShadow = km.receiveShadow = true; S.add(km);
+    this._propCount = used.length;
+  };
+
+  /** Concentric rings of small sandstone setts for the round plaza. */
+  function circusTex(L, rTiles) {
+    var N = 1024, c = N / 2, perTile = c / rTiles;
+    return srgb(canvasTex(N, N, function (g) {
+      var r = rng(404);
+      g.fillStyle = L.mortar; g.fillRect(0, 0, N, N);
+      for (var rr = perTile * 0.12; rr < c; rr += perTile * 0.2) {
+        var w = perTile * 0.17, n = Math.max(6, Math.floor(Math.PI * 2 * rr / (perTile * 0.22))), off = r() * Math.PI;
+        for (var i = 0; i < n; i++) {
+          var a0 = off + i / n * Math.PI * 2 + 0.012, a1 = off + (i + 1) / n * Math.PI * 2 - 0.012;
+          g.fillStyle = pick(r, L.stone);
+          g.beginPath(); g.arc(c, c, rr + w / 2, a0, a1); g.arc(c, c, rr - w / 2, a1, a0, true); g.closePath(); g.fill();
+          g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1.2;
+          g.beginPath(); g.arc(c, c, rr + w / 2 - 1, a0, a1); g.stroke();
+        }
+      }
+    }));
+  }
+
+  /**
+   * Sanctuary's round plaza (redesign phase 4): a paved disc of concentric setts with a layered card curb and a gold
+   * trim ring (both broken where streets run in), the crest laid large around the central fountain, planters with
+   * flowers on its southern diagonals and two benches facing the fountain. Godot: a CSG disc + a curb Path3D.
+   */
+  World3D.prototype._roundPlaza = function () {
+    var c = this._circus, S = this.scene, L = this.L, self = this, W = this.mapW;
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(c.r, 72), new THREE.MeshLambertMaterial({ map: circusTex(L, c.r) }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, 0.018, c.z); disc.receiveShadow = true; S.add(disc);
+    // the curb and trim run only where the plaza meets grass, not across the streets that enter it
+    // what the ground is under the disc's edge (the street or grass it was before the plaza claimed it)
+    function paved(a, d) {
+      var tx = Math.floor(c.x + Math.cos(a) * d), tz = Math.floor(c.z + Math.sin(a) * d), i = tz * W + tx;
+      var k = self._circTile[i] || self.kinds[i];
+      return k === 'plaza' || k === 'walk';
+    }
+    function street(a, d) { return paved(a, d); }
+    var n = 160, seg = Math.PI * 2 * c.r / n * 1.04, curbs = [], trims = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (var i = 0; i < n; i++) {
+      var a = (i + 0.5) / n * Math.PI * 2;
+      if (street(a, c.r + 0.4) || street(a, c.r + 0.9)) continue;
+      curbs.push(a);
+      trims.push(a);
+    }
+    function ring(list, rad, geo, mat, y) {
+      if (!list.length) return;
+      var im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach(function (a, k) {
+        q.setFromAxisAngle(V3(0, 1, 0), -a + Math.PI / 2);
+        m4.compose(V3(c.x + Math.cos(a) * rad, y, c.z + Math.sin(a) * rad), q, V3(1, 1, 1));
+        im.setMatrixAt(k, m4);
+      });
+      im.receiveShadow = true; im.castShadow = true; S.add(im);
+    }
+    ring(curbs, c.r - 0.05, new THREE.BoxGeometry(seg, 0.1, 0.12), new THREE.MeshLambertMaterial({ color: col('#f3e6c8') }), 0.05);
+    ring(trims, c.r - 0.3, new THREE.BoxGeometry(seg * 0.94, 0.012, 0.08), new THREE.MeshLambertMaterial({ color: col('#c9a24a') }), 0.026);
+    // the city crest, laid large around the fountain (its basin covers the centre boss)
+    this._crest(c.x, c.z, 2);
+    // planters on the southern diagonals, benches east and west facing the fountain
+    var kit = new KitMesh(), rr = rng(909);
+    [[-2.4, 2.4], [2.4, 2.4]].forEach(function (o) {
+      var px = c.x + o[0], pz = c.z + o[1];
+      var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.44, 0.42, 16), new THREE.MeshLambertMaterial({ color: col('#c98a5a'), flatShading: true }));
+      pot.position.set(px, 0.21, pz); pot.castShadow = pot.receiveShadow = true; S.add(pot);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 6, 20), new THREE.MeshLambertMaterial({ color: col('#f3e6c8') }));
+      rim.rotation.x = Math.PI / 2; rim.position.set(px, 0.43, pz); S.add(rim);
+      var shrub = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), new THREE.MeshLambertMaterial({ color: col('#5f9a3e'), flatShading: true }));
+      shrub.position.set(px, 0.68, pz); shrub.castShadow = true; S.add(shrub);
+      for (var f = 0; f < 9; f++) {
+        var fa = f / 9 * Math.PI * 2;
+        kit.box(0.08, 0.08, 0.08, px + Math.cos(fa) * 0.36, 0.48, pz + Math.sin(fa) * 0.36, ['#e8506a', '#ffd04a', '#f4f0ff', '#ff8a3a', '#c86ae8'][Math.floor(rr() * 5)]);
+      }
+      self.circles.push({ x: px, z: pz, r: 0.5 });
+    });
+    [-1, 1].forEach(function (sd) {
+      var bx = c.x + sd * 3.35, bz = c.z + 0.3;
+      kit.box(0.42, 0.07, 1.3, bx, 0.42, bz, '#a8743e');                    // seat
+      kit.box(0.07, 0.42, 1.3, bx + sd * 0.2, 0.68, bz, '#a8743e');         // back, away from the fountain
+      [-0.5, 0.5].forEach(function (o) { kit.box(0.36, 0.4, 0.07, bx, 0.2, bz + o, '#5a4632'); });
+      self.circles.push({ x: bx, z: bz - 0.4, r: 0.3 }, { x: bx, z: bz + 0.4, r: 0.3 });
+    });
+    var km = new THREE.Mesh(kit.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    km.castShadow = km.receiveShadow = true; S.add(km);
+  };
+
+  /** The Siegelings compass crest inlaid in the boulevard: a navy disc, gold rings and an eight-point star of card. */
+  World3D.prototype._crest = function (x, z, scale) {
+    var g = new THREE.Group(), self = this;
+    g.position.set(x, scale ? 0.03 : 0, z); if (scale) g.scale.set(scale, 1, scale); this.scene.add(g);
+    function flat(geo, color, y) {
+      var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: col(color) }));
+      m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; g.add(m); return m;
+    }
+    flat(new THREE.CircleGeometry(1.55, 40), '#f3e6c8', 0.012);
+    flat(new THREE.CircleGeometry(1.4, 40), '#1f3b6e', 0.016);
+    flat(new THREE.RingGeometry(1.18, 1.3, 40), '#d8b04a', 0.02);
+    var star = new THREE.Shape();
+    for (var i = 0; i < 16; i++) {
+      var a = i / 16 * Math.PI * 2, r = i % 4 === 0 ? 1.12 : i % 2 === 0 ? 0.62 : 0.22;
+      if (i) star.lineTo(Math.sin(a) * r, Math.cos(a) * r); else star.moveTo(0, r);
+    }
+    star.closePath();
+    flat(new THREE.ShapeGeometry(star), '#e8c766', 0.024);
+    flat(new THREE.CircleGeometry(0.16, 16), '#fff3cf', 0.028);
   };
 
   /** Obelisk waystone with a floating element crystal and a glowing rune ring. */
@@ -1448,6 +2301,21 @@
         g.fillStyle = 'rgba(60,45,40,.22)';
         g.fillRect(0, 0, w, 1); g.fillRect(0, h / 2, w, 1);
         g.fillRect(w / 2, 0, 1, h / 2); g.fillRect(0, h / 2, 1, h / 2);
+      } else if (kind === 'stones') {
+        // Redesign phase 5: three courses of staggered, slightly varied cut stones per tile, mortar pencilled in.
+        var ch = h / 3;
+        for (var row = 0; row < 3; row++) {
+          var xs = row % 2 ? -10 : 0;
+          while (xs < w) {
+            var bw = 14 + Math.floor(r() * 10), sh = 0.86 + r() * 0.14;
+            g.fillStyle = 'rgb(' + Math.round(255 * sh) + ',' + Math.round(250 * sh) + ',' + Math.round(240 * sh) + ')';
+            g.fillRect(xs + 1, row * ch + 1, bw - 1, ch - 1);
+            g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(xs + 1, row * ch + 1, bw - 1, 1);
+            g.fillStyle = 'rgba(60,45,40,.35)'; g.fillRect(xs, row * ch, 1, ch);
+            xs += bw;
+          }
+          g.fillStyle = 'rgba(60,45,40,.35)'; g.fillRect(0, Math.floor(row * ch), w, 1);
+        }
       } else if (kind === 'roof') {
         g.fillStyle = 'rgba(0,0,0,.14)';
         for (i = 6; i < h; i += 8) g.fillRect(0, i, w, 1);
@@ -1455,7 +2323,7 @@
       }
     });
     t.userData.shared = true;
-    if (kind === 'rampart') { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+    if (kind === 'rampart' || kind === 'stones') { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     this._paperTexes[kind] = t;
     return t;
   };
@@ -1623,10 +2491,15 @@
     return this._atlasBag('/img/sprites/challengers/' + id + '/atlas.webp?v=1');
   };
 
+  // The unnamed townsfolk sprite sets (challengers/<id>/atlas.webp), for anyone who is not a named character.
+  var TOWNSFOLK = ['road-courier', 'hill-shepherd', 'orchard-keeper', 'trail-scout', 'retired-ferryman', 'lantern-squire',
+    'ferry-captain', 'gale-squire', 'forge-squire', 'veteran-duelist'];
+  // Shopkeepers by name: the townsfolk set that suits each trade.
+  var KEEPER_SPRITE = { Mira: 'orchard-keeper', 'Smith Rowan': 'forge-squire', 'Scout Iona': 'trail-scout' };
+
   /** Road villagers use the same reusable atlas catalog, while keeping their dialogue and wander paths. */
   World3D.prototype._travelers = function (list) {
-    var self = this, tints = ['#ffffff', '#ffb3a8', '#a8d8ff', '#c8ffb0', '#ffe08a', '#e0b0ff'];
-    if (!this.bobTex) return;
+    var self = this;
     if (!this.bubbleTex) {
       this.bubbleTex = canvasTex(32, 32, function (g) {
         g.fillStyle = '#2b2233'; g.beginPath(); g.arc(16, 13, 12, 0, 6.3); g.fill(); g.fillRect(10, 20, 6, 8);
@@ -1637,16 +2510,19 @@
     }
     list.forEach(function (v, i) {
       var a = self._actorMesh(1.28, 1.6, true);
-      var tex = v.sprite ? self._challengerTex(v.sprite) : self.bobTex;
-      if (!v.sprite) a.mesh.material.color.set(tints[i % tints.length]);
+      // Every traveller wears one of the townsfolk atlases (never a recoloured Bob); v.tex supplies another set (raiders).
+      var tex = v.tex || self._challengerTex(v.sprite || TOWNSFOLK[i % TOWNSFOLK.length]);
       self._setActorTex(a, tex['down-idle']);
       a.mesh.position.set(v.x, 0, v.z); a.shadow.position.set(v.x, 0.012, v.z);
-      var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: self.bubbleTex, transparent: true, depthWrite: false }));
-      bubble.scale.set(0.55, 0.55, 1); bubble.position.set(v.x, 1.95, v.z); self.scene.add(bubble);
+      var bubble = null;
+      if (!v.quiet) {
+        bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: self.bubbleTex, transparent: true, depthWrite: false }));
+        bubble.scale.set(0.55, 0.55, 1); bubble.position.set(v.x, 1.95, v.z); self.scene.add(bubble);
+      }
       self.npcs.push({
         kind: 'knight', knightId: v.id, a: a, tex: tex, bubble: bubble,
         hx: v.x, hz: v.z, x: v.x, z: v.z, tx: v.x, tz: v.z,
-        wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: 2.2
+        wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: v.stationary ? 0 : 2.2
       });
     });
   };
@@ -1894,11 +2770,12 @@
   };
 
   /** Dense trees beyond the map edge so the world never ends in a void. */
-  World3D.prototype._forestEdge = function (kind) {
+  World3D.prototype._forestEdge = function (kind, southPathX) {
     var rnd = this.rnd, W = this.mapW, H = this.mapH, x, z, spots = [];
     for (z = -6; z < H + 7; z++) {
       for (x = -7; x < W + 7; x++) {
         if (x >= 0 && x < W && z >= 0 && z < H) continue;
+        if (z >= H && Math.abs(x + 0.5 - southPathX) < 2.2) continue;
         if (rnd() < (kind === 'palm' ? 0.42 : 0.6)) spots.push([x + 0.5 + (rnd() - 0.5) * 0.5, z + 0.5 + (rnd() - 0.5) * 0.5, kind === 'palm' ? 0.9 + rnd() * 0.35 : 2 + rnd() * 0.6, false]);
       }
     }
@@ -2424,8 +3301,8 @@
     });
   };
 
-  World3D.prototype._camp = function (x, z) {
-    var scene = this.scene, tents = [[-1.9, -0.6, '#c9a15a', 0.2], [1.8, -0.9, '#a8453a', -0.4], [0.2, -2.1, '#6f8fa8', 0.9]];
+  World3D.prototype._camp = function (x, z, village) {
+    var scene = this.scene, tents = village ? [] : [[-1.9, -0.6, '#c9a15a', 0.2], [1.8, -0.9, '#a8453a', -0.4], [0.2, -2.1, '#6f8fa8', 0.9]];
     tents.forEach(function (t) {
       var tent = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.6, 4), new THREE.MeshLambertMaterial({ color: col(t[2]), flatShading: true }));
       tent.position.set(x + t[0], 0.8, z + t[1]); tent.rotation.y = Math.PI / 4 + t[3]; tent.castShadow = tent.receiveShadow = true; scene.add(tent);
@@ -2437,6 +3314,10 @@
     this.lampSpots.push({ x: x, y: 1.1, z: z + 0.6, color: '#ff9a4a', i: 1.5, d: 8 });
     this._solidRect(x - 0.4, z + 0.3, x + 0.4, z + 0.9);
     tents.forEach(function (t) { this.circles.push({ x: x + t[0], z: z + t[1], r: 0.75 }); }, this);
+    if (village) {
+      this._box(x - 1.8, z - 0.2, x - 1.45, z + 1.2, 0.38, '#79563c');
+      this._solidRect(x - 1.8, z - 0.2, x - 1.45, z + 1.2);
+    }
     this._box(x + 1.4, z + 0.6, x + 2.0, z + 1.2, 0.5, '#a8743e'); this._solidRect(x + 1.4, z + 0.6, x + 2.0, z + 1.2);
   };
 
@@ -2464,7 +3345,7 @@
   };
 
   // ------------------------------------------------------------------ generic areas (same description as the 2D map)
-  var AREA_LOOK = { city: 'oasis', wild: 'verdant', fire: 'ember', ice: 'frost', wind: 'verdant', water: 'tide', earth: 'verdant', electric: 'storm' };
+  var AREA_LOOK = { city: 'sanctuary', wild: 'verdant', fire: 'ember', ice: 'frost', wind: 'verdant', water: 'tide', earth: 'verdant', electric: 'storm' };
   var LAND_THEME = { ice: 'ice', wind: 'wind', fire: 'fire', earth: 'earth' };
   var AREA_PX = 40; // map pixels per 3D tile
   /** Smooth value noise (0..1) so sand and grass form natural patches instead of a checkerboard. */
@@ -2484,6 +3365,7 @@
    */
   function exploreFor(area) {
     if (area.indoor) return null;
+    if (area.village) return { pad: { l: 0, t: 0, r: 0, b: 0 } };
     var W = area.width || 1120, H = area.height || 820;
     if (area.id === 'wildlands') {
       // A long route, not a town square: cities are 30-40 tiles apart with caves, Siegeling meadows and hamlets between.
@@ -2505,20 +3387,8 @@
           { kind: 'cave', x: 4450, y: 800, name: 'Cinder Maw' },
           { kind: 'cave', x: 3100, y: 330, name: 'Frozen Gullet' },
           { kind: 'cave', x: 4600, y: 2800, name: 'Mossroot Cavern' },
-          { kind: 'cave', x: 800, y: 1100, name: 'Whisper Hollow' },
-          { kind: 'hamlet', theme: 'earth', x: 2900, y: 3600, name: 'Dewmoor' },
-          { kind: 'hamlet', theme: 'wind', x: 2000, y: 3300, name: 'Fernhollow' },
-          { kind: 'hamlet', theme: 'city', x: 2900, y: 2350, name: 'Crossgate Stop' },
-          { kind: 'hamlet', theme: 'wind', x: 1750, y: 1750, name: 'Windrow' },
-          { kind: 'hamlet', theme: 'ice', x: 2900, y: 780, name: 'Pinecrest' },
-          { kind: 'hamlet', theme: 'fire', x: 3700, y: 1700, name: 'Ashgrove' },
-          { kind: 'hamlet', theme: 'caravan', x: 1050, y: 2500, name: 'Tinker Wagons' },
-          { kind: 'hamlet', theme: 'city', x: 3950, y: 2600, name: 'Harrow Rest' },
-          { kind: 'hamlet', theme: 'earth', x: 3300, y: 2950, name: 'Mossbank' },
-          { kind: 'hamlet', theme: 'wind', x: 1100, y: 1650, name: 'Galemoor' },
-          { kind: 'hamlet', theme: 'fire', x: 4400, y: 1450, name: 'Cinder Rest' },
-          { kind: 'hamlet', theme: 'ice', x: 1800, y: 700, name: 'Frostpine' }
-        ],
+          { kind: 'cave', x: 800, y: 1100, name: 'Whisper Hollow' }
+        ].concat(root.CampaignRooms ? root.CampaignRooms.villages : []),
         groves: [[4000, 300, 14, 190], [300, 600, 12, 170], [4700, 1600, 10, 160], [2000, 2800, 12, 200], [700, 3900, 12, 190]]
       };
     }
@@ -2592,7 +3462,21 @@
     this._newScene(AREA_LOOK[area.palette] || 'verdant', W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
     var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
-    var aprops = area.props || [], aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
+    var aprops = (area.props || []).filter(function (p) { return !p.flatOnly; }), aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
+    // Redesign phase 4: Sanctuary's centre is a round plaza (the circus) inside the loop road, with the fountain and
+    // the city crest at its heart. Map px here; _ground and _roundPlaza get it in tiles.
+    var circus = null;
+    if (L.paperHouses && city) {
+      // the loop road: four or more points that start and end on the same east-west line (the boulevard also has
+      // four points now it runs on outside the gate, but it starts and ends on one north-south line)
+      var loop = roads.filter(function (pts) { var a = pts[0], b = pts[pts.length - 1]; return pts.length >= 4 && a[1] === b[1] && a[0] !== b[0]; })[0];
+      if (loop) {
+        var lx0 = Math.min.apply(null, loop.map(function (q) { return q[0]; })), lx1 = Math.max.apply(null, loop.map(function (q) { return q[0]; }));
+        var ly0 = Math.min.apply(null, loop.map(function (q) { return q[1]; })), ly1 = Math.max.apply(null, loop.map(function (q) { return q[1]; }));
+        circus = { x: (lx0 + lx1) / 2, y: (ly0 + ly1) / 2, r: 4.4 * S };
+      }
+    }
+    this._circus = circus ? { x: circus.x / S, z: circus.y / S, r: circus.r / S } : null;
     function nearOnSeg(x, y, a, b) {
       var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
       return [a[0] + f * dx, a[1] + f * dy];
@@ -2602,23 +3486,49 @@
       roads.forEach(function (pts) { for (var i = 1; i < pts.length; i++) best = Math.min(best, segDist(x, y, pts[i - 1], pts[i])); });
       return best;
     }
-    function roadNear(x, y) {
-      var best = 1e9, at = null;
-      roads.forEach(function (pts) { for (var i = 1; i < pts.length; i++) { var q = nearOnSeg(x, y, pts[i - 1], pts[i]), dd = Math.hypot(q[0] - x, q[1] - y); if (dd < best) { best = dd; at = q; } } });
+    function roadNear(x, y, below) {
+      var best = 1e9, at = null, wl = city && area.walls;
+      // Inside a walled city a walkway joins a street inside the walls, never the road running past outside them.
+      // below: only street points level with or in front of (south of) y, so a walk never runs back behind its building.
+      function inside(q) { return (!below || q[1] >= y - 20) && (!wl || (q[0] > wl.x0 + 40 && q[0] < wl.x1 - 40 && q[1] > wl.y0 + 40 && q[1] < wl.y1 - 50)); }
+      roads.forEach(function (pts) {
+        for (var i = 1; i < pts.length; i++) {
+          var q = nearOnSeg(x, y, pts[i - 1], pts[i]), cands = inside(q) ? [q] : [];
+          if (!cands.length) for (var f = 0; f <= 1.0001; f += 0.04) {   // the nearest part of the street still inside
+            var c = [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
+            if (inside(c)) cands.push(c);
+          }
+          cands.forEach(function (c) { var dd = Math.hypot(c[0] - x, c[1] - y); if (dd < best) { best = dd; at = c; } });
+        }
+      });
       return at;
     }
     function hit(r, q, pad) { return r[0] < q[2] + pad && r[2] > q[0] - pad && r[1] < q[3] + pad && r[3] > q[1] - pad; }
     ex.trails.forEach(function (pts) { for (var ti = 1; ti < pts.length; ti++) paths.push([pts[ti - 1], pts[ti]]); });
+    // Story doorways and city gates get a dirt path to the nearest road; doorways start at the wall their door stands on.
+    aactors.forEach(function (a) {
+      if (a.villageGate) return;
+      var front = a.doorway ? [a.x, a.y - S * 1.2] : a.act === 'travel' ? [a.x, a.y + S * 0.4] : a.act === 'realms' ? [a.x, a.y + S * 3.6] : null;
+      if (!front) return;
+      // Straight out of the door, then square turns only (never a diagonal), so the walk is whole tiles with a full
+      // corner piece where it turns instead of a stair-stepped edge.
+      var step = [a.x, Math.max(front[1], a.y) + S * 0.6], to = roadNear(step[0], step[1], true) || roadNear(step[0], step[1]);
+      if (!to) return;
+      // Along first, then down to the street: the street is level with or in front of the door, so no leg crosses the house.
+      var bend = [to[0], step[1]];
+      paths.push([front, step], [step, bend], [bend, to]);
+    });
     // every hamlet gets a dirt spur from its front door to the nearest road
     ex.pois.forEach(function (o) {
       if (o.kind !== 'hamlet') return;
       var door = [o.x, o.y + 110], to = roadNear(door[0], door[1]);
       if (to) paths.push([door, to]);
     });
-    if (city) {
+    if (city && !area.village) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
       var blockers = aprops.map(function (q) { return [q.x - q.w / 2, q.y - q.h, q.x + q.w / 2, q.y]; });
+      if (circus) blockers.push([circus.x - circus.r, circus.y - circus.r, circus.x + circus.r, circus.y + circus.r]);
       // Inside the city wall only: houses never straddle it or stand outside it.
       var wl = area.walls;
       if (wl) {
@@ -2641,34 +3551,39 @@
           var door = [Math.round(fx / S) * S, fy + 14], to = roadNear(door[0], door[1]);
           blockers.push(rect);
           fillers.push({ x: fx, y: fy, w: fw, d: fd, theme: pick(fr, themes), wallH: 2.2 + fr() * 0.7, rect: rect, door: door });
-          if (to) paths.push([door, [to[0], to[1]]]);
+          if (to) { var fb = Math.abs(to[0] - door[0]) > Math.abs(to[1] - door[1]) ? [to[0], door[1] + S] : [door[0], to[1]]; paths.push([door, [door[0], door[1] + S]], [[door[0], door[1] + S], fb], [fb, to]); }
         }
       }
     }
     this._ground(function (x, z) {
       var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 73 + z * 151) % 17 - 8) * 1.4;
-      var best = roadD(px, py) + wob, pbest = 1e9;
+      // City streets are exact (no edge wobble): a wobbled tile on the street's half-width line left holes in the paving.
+      var best = roadD(px, py) + (city ? 0 : wob), pbest = 1e9;
       paths.forEach(function (pt) { pbest = Math.min(pbest, segDist(px, py, pt[0], pt[1])); });
       for (var qi = 0; qi < ex.ponds.length; qi++) if (Math.hypot(px - ex.ponds[qi][0], py - ex.ponds[qi][1] ) < ex.ponds[qi][2] + wob * 0.5) return 'water';
       if (best <= 30) return city ? 'plaza' : 'road';
-      if (best <= 52 || pbest <= 24) return 'road';
+      if (city) { if (pbest <= 22) return 'walk'; }
+      else if (best <= 52 || pbest <= 24) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
-    // Paper hamlets spread across the open country (scenery), built first so trees and groves keep clear of them.
+    // Build the roadside villages before scattering trees.
     var crng = rng(hash(area.id) + 77);
     ex.pois.forEach(function (o) {
       if (o.kind === 'hamlet') self._paperTown({ id: 'hamlet-' + o.name, x: o.x / S, z: o.y / S, theme: o.theme, small: true });
       else if (o.kind === 'cave') self._cave(o.x / S, o.y / S, crng);
     });
     var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
-    (area.props || []).forEach(function (p, i) {
+    aprops.forEach(function (p, i) {
       var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
       if (p.art === 'house') {
         var w = Math.max(3, Math.min(6, Math.round(tw * 0.85))), d = Math.max(3, Math.min(5, Math.round(th * 0.6)));
-        self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme });
+        self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme,
+          awning: p.market ? ['#426c57', '#f4e8d0'] : null });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
+      } else if (p.art === 'campfire') {
+        self._camp(cx, bz - 0.6, true);
       } else if (p.art === 'arena') {
         self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
@@ -2676,17 +3591,20 @@
         self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'fountain') {
-        self._fountain(cx, bz - th * 0.3);
+        if (circus) self._fountain(circus.x / S, circus.y / S); else self._fountain(cx, bz - th * 0.3);
       } else if (p.art === 'waystone' && !city && aactors.some(function (a) { return a.act === 'realms'; })) {
         return; // the Caravan post's paper camp stands here instead
       } else if (p.art === 'pillar' || p.art === 'waystone') {
         self._obelisk({ id: id, x: cx, z: bz - 0.4, glow: '#9cff9c', h: p.art === 'pillar' ? 1.8 : 2.6 });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
-      } else if (p.art === 'sanctuary-gate') {
+      } else if (p.art === 'sanctuary-gate' && !(area.walls && city) && !aactors.some(function (a) { return a.act === 'exit'; })) {
+        // walled cities use the gatehouse doors (_wallGate); the Wildlands show Sanctuary's own wall and gate (_cityGate)
         self._gate({ id: id, x: cx, z: bz - 0.6, span: Math.max(2.4, tw * 0.6) });
       }
     });
     if (area.walls) this._cityWalls(area.walls, S, area.palette);
+    if (circus) this._roundPlaza();
+    else if (area.walls && L.fineSetts) this._crest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2);
     fillers.forEach(function (f, i) {
       var x0 = Math.round(f.rect[0] / S), z0 = Math.round(f.rect[1] / S);
       self._house({ id: area.id + '-home' + i, x: x0, z: z0, w: f.w, d: f.d, wallH: f.wallH, theme: f.theme, awning: i % 3 === 0 ? ['#c0392b', '#f4e8d0'] : null });
@@ -2695,7 +3613,13 @@
     // Natural clutter: bushes beside houses, flower patches, rocks, crates and barrels near doors.
     (function () {
       var dr = rng(hash(area.id) + 33), bushes = [], flowers = [], rocks = [];
-      function free(x, z) { return !self.isBlocked(x, z, 0.35) && self.kinds[Math.floor(z) * W + Math.floor(x)] !== 'plaza' && self.kinds[Math.floor(z) * W + Math.floor(x)] !== 'road'; }
+      function free(x, z) {
+        var k = self.kinds[Math.floor(z) * W + Math.floor(x)];
+        if (self.isBlocked(x, z, 0.35) || k === 'plaza' || k === 'road' || k === 'walk') return false;
+        // rocks and bushes keep a step clear of every walkway and doorway, so nothing sits in a path
+        for (var pi = 0; pi < paths.length; pi++) if (segDist(x * S, z * S, paths[pi][0], paths[pi][1]) < S * 1.3) return false;
+        return !aactors.some(function (a) { return a.doorway && Math.hypot(a.x - x * S, a.y - z * S) < S * 2; });
+      }
       fillers.forEach(function (f) {
         var x0 = f.rect[0] / S, x1 = f.rect[2] / S, zf = f.rect[3] / S;
         [[x0 - 0.35, zf - 0.5], [x1 + 0.35, zf - 0.6], [x0 + 0.5, zf + 0.35], [x1 - 0.5, zf + 0.35]].forEach(function (b, k) {
@@ -2715,7 +3639,12 @@
       }
       self._clutter(bushes, flowers, rocks);
     })();
-    var trees = (area.trees || []).map(function (t) { return [t[0] / S, t[1] / S, 2.2 * (t[2] || 1)]; });
+    var trees = (area.trees || []).filter(function (t) {
+      // Inside the redesigned walls the avenues and the plaza ring replace the hand-scattered trees, which stood on
+      // paths and in front of doors; the ones outside the walls stay.
+      var wl = area.walls;
+      return !(circus && wl && t[0] > wl.x0 && t[0] < wl.x1 && t[1] > wl.y0 && t[1] < wl.y1);
+    }).map(function (t) { return [t[0] / S, t[1] / S, 2.2 * (t[2] || 1)]; });
     if (!trees.length) {
       var rnd = rng(hash(area.id) + 7);
       for (var k = 0; k < 14; k++) { var tx = rnd() < 0.5 ? 1.5 + rnd() * 3 : W - 1.5 - rnd() * 3; trees.push([tx, 2 + rnd() * (H - 4), 2.2]); }
@@ -2746,12 +3675,44 @@
       for (i = 0; i < paths.length; i++) if (segDist(px, py, paths[i][0], paths[i][1]) < 34) return false;
       for (i = 0; i < actors.length; i++) if (Math.hypot(px - actors[i].x, py - actors[i].y) < 70) return false;
       for (i = 0; i < placed.length; i++) if (Math.hypot(px - placed[i][0], py - placed[i][1]) < 90) return false;
+      if (circus && Math.hypot(px - circus.x, py - circus.y) < circus.r + 20) return false;
       var wl = area.walls;
       if (wl && px > wl.x0 - pad - 40 && px < wl.x1 + pad + 40 && py > wl.y0 - pad - 40 && py < wl.y1 + pad + 40 &&
         !(px > wl.x0 + pad + 40 && px < wl.x1 - pad - 40 && py > wl.y0 + pad + 40 && py < wl.y1 - pad - 40)) return false;
       return px > 50 && py > 50 && px < area.width - 50 && py < area.height - 50;
     }
-    if (city) {
+    var onGround = function (px, py) {
+      var k = self.kinds[Math.floor(py / S) * W + Math.floor(px / S)];
+      return (k === 'grass' || k === 'sand') && !self.solid[Math.floor(py / S) * W + Math.floor(px / S)];
+    };
+    if (city && circus) {
+      // Redesign phase 4: avenues, not scatter. Street trees stand in matched pairs either side of each street at a
+      // steady spacing, lamps between them, and a ring of palms frames the round plaza; all on open ground only.
+      var lamps2 = [], k2 = 0;
+      roads.forEach(function (pts) {
+        for (var i = 1; i < pts.length; i++) {
+          var a = pts[i - 1], b = pts[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+          for (var d = 80; d < len - 40; d += 130, k2++) {
+            var cx = a[0] + (b[0] - a[0]) * d / len, cy = a[1] + (b[1] - a[1]) * d / len;
+            if (Math.hypot(cx - circus.x, cy - circus.y) < circus.r + 70) continue;
+            if (k2 % 2) {
+              var ls = (k2 >> 1) % 2 ? 1 : -1, lx = cx + nx * 50 * ls, ly = cy + ny * 50 * ls;
+              if (clear(lx, ly, 10) && onGround(lx, ly)) { lamps2.push([lx / S, ly / S]); placed.push([lx, ly]); }
+              continue;
+            }
+            [-1, 1].forEach(function (side) {
+              var tx = cx + nx * 66 * side, ty = cy + ny * 66 * side;
+              if (clear(tx, ty, 24) && onGround(tx, ty)) { trees.push([tx / S, ty / S, 1.9]); placed.push([tx, ty]); }
+            });
+          }
+        }
+      });
+      for (var pa = 0; pa < 12; pa++) {
+        var ang = (pa + 0.5) / 12 * Math.PI * 2, rx = circus.x + Math.cos(ang) * (circus.r + 34), ry = circus.y + Math.sin(ang) * (circus.r + 34);
+        if (onGround(rx, ry) && clear(rx, ry, 10)) { trees.push([rx / S, ry / S, 1.8]); placed.push([rx, ry]); }
+      }
+      lamps2.slice(0, 12).forEach(function (l) { self._lamp(l[0], l[1]); });
+    } else if (city) {
       var lamps = [], rr = rng(hash(area.id) + 11), step = 0;
       roads.forEach(function (pts) {
         for (var i = 1; i < pts.length; i++) {
@@ -2768,10 +3729,34 @@
     }
     if (L.edge === 'palm' && !autumn) this._palms(trees.map(function (t) { return [t[0], t[1], 1.0]; }));
     else this._leafTrees(trees, L.edge === 'pine');
+    if (circus) this._cityProps(area.walls ? { gx: area.walls.gate[0] / S, z1: area.walls.y1 / S } : null, aactors.map(function (a) { return [a.x / S, a.y / S]; }));
     var villagers = [];
     (area.actors || []).forEach(function (a) {
       var x = a.x / S, z = a.y / S;
-      if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label, sprite: a.sprite }); return; }
+      if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label, sprite: a.sprite, stationary: !!a.roomId }); return; }
+      var actorId = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
+      if (a.villageGate) {
+        var gate = self._register({ id: actorId, act: a.act, label: a.label, sub: 'Walk through' },
+          [], [x - 0.7, z - 0.4, x + 0.7, z + 0.4, 0.7], [x, z]);
+        gate.walkIn = true;
+        return;
+      }
+      if (a.act === 'village-save') {
+        self._obelisk({ id: actorId, act: a.act, label: a.label, x: x, z: z - 0.9, h: 0.95, glow: '#9cffcf' });
+        return;
+      }
+      if (a.act === 'village-rest') {
+        self._register({ id: actorId, act: a.act, label: a.label }, [], [x - 0.5, z - 1, x + 0.5, z, 0.7], [x, z]);
+        return;
+      }
+      if (a.objective === 'crate') {
+        self._box(x - 0.35, z - 0.3, x + 0.35, z + 0.3, 0.45, '#a8793f');
+        self._box(x - 0.38, z - 0.33, x + 0.38, z + 0.33, 0.08, '#7d5a30', 0.4);
+        self.circles.push({ x: x, z: z, r: 0.36 });
+        self._register({ id: actorId, act: a.act, label: a.label, sub: 'Inspect' },
+          [], [x - 0.38, z - 0.33, x + 0.38, z + 0.33, 0.48], [x, z + 0.7]);
+        return;
+      }
       if (a.act === 'challenger') {
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub, r: 0.45,
           def: { id: a.person, name: a.label }, tex: self._challengerTex(a.person) }]);
@@ -2801,13 +3786,41 @@
         return;
       }
       if (a.doorway) {
-        self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z,
+        var caveDoor = !!(root.CampaignRooms && root.CampaignRooms.doors[a.roomId] && root.CampaignRooms.doors[a.roomId].cave);
+        if (L.paperHouses && !caveDoor) self._shopDress(a.roomId, x, z);   // redesign phase 3: each shop dressed as itself
+        self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z, snap: true, noDoor: caveDoor,
           glow: a.act === 'temple' || a.act === 'ceremony' ? '#ffe08a' : undefined });
         return;
       }
-      if (a.act === 'travel' || a.act === 'realms') {
+      if (a.act === 'woods' && area.walls && city) {
+        self._wallGate({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Leave the city' }, area.walls, S, area.palette);
+        return;
+      }
+      if (a.act === 'exit' && !city) {   // Sanctuary City seen from the Wildlands: its north wall and gate
+        self._cityGate({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter city', x: x, z: z - 0.3, theme: 'city', face: -1, wings: 9, sides: true });
+        return;
+      }
+      if (a.act === 'travel') {
+        self._cityGate({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub || 'Enter city', x: x, z: z, theme: LAND_THEME[a.landId] || 'city' });
+        return;
+      }
+      if (a.act === 'realms') {
         var themeKey = a.act === 'realms' ? 'caravan' : (LAND_THEME[a.landId] || 'city');
         self._paperTown({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub || (a.act === 'realms' ? 'Travel' : 'Enter city'), x: x, z: z, theme: themeKey });
+        return;
+      }
+      // The city arena's own gate is its way in: walking through it opens the arena menu, with no marker spire.
+      if (a.act === 'preset' && city && self._arenaAt && self._arenaAt.gate) {
+        var ag = self._arenaAt.gate;
+        var aentry = self._register({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter the arena' },
+          [], [ag.x - ag.w / 2, ag.z - 0.3, ag.x + ag.w / 2, ag.z + 0.3, ag.h + 0.6], [ag.x, ag.z + 0.55]);
+        aentry.walkIn = true; aentry.door = ag.door;
+        return;
+      }
+      // Unnamed rivals are a townsfolk duelist on foot (they used to be a Bob look-alike / a marker spire).
+      if ((a.act === 'rival' || a.act === 'road-rival') && a.sprite) {
+        self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub || 'Rival', r: 0.6,
+          def: { id: a.person, name: a.label }, tex: self._challengerTex(a.sprite) }]);
         return;
       }
       var glow = a.act === 'rival' || a.act === 'road-rival' ? '#ff6a6a' : a.act === 'legendary' ? '#ffe08a' : '#a8b4ff';
@@ -2817,11 +3830,14 @@
     var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
     this._outskirts(ex, S, area);
-    this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf');
+    var villageExit = area.village && aactors.find(function (a) { return a.act === 'leave-room'; });
+    this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf',
+      villageExit ? villageExit.x / S : undefined);
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);
     // Cities open like a pop-up book: every building, wall piece and tower lies flat and folds up on the first frame.
+    this._keepStanding = !!cfg.fromIndoors;
     this._popPending = city && !cfg.noPopUp && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   };
 
@@ -2837,7 +3853,17 @@
     all.forEach(function (bd) { if (bd.parts.length) { mx += bd.cx; mz += bd.cz; n++; } });
     if (!n) return;
     mx /= n; mz /= n;
+    // Coming back out of a building: that building was standing all along (Bob was inside), so it skips the fold.
+    var inside = null;
+    if (this._keepStanding) {
+      var bestD = 2.5;
+      all.forEach(function (bd) {
+        var dx = Math.max(bd.x0 - px, 0, px - bd.x1), dz = Math.max(bd.z0 - pz, 0, pz - bd.z1), d = Math.hypot(dx, dz);
+        if (bd.parts.length && d < bestD) { bestD = d; inside = bd; }
+      });
+    }
     all.forEach(function (bd) {
+      if (bd === inside) return;
       var parts = bd.parts.filter(function (p) { return p.parent; });
       if (!parts.length) return;
       var wide = bd.x1 - bd.x0 >= bd.z1 - bd.z0, hinge = new THREE.Group(), axis, from;
@@ -2884,13 +3910,180 @@
   // ------------------------------------------------------------------ interiors (rooms from campaign-rooms.js)
   /** A glowing ring on the ground with a floating tag: doors and exits. */
   World3D.prototype._doorMark = function (def) {
-    var S = this.scene, color = def.glow || '#ffd56a';
-    var ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 24), new THREE.MeshBasicMaterial({ color: col(color), transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(def.x, 0.03, def.z);
-    S.add(ring);
-    var entry = this._register(def, [], [def.x - 0.5, def.z - 0.4, def.x + 0.5, def.z + 0.4, 0.15], [def.x, def.z + 0.2]);
-    entry.ring = ring;
+    var dz = def.z;
+    // Outdoors the door stands against its building's front wall, so walking up to the house is walking through it.
+    if (def.snap) for (var s = 0.1; s <= 1.8; s += 0.1) if (this.isBlocked(def.x, def.z - s)) { dz = def.z - s + 0.1; break; }
+    // Exits (def.out): the door stands in the room's front edge, the first solid tile row south of the mark, and
+    // swings outward; Bob walks out through it from inside, where the trigger sits on the last free spot.
+    if (def.out) {
+      var tx = Math.floor(def.x), row = -1;
+      for (var tz = Math.floor(def.z); tz < Math.min(this.mapH, Math.floor(def.z) + 4); tz++) if (this.solid[tz * this.mapW + tx]) { row = tz; break; }
+      // A cave mouth has no wall: its edge is the bottom of the map, where isBlocked stops Bob.
+      if (row < 0 && this.mapH - 0.6 - def.z < 3) row = this.mapH - 0.6;
+      if (row >= 0) {
+        var inZ = row - 0.35;
+        while (inZ > def.z - 1 && this.isBlocked(def.x, inZ)) inZ -= 0.05;   // the trigger must be standable
+        // A cave has no door: the passage just runs out into the dark at its mouth.
+        var odoor = def.noDoor ? null : this._paperDoor(def.x, row + 0.06, 0.9, 1.5, def.glow, { from: -1, back: false });
+        if (odoor) odoor.z = inZ;
+        if (def.noDoor) this._caveMouthFade(def.x, row);
+        var oentry = this._register(def, [], [def.x - 0.5, row - 0.4, def.x + 0.5, row + 0.3, 1.6], [def.x, inZ]);
+        oentry.walkIn = true; if (odoor) oentry.door = odoor;
+        return oentry;
+      }
+    }
+    var door = def.noDoor ? null : this._paperDoor(def.x, dz, 0.9, 1.5, def.glow);   // cave mouths stay open and dark
+    var entry = this._register(def, [], [def.x - 0.5, dz - 0.2, def.x + 0.5, dz + 0.4, 1.6], [def.x, dz + 0.35]);
+    entry.walkIn = true; if (door) entry.door = door;
+    return entry;
+  };
+
+  /** A cave's way out: the floor darkens to black toward the mouth, so the exit reads as the passage leading out. */
+  World3D.prototype._caveMouthFade = function (x, edge) {
+    var t = canvasTex(8, 64, function (g) {
+      var gr = g.createLinearGradient(0, 0, 0, 64);
+      gr.addColorStop(0, 'rgba(4,3,8,0)'); gr.addColorStop(0.55, 'rgba(4,3,8,0.75)'); gr.addColorStop(1, 'rgba(4,3,8,1)');
+      g.fillStyle = gr; g.fillRect(0, 0, 8, 64);
+    });
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.02, edge - 0.6);
+    this.scene.add(m);
+  };
+
+  /**
+   * A paper door in an inked card frame: a dark doorway behind one leaf hinged on its left edge. _stepDoors swings it
+   * open while Bob is near. Godot: a Node3D hinge tweened on rotation.y by an Area3D around the doorway.
+   */
+  World3D.prototype._paperDoor = function (x, z, w, h, glow, opts) {
+    opts = opts || {};
+    var g = new THREE.Group(), t = 0.12, self = this, from = opts.from || 1;   // from: +1 Bob comes from the south, -1 the north
+    g.position.set(x, 0, z); this.scene.add(g);
+    [-1, 1].forEach(function (sd) {
+      var post = self._paperPiece(new THREE.BoxGeometry(t, h + t, t), '#f4e8cc'); post.position.set(sd * (w / 2 + t / 2), (h + t) / 2, 0); g.add(post);
+    });
+    var lintel = this._paperPiece(new THREE.BoxGeometry(w + t * 3, t * 1.4, t * 1.3), '#f4e8cc'); lintel.position.set(0, h + t * 0.7, 0); g.add(lintel);
+    var dark = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col('#1a120c'), side: THREE.DoubleSide }));
+    dark.position.set(0, h / 2, -0.04 * from); if (!opts.double && opts.back !== false) g.add(dark);
+    var leaves = opts.double ? [[-1, w / 2], [1, w / 2]] : [[-1, w]];
+    var hinges = leaves.map(function (lf) {
+      var side = lf[0], lw = lf[1], hinge = new THREE.Group();
+      hinge.position.set(side * w / 2, 0, 0); g.add(hinge);
+      var cx = -side * lw / 2;   // the leaf hangs inward from its hinge
+      var panel = self._paperPiece(new THREE.BoxGeometry(lw, h, 0.05), opts.color || '#a8743e'); panel.position.set(cx, h / 2, 0); hinge.add(panel);
+      [0.3, 0.62].forEach(function (f) {   // inked cross-planks so the leaf reads as a door
+        // planks (and the knob) on both faces: an exit door is seen from outside by the camera and from inside by Bob
+        [1, -1].forEach(function (face) {
+          var plank = self._paperPiece(new THREE.BoxGeometry(lw * 0.86, 0.08, 0.03), '#8a5a2b'); plank.position.set(cx, h * f, 0.04 * face); hinge.add(plank);
+        });
+      });
+      [1, -1].forEach(function (face) {
+        var knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: col(glow || '#ffd56a') }));
+        knob.position.set(-side * lw * 0.84, h * 0.48, 0.06 * face); hinge.add(knob);
+      });
+      // Leaves swing away from Bob: which way that turns depends on the hinge side and the side he comes from.
+      return { g: hinge, sign: side * from * -1 };
+    });
+    var door = { hinges: hinges, x: x, z: z + 0.35 * from, open: 0, reach: opts.reach || 1.9 };
+    this.doors.push(door);
+    return door;
+  };
+
+  World3D.prototype._stepDoors = function (px, pz, dt) {
+    (this.doors || []).forEach(function (d) {
+      var want = Math.hypot(px - d.x, pz - d.z) < d.reach ? 1 : 0;
+      d.open += (want - d.open) * Math.min(1, dt * 7);
+      d.hinges.forEach(function (h) { h.g.rotation.y = d.open * 1.7 * h.sign; });
+    });
+  };
+
+  /**
+   * A city on the world map: a flat paper cutout of its skyline (spires and roofs behind a crenellated wall) with a
+   * Bob-sized gate in the middle. Walking through the gate enters the city. Godot: two thin extruded Polygon meshes
+   * plus the gate's door Node3D.
+   */
+  World3D.prototype._cityGate = function (def) {
+    var th = PAPER_THEMES[def.theme] || PAPER_THEMES.city, x = def.x, z = def.z, r = rng(hash(def.id) + 9), self = this;
+    var face = def.face || 1;   // -1: the gate faces north (the city lies south of Bob, toward the camera)
+    var town = new THREE.Group(); town.position.set(x, 0, z); if (face < 0) town.rotation.y = Math.PI; this.scene.add(town);
+    var pieces = [];
+    function piece(obj) { var h = new THREE.Group(); h.add(obj); town.add(h); pieces.push({ g: h, delay: pieces.length * 90 }); return obj; }
+    // back: the larger city's skyline, roofs and spires as one card
+    var sky = new THREE.Shape(), X = 2.7, sx = -X;
+    sky.moveTo(-X, 0);
+    while (sx < X - 0.3) {
+      var bw = 0.45 + r() * 0.5, bh = 2.4 + r() * 1.0, nx = Math.min(X, sx + bw);
+      sky.lineTo(sx, bh);
+      if (r() < 0.45) sky.lineTo((sx + nx) / 2, bh + 0.9 + r() * 0.9); else sky.lineTo((sx + nx) / 2, bh + 0.35);
+      sky.lineTo(nx, bh); sx = nx;
+    }
+    sky.lineTo(X, 0); sky.closePath();
+    // Facing north, the skyline would stand between the camera and the gate, so only the wall shows.
+    var back = face > 0 ? piece(this._paperPiece(new THREE.ExtrudeGeometry(sky, { depth: 0.08, bevelEnabled: false }), th.roof)) : null;
+    if (back) back.position.z = -0.7;
+    // front: crenellated wall and two towers, the gate arch cut out of the middle
+    var G = 0.6, GH = 1.5, WH = 1.9, TW = 0.75, TH = 2.7, wall = new THREE.Shape();
+    wall.moveTo(-3, 0); wall.lineTo(-G, 0); wall.lineTo(-G, GH); wall.absarc(0, GH, G, Math.PI, 0, true); wall.lineTo(G, 0); wall.lineTo(3, 0);
+    wall.lineTo(3, TH); wall.lineTo(3 - TW, TH); wall.lineTo(3 - TW, WH);
+    for (var cx = 3 - TW, k = 0; cx > -3 + TW + 0.05; k++) {
+      var nx2 = Math.max(-3 + TW, cx - 0.32);
+      wall.lineTo(cx, k % 2 ? WH : WH + 0.28); wall.lineTo(nx2, k % 2 ? WH : WH + 0.28); cx = nx2;
+    }
+    wall.lineTo(-3 + TW, WH); wall.lineTo(-3 + TW, TH); wall.lineTo(-3, TH); wall.closePath();
+    var front = piece(this._paperPiece(new THREE.ExtrudeGeometry(wall, { depth: 0.16, bevelEnabled: false }), th.wall, 'rampart'));
+    front.position.z = -0.08;
+    [-1, 1].forEach(function (sd) {
+      var cap = piece(self._paperPiece(new THREE.ConeGeometry(0.55, 0.8, 4), th.roof));
+      cap.rotation.y = Math.PI / 4; cap.position.set(sd * (3 - TW / 2), TH + 0.4, 0);
+    });
+    var pole = piece(this._paperPiece(new THREE.BoxGeometry(0.05, 1.0, 0.05), '#5a4a3a')); pole.position.set(0, GH + G + 0.75, 0);
+    var fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(0.6, 0.2); fs.lineTo(0, 0.4); fs.closePath();
+    var flag = new THREE.Mesh(new THREE.ShapeGeometry(fs), new THREE.MeshBasicMaterial({ color: col(th.glow), side: THREE.DoubleSide }));
+    flag.position.set(0.03, 0.1, 0); pole.add(flag); this.paperSpin.push({ mesh: flag, axis: 'y', sway: 0.35 });
+    // The city's walls run on from the gate as crenellated paper wings with a watchtower at each end.
+    var wing = def.wings || 0, cut = [front];
+    if (wing) [-1, 1].forEach(function (sd) {
+      var wl = new THREE.Shape(), k2 = 0;
+      wl.moveTo(0, 0); wl.lineTo(wing, 0); wl.lineTo(wing, WH);
+      for (var wx = wing; wx > 0.05; k2++) { var nw = Math.max(0, wx - 0.34); wl.lineTo(wx, k2 % 2 ? WH : WH + 0.28); wl.lineTo(nw, k2 % 2 ? WH : WH + 0.28); wx = nw; }
+      wl.lineTo(0, WH); wl.closePath();
+      var wm = piece(self._paperPiece(new THREE.ExtrudeGeometry(wl, { depth: 0.16, bevelEnabled: false }), th.wall, 'rampart'));
+      wm.position.set(sd > 0 ? 3 : -3 - wing, 0, -0.08); cut.push(wm);
+      var tw = piece(self._paperPiece(new THREE.CylinderGeometry(0.55, 0.6, 2.9, 8), th.wall, 'rampart'));
+      tw.position.set(sd * (3 + wing), 1.45, 0); cut.push(tw);
+      var tr = piece(self._paperPiece(new THREE.ConeGeometry(0.75, 1.0, 8), th.roof));
+      tr.position.set(sd * (3 + wing), 3.4, 0); cut.push(tr);
+      var bn = piece(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.9), new THREE.MeshLambertMaterial({ color: col('#1f3b6e'), side: THREE.DoubleSide })));
+      bn.position.set(sd * (3 + wing * 0.5), WH - 0.55, 0.1);
+      var bt = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.08), new THREE.MeshBasicMaterial({ color: col('#d8b04a'), side: THREE.DoubleSide }));
+      bt.position.y = -0.4; bn.add(bt);
+    });
+    // def.sides: the walls turn at the end towers and run back (away from the gate) to the map edge, so nobody can
+    // walk round the end of the wall and get behind the city.
+    if (wing && def.sides) {
+      var depth = face < 0 ? this.mapH - z : z;
+      [-1, 1].forEach(function (sd) {
+        var side = piece(self._paperPiece(new THREE.BoxGeometry(0.5, WH, depth), th.wall, 'rampart'));
+        side.position.set(sd * (3 + wing), WH / 2, -depth / 2);
+        for (var mz = 0.3; mz < depth - 0.2; mz += 0.8) {   // merlons along the top
+          var mer = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 0.42), side.material);
+          mer.position.set(0, WH / 2 + 0.14, depth / 2 - mz); side.add(mer);
+        }
+        cut.push(side);
+        var wx = x + sd * (3 + wing);
+        if (face < 0) self._solidRect(wx - 0.35, z - 0.2, wx + 0.35, self.mapH); else self._solidRect(wx - 0.35, 0, wx + 0.35, z + 0.2);
+      });
+    }
+    this.popups.push({ pieces: pieces, x: x, z: z, t0: -1, reach: 12 + wing, done: false });
+    pieces.forEach(function (pc) { pc.g.scale.y = 0.02; });
+    function solid(ax, az0, bx, az1) { if (face > 0) self._solidRect(x + ax, z + az0, x + bx, z + az1); else self._solidRect(x - bx, z - az1, x - ax, z - az0); }
+    solid(-3 - wing, -0.8, -G - 0.05, 0.12);
+    solid(G + 0.05, -0.8, 3 + wing, 0.12);
+    solid(-G, -0.8, G, -0.3);   // the gate is a doorway, not a way round the back
+    this.lampSpots.push({ x: x, y: 2.2, z: z + 0.6 * face, color: th.glow, i: 0.5, d: 7 });
+    var door = this._paperDoor(x, z + 0.02 * face, G * 2 - 0.2, GH - 0.05, th.glow, { from: face });
+    var entry = this._register(def, face < 0 ? cut : [], [x - 3 - wing, z - 0.8, x + 3 + wing, z + 0.8, TH + 1.2], [x, z + 0.4 * face]);
+    entry.walkIn = true; entry.door = door;
     return entry;
   };
 
@@ -3054,15 +4247,19 @@
       var x = a.x / S, z = a.y / S;
       var id = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
       if (a.act === 'leave-room') {
-        var mat = self._box(x - 1.3, z - 0.55, x + 1.3, z + 0.55, 0.03, '#bf9969');
+        var mat = self._box(x - 0.9, Z1 - 1.05, x + 0.9, Z1 - 0.05, 0.03, '#bf9969');   // doormat just inside the door
         mat.castShadow = false;
-        self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Exit', x: x, z: z - 0.1 });
+        // the front wall's doorway gap closes up to the door frame on both sides
+        if (x - 0.6 > 6.6) self._box(6.6, Z1, x - 0.57, Z1 + 0.35, 0.55, '#3a2c37');
+        if (x + 0.6 < 9.4) self._box(x + 0.57, Z1, 9.4, Z1 + 0.35, 0.55, '#3a2c37');
+        self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Exit', x: x, z: z - 0.1, out: true });
       } else if (a.act === 'room-keeper') {
         var kz = (a.actorY || a.y) / S - 0.45;
         var k = self._actorMesh(1.28, 1.6, true);
         self.interiorKeeper = k;
-        var tints = { Mira: '#9fe0b0', 'Smith Rowan': '#ffb08a', 'Scout Iona': '#9ccfff' }; // placeholder until the keepers have art
-        k.mesh.material.color.set(tints[T.keeper] || '#ffe0b0');
+        // each keeper wears the townsfolk set that suits the shop (no longer a recoloured Bob)
+        self.interiorKeeperTex = self._challengerTex(KEEPER_SPRITE[T.keeper] || 'road-courier');
+        self._setActorTex(k, self.interiorKeeperTex['down-idle']);
         k.mesh.position.set(x, 0, kz); k.shadow.position.set(x, 0.012, kz);
         self._register({ id: id, act: a.act, label: a.label, sub: 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
       } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
@@ -3190,9 +4387,20 @@
     });
     (area.actors || []).forEach(function (a) {
       var ax = a.x / S, az = a.y / S, id = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
-      if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8' });
+      if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8', out: true, noDoor: true });
       else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
     });
+    // Raiders camp in the caves: two wander near the chambers (scenery; the ambush is still its own event).
+    if (this.raiderTex) {
+      var rr = rng(hash(area.id) + 404), raiders = [];
+      (area.actors || []).filter(function (a) { return a.act === 'wild-foe'; }).slice(0, 2).forEach(function (a, i) {
+        for (var t = 0; t < 40; t++) {
+          var ang = rr() * Math.PI * 2, d = 1.4 + rr() * 2.0, x = a.x / S + Math.cos(ang) * d, z = a.y / S + Math.sin(ang) * d;
+          if (!self.isBlocked(x, z, 0.4)) { raiders.push({ id: 'raider-' + i, x: x, z: z, tex: self.raiderTex, quiet: true }); break; }
+        }
+      });
+      if (raiders.length) this._travelers(raiders);
+    }
     var cwilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
     if (cwilds.length) this._wildRoamers(cwilds.map(function (a) { return a.card; }), cwilds.map(function (a) { return [a.x / S, a.y / S, 2.0]; }));
     this._motes();
@@ -3200,20 +4408,42 @@
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
-  /** Cave ambush: a raider pops in at (x,z) with an alert bubble. */
+  /** Ambush: a raider leaps down from behind (x,z) and lands there with an alert bubble (stepped in frame()). */
   World3D.prototype.ambusher = function (x, z) {
     if (!this.scene || !this.raiderTex || this._ambush) return;
     var a = this._actorMesh(1.28, 1.6, true);
     this._setActorTex(a, this.raiderTex['down-idle']);
-    a.mesh.position.set(x, 0, z); a.shadow.position.set(x, 0.012, z);
+    a.mesh.position.set(x, 2.4, z - 2.6); a.shadow.position.set(x, 0.012, z);
     var tex = canvasTex(32, 32, function (g) {
       g.fillStyle = '#2b2233'; g.beginPath(); g.arc(16, 13, 12, 0, 6.3); g.fill();
       g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(16, 13, 10, 0, 6.3); g.fill();
       g.fillStyle = '#2b2233'; g.fillRect(14, 6, 4, 9); g.fillRect(14, 17, 4, 4);
     });
     var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    bubble.scale.set(0.7, 0.7, 1); bubble.position.set(x, 2.0, z); this.scene.add(bubble);
-    this._ambush = { a: a, bubble: bubble };
+    bubble.scale.set(0.7, 0.7, 1); bubble.position.set(x, 2.0, z); bubble.visible = false; this.scene.add(bubble);
+    this._ambush = { a: a, bubble: bubble, x: x, z: z, t0: performance.now() };
+  };
+
+  /** The raider's leap: an arc from behind and above down to the spot, a squash on landing, then the alert bubble. */
+  World3D.prototype._stepAmbush = function (now) {
+    var am = this._ambush;
+    if (!am || am.t0 == null) return;
+    var t = Math.min(1, (now - am.t0) / 520), m = am.a.mesh;
+    m.position.set(am.x, Math.sin(t * Math.PI) * 1.4 + (1 - t) * 1.0, am.z - 2.6 * (1 - t));
+    var land = t >= 1 ? Math.max(0, 1 - (now - am.t0 - 520) / 180) : 0;   // squash, then spring back
+    m.scale.y = m.userData.baseSY || (m.userData.baseSY = m.scale.y);
+    m.scale.y = m.userData.baseSY * (1 - 0.18 * land);
+    am.a.shadow.scale.setScalar(0.6 + 0.4 * t);
+    am.bubble.visible = t >= 1;
+    if (t >= 1 && land <= 0) { m.scale.y = m.userData.baseSY; am.t0 = null; }
+  };
+
+  /** The raider goes again (the talk ended without a fight). */
+  World3D.prototype.clearAmbusher = function () {
+    var am = this._ambush;
+    if (!am) return;
+    this.scene.remove(am.a.mesh, am.a.shadow, am.bubble);
+    this._ambush = null;
   };
 
   World3D.prototype.getBuildings = function () {
@@ -3230,25 +4460,46 @@
   // ------------------------------------------------------------------ per-frame
   /** Ease trees out of the camera's sightline and restore them as the party passes. */
   World3D.prototype._cutTrees = function (target, offset, first) {
-    var mtx = new THREE.Matrix4(), toO = new THREE.Matrix4(), back = new THREE.Matrix4(), sc = new THREE.Matrix4();
-    var dirty = {};
+    // Redesign phase 6: a tree between the camera and Bob no longer shrinks away; it swaps for a see-through ghost
+    // (its own instances, transparent, depth off) that fades in and out, and the solid instances hide meanwhile.
+    var self = this, zero = new THREE.Matrix4().makeScale(0, 0, 0), dirty = {};
+    var now = performance.now(), dt = Math.min(0.1, (now - (this._treeT || now)) / 1000); this._treeT = now;
+    var ease = first ? 1 : 1 - Math.pow(0.0005, dt);
     this.trees.forEach(function (td) {
       var gap = td.z - target.z, along = gap / (offset.z || 1);
       var across = Math.abs(td.x - target.x - offset.x * along);
       var height = target.y + offset.y * along;
       var cut = smooth(gap, 0, 0.65) * (1 - smooth(along, 0.85, 1)) *
         (1 - smooth(across, 0.6 * td.size, 1.5 * td.size)) * (1 - smooth(height, 1.3 * td.size, 2.9 * td.size));
-      var want = first ? 1 : 1 - 0.92 * cut;
-      if (Math.abs(td.scale - want) < 0.002) return;
-      td.scale += (want - td.scale) * (first ? 1 : 0.24);
-      toO.makeTranslation(-td.x, 0, -td.z);
-      back.makeTranslation(td.x, 0, td.z);
-      sc.makeScale(td.scale, td.scale, td.scale);
-      td.inst.forEach(function (it) {
-        mtx.copy(back).multiply(sc).multiply(toO).multiply(it.base);
-        it.mesh.setMatrixAt(it.i, mtx);
-        dirty[it.mesh.uuid] = it.mesh;
-      });
+      var want = 0.68 * cut;
+      td.fade = td.fade || 0;
+      if (td.fade === want || (!td.ghost && want < 0.01)) return;
+      td.fade += (want - td.fade) * ease;
+      if (Math.abs(want - td.fade) < 0.01) td.fade = want;
+      if (td.fade > 0.01 && !td.ghost) {
+        var bySrc = {};
+        td.inst.forEach(function (it) { (bySrc[it.mesh.uuid] = bySrc[it.mesh.uuid] || []).push(it); });
+        td.ghost = Object.keys(bySrc).map(function (k) {
+          var list = bySrc[k], src = list[0].mesh, mat = src.material.clone();
+          mat.transparent = true; mat.depthWrite = false;
+          var gm = new THREE.InstancedMesh(src.geometry, mat, list.length);
+          list.forEach(function (it, j) {
+            gm.setMatrixAt(j, it.base);
+            if (src.instanceColor) gm.setColorAt(j, new THREE.Color().fromArray(src.instanceColor.array, it.i * 3));
+            src.setMatrixAt(it.i, zero); dirty[src.uuid] = src;
+          });
+          gm.renderOrder = 2; self.scene.add(gm);
+          return gm;
+        });
+      }
+      if (!td.ghost) return;
+      if (td.fade <= 0.01) {
+        td.ghost.forEach(function (gm) { self.scene.remove(gm); gm.material.dispose(); gm.dispose(); });
+        td.ghost = null; td.fade = 0;
+        td.inst.forEach(function (it) { it.mesh.setMatrixAt(it.i, it.base); dirty[it.mesh.uuid] = it.mesh; });
+        return;
+      }
+      td.ghost.forEach(function (gm) { gm.material.opacity = 1 - td.fade; });
     });
     Object.keys(dirty).forEach(function (k) { dirty[k].instanceMatrix.needsUpdate = true; });
   };
@@ -3384,7 +4635,7 @@
     if (side != null && this._paperFlip(p, side, now) !== side && p.lastDir) dir = p.lastDir;
     else p.lastDir = dir;
     this._setActorTex(p, this.bobTex[dir + '-' + pose] || this.bobTex['down-idle']);
-    if (this.interiorKeeper && this.bobTex['down-idle']) this._setActorTex(this.interiorKeeper, this.bobTex['down-idle']);
+    if (this.interiorKeeper && this.interiorKeeperTex) this._setActorTex(this.interiorKeeper, this.interiorKeeperTex['down-idle']);   // until its atlas loads
     var bob = walking ? Math.abs(Math.sin(now / 105)) * 0.045 : 0; // small hop between steps keeps the 3-pose walk feeling smooth
     p.mesh.position.set(px, bob, pz);
     p.shadow.position.set(px, 0.012, pz);
@@ -3439,6 +4690,7 @@
     var cutaway = this._cutaway;
     this._placeCutaway(p, cutaway.cutPlayer.value, cutaway.cutPlayerDepth.value, true);
     this._placeCutaway(f, cutaway.cutFollower.value, cutaway.cutFollowerDepth.value, false);
+    this._fadeOccluders(px, pz, first);
 
     if (this.motes) {
       var mp = this.motes.geometry.attributes.position;
@@ -3462,6 +4714,8 @@
     });
 
     this._paperUpdate(px, pz, now);
+    this._stepAmbush(now);
+    this._stepDoors(px, pz, dt);
     this._labels(px, pz, state.nearId);
     this._lightPool(px, pz, now);
 
