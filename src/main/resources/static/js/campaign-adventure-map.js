@@ -437,6 +437,9 @@
       }
       clearTimeout(this.sayTimer);
       if (!message) { this.hideSay(); return; }
+      // One voice over the dock: a toast pill left from the previous screen would stack on this bubble.
+      const pill = document.getElementById('cmToast');
+      if (pill) pill.hidden = true;
       const m = /^([^:“"]{2,40}):\s*[“"](.*)[”"]\s*$/.exec(message);
       say.querySelector('.cm-bob-say-who').textContent = m ? m[1] : 'Squire Bob';
       say.querySelector('.cm-bob-say-line').textContent = m ? m[2] : message;

@@ -11,6 +11,14 @@
   function toast(msg) {
     var el = $('cmToast');
     if (!el) return;
+    // While walking, Bob's bubble already rises over the dock; a second pill there stacked on top of it.
+    var ow = state.overworld, screen = document.body.dataset.screen;
+    if (msg && ow && ow.setBanner && ow.root && ow.root.isConnected && (screen === 'world' || screen === 'land') &&
+        !document.body.classList.contains('cm-menu-open')) {
+      el.hidden = true;
+      ow.setBanner(msg);
+      return;
+    }
     el.hidden = false;
     el.textContent = msg || '';
     clearTimeout(toast._t);
@@ -1211,15 +1219,25 @@
     if (!root) return;
     var box = root.querySelector('.cm-hud-party');
     // Party cards sit in the HUD column under the location bar, so a long message pushes them down instead of overlapping.
-    if (!box) { box = document.createElement('div'); box.className = 'cm-hud-party'; (root.querySelector('.cm-hud-top') || root).appendChild(box); }
+    if (!box) {
+      box = document.createElement('div'); box.className = 'cm-hud-party';
+      (root.querySelector('.cm-hud-top') || root).appendChild(box);
+      box.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-hud-card]');
+        if (b && !state.busy) openMenu('card:about:' + b.getAttribute('data-hud-card'));
+      });
+    }
     renderHudMusic(root);
     var ids = (run.siegeSquad || []).filter(Boolean).slice(0, 3);
     box.hidden = !ids.length || !!run.interior;
     box.innerHTML = ids.map(function (id) {
       var c = rosterCard(id);
       if (!c) return '';
-      return '<div class="cm-hud-card" style="--cm-el-c:' + elColor(c.element) + '"><span class="cm-fig">' + figureHtml(c, 120, true) + '</span>' +
-        '<b>' + esc(c.name) + '</b><small>HP ' + esc(c.health != null ? c.health : '?') + '</small></div>';
+      return '<button type="button" class="cm-hud-card" data-hud-card="' + esc(c.id) + '" aria-label="' + esc(c.name) + ' details" style="--cm-el-c:' + elColor(c.element) + '">' +
+        '<span class="cm-hud-art"><span class="cm-fig">' + figureHtml(c, 120, true) + '</span>' +
+        '<i class="cm-hud-el"><img src="' + elementIcon(c.element) + '" alt=""></i></span>' +
+        '<b>' + esc(c.name) + '</b><small aria-label="Health ' + esc(c.health != null ? c.health : '?') + '">\u2665 ' +
+        esc(c.health != null ? c.health : '?') + '</small></button>';
     }).join('');
   }
 
@@ -1846,6 +1864,7 @@
     state.squadSlot = null;
     var screen = document.body.dataset.screen;
     if (screen === 'world' || screen === 'land') setOverworldActive(true);
+    if (state.run) renderHudParty(state.run);
     syncDock();
   }
 
@@ -1895,6 +1914,13 @@
     } else if (id === 'squad') {
       title.textContent = 'SiegeSquad'; eyebrow.textContent = 'SiegelinQ · Siege battles';
       html = squadPanel(run);
+    } else if (id.indexOf('card:') === 0) {
+      var parts = id.split(':'), tab = parts[1], cid = parts.slice(2).join(':');
+      var cc = rosterCard(cid);
+      title.textContent = cc ? cc.name : 'Siegeling';
+      eyebrow.textContent = cc ? cardRoleLine(run, cc) : 'Siegeling';
+      tabs = cc ? tabsHtml([['card:about:' + cid, 'About'], ['card:arena:' + cid, 'Arena'], ['card:siege:' + cid, 'Siege']], id) : '';
+      html = cardTray(run, cc, tab);
     } else if (id.indexOf('mon:') === 0) {
       var c = rosterCard(id.slice(4));
       title.textContent = c ? c.name : 'Siegeling'; eyebrow.textContent = 'Siegeling';
@@ -2039,6 +2065,7 @@
         state.run = run;
         state.squadDraft = null;
         state.squadSlot = null;
+        renderHudParty(run);
         toast('SiegeSquad saved.');
         menuPanel('home');
       });
@@ -2100,6 +2127,106 @@
       '<h3 class="cm-menu-h">Give an item</h3>' + bagHtml(run.items || [], c.id) +
       '<button type="button" class="cm-menu-cta" data-panel="formation">' + (inParty ? 'Move in Formation' : 'Add to party in Formation') + '</button>' +
       '</div>';
+  }
+
+
+  // ---- Card tray (tap a party card on the HUD) -----------------------------
+  // Dressed as a collection card: foil frame in the element colour, stat plate, then About / Arena / Siege tabs.
+
+  var BEATS = {
+    FIRE: ['ICE'], ICE: ['WIND'], WIND: ['EARTH'], EARTH: ['FIRE'], WATER: ['FIRE', 'ICE'], METAL: ['EARTH', 'WIND'],
+    ELECTRIC: ['WIND', 'FIRE'], POISON: ['ICE', 'EARTH'], SHADOW: ['PSYCHIC'], PSYCHIC: ['LIGHT'], LIGHT: ['UNDEAD'], UNDEAD: ['SHADOW']
+  };
+  function beatenBy(el) {
+    return Object.keys(BEATS).filter(function (k) { return BEATS[k].indexOf(el) >= 0; });
+  }
+  function titleCase(s) { s = String(s || '').toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function elChips(list) {
+    if (!list.length) return '<span class="cm-muted">None</span>';
+    return list.map(function (el) {
+      return '<span class="cm-cx-el" style="--cm-el-c:' + elColor(el) + '"><img src="' + elementIcon(el) + '" alt="">' + esc(titleCase(el)) + '</span>';
+    }).join('');
+  }
+
+  function cardRoleLine(run, c) {
+    var bits = [];
+    var at = (run.siegeSquad || []).indexOf(c.id);
+    if (at >= 0) bits.push('SiegeSquad · ' + SQUAD_SLOTS[at]);
+    if ((run.arenaPreset || []).indexOf(c.id) >= 0) bits.push('ArenaTeam');
+    if (run.followerId === c.id) bits.push('Follower');
+    return bits.join(' · ') || 'In your Box';
+  }
+
+  var SIEGE_EFFECT = {
+    DAMAGE: 'Damage', HEAL: 'Heal', SHIELD: 'Shield', MAX_HP_BOOST: 'Max HP', BUFF_ATK: 'Attack +', BUFF_SPD: 'Speed +',
+    SLOW: 'Slow', STUN: 'Stun', DRAW: 'Draw', GAIN_AP: 'AP +', EXECUTE: 'Execute', SWAP: 'Swap', EVOLVE: 'Evolve'
+  };
+  var SIEGE_TARGET = { ENEMY_SINGLE: 'One foe', ALL_ENEMIES: 'All foes', ALLY_SINGLE: 'One ally', ALLY_ALL: 'All allies', SELF: 'Self' };
+
+  function cardTray(run, c, tab) {
+    if (!c) return '<p class="cm-muted">That Siegeling is not in your roster.</p>';
+    var card = c.card || {};
+    var held = itemDef((run.equipped || {})[c.id]);
+    var rarity = String(c.rarity || 'common').toLowerCase();
+    var head = '<div class="cm-cx rarity-' + esc(rarity) + '" style="--cm-el-c:' + elColor(c.element) + '">' +
+      '<div class="cm-cx-art"><span class="cm-cx-foil" aria-hidden="true"></span><span class="cm-fig is-hero">' + figureHtml(c, 480) + '</span>' +
+      '<span class="cm-cx-badge"><img src="' + elementIcon(c.element) + '" alt="">' + esc(titleCase(c.element)) + '</span>' +
+      '<span class="cm-cx-rarity">' + esc(rarity) + '</span></div>' +
+      '<div class="cm-cx-stats"><span><b>' + esc(c.health != null ? c.health : '?') + '</b>Health</span>' +
+      '<span><b>' + esc(c.speed != null ? c.speed : '?') + '</b>Speed</span>' +
+      '<span><b>' + ((card.notches || []).length) + '</b>Notches</span></div></div>';
+    var body = '';
+    if (tab === 'arena') {
+      var moves = card.moves || [];
+      var abilities = moves.length ? [] : (card.abilities || []);
+      body = '<p class="cm-muted cm-cx-lede">Battle Table moves. Each costs elemental energy from linked notches.</p>' +
+        (moves.length || abilities.length ? '<ul class="cm-cx-moves">' + moves.map(function (m) {
+          return '<li><div class="cm-cx-mhead"><b>' + esc(m.name || m.id || 'Move') + '</b>' +
+            (m.isPassive ? '<span class="cm-cx-cost is-passive">Passive</span>' :
+              '<span class="cm-cx-cost" title="Energy cost">' + energyPips(c.element, m.energyCost) + '</span>') + '</div>' +
+            (m.description ? '<small>' + esc(m.description) + '</small>' : '') + '</li>';
+        }).join('') + abilities.map(function (a) {
+          return '<li><div class="cm-cx-mhead"><b>' + esc(a.name || 'Ability') + '</b>' +
+            '<span class="cm-cx-cost">' + energyPips(a.requiredElement || c.element, a.requiredEnergy) + '</span></div>' +
+            (a.description ? '<small>' + esc(a.description) + '</small>' : '') + '</li>';
+        }).join('') + '</ul>' : '<p class="cm-muted">No Arena moves yet.</p>') +
+        '<button type="button" class="cm-menu-cta" data-panel="formation">' +
+        ((run.arenaPreset || []).indexOf(c.id) >= 0 ? 'Move in ArenaTeam' : 'Add to ArenaTeam') + '</button>';
+    } else if (tab === 'siege') {
+      var sm = c.siegeMoves || [];
+      body = '<p class="cm-muted cm-cx-lede">Siege battle cards it adds to your hand in the wilds. Each costs action points (AP).</p>' +
+        (sm.length ? '<ul class="cm-cx-moves">' + sm.map(function (m) {
+          var fx = (SIEGE_EFFECT[m.effect] || titleCase(String(m.effect || '').replace(/_/g, ' '))) + (m.value ? ' ' + m.value : '');
+          var tg = SIEGE_TARGET[m.target] || titleCase(String(m.target || '').replace(/_/g, ' '));
+          return '<li style="--cm-el-c:' + elColor(m.element || c.element) + '"><div class="cm-cx-mhead"><b>' + esc(m.name) + '</b>' +
+            '<span class="cm-cx-ap" title="Action points">' + esc(m.cost) + ' AP</span></div>' +
+            '<div class="cm-cx-tags"><span>' + esc(fx) + '</span><span>' + esc(tg) + '</span>' +
+            (m.status && m.statusChance ? '<span>' + esc(m.statusChance) + '% ' + esc(titleCase(m.status)) + '</span>' : '') + '</div>' +
+            (m.description ? '<small>' + esc(m.description) + '</small>' : '') + '</li>';
+        }).join('') + '</ul>' : '<p class="cm-muted">No Siege moves for this Siegeling.</p>') +
+        '<button type="button" class="cm-menu-cta" data-panel="squad">' +
+        ((run.siegeSquad || []).indexOf(c.id) >= 0 ? 'Manage SiegeSquad' : 'Add to SiegeSquad') + '</button>';
+    } else {
+      var el = String(c.element || '').toUpperCase();
+      var desc = c.description || card.description;
+      body = '<p class="cm-cx-desc">' + (desc ? esc(desc) : 'A ' + esc(rarity) + ' ' + esc(titleCase(el)) + ' Siegeling, sworn to your banner.') + '</p>' +
+        (card.evolvesFromName ? '<p class="cm-muted cm-cx-lede">Evolves from ' + esc(card.evolvesFromName) + '.</p>' : '') +
+        '<div class="cm-cx-match"><div><h3 class="cm-menu-h">Arena: beats</h3>' + elChips(BEATS[el] || []) + '</div>' +
+        '<div><h3 class="cm-menu-h">Arena: weak to</h3>' + elChips(beatenBy(el)) + '</div></div>' +
+        '<h3 class="cm-menu-h">Held item</h3>' +
+        (held ? '<div class="cm-item rarity-' + esc(String(held.rarity || 'common').toLowerCase()) + '"><span class="cm-item-ico">' + esc(held.icon) +
+          '</span><span><b>' + esc(held.name) + '</b><small>' + esc(held.effect) + '</small></span></div>'
+          : '<p class="cm-muted">Holding nothing.</p>') +
+        '<button type="button" class="cm-menu-cta" data-panel="mon:' + esc(c.id) + '">Items & details</button>';
+    }
+    return '<div class="cm-cardtray">' + head + '<div class="cm-cx-body">' + body + '</div></div>';
+  }
+
+  function energyPips(el, n) {
+    n = Math.max(0, Number(n) || 0);
+    if (!n) return 'Free';
+    var icon = '<img src="' + elementIcon(el) + '" alt="">';
+    return n > 4 ? icon + '×' + n : new Array(n + 1).join(icon);
   }
 
   function loadCodex() {
@@ -2458,7 +2585,7 @@
     var id = state.menuPanel || 'home';
     state.squadDraft = null;
     state.squadSlot = null;
-    if (id.indexOf('room:') === 0) closeMenu();
+    if (id.indexOf('room:') === 0 || id.indexOf('card:') === 0) closeMenu();
     else if (id.indexOf('mon:') === 0) menuPanel('box');
     else if (id.indexOf('dex:') === 0) { menuPanel('codex'); }
     else menuPanel(state.run ? 'home' : 'title');
@@ -2634,10 +2761,11 @@
             state.run = run;
             // The battle's placement rules may move a unit to the nearest linked square.
             var moved = ids.filter(function (id) { return run.presetCells && run.presetCells[id] !== cells[id]; });
-            toast(moved.length ? 'Saved. ' + moved.map(function (id) { var c = rosterCard(id); return c ? c.name : id; }).join(', ') +
-              ' moved to a square it can link from.' : (state.preBattle ? 'To battle!' : 'ArenaTeam saved.'));
-            if (state.preBattle) return startArena(state.preBattle);
+            var said = moved.length ? 'Saved. ' + moved.map(function (id) { var c = rosterCard(id); return c ? c.name : id; }).join(', ') +
+              ' moved to a square ' + (moved.length > 1 ? 'they' : 'it') + ' can link from.' : (state.preBattle ? 'To battle!' : 'ArenaTeam saved.');
+            if (state.preBattle) { toast(said); return startArena(state.preBattle); }
             returnFromPreset(run);
+            toast(said);
           });
       });
     });

@@ -1752,7 +1752,9 @@ public class CampaignService {
                     row.put("health", sc.getHealth());
                     row.put("speed", sc.getSpeed());
                     row.put("evolvesFromId", sc.getEvolvesFromId());
+                    row.put("siegeMoves", wildSupport.siegeMovesFor(id));
                 }
+                row.put("description", card.getDescription());
                 if (clientCardJson != null) row.put("card", clientCardJson.apply(card));
                 rosterCards.add(row);
             });

@@ -56,6 +56,18 @@ class CampaignServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void rosterCardsCarryTheirSiegeMovesForThePartyCardTray() {
+        when(wildSupport.siegeMovesFor("sundile")).thenReturn(List.of(Map.of("name", "Sun Snap", "cost", 1)));
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        List<Map<String, Object>> roster = (List<Map<String, Object>>) campaign.runView(run).get("rosterCards");
+        Map<String, Object> starter = roster.stream().filter(r -> "sundile".equals(r.get("id"))).findFirst().orElseThrow();
+        List<Map<String, Object>> moves = (List<Map<String, Object>>) starter.get("siegeMoves");
+        assertEquals("Sun Snap", moves.get(0).get("name"));
+        assertTrue(starter.containsKey("description"));
+    }
+
+    @Test
     void startSeedsSquireRosterAndHomeLand() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertEquals(CampaignRun.Phase.WORLD, run.phase);
