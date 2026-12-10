@@ -603,13 +603,17 @@
     }
 
     resetEncounterDistance() {
-      this.encounterDistance = 200 + Math.random() * 270;
+      // 14 to 28 tiles of off-road walking between ambushes (was 5 to 12, which felt like a fight every few steps)
+      this.encounterDistance = 560 + Math.random() * 560;
     }
 
     maybeRandomEncounter(distance) {
       if (!distance || !this.roamers.length || this.area.id !== 'wildlands') return;
       const { x, y } = this.player;
-      if (isOnRoad(this.area.roads, x, y, 58) || this.area.actors.some(actor =>
+      // Roads and dirt trails are safe: the margins cover their whole drawn width (the 3D ground paints road out to
+      // 52px from a road's line plus edge wobble, and trails to 24px), so walking anywhere on them never springs one.
+      const trails = (this.area.ex && this.area.ex.trails) || [];
+      if (isOnRoad(this.area.roads, x, y, 66) || isOnRoad(trails, x, y, 36) || this.area.actors.some(actor =>
         !actor.roam && Math.hypot(actor.x - x, actor.y - y) < 104)) return;
       this.encounterDistance -= distance;
       if (this.encounterDistance > 0) return;

@@ -1696,6 +1696,10 @@
     screen.addEventListener('pointerup', end);
     screen.addEventListener('pointercancel', end);
     window.addEventListener('resize', function () { if (document.body.dataset.screen === 'preset') drawLinks(); });
+    // The board is laid out only once its screen shows (renderPreset runs while it is hidden and has no size), and
+    // it settles as card art loads: redraw the notch links and sockets whenever it takes or changes size.
+    var boardEl = $('cmBoard');
+    if (boardEl && window.ResizeObserver) new ResizeObserver(function () { if (document.body.dataset.screen === 'preset') drawLinks(); }).observe(boardEl);
   }
 
   function openPresetFrom(battle, foeName) {
@@ -1714,6 +1718,7 @@
     }
     $('cmPresetSave').textContent = battle ? 'Fight!' : 'Save ArenaTeam';
     show('preset');
+    requestAnimationFrame(function () { requestAnimationFrame(drawLinks); });   // links need the shown board's size
   }
 
   /** Arena battles start from the formation: check the ArenaTeam, then Fight. */
