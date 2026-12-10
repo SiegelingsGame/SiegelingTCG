@@ -206,6 +206,29 @@
     paperHouses: true   // redesign phase 2: houses from the modular card kit (_paperHouseKit) with layered shingle roofs
   });
 
+  // Same cardstock construction as Sanctuary, with region-specific stone, trim and roof stock.
+  var CITY_PALETTES = {
+    fire: { base: 'ember', fountain: 'forge', stone: ['#e0bb91', '#cba17c', '#f2cf9f', '#c99872'], mortar: '#875d48',
+      walkTint: '#b49377', banner: '#bc4e32', accent: '#ffc468', house: 'sandstone',
+      roof: ['#a94530', '#86352d', '#c46240'], crest: 3 },
+    ice: { base: 'frost', fountain: 'crystal', stone: ['#c0d3e1', '#a6bfd1', '#dfedf4', '#96aec4'], mortar: '#697f9b',
+      walkTint: '#a7bacb', banner: '#4c74a7', accent: '#aae3ff', house: 'stone',
+      roof: ['#507fa8', '#3d6289', '#7aa4be'], crest: 6 },
+    earth: { base: 'verdant', fountain: 'grove', stone: ['#cdb98e', '#b09b75', '#e3cfa0', '#a88e65'], mortar: '#6d644e',
+      walkTint: '#a5a486', banner: '#6c783c', accent: '#e0b670', house: 'timber',
+      roof: ['#68814b', '#52663b', '#8d915a'], crest: 4 },
+    wind: { base: 'verdant', fountain: 'sail', stone: ['#ded5a9', '#c5c89f', '#efebc9', '#b2b68e'], mortar: '#67795e',
+      walkTint: '#a3bba6', banner: '#45877c', accent: '#b0eed4', house: 'timber',
+      roof: ['#518577', '#3d6b65', '#72a396'], crest: 5 }
+  };
+  Object.keys(CITY_PALETTES).forEach(function (element) {
+    var C = CITY_PALETTES[element];
+    LOOK[element + 'City'] = Object.assign({}, LOOK[C.base], {
+      stone: C.stone, mortar: C.mortar, walkTint: C.walkTint, fineSetts: true, paperHouses: true, cityStyle: C
+    }, element === 'wind' ? { sky: '#c3e0df', fog: '#cfdfd3', sun: '#fff4d8' }
+      : element === 'fire' ? { sky: '#e5ab7d', fog: '#e5b48d', edge: 'tree' } : {});
+  });
+
   // Interiors: dusk-dim room, warm lamplight, no horizon. Shares the oasis palette for the shared builders.
   LOOK.room = Object.assign({}, LOOK.oasis, {
     sky: '#140e18', fog: '#1c1322', sun: '#ffcf9a', sunI: 0.3, hemiS: '#ffdcb0', hemiG: '#3a2a3a', hemiI: 0.78,
@@ -1365,7 +1388,7 @@
     // Each house draws one of a few paper roof stocks (terracotta most often), so a street is not one red sheet.
     var ROOF_STOCKS = [theme.roof, theme.roof, ['#c4583c', '#b04a32', '#d06a48'], ['#4f6f8f', '#43607d', '#5d7f9f'],
       ['#6f8a4a', '#5f7a3e', '#7f9a58'], ['#c8923e', '#b88232', '#d6a24e']];
-    var roofCols = ROOF_STOCKS[Math.floor(r() * ROOF_STOCKS.length)];
+    var roofCols = this.L.cityStyle ? this.L.cityStyle.roof : ROOF_STOCKS[Math.floor(r() * ROOF_STOCKS.length)];
     function rowTint(i, sd) {
       var c = col(roofCols[(i + (sd > 0 ? 0 : 1)) % roofCols.length]), hsl = {};
       c.getHSL(hsl);
@@ -1603,7 +1626,19 @@
       parts.push(tier);
       y += step;
     }
-    var cap = new THREE.Mesh(new THREE.ConeGeometry(w / (tiers + 1) * 0.72, 0.9, 4), new THREE.MeshLambertMaterial({ color: col('#e8c060'), emissive: col('#a87a20'), emissiveIntensity: 0.45 }));
+    var style = L.cityStyle, crown = style ? style.accent : '#e8c060';
+    var cap = new THREE.Mesh(new THREE.ConeGeometry(w / (tiers + 1) * 0.72, 0.9, style ? style.crest : 4), new THREE.MeshLambertMaterial({ color: col(crown), emissive: col(style ? style.banner : '#a87a20'), emissiveIntensity: 0.45 }));
+    if (style) {
+      // Crown fins sit entirely on the existing temple; no new solid or interaction geometry.
+      var fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), new THREE.MeshLambertMaterial({ color: col(crown), flatShading: true }));
+      fin.scale.set(0.7, 1.1, 0.65);
+      [-1, 1].forEach(function (side) {
+        var piece = fin.clone();
+        piece.position.set(cx + side * 0.55, y + 0.15, cz);
+        piece.rotation.z = side * -0.28;
+        piece.castShadow = true; S.add(piece); parts.push(piece);
+      });
+    }
     cap.rotation.y = Math.PI / 4;
     cap.position.set(cx, y + 0.45, cz);
     cap.castShadow = true;
@@ -1697,7 +1732,9 @@
     if (L.paperHouses) {
       // Redesign phase 3: Sanctuary's arena dresses up as the city's showpiece. Element-coloured pennants stand round
       // the rim, braziers burn either side of the gate and a red carpet with gold edging runs out of it.
-      var ELS = ['#ff7a3a', '#3aa8ff', '#9ad8ff', '#7ae0a0', '#c8a050', '#ffe04a', '#b06aff', '#fff0a0'], np = 12, kitA = new KitMesh();
+      var cityStyle = L.cityStyle;
+      var ELS = cityStyle ? [cityStyle.banner, cityStyle.accent] : ['#ff7a3a', '#3aa8ff', '#9ad8ff', '#7ae0a0', '#c8a050', '#ffe04a', '#b06aff', '#fff0a0'];
+      var np = 12, kitA = new KitMesh();
       for (var pi = 0; pi < np; pi++) {
         var pa = gap / 2 + (pi + 0.5) * (Math.PI * 2 - gap) / np, ppx = cx + Math.sin(pa) * (R + 0.05), ppz = cz + Math.cos(pa) * (R + 0.05);
         kitA.box(0.05, 1.3, 0.05, ppx, H + 0.6, ppz, '#5a3a22');
@@ -1721,7 +1758,7 @@
       });
       var carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3.2), new THREE.MeshLambertMaterial({ map: srgb(canvasTex(24, 64, function (g) {
         g.fillStyle = '#c9a24a'; g.fillRect(0, 0, 24, 64);
-        g.fillStyle = '#a8322a'; g.fillRect(3, 0, 18, 64);
+        g.fillStyle = cityStyle ? cityStyle.banner : '#a8322a'; g.fillRect(3, 0, 18, 64);
         g.fillStyle = 'rgba(255,220,150,.25)'; for (var cy2 = 4; cy2 < 64; cy2 += 8) g.fillRect(11, cy2, 2, 3);
       })) }));
       carpet.rotation.x = -Math.PI / 2; carpet.position.set(cx, 0.03, gz + 1.65); carpet.receiveShadow = true; S.add(carpet); parts.push(carpet);
@@ -1870,7 +1907,7 @@
    */
   World3D.prototype._wallDress = function (w, look) {
     var self = this, S = this.scene, kit = new KitMesh(), T = w.T, H = w.H, extra = [];
-    var BAN = ['#1f3b6e', '#c0392b', '#2e7d4f', '#d08a1e', '#5b3f8a'], bi = 0;
+    var BAN = this.L.cityStyle ? [this.L.cityStyle.banner, this.L.cityStyle.accent] : ['#1f3b6e', '#c0392b', '#2e7d4f', '#d08a1e', '#5b3f8a'], bi = 0;
     function nearTower(x, z, pad) { return w.towers.some(function (t) { return Math.hypot(t[0] - x, t[1] - z) < t[2] + pad; }); }
     function nearGate(x, z) { return Math.abs(z - w.z1) < 0.3 && Math.abs(x - w.gx) < w.gh + 1.6; }
     // box on a wall face: u along the wall, the face normal (nx, nz) pointing at the viewer
@@ -1965,18 +2002,20 @@
    */
   World3D.prototype._wallGate = function (def, w, S, palette) {
     var look = WALL_PAPER[palette] || WALL_PAPER.city, gx = w.gate[0] / S, gh = w.gate[1] / S, z1 = w.y1 / S, H = 2.1, self = this;
+    var cloth = this.L.cityStyle ? this.L.cityStyle.banner : '#1f3b6e';
+    var trimColor = this.L.cityStyle ? this.L.cityStyle.accent : '#d8b04a';
     var gw = Math.min(gh * 2, 3.2), parts = [];   // the doors fill the middle; the wall closes up to them
     var beam = this._paperPiece(new THREE.BoxGeometry(gw + 0.9, 0.55, 0.62), look[0], 'rampart');
     beam.material.emissive = col(look[0]).multiplyScalar(0.25);
     beam.position.set(gx, H + 0.27, z1); this.scene.add(beam); parts.push(beam);
-    var crest = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial({ color: col('#1f3b6e') }));
+    var crest = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial({ color: col(cloth) }));
     crest.position.set(gx, H + 0.3, z1 + 0.32);
-    var ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 20), new THREE.MeshBasicMaterial({ color: col('#d8b04a') }));
+    var ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 20), new THREE.MeshBasicMaterial({ color: col(trimColor) }));
     crest.add(ring); this.scene.add(crest); parts.push(crest);
     [-1, 1].forEach(function (sd) {
-      var bn = self._paperPiece(new THREE.BoxGeometry(0.46, 1.0, 0.03), '#1f3b6e');
+      var bn = self._paperPiece(new THREE.BoxGeometry(0.46, 1.0, 0.03), cloth);
       bn.position.set(gx + sd * (gw / 2 + 0.25), H - 0.45, z1 + 0.33); self.scene.add(bn); parts.push(bn);
-      var trim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.035), new THREE.MeshBasicMaterial({ color: col('#d8b04a') }));
+      var trim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.035), new THREE.MeshBasicMaterial({ color: col(trimColor) }));
       trim.position.y = -0.42; bn.add(trim);
       // wall the gap shut beside the doors
       var fill = gh - gw / 2;
@@ -2146,6 +2185,18 @@
       }
     }));
   }
+
+  /** A low, walkable paper inlay around a core city's existing fountain. */
+  World3D.prototype._cityMedallion = function (x, z) {
+    var L = this.L, S = this.scene, style = L.cityStyle, r = 1.84;
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshLambertMaterial({ map: circusTex(L, r) }));
+    disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.018, z); disc.receiveShadow = true; S.add(disc);
+    [0.77, 0.94].forEach(function (f, i) {
+      var outer = r * f, ring = new THREE.Mesh(new THREE.RingGeometry(outer - 0.055, outer, i ? 48 : style.crest, 1),
+        new THREE.MeshLambertMaterial({ color: col(i ? style.banner : style.accent) }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.024, z); ring.receiveShadow = true; S.add(ring);
+    });
+  };
 
   /**
    * Sanctuary's round plaza (redesign phase 4): a paved disc of concentric setts with a layered card curb and a gold
@@ -2582,6 +2633,55 @@
     // Lights are pooled (see _lightPool): dozens of real point lights would make every lit pixel pay for all of them.
     this.lampSpots.push({ x: x, y: 1.95, z: z, color: color, i: L.lampI, d: 6 });
     this.circles.push({ x: x, z: z, r: 0.12 });
+  };
+
+  /** Landmark variants fit inside the existing fountain's collision circle. Nothing obstructs the street. */
+  World3D.prototype._cityFountain = function (x, z) {
+    var self = this, style = this.L.cityStyle, S = this.scene, accent = style.accent, banner = style.banner, parts = [];
+    function piece(geo, color, dx, y, dz) {
+      var m = self._paperPiece(geo, color);
+      m.position.set(x + dx, y, z + dz); m.castShadow = m.receiveShadow = true;
+      S.add(m); parts.push(m); return m;
+    }
+    piece(new THREE.CylinderGeometry(1.23, 1.35, 0.42, 16), this.L.stone[1], 0, 0.21, 0);
+    piece(new THREE.CylinderGeometry(1.25, 1.25, 0.065, 16), accent, 0, 0.44, 0);
+    piece(new THREE.CylinderGeometry(1.06, 1.06, 0.04, 16), banner, 0, 0.49, 0);
+    if (style.fountain === 'forge') {
+      // Emberfall: layered hearth with a stylized folded flame.
+      piece(new THREE.CylinderGeometry(0.64, 0.35, 0.58, 8), '#513534', 0, 0.79, 0);
+      for (var i = -1; i <= 1; i++) {
+        var flame = piece(new THREE.OctahedronGeometry(0.36), i ? '#e46c36' : accent, i * 0.27, i ? 1.12 : 1.34, 0);
+        flame.scale.set(0.72, i ? 1.55 : 2.15, 0.62); flame.rotation.z = -i * 0.33;
+      }
+    } else if (style.fountain === 'crystal') {
+      // Frostveil: three pale, faceted paper shards over a frozen basin.
+      [-1, 0, 1].forEach(function (i) {
+        var crystal = piece(new THREE.OctahedronGeometry(0.43), i ? '#79b9d8' : '#d4f1fa', i * 0.41, i ? 0.93 : 1.25, 0);
+        crystal.scale.set(0.93, i ? 1.52 : 2.36, 0.93); crystal.rotation.z = -i * 0.26;
+      });
+    } else if (style.fountain === 'grove') {
+      // Rootwild: an inset planter with a card-cut sapling and layered roots.
+      piece(new THREE.CylinderGeometry(0.92, 0.72, 0.12, 10), '#7a5e40', 0, 0.53, 0);
+      piece(new THREE.CylinderGeometry(0.14, 0.25, 0.95, 7), '#765433', 0, 0.99, 0);
+      for (var j = 0; j < 4; j++) {
+        var a = j * Math.PI / 2;
+        var rootPart = piece(new THREE.BoxGeometry(0.13, 0.14, 0.7), '#96704a', Math.cos(a) * 0.39, 0.57, Math.sin(a) * 0.39);
+        rootPart.rotation.y = Math.PI / 2 - a;
+      }
+      piece(new THREE.IcosahedronGeometry(0.64, 0), '#87a653', 0, 1.65, 0);
+    } else {
+      // Zephyr Reach: a four-sail wind sculpture, static in reduced-motion mode as well.
+      piece(new THREE.CylinderGeometry(0.12, 0.28, 1.18, 8), '#8f835f', 0, 1.07, 0);
+      piece(new THREE.SphereGeometry(0.17, 10, 8), accent, 0, 1.68, 0.05);
+      for (var k = 0; k < 4; k++) {
+        var r = k * Math.PI / 2 + Math.PI / 4;
+        var sail = piece(new THREE.BoxGeometry(0.38, 0.78, 0.055), k % 2 ? accent : '#f3e6c8', Math.sin(r) * 0.39, 1.68 + Math.cos(r) * 0.39, 0.07);
+        sail.rotation.z = -r + 0.2;
+      }
+    }
+    this.circles.push({ x: x, z: z, r: 1.35 });
+    this._register({ id: 'city-fountain-' + style.fountain }, parts, [x - 1.35, z - 1.35, x + 1.35, z + 1.35, 2.45], [x, z + 1.62]);
+    this._popOnly.push(this.buildings.pop());
   };
 
   World3D.prototype._fountain = function (x, z) {
@@ -3459,14 +3559,14 @@
     var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
     ex.meadows = ex.meadows || [];
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
-    this._newScene(AREA_LOOK[area.palette] || 'verdant', W, H, hash(area.id));
+    this._newScene(area.coreCity && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
     var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
     var aprops = (area.props || []).filter(function (p) { return !p.flatOnly; }), aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
     // Redesign phase 4: Sanctuary's centre is a round plaza (the circus) inside the loop road, with the fountain and
     // the city crest at its heart. Map px here; _ground and _roundPlaza get it in tiles.
     var circus = null;
-    if (L.paperHouses && city) {
+    if (L.paperHouses && city && !area.coreCity) {
       // the loop road: four or more points that start and end on the same east-west line (the boulevard also has
       // four points now it runs on outside the gate, but it starts and ends on one north-south line)
       var loop = roads.filter(function (pts) { var a = pts[0], b = pts[pts.length - 1]; return pts.length >= 4 && a[1] === b[1] && a[0] !== b[0]; })[0];
@@ -3574,7 +3674,7 @@
       if (o.kind === 'hamlet') self._paperTown({ id: 'hamlet-' + o.name, x: o.x / S, z: o.y / S, theme: o.theme, small: true });
       else if (o.kind === 'cave') self._cave(o.x / S, o.y / S, crng);
     });
-    var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
+    var theme = L.cityStyle ? L.cityStyle.house : area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     aprops.forEach(function (p, i) {
       var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
       if (p.art === 'house') {
@@ -3585,13 +3685,20 @@
       } else if (p.art === 'campfire') {
         self._camp(cx, bz - 0.6, true);
       } else if (p.art === 'arena') {
-        self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
+        self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: L.cityStyle ? L.cityStyle.banner : area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'shrine') {
         self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'fountain') {
-        if (circus) self._fountain(circus.x / S, circus.y / S); else self._fountain(cx, bz - th * 0.3);
+        if (circus) self._fountain(circus.x / S, circus.y / S);
+        else {
+          var fz = bz - th * 0.3;
+          if (L.cityStyle) {
+            self._cityMedallion(cx, fz);
+            self._cityFountain(cx, fz);
+          } else self._fountain(cx, fz);
+        }
       } else if (p.art === 'waystone' && !city && aactors.some(function (a) { return a.act === 'realms'; })) {
         return; // the Caravan post's paper camp stands here instead
       } else if (p.art === 'pillar' || p.art === 'waystone') {

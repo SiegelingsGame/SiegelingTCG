@@ -27,7 +27,32 @@
     wild: ['#566c4b', '#9ba773', '#bca17c', '#344639'],
     ice: ['#748e93', '#c2d9d9', '#b7c9c8', '#465e6d'],
     wind: ['#607e62', '#a0ad78', '#c4b798', '#385949'],
-    fire: ['#7d5d48', '#bc915f', '#bd936c', '#4d3730']
+    fire: ['#795440', '#bc7951', '#ddba8d', '#49322a'],
+    earth: ['#5e7448', '#98a665', '#c3aa7d', '#3b4d39']
+  };
+  // Core city streets from the paper-popout studies. Only dress the existing cities: building
+  // footprints, gate/temple coordinates, travel destinations, actor positions and story gates stay fixed.
+  const REALM_CITY = {
+    fire: { name: 'Emberfall', roads: [
+      [[560, 820], [560, 180]], [[200, 440], [920, 440]],
+      [[440, 440], [440, 520], [520, 520], [560, 520]], [[760, 440], [760, 370]]
+    ], trees: [[122, 188, .84], [174, 306, .68], [258, 510, .64], [127, 650, .67],
+      [908, 242, .8], [992, 316, .7], [970, 570, .7], [950, 644, .67]] },
+    ice: { name: 'Frostveil', roads: [
+      [[560, 820], [560, 180]], [[240, 480], [880, 480]],
+      [[280, 480], [280, 368], [440, 368]], [[745, 480], [745, 352], [880, 352]]
+    ], trees: [[142, 130, .82], [197, 266, .58], [216, 573, .67], [138, 628, .74],
+      [896, 172, .85], [966, 266, .9], [978, 536, .78], [920, 626, .58]] },
+    earth: { name: 'Rootwild', roads: [
+      [[560, 820], [560, 180]], [[220, 440], [920, 440]], [[745, 440], [745, 352]],
+      [[248, 440], [248, 540], [280, 620], [560, 620]], [[560, 620], [824, 620]]
+    ], trees: [[149, 146, .97], [201, 325, .86], [150, 541, .84], [184, 650, .68],
+      [889, 154, .89], [986, 339, .8], [965, 547, .76], [895, 650, .7]] },
+    wind: { name: 'Zephyr Reach', roads: [
+      [[560, 820], [560, 180]], [[200, 440], [920, 440]], [[745, 440], [745, 352]],
+      [[240, 440], [324, 370], [460, 370], [560, 320]], [[880, 440], [880, 548], [940, 604]]
+    ], trees: [[162, 150, .72], [248, 252, .56], [160, 538, .6], [220, 665, .53],
+      [911, 191, .74], [994, 304, .56], [1000, 525, .51], [980, 654, .61]] }
   };
   // The Wildlands are a long route: cities sit far apart, with caves, meadows and hamlets between them.
   const WILD_W = 5000;
@@ -330,12 +355,13 @@
         : 'Trial ' + Math.min((land.templeStep || 0) + 1, steps) + '/' + steps + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
       actors.push(trainer(745, 352, land.templeName || 'Legendary Temple', 'temple', { doorway: true, sub }));
     }
+    const city = REALM_CITY[id];
     return {
-      id, name: land.name || 'Realm City', palette: id,
+      id, name: land.name || city?.name || 'Realm City', palette: id, coreCity: !!city, trees: city?.trees,
       spawn: [560, 639], actors,
       // City wall (map px): the gate is the pair of pillars on the south road.
       walls: { x0: 40, y0: -40, x1: 1080, y1: 701, gate: [560, 42] },
-      roads: [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
+      roads: city?.roads || [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
       props: [
         prop(560, 192, 'arena', 226, 151, true),
         prop(388, 326, 'house', 128, 116, true),
@@ -752,7 +778,7 @@
         points.forEach(([x, y], i) => i ? routes.lineTo(x, y) : routes.moveTo(x, y));
       });
       ctx.lineJoin = ctx.lineCap = 'round';
-      const roadWidth = wild ? 103 : this.area.id === 'sanctuary' ? 132 : 148;
+      const roadWidth = wild ? 103 : this.area.coreCity ? 88 : this.area.id === 'sanctuary' ? 132 : 148;
       [[dark + '60', roadWidth + 22], [dark + '90', roadWidth + 8], [road, roadWidth], ['#ffecd02b', roadWidth - 16]]
         .forEach(([color, lineWidth]) => {
           ctx.lineWidth = lineWidth;
@@ -760,6 +786,19 @@
           ctx.stroke(routes);
         });
 
+      if (this.area.coreCity) {
+        // Flat mode uses the same streets and a painted two-ring square at the existing fountain.
+        const fountain = this.area.props.find(p => p.art === 'fountain');
+        const accent = { fire: '#a95636', ice: '#507991', earth: '#6c7446', wind: '#55897d' }[this.area.id];
+        [59, 47, 31].forEach((r, i) => {
+          ctx.beginPath();
+          ctx.arc(fountain.x, fountain.y - 20, r, 0, Math.PI * 2);
+          if (!i) { ctx.fillStyle = road; ctx.fill(); }
+          ctx.strokeStyle = i === 1 ? '#f3e5cb' : accent;
+          ctx.lineWidth = i === 1 ? 3 : 2;
+          ctx.stroke();
+        });
+      }
       if (this.area.lanes) {
         const lanes = new Path2D();
         this.area.lanes.forEach(points => {
