@@ -2207,44 +2207,23 @@
     }));
   }
 
-  /** Build steps only on non-road parcels. Closed K and S tiles stay physical, not story hooks. */
+  /** Flat paper ground; collision remains in the atlas mask and is independent of its art. */
   World3D.prototype._atlasTerrain = function (area, S) {
-    var self = this, data = area.atlas, L = this.L, kit = new KitMesh(), pitch = 200 / S;
-    var cloth = area.id, layers = {
-      fire: ['#52403d','#8a533e','#bd7745'], ice:['#596d8b','#91abc4','#e4eef5'],
-      earth:['#795638','#9f744b','#9ca86a'], wind:['#797f76','#b3ac91','#b9c48a']
-    }[cloth];
-    var lots = new Set(data.lotCells.map(function (p) { return p.join(','); }));
+    var self = this, data = area.atlas, kit = new KitMesh(), pitch = 200 / S;
+    var cloth = area.id, rail = this.L.mortar;
     data.grid.forEach(function (row, r) {
       row.split('').forEach(function (code, c) {
-        var x0=c*pitch,z0=r*pitch,x=x0+pitch/2,z=z0+pitch/2;
-        if (code === '#' || code === 'K' || code === 'S') self._solidRect(x0,z0,x0+pitch,z0+pitch);
-        if (code !== '#' || lots.has(r+','+c)) return;
-        function solidAt(rr, cc) {
-          return data.grid[rr] && data.grid[rr][cc] === '#' && !lots.has(rr+','+cc);
-        }
-        var sides = [[0,-1],[-1,0],[1,0],[0,1]].map(function (d) { return solidAt(r+d[0],c+d[1]); });
-        var seam = sides.every(Boolean);
-        // Broader tiers follow the ranges, not an alternating height on every grid square.
-        var tier = Math.floor((10-r)/3) + (c>7 && cloth==='wind'?1:0);
-        var h = .39 + tier*.25, w = pitch, c1=layers[0], c2=layers[1], c3=layers[2];
-        if ((cloth==='ice' && c===6 && r>=3 && r<=8) || (cloth==='wind' && c===8 && r>=4 && r<=9)) {
-          kit.box(w,.08,w,x,.045,z,cloth==='ice'?'#72adcb':'#6b9ea5');
-          kit.box(w*.82,.018,.09,x,.091,z-.67,'#c4e8ea');
-          kit.box(w*.54,.018,.06,x+.21,.091,z+.58,'#dae9e0'); return;
-        }
-        // Cut edges recede only along a trail. Adjacent pieces sit flush to make unbroken slopes.
-        var left=sides[1]?0:.19,right=sides[2]?0:.19,back=sides[0]?0:.14,front=sides[3]?0:.20;
-        kit.box(w,h,w,x,h/2,z,c1);
-        kit.box(w-.5*(left+right),.16,w-.5*(back+front),x+(left-right)*.25,h+.08,z+(back-front)*.25,c2);
-        kit.box(w-left-right,.08,w-back-front,x+(left-right)/2,h+.20,z+(back-front)/2,c3);
-        if (!sides[3]) kit.box(w-left-right,.055,.045,x+(left-right)/2,h+.21,z+w/2-front,'#eedcbb');
-        if (!seam && (hash(cloth+r+':'+c)%4===0)) {
-          var slant = cloth==='earth'?.10:.18;
-          kit.box(1.14,.09,.69,x+w*.13,h+.29,z-w*.13,c2,0,slant);
-        }
+        if (code === '#' || code === 'K' || code === 'S') self._solidRect(c*pitch,r*pitch,(c+1)*pitch,(r+1)*pitch);
       });
     });
+    var paint = srgb(canvasTex(640,640,function (ctx) {
+      root.CampaignAdventureMap.paintAtlasGround(ctx,data,cloth,640);
+    }));
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(area.width/S,area.height/S),
+      new THREE.MeshLambertMaterial({map:paint,alphaTest:.4}));
+    ground.name='atlas-flat-ground'; ground.rotation.x=-Math.PI/2;
+    ground.position.set(area.width/S/2,.007,area.height/S/2);
+    ground.receiveShadow=true; this.scene.add(ground);
     data.bridges.forEach(function (p) {
       var r=p[0], c=p[1], x=(c+.5)*pitch,z=(r+.5)*pitch;
       var east=data.grid[r][c+1]&&!/[#KS]/.test(data.grid[r][c+1]);
@@ -2254,11 +2233,12 @@
         kit.box(cross?.17:2.35,.065,cross?2.35:.17,x+(cross?b*.19:0),.035,z+(cross?0:b*.19),b%3?wood:'#d5b487');
       }
       [-1,1].forEach(function (d) {
-        if (cross) kit.box(2.3,.22,.10,x,.13,z+d*1.22,layers[0]);
-        else kit.box(.10,.22,2.3,x+d*1.22,.13,z,layers[0]);
+        if (cross) kit.box(2.3,.22,.10,x,.13,z+d*1.22,rail);
+        else kit.box(.10,.22,2.3,x+d*1.22,.13,z,rail);
       });
     });
     var mesh = new THREE.Mesh(kit.geometry(),new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
+    mesh.name='atlas-bridge-props';
     mesh.castShadow=mesh.receiveShadow=true; this.scene.add(mesh);
   };
 
@@ -4080,7 +4060,7 @@
     this._outskirts(ex, S, area);
     var villageExit = area.village && aactors.find(function (a) { return a.act === 'leave-room'; });
     this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf',
-      villageExit ? villageExit.x / S : undefined);
+      villageExit ? villageExit.x / S : area.atlas ? area.atlas.pins.G[0] / S : undefined);
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);

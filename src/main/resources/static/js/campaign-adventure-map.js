@@ -45,6 +45,45 @@
   const CREST_COLORS = { fire: ['#6e271e','#ffcb76'], ice: ['#214e76','#e1f7ff'],
     earth: ['#374a28','#f2cf8c'], wind: ['#24564e','#e4f7df'] };
 
+  // A shared, seam-free paper wash for the background. The grid is a mask, not a set of visible tiles.
+  function paintAtlasGround(ctx, atlas, id, size) {
+    const palettes = {
+      fire: ['#b47847','#81473c','#e1a76b'],
+      ice: ['#c4d5e4','#8fa9c5','#eef5fb'],
+      earth: ['#8f9a61','#627744','#b5ad6e'],
+      wind: ['#a6ae78','#7f9477','#d8ca94']
+    };
+    const [base, low, high] = palettes[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
+    ctx.save();
+    ctx.beginPath();
+    atlas.grid.forEach((row,r)=>[...row].forEach((code,c)=>{
+      if (code==='#'&&!lots.has(r+','+c)) ctx.rect(c*span,r*span,span,span);
+    }));
+    ctx.clip();
+    ctx.fillStyle=base; ctx.fillRect(0,0,size,size);
+    // Broad overlapping pools of colour are independent of the collision grid.
+    for (let i=0;i<29;i++) {
+      const x=((i*397+83)%863)/863*size, y=((i*499+17)%857)/857*size, r=(.072+(i%5)*.032)*size;
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      const ink=i%3===0?high:low;
+      g.addColorStop(0,ink+(i%3===0?'8c':'60')); g.addColorStop(1,ink+'00');
+      ctx.fillStyle=g; ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    // The water is printed on the same sheet; the bridges stay as existing scenery.
+    if (id==='ice'||id==='wind') {
+      const col=id==='ice'?6:8, first=id==='ice'?3:4, last=id==='ice'?8:9, x=(col+.5)*span;
+      ctx.beginPath(); ctx.moveTo(x-span*.12,first*span);
+      ctx.bezierCurveTo(x+span*.23,(first+1.6)*span,x-span*.28,(last-1.5)*span,x+span*.07,(last+1)*span);
+      ctx.lineWidth=span*.76; ctx.lineCap='round'; ctx.strokeStyle=id==='ice'?'#80b7cc':'#699f9e'; ctx.stroke();
+      ctx.strokeStyle='#d8edf087'; ctx.lineWidth=span*.045;
+      for(let r=first;r<=last;r++) {
+        const y=(r+.45)*span, off=(r%3-1)*span*.13;
+        ctx.beginPath(); ctx.moveTo(x+off-span*.17,y); ctx.quadraticCurveTo(x+off,y+span*.05,x+off+span*.16,y); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function paintCityEmblem(g, x, y, r, element) {
     const [base, ink] = CREST_COLORS[element];
     g.save(); g.translate(x, y); g.scale(r, r);
@@ -863,14 +902,8 @@
         });
 
       if (this.area.atlas) {
-        const {grid,pins,bridges,lotCells}=this.area.atlas;
-        grid.forEach((row,r) => [...row].forEach((code,c) => {
-          if (code !== '#' || lotCells.some(([y,x])=>x===c&&y===r)) return;
-          const x=c*ATLAS_PITCH, y=r*ATLAS_PITCH;
-          ctx.fillStyle=dark; ctx.fillRect(x+2,y+2,ATLAS_PITCH-4,ATLAS_PITCH-4);
-          ctx.fillStyle=light; ctx.fillRect(x+6,y+6,ATLAS_PITCH-12,ATLAS_PITCH-20);
-          ctx.fillStyle='#f2e8d474'; ctx.fillRect(x+6,y+6,ATLAS_PITCH-12,3);
-        }));
+        const {pins,bridges}=this.area.atlas;
+        paintAtlasGround(ctx,this.area.atlas,this.area.id,width);
         bridges.forEach(([r,c])=>{
           const [x,y]=atlasCenter(r,c);
           ctx.fillStyle='#648da0'; ctx.fillRect(x-55,y-28,110,56);
@@ -1283,6 +1316,7 @@
   // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
   AdventureMap.describeArea = describeArea;
   AdventureMap.paintCityEmblem = paintCityEmblem;
+  AdventureMap.paintAtlasGround = paintAtlasGround;
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
   window.CampaignAdventureMap = AdventureMap;
 })();

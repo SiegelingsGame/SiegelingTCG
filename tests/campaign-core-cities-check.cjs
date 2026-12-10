@@ -100,6 +100,10 @@ const realms = {
           Object.assign(m.player, {x:pins.C[0],y:pins.C[1]+32,facing:'up'});
           m.cameraReset = true; m.paint();
           const world = m.world3d;
+          const ground = world?.scene.getObjectByName('atlas-flat-ground');
+          const flatGround = !!ground && ground.geometry.type==='PlaneGeometry' && ground.position.y<.01 &&
+            Math.abs(ground.rotation.x+Math.PI/2)<.001 && !ground.castShadow;
+          const bridges = !!world?.scene.getObjectByName('atlas-bridge-props');
           return { heading: layout.name, active: !!m.hd, roads: JSON.stringify(layout.roads), trees: layout.trees?.length,
             color: world?.L.cityStyle?.banner, kit: !!world?.L.paperHouses, setts: !!world?.L.fineSetts,
             noTempleBeforeRally: !locked.actors.some(a => a.act === 'temple'),
@@ -109,7 +113,7 @@ const realms = {
             knight: actors.talk.person, gate: [actors.woods.x, actors.woods.y],
             reached, triggered, points, motion: world?._popPending, pins, grid,
             optional, isShut, cacheReachable, start, crest: !!world?.scene.getObjectByName('atlas-crest-'+run.area),
-            saved: m.snapshot().player };
+            saved: m.snapshot().player, flatGround, bridges };
         }, { run, flat });
         const tag = `${city} / ${mode}`;
         assert.deepEqual(errors, [], tag + ' JavaScript errors');
@@ -134,6 +138,7 @@ const realms = {
         for (const act of ['temple','woods']) assert(result.triggered.includes(act), tag + ' usable ' + act + ': ' + JSON.stringify(result));
         if (!flat) {
           assert(result.crest,tag+' unique elemental emblem');
+          assert(result.flatGround && result.bridges,tag+' flush ground and separate bridge props');
           assert(result.kit && result.setts && result.color, tag + ' uses the paper kit and palette');
           assert.equal(result.motion, false, tag + ' respects reduced motion');
           colors.add(result.color);
