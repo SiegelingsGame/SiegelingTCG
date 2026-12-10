@@ -120,6 +120,27 @@ class CampaignServiceTest {
     }
 
     @Test
+    void villageRestSuppliesAreOneTimeAndWaystoneResumesTheCurrentVisit() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.useVillagePoint(run.token, "save"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "dewmoor"));
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "dewmoor");
+        campaign.useVillagePoint(run.token, "rest");
+        campaign.useVillagePoint(run.token, "rest");
+        assertEquals(List.of("oak-charm", "vital-seed"), run.items);
+
+        campaign.useVillagePoint(run.token, "save");
+        assertEquals("dewmoor", campaign.runView(run).get("villageSave"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+        campaign.visitRoom(run.token, null);
+        campaign.visitRoom(run.token, "dewmoor");
+        assertNull(run.villageSave);
+        campaign.useVillagePoint(run.token, "rest");
+        assertEquals(List.of("oak-charm", "vital-seed"), run.items);
+    }
+
+    @Test
     void caveChestsPayOnceAndOnlyInsideTheirCave() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "hollow-gaze"));

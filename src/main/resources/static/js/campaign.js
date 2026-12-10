@@ -556,7 +556,7 @@
         if (pref === 'siege') busy(startRaiderSiege);
         else openPreBattle({ kind: 'ambush' }, 'the raider');
       }, { starter: starterName(state.run && state.run.starterId) }, function (act) {
-        if (act !== 'battle' && ow.hideAmbusher) ow.hideAmbusher();
+        if ((act !== 'battle' || pref === 'arena') && ow.hideAmbusher) ow.hideAmbusher();
       });
     });
   }
@@ -625,7 +625,7 @@
     setOverworldActive(false);
     busy(function () {
       return api('/api/campaign/room', { method: 'POST', body: { roomId: roomId } }).then(function (run) {
-        if (leaving && !run.interior) state.arrival = { x: leaving.x, y: leaving.y + 28 };
+        if (leaving && !run.interior) state.arrival = { x: leaving.x, y: leaving.y + (leaving.village ? 56 : 28) };
         applyRun(run);
       }).catch(function (error) {
         setOverworldActive(true);
@@ -690,8 +690,10 @@
       raiderAmbush(actor);
     } else if (act === 'cave-chest') {
       updatePlace('/api/campaign/cave/loot', { chestId: actor.chestId });
+    } else if (act === 'village-rest' || act === 'village-save') {
+      updatePlace('/api/campaign/village/point', { action: act === 'village-rest' ? 'rest' : 'save' });
     } else if (act === 'villager') {
-      talkTo(actor.person, actor, null);
+      talkTo(actor.person, actor, null, { village: !!actor.roomId });
     } else if (act === 'city-knight') {
       talkToCityKnight(actor);
     } else if (act === 'legendary') {
@@ -1070,7 +1072,8 @@
     'challenger': '\u2694', 'spar-rival': '\u275D', knighted: '\u275D',
     legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
-    'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726'
+    'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726',
+    'village-rest': '\u2668', 'village-save': '\u25C7'
   };
   function syncActButton(near, text) {
     state.actNear = near || null;

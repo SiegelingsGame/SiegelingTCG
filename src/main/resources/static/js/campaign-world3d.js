@@ -2522,7 +2522,7 @@
       self.npcs.push({
         kind: 'knight', knightId: v.id, a: a, tex: tex, bubble: bubble,
         hx: v.x, hz: v.z, x: v.x, z: v.z, tx: v.x, tz: v.z,
-        wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: 2.2
+        wait: 0.5 + self.rnd() * 3, dir: 'down', moving: false, phase: self.rnd() * 1000, r: v.stationary ? 0 : 2.2
       });
     });
   };
@@ -2770,11 +2770,12 @@
   };
 
   /** Dense trees beyond the map edge so the world never ends in a void. */
-  World3D.prototype._forestEdge = function (kind) {
+  World3D.prototype._forestEdge = function (kind, southPathX) {
     var rnd = this.rnd, W = this.mapW, H = this.mapH, x, z, spots = [];
     for (z = -6; z < H + 7; z++) {
       for (x = -7; x < W + 7; x++) {
         if (x >= 0 && x < W && z >= 0 && z < H) continue;
+        if (z >= H && Math.abs(x + 0.5 - southPathX) < 2.2) continue;
         if (rnd() < (kind === 'palm' ? 0.42 : 0.6)) spots.push([x + 0.5 + (rnd() - 0.5) * 0.5, z + 0.5 + (rnd() - 0.5) * 0.5, kind === 'palm' ? 0.9 + rnd() * 0.35 : 2 + rnd() * 0.6, false]);
       }
     }
@@ -3300,8 +3301,8 @@
     });
   };
 
-  World3D.prototype._camp = function (x, z) {
-    var scene = this.scene, tents = [[-1.9, -0.6, '#c9a15a', 0.2], [1.8, -0.9, '#a8453a', -0.4], [0.2, -2.1, '#6f8fa8', 0.9]];
+  World3D.prototype._camp = function (x, z, village) {
+    var scene = this.scene, tents = village ? [] : [[-1.9, -0.6, '#c9a15a', 0.2], [1.8, -0.9, '#a8453a', -0.4], [0.2, -2.1, '#6f8fa8', 0.9]];
     tents.forEach(function (t) {
       var tent = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.6, 4), new THREE.MeshLambertMaterial({ color: col(t[2]), flatShading: true }));
       tent.position.set(x + t[0], 0.8, z + t[1]); tent.rotation.y = Math.PI / 4 + t[3]; tent.castShadow = tent.receiveShadow = true; scene.add(tent);
@@ -3313,6 +3314,10 @@
     this.lampSpots.push({ x: x, y: 1.1, z: z + 0.6, color: '#ff9a4a', i: 1.5, d: 8 });
     this._solidRect(x - 0.4, z + 0.3, x + 0.4, z + 0.9);
     tents.forEach(function (t) { this.circles.push({ x: x + t[0], z: z + t[1], r: 0.75 }); }, this);
+    if (village) {
+      this._box(x - 1.8, z - 0.2, x - 1.45, z + 1.2, 0.38, '#79563c');
+      this._solidRect(x - 1.8, z - 0.2, x - 1.45, z + 1.2);
+    }
     this._box(x + 1.4, z + 0.6, x + 2.0, z + 1.2, 0.5, '#a8743e'); this._solidRect(x + 1.4, z + 0.6, x + 2.0, z + 1.2);
   };
 
@@ -3360,6 +3365,7 @@
    */
   function exploreFor(area) {
     if (area.indoor) return null;
+    if (area.village) return { pad: { l: 0, t: 0, r: 0, b: 0 } };
     var W = area.width || 1120, H = area.height || 820;
     if (area.id === 'wildlands') {
       // A long route, not a town square: cities are 30-40 tiles apart with caves, Siegeling meadows and hamlets between.
@@ -3381,20 +3387,8 @@
           { kind: 'cave', x: 4450, y: 800, name: 'Cinder Maw' },
           { kind: 'cave', x: 3100, y: 330, name: 'Frozen Gullet' },
           { kind: 'cave', x: 4600, y: 2800, name: 'Mossroot Cavern' },
-          { kind: 'cave', x: 800, y: 1100, name: 'Whisper Hollow' },
-          { kind: 'hamlet', theme: 'earth', x: 2900, y: 3600, name: 'Dewmoor' },
-          { kind: 'hamlet', theme: 'wind', x: 2000, y: 3300, name: 'Fernhollow' },
-          { kind: 'hamlet', theme: 'city', x: 2900, y: 2350, name: 'Crossgate Stop' },
-          { kind: 'hamlet', theme: 'wind', x: 1750, y: 1750, name: 'Windrow' },
-          { kind: 'hamlet', theme: 'ice', x: 2900, y: 780, name: 'Pinecrest' },
-          { kind: 'hamlet', theme: 'fire', x: 3700, y: 1700, name: 'Ashgrove' },
-          { kind: 'hamlet', theme: 'caravan', x: 1050, y: 2500, name: 'Tinker Wagons' },
-          { kind: 'hamlet', theme: 'city', x: 3950, y: 2600, name: 'Harrow Rest' },
-          { kind: 'hamlet', theme: 'earth', x: 3300, y: 2950, name: 'Mossbank' },
-          { kind: 'hamlet', theme: 'wind', x: 1100, y: 1650, name: 'Galemoor' },
-          { kind: 'hamlet', theme: 'fire', x: 4400, y: 1450, name: 'Cinder Rest' },
-          { kind: 'hamlet', theme: 'ice', x: 1800, y: 700, name: 'Frostpine' }
-        ],
+          { kind: 'cave', x: 800, y: 1100, name: 'Whisper Hollow' }
+        ].concat(root.CampaignRooms ? root.CampaignRooms.villages : []),
         groves: [[4000, 300, 14, 190], [300, 600, 12, 170], [4700, 1600, 10, 160], [2000, 2800, 12, 200], [700, 3900, 12, 190]]
       };
     }
@@ -3468,7 +3462,7 @@
     this._newScene(AREA_LOOK[area.palette] || 'verdant', W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
     var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
-    var aprops = area.props || [], aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
+    var aprops = (area.props || []).filter(function (p) { return !p.flatOnly; }), aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
     // Redesign phase 4: Sanctuary's centre is a round plaza (the circus) inside the loop road, with the fountain and
     // the city crest at its heart. Map px here; _ground and _roundPlaza get it in tiles.
     var circus = null;
@@ -3513,6 +3507,7 @@
     ex.trails.forEach(function (pts) { for (var ti = 1; ti < pts.length; ti++) paths.push([pts[ti - 1], pts[ti]]); });
     // Story doorways and city gates get a dirt path to the nearest road; doorways start at the wall their door stands on.
     aactors.forEach(function (a) {
+      if (a.villageGate) return;
       var front = a.doorway ? [a.x, a.y - S * 1.2] : a.act === 'travel' ? [a.x, a.y + S * 0.4] : a.act === 'realms' ? [a.x, a.y + S * 3.6] : null;
       if (!front) return;
       // Straight out of the door, then square turns only (never a diagonal), so the walk is whole tiles with a full
@@ -3529,7 +3524,7 @@
       var door = [o.x, o.y + 110], to = roadNear(door[0], door[1]);
       if (to) paths.push([door, to]);
     });
-    if (city) {
+    if (city && !area.village) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
       var blockers = aprops.map(function (q) { return [q.x - q.w / 2, q.y - q.h, q.x + q.w / 2, q.y]; });
@@ -3573,19 +3568,22 @@
       for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
-    // Paper hamlets spread across the open country (scenery), built first so trees and groves keep clear of them.
+    // Build the roadside villages before scattering trees.
     var crng = rng(hash(area.id) + 77);
     ex.pois.forEach(function (o) {
       if (o.kind === 'hamlet') self._paperTown({ id: 'hamlet-' + o.name, x: o.x / S, z: o.y / S, theme: o.theme, small: true });
       else if (o.kind === 'cave') self._cave(o.x / S, o.y / S, crng);
     });
     var theme = area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
-    (area.props || []).forEach(function (p, i) {
+    aprops.forEach(function (p, i) {
       var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
       if (p.art === 'house') {
         var w = Math.max(3, Math.min(6, Math.round(tw * 0.85))), d = Math.max(3, Math.min(5, Math.round(th * 0.6)));
-        self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme });
+        self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme,
+          awning: p.market ? ['#426c57', '#f4e8d0'] : null });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
+      } else if (p.art === 'campfire') {
+        self._camp(cx, bz - 0.6, true);
       } else if (p.art === 'arena') {
         self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
@@ -3735,7 +3733,30 @@
     var villagers = [];
     (area.actors || []).forEach(function (a) {
       var x = a.x / S, z = a.y / S;
-      if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label, sprite: a.sprite }); return; }
+      if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label, sprite: a.sprite, stationary: !!a.roomId }); return; }
+      var actorId = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
+      if (a.villageGate) {
+        var gate = self._register({ id: actorId, act: a.act, label: a.label, sub: 'Walk through' },
+          [], [x - 0.7, z - 0.4, x + 0.7, z + 0.4, 0.7], [x, z]);
+        gate.walkIn = true;
+        return;
+      }
+      if (a.act === 'village-save') {
+        self._obelisk({ id: actorId, act: a.act, label: a.label, x: x, z: z - 0.9, h: 0.95, glow: '#9cffcf' });
+        return;
+      }
+      if (a.act === 'village-rest') {
+        self._register({ id: actorId, act: a.act, label: a.label }, [], [x - 0.5, z - 1, x + 0.5, z, 0.7], [x, z]);
+        return;
+      }
+      if (a.objective === 'crate') {
+        self._box(x - 0.35, z - 0.3, x + 0.35, z + 0.3, 0.45, '#a8793f');
+        self._box(x - 0.38, z - 0.33, x + 0.38, z + 0.33, 0.08, '#7d5a30', 0.4);
+        self.circles.push({ x: x, z: z, r: 0.36 });
+        self._register({ id: actorId, act: a.act, label: a.label, sub: 'Inspect' },
+          [], [x - 0.38, z - 0.33, x + 0.38, z + 0.33, 0.48], [x, z + 0.7]);
+        return;
+      }
       if (a.act === 'challenger') {
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub, r: 0.45,
           def: { id: a.person, name: a.label }, tex: self._challengerTex(a.person) }]);
@@ -3809,7 +3830,9 @@
     var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
     this._outskirts(ex, S, area);
-    this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf');
+    var villageExit = area.village && aactors.find(function (a) { return a.act === 'leave-room'; });
+    this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf',
+      villageExit ? villageExit.x / S : undefined);
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);

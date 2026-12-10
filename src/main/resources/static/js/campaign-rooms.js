@@ -2,6 +2,21 @@
 (function () {
   'use strict';
 
+  const villages = [
+    ['dewmoor', 'Dewmoor', 'earth', 2900, 3600, 'retired-ferryman'],
+    ['fernhollow', 'Fernhollow', 'wind', 2000, 3300, 'hill-shepherd'],
+    ['crossgate', 'Crossgate Stop', 'city', 2900, 2350, 'veteran-duelist'],
+    ['windrow', 'Windrow', 'wind', 1750, 1750, 'gale-squire'],
+    ['pinecrest', 'Pinecrest', 'ice', 2900, 780, 'lantern-squire'],
+    ['ashgrove', 'Ashgrove', 'fire', 3700, 1700, 'forge-squire'],
+    ['tinker', 'Tinker Wagons', 'caravan', 1050, 2500, 'road-courier'],
+    ['harrow', 'Harrow Rest', 'city', 3950, 2600, 'ferry-captain'],
+    ['mossbank', 'Mossbank', 'earth', 3300, 2950, 'orchard-keeper'],
+    ['galemoor', 'Galemoor', 'wind', 1100, 1650, 'trail-scout'],
+    ['cinderrest', 'Cinder Rest', 'fire', 4400, 1450, 'veteran-duelist'],
+    ['frostpine', 'Frostpine', 'ice', 1800, 700, 'hill-shepherd']
+  ].map(([id, name, theme, x, y, sprite]) => ({ id, name, theme, x, y, sprite, kind: 'hamlet' }));
+
   const doors = {
     provisions: { x: 252, y: 642, name: 'Sunleaf Provisions' },
     forge: { x: 1186, y: 650, name: 'Ember & Anvil' },
@@ -13,6 +28,33 @@
     mossroot: { x: 4600, y: 2870, name: 'Mossroot Cavern', area: 'wildlands', cave: true },
     'whisper-hollow': { x: 800, y: 1170, name: 'Whisper Hollow', area: 'wildlands', cave: true }
   };
+  villages.forEach(village => {
+    doors[village.id] = { x: village.x, y: village.y + 96, name: village.name, area: 'wildlands', village: true };
+  });
+
+  function villageRoom(run, village) {
+    const { id, name, theme, sprite } = village;
+    const person = 'v-' + id;
+    const keeper = window.CampaignDialogue?.trees[person]?.speaker || 'Village keeper';
+    return {
+      id, name, village: true, palette: ['ice', 'wind', 'fire'].includes(theme) ? theme : 'wild',
+      width: 800, height: 640, spawn: run.villageSave === id ? [560, 438] : [400, 500],
+      roads: [[[400, 625], [400, 275]], [[200, 365], [600, 365]]],
+      trees: [[90, 225, 1], [685, 196, .9], [92, 490, 1], [715, 542, .9]],
+      props: [
+        { x: 185, y: 250, w: 160, h: 165, art: 'house', solid: true, market: true },
+        { x: 590, y: 255, w: 160, h: 155, art: 'house', solid: true },
+        { x: 405, y: 183, w: 150, h: 150, art: 'house', solid: true },
+        { x: 208, y: 438, w: 64, h: 55, art: 'campfire', solid: true }
+      ],
+      actors: [
+        { x: 400, y: 581, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
+        { x: 185, y: 298, label: keeper, act: 'villager', person, sprite, roomId: id },
+        { x: 208, y: 469, label: 'Rest by the fire', act: 'village-rest' },
+        { x: 560, y: 411, label: 'Save at the waystone', act: 'village-save' }
+      ]
+    };
+  }
   // Cave look: floor/rock tints and two crystal glows per cave
   const caveThemes = {
     'hollow-gaze': { floor: '#4a4a58', rock: '#6a6a7c', glow: '#7ad0ff', glow2: '#b49cff', sky: '#101420', fog: '#1a2030' },
@@ -106,6 +148,8 @@
 
   function room(run) {
     const id = run.interior;
+    const village = villages.find(entry => entry.id === id);
+    if (village) return villageRoom(run, village);
     if (doors[id] && doors[id].cave) return caveRoom(run);
     const theme = plans[id];
     if (!theme) return null;
@@ -234,6 +278,13 @@
     const wood = '#734b38';
     const dark = '#312735';
     const shine = '#d49c5e';
+    if (obj.art === 'campfire') {
+      fill(ctx, dark, x - 21, y - 5, 42, 7);
+      fill(ctx, wood, x - 14, y - 7, 28, 6);
+      warmPool(ctx, x, y - 8, 32, 32);
+      fire(ctx, x, y - 4, time, 3);
+      return;
+    }
     if (obj.art === 'crate') {
       fill(ctx, dark, left - 2, y - 31, w + 4, 33);
       fill(ctx, '#926343', left, y - 29, w, 27);
@@ -305,5 +356,5 @@
     });
   }
 
-  window.CampaignRooms = { doors, room, ground, shell, prop, accents, caveLayout, roomKnights, knightExit };
+  window.CampaignRooms = { doors, villages, room, ground, shell, prop, accents, caveLayout, roomKnights, knightExit };
 })();

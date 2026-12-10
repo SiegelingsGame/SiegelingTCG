@@ -156,6 +156,7 @@ public class CampaignService {
             run.currentLandId = landId;
             run.phase = Phase.LAND;
             run.interior = null;
+            run.villageSave = null;
             run.area = landId;
             run.lastMessage = "You enter " + land.name() + ".";
             return persist(run);
@@ -244,6 +245,7 @@ public class CampaignService {
             }
             run.area = clean;
             run.interior = null;
+            run.villageSave = null;
             // Walking out of the city: the Knights you did not talk to have set off for their realms.
             if (!"sanctuary".equals(clean)) run.cityKnights.clear();
             if ("wildlands".equals(clean)) {
@@ -286,6 +288,7 @@ public class CampaignService {
             if (roomId == null || roomId.isBlank()) {
                 if (run.interior == null) return run;
                 run.interior = null;
+                run.villageSave = null;
                 run.lastMessage = "";
                 return persist(run);
             }
@@ -296,7 +299,33 @@ public class CampaignService {
             if (roomId.equals(run.interior)) return run;
             if (run.interior != null) throw new IllegalArgumentException("Leave the room first.");
             run.interior = roomId;
+            run.villageSave = null;
             run.lastMessage = "";
+            return persist(run);
+        }
+    }
+
+    public CampaignRun useVillagePoint(String token, String action) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            CampaignPlaces.Village village = CampaignPlaces.village(run.interior);
+            if (village == null) throw new IllegalArgumentException("You must be in a village.");
+            switch (action == null ? "" : action) {
+                case "save" -> {
+                    run.villageSave = village.id();
+                    run.lastMessage = "Progress saved at the " + village.name() + " waystone.";
+                }
+                case "rest" -> {
+                    run.lastMessage = "You and your Siegelings rest by the fire.";
+                    if (run.restedVillages.add(village.id())) {
+                        run.items.add("vital-seed");
+                        run.lastMessage += " The host gives you a Vital Seed for the road.";
+                        journal(run, "item", run.lastMessage);
+                    }
+                }
+                default -> throw new IllegalArgumentException("Unknown village service.");
+            }
             return persist(run);
         }
     }
@@ -1609,6 +1638,7 @@ public class CampaignService {
         m.put("area", run.area);
         m.put("interior", run.interior);
         m.put("rooms", CampaignPlaces.roomsView());
+        if (run.villageSave != null) m.put("villageSave", run.villageSave);
         m.put("lootedChests", new ArrayList<>(run.lootedChests));
         m.put("placeQuests", CampaignPlaces.questsView(run));
         m.put("level", run.level);

@@ -73,6 +73,7 @@
         start: {
           say: lines.hello,
           choices: [
+            { text: 'Show me your goods and local jobs.', act: 'shop', if: 'village' },
             { text: 'Any stories from around here?', next: 'lore' },
             { text: 'Any advice for the road?', next: 'help' },
             { text: 'What is this place?', next: 'place' },
