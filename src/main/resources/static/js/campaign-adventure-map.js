@@ -30,30 +30,105 @@
     fire: ['#795440', '#bc7951', '#ddba8d', '#49322a'],
     earth: ['#5e7448', '#98a665', '#c3aa7d', '#3b4d39']
   };
-  // Core city streets from the paper-popout studies. Only dress the existing cities: building
-  // footprints, gate/temple coordinates, travel destinations, actor positions and story gates stay fixed.
-  const REALM_CITY = {
-    fire: { name: 'Emberfall', roads: [
-      [[560, 820], [560, 180]], [[200, 440], [920, 440]],
-      [[440, 440], [440, 520], [520, 520], [560, 520]], [[760, 440], [760, 370]]
-    ], trees: [[122, 188, .84], [174, 306, .68], [258, 510, .64], [127, 650, .67],
-      [908, 242, .8], [992, 316, .7], [970, 570, .7], [950, 644, .67]] },
-    ice: { name: 'Frostveil', roads: [
-      [[560, 820], [560, 180]], [[240, 480], [880, 480]],
-      [[280, 480], [280, 368], [440, 368]], [[745, 480], [745, 352], [880, 352]]
-    ], trees: [[142, 130, .82], [197, 266, .58], [216, 573, .67], [138, 628, .74],
-      [896, 172, .85], [966, 266, .9], [978, 536, .78], [920, 626, .58]] },
-    earth: { name: 'Rootwild', roads: [
-      [[560, 820], [560, 180]], [[220, 440], [920, 440]], [[745, 440], [745, 352]],
-      [[248, 440], [248, 540], [280, 620], [560, 620]], [[560, 620], [824, 620]]
-    ], trees: [[149, 146, .97], [201, 325, .86], [150, 541, .84], [184, 650, .68],
-      [889, 154, .89], [986, 339, .8], [965, 547, .76], [895, 650, .7]] },
-    wind: { name: 'Zephyr Reach', roads: [
-      [[560, 820], [560, 180]], [[200, 440], [920, 440]], [[745, 440], [745, 352]],
-      [[240, 440], [324, 370], [460, 370], [560, 320]], [[880, 440], [880, 548], [940, 604]]
-    ], trees: [[162, 150, .72], [248, 252, .56], [160, 538, .6], [220, 665, .53],
-      [911, 191, .74], [994, 304, .56], [1000, 525, .51], [980, 654, .61]] }
+  // Runtime copy of the four 11×11 grids from draft #1412, with cellar-sized building lots
+  // inside their blocked cells. B is the atlas COMB token; all other tokens are verbatim.
+  const CORE_ATLAS = {
+    fire: {"grid":["###########","#####D#####","#####.###.#","#M....VBKX#","#.###.###.#","#.#R..###.#","#.#.#..CS.#","#U#.#P#.#.#","#..QNT..###","#####.#####","#####G#####"],"names":{"B":"Cinder Maw rehearsal yard","C":"Emberfall","G":"Road or regional gate","X":"Lower Smelter","T":"Ashgrove","U":"Cinderrest","D":"Cinder Temple","M":"Ember Forge: Temper Timing","Q":"Ore for Two Fires","R":"Pressure Shift","P":"Teach Heat"},"lots":[[5,7],[5,6],[5,8],[7,8]],"bridges":[[5,4]]},
+    ice: {"grid":["###########","###D####M##","#.#.####.##","#XKUV...R##","#.###.#####","#.###.#####","#.SC....Q##","#.#..P##.##","#####TN.B##","#####.#####","#####G#####"],"names":{"U":"Frostpine","C":"Frostveil","G":"Road or regional gate","X":"Sealed Freight Depot","T":"Pinecrest","B":"Frozen Gullet side caverns","D":"Glacier Temple","M":"Sled Slalom","Q":"A Lantern for Pinecrest","R":"Whiteout Circuit","P":"Teach Frost"},"lots":[[5,3],[5,2],[5,4],[7,2]],"bridges":[[6,6],[8,7]]},
+    wind: {"grid":["###########","###D#######","###.#####.#","#M....VBKX#","#.###.###.#","#.###.###.#","#Q.....TS.#","###R#P..#.#","#####N#####","##U..C#####","#####G#####"],"names":{"B":"Whisper Hollow scout course","T":"Windrow","G":"Road or regional gate","X":"Lower Eyrie","C":"Zephyr Reach","U":"Galemoor","D":"Skyspire Temple","M":"Kite Slalom","Q":"The Missing Wind Sock","R":"Three Updrafts","P":"Teach Gust"},"lots":[[8,6],[8,4],[9,6],[8,3]],"bridges":[[6,5],[7,6]]},
+    earth: {"grid":["###########","######D####","#.####.####","#XKTV...M##","#.###.##.##","#.###.##.##","#.SU....Q##","#.#.#P##.##","###..CNR.B#","#####.#####","#####G#####"],"names":{"T":"Mossbank","U":"Fernhollow","G":"Road or regional gate","X":"High Canopy Orchard","C":"Rootwild","B":"Mossroot Cavern","D":"Rootheart Temple","M":"Root Garden","Q":"Which Grove Gets Water?","R":"Burrow Routes","P":"Teach Root"},"lots":[[7,4],[7,6],[8,2],[9,4]],"bridges":[[6,6]]}
   };
+  const ATLAS_PITCH = 200;
+  const atlasCenter = (row, col) => [(col + .5) * ATLAS_PITCH, (row + .5) * ATLAS_PITCH];
+  const atlasWalk = code => code && code !== '#' && code !== 'K' && code !== 'S';
+  const atlasCode = (grid, x, y) => grid[Math.floor(y / ATLAS_PITCH)]?.[Math.floor(x / ATLAS_PITCH)];
+  const CREST_COLORS = { fire: ['#6e271e','#ffcb76'], ice: ['#214e76','#e1f7ff'],
+    earth: ['#374a28','#f2cf8c'], wind: ['#24564e','#e4f7df'] };
+
+  function paintCityEmblem(g, x, y, r, element) {
+    const [base, ink] = CREST_COLORS[element];
+    g.save(); g.translate(x, y); g.scale(r, r);
+    g.fillStyle = '#f1e3c0'; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = base; g.beginPath(); g.arc(0, 0, .92, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = ink; g.lineWidth = .045; g.beginPath(); g.arc(0, 0, .76, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = g.strokeStyle = ink; g.lineWidth = .10; g.lineJoin = g.lineCap = 'round';
+    if (element === 'fire') {
+      g.beginPath(); g.moveTo(0,-.59); g.bezierCurveTo(.10,-.19,.58,-.12,.45,.29);
+      g.bezierCurveTo(.38,.57,-.34,.62,-.45,.24); g.bezierCurveTo(-.52,.07,-.40,-.12,-.28,-.23);
+      g.bezierCurveTo(-.26,-.04,-.15,.02,-.15,-.10); g.bezierCurveTo(-.23,-.33,-.06,-.38,0,-.59); g.fill();
+      g.fillStyle = base; g.beginPath(); g.moveTo(.05,-.01); g.quadraticCurveTo(.45,.42,.04,.43);
+      g.quadraticCurveTo(-.25,.42,.05,-.01); g.fill();
+    } else if (element === 'ice') {
+      for (let i=0;i<6;i++) {
+        g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0,0); g.lineTo(0,-.58);
+        g.moveTo(-.15,-.39); g.lineTo(0,-.25); g.lineTo(.15,-.39); g.stroke(); g.restore();
+      }
+    } else if (element === 'earth') {
+      g.beginPath(); g.moveTo(0,.52); g.lineTo(0,-.33); g.moveTo(0,.15); g.lineTo(-.38,-.16);
+      g.moveTo(0,.02); g.lineTo(.38,-.28); g.moveTo(-.34,.49); g.lineTo(0,.28); g.lineTo(.34,.49); g.stroke();
+      [[0,-.48],[-.40,-.23],[.40,-.37]].forEach(([u,v]) => {
+        g.beginPath(); g.ellipse(u,v,.22,.13,u ? Math.sign(u)*-.65 : -Math.PI/2,0,Math.PI*2); g.fill();
+      });
+    } else {
+      for (let i=0;i<4;i++) {
+        g.save(); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(0,0);
+        g.quadraticCurveTo(.04,-.33,.50,-.43); g.quadraticCurveTo(.47,-.08,.10,.08); g.fill(); g.restore();
+      }
+      g.beginPath(); g.arc(0,0,.12,0,Math.PI*2); g.fill();
+    }
+    g.restore();
+  }
+
+  function atlasArea(run, id, land, road) {
+    const { grid, names, lots, bridges } = CORE_ATLAS[id], pins = {}, roads = [], trees = [], props = [];
+    for (let row=0; row<11; row++) for (let col=0; col<11; col++) {
+      const code = grid[row][col], p = atlasCenter(row,col);
+      if (code !== '#' && code !== '.') pins[code] = p;
+      if (atlasWalk(code)) [[0,1],[1,0]].forEach(([dr,dc]) => {
+        if (atlasWalk(grid[row+dr]?.[col+dc])) roads.push([p,atlasCenter(row+dr,col+dc)]);
+      });
+      const channel = id==='ice' && col===6 && row>=3 && row<=8 || id==='wind' && col===8 && row>=4 && row<=9;
+      if (code === '#' && !channel && !lots.some(([r,c])=>r===row&&c===col) && row>0 && row<10&&col>0&&col<10 && (row*7+col*5)%4!==0) {
+        trees.push([p[0]+(col%2?24:-28),p[1]+(row%2?20:-30),.60+((row*11+col)%5)*.10]);
+        if ((row+col)%3===0) trees.push([p[0]-48,p[1]+38,.57]);
+      }
+    }
+    const [gx,gy] = pins.G, [cx,cy] = pins.C, [tx,ty] = pins.D;
+    roads.push([pins.G,[gx,gy+99]]);
+    const rallied = (run.ralliedLandIds || []).includes(id);
+    const actors = [trainer(gx,gy+59,'The Wildlands','woods',{portal:true,atlasExit:true}),
+      trainer(cx+(id==='fire'||id==='wind'?-60:60),cy+(id==='earth'||id==='wind'?-44:40),road.knight,rallied?'talk':'knight',{person:road.sprite})];
+    const duelCount = Math.max(1, (run.challengers || []).reduce((n,c)=>n+c.members.length,0));
+    challengerActors(run).forEach((a,i) => {
+      const pin = i < 4 ? pins.V : pins.N;
+      actors.push({...a,x:pin[0]+((i%4)-1.5)*31,y:pin[1]+24+Math.floor(i/4)*Math.min(6,20/duelCount)});
+    });
+    const story=run.story || {}, tales=window.CampaignStory, knightedName=(story.knighted || {})[id];
+    if (tales && knightedName && land.sigilEarned && (id!==story.homeLandId||story.ceremonyReady||story.questOneComplete)) {
+      const knight=tales.rivalByName(knightedName);
+      if (knight) actors.push(trainer(cx+48,cy+24,knight.name,'knighted',{person:knight.id,sub:'New Knight of '+road.city}));
+    }
+    if (rallied && land.templeNext && !['LOCKED','DONE'].includes(land.templeNext)) {
+      const steps=land.templeSteps||4, sub=land.templeNext==='LEGENDARY'
+        ? (land.legendary?.name||'The Legendary')+' · Final battle'
+        : 'Trial '+Math.min((land.templeStep||0)+1,steps)+'/'+steps+' · '+(land.templeNext==='SIEGE'?'Siege':'Arena');
+      actors.push(trainer(tx,ty+52,land.templeName||names.D,'temple',{doorway:true,sub}));
+    }
+    // The temple occupies only the northern end of its pinned cell; the open approach is south.
+    props.push({...prop(tx,ty+8,'shrine',158,146,true),atlasTemple:true});
+    lots.forEach(([r,c],i)=>{
+      const [x,y]=atlasCenter(r,c);
+      props.push(i===0 ? prop(x,y+67,'arena',232,201,true) :
+        i===3 ? prop(x,y+42,'fountain',90,69,true) : {...prop(x,y+63,'house',166,146,true),market:i===1});
+    });
+    for (const k of ['T','U','M','Q','R','P','B','X','K','S']) {
+      const [x,y]=pins[k];
+      props.push({ ...prop(x,y,'atlas-setpiece',110,86), token:k, name:names[k] });
+    }
+    return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true,
+      atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads, trees };
+  }
+
   // The Wildlands are a long route: cities sit far apart, with caves, meadows and hamlets between them.
   const WILD_W = 5000;
   const WILD_H = 4200;
@@ -329,6 +404,7 @@
     if (id === 'sanctuary') return sanctuary(run);
     const land = run.currentLand || {};
     const road = ROADS.find(item => item.id === id);
+    if (road && CORE_ATLAS[id]) return atlasArea(run, id, land, road);
     const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
     if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
       // an unnamed duelist of the realm (not a Bob look-alike); the fight and its lines are unchanged
@@ -355,13 +431,12 @@
         : 'Trial ' + Math.min((land.templeStep || 0) + 1, steps) + '/' + steps + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
       actors.push(trainer(745, 352, land.templeName || 'Legendary Temple', 'temple', { doorway: true, sub }));
     }
-    const city = REALM_CITY[id];
     return {
-      id, name: land.name || city?.name || 'Realm City', palette: id, coreCity: !!city, trees: city?.trees,
+      id, name: land.name || 'Realm City', palette: id,
       spawn: [560, 639], actors,
       // City wall (map px): the gate is the pair of pillars on the south road.
       walls: { x0: 40, y0: -40, x1: 1080, y1: 701, gate: [560, 42] },
-      roads: city?.roads || [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
+      roads: [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
       props: [
         prop(560, 192, 'arena', 226, 151, true),
         prop(388, 326, 'house', 128, 116, true),
@@ -418,7 +493,7 @@
       if (changedArea) {
         this.ambushInside = undefined;
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
-        if (arrival) {
+        if (arrival && (!next.atlas || (arrival.atlas === 1 && atlasWalk(atlasCode(next.atlas.grid,arrival.x,arrival.y))))) {
           const b = this.walkBounds(next);
           this.player.x = clamp(arrival.x, b.x0, b.x1);
           this.player.y = clamp(arrival.y, b.y0, b.y1);
@@ -612,7 +687,7 @@
         this.near = nearest;
         this.onPrompt(nearest, nearest && this.actionLabel(nearest));
       }
-      if (!this.skipTerrain && this.moving && nearest?.villageGate &&
+      if (!this.skipTerrain && this.moving && (nearest?.villageGate || nearest?.atlasExit || (this.area.atlas && nearest?.act === 'temple')) &&
           Math.hypot(p.x - nearest.x, p.y - nearest.y) < 18) {
         this.onInteract(nearest.act, nearest);
         return;
@@ -662,6 +737,7 @@
     }
 
     blocked(x, y) {
+      if (this.area.atlas && [-15,15].some(dx => [-15,15].some(dy => !atlasWalk(atlasCode(this.area.atlas.grid,x+dx,y+dy))))) return true;
       if (this.area.indoor) {
         if (x < 76 || x > 564 || y < 132 || y > 572) return true;
         return this.area.props.some(p => Math.abs(x - p.x) < p.w / 2 + 8 && y > p.y - p.d && y < p.y + 9);
@@ -786,18 +862,22 @@
           ctx.stroke(routes);
         });
 
-      if (this.area.coreCity) {
-        // Flat mode uses the same streets and a painted two-ring square at the existing fountain.
-        const fountain = this.area.props.find(p => p.art === 'fountain');
-        const accent = { fire: '#a95636', ice: '#507991', earth: '#6c7446', wind: '#55897d' }[this.area.id];
-        [59, 47, 31].forEach((r, i) => {
-          ctx.beginPath();
-          ctx.arc(fountain.x, fountain.y - 20, r, 0, Math.PI * 2);
-          if (!i) { ctx.fillStyle = road; ctx.fill(); }
-          ctx.strokeStyle = i === 1 ? '#f3e5cb' : accent;
-          ctx.lineWidth = i === 1 ? 3 : 2;
-          ctx.stroke();
+      if (this.area.atlas) {
+        const {grid,pins,bridges,lotCells}=this.area.atlas;
+        grid.forEach((row,r) => [...row].forEach((code,c) => {
+          if (code !== '#' || lotCells.some(([y,x])=>x===c&&y===r)) return;
+          const x=c*ATLAS_PITCH, y=r*ATLAS_PITCH;
+          ctx.fillStyle=dark; ctx.fillRect(x+2,y+2,ATLAS_PITCH-4,ATLAS_PITCH-4);
+          ctx.fillStyle=light; ctx.fillRect(x+6,y+6,ATLAS_PITCH-12,ATLAS_PITCH-20);
+          ctx.fillStyle='#f2e8d474'; ctx.fillRect(x+6,y+6,ATLAS_PITCH-12,3);
+        }));
+        bridges.forEach(([r,c])=>{
+          const [x,y]=atlasCenter(r,c);
+          ctx.fillStyle='#648da0'; ctx.fillRect(x-55,y-28,110,56);
+          ctx.fillStyle='#a98257'; ctx.fillRect(x-43,y-28,86,56);
+          ctx.fillStyle='#e4c296'; for(let k=-24;k<26;k+=8) ctx.fillRect(x-43,y+k,86,2);
         });
+        paintCityEmblem(ctx,pins.C[0],pins.C[1],56,this.area.id);
       }
       if (this.area.lanes) {
         const lanes = new Path2D();
@@ -1015,6 +1095,11 @@
         return;
       }
       if (actor.drawProp) {
+        if (actor.art === 'atlas-setpiece') {
+          const tile = { T:'house', U:'house', M:'house', B:'shrine', X:'house', Q:'waystone', R:'waystone', P:'pillar', K:'sanctuary-gate', S:'sanctuary-gate' }[actor.token];
+          this.paintProp(ctx, {...actor, art:tile}, x-30, y-48);
+          return;
+        }
         if (this.area.indoor) CampaignRooms.prop(ctx, actor, x, y, this.area.theme, this.clock);
         else this.paintProp(ctx, actor, x, y);
         return;
@@ -1174,7 +1259,7 @@
 
     snapshot() {
       return {
-        projection: 'oblique 2.5D', area: this.area.id, indoors: !!this.area.indoor, trail: this.trail?.name || null, player: { x: Math.round(this.player.x), y: Math.round(this.player.y) },
+        projection: 'oblique 2.5D', area: this.area.id, indoors: !!this.area.indoor, trail: this.trail?.name || null, player: { x: Math.round(this.player.x), y: Math.round(this.player.y), ...(this.area.atlas ? { atlas: 1 } : {}) },
         near: this.near?.label || null, running: this.active && !document.hidden, frameScheduled: !!this.frame,
         citizens: (this.area.citizens || []).map(person => {
           const { x, y, walking } = this.citizenPosition(person);
@@ -1197,6 +1282,7 @@
   };
   // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
   AdventureMap.describeArea = describeArea;
+  AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
   window.CampaignAdventureMap = AdventureMap;
 })();

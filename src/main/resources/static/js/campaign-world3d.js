@@ -1004,6 +1004,7 @@
 
   // ------------------------------------------------------------------ scene lifecycle
   World3D.prototype._newScene = function (lookKey, mapW, mapH, seed) {
+    this._atlasSeal = null;
     this._disposeScene();
     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
     var L = this.L = LOOK[lookKey] || LOOK.oasis;
@@ -1112,6 +1113,7 @@
   World3D.prototype._ground = function (kindAt) {
     var S = this.scene, L = this.L;
     var W = this.mapW, H = this.mapH, x, z, k;
+    var seal = this._atlasSeal;
     var lists = { plaza: [], walk: [], road: [], sand: [], grass: [], water: [] };
     var kinds = new Array(W * H);
     var circ = this._circus, circTile = {};
@@ -1209,6 +1211,7 @@
           var nx = p[0] + n[0], nz = p[1] + n[1];
           var t = (nx < 0 || nz < 0 || nx >= W || nz >= H) ? 'sand' : kinds[nz * W + nx];
           var ccx = p[0] + 0.5 + n[0] * 0.45, ccz = p[1] + 0.5 + n[1] * 0.45;
+          if (seal && Math.hypot(ccx - seal[0], ccz - seal[1]) < 1.53) return;
           if (circ && Math.hypot(ccx - circ.x, ccz - circ.z) < circ.r + 0.1) return;   // the disc's own curb ring covers it
           if (t === 'sand' || t === 'grass') {
             curbs.push([p[0] + 0.5 + n[0] * 0.45, p[1] + 0.5 + n[1] * 0.45, n[2]]);
@@ -1654,6 +1657,23 @@
     lintel.castShadow = true;
     S.add(lintel);
     parts.push(door, lintel);
+    if (def.atlasTemple && style) {
+      var self = this;
+      function trim(geo, color, x, yy, z, tilt) {
+        var m = self._paperPiece(geo, color);
+        m.position.set(x, yy, z); m.rotation.z = tilt || 0;
+        m.castShadow = true; S.add(m); parts.push(m);
+      }
+      [-1,1].forEach(function (sign) {
+        var x = cx + sign * 1.10;
+        trim(new THREE.BoxGeometry(.23,2.31,.38), style.banner, x,1.20,fz+.05);
+        trim(new THREE.BoxGeometry(.36,.12,.46), style.accent, x,2.34,fz+.05);
+        if (style.fountain === 'crystal') trim(new THREE.ConeGeometry(.48,2.9,4),style.accent,x,3.16,cz,-sign*.08);
+        else if (style.fountain === 'sail') trim(new THREE.BoxGeometry(.44,3.2,.14),style.accent,x,3.32,cz,sign*.33);
+        else if (style.fountain === 'grove') trim(new THREE.BoxGeometry(.36,2.7,.48),'#916644',x,2.40,cz,sign*.42);
+        else trim(new THREE.BoxGeometry(.38,2.52,.56),style.banner,x,2.22,cz,0);
+      });
+    }
     var glowL = new THREE.PointLight(col('#ffb860'), 0.9, 4.5, 1.8);
     glowL.position.set(cx, 0.9, fz + 0.5);
     S.add(glowL);
@@ -1756,12 +1776,13 @@
         var fl = new THREE.PointLight(col('#ffa040'), 0.9, 5, 1.8); fl.position.set(bxp, 1.6, bzp); S.add(fl); self.lampLights.push(fl);
         self.circles.push({ x: bxp, z: bzp, r: 0.32 });
       });
-      var carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3.2), new THREE.MeshLambertMaterial({ map: srgb(canvasTex(24, 64, function (g) {
+      var carpetLength = def.atlas ? 1.35 : 3.2;
+      var carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.2, carpetLength), new THREE.MeshLambertMaterial({ map: srgb(canvasTex(24, 64, function (g) {
         g.fillStyle = '#c9a24a'; g.fillRect(0, 0, 24, 64);
         g.fillStyle = cityStyle ? cityStyle.banner : '#a8322a'; g.fillRect(3, 0, 18, 64);
         g.fillStyle = 'rgba(255,220,150,.25)'; for (var cy2 = 4; cy2 < 64; cy2 += 8) g.fillRect(11, cy2, 2, 3);
       })) }));
-      carpet.rotation.x = -Math.PI / 2; carpet.position.set(cx, 0.03, gz + 1.65); carpet.receiveShadow = true; S.add(carpet); parts.push(carpet);
+      carpet.rotation.x = -Math.PI / 2; carpet.position.set(cx, 0.03, gz + carpetLength / 2 + .05); carpet.receiveShadow = true; S.add(carpet); parts.push(carpet);
       var am = new THREE.Mesh(kitA.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
       am.castShadow = am.receiveShadow = true; S.add(am); parts.push(am);
     }
@@ -2185,6 +2206,107 @@
       }
     }));
   }
+
+  /** Build steps only on non-road parcels. Closed K and S tiles stay physical, not story hooks. */
+  World3D.prototype._atlasTerrain = function (area, S) {
+    var self = this, data = area.atlas, L = this.L, kit = new KitMesh(), pitch = 200 / S;
+    var cloth = area.id, layers = {
+      fire: ['#52403d','#8a533e','#bd7745'], ice:['#596d8b','#91abc4','#e4eef5'],
+      earth:['#795638','#9f744b','#9ca86a'], wind:['#797f76','#b3ac91','#b9c48a']
+    }[cloth];
+    var lots = new Set(data.lotCells.map(function (p) { return p.join(','); }));
+    data.grid.forEach(function (row, r) {
+      row.split('').forEach(function (code, c) {
+        var x0=c*pitch,z0=r*pitch,x=x0+pitch/2,z=z0+pitch/2;
+        if (code === '#' || code === 'K' || code === 'S') self._solidRect(x0,z0,x0+pitch,z0+pitch);
+        if (code !== '#' || lots.has(r+','+c)) return;
+        function solidAt(rr, cc) {
+          return data.grid[rr] && data.grid[rr][cc] === '#' && !lots.has(rr+','+cc);
+        }
+        var sides = [[0,-1],[-1,0],[1,0],[0,1]].map(function (d) { return solidAt(r+d[0],c+d[1]); });
+        var seam = sides.every(Boolean);
+        // Broader tiers follow the ranges, not an alternating height on every grid square.
+        var tier = Math.floor((10-r)/3) + (c>7 && cloth==='wind'?1:0);
+        var h = .39 + tier*.25, w = pitch, c1=layers[0], c2=layers[1], c3=layers[2];
+        if ((cloth==='ice' && c===6 && r>=3 && r<=8) || (cloth==='wind' && c===8 && r>=4 && r<=9)) {
+          kit.box(w,.08,w,x,.045,z,cloth==='ice'?'#72adcb':'#6b9ea5');
+          kit.box(w*.82,.018,.09,x,.091,z-.67,'#c4e8ea');
+          kit.box(w*.54,.018,.06,x+.21,.091,z+.58,'#dae9e0'); return;
+        }
+        // Cut edges recede only along a trail. Adjacent pieces sit flush to make unbroken slopes.
+        var left=sides[1]?0:.19,right=sides[2]?0:.19,back=sides[0]?0:.14,front=sides[3]?0:.20;
+        kit.box(w,h,w,x,h/2,z,c1);
+        kit.box(w-.5*(left+right),.16,w-.5*(back+front),x+(left-right)*.25,h+.08,z+(back-front)*.25,c2);
+        kit.box(w-left-right,.08,w-back-front,x+(left-right)/2,h+.20,z+(back-front)/2,c3);
+        if (!sides[3]) kit.box(w-left-right,.055,.045,x+(left-right)/2,h+.21,z+w/2-front,'#eedcbb');
+        if (!seam && (hash(cloth+r+':'+c)%4===0)) {
+          var slant = cloth==='earth'?.10:.18;
+          kit.box(1.14,.09,.69,x+w*.13,h+.29,z-w*.13,c2,0,slant);
+        }
+      });
+    });
+    data.bridges.forEach(function (p) {
+      var r=p[0], c=p[1], x=(c+.5)*pitch,z=(r+.5)*pitch;
+      var east=data.grid[r][c+1]&&!/[#KS]/.test(data.grid[r][c+1]);
+      var west=data.grid[r][c-1]&&!/[#KS]/.test(data.grid[r][c-1]);
+      var cross=!!(east&&west), wood=cloth==='ice'?'#a28365':'#bc985d';
+      for (var b=-5;b<=5;b++) {
+        kit.box(cross?.17:2.35,.065,cross?2.35:.17,x+(cross?b*.19:0),.035,z+(cross?0:b*.19),b%3?wood:'#d5b487');
+      }
+      [-1,1].forEach(function (d) {
+        if (cross) kit.box(2.3,.22,.10,x,.13,z+d*1.22,layers[0]);
+        else kit.box(.10,.22,2.3,x+d*1.22,.13,z,layers[0]);
+      });
+    });
+    var mesh = new THREE.Mesh(kit.geometry(),new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
+    mesh.castShadow=mesh.receiveShadow=true; this.scene.add(mesh);
+  };
+
+  /** Visual landmarks reuse the existing house / cut-paper mesh kit without promising unbuilt quest interactions. */
+  World3D.prototype._atlasSetpiece = function (p, S, theme) {
+    var x=p.x/S, z=p.y/S, token=p.token, self=this, style=this.L.cityStyle;
+    if ('TUMX'.indexOf(token)>=0 || (token==='B'&&style.fountain==='forge')) {
+      // Build in the corners of the marker cell; keep all four possible road exits open.
+      var n=token==='T'||token==='U'?2:1;
+      for (var i=0;i<n;i++) {
+        var dx=i===0?-2.35:.92;
+        this._house({id:'atlas-'+token+'-'+i,x:x+dx,z:z-2.35,w:1.43,d:1.43,wallH:1.35,theme:theme});
+        this._popOnly.push(this.buildings.pop());
+      }
+      return;
+    }
+    var kit=new KitMesh();
+    if (token==='K'||token==='S') {
+      [-1,1].forEach(function (side) {
+        var isSide=style.fountain==='forge'||style.fountain==='sail'||token==='S';
+        kit.box(.34,1.77,.34,x+(isSide?0:side*1.12),.89,z+(isSide?side*1.12:0),style.banner);
+        kit.box(.45,.10,.45,x+(isSide?0:side*1.12),1.8,z+(isSide?side*1.12:0),style.accent);
+      });
+      var along=style.fountain==='forge'||style.fountain==='sail'||token==='S';
+      kit.box(along?.22:2.45,.14,along?2.45:.22,x,1.03,z,style.accent);
+      kit.box(along?.30:2.45,.18,along?2.45:.30,x,.40,z,style.banner);
+    } else if (token==='B') {
+      // Small cliff entrance tucked off the trail; build no collision on the centerline.
+      var dx=1.63,dz=-1.4;
+      kit.box(1.60,1.54,1.28,x+dx,.77,z+dz,'#665d54');
+      kit.box(.83,1.09,.05,x+dx,.55,z+dz+.66,'#17171a');
+      kit.box(1.65,.26,1.46,x+dx,1.61,z+dz,style.accent);
+      this._solidRect(x+1.0,z-2,x+2.5,z-.89);
+    } else {
+      // The local skill, replay trial and side-quest pins have a visual waypoint; no shop or battle is invented.
+      kit.box(.46,.68,.39,x+1.45,.34,z-1.30,style.banner);
+      kit.box(.64,.12,.55,x+1.45,.70,z-1.30,style.accent);
+    }
+    var m=new THREE.Mesh(kit.geometry(),new THREE.MeshLambertMaterial({vertexColors:true}));
+    m.castShadow=m.receiveShadow=true; self.scene.add(m);
+  };
+
+  World3D.prototype._atlasCrest = function (x, z, id) {
+    var tex=srgb(canvasTex(96,96,function(g) { root.CampaignAdventureMap.paintCityEmblem(g,48,48,47,id); }));
+    var m=new THREE.Mesh(new THREE.CircleGeometry(1.40,48),new THREE.MeshLambertMaterial({map:tex}));
+    m.name='atlas-crest-'+id; m.rotation.x=-Math.PI/2; m.position.set(x,.039,z); m.receiveShadow=true;
+    this.scene.add(m);
+  };
 
   /** A low, walkable paper inlay around a core city's existing fountain. */
   World3D.prototype._cityMedallion = function (x, z) {
@@ -3465,7 +3587,7 @@
    */
   function exploreFor(area) {
     if (area.indoor) return null;
-    if (area.village) return { pad: { l: 0, t: 0, r: 0, b: 0 } };
+    if (area.village || area.atlas) return { pad: { l: 0, t: 0, r: 0, b: 0 } };
     var W = area.width || 1120, H = area.height || 820;
     if (area.id === 'wildlands') {
       // A long route, not a town square: cities are 30-40 tiles apart with caves, Siegeling meadows and hamlets between.
@@ -3561,6 +3683,13 @@
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
     this._newScene(area.coreCity && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
+    if (area.atlas) {
+      var atlas = area.atlas;
+      ['T','U','B','D','M','Q','R'].forEach(function (k) {
+        var pos = atlas.pins[k];
+        self.pois.push({ kind:'landmark', name:atlas.names[k], x:pos[0]/S, z:pos[1]/S });
+      });
+    }
     var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
     var aprops = (area.props || []).filter(function (p) { return !p.flatOnly; }), aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
     // Redesign phase 4: Sanctuary's centre is a round plaza (the circus) inside the loop road, with the fountain and
@@ -3624,7 +3753,7 @@
       var door = [o.x, o.y + 110], to = roadNear(door[0], door[1]);
       if (to) paths.push([door, to]);
     });
-    if (city && !area.village) {
+    if (city && !area.village && !area.atlas) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
       var blockers = aprops.map(function (q) { return [q.x - q.w / 2, q.y - q.h, q.x + q.w / 2, q.y]; });
@@ -3655,19 +3784,21 @@
         }
       }
     }
+    this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
     this._ground(function (x, z) {
       var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 73 + z * 151) % 17 - 8) * 1.4;
       // City streets are exact (no edge wobble): a wobbled tile on the street's half-width line left holes in the paving.
       var best = roadD(px, py) + (city ? 0 : wob), pbest = 1e9;
       paths.forEach(function (pt) { pbest = Math.min(pbest, segDist(px, py, pt[0], pt[1])); });
       for (var qi = 0; qi < ex.ponds.length; qi++) if (Math.hypot(px - ex.ponds[qi][0], py - ex.ponds[qi][1] ) < ex.ponds[qi][2] + wob * 0.5) return 'water';
-      if (best <= 30) return city ? 'plaza' : 'road';
+      if (best <= (area.atlas ? 45 : 30)) return city ? 'plaza' : 'road';
       if (city) { if (pbest <= 22) return 'walk'; }
       else if (best <= 52 || pbest <= 24) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
+    if (area.atlas) this._atlasTerrain(area, S);
     // Build the roadside villages before scattering trees.
     var crng = rng(hash(area.id) + 77);
     ex.pois.forEach(function (o) {
@@ -3677,7 +3808,9 @@
     var theme = L.cityStyle ? L.cityStyle.house : area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     aprops.forEach(function (p, i) {
       var id = area.id + '-' + p.art + i, cx = p.x / S, bz = p.y / S, tw = p.w / S, th = p.h / S;
-      if (p.art === 'house') {
+      if (p.art === 'atlas-setpiece') {
+        self._atlasSetpiece(p, S, theme);
+      } else if (p.art === 'house') {
         var w = Math.max(3, Math.min(6, Math.round(tw * 0.85))), d = Math.max(3, Math.min(5, Math.round(th * 0.6)));
         self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme,
           awning: p.market ? ['#426c57', '#f4e8d0'] : null });
@@ -3685,10 +3818,10 @@
       } else if (p.art === 'campfire') {
         self._camp(cx, bz - 0.6, true);
       } else if (p.art === 'arena') {
-        self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: L.cityStyle ? L.cityStyle.banner : area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a' });
+        self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: L.cityStyle ? L.cityStyle.banner : area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a', atlas: !!area.atlas });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'shrine') {
-        self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
+        self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4, atlasTemple: p.atlasTemple });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'fountain') {
         if (circus) self._fountain(circus.x / S, circus.y / S);
@@ -3710,7 +3843,10 @@
       }
     });
     if (area.walls) this._cityWalls(area.walls, S, area.palette);
-    if (circus) this._roundPlaza();
+    if (area.atlas) {
+      var seal = area.atlas.pins.C;
+      this._atlasCrest(seal[0] / S, seal[1] / S, area.id);
+    } else if (circus) this._roundPlaza();
     else if (area.walls && L.fineSetts) this._crest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2);
     fillers.forEach(function (f, i) {
       var x0 = Math.round(f.rect[0] / S), z0 = Math.round(f.rect[1] / S);
@@ -3897,6 +4033,11 @@
         if (L.paperHouses && !caveDoor) self._shopDress(a.roomId, x, z);   // redesign phase 3: each shop dressed as itself
         self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z, snap: true, noDoor: caveDoor,
           glow: a.act === 'temple' || a.act === 'ceremony' ? '#ffe08a' : undefined });
+        return;
+      }
+      if (a.atlasExit) {
+        self._wallGate({id:actorId,act:a.act,label:a.label,sub:'Leave the region'},
+          { gate:[a.x,60],y1:a.y+20 }, S, area.palette);
         return;
       }
       if (a.act === 'woods' && area.walls && city) {
