@@ -170,6 +170,29 @@ public final class CampaignContent {
     public static final int TEMPLE_WARDEN_LEVEL = 4;
     public static final int TEMPLE_WARDEN_EXTRA = 1;
 
+    // ---- Sigil fights scale with the Arena party ----------------------------------------------------------------
+    // Three Siegelings is the expected party, one is near impossible without a strong setup, and two is hard.
+    // Bigger parties face more escorts and extra health so a full ArenaTeam still has a real fight. Index =
+    // party size (1..ARENA_PARTY_MAX, a bigger party counts as the max); tuned with SigilBalanceSimTest against
+    // the targets 1: ~0%, 2: ~25%, 3: ~60%, 4-5: ~65-70% wins (see progress.md, December 11, 2026).
+
+    /** Siegelings beside the Legendary (the board holds five a side, so four at most). */
+    static final int[] LEGENDARY_ESCORTS_BY_PARTY = {2, 2, 1, 1, 2, 2};
+    /** Extra max health for the Legendary itself; the enemy side's starting health grows by the same amount. */
+    static final int[] LEGENDARY_WARD_BY_PARTY = {0, 0, 0, 0, 0, 4};
+    /** Extra max health for each escort. */
+    static final int[] LEGENDARY_ESCORT_WARD_BY_PARTY = {0, 0, 5, 0, 0, 8};
+
+    private static int byParty(int[] table, int partySize) {
+        return table[Math.max(1, Math.min(table.length - 1, partySize))];
+    }
+
+    public static int legendaryEscorts(int partySize) { return byParty(LEGENDARY_ESCORTS_BY_PARTY, partySize); }
+
+    public static int legendaryWard(int partySize) { return byParty(LEGENDARY_WARD_BY_PARTY, partySize); }
+
+    public static int legendaryEscortWard(int partySize) { return byParty(LEGENDARY_ESCORT_WARD_BY_PARTY, partySize); }
+
     public static final Map<String, String> TEMPLE_NAME_BY_LAND = Map.of(
             "ice", "Glacier Temple",
             "earth", "Rootheart Temple",

@@ -97,6 +97,31 @@ class CampaignServiceTest {
     }
 
     @Test
+    void sigilFightsScaleWithPartySize() {
+        // One and two get the tougher two-escort or warded fight, three is the expected party, four and five add
+        // escorts and health. Parties above the Arena max count as the max.
+        assertEquals(2, CampaignContent.legendaryEscorts(1));
+        assertEquals(1, CampaignContent.legendaryEscorts(2));
+        assertEquals(1, CampaignContent.legendaryEscorts(3));
+        assertEquals(2, CampaignContent.legendaryEscorts(4));
+        assertEquals(CampaignContent.legendaryEscorts(CampaignRun.ARENA_PARTY_MAX), CampaignContent.legendaryEscorts(9));
+        assertEquals(CampaignContent.legendaryEscorts(1), CampaignContent.legendaryEscorts(0));
+        assertTrue(CampaignContent.legendaryEscorts(CampaignRun.ARENA_PARTY_MAX) + 1 <= CampaignRun.ARENA_PARTY_MAX);
+        assertTrue(CampaignContent.legendaryWard(5) > CampaignContent.legendaryWard(3));
+
+        com.sieglings.model.SieglingCard legend = new com.sieglings.model.SieglingCard();
+        legend.setRarity(com.sieglings.model.enums.Rarity.LEGENDARY);
+        com.sieglings.model.SieglingCard escort = new com.sieglings.model.SieglingCard();
+        escort.setRarity(com.sieglings.model.enums.Rarity.COMMON);
+        List<GameService.GauntletPlacement> board = List.of(
+                new GameService.GauntletPlacement(legend, 0, 2), new GameService.GauntletPlacement(escort, 0, 1),
+                new GameService.GauntletPlacement(escort, 0, 3));
+        assertEquals(0, CampaignService.legendaryWardTotal(board, 3));
+        assertEquals(CampaignContent.legendaryWard(5) + 2 * CampaignContent.legendaryEscortWard(5),
+                CampaignService.legendaryWardTotal(board, 5));
+    }
+
+    @Test
     void startSeedsSquireRosterAndHomeLand() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertEquals(CampaignRun.Phase.WORLD, run.phase);
