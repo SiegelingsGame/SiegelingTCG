@@ -219,14 +219,35 @@
       roof: ['#68814b', '#52663b', '#8d915a'], crest: 4 },
     wind: { base: 'verdant', fountain: 'sail', stone: ['#ded5a9', '#c5c89f', '#efebc9', '#b2b68e'], mortar: '#67795e',
       walkTint: '#a3bba6', banner: '#45877c', accent: '#b0eed4', house: 'timber',
-      roof: ['#518577', '#3d6b65', '#72a396'], crest: 5 }
+      roof: ['#518577', '#3d6b65', '#72a396'], crest: 5 },
+    // The Outer Knight towns (OUTER_REGION_PAPER_POPOUT.md palettes). `look` adjusts the base scene; `outer` turns
+    // every gate barrier across an east-west lane, which is how all eight of their gate cells run.
+    water: { base: 'tide', fountain: 'conch', stone: ['#e2dcc6', '#d1c9b0', '#efe9d6', '#c2b99e'], mortar: '#6b8789',
+      walkTint: '#a6c0bb', banner: '#2f6f9a', accent: '#f08a6c', house: 'stone',
+      roof: ['#3f86a8', '#2f6a8c', '#64a8bd'], crest: 7, outer: true,
+      look: { sky: '#b7dfe4', fog: '#c4e2e0' } },
+    metal: { base: 'verdant', fountain: 'gear', stone: ['#bfc1bb', '#adb0a9', '#cfd1cb', '#9da09a'], mortar: '#545a5b',
+      walkTint: '#9ca39b', banner: '#46525c', accent: '#c98a52', house: 'stone',
+      roof: ['#5c7268', '#475a52', '#7d9488'], crest: 8, outer: true,
+      look: { grass: ['#8d9a7a', '#808d6e', '#9aa787', '#72805f'], sand: ['#aaa594', '#9e9988', '#b7b2a2', '#908b7a'],
+        sky: '#cfd0c4', fog: '#c9cbbf', sun: '#ffe6bf', edge: 'pine' } },
+    electric: { base: 'frost', fountain: 'relay', stone: ['#d6d5e0', '#c5c4d2', '#e5e4ec', '#b6b5c6'], mortar: '#5a5f86',
+      walkTint: '#a7aac4', banner: '#33487f', accent: '#e8c24c', house: 'stone',
+      roof: ['#3f62a0', '#2f4d84', '#5a7fba'], crest: 9, outer: true,
+      look: { grass: ['#8f97b8', '#848dae', '#9ca3c4', '#7880a2'], sand: ['#a7a5c2', '#9c9ab8', '#b3b1cc', '#908eae'],
+        sky: '#a4abd4', fog: '#b3b6d8', sun: '#fff2d6', leaf: ['#5f7d8a', '#6b8a96', '#536f7c', '#7a99a4'] } },
+    poison: { base: 'verdant', fountain: 'fen', stone: ['#e5dbbf', '#d7ccae', '#eee5ce', '#c8bc9c'], mortar: '#665a43',
+      walkTint: '#aea585', banner: '#6c3c69', accent: '#7cc8a4', house: 'timber',
+      roof: ['#6c3c69', '#572f55', '#8a5686'], crest: 10, outer: true,
+      look: { grass: ['#7b8848', '#6f7c3e', '#889554', '#627036'], sand: ['#b0a67a', '#a49a6e', '#bcb286', '#968c62'],
+        sky: '#cdcaa6', fog: '#bec6a0', leaf: ['#5f7a34', '#6e8a3e', '#506a2c', '#7f9a4a'] } }
   };
   Object.keys(CITY_PALETTES).forEach(function (element) {
     var C = CITY_PALETTES[element];
     LOOK[element + 'City'] = Object.assign({}, LOOK[C.base], {
       stone: C.stone, mortar: C.mortar, walkTint: C.walkTint, fineSetts: true, paperHouses: true, cityStyle: C
     }, element === 'wind' ? { sky: '#c3e0df', fog: '#cfdfd3', sun: '#fff4d8' }
-      : element === 'fire' ? { sky: '#e5ab7d', fog: '#e5b48d', edge: 'tree' } : {});
+      : element === 'fire' ? { sky: '#e5ab7d', fog: '#e5b48d', edge: 'tree' } : C.look || {});
   });
 
   // Interiors: dusk-dim room, warm lamplight, no horizon. Shares the oasis palette for the shared builders.
@@ -1671,7 +1692,15 @@
         if (style.fountain === 'crystal') trim(new THREE.ConeGeometry(.48,2.9,4),style.accent,x,3.16,cz,-sign*.08);
         else if (style.fountain === 'sail') trim(new THREE.BoxGeometry(.44,3.2,.14),style.accent,x,3.32,cz,sign*.33);
         else if (style.fountain === 'grove') trim(new THREE.BoxGeometry(.36,2.7,.48),'#916644',x,2.40,cz,sign*.42);
-        else trim(new THREE.BoxGeometry(.38,2.52,.56),style.banner,x,2.22,cz,0);
+        else if (style.fountain === 'conch') trim(new THREE.ConeGeometry(.40,2.5,7),style.accent,x,3.00,cz,-sign*.16);
+        else if (style.fountain === 'gear') {
+          trim(new THREE.BoxGeometry(.44,2.9,.44),'#5d6466',x,2.45,cz,0);
+          trim(new THREE.BoxGeometry(.56,.16,.56),style.accent,x,3.95,cz,0);
+        } else if (style.fountain === 'relay') trim(new THREE.CylinderGeometry(.06,.11,3.7,6),style.accent,x,3.30,cz,sign*.05);
+        else if (style.fountain === 'fen') {
+          trim(new THREE.BoxGeometry(.26,2.5,.26),style.stone[2],x,2.25,cz,0);
+          trim(new THREE.ConeGeometry(.52,.36,10),style.banner,x,3.62,cz,0);
+        } else trim(new THREE.BoxGeometry(.38,2.52,.56),style.banner,x,2.22,cz,0);
       });
     }
     var glowL = new THREE.PointLight(col('#ffb860'), 0.9, 4.5, 1.8);
@@ -1865,7 +1894,8 @@
    */
   var WALL_PAPER = {
     city: ['#efe4c8', '#b0563c'], fire: ['#f0c79c', '#9c3b22'], ice: ['#e6eef6', '#4f6f9c'],
-    earth: ['#dcc89e', '#5d7a3a'], wind: ['#e7f0d8', '#3f8a7a']
+    earth: ['#dcc89e', '#5d7a3a'], wind: ['#e7f0d8', '#3f8a7a'],
+    water: ['#e4eee8', '#2f6f9a'], metal: ['#d6d8d2', '#46525c'], electric: ['#e2e1ec', '#33487f'], poison: ['#ebe3c8', '#6c3c69']
   };
   World3D.prototype._cityWalls = function (w, S, palette) {
     var self = this, look = WALL_PAPER[palette] || WALL_PAPER.city, T = 0.5, H = 2.1, M = 0.36, CHUNK = 6;
@@ -2258,11 +2288,11 @@
     var kit=new KitMesh();
     if (token==='K'||token==='S') {
       [-1,1].forEach(function (side) {
-        var isSide=style.fountain==='forge'||style.fountain==='sail'||token==='S';
+        var isSide=style.outer||style.fountain==='forge'||style.fountain==='sail'||token==='S';
         kit.box(.34,1.77,.34,x+(isSide?0:side*1.12),.89,z+(isSide?side*1.12:0),style.banner);
         kit.box(.45,.10,.45,x+(isSide?0:side*1.12),1.8,z+(isSide?side*1.12:0),style.accent);
       });
-      var along=style.fountain==='forge'||style.fountain==='sail'||token==='S';
+      var along=style.outer||style.fountain==='forge'||style.fountain==='sail'||token==='S';
       kit.box(along?.22:2.45,.14,along?2.45:.22,x,1.03,z,style.accent);
       kit.box(along?.30:2.45,.18,along?2.45:.30,x,.40,z,style.banner);
     } else if (token==='B') {
@@ -2771,6 +2801,42 @@
         rootPart.rotation.y = Math.PI / 2 - a;
       }
       piece(new THREE.IcosahedronGeometry(0.64, 0), '#87a653', 0, 1.65, 0);
+    } else if (style.fountain === 'conch') {
+      // Tideglass: a coral-lipped conch lying on a shallow tide basin, with two curls of folded spray.
+      var shell = piece(new THREE.ConeGeometry(0.5, 1.45, 9), '#f4dfc9', 0.12, 0.95, 0);
+      shell.rotation.z = -1.2;
+      var lip = piece(new THREE.SphereGeometry(0.42, 10, 8), accent, -0.42, 0.86, 0);
+      lip.scale.set(0.55, 0.95, 0.9);
+      [-1, 1].forEach(function (sd) {
+        var spray = piece(new THREE.OctahedronGeometry(0.22), '#cfeff2', -0.5, 1.32 + (sd + 1) * 0.12, sd * 0.28);
+        spray.scale.set(0.6, 1.5, 0.6); spray.rotation.x = sd * 0.4;
+      });
+    } else if (style.fountain === 'gear') {
+      // Ironhold: an upright gunmetal gear on a copper axle stand.
+      piece(new THREE.BoxGeometry(0.34, 0.9, 0.34), '#5d6466', 0, 0.9, 0);
+      var wheel = piece(new THREE.CylinderGeometry(0.58, 0.58, 0.2, 16), banner, 0, 1.55, 0);
+      wheel.rotation.x = Math.PI / 2;
+      for (var t = 0; t < 8; t++) {
+        var ta = t * Math.PI / 4, tooth = piece(new THREE.BoxGeometry(0.2, 0.24, 0.2), banner, Math.cos(ta) * 0.68, 1.55 + Math.sin(ta) * 0.68, 0);
+        tooth.rotation.z = ta;
+      }
+      var hub = piece(new THREE.CylinderGeometry(0.2, 0.2, 0.28, 10), accent, 0, 1.55, 0);
+      hub.rotation.x = Math.PI / 2;
+    } else if (style.fountain === 'relay') {
+      // Stormspire: a brass relay mast with three collector rings and a folded bolt on top.
+      piece(new THREE.CylinderGeometry(0.08, 0.15, 1.9, 8), '#6f6f86', 0, 1.4, 0);
+      [0.34, 0.27, 0.2].forEach(function (rr, ri) {
+        piece(new THREE.CylinderGeometry(rr, rr, 0.06, 14), accent, 0, 1.05 + ri * 0.42, 0);
+      });
+      var bolt = piece(new THREE.OctahedronGeometry(0.3), accent, 0, 2.55, 0);
+      bolt.scale.set(0.5, 1.4, 0.35); bolt.rotation.z = 0.3;
+    } else if (style.fountain === 'fen') {
+      // Venomfen: a cluster of plum fen caps with jade spots over the basin.
+      [[0, 0, 1.1, 0.5], [-0.42, 0.18, 0.78, 0.36], [0.4, -0.12, 0.86, 0.38]].forEach(function (m) {
+        piece(new THREE.CylinderGeometry(0.09, 0.13, m[2] - 0.5, 7), '#efe6ce', m[0], 0.5 + (m[2] - 0.5) / 2, m[1]);
+        piece(new THREE.ConeGeometry(m[3], m[3] * 0.62, 10), banner, m[0], m[2] + 0.05, m[1]);
+        piece(new THREE.SphereGeometry(m[3] * 0.18, 6, 5), accent, m[0] + m[3] * 0.35, m[2] + 0.02, m[1] + m[3] * 0.2);
+      });
     } else {
       // Zephyr Reach: a four-sail wind sculpture, static in reduced-motion mode as well.
       piece(new THREE.CylinderGeometry(0.12, 0.28, 1.18, 8), '#8f835f', 0, 1.07, 0);
@@ -3801,7 +3867,8 @@
         self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: L.cityStyle ? L.cityStyle.banner : area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a', atlas: !!area.atlas });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'shrine') {
-        self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4, atlasTemple: p.atlasTemple });
+        if (p.slim) self._pyramid({ id: id, x: cx - 1.5, z: bz - 3, w: 3, d: 3, atlasTemple: p.atlasTemple });
+        else self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4, atlasTemple: p.atlasTemple });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'fountain') {
         if (circus) self._fountain(circus.x / S, circus.y / S);
