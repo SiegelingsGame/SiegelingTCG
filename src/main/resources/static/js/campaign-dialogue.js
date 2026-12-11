@@ -396,7 +396,7 @@
       }
     };
   }
-  var SIEGE_HOW = 'In a Siege your three Siegelings stand left, centre and right. Each turn you get AP to play cards: ' +
+  var SIEGE_HOW = 'In a Siege your Siegelings stand side by side, up to three of them. Each turn you get AP to play cards: ' +
     'drag one onto a foe to hit it. When your AP is spent, End Turn and my team answers. I will talk you through it.';
   // Raider ambushes (caves and the open Wildlands). Each raider prefers one way to fight, and says so: a Siege raider
   // wants to battle it out the old way (three against three), an Arena raider wants a strategic challenge on a board.

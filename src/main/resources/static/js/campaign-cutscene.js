@@ -6,7 +6,7 @@
  *
  * CampaignCutscene.play({
  *   backdrop: url, ctx: { key: text },              // {key} in a line is filled from ctx
- *   cast: { id: { name, img, card?, late?, sky? } | { name, actions } },
+ *   cast: { id: { name, img, card?, late?, sky? } | { name, actions } },   // no img and no actions: a blank silhouette
  *                                                   // img: a still (stage.webp), card: frame it as a card; actions: a
  *                                                   // rival's actions.webp; late: off stage until they speak or enter;
  *                                                   // sky: stands in the sky above the stage (Cosmosis)
@@ -58,8 +58,12 @@
     } else if (who.card) {
       f.classList.add('is-card');
       f.innerHTML = '<div class="cs-card"><img alt="" src="' + esc(who.img) + '"></div>';
-    } else {
+    } else if (who.img) {
       f.innerHTML = '<img alt="" src="' + esc(who.img) + '">';
+    } else {
+      // No art yet (a Knight without a card picture): a plain paper silhouette, so nobody stands in as someone else.
+      f.classList.add('is-blank');
+      f.innerHTML = '<div class="cs-blank" aria-hidden="true"></div>';
     }
     if (who.sky) f.insertAdjacentHTML('afterbegin', '<i class="cs-halo" aria-hidden="true"></i>');
     if (who.name && !who.sky) f.insertAdjacentHTML('beforeend', '<span class="cs-name">' + esc(who.name) + '</span>');

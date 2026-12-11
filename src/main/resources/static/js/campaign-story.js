@@ -45,7 +45,7 @@
    * nothing played yet), 'played' (round 1 after a card), a round number (that round and later until the next
    * tip), 'won'. {foil} is the rival's name. */
   var SPAR_TIPS = [
-    { when: 'start', text: 'First Siege? Easy. Your Siegelings stand left, centre and right, and you get AP every turn. Drag an attack card onto one of my Siegelings to play it.' },
+    { when: 'start', text: 'First Siege? Easy. Your team lines up across the front, up to three side by side once you have them, and you get AP every turn. Drag an attack card onto one of my Siegelings to play it.' },
     { when: 'played', text: 'Nice hit! Spend what AP is worth spending, then tap End Turn. My team moves after that.' },
     { when: 2, text: 'See the marks over my Siegelings? That is their intent: what they do next and who they hit. Take down the one aiming at you first.' },
     { when: 3, text: 'Your Knight charges every turn, faster if you bank AP. When he glows, unleash his Ultimate!' },

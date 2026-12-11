@@ -3064,7 +3064,7 @@
           window.AdventureBattleResults.show({
             mode: 'siege',
             theme: run.land && run.land.id,
-            location: run.land && run.land.name,
+            location: (results && results.location) || (run.land && run.land.name),
             encounter: results && results.encounter,
             outcome: battle.phase === 'WON' ? 'WIN' : 'LOSS',
             summary: results && results.summary,
@@ -7405,8 +7405,20 @@
     } else {
       highlightTargets(null);
       highlightKnightTargets(null);
-      hint.textContent = 'Drag a card onto the battlefield to play it (' + b.actionPoints + ' AP left), or End Turn.';
+      hint.textContent = noPlayHint(b) || 'Drag a card onto the battlefield to play it (' + b.actionPoints + ' AP left), or End Turn.';
     }
+  }
+
+  /** When no card in hand can be played (say the only Siegeling is stunned), the hint says so instead of asking for one. */
+  function noPlayHint(b) {
+    var hand = b.hand || [];
+    if (!hand.length || hand.some(function (c) { return c.playable; })) return '';
+    var up = (b.allies || []).filter(function (u) { return u.alive; });
+    var stunned = up.filter(isStunned);
+    if (up.length && stunned.length === up.length) {
+      return (up.length === 1 ? up[0].name + ' is' : 'Your team is') + ' stunned and skips this turn. Tap End Turn.';
+    }
+    return 'No card can be played right now. Tap End Turn.';
   }
 
   function highlightKnightTargets(item) {
@@ -8669,7 +8681,7 @@
     else if (aim) hint.textContent = aimNeedsTarget(aim, b)
       ? (sfab.aimTargetId ? 'Play to confirm, or tap another target' : 'Tap a glowing ' + (aim.target === 'ENEMY_SINGLE' ? 'enemy' : 'ally'))
       : 'Play to confirm';
-    else hint.textContent = 'Tap or drag a card · ' + b.actionPoints + ' AP left';
+    else hint.textContent = noPlayHint(b) || 'Tap or drag a card · ' + b.actionPoints + ' AP left';
     if (aim) renderAimPanel(aim, b); else $('aimPanel').classList.add('hidden');
     if (sfab.menu === 'knight') { renderBattleMenu(); fitBattleMenuTray(); }
     syncBattleMenuWings();

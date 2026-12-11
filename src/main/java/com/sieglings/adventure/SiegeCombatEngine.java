@@ -519,8 +519,9 @@ public class SiegeCombatEngine {
     private void draw(SiegeBattle battle, int count, Random rng) {
         for (int i = 0; i < count; i++) {
             if (battle.getHand().size() >= SiegeBattle.HAND_MAX) return;
-            if (battle.getDeck().isEmpty()) {
-                if (battle.getDiscard().isEmpty()) return;
+            int pick = topDrawable(battle, battle.getDeck());
+            if (pick < 0) {
+                if (topDrawable(battle, battle.getDiscard()) < 0) return;
                 // Internal decks are permanent: the discard folds back into the
                 // deck and is shuffled — surfaced to the client as an animation.
                 int folded = battle.getDiscard().size();
@@ -529,9 +530,27 @@ public class SiegeCombatEngine {
                 Collections.shuffle(battle.getDeck(), rng);
                 battle.event("reshuffle", "count", folded);
                 battle.log("♻ The discard pile shuffles back into the deck (" + folded + " cards).");
+                pick = topDrawable(battle, battle.getDeck());
+                if (pick < 0) return;
             }
-            battle.getHand().add(battle.getDeck().remove(battle.getDeck().size() - 1));
+            battle.getHand().add(battle.getDeck().remove(pick));
         }
+    }
+
+    /**
+     * Index of the top card of {@code pile} worth drawing, or -1. A fallen Siegeling's cards can't be played, so
+     * drawing them only fills the hand with dead cards: they stay where they are in the pile (and come back into
+     * the draw if a Revive brings their owner back). Knight cards always draw: {@link #attackerFor} finds them a
+     * caster.
+     */
+    private static int topDrawable(SiegeBattle battle, List<SiegeCard> pile) {
+        for (int i = pile.size() - 1; i >= 0; i--) {
+            String ownerId = pile.get(i).getOwnerId();
+            if (ownerId == null || ownerId.startsWith(KNIGHT_OWNER_PREFIX)) return i;
+            Combatant owner = battle.findCombatant(ownerId);
+            if (owner == null || owner.isAlive()) return i;
+        }
+        return -1;
     }
 
     // ---- Player actions -------------------------------------------------
