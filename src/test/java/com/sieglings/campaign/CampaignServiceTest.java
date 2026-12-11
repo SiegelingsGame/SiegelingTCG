@@ -186,6 +186,21 @@ class CampaignServiceTest {
     }
 
     @Test
+    void aCaveRaiderBeatenDuringTrainingSaysHowFarTrainingHasGot() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.squireSworn = true;
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "cinder-maw");
+        when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        campaign.startRaider(run.token);
+        when(wildSupport.isOver(run.token)).thenReturn(true);
+        when(wildSupport.won(run.token)).thenReturn(true);
+        campaign.finishWild(run.token);
+        assertTrue(run.lastMessage.contains("Training: 1/2 caves cleared."), run.lastMessage);
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("Training: 1/2")));
+    }
+
+    @Test
     void shopValidatesStockAndFundsBeforeCharging() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "vital-seed"));
@@ -287,7 +302,7 @@ class CampaignServiceTest {
         when(wildSupport.start(org.mockito.ArgumentMatchers.eq(run.token), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.eq(List.of("cacty", "sundile")), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.isNull()))
-                .thenReturn(new CampaignWildSupport.StartResult("fawny", "Fawny"));
+                .thenReturn(new CampaignWildSupport.StartResult("fawny", "Shade of fawny"));
         run.area = "fire";
         CampaignRun started = campaign.startWild(run.token, null, "fire");
         assertEquals(CampaignRun.Phase.WILD_BATTLE, started.phase);
@@ -305,7 +320,9 @@ class CampaignServiceTest {
         Map<String, Object> finalView = campaign.wildPlay(run.token, "card-1", "enemy-2");
         assertEquals(victory.get("battle"), finalView.get("battle"));
         Map<?, ?> results = assertInstanceOf(Map.class, finalView.get("campaignResults"));
-        assertEquals("Fawny", results.get("encounter"));
+        assertEquals("Shade of fawny", results.get("encounter"));
+        // The foe was a shade; the Siegeling that joins is named as the card itself.
+        assertTrue(run.lastMessage.startsWith("You rallied fawny to your cause!"), run.lastMessage);
         assertEquals(8, results.get("goldEarned"));
         assertEquals("fawny", assertInstanceOf(GameState.AdventureCompanion.class, results.get("companion")).id());
         verify(wildSupport).play(eq(run.token), eq("card-1"), eq("enemy-2"), any());
@@ -317,6 +334,48 @@ class CampaignServiceTest {
         assertTrue(campaign.wildBattle(run.token).isEmpty());
         assertTrue(campaign.wildEndTurn(run.token).isEmpty());
         assertEquals(initialGold + 8, run.gold);
+    }
+
+    @Test
+    void aLostOuterSiegeTrialGivesThatTrialsAdvice() {
+        CampaignRun run = runWith();
+        com.sieglings.model.TrainerCard outer = new com.sieglings.model.TrainerCard();
+        outer.setName("Frost Sage");
+        lenient().when(cardDefs.getActiveTrainerById(anyString())).thenReturn(Optional.of(outer));
+        run.outerKnightId = "trainer04";
+        run.squireSworn = true;
+        run.ambushCleared.addAll(List.of("cinder-maw", "frost-hollow"));
+        run.outerTrials = 2;   // trial 3: the electric Siege
+        assertEquals("SIEGE", story(run).get("outerNext"));
+        campaign.startOuterSiege(run.token);
+        when(wildSupport.isOver(run.token)).thenReturn(true);
+        when(wildSupport.won(run.token)).thenReturn(false);
+        campaign.finishWild(run.token);
+        assertTrue(run.lastMessage.contains("sparks"), run.lastMessage);
+        assertFalse(run.lastMessage.contains("tide"), run.lastMessage);
+        assertEquals(2, run.outerTrials);
+    }
+
+    @Test
+    void arenaStartingHealthCountsOnlyTheSiegelingsThatStand() {
+        var sundile = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("sundile").orElseThrow();
+        sundile.setHealth(20);
+        var cacty = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("cacty").orElseThrow();
+        cacty.setHealth(30);
+        List<GameService.GauntletPlacement> board = List.of(
+                new GameService.GauntletPlacement(sundile, 0, 1), new GameService.GauntletPlacement(cacty, 0, 2));
+        // Cacty's notches can't link, so the battle sends it to the deck: only Sundile's health counts.
+        when(gameService.previewCampaignBoard(board)).thenReturn(List.of(Map.entry("sundile", new int[]{0, 1})));
+        @SuppressWarnings("unchecked")
+        List<GameService.GauntletPlacement> fielded = (List<GameService.GauntletPlacement>)
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(campaign, "fieldedBoard", board);
+        assertEquals(20, CampaignService.sideHealth(fielded, 50));
+        // Nothing placeable keeps the whole board rather than dropping to the flat fallback.
+        when(gameService.previewCampaignBoard(board)).thenReturn(List.of());
+        @SuppressWarnings("unchecked")
+        List<GameService.GauntletPlacement> all = (List<GameService.GauntletPlacement>)
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(campaign, "fieldedBoard", board);
+        assertEquals(50, CampaignService.sideHealth(all, 99));
     }
 
     @Test

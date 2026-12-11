@@ -23,6 +23,7 @@ import com.sieglings.model.enums.Rarity;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -651,7 +652,7 @@ public class CampaignService {
                 run.gold += 30;
                 gainXp(run, 90);
             } else {
-                run.lastMessage = outerKnightName(run) + " pulls you out of the fight. “Again. Watch their tide this time.”";
+                run.lastMessage = outerKnightName(run) + " pulls you out of the fight. “Again. " + outerTrialHint(run) + "”";
             }
         } else if (templeLand != null) {
             if (wildSupport.won(run.token)) {
@@ -668,7 +669,8 @@ public class CampaignService {
             if (captureId != null && cardDefs.findCardCopy(captureId).isPresent() && !run.roster.contains(captureId)) {
                 run.roster.add(captureId);
                 joinTeams(run, captureId);
-                run.lastMessage = "You rallied " + run.pendingCaptureName + " to your cause!";
+                // pendingCaptureName is the foe's label ("Shade of X"); the Siegeling that joins is the card itself.
+                run.lastMessage = "You rallied " + cardName(captureId) + " to your cause!";
                 journal(run, "capture", "Caught " + cardName(captureId) + ".");
                 run.gold += 8;
             } else {
@@ -812,7 +814,7 @@ public class CampaignService {
                 enemy = new EncounterSpec(squire, squire, enemy.hp(), enemy.trainer(), enemy.deck(), enemy.board());
             }
             // Arena HP is the total health of the Siegelings each side fields (the old flat value is the fallback).
-            int playerHp = sideHealth(playerBoard,
+            int playerHp = sideHealth(fieldedBoard(playerBoard),
                     kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
             int enemyHp = sideHealth(enemy.board(), enemy.hp());
 
@@ -1053,11 +1055,11 @@ public class CampaignService {
             run.lastMessage += " The " + temple + " is open.";
             journal(run, "story", lore != null ? lore : "The way into the " + temple + " is open.");
         } else if (kind == ArenaKind.AMBUSH) {
-            if (run.interior != null) run.ambushCleared.add(run.interior);
+            boolean newCave = run.interior != null && run.ambushCleared.add(run.interior);
             boolean inCave = run.interior != null;
-            run.lastMessage = "You drove off the " + (inCave ? "cave " : "") + "raider and took 25 gold.";
-            journal(run, "rival", inCave ? "Beat a trainer who ambushed you in a Wildlands cave."
-                    : "Outwitted a raider in an Arena duel on the Wildlands.");
+            run.lastMessage = "You drove off the " + (inCave ? "cave " : "") + "raider and took 25 gold." + trainingNote(run, newCave);
+            journal(run, "rival", (inCave ? "Beat a trainer who ambushed you in a Wildlands cave."
+                    : "Outwitted a raider in an Arena duel on the Wildlands.") + trainingNote(run, newCave));
             run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.AKHAR) {
             run.phase = Phase.VICTORY;
@@ -1263,10 +1265,10 @@ public class CampaignService {
             run.lastMessage = "The raider’s team drove you back. They melt into the dark, laughing.";
             return;
         }
-        if (run.interior != null && CampaignPlaces.caveLand(run.interior) != null) run.ambushCleared.add(run.interior);
+        boolean newCave = run.interior != null && CampaignPlaces.caveLand(run.interior) != null && run.ambushCleared.add(run.interior);
         run.gold += 20;
         gainXp(run, 35);
-        run.lastMessage = "The raider scatters and drops their loot: 20 gold.";
+        run.lastMessage = "The raider scatters and drops their loot: 20 gold." + trainingNote(run, newCave);
         Random rng = new Random(System.nanoTime());
         if (rng.nextInt(100) < 40) {
             CampaignItems.Item item = CampaignItems.roll(ArenaKind.AMBUSH, rng);
@@ -1274,7 +1276,7 @@ public class CampaignService {
             run.lastMessage += " Found " + item.name() + ".";
             journal(run, "item", "Found " + item.name() + " (" + item.effectText() + ").");
         }
-        journal(run, "rival", "Beat a raider’s team in a Siege, the old way.");
+        journal(run, "rival", "Beat a raider’s team in a Siege, the old way." + trainingNote(run, newCave));
     }
 
     private void finishSpar(CampaignRun run, boolean won) {
@@ -1346,6 +1348,14 @@ public class CampaignService {
     /** Caves whose raider Bob has driven out since the oath (swearSquire empties the set): the Outer Knight's training counts them. */
     static int trainingCaves(CampaignRun run) {
         return run.ambushCleared.size();
+    }
+
+    /** After a newly cleared cave during the Outer Knight's training: how far the training has got, for the message and journal. */
+    private static String trainingNote(CampaignRun run, boolean newCave) {
+        if (!newCave || !run.squireSworn || run.outerTrials > 0) return "";
+        int done = Math.min(trainingCaves(run), CampaignContent.OUTER_TRAINING_CAVES);
+        return " Training: " + done + "/" + CampaignContent.OUTER_TRAINING_CAVES + " caves cleared"
+                + (done >= CampaignContent.OUTER_TRAINING_CAVES ? ", so the first Outer trial is ready." : ".");
     }
 
     /**
@@ -1428,6 +1438,19 @@ public class CampaignService {
                     + ": " + knight + " looses their pack!";
             return persist(run);
         }
+    }
+
+    /** The Outer Knight's advice after a lost Siege trial, for the element that trial fields. */
+    private static String outerTrialHint(CampaignRun run) {
+        int total = CampaignContent.OUTER_TRIAL_LANDS.size();
+        String landId = CampaignContent.OUTER_TRIAL_LANDS.get(Math.max(0, Math.min(run.outerTrials, total - 1)));
+        return switch (landId) {
+            case "water" -> "Watch their tide this time.";
+            case "metal" -> "Their armour holds. Wear it down before you push.";
+            case "electric" -> "They strike fast. Be ready before their sparks land.";
+            case "poison" -> "Their venom wears you down. End it quickly.";
+            default -> "Watch how they fight this time.";
+        };
     }
 
     private String trialKnightName(String landId) {
@@ -1844,6 +1867,23 @@ public class CampaignService {
             board.add(new GameService.GauntletPlacement(siegling, cell[0], cell[1]));
         }
         return board;
+    }
+
+    /**
+     * The preset cards that will actually stand on the board: the battle drops a card its notches can't link
+     * (it goes to the deck instead), so a benched card must not add to the side's starting health. Uses the same
+     * placement pass as the battle. An empty preview (nothing placeable) keeps the whole board.
+     */
+    private List<GameService.GauntletPlacement> fieldedBoard(List<GameService.GauntletPlacement> board) {
+        if (board == null || board.isEmpty()) return board;
+        Set<String> standing = new HashSet<>();
+        for (Map.Entry<String, int[]> placed : gameService.previewCampaignBoard(board)) standing.add(placed.getKey());
+        if (standing.isEmpty()) return board;
+        List<GameService.GauntletPlacement> out = new ArrayList<>();
+        for (GameService.GauntletPlacement p : board) {
+            if (p != null && p.card() != null && standing.contains(p.card().getId())) out.add(p);
+        }
+        return out;
     }
 
     /** Sum of the fielded Siegelings' health; {@code fallback} when the board is empty. */
