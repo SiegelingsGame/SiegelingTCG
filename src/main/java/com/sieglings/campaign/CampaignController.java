@@ -26,6 +26,7 @@ public class CampaignController {
     @Autowired private CampaignService campaign;
     @Autowired private AccountService accountService;
     @Autowired private GameController gameController;
+    @Autowired private CampaignDebugGate debugGate;
 
     @PostConstruct
     void shareCardJson() {
@@ -254,6 +255,21 @@ public class CampaignController {
     @PostMapping("/api/campaign/abandon")
     public Map<String, Object> abandon(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.runView(campaign.abandon(token)));
+    }
+
+    @GetMapping("/api/campaign/debug")
+    public Map<String, Object> debugStatus() {
+        return Map.of("enabled", debugGate.isEnabled());
+    }
+
+    /** Password-locked playtest grants (see CampaignService#debugGrant). */
+    @PostMapping("/api/campaign/debug/grant")
+    public Map<String, Object> debugGrant(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                          @RequestBody Map<String, Object> req) {
+        return handle(() -> {
+            debugGate.check(req == null || req.get("password") == null ? null : String.valueOf(req.get("password")));
+            return campaign.runView(campaign.debugGrant(token, str(req, "grant")));
+        });
     }
 
     private AccountUser findUser(String auth) {

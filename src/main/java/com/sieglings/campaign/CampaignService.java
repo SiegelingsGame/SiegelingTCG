@@ -1587,6 +1587,46 @@ public class CampaignService {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase();
     }
 
+    /** The four core realms whose temples hold the Quest 1 Sigils. */
+    static final List<String> DEBUG_CORE_LANDS = List.of("fire", "earth", "ice", "wind");
+
+    /**
+     * Playtest shortcut, only reachable through the password-locked debug endpoint.
+     * {@code legendaries}: rally all four core realms and clear their temple trials, so each Legendary (Sigil) fight is next.
+     * {@code sigils}: the same, plus all four Sigils, so the Quest 1 ending and Quest 2 can be played.
+     */
+    public CampaignRun debugGrant(String token, String grant) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            settleArenaIfNeeded(run);
+            requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
+            String g = grant == null ? "" : grant.trim().toLowerCase();
+            boolean sigils = "sigils".equals(g);
+            if (!sigils && !"legendaries".equals(g)) throw new IllegalArgumentException("Unknown debug grant.");
+            for (String landId : DEBUG_CORE_LANDS) {
+                SiegeLand land = SiegeLand.byId(landId);
+                if (land == null) continue;
+                unlockNeighbors(run, landId);
+                run.clearedRivalLandIds.add(landId);
+                run.ralliedLandIds.add(landId);
+                run.templeTrials.put(landId, Math.max(templeStep(run, landId), CampaignContent.TEMPLE_TRIALS.size()));
+                if (sigils) run.sigils.add(land.elements().get(0).name().toLowerCase());
+            }
+            if (sigils) {
+                String home = homeLandId(run);
+                SiegeLand homeLand = SiegeLand.byId(home);
+                String affinity = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(home, "your Knight");
+                run.lastMessage = "Debug: all four Sigils granted. Show them to " + affinity + ".";
+                journal(run, "story", "Debug: granted all four Sigils. " + affinity + " awaits you in "
+                        + (homeLand != null ? homeLand.name() : "their realm") + ".");
+            } else {
+                run.lastMessage = "Debug: the four core temples are cleared. Each Legendary awaits.";
+                journal(run, "story", "Debug: rallied the four core realms and cleared their temple trials.");
+            }
+            return persist(run);
+        }
+    }
+
     private void unlockNeighbors(CampaignRun run, String landId) {
         run.unlockedLandIds.add(landId);
         List<SiegeLand> lands = CampaignContent.elementalLands();

@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -53,6 +54,46 @@ class CampaignServiceTest {
             return Optional.empty();
         });
         lenient().when(store.latestTokenFor(anyString())).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void debugGrantOpensEveryLegendaryThenGivesTheSigils() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        campaign.debugGrant(run.token, "legendaries");
+        for (String land : CampaignService.DEBUG_CORE_LANDS) {
+            assertTrue(run.ralliedLandIds.contains(land), land);
+            assertEquals("LEGENDARY", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId(land)), land);
+        }
+        assertTrue(run.sigils.isEmpty());
+
+        campaign.debugGrant(run.token, "sigils");
+        assertEquals(Set.of("fire", "earth", "ice", "wind"), Set.copyOf(run.sigils));
+        assertEquals("DONE", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId("fire")));
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e).contains("Debug: granted all four Sigils")));
+        assertThrows(IllegalArgumentException.class, () -> campaign.debugGrant(run.token, "gold"));
+    }
+
+    @Test
+    void debugSigilsLetTheHomeKnightEndQuestOne() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        campaign.debugGrant(run.token, "sigils");
+        campaign.enterLand(run.token, "fire");
+        campaign.showSigil(run.token);
+        assertEquals("trainer04", run.outerKnightId);
+        assertEquals("MEET", CampaignService.outerNext(run));
+    }
+
+    @Test
+    void debugGateIsOffWithoutAHashAndRejectsWrongPasswords() {
+        assertThrows(IllegalStateException.class, () -> new CampaignDebugGate("").check("anything"));
+        String hash = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4).encode("test-only-pw");
+        CampaignDebugGate gate = new CampaignDebugGate(hash);
+        gate.check("test-only-pw");
+        assertThrows(IllegalArgumentException.class, () -> gate.check("nope"));
+        for (int i = 1; i < CampaignDebugGate.MAX_FAILURES_PER_WINDOW; i++) {
+            assertThrows(IllegalArgumentException.class, () -> gate.check("nope"));
+        }
+        assertThrows(IllegalStateException.class, () -> gate.check("test-only-pw"), "locked after too many tries");
     }
 
     @Test
