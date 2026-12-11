@@ -765,6 +765,8 @@
     var line = run.lastMessage && run.lastMessage.indexOf(name) === 0 ? run.lastMessage
       : (won ? name + ' grins. “You can really fight!”' : name + ' helps you up. “Again whenever you are ready.”');
     if (state.overworld && state.overworld.clearInput) state.overworld.clearInput();
+    // The map loads with the foil's line in Bob's bubble too; the talk below says it, once.
+    if (state.overworld && state.overworld.hideSay) state.overworld.hideSay();
     var D = window.CampaignDialogue, sparTree = D && D.trees['spar-' + foil.id];
     talkTo('spar-after', { person: foil.id }, won ? null : startSpar,
       { speaker: name, role: (sparTree && sparTree.role) || 'Squire', line: line, won: won, lost: !won });
@@ -888,8 +890,9 @@
     var still = function (k) { return '/img/sprites/' + k + '/stage.webp'; };
     var cast = {
       bob: { name: 'Squire Bob', img: still('squire-bob') },
-      outer: { name: ctx.outer, img: outer.artUrl || still('squire-bob'), card: !!outer.artUrl },
-      trial: { name: ctx.trialKnight, img: trial.artUrl || still('squire-bob'), card: !!trial.artUrl }
+      // No art yet: a blank silhouette with the name (CampaignCutscene), never a second Bob.
+      outer: { name: ctx.outer, img: outer.artUrl || '', card: !!outer.artUrl },
+      trial: { name: ctx.trialKnight, img: trial.artUrl || '', card: !!trial.artUrl }
     };
     if (foil) cast.foil = { name: foil.name, actions: '/img/sprites/' + foil.id + '/actions.webp' };
     if (rival) cast.rival = { name: rival.name, actions: '/img/sprites/' + rival.id + '/actions.webp', late: true };
@@ -912,7 +915,7 @@
     });
   }
 
-  /** Plays a Quest 2 scene with the shared cast; `server` (a Promise of the new run, or null) settles before the map wakes. */
+  /** Plays a Quest 2 scene with the shared cast; `server` (the new run, a Promise of one, or null) settles before the map wakes. */
   function playOuterScene(opts, server, after) {
     setOverworldActive(false);
     var done = window.CampaignCutscene ? window.CampaignCutscene.play(opts) : Promise.resolve();
@@ -925,13 +928,26 @@
     });
   }
 
+  /**
+   * The oath and the finale are saved before they play: a scene that plays and then turns out unsaved (the request
+   * failed) would show the player a story beat they do not have. A failed save shows its error and the map wakes.
+   */
+  function saveThenPlay(path, play) {
+    setOverworldActive(false);
+    busy(function () {
+      return api(path, { method: 'POST', body: {} }).then(play, function (e) {
+        setOverworldActive(!menuOpen());
+        throw e;
+      });
+    });
+  }
+
   /** 1.6 By the fountain: Bob kneels and becomes the Outer Knight's personal squire. Then the map shows the training. */
   function playOuterMeet() {
     var Q = window.CampaignStory.QUEST2, sc = outerScene(state.run);
-    var server = api('/api/campaign/outer/swear', { method: 'POST', body: {} }).catch(function (e) { toast(e.message); return null; });
-    playOuterScene({ backdrop: '/img/lands/locations/light-shelter.webp', ctx: sc.ctx, cast: sc.cast, left: ['bob'], right: ['outer'],
-      mood: 'dawn', lines: Q.meet, label: 'Quest 2: The Outer Knight' }, server, function (fresh) {
-      if (fresh) applyRun(fresh); else setOverworldActive(!menuOpen());
+    saveThenPlay('/api/campaign/outer/swear', function (fresh) {
+      playOuterScene({ backdrop: '/img/lands/locations/light-shelter.webp', ctx: sc.ctx, cast: sc.cast, left: ['bob'], right: ['outer'],
+        mood: 'dawn', lines: Q.meet, label: 'Quest 2: The Outer Knight' }, fresh, applyRun);
     });
   }
 
@@ -972,7 +988,7 @@
     var story = run.story || {}, n = story.outerTrials || 0;
     if (n <= saved.n || !window.CampaignCutscene) return false;
     var Q = window.CampaignStory.QUEST2, sc = outerScene(run), trial = (story.outerTrialList || [])[saved.n] || {};
-    sc.cast.trial = { name: trial.knight || 'Outer Knight', img: trial.artUrl || '/img/sprites/squire-bob/stage.webp', card: !!trial.artUrl };
+    sc.cast.trial = { name: trial.knight || 'Outer Knight', img: trial.artUrl || '', card: !!trial.artUrl };
     sc.ctx.left = Q.trialLeft[Math.min(n, Q.trialLeft.length) - 1];
     playOuterScene({ backdrop: '/img/lands/locations/' + (trial.landId || 'light') + '-boss.webp', ctx: sc.ctx, cast: sc.cast,
       left: ['bob', 'outer'], right: ['trial'], mood: n >= 4 ? 'festival' : 'dusk', cinema: true, lines: Q.trialPassed,
@@ -996,17 +1012,16 @@
     var run = state.run, story = run.story || {}, Q = window.CampaignStory.QUEST2, sc = outerScene(run), cos = story.cosmosis || {};
     var cast = sc.cast;
     cast.outer.late = false;
-    cast.foil = cast.foil || { name: sc.ctx.foil, img: '/img/sprites/squire-bob/stage.webp' };
+    cast.foil = cast.foil || { name: sc.ctx.foil, img: '' };
     ['pyla', 'tweeg', 'glacia', 'ser-airek'].forEach(function (k) {
       cast[k] = { name: ({ pyla: 'Lady Pyla', tweeg: 'Tweeg', glacia: 'Glacia', 'ser-airek': 'Ser Airek' })[k], img: '/img/sprites/' + k + '/stage.webp', late: true };
     });
     // Cosmosis is the live catalog card's art (cosmicoracle), framed as a card unless it is an overlay cutout.
     cast.cosmosis = { name: 'Cosmosis', img: cos.artUrl || '', card: !!cos.artUrl && String(cos.artMode || '').toUpperCase() !== 'OVERLAY', sky: true, late: true };
-    var server = api('/api/campaign/outer/knighting', { method: 'POST', body: {} }).catch(function (e) { toast(e.message); return null; });
-    playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: cast,
-      left: ['bob', 'outer', 'pyla', 'tweeg'], right: ['foil', 'rival', 'glacia', 'ser-airek'], center: ['cosmosis'],
-      mood: 'festival', lines: Q.knighting, end: Q.end, label: 'Act 1 finale: The Knighting' }, server, function (fresh) {
-      if (fresh) applyRun(fresh); else setOverworldActive(!menuOpen());
+    saveThenPlay('/api/campaign/outer/knighting', function (fresh) {
+      playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: cast,
+        left: ['bob', 'outer', 'pyla', 'tweeg'], right: ['foil', 'rival', 'glacia', 'ser-airek'], center: ['cosmosis'],
+        mood: 'festival', lines: Q.knighting, end: Q.end, label: 'Act 1 finale: The Knighting' }, fresh, applyRun);
     });
   }
 
@@ -2270,7 +2285,10 @@
       text: run.phase === 'VICTORY' ? 'Raidlord Akhar has fallen.' : run.akharUnlocked ? 'Challenge Raidlord Akhar from the Sanctuary.'
         : 'Beat Glacia, Tweeg, Pyla and Airek, then defeat the Legendary in each of their temples (' + sigilsHeld + '/' + sigNeed + ' Legendaries).',
       pct: Math.min(1, (rallies + sigilsHeld) / (need + sigNeed)) });
-    lands.filter(function (l) { return l.unlocked || l.rallied; }).forEach(function (l) {
+    // Quest 1 is the four core realms; an Outer realm's road may open early, but it joins the list only once Quest 2
+    // starts (or Bob has rallied it anyway).
+    var outerOpen = !!(run.story && run.story.questOneComplete);
+    lands.filter(function (l) { return l.rallied || (l.unlocked && (KNIGHT_NAMES[l.id] || outerOpen)); }).forEach(function (l) {
       var sig = (run.sigils || []).filter(function (x) { return x.landId === l.id; })[0];
       var trials = (sig && sig.templeSteps) || 4, cleared = (sig && sig.templeStep) || 0, total = 2 + trials + 1;
       var step = (l.rivalCleared ? 1 : 0) + (l.rallied ? 1 : 0) + (l.rallied ? cleared : 0) + (sig && sig.earned ? 1 : 0);

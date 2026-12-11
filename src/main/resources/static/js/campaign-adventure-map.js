@@ -644,9 +644,13 @@
       clearTimeout(this.sayTimer);
       if (!message) { this.hideSay(); return; }
       const m = /^([^:“"]{2,40}):\s*[“"](.*)[”"]\s*$/.exec(message);
-      say.querySelector('.cm-bob-say-who').textContent = m ? m[1] : 'Squire Bob';
+      // A narrated line that quotes someone else ('Kellan grins. “…”') is nobody's to say, Bob's least of all.
+      const who = m ? m[1] : /[“"]/.test(message) ? '' : 'Squire Bob';
+      const whoTag = say.querySelector('.cm-bob-say-who');
+      whoTag.textContent = who;
+      whoTag.hidden = !who;
       say.querySelector('.cm-bob-say-line').textContent = m ? m[2] : message;
-      say.setAttribute('aria-label', (m ? m[1] : 'Squire Bob') + ': ' + (m ? m[2] : message));
+      say.setAttribute('aria-label', who ? who + ': ' + (m ? m[2] : message) : message);
       say.hidden = false;
       say.classList.remove('is-up');
       void say.offsetWidth;   // restart the rise for every new line
@@ -716,8 +720,8 @@
 
     enable(on) {
       this.active = on;
-      this.clearInput();
       if (!on) this.cancelFrame();
+      this.clearInput();
     }
 
     cancelFrame() {
@@ -727,8 +731,15 @@
     }
 
     invalidate() {
-      if (!this.active || document.hidden || !this.area || this.frame) return;
-      this.frame = requestAnimationFrame(now => this.tick(now));
+      if (document.hidden || !this.area || this.frame) return;
+      // Paused under a talk, menu or scene, the map still draws one still frame (no walking). Otherwise a map that
+      // loads straight into a talk (back from the spar) stays black, and sprites that finish loading meanwhile stay
+      // missing, until the overlay closes.
+      this.frame = requestAnimationFrame(now => {
+        if (this.active) { this.tick(now); return; }
+        this.frame = 0;
+        if (this.area && !document.hidden) this.paint();
+      });
     }
 
     tick(now) {
@@ -786,8 +797,9 @@
       const nearest = this.area.actors.reduce((best, actor) => {
         const pos = this.actorPosition(actor);
         const distance = Math.hypot(pos.x - p.x, pos.y - p.y);
-        return distance < best.distance ? { actor, distance } : best;
-      }, { actor: null, distance: 69 }).actor;
+        // Gates reach further: their label sits below the gate, and standing on it should be enough.
+        return distance < (actor.portal ? 100 : 69) && distance < best.distance ? { actor, distance } : best;
+      }, { actor: null, distance: Infinity }).actor;
       if (nearest !== this.near) {
         this.near = nearest;
         this.onPrompt(nearest, nearest && this.actionLabel(nearest));
