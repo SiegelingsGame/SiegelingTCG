@@ -81,6 +81,8 @@ public class GameState {
     private String campaignEncounterName;
     private boolean campaignOfficial;
     private boolean campaignWipeWin;
+    // Sigil (Legendary) fight: the enemy AI skips row attacks aimed at an empty row here (see BattleService.withTargets).
+    private boolean campaignSigilFight;
     private int campaignCoalitionBonus;
     private AdventureArenaResults adventureArenaResults;
 
@@ -398,6 +400,8 @@ public class GameState {
     public String getCampaignEncounterName() { return campaignEncounterName; }
     public boolean isCampaignOfficial() { return campaignOfficial; }
     public boolean isCampaignWipeWin() { return campaignWipeWin; }
+    public boolean isCampaignSigilFight() { return campaignSigilFight; }
+    public void setCampaignSigilFight(boolean sigilFight) { this.campaignSigilFight = sigilFight; }
     public int getCampaignCoalitionBonus() { return campaignCoalitionBonus; }
     public void markCampaign(String encounterName, boolean official, boolean wipeWin, int coalitionBonus) {
         this.campaignMatch = true;
