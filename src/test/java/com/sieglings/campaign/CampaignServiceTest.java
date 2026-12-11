@@ -593,6 +593,10 @@ class CampaignServiceTest {
         int gold = run.gold;
         campaign.finishWild(run.token);
         assertTrue(run.sparDone);
+        // The foil points Bob home first, the same way the gate pointer did, and leaves their road for later.
+        assertTrue(run.lastMessage.startsWith("Kellan grins."));
+        assertTrue(run.lastMessage.contains("Pyla is waiting for you in Emberfall"), run.lastMessage);
+        assertTrue(run.lastMessage.contains("Rootwild later"), run.lastMessage);
         assertFalse(run.pendingSpar);
         assertTrue(run.clearedRivalLandIds.contains("earth"));
         assertEquals(gold + 10, run.gold);
@@ -658,8 +662,13 @@ class CampaignServiceTest {
         assertThrows(IllegalArgumentException.class, () -> campaign.swearSquire(run.token));
         campaign.setArea(run.token, "sanctuary");
         assertEquals("MEET", story(run).get("outerNext"));
+        // Caves cleared during Quest 1 do not count toward the training: the oath sends the raiders back in.
+        run.ambushCleared.addAll(List.of("cinder-maw", "hollow-gaze"));
         campaign.swearSquire(run.token);
         assertTrue(run.squireSworn);
+        assertTrue(run.ambushCleared.isEmpty());
+        assertEquals(0, story(run).get("trainingCaves"));
+        assertTrue(run.lastMessage.contains("(0/2)"));
         assertEquals("TRAINING", story(run).get("outerNext"));
         assertThrows(IllegalArgumentException.class, () -> campaign.swearSquire(run.token));
         // Training: two cave raiders beaten before any trial.

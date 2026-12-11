@@ -602,7 +602,9 @@ public class CampaignService {
 
                 Map<String, Object> results = new LinkedHashMap<>();
                 results.put("encounter", encounter);
-                results.put("summary", run.lastMessage);
+                // After a spar the foil says their line in the talk that follows on the map, so the card leaves it out.
+                if (!spar) results.put("summary", run.lastMessage);
+                else results.put("location", "Sanctuary Gate");
                 results.put("goldEarned", run.gold - goldBefore);
                 if (companionId != null) {
                     cardDefs.findCardCopy(companionId).ifPresent(card -> results.put("companion", adventureCompanion(card)));
@@ -1287,8 +1289,13 @@ public class CampaignService {
         run.gold += 10;
         gainXp(run, 30);
         SiegeLand land = road == null ? null : SiegeLand.byId(road);
-        run.lastMessage = foil + " grins. “You can really fight! The road to " + (land != null ? land.name() : "my realm")
-                + " is open, I will tell my Knight you passed.”";
+        // Bob's own Knight comes first (the pointer Bob got at the gate), so the foil's open road reads as for later.
+        String home = homeLandId(run);
+        SiegeLand homeLand = home == null ? null : SiegeLand.byId(home);
+        String knight = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(home, "Your Knight");
+        run.lastMessage = foil + " grins. “You can really fight! " + knight + " is waiting for you in "
+                + (homeLand != null ? homeLand.name() : "your realm") + ", so go! When you head for "
+                + (land != null ? land.name() : "my realm") + " later, the road is yours. I will tell my Knight you passed.”";
         journal(run, "rival", "Won a friendly Siege against " + foil + " outside the Sanctuary gate, your first battle. "
                 + foil + " let you pass on the road to " + (land != null ? land.name() : "their realm") + ".");
     }
@@ -1336,7 +1343,7 @@ public class CampaignService {
 
     // ---- Quest 2: the Outer Knight's squire, training and the four Outer trials (docs/STORYBOARD.md 1.6-1.8) ----
 
-    /** Caves whose raider Bob has driven out: the Outer Knight's training counts them. */
+    /** Caves whose raider Bob has driven out since the oath (swearSquire empties the set): the Outer Knight's training counts them. */
     static int trainingCaves(CampaignRun run) {
         return run.ambushCleared.size();
     }
@@ -1379,11 +1386,13 @@ public class CampaignService {
                 throw new IllegalArgumentException("Nobody is waiting for you here.");
             }
             run.squireSworn = true;
+            // The training counts caves cleared after the oath, not Quest 1's: the raiders move back into every
+            // cave, so the training can always be done, even by a Bob who cleared all five caves on the way.
+            run.ambushCleared.clear();
             String outer = outerKnightName(run);
-            int caves = trainingCaves(run);
-            run.lastMessage = "You are " + outer + "’s personal squire. Training: drive the raiders out of "
-                    + CampaignContent.OUTER_TRAINING_CAVES + " Wildlands caves (" + Math.min(caves, CampaignContent.OUTER_TRAINING_CAVES)
-                    + "/" + CampaignContent.OUTER_TRAINING_CAVES + ").";
+            run.lastMessage = "You are " + outer + "’s personal squire. Training: the raiders are back in the caves."
+                    + " Drive them out of " + CampaignContent.OUTER_TRAINING_CAVES + " Wildlands caves (0/"
+                    + CampaignContent.OUTER_TRAINING_CAVES + ").";
             journal(run, "story", "Swore as " + outer + "’s personal squire by the Sanctuary fountain. Quest 2 begins: train in the"
                     + " Wildlands caves, then face the four Outer trials. Pass them and you will be knighted.");
             return persist(run);
