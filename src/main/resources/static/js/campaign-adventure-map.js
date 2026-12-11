@@ -28,7 +28,11 @@
     ice: ['#748e93', '#c2d9d9', '#b7c9c8', '#465e6d'],
     wind: ['#607e62', '#a0ad78', '#c4b798', '#385949'],
     fire: ['#795440', '#bc7951', '#ddba8d', '#49322a'],
-    earth: ['#5e7448', '#98a665', '#c3aa7d', '#3b4d39']
+    earth: ['#5e7448', '#98a665', '#c3aa7d', '#3b4d39'],
+    water: ['#5f8f8a', '#a9d2c8', '#e2d6b2', '#2f5a64'],
+    metal: ['#69735f', '#a3ab92', '#c6c2b4', '#3a403c'],
+    electric: ['#5e6688', '#a3a8cc', '#cfcbd8', '#2f3558'],
+    poison: ['#5d6b3c', '#97a061', '#d8cba4', '#3a3a2a']
   };
   // Runtime copy of the four 11×11 grids from draft #1412, with cellar-sized building lots
   // inside their blocked cells. B is the atlas COMB token; all other tokens are verbatim.
@@ -38,12 +42,31 @@
     wind: {"grid":["###########","###D#######","###.#####.#","#M....VBKX#","#.###.###.#","#.###.###.#","#Q.....TS.#","###R#P..#.#","#####N#####","##U..C#####","#####G#####"],"names":{"B":"Whisper Hollow scout course","T":"Windrow","G":"Road or regional gate","X":"Lower Eyrie","C":"Zephyr Reach","U":"Galemoor","D":"Skyspire Temple","M":"Kite Slalom","Q":"The Missing Wind Sock","R":"Three Updrafts","P":"Teach Gust"},"lots":[[8,6],[8,4],[9,6],[8,3]],"bridges":[[6,5],[7,6]]},
     earth: {"grid":["###########","######D####","#.####.####","#XKTV...M##","#.###.##.##","#.###.##.##","#.SU....Q##","#.#.#P##.##","###..CNR.B#","#####.#####","#####G#####"],"names":{"T":"Mossbank","U":"Fernhollow","G":"Road or regional gate","X":"High Canopy Orchard","C":"Rootwild","B":"Mossroot Cavern","D":"Rootheart Temple","M":"Root Garden","Q":"Which Grove Gets Water?","R":"Burrow Routes","P":"Teach Root"},"lots":[[7,4],[7,6],[8,2],[9,4]],"bridges":[[6,6]]}
   };
+  // The four Outer Knight towns, copied the same way from draft #1412's Outer grids (OUTER_REGION_PAPER_POPOUT.md).
+  // They are not on a Wildlands road: Bob reaches them from the Caravan post, as before. Extra keys set what the core
+  // four hard-code: where the realm Knight stands, a temple shifted east so its own cell stays a through route
+  // (Stormspire's relay tower sits on the way to Arc Drain), and shore-only trees where the blocked ground is sea.
+  const OUTER_ATLAS = {
+    water: {"grid":["###########","###########","#B...D###.#","#.###.VTKX#","#.###.###.#","#M.R..###.#","##.##..US.#","##.##P#.#.#","##Q.NC..###","#####.#####","#####G#####"],"names":{"B":"Drowned Grotto","C":"Tideglass","G":"Road or regional gate","X":"Mirror Bay Isle","T":"Shellquay","U":"Brinewatch","D":"Conch Vault","M":"Tide Fishing","Q":"Bells Beneath the Bay","R":"Salvage Window","P":"Teach Current"},"lots":[[7,6],[7,4],[9,6],[9,4]],"bridges":[[7,2],[4,9]],"knightAt":[62,-50],"shoreTrees":true},
+    metal: {"grid":["###########","#####D#####","#.###.#####","#XKBV.#####","#.###..R.M#","#.###.##.##","#.SC....Q##","#.#.#P##.##","###..TN.U##","#####.#####","#####G#####"],"names":{"B":"Loose Rail Mine","C":"Ironhold","G":"Road or regional gate","X":"Counterweight Vault","T":"Rivet Row","U":"Slagbank","D":"Iron Foundry Depths","M":"Rail Cart Sort","Q":"The Lost Shift Ledger","R":"Shift Change","P":"Teach Magnet"},"lots":[[5,3],[5,2],[5,4],[7,4]],"bridges":[[5,8]],"knightAt":[60,40]},
+    electric: {"grid":["###########","#######B###","#######.#.#","##M...VDKX#","##.##.###.#","##Q...###.#","#####..CS.#","#####P..#.#","##.RNT#####","##U##.#####","#####G#####"],"names":{"B":"Arc Drain","C":"Stormspire","G":"Road or regional gate","X":"Highline Observatory","T":"Copperbreak","U":"Rainpost","D":"Thunder Relay Tower","M":"Storm Stack","Q":"Ground the Beacon","R":"Rolling Blackout","P":"Teach Charge"},"lots":[[5,7],[5,6],[5,8],[7,8]],"bridges":[[4,2]],"knightAt":[-60,40],"templeShift":50,"slimTemple":true},
+    poison: {"grid":["###########","###D#######","##M...###.#","##.##.VUKX#","##.##.###.#","##Q.R.###.#","##.##..TS.#","##B.NP#.#.#","#####C..###","#####.#####","#####G#####"],"names":{"B":"Sourmire Warrens","C":"Venomfen","G":"Road or regional gate","X":"High Reed Nursery","T":"Sporecross","U":"Reedwick","D":"Glassroot Conservatory","M":"Apothecary Blend","Q":"The Missing Dose","R":"Bloom Watch","P":"Teach Filter"},"lots":[[7,6],[8,4],[9,6],[9,4]],"bridges":[[4,2],[4,5]],"knightAt":[62,-50]}
+  };
+  // The Outer Knights keep their roster stand-ins here (label and figure unchanged from the old realm square).
+  const OUTER_REALMS = [
+    { id: 'water', city: 'Tideglass', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true },
+    { id: 'metal', city: 'Ironhold', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true },
+    { id: 'electric', city: 'Stormspire', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true },
+    { id: 'poison', city: 'Venomfen', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true }
+  ];
+  const ATLAS = { ...CORE_ATLAS, ...OUTER_ATLAS };
   const ATLAS_PITCH = 200;
   const atlasCenter = (row, col) => [(col + .5) * ATLAS_PITCH, (row + .5) * ATLAS_PITCH];
   const atlasWalk = code => code && code !== '#' && code !== 'K' && code !== 'S';
   const atlasCode = (grid, x, y) => grid[Math.floor(y / ATLAS_PITCH)]?.[Math.floor(x / ATLAS_PITCH)];
   const CREST_COLORS = { fire: ['#6e271e','#ffcb76'], ice: ['#214e76','#e1f7ff'],
-    earth: ['#374a28','#f2cf8c'], wind: ['#24564e','#e4f7df'] };
+    earth: ['#374a28','#f2cf8c'], wind: ['#24564e','#e4f7df'],
+    water: ['#1f5a7a','#dff5ee'], metal: ['#3b4448','#e2b07a'], electric: ['#2a3768','#ffd95a'], poison: ['#4c2a4a','#a8e6c2'] };
 
   // A shared, seam-free paper wash for the background. The grid is a mask, not a set of visible tiles.
   function paintAtlasGround(ctx, atlas, id, size) {
@@ -51,7 +74,11 @@
       fire: ['#b47847','#81473c','#e1a76b'],
       ice: ['#c4d5e4','#8fa9c5','#eef5fb'],
       earth: ['#8f9a61','#627744','#b5ad6e'],
-      wind: ['#a6ae78','#7f9477','#d8ca94']
+      wind: ['#a6ae78','#7f9477','#d8ca94'],
+      water: ['#6fb0b0','#3d7d9a','#dff2ea'],
+      metal: ['#8a9481','#5c655c','#c08d5f'],
+      electric: ['#7d85b2','#4a5588','#cbc4e8'],
+      poison: ['#6f7c43','#4d5a30','#6fb294']
     };
     const [base, low, high] = palettes[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
     ctx.save();
@@ -81,6 +108,19 @@
         ctx.beginPath(); ctx.moveTo(x+off-span*.17,y); ctx.quadraticCurveTo(x+off,y+span*.05,x+off+span*.16,y); ctx.stroke();
       }
     }
+    // Outer towns print one quiet pattern on the same sheet (from the plates): sea foam, rail ties, circuit traces, reeds.
+    if (OUTER_ATLAS[id]) {
+      ctx.lineCap='round'; ctx.lineWidth=span*.035; ctx.strokeStyle=id==='metal'?'#3c403d55':id==='electric'?'#efe6ff4d':'#f4fff466';
+      for (let i=0;i<46;i++) {
+        const x=((i*331+41)%811)/811*size, y=((i*577+59)%797)/797*size, k=span*(.16+(i%3)*.06);
+        ctx.beginPath();
+        if (id==='water') { ctx.moveTo(x-k,y); ctx.quadraticCurveTo(x,y-k*.7,x+k,y); ctx.quadraticCurveTo(x+k*.4,y+k*.2,x+k*.1,y-k*.2); }
+        else if (id==='metal') { ctx.moveTo(x-k,y-k*.15); ctx.lineTo(x+k,y-k*.15); ctx.moveTo(x-k,y+k*.15); ctx.lineTo(x+k,y+k*.15); }
+        else if (id==='electric') { ctx.moveTo(x-k,y); ctx.lineTo(x,y); ctx.lineTo(x,y+k); ctx.moveTo(x+k*.12,y+k); ctx.arc(x,y+k,k*.12,0,Math.PI*2); }
+        else { ctx.moveTo(x,y+k*.5); ctx.quadraticCurveTo(x-k*.2,y,x-k*.1,y-k*.6); ctx.moveTo(x+k*.2,y+k*.5); ctx.quadraticCurveTo(x+k*.3,y,x+k*.4,y-k*.45); }
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 
@@ -108,6 +148,22 @@
       [[0,-.48],[-.40,-.23],[.40,-.37]].forEach(([u,v]) => {
         g.beginPath(); g.ellipse(u,v,.22,.13,u ? Math.sign(u)*-.65 : -Math.PI/2,0,Math.PI*2); g.fill();
       });
+    } else if (element === 'water') {
+      g.beginPath(); g.moveTo(-.58,.16); g.bezierCurveTo(-.42,-.34,.14,-.50,.32,-.14);
+      g.bezierCurveTo(.42,.08,.22,.24,.06,.12); g.bezierCurveTo(-.05,.03,.04,-.12,.15,-.06); g.stroke();
+      g.beginPath(); g.moveTo(-.58,.40); g.quadraticCurveTo(-.29,.24,0,.40); g.quadraticCurveTo(.29,.56,.58,.40); g.stroke();
+    } else if (element === 'metal') {
+      for (let i=0;i<8;i++) { g.save(); g.rotate(i * Math.PI / 4); g.fillRect(-.10,-.62,.20,.24); g.restore(); }
+      g.beginPath(); g.arc(0,0,.46,0,Math.PI*2); g.fill();
+      g.fillStyle = base; g.beginPath(); g.arc(0,0,.17,0,Math.PI*2); g.fill();
+    } else if (element === 'electric') {
+      g.beginPath();
+      [[.14,-.62],[-.30,.08],[-.02,.08],[-.14,.62],[.32,-.12],[.04,-.12],[.24,-.62]].forEach(([u,v],i) => i ? g.lineTo(u,v) : g.moveTo(u,v));
+      g.closePath(); g.fill();
+    } else if (element === 'poison') {
+      g.beginPath(); g.moveTo(0,-.60); g.bezierCurveTo(.14,-.32,.42,-.08,.42,.16); g.bezierCurveTo(.42,.42,.22,.56,0,.56);
+      g.bezierCurveTo(-.22,.56,-.42,.42,-.42,.16); g.bezierCurveTo(-.42,-.08,-.14,-.32,0,-.60); g.fill();
+      g.fillStyle = base; g.beginPath(); g.arc(-.13,.22,.10,0,Math.PI*2); g.arc(.12,.02,.06,0,Math.PI*2); g.fill();
     } else {
       for (let i=0;i<4;i++) {
         g.save(); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(0,0);
@@ -119,7 +175,9 @@
   }
 
   function atlasArea(run, id, land, road) {
-    const { grid, names, lots, bridges } = CORE_ATLAS[id], pins = {}, roads = [], trees = [], props = [];
+    const { grid, names, lots, bridges, knightAt, templeShift = 0, slimTemple, shoreTrees } = ATLAS[id];
+    const pins = {}, roads = [], trees = [], props = [];
+    const shore = (row, col) => [[0,1],[1,0],[0,-1],[-1,0]].some(([dr,dc]) => atlasWalk(grid[row+dr]?.[col+dc]));
     for (let row=0; row<11; row++) for (let col=0; col<11; col++) {
       const code = grid[row][col], p = atlasCenter(row,col);
       if (code !== '#' && code !== '.') pins[code] = p;
@@ -127,16 +185,22 @@
         if (atlasWalk(grid[row+dr]?.[col+dc])) roads.push([p,atlasCenter(row+dr,col+dc)]);
       });
       const channel = id==='ice' && col===6 && row>=3 && row<=8 || id==='wind' && col===8 && row>=4 && row<=9;
-      if (code === '#' && !channel && !lots.some(([r,c])=>r===row&&c===col) && row>0 && row<10&&col>0&&col<10 && (row*7+col*5)%4!==0) {
+      if (code === '#' && !channel && !lots.some(([r,c])=>r===row&&c===col) && row>0 && row<10&&col>0&&col<10 && (row*7+col*5)%4!==0 &&
+        (!shoreTrees || shore(row,col))) {
         trees.push([p[0]+(col%2?24:-28),p[1]+(row%2?20:-30),.60+((row*11+col)%5)*.10]);
         if ((row+col)%3===0) trees.push([p[0]-48,p[1]+38,.57]);
       }
     }
-    const [gx,gy] = pins.G, [cx,cy] = pins.C, [tx,ty] = pins.D;
+    const [gx,gy] = pins.G, [cx,cy] = pins.C, tx = pins.D[0] + templeShift, ty = pins.D[1];
     roads.push([pins.G,[gx,gy+99]]);
     const rallied = (run.ralliedLandIds || []).includes(id);
+    const [kdx,kdy] = knightAt || [id==='fire'||id==='wind'?-60:60, id==='earth'||id==='wind'?-44:40];
     const actors = [trainer(gx,gy+59,'The Wildlands','woods',{portal:true,atlasExit:true}),
-      trainer(cx+(id==='fire'||id==='wind'?-60:60),cy+(id==='earth'||id==='wind'?-44:40),road.knight,rallied?'talk':'knight',{person:road.sprite})];
+      trainer(cx+kdx,cy+kdy,road.knight,rallied?'talk':'knight',{person:road.sprite})];
+    if (road.outer && !(run.clearedRivalLandIds || []).includes(id)) {
+      // The realm's unnamed duelist, as on the old square; they wait at the plate's optional-challenger pin.
+      actors.push(trainer(pins.V[0],pins.V[1]-36,'Realm rival','rival',{person:'veteran-duelist',sprite:'veteran-duelist'}));
+    }
     const duelCount = Math.max(1, (run.challengers || []).reduce((n,c)=>n+c.members.length,0));
     challengerActors(run).forEach((a,i) => {
       const pin = i < 4 ? pins.V : pins.N;
@@ -154,7 +218,7 @@
       actors.push(trainer(tx,ty+52,land.templeName||names.D,'temple',{doorway:true,sub}));
     }
     // The temple occupies only the northern end of its pinned cell; the open approach is south.
-    props.push({...prop(tx,ty+8,'shrine',158,146,true),atlasTemple:true});
+    props.push({...prop(tx,ty+8,'shrine',slimTemple?120:158,146,true),atlasTemple:true,slim:!!slimTemple});
     lots.forEach(([r,c],i)=>{
       const [x,y]=atlasCenter(r,c);
       props.push(i===0 ? prop(x,y+67,'arena',232,201,true) :
@@ -164,7 +228,7 @@
       const [x,y]=pins[k];
       props.push({ ...prop(x,y,'atlas-setpiece',110,86), token:k, name:names[k] });
     }
-    return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true,
+    return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true, outerCity:!!road.outer,
       atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads, trees };
   }
 
@@ -444,6 +508,8 @@
     const land = run.currentLand || {};
     const road = ROADS.find(item => item.id === id);
     if (road && CORE_ATLAS[id]) return atlasArea(run, id, land, road);
+    const outerRealm = OUTER_REALMS.find(item => item.id === id);
+    if (outerRealm) return atlasArea(run, id, land, outerRealm);
     const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
     if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
       // an unnamed duelist of the realm (not a Bob look-alike); the fight and its lines are unchanged
