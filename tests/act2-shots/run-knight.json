@@ -1,0 +1,1697 @@
+{
+  "token": "camp_a866a56956928eaf58fa23a4c3141dab5e53",
+  "phase": "WORLD",
+  "playerName": "Bob",
+  "starterId": "sundile",
+  "starterElement": "FIRE",
+  "opening": {
+    "knight": "Pyla",
+    "landId": "fire",
+    "landName": "Emberfall",
+    "element": "FIRE",
+    "rallyTarget": 2
+  },
+  "trainerId": "squire-bob",
+  "gold": 20,
+  "lastMessage": null,
+  "currentLandId": "fire",
+  "cityKnights": [
+    "ser-airek",
+    "pyla",
+    "tweeg",
+    "glacia"
+  ],
+  "story": {
+    "homeLandId": "fire",
+    "foilRoad": "earth",
+    "foil": "Kellan",
+    "sparOpen": false,
+    "sparDone": false,
+    "knighted": {
+      "fire": "Kellan",
+      "ice": "Milo",
+      "earth": "Tessa",
+      "wind": "Nia"
+    },
+    "knightingsSeen": [
+      "fire",
+      "earth",
+      "ice",
+      "wind"
+    ],
+    "ceremonyReady": false,
+    "questOneComplete": true,
+    "outerKnight": {
+      "id": "trainer04",
+      "element": "WATER",
+      "name": "Frost Sage",
+      "artUrl": null
+    },
+    "outerNext": "DONE",
+    "squireSworn": true,
+    "trainingCaves": 0,
+    "trainingCavesNeeded": 2,
+    "outerTrials": 4,
+    "outerTrialList": [
+      {
+        "landId": "water",
+        "element": "WATER",
+        "kind": "SIEGE",
+        "knightId": "trainer04",
+        "knight": "Frost Sage",
+        "artUrl": null,
+        "passed": true
+      },
+      {
+        "landId": "metal",
+        "element": "METAL",
+        "kind": "ARENA",
+        "knightId": "trainer23",
+        "knight": "Iron Warden",
+        "artUrl": null,
+        "passed": true
+      },
+      {
+        "landId": "electric",
+        "element": "ELECTRIC",
+        "kind": "SIEGE",
+        "knightId": "trainer08",
+        "knight": "Volt Shepherd",
+        "artUrl": null,
+        "passed": true
+      },
+      {
+        "landId": "poison",
+        "element": "POISON",
+        "kind": "ARENA",
+        "knightId": "trainer32",
+        "passed": true
+      }
+    ],
+    "actOneComplete": true,
+    "act2": {
+      "next": "KNIGHT",
+      "iternity": "Iternity",
+      "elderTrials": 0,
+      "elderSteps": 8,
+      "elderList": [
+        {
+          "landId": "light",
+          "element": "LIGHT",
+          "landName": "Dawnhaven",
+          "knightId": "trainer35",
+          "knightBeaten": false,
+          "passed": false,
+          "knight": "Radiant Warden",
+          "legendary": "Patience"
+        },
+        {
+          "landId": "shadow",
+          "element": "SHADOW",
+          "landName": "Gloamwood",
+          "knightId": "trainer07",
+          "knight": "Night Regent",
+          "artUrl": null,
+          "legendaryId": "voidmaw",
+          "legendary": "Voidmaw",
+          "legendaryArt": null,
+          "knightBeaten": false,
+          "passed": false
+        },
+        {
+          "landId": "psychic",
+          "element": "PSYCHIC",
+          "landName": "Dreamfold",
+          "knightId": "trainer29",
+          "knight": "Astral Sage",
+          "artUrl": null,
+          "knightBeaten": false,
+          "passed": false
+        },
+        {
+          "landId": "undead",
+          "element": "UNDEAD",
+          "landName": "Hollow March",
+          "knightId": "trainer26",
+          "knight": "Crypt Commander",
+          "artUrl": null,
+          "legendaryId": "lichking",
+          "legendary": "Lichking",
+          "legendaryArt": null,
+          "knightBeaten": false,
+          "passed": false
+        }
+      ]
+    },
+    "cosmosis": {
+      "id": "cosmicoracle",
+      "name": "Cosmic Oracle",
+      "artUrl": null,
+      "artMode": null
+    }
+  },
+  "roster": [
+    "sundile"
+  ],
+  "arenaPreset": [
+    "sundile"
+  ],
+  "presetCells": {
+    "sundile": 7
+  },
+  "arenaPartyMax": 5,
+  "siegeSquad": [
+    null,
+    "sundile",
+    null
+  ],
+  "siegeSquadMax": 3,
+  "followerId": "sundile",
+  "area": "sanctuary",
+  "interior": null,
+  "rooms": [
+    {
+      "stock": [
+        {
+          "itemId": "vital-seed",
+          "price": 12
+        },
+        {
+          "itemId": "swift-feather",
+          "price": 16
+        }
+      ],
+      "name": "Sunleaf Provisions",
+      "id": "provisions",
+      "keeper": "Mira",
+      "area": "sanctuary"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        },
+        {
+          "itemId": "ironbark-plate",
+          "price": 30
+        }
+      ],
+      "name": "Ember & Anvil",
+      "id": "forge",
+      "keeper": "Smith Rowan",
+      "area": "sanctuary"
+    },
+    {
+      "stock": [],
+      "name": "Scout Lodge",
+      "id": "lodge",
+      "keeper": "Scout Iona",
+      "area": "sanctuary"
+    },
+    {
+      "stock": [],
+      "name": "Hollow Gaze Cave",
+      "id": "hollow-gaze",
+      "keeper": "",
+      "area": "wildlands"
+    },
+    {
+      "stock": [],
+      "name": "Cinder Maw",
+      "id": "cinder-maw",
+      "keeper": "",
+      "area": "wildlands"
+    },
+    {
+      "stock": [],
+      "name": "Frozen Gullet",
+      "id": "frozen-gullet",
+      "keeper": "",
+      "area": "wildlands"
+    },
+    {
+      "stock": [],
+      "name": "Mossroot Cavern",
+      "id": "mossroot",
+      "keeper": "",
+      "area": "wildlands"
+    },
+    {
+      "stock": [],
+      "name": "Whisper Hollow",
+      "id": "whisper-hollow",
+      "keeper": "",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "vital-seed",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Dewmoor",
+      "id": "dewmoor",
+      "keeper": "Old Marrow",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "swift-feather",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Fernhollow",
+      "id": "fernhollow",
+      "keeper": "Pip Fernwhistle",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "vital-seed",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Crossgate Stop",
+      "id": "crossgate",
+      "keeper": "Warden Hobb",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "swift-feather",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Windrow",
+      "id": "windrow",
+      "keeper": "Linnet Gale",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "vital-seed",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Pinecrest",
+      "id": "pinecrest",
+      "keeper": "Brother Aldous",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "heart-ember",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Ashgrove",
+      "id": "ashgrove",
+      "keeper": "Cinder Pell",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "swift-feather",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Tinker Wagons",
+      "id": "tinker",
+      "keeper": "Tilda Tinker",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "vital-seed",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Harrow Rest",
+      "id": "harrow",
+      "keeper": "Maud Harrow",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "vital-seed",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Mossbank",
+      "id": "mossbank",
+      "keeper": "Fenwick Moss",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "swift-feather",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Galemoor",
+      "id": "galemoor",
+      "keeper": "Aster Quill",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "heart-ember",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Cinder Rest",
+      "id": "cinderrest",
+      "keeper": "Bram Cinderrest",
+      "area": "wildlands"
+    },
+    {
+      "stock": [
+        {
+          "itemId": "swift-feather",
+          "price": 12
+        },
+        {
+          "itemId": "oak-charm",
+          "price": 10
+        }
+      ],
+      "name": "Frostpine",
+      "id": "frostpine",
+      "keeper": "Nilla Frostpine",
+      "area": "wildlands"
+    }
+  ],
+  "lootedChests": [],
+  "placeQuests": [
+    {
+      "id": "missing-supplies",
+      "room": "lodge",
+      "title": "Missing Supplies",
+      "brief": "Recover the supply crate off the west road in the Wildlands, then bring it back to Scout Iona.",
+      "found": "You recovered the supply crate. Return to Scout Iona at the Scout Lodge.",
+      "reward": 24,
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "trail-beacon",
+      "room": "forge",
+      "title": "The Cold Beacon",
+      "brief": "Check the trail beacon off the north road in the Wildlands, then report back to Smith Rowan.",
+      "found": "You checked the trail beacon. Return to Smith Rowan at Ember & Anvil.",
+      "reward": 18,
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "sunleaf-seeds",
+      "room": "provisions",
+      "title": "Sunleaf Seeds",
+      "brief": "Mira's courier dropped a sack of sunleaf seed near the Fernhollow meadow, south-west of the crossroads. Find it before the wild Siegelings do.",
+      "found": "You found the seed sack, nibbled but whole. Bring it back to Mira at Sunleaf Provisions.",
+      "reward": 20,
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "pinecrest-lantern",
+      "room": "provisions",
+      "title": "A Lantern for Pinecrest",
+      "brief": "Old Pinecrest's lantern post went dark in the last storm. Take Mira's spare wick up the north road and light it.",
+      "found": "The Pinecrest lantern burns again. Tell Mira at Sunleaf Provisions.",
+      "reward": 22,
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "ashgrove-ore",
+      "room": "forge",
+      "title": "Ore from Ashgrove",
+      "brief": "Smith Rowan wants a crate of cinder ore from the old Ashgrove dig, on the east road past the crossroads.",
+      "found": "You hauled up a crate of cinder ore, still warm. Bring it to Smith Rowan at Ember & Anvil.",
+      "reward": 26,
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "rival-watch",
+      "room": "lodge",
+      "title": "Scout's Flag",
+      "brief": "Scout Iona left a signal flag on the caravan road and lost sight of it. Find it and read which way the squires went.",
+      "found": "The flag's knots say the squires ride for the realms. Report back to Scout Iona at the Scout Lodge.",
+      "reward": 20,
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "dewmoor-errand",
+      "room": "dewmoor",
+      "title": "A delivery for Dewmoor",
+      "brief": "Look for the seed box southwest of Dewmoor on the Wildlands map.",
+      "found": "You found the seed box. Bring it to Old Marrow in Dewmoor.",
+      "reward": 16,
+      "objectiveLabel": "seed box",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "fernhollow-errand",
+      "room": "fernhollow",
+      "title": "A delivery for Fernhollow",
+      "brief": "Look for the mail satchel southwest of Fernhollow on the Wildlands map.",
+      "found": "You found the mail satchel. Bring it to Pip Fernwhistle in Fernhollow.",
+      "reward": 16,
+      "objectiveLabel": "mail satchel",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "crossgate-errand",
+      "room": "crossgate",
+      "title": "A delivery for Crossgate Stop",
+      "brief": "Look for the road ledger southwest of Crossgate Stop on the Wildlands map.",
+      "found": "You found the road ledger. Bring it to Warden Hobb in Crossgate Stop.",
+      "reward": 16,
+      "objectiveLabel": "road ledger",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "windrow-errand",
+      "room": "windrow",
+      "title": "A delivery for Windrow",
+      "brief": "Look for the kite spool southwest of Windrow on the Wildlands map.",
+      "found": "You found the kite spool. Bring it to Linnet Gale in Windrow.",
+      "reward": 16,
+      "objectiveLabel": "kite spool",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "pinecrest-errand",
+      "room": "pinecrest",
+      "title": "A delivery for Pinecrest",
+      "brief": "Look for the bundle of candles southwest of Pinecrest on the Wildlands map.",
+      "found": "You found the bundle of candles. Bring it to Brother Aldous in Pinecrest.",
+      "reward": 16,
+      "objectiveLabel": "bundle of candles",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "ashgrove-errand",
+      "room": "ashgrove",
+      "title": "A delivery for Ashgrove",
+      "brief": "Look for the charcoal sack southwest of Ashgrove on the Wildlands map.",
+      "found": "You found the charcoal sack. Bring it to Cinder Pell in Ashgrove.",
+      "reward": 16,
+      "objectiveLabel": "charcoal sack",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "tinker-errand",
+      "room": "tinker",
+      "title": "A delivery for Tinker Wagons",
+      "brief": "Look for the tool roll southwest of Tinker Wagons on the Wildlands map.",
+      "found": "You found the tool roll. Bring it to Tilda Tinker in Tinker Wagons.",
+      "reward": 16,
+      "objectiveLabel": "tool roll",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "harrow-errand",
+      "room": "harrow",
+      "title": "A delivery for Harrow Rest",
+      "brief": "Look for the linen bundle southwest of Harrow Rest on the Wildlands map.",
+      "found": "You found the linen bundle. Bring it to Maud Harrow in Harrow Rest.",
+      "reward": 16,
+      "objectiveLabel": "linen bundle",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "mossbank-errand",
+      "room": "mossbank",
+      "title": "A delivery for Mossbank",
+      "brief": "Look for the garden trug southwest of Mossbank on the Wildlands map.",
+      "found": "You found the garden trug. Bring it to Fenwick Moss in Mossbank.",
+      "reward": 16,
+      "objectiveLabel": "garden trug",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "galemoor-errand",
+      "room": "galemoor",
+      "title": "A delivery for Galemoor",
+      "brief": "Look for the ink case southwest of Galemoor on the Wildlands map.",
+      "found": "You found the ink case. Bring it to Aster Quill in Galemoor.",
+      "reward": 16,
+      "objectiveLabel": "ink case",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "cinderrest-errand",
+      "room": "cinderrest",
+      "title": "A delivery for Cinder Rest",
+      "brief": "Look for the spice tin southwest of Cinder Rest on the Wildlands map.",
+      "found": "You found the spice tin. Bring it to Bram Cinderrest in Cinder Rest.",
+      "reward": 16,
+      "objectiveLabel": "spice tin",
+      "stage": "AVAILABLE"
+    },
+    {
+      "id": "frostpine-errand",
+      "room": "frostpine",
+      "title": "A delivery for Frostpine",
+      "brief": "Look for the lamp oil crate southwest of Frostpine on the Wildlands map.",
+      "found": "You found the lamp oil crate. Bring it to Nilla Frostpine in Frostpine.",
+      "reward": 16,
+      "objectiveLabel": "lamp oil crate",
+      "stage": "AVAILABLE"
+    }
+  ],
+  "level": 1,
+  "xp": 0,
+  "xpToNext": 100,
+  "maxLevel": 10,
+  "items": [
+    "oak-charm"
+  ],
+  "strategies": [
+    {
+      "id": "spell_fire_06",
+      "name": "Cinder Bolt",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    },
+    {
+      "id": "spell_fire_08",
+      "name": "Cinder Surge",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    },
+    {
+      "id": "spell_fire_09",
+      "name": "Cinder Volley",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    },
+    {
+      "id": "spell_fire_01",
+      "name": "Ember Bolt",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    },
+    {
+      "id": "spell_fire_03",
+      "name": "Ember Surge",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    },
+    {
+      "id": "spell_fire_02",
+      "name": "Ember Veil",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    },
+    {
+      "id": "spell_fire_04",
+      "name": "Ember Volley",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    },
+    {
+      "id": "spell_fire_16",
+      "name": "Ash Bolt",
+      "kind": "Strategy",
+      "cost": 0,
+      "costElement": "FIRE",
+      "element": "FIRE",
+      "description": "",
+      "price": 15
+    }
+  ],
+  "strategyRoom": "lodge",
+  "strategyOffers": [],
+  "equipped": {},
+  "itemDefs": [
+    {
+      "id": "oak-charm",
+      "name": "Oak Charm",
+      "icon": "🛡️",
+      "kind": "SHIELD",
+      "value": 2,
+      "rarity": "COMMON",
+      "effect": "+2 Shield when the battle opens"
+    },
+    {
+      "id": "vital-seed",
+      "name": "Vital Seed",
+      "icon": "🌱",
+      "kind": "VITALITY",
+      "value": 3,
+      "rarity": "COMMON",
+      "effect": "+3 max Health in battle"
+    },
+    {
+      "id": "swift-feather",
+      "name": "Swift Feather",
+      "icon": "🪶",
+      "kind": "SPEED",
+      "value": 1,
+      "rarity": "COMMON",
+      "effect": "+1 Speed in battle"
+    },
+    {
+      "id": "ironbark-plate",
+      "name": "Ironbark Plate",
+      "icon": "🪵",
+      "kind": "SHIELD",
+      "value": 4,
+      "rarity": "RARE",
+      "effect": "+4 Shield when the battle opens"
+    },
+    {
+      "id": "heart-ember",
+      "name": "Heart Ember",
+      "icon": "❤️‍🔥",
+      "kind": "VITALITY",
+      "value": 6,
+      "rarity": "RARE",
+      "effect": "+6 max Health in battle"
+    },
+    {
+      "id": "gale-spur",
+      "name": "Gale Spur",
+      "icon": "🌀",
+      "kind": "SPEED",
+      "value": 2,
+      "rarity": "RARE",
+      "effect": "+2 Speed in battle"
+    },
+    {
+      "id": "sigil-aegis",
+      "name": "Sigil Aegis",
+      "icon": "✴️",
+      "kind": "SHIELD",
+      "value": 6,
+      "rarity": "EPIC",
+      "effect": "+6 Shield when the battle opens"
+    }
+  ],
+  "journal": [
+    {
+      "at": 1797194423912,
+      "kind": "story",
+      "text": "Freed the raiders’ captives. Sundile chose you, and Pyla sensed your shared affinity and invited you to Emberfall. Rally 2 more Fire Siegelings there, then defeat Pyla."
+    },
+    {
+      "at": 1797194423912,
+      "kind": "story",
+      "text": "The road ahead: beat Glacia, Tweeg, Pyla and Airek, earn the Sigil of each Legendary Temple, and show every Knight their Sigil. Bring all four to Pyla for the knighting ceremony."
+    },
+    {
+      "at": 1797194424318,
+      "kind": "story",
+      "text": "Debug: skipped to the end of Act 1 (Sigils, Quest 2 and the knighting)."
+    },
+    {
+      "at": 1797194424344,
+      "kind": "story",
+      "text": "Act 2: Cosmosis. A notice went out to the whole world: only Iternity can stand against Cosmosis, and any Knight or Lord may try to bond with it. Many will be hurt. Some may die."
+    },
+    {
+      "at": 1797194427299,
+      "kind": "story",
+      "text": "Watched from the Arena stands as challenger after challenger tried to bond with Iternity and was thrown down. Nobody has bonded with it in centuries."
+    },
+    {
+      "at": 1797194427323,
+      "kind": "story",
+      "text": "Your friends talked you round: finish your trials and earn your real knighting. The Elder Trials are held at the Sanctuary Arena: beat each Elder Knight (Light, Shadow, Psychic, Undead), then their Legendary."
+    }
+  ],
+  "seenCount": 1,
+  "squire": {
+    "id": "squire-bob",
+    "name": "Squire Bob",
+    "element": "NEUTRAL",
+    "tier": "SiegeSquire",
+    "rarity": "UNCOMMON",
+    "oncePerGame": false,
+    "cardArtUrl": "/img/knights/squire-bob-full-card.png",
+    "cardArtMode": "FULL_CARD",
+    "holographic": true,
+    "passive": {
+      "name": "Shield Practice",
+      "targetType": "ROW_ALLIES",
+      "description": "Front Row allies gain +1 max Health"
+    },
+    "active": {
+      "name": "Pep Talk",
+      "description": "Heal 1 ally for 2",
+      "targetType": "SINGLE_ALLY",
+      "targetRow": null,
+      "targetCount": 1,
+      "effectType": "heal",
+      "effectValue": 2,
+      "effectValueMode": "FIXED",
+      "effectValueMax": 2,
+      "passive": false,
+      "requiredElement": null,
+      "requiredEnergy": 0,
+      "requiredReaction": null
+    },
+    "canUseActive": true
+  },
+  "sigils": [
+    {
+      "element": "fire",
+      "landId": "fire",
+      "landName": "Emberfall",
+      "earned": true,
+      "shrineOpen": true,
+      "templeName": "Cinder Temple",
+      "templeStep": 4,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "DONE",
+      "templeLore": "Pyla: “The Cinder Temple burns at the heart of Emberfall. Its keepers test every challenger before Pylord rises. Bring water you trust.”",
+      "legendary": {
+        "id": "pylord",
+        "name": "Pylord",
+        "element": "FIRE",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 19,
+        "speed": 6,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "ice",
+      "landId": "ice",
+      "landName": "Frostveil",
+      "earned": true,
+      "shrineOpen": true,
+      "templeName": "Glacier Temple",
+      "templeStep": 4,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "DONE",
+      "templeLore": "Glacia: “Beneath Frostveil's snow sleeps the Glacier Temple. Pass its trials and Glaciemperor will face you. Do not let the cold make you slow.”",
+      "legendary": {
+        "id": "glaciemperor",
+        "name": "Glaciemperor",
+        "element": "ICE",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 19,
+        "speed": 7,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "wind",
+      "landId": "wind",
+      "landName": "Zephyr Reach",
+      "earned": true,
+      "shrineOpen": true,
+      "templeName": "Skyspire Temple",
+      "templeStep": 4,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "DONE",
+      "templeLore": "Airek: “The Skyspire Temple stands where the gales meet over Zephyr Reach. Clear its trials and Aerovane will take the sky against you.”",
+      "legendary": {
+        "id": "aerovane",
+        "name": "Aerovane",
+        "element": "WIND",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 18,
+        "speed": 12,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "earth",
+      "landId": "earth",
+      "landName": "Rootwild",
+      "earned": true,
+      "shrineOpen": true,
+      "templeName": "Rootheart Temple",
+      "templeStep": 4,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "DONE",
+      "templeLore": "Tweeg: “The Rootheart Temple grows under the oldest grove in Rootwild. Gymstone waits past its trials. Dig in, Squire.”",
+      "legendary": {
+        "id": "gymstone",
+        "name": "Gymstone",
+        "element": "EARTH",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 22,
+        "speed": 4,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "water",
+      "landId": "water",
+      "landName": "Tideglass",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Tideglass Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED",
+      "legendary": {
+        "id": "conchious",
+        "name": "Conchious",
+        "element": "WATER",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 19,
+        "speed": 7,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "electric",
+      "landId": "electric",
+      "landName": "Stormspire",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Stormspire Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED",
+      "legendary": {
+        "id": "thunderlord",
+        "name": "Thunderlord",
+        "element": "ELECTRIC",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 18,
+        "speed": 8,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "metal",
+      "landId": "metal",
+      "landName": "Ironhold",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Ironhold Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED",
+      "legendary": {
+        "id": "chromelord",
+        "name": "Chromelord",
+        "element": "METAL",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 20,
+        "speed": 5,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "shadow",
+      "landId": "shadow",
+      "landName": "Gloamwood",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Gloamwood Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED",
+      "legendary": {
+        "id": "voidmaw",
+        "name": "Voidmaw",
+        "element": "SHADOW",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 19,
+        "speed": 7,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "undead",
+      "landId": "undead",
+      "landName": "Hollow March",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Hollow March Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED",
+      "legendary": {
+        "id": "lichking",
+        "name": "Lichking",
+        "element": "UNDEAD",
+        "rarity": "LEGENDARY",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 18,
+        "speed": 7,
+        "evolvesFromId": null
+      }
+    },
+    {
+      "element": "psychic",
+      "landId": "psychic",
+      "landName": "Dreamfold",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Dreamfold Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED"
+    },
+    {
+      "element": "poison",
+      "landId": "poison",
+      "landName": "Venomfen",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Venomfen Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED"
+    },
+    {
+      "element": "light",
+      "landId": "light",
+      "landName": "Dawnhaven",
+      "earned": false,
+      "shrineOpen": false,
+      "templeName": "Dawnhaven Temple",
+      "templeStep": 0,
+      "templeSteps": 4,
+      "templeTrials": [
+        "SIEGE",
+        "ARENA",
+        "SIEGE",
+        "ARENA"
+      ],
+      "templeNext": "LOCKED"
+    }
+  ],
+  "challengers": [],
+  "ambushCleared": [],
+  "wilds": {
+    "wildlands": [
+      {
+        "id": "falcool",
+        "name": "Falcool",
+        "element": "ICE",
+        "rarity": "COMMON",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 12,
+        "speed": 6,
+        "evolvesFromId": null,
+        "caught": false
+      },
+      {
+        "id": "pursula",
+        "name": "Pursula",
+        "element": "WIND",
+        "rarity": "COMMON",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 11,
+        "speed": 5,
+        "evolvesFromId": null,
+        "caught": false
+      },
+      {
+        "id": "lofty",
+        "name": "Lofty",
+        "element": "WIND",
+        "rarity": "UNCOMMON",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 12,
+        "speed": 9,
+        "evolvesFromId": null,
+        "caught": false
+      },
+      {
+        "id": "fawny",
+        "name": "Fawny",
+        "element": "ICE",
+        "rarity": "COMMON",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 12,
+        "speed": 4,
+        "evolvesFromId": null,
+        "caught": false
+      },
+      {
+        "id": "firsky",
+        "name": "Firsky",
+        "element": "FIRE",
+        "rarity": "COMMON",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 10,
+        "speed": 5,
+        "evolvesFromId": null,
+        "caught": false
+      },
+      {
+        "id": "pylook",
+        "name": "Pylook",
+        "element": "FIRE",
+        "rarity": "COMMON",
+        "artUrl": null,
+        "cardArtMode": null,
+        "health": 5,
+        "speed": 8,
+        "evolvesFromId": null,
+        "caught": false
+      }
+    ]
+  },
+  "unlockedLandIds": [
+    "fire",
+    "earth",
+    "ice",
+    "wind",
+    "water"
+  ],
+  "ralliedLandIds": [
+    "fire",
+    "earth",
+    "ice",
+    "wind"
+  ],
+  "clearedRivalLandIds": [
+    "fire",
+    "earth",
+    "ice",
+    "wind"
+  ],
+  "ralliesToUnlockAkhar": 4,
+  "sigilsToUnlockAkhar": 4,
+  "akharUnlocked": false,
+  "lastBattleWon": false,
+  "lastBattleEncounter": null,
+  "pendingArenaKind": null,
+  "lands": [
+    {
+      "id": "fire",
+      "name": "Emberfall",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "FIRE"
+      ],
+      "background": "/img/lands/fire.webp",
+      "locations": {
+        "journey": "/img/lands/locations/fire-journey.webp",
+        "shelter": "/img/lands/locations/fire-shelter.webp",
+        "elite": "/img/lands/locations/fire-elite.webp",
+        "boss": "/img/lands/locations/fire-boss.webp"
+      },
+      "feature": "Ember Forge",
+      "featureType": "SMITH",
+      "terrain": "Cinder heat",
+      "effect": "FIRE Siegelings start battles with +1 Attack.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Cinder Smith",
+      "unlocked": true,
+      "rallied": true,
+      "rivalCleared": true,
+      "knightId": "pyla",
+      "rivalId": "trainer01"
+    },
+    {
+      "id": "ice",
+      "name": "Frostveil",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "ICE"
+      ],
+      "background": "/img/lands/ice.webp",
+      "locations": {
+        "journey": "/img/lands/locations/ice-journey.webp",
+        "shelter": "/img/lands/locations/ice-shelter.webp",
+        "elite": "/img/lands/locations/ice-elite.webp",
+        "boss": "/img/lands/locations/ice-boss.webp"
+      },
+      "feature": "Frost Shelter",
+      "featureType": "REST",
+      "terrain": "Glacial cover",
+      "effect": "ICE Siegelings start battles with +5 Shield.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Frozen Waystation",
+      "unlocked": true,
+      "rallied": true,
+      "rivalCleared": true,
+      "knightId": "glacia",
+      "rivalId": "trainer20"
+    },
+    {
+      "id": "wind",
+      "name": "Zephyr Reach",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "WIND"
+      ],
+      "background": "/img/lands/wind.webp",
+      "locations": {
+        "journey": "/img/lands/locations/wind-journey.webp",
+        "shelter": "/img/lands/locations/wind-shelter.webp",
+        "elite": "/img/lands/locations/wind-elite.webp",
+        "boss": "/img/lands/locations/wind-boss.webp"
+      },
+      "feature": "Sky Caravan",
+      "featureType": "CARAVAN",
+      "terrain": "Tailwinds",
+      "effect": "WIND Siegelings gain +2 Speed for each battle.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Sky Courier",
+      "unlocked": true,
+      "rallied": true,
+      "rivalCleared": true,
+      "knightId": "ser-airek",
+      "rivalId": "trainer14"
+    },
+    {
+      "id": "earth",
+      "name": "Rootwild",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "EARTH"
+      ],
+      "background": "/img/lands/earth.webp",
+      "locations": {
+        "journey": "/img/lands/locations/earth-journey.webp",
+        "shelter": "/img/lands/locations/earth-shelter.webp",
+        "elite": "/img/lands/locations/earth-elite.webp",
+        "boss": "/img/lands/locations/earth-boss.webp"
+      },
+      "feature": "Root Refuge",
+      "featureType": "REST",
+      "terrain": "Living roots",
+      "effect": "EARTH Siegelings recover 4 HP at battle start.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Root Tender",
+      "unlocked": true,
+      "rallied": true,
+      "rivalCleared": true,
+      "knightId": "tweeg",
+      "rivalId": "trainer12"
+    },
+    {
+      "id": "water",
+      "name": "Tideglass",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "WATER"
+      ],
+      "background": "/img/lands/water.webp",
+      "locations": {
+        "journey": "/img/lands/locations/water-journey.webp",
+        "shelter": "/img/lands/locations/water-shelter.webp",
+        "elite": "/img/lands/locations/water-elite.webp",
+        "boss": "/img/lands/locations/water-boss.webp"
+      },
+      "feature": "Tide Traders",
+      "featureType": "CARAVAN",
+      "terrain": "Healing tides",
+      "effect": "WATER Siegelings recover 4 HP at battle start.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Tide Salvager",
+      "unlocked": true,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer04",
+      "rivalId": "trainer03"
+    },
+    {
+      "id": "electric",
+      "name": "Stormspire",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "ELECTRIC"
+      ],
+      "background": "/img/lands/electric.webp",
+      "locations": {
+        "journey": "/img/lands/locations/electric-journey.webp",
+        "shelter": "/img/lands/locations/electric-shelter.webp",
+        "elite": "/img/lands/locations/electric-elite.webp",
+        "boss": "/img/lands/locations/electric-boss.webp"
+      },
+      "feature": "Storm Beacon",
+      "featureType": "EVENT",
+      "terrain": "Charged air",
+      "effect": "ELECTRIC Siegelings gain +2 Speed for each battle.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Storm Chaser",
+      "unlocked": false,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer08",
+      "rivalId": "trainer18"
+    },
+    {
+      "id": "metal",
+      "name": "Ironhold",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "METAL"
+      ],
+      "background": "/img/lands/metal.webp",
+      "locations": {
+        "journey": "/img/lands/locations/metal-journey.webp",
+        "shelter": "/img/lands/locations/metal-shelter.webp",
+        "elite": "/img/lands/locations/metal-elite.webp",
+        "boss": "/img/lands/locations/metal-boss.webp"
+      },
+      "feature": "Iron Foundry",
+      "featureType": "SMITH",
+      "terrain": "Iron cover",
+      "effect": "METAL Siegelings start battles with +5 Shield.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Foundry Keeper",
+      "unlocked": false,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer23",
+      "rivalId": "trainer22"
+    },
+    {
+      "id": "shadow",
+      "name": "Gloamwood",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "SHADOW"
+      ],
+      "background": "/img/lands/shadow.webp",
+      "locations": {
+        "journey": "/img/lands/locations/shadow-journey.webp",
+        "shelter": "/img/lands/locations/shadow-shelter.webp",
+        "elite": "/img/lands/locations/shadow-elite.webp",
+        "boss": "/img/lands/locations/shadow-boss.webp"
+      },
+      "feature": "Veil Broker",
+      "featureType": "BROKER",
+      "terrain": "Hidden blades",
+      "effect": "SHADOW Siegelings start battles with +1 Attack.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Veiled Dealer",
+      "unlocked": false,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer07",
+      "rivalId": "trainer16"
+    },
+    {
+      "id": "undead",
+      "name": "Hollow March",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "UNDEAD"
+      ],
+      "background": "/img/lands/undead.webp",
+      "locations": {
+        "journey": "/img/lands/locations/undead-journey.webp",
+        "shelter": "/img/lands/locations/undead-shelter.webp",
+        "elite": "/img/lands/locations/undead-elite.webp",
+        "boss": "/img/lands/locations/undead-boss.webp"
+      },
+      "feature": "Grave Lantern",
+      "featureType": "EVENT",
+      "terrain": "Grave shelter",
+      "effect": "UNDEAD Siegelings start battles with +5 Shield.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Lantern Bearer",
+      "unlocked": false,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer26",
+      "rivalId": "trainer25"
+    },
+    {
+      "id": "psychic",
+      "name": "Dreamfold",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "PSYCHIC"
+      ],
+      "background": "/img/lands/psychic.webp",
+      "locations": {
+        "journey": "/img/lands/locations/psychic-journey.webp",
+        "shelter": "/img/lands/locations/psychic-shelter.webp",
+        "elite": "/img/lands/locations/psychic-elite.webp",
+        "boss": "/img/lands/locations/psychic-boss.webp"
+      },
+      "feature": "Dream Oracle",
+      "featureType": "EVENT",
+      "terrain": "Foresight",
+      "effect": "PSYCHIC Siegelings gain +2 Speed for each battle.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Dream Weaver",
+      "unlocked": false,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer29",
+      "rivalId": "trainer28"
+    },
+    {
+      "id": "poison",
+      "name": "Venomfen",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "POISON"
+      ],
+      "background": "/img/lands/poison.webp",
+      "locations": {
+        "journey": "/img/lands/locations/poison-journey.webp",
+        "shelter": "/img/lands/locations/poison-shelter.webp",
+        "elite": "/img/lands/locations/poison-elite.webp",
+        "boss": "/img/lands/locations/poison-boss.webp"
+      },
+      "feature": "Fen Broker",
+      "featureType": "BROKER",
+      "terrain": "Venomous edge",
+      "effect": "POISON Siegelings start battles with +1 Attack.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Fen Herbalist",
+      "unlocked": false,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer32",
+      "rivalId": "trainer31"
+    },
+    {
+      "id": "light",
+      "name": "Dawnhaven",
+      "kind": "ELEMENTAL",
+      "elements": [
+        "LIGHT"
+      ],
+      "background": "/img/lands/light.webp",
+      "locations": {
+        "journey": "/img/lands/locations/light-journey.webp",
+        "shelter": "/img/lands/locations/light-shelter.webp",
+        "elite": "/img/lands/locations/light-elite.webp",
+        "boss": "/img/lands/locations/light-boss.webp"
+      },
+      "feature": "Dawn Sanctuary",
+      "featureType": "REST",
+      "terrain": "Restoring light",
+      "effect": "LIGHT Siegelings recover 4 HP at battle start.",
+      "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+      "eventTitle": "The Dawn Pilgrim",
+      "unlocked": false,
+      "rallied": false,
+      "rivalCleared": false,
+      "knightId": "trainer35",
+      "rivalId": "trainer34"
+    }
+  ],
+  "rosterCards": [
+    {
+      "id": "sundile",
+      "name": "Sundile",
+      "element": "FIRE",
+      "artUrl": null,
+      "cardArtMode": null,
+      "rarity": "COMMON",
+      "health": 14,
+      "speed": 6,
+      "evolvesFromId": null,
+      "card": {
+        "id": "sundile",
+        "name": "Sundile",
+        "type": "SIEGLING",
+        "element": "FIRE",
+        "rarity": "COMMON",
+        "moveIds": [
+          "legacy:sundile:0",
+          "legacy:sundile:1"
+        ],
+        "moves": [
+          {
+            "id": "legacy:sundile:0",
+            "name": "Sundile Strike",
+            "energyCost": 0,
+            "description": "Deal 3 damage to 1 enemy",
+            "isPassive": false
+          },
+          {
+            "id": "legacy:sundile:1",
+            "name": "Sundile Pose",
+            "energyCost": 0,
+            "description": "Increase attack damage of all Fire allies by 1",
+            "isPassive": true
+          }
+        ],
+        "abilities": [
+          {
+            "name": "Sundile Strike",
+            "description": "Deal 3 damage to 1 enemy",
+            "targetType": "SINGLE_ENEMY",
+            "targetRow": null,
+            "targetCount": 1,
+            "effectType": "damage",
+            "effectValue": 3,
+            "effectValueMode": "FIXED",
+            "effectValueMax": 3,
+            "passive": false,
+            "requiredElement": "FIRE",
+            "requiredEnergy": 0,
+            "requiredReaction": null
+          }
+        ],
+        "ability": {
+          "name": "Sundile Strike",
+          "description": "Deal 3 damage to 1 enemy",
+          "targetType": "SINGLE_ENEMY",
+          "targetRow": null,
+          "targetCount": 1,
+          "effectType": "damage",
+          "effectValue": 3,
+          "effectValueMode": "FIXED",
+          "effectValueMax": 3,
+          "passive": false,
+          "requiredElement": "FIRE",
+          "requiredEnergy": 0,
+          "requiredReaction": null
+        },
+        "health": 14,
+        "speed": 6,
+        "preferredRow": "FRONT",
+        "notches": [
+          {
+            "element": "FIRE",
+            "direction": "TOP"
+          },
+          {
+            "element": "FIRE",
+            "direction": "BOTTOM"
+          }
+        ],
+        "evolvesFromId": null,
+        "evolvesFromName": null
+      }
+    }
+  ],
+  "currentLand": {
+    "id": "fire",
+    "name": "Emberfall",
+    "kind": "ELEMENTAL",
+    "elements": [
+      "FIRE"
+    ],
+    "background": "/img/lands/fire.webp",
+    "locations": {
+      "journey": "/img/lands/locations/fire-journey.webp",
+      "shelter": "/img/lands/locations/fire-shelter.webp",
+      "elite": "/img/lands/locations/fire-elite.webp",
+      "boss": "/img/lands/locations/fire-boss.webp"
+    },
+    "feature": "Ember Forge",
+    "featureType": "SMITH",
+    "terrain": "Cinder heat",
+    "effect": "FIRE Siegelings start battles with +1 Attack.",
+    "encounters": "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+    "eventTitle": "The Cinder Smith",
+    "sigilEarned": true,
+    "shrineOpen": true,
+    "templeName": "Cinder Temple",
+    "templeStep": 4,
+    "templeSteps": 4,
+    "templeTrials": [
+      "SIEGE",
+      "ARENA",
+      "SIEGE",
+      "ARENA"
+    ],
+    "templeNext": "DONE",
+    "templeLore": "Pyla: “The Cinder Temple burns at the heart of Emberfall. Its keepers test every challenger before Pylord rises. Bring water you trust.”",
+    "legendary": {
+      "id": "pylord",
+      "name": "Pylord",
+      "element": "FIRE",
+      "rarity": "LEGENDARY",
+      "artUrl": null,
+      "cardArtMode": null,
+      "health": 19,
+      "speed": 6,
+      "evolvesFromId": null
+    }
+  }
+}

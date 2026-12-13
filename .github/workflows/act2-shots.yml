@@ -1,0 +1,29 @@
+name: Act 2 screenshots (scratch)
+on:
+  push:
+    branches: [screenshots-act2]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: (cd src/main/resources/static && python3 -m http.server 8789 >/dev/null 2>&1 &) && sleep 2 && node tests/act2-shots/shoot.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: act2-shots
+          path: tests/act2-shots/out
+      - name: Commit screenshots back to this branch
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f tests/act2-shots/out
+          git commit -m "Act 2 screenshots" || exit 0
+          git push
