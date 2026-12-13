@@ -835,6 +835,92 @@ class CampaignServiceTest {
         assertEquals(CampaignRun.Phase.WORLD, run.phase);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void actTwoRunsTheNoticeTheFailedBondingTheFriendsAndTheElderTrialsInOrder() {
+        CampaignRun run = runWith();
+        com.sieglings.model.TrainerCard light = new com.sieglings.model.TrainerCard();
+        light.setId("trainer35");
+        light.setName("Radiant Warden");
+        lenient().when(cardDefs.getActiveTrainerById("trainer35")).thenReturn(Optional.of(light));
+        java.util.function.Supplier<Map<String, Object>> act2 = () -> (Map<String, Object>) story(run).get("act2");
+        // Locked until Act 1 is over.
+        assertEquals("LOCKED", act2.get().get("next"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.advanceAct2(run.token, "NOTICE"));
+        run.outerKnightId = "trainer04";
+        run.squireSworn = true;
+        run.outerTrials = 4;
+        run.actOneComplete = true;
+        campaign.setArea(run.token, "sanctuary");
+        assertEquals("NOTICE", act2.get().get("next"));
+        // Beats play in order, and only in Sanctuary City.
+        assertThrows(IllegalArgumentException.class, () -> campaign.advanceAct2(run.token, "WATCH"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "elder"));
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.advanceAct2(run.token, "NOTICE"));
+        campaign.setArea(run.token, "sanctuary");
+        campaign.advanceAct2(run.token, "notice");
+        assertTrue(run.act2Notice);
+        assertEquals("WATCH", act2.get().get("next"));
+        campaign.advanceAct2(run.token, "WATCH");
+        assertEquals("FRIENDS", act2.get().get("next"));
+        campaign.advanceAct2(run.token, "FRIENDS");
+        assertTrue(run.lastMessage.contains("Radiant Warden"));
+        // 2.4: each Elder realm is the Knight's duel, then the Legendary, Light first.
+        assertEquals("KNIGHT", act2.get().get("next"));
+        List<Map<String, Object>> elders = (List<Map<String, Object>>) act2.get().get("elderList");
+        assertEquals(List.of("light", "shadow", "psychic", "undead"), elders.stream().map(e -> e.get("landId")).toList());
+        int gold = run.gold;
+        run.pendingArenaKind = CampaignRun.ArenaKind.ELDER;
+        run.pendingArenaArea = "sanctuary";
+        run.pendingArenaLandId = "light";
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals(1, run.elderTrials);
+        assertEquals(gold + 50, run.gold);
+        assertEquals("LEGENDARY", act2.get().get("next"));
+        assertFalse(run.sigils.contains("light"));
+        // The Legendary's win earns that element's Sigil and moves on to Shadow.
+        run.pendingArenaKind = CampaignRun.ArenaKind.ELDER;
+        run.pendingArenaArea = "sanctuary";
+        run.pendingArenaLandId = "light";
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals(2, run.elderTrials);
+        assertTrue(run.sigils.contains("light"));
+        elders = (List<Map<String, Object>>) act2.get().get("elderList");
+        assertEquals(List.of(true, false, false, false), elders.stream().map(e -> e.get("passed")).toList());
+        assertEquals("KNIGHT", act2.get().get("next"));
+        // A loss changes nothing.
+        run.pendingArenaKind = CampaignRun.ArenaKind.ELDER;
+        run.pendingArenaArea = "sanctuary";
+        finishBattle(run, false);
+        campaign.view(run.token);
+        assertEquals(2, run.elderTrials);
+        // The last Legendary ends the Elder Trials: the Trial of Lords is next and no more Elder fights start.
+        run.elderTrials = 7;
+        run.pendingArenaKind = CampaignRun.ArenaKind.ELDER;
+        run.pendingArenaArea = "sanctuary";
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals(8, run.elderTrials);
+        assertTrue(run.sigils.contains("undead"));
+        assertEquals("LORDS", act2.get().get("next"));
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("Trial of Lords")));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "elder"));
+    }
+
+    @Test
+    void debugActOneSkipsToTheStartOfActTwo() {
+        CampaignRun run = runWith();
+        campaign.debugGrant(run.token, "act1");
+        assertTrue(run.actOneComplete);
+        assertEquals(4, run.sigils.size());
+        assertEquals(4, run.outerTrials);
+        assertEquals("trainer04", run.outerKnightId);
+        assertEquals("DONE", story(run).get("outerNext"));
+    }
+
     private void enter(CampaignRun run, String landId) {
         run.area = landId;
         run.currentLandId = landId;

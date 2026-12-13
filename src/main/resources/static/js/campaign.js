@@ -704,6 +704,8 @@
       talkToOuterKnight(actor);
     } else if (act === 'ceremony') {
       playFinale();
+    } else if (act === 'act2-arena') {
+      act2Arena();
     }
   }
 
@@ -903,6 +905,7 @@
   function talkToOuterKnight(actor) {
     var run = state.run, S = window.CampaignStory, Q = S && S.QUEST2, story = run.story || {}, next = story.outerNext;
     if (!Q) return;
+    if (next === 'DONE') { talkToAct2(actor); return; }
     if (next === 'MEET') { playOuterMeet(); return; }
     var sc = outerScene(run), c = sc.ctx;
     // The first talk after training praises the caves; later ones call the next trial.
@@ -932,10 +935,10 @@
    * The oath and the finale are saved before they play: a scene that plays and then turns out unsaved (the request
    * failed) would show the player a story beat they do not have. A failed save shows its error and the map wakes.
    */
-  function saveThenPlay(path, play) {
+  function saveThenPlay(path, play, body) {
     setOverworldActive(false);
     busy(function () {
-      return api(path, { method: 'POST', body: {} }).then(play, function (e) {
+      return api(path, { method: 'POST', body: body || {} }).then(play, function (e) {
         setOverworldActive(!menuOpen());
         throw e;
       });
@@ -1025,6 +1028,113 @@
     });
   }
 
+  // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.4): the notice, the failed bonding, the friends, the Elder Trials ----
+
+  var ELDER_TRIAL_KEY = 'sieglingsElderTrial';
+
+  /**
+   * Everything the Act 2 scenes fill in and the cast they draw from. Bob's friends are a PLACEHOLDER (open question 6):
+   * for now the two rival squires who are not the foil (CampaignStory.ACT2.friends).
+   */
+  function act2Scene(run, step) {
+    var S = window.CampaignStory, A = S.ACT2, story = run.story || {}, act2 = story.act2 || {}, base = outerScene(run);
+    var foil = S.rivalByName(story.foil), friends = [];
+    Object.keys(S.RIVALS).forEach(function (k) { if (friends.length < 2 && (!foil || k !== foil.id)) friends.push(S.RIVALS[k]); });
+    var list = act2.elderList || [], n = step != null ? step : (act2.elderTrials || 0);
+    var trial = list[Math.min(Math.floor(n / 2), Math.max(0, list.length - 1))] || {};
+    var ctx = base.ctx;
+    ctx.iternity = act2.iternity || A.iternity;
+    ctx.friendA = friends[0] ? friends[0].name : 'a friend';
+    ctx.friendB = friends[1] ? friends[1].name : 'another friend';
+    ctx.elderN = Math.min(Math.floor(n / 2) + 1, 4);
+    ctx.elderEl = titleCase(trial.element);
+    ctx.elderKnight = trial.knight || 'The Elder Knight';
+    ctx.elderLegend = trial.legendary || 'their Legendary';
+    var cast = base.cast;
+    friends.forEach(function (f, i) { cast[i ? 'friendB' : 'friendA'] = { name: f.name, actions: '/img/sprites/' + f.id + '/actions.webp' }; });
+    if (!cast.foil) cast.foil = { name: ctx.foil, img: '' };
+    cast.herald = { name: 'Herald of the old orders', img: '', late: true };
+    // No art for Iternity yet: a blank silhouette in the sky with its name (CampaignCutscene).
+    cast.iternity = { name: ctx.iternity, img: '', sky: true, late: true };
+    cast.elder = { name: ctx.elderKnight, img: trial.artUrl || '', card: !!trial.artUrl };
+    cast.legend = { name: ctx.elderLegend, img: trial.legendaryArt || '', card: !!trial.legendaryArt, sky: true, late: true };
+    return { ctx: ctx, cast: cast, trial: trial, act2: act2 };
+  }
+
+  /** Saves an Act 2 beat (NOTICE, WATCH, FRIENDS) server-side, then plays its scene. */
+  function playAct2Beat(beat, opts) {
+    saveThenPlay('/api/campaign/act2/advance', function (fresh) { playOuterScene(opts, fresh, applyRun); }, { beat: beat });
+  }
+
+  /** Bob's Outer Knight after Act 1: the notice (2.1), the friends (2.3), then guidance through the Elder Trials. */
+  function talkToAct2(actor) {
+    var run = state.run, A = window.CampaignStory.ACT2, act2 = (run.story || {}).act2 || {}, next = act2.next, sc = act2Scene(run);
+    if (next === 'NOTICE') {
+      playAct2Beat('NOTICE', { backdrop: '/img/lands/locations/light-shelter.webp', ctx: sc.ctx, cast: sc.cast,
+        left: ['bob', 'outer'], right: ['herald'], mood: 'scarred', lines: A.notice, label: 'Act 2: Cosmosis' });
+      return;
+    }
+    if (next === 'FRIENDS') {
+      playAct2Beat('FRIENDS', { backdrop: '/img/lands/locations/light-shelter.webp', ctx: sc.ctx, cast: sc.cast,
+        left: ['bob', 'outer'], right: ['friendA', 'friendB'], mood: 'dusk', lines: A.friendsTalk, label: 'Act 2: Squire Bob' });
+      return;
+    }
+    var line = A.guide[next] || A.guide.LORDS;
+    talkTo('act2-guide', actor, function () { act2Arena(); }, {
+      speaker: sc.ctx.outer, role: 'Outer Knight · ' + sc.ctx.outerEl, line: fillText(line, sc.ctx),
+      iternity: sc.ctx.iternity, trialReady: next === 'KNIGHT' || next === 'LEGENDARY', watch: next === 'WATCH', lords: next === 'LORDS'
+    });
+  }
+
+  /** The Sanctuary Arena after Act 1: the failed bonding the first time (2.2), then the Elder Trials (2.4). */
+  function act2Arena() {
+    var run = state.run, A = window.CampaignStory.ACT2, act2 = (run.story || {}).act2 || {}, next = act2.next, sc = act2Scene(run);
+    if (next === 'WATCH') {
+      playAct2Beat('WATCH', { backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: sc.cast,
+        left: ['bob', 'outer', 'friendA'], right: ['foil'], center: ['iternity'], mood: 'storm', lines: A.watch, label: 'Act 2: The Bonding' });
+      return;
+    }
+    if (next === 'KNIGHT' || next === 'LEGENDARY') { startElderTrial(next); return; }
+    var ow = state.overworld;
+    if (ow && ow.setBanner) ow.setBanner(next === 'LORDS' ? 'The Trial of Lords is still to come.' : 'Talk to your Outer Knight first.');
+  }
+
+  /** The next Elder Trial: the Elder Knight (or their Legendary) steps up in a short scene, then an Arena duel. */
+  function startElderTrial(next) {
+    var A = window.CampaignStory.ACT2, run = state.run, sc = act2Scene(run), legend = next === 'LEGENDARY';
+    try { sessionStorage.setItem(ELDER_TRIAL_KEY, JSON.stringify({ token: run.token, n: sc.act2.elderTrials || 0 })); } catch (e) {}
+    var opts = { backdrop: '/img/lands/locations/' + (sc.trial.landId || 'light') + '-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: ['elder'], center: legend ? ['legend'] : [], mood: legend ? 'void' : 'scarred',
+      lines: legend ? A.elderLegend : A.elderKnight, label: 'Elder Trial ' + sc.ctx.elderN };
+    playOuterScene(opts, null, function () {
+      openPreBattle({ kind: 'elder' }, legend ? sc.ctx.elderLegend : sc.ctx.elderKnight);
+    });
+  }
+
+  /**
+   * Back on the map after an Elder Trial: once a realm's Legendary falls, its Knight stands with Bob (a stinger); after
+   * the fourth, the knighting that counts and the end card. A beaten Elder Knight only gets the server's banner.
+   */
+  function elderTrialStinger(run) {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(ELDER_TRIAL_KEY)); } catch (e) {}
+    if (!saved || saved.token !== run.token || run.area !== 'sanctuary' || run.interior) return false;
+    sessionStorage.removeItem(ELDER_TRIAL_KEY);
+    var act2 = (run.story || {}).act2 || {}, n = act2.elderTrials || 0;
+    if (n <= saved.n || n % 2 !== 0 || !window.CampaignCutscene) return false;
+    var A = window.CampaignStory.ACT2, sc = act2Scene(run, n - 1), done = n >= (act2.elderSteps || 8);
+    if (done) {
+      playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: sc.cast,
+        left: ['bob', 'outer'], right: ['elder'], center: ['iternity'], mood: 'dawn', lines: A.trueKnighting, end: A.end,
+        label: 'Act 2: The Knighting That Counts' }, null);
+      return true;
+    }
+    sc.ctx.left = A.elderLeft[Math.min(n / 2, A.elderLeft.length) - 1];
+    playOuterScene({ backdrop: '/img/lands/locations/' + (sc.trial.landId || 'light') + '-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: ['elder'], mood: 'dusk', cinema: true, lines: A.elderPassed, label: 'Elder Trial passed' }, null);
+    return true;
+  }
+
   /** The Knight of each element, as sprite ids (the Knights who walk into Sanctuary City with Bob). */
   var KNIGHT_OF_ELEMENT = { FIRE: 'pyla', EARTH: 'tweeg', ICE: 'glacia', WIND: 'ser-airek' };
 
@@ -1087,7 +1197,7 @@
     'challenger': '\u2694', 'spar-rival': '\u275D', knighted: '\u275D',
     legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
-    'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726',
+    'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726', 'act2-arena': '\u2726',
     'village-rest': '\u2668', 'village-save': '\u25C7'
   };
   function syncActButton(near, text) {
@@ -1192,7 +1302,7 @@
     setOverworldActive(!menuOpen());
     if (state.gateExit) { state.gateExit = false; greetFoilAtGate(); }
     if (sparReturn(run)) return;
-    if (!outerTrialStinger(run)) outerCallout(run);
+    if (!outerTrialStinger(run) && !elderTrialStinger(run)) outerCallout(run);
   }
 
   // The website's now-playing pill, carried into the game: waveform + song, tinted by the song's element; tap for Music.

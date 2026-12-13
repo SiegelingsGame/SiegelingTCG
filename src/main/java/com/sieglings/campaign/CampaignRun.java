@@ -41,7 +41,9 @@ public class CampaignRun {
         /** Quest 2: an Outer trial in the Arena against an Outer Knight; winning advances CampaignRun.outerTrials. */
         OUTER,
         /** Optional solo or duo trainer challenge; rewards only the first win. */
-        CHALLENGER
+        CHALLENGER,
+        /** Act 2 (2.4): an Elder Trial at the Sanctuary Arena, an Elder Knight or their Legendary; winning advances CampaignRun.elderTrials. */
+        ELDER
     }
 
     /** ArenaTeam: most Siegelings placed on the Battle Table board. */
@@ -138,6 +140,15 @@ public class CampaignRun {
     public boolean pendingOuterTrial;
     /** 1.8: Bob's knighting ceremony, interrupted by Cosmosis. The end of Act 1, as far as the game goes for now. */
     public boolean actOneComplete;
+
+    /** Act 2 (docs/STORYBOARD.md 2.1): Bob has heard the worldwide notice about Iternity. */
+    public boolean act2Notice;
+    /** 2.2: Bob has watched the challengers fail to bond with Iternity at the Sanctuary Arena. */
+    public boolean act2Watched;
+    /** 2.3: Bob's friends have convinced him to finish his trials. */
+    public boolean act2Resolved;
+    /** 2.4: Elder Trial steps won, 0 to 8: for each of CampaignContent.ELDER_TRIAL_LANDS, the Elder Knight, then their Legendary. */
+    public int elderTrials;
 
     public int gold;
     public String lastMessage = "";
