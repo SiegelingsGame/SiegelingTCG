@@ -9182,14 +9182,9 @@
     return c;
   }
 
-  /** The upgraded card in front, the card as it is now tilted behind it. */
+  /** The upgraded card alone; the stamp and chips under it say what changed. */
   function spoilMorph(from, to) {
     var s = el('div', 'spoil-morph');
-    if (from) {
-      var ghost = spoilFace(from, 'spoil-before');
-      ghost.appendChild(el('span', 'spoil-before-tag', 'Now'));
-      s.appendChild(ghost);
-    }
     s.appendChild(spoilFace(to, 'spoil-hero upgrade-face' +
       (from && from.value !== to.value ? ' value-up' : '') +
       (from && from.actionCost !== to.actionCost ? ' cost-down' : '')));
