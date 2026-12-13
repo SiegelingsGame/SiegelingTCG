@@ -155,6 +155,96 @@
       button: 'Back to the ruins' }
   };
 
+  /* Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.4), directed for js/campaign-cutscene.js like QUEST2.
+   * {outer} Bob's Outer Knight, {iternity} the legendary only a Lord can bond with, {foil} the foil (now a Knight, and
+   * Act 2's betrayer), {friendA} / {friendB} Bob's friends, {starter} Bob's partner, {elderKnight} / {elderEl} /
+   * {elderLegend} / {elderN} the Elder Trial at hand, {left} what the Outer Knight says is left.
+   *
+   * PLACEHOLDERS: the owner's decisions are open (docs/STORYBOARD.md, Open questions). Change them here once decided.
+   *   iternity: the spelling of Iternity / Iternal Lord (question 3). The server's copy is CampaignContent.ITERNITY_NAME.
+   *   friends: who convinces Bob in 2.3 (question 6). For now: the two rival squires who are not the foil, plus the
+   *            Outer Knight. campaign.js act2Scene() picks them.
+   */
+  var ACT2 = {
+    iternity: 'Iternity',          // PLACEHOLDER (open question 3)
+    friends: 'other-rivals',       // PLACEHOLDER (open question 6): the two rivals who are not the foil
+    // The Outer Knight by the fountain, by what Act 2 waits on (story.act2.next).
+    guide: {
+      WATCH: '“The bonding is at the Arena. Go and watch, Bob. Only watch. I mean it.”',
+      KNIGHT: '“Elder Trial {elderN} of 4: {elderKnight}, of the order of {elderEl}. They are waiting at the Arena.”',
+      LEGENDARY: '“You beat {elderKnight}. Now {elderLegend}. It does not care that you are tired. Neither do I.”',
+      LORDS: '“Sir Bob. Next comes the Trial of Lords: twelve Siegelords, one for every element. Not today. Rest. That is an order.”'
+    },
+    // 2.1 By the Sanctuary fountain, days after the cataclysm: the old orders' notice.
+    notice: [
+      { who: 'scene', card: { kicker: 'Act 2', title: 'Cosmosis', sub: 'The worldwide notice' }, hold: 3000, mood: 'scarred', shot: 'wide' },
+      { who: 'scene', shot: 'sky', say: 'Three days after the knighting, the sky still has a seam in it: a pale scar from the Arena to the sea. Nobody in Sanctuary looks up for long.' },
+      { who: 'outer', shot: 'close', say: '“Up, Sir Bob.” A pause. “...No. Nobody is calling you that, are they. Up, Squire.”' },
+      { who: 'scene', enter: 'herald', shot: 'pan-right', say: 'A rider in white and gold comes through the south gate, holding a scroll sealed in four colours: white, black, violet and bone.' },
+      { who: 'herald', shot: 'low', say: '“Hear the old orders, woken by the thing in the sky: Light, Shadow, Psychic and Undead.”' },
+      { who: 'herald', say: '“No order can stand against Cosmosis. Only {iternity} can, and no Knight, no Lord, has bonded with it in centuries.”' },
+      { who: 'herald', fx: 'flash', say: '“So the call goes out to the whole world. Any Knight or Lord may try. It will be a great battle. Many will be hurt. Some will not come home.”' },
+      { who: 'herald', say: '“The bonding is held at the Sanctuary Arena. Let those who would try come forward.”' },
+      { who: 'bob', shot: 'close', say: 'Bob’s hand goes to his shoulder, where the blade touched it. {starter} looks up at him.' },
+      { who: 'outer', shot: 'two', say: '“Do not even think it. You are a Knight of nothing yet. Watch first. Learn what it costs.”' }
+    ],
+    // 2.2 At the Sanctuary Arena: challenger after challenger fails to bond with Iternity. Rivals are among them.
+    watch: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'The Bonding' }, hold: 2600, mood: 'storm', shot: 'wide' },
+      { who: 'scene', shot: 'pan-left', say: 'The Arena is half rebuilt, and the stands are full anyway: Knights, Lords, squires, anyone with a reason to hope.' },
+      { who: 'scene', shot: 'sky', enter: 'iternity', target: 'iternity', fx: 'glow', say: 'Above the sand, {iternity} turns in a ring of light too bright to look at for long.' },
+      { who: 'scene', fx: 'shake', say: 'A Lord of the deep tides steps up first. {iternity} looks at him once, and he is on his back across the sand.' },
+      { who: 'friendA', act: 'cheer', shot: 'close', say: '“My turn! I am a Knight now, I can...”' },
+      { who: 'scene', fx: ['flash', 'shake'], target: 'friendA', pose: 'fall', say: '{friendA} is thrown into the stands before the sentence ends.' },
+      { who: 'scene', shot: 'wide', mood: 'void', say: 'Another, and another. A Knight of Ironhold. Two sisters from the fens. A Lord nobody had ever seen lose. By sunset the healers have run out of cots.' },
+      { who: 'foil', shot: 'close', say: '{foil} watches from the top row, very still, and does not try.' },
+      { who: 'bob', shot: 'close', say: '“Nobody can do it.”' },
+      { who: 'outer', shot: 'two', fx: 'unglow', say: '“Nobody has. That is a different thing.”' }
+    ],
+    // 2.3 By the fountain: Bob's friends convince him to finish his trials. PLACEHOLDER cast (open question 6).
+    friendsTalk: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'Squire Bob' }, hold: 2400, mood: 'dusk', shot: 'wide' },
+      { who: 'friendA', act: 'idle', shot: 'close', say: '“You saw it, right? When it threw everyone else, it looked at you. Twice.”' },
+      { who: 'friendB', shot: 'close', say: '“Your knighting was never finished. So finish it. The Elder Trials are open to anyone the old orders will test.”' },
+      { who: 'bob', shot: 'close', say: '“I am a squire with one partner and a sword that has touched exactly one shoulder. Mine.”' },
+      { who: 'outer', shot: 'low', say: '“And four Sigils, and four Outer trials. Stop counting what you lack, Squire. Count what you carry.”' },
+      { who: 'friendA', act: 'cheer', shot: 'two', say: '“We will be in the stands. Front row. Somebody has to cheer louder than {foil} did.”' },
+      { who: 'bob', pose: 'step', shot: 'push', say: '“...All right. The Elder Trials. Then {iternity}.”' },
+      { who: 'outer', say: '“The four Elder Knights hold their trials at the Arena. Each Knight first, then the Legendary they serve. Light goes first.”' }
+    ],
+    // 2.4 Before an Elder Knight's duel, and before their Legendary.
+    elderKnight: [
+      { who: 'scene', card: { kicker: 'Elder Trial {elderN} of 4', title: 'The {elderEl} Trial' }, hold: 2400, mood: 'scarred', shot: 'wide' },
+      { who: 'elder', shot: 'low', fx: 'flash', say: '“{elderKnight}, of the old order of {elderEl}. I slept for an age, Squire. Wake me properly.”' },
+      { who: 'outer', shot: 'close', say: '“Their Legendary is {elderLegend}. Beat the Knight first, or you will never see it.”' }
+    ],
+    elderLegend: [
+      { who: 'scene', shot: 'sky', mood: 'void', enter: 'legend', target: 'legend', say: 'The sand goes quiet. {elderLegend} rises behind {elderKnight}.' },
+      { who: 'elder', shot: 'two', say: '“You beat me. Now beat what I serve.”' }
+    ],
+    // After an Elder Legendary falls (played when Bob is back on the map).
+    elderPassed: [
+      { who: 'elder', shot: 'two', act: 'idle', say: '“The order of {elderEl} stands with Squire Bob.”' },
+      { who: 'outer', shot: 'close', say: '“{left}”' }
+    ],
+    elderLeft: ['One of four. The Light did not burn you. Good.', 'Two. Shadow is behind you now. Do not look back at it.',
+      'Three. The dead are next, and they are patient. Be more patient.', 'Four.'],
+    // After the fourth Elder Legendary: the knighting that counts.
+    trueKnighting: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'The Knighting That Counts' }, hold: 3000, mood: 'dawn', shot: 'wide' },
+      { who: 'scene', say: 'No lanterns this time and no crowd. Four Elder Knights in a half ring on the broken sand, and {outer} at Bob’s side.' },
+      { who: 'elder', shot: 'low', say: '“Kneel, Squire.”' },
+      { who: 'bob', pose: 'kneel', shot: 'push', say: 'Bob kneels. {starter} sits very straight beside him, the way he did the last time.' },
+      { who: 'elder', fx: 'glow', say: '“By Light, Shadow, Psychic and Undead, by the orders that woke to a broken sky: rise, Sir Bob.”' },
+      { who: 'bob', pose: 'rise', shot: 'close', say: 'This time, nothing interrupts.' },
+      { who: 'outer', shot: 'two', fx: 'unglow', say: '“Sir Bob. ...It suits you. Do not let it go to your head.”' },
+      { who: 'scene', shot: 'sky', say: 'Far above, {iternity} turns in its ring of light, and for a moment it seems to turn toward him.' }
+    ],
+    end: { kicker: 'Elder Trials complete', title: 'Sir Bob',
+      sub: 'Next comes the Trial of Lords: twelve Siegelords, then {iternity}. That part of Act 2 is still to come. Until then the realms are yours.',
+      button: 'Keep exploring' }
+  };
+
   function el(e) { return String(e || '').toUpperCase(); }
   /** The rival who rides with this Knight on the road (and waits beside them in Sanctuary City). */
   function squireOf(knightId) {
@@ -187,7 +277,7 @@
   var api = {
     KNIGHT_OF: KNIGHT_OF, RIVALS: RIVALS, RIVAL_ORDER: RIVAL_ORDER,
     KNIGHTED_BY: KNIGHTED_BY, OUTER_KNIGHT_BY_STARTER: OUTER_KNIGHT_BY_STARTER,
-    SPAR_TIPS: SPAR_TIPS, REVEAL: REVEAL, QUEST2: QUEST2,
+    SPAR_TIPS: SPAR_TIPS, REVEAL: REVEAL, QUEST2: QUEST2, ACT2: ACT2,
     squireOf: squireOf, foilFor: foilFor, rivalByName: rivalByName, sparTip: sparTip
   };
   root.CampaignStory = api;

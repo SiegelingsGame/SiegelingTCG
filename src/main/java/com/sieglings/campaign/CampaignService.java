@@ -779,6 +779,10 @@ public class CampaignService {
                 requireWalking(run);
                 requireOuterTrial(run, "ARENA");
                 battleLandId = CampaignContent.OUTER_TRIAL_LANDS.get(run.outerTrials);
+            } else if (kind == ArenaKind.ELDER) {
+                requireWalking(run);
+                requireElderTrial(run);
+                battleLandId = elderTrialLand(run);
             } else if (kind == ArenaKind.LEGENDARY) {
                 requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
                 fightArea = requireTempleLand(run, "LEGENDARY").id();
@@ -806,6 +810,7 @@ public class CampaignService {
                     : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId, n)
                     : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
                     : kind == ArenaKind.OUTER ? outerKnightEncounter(battleLandId, n)
+                    : kind == ArenaKind.ELDER ? elderEncounter(run, battleLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
             if (kind == ArenaKind.RIVAL && roadLandId != null && CampaignContent.ROAD_RIVAL_SQUIRE.containsKey(roadLandId)) {
@@ -817,7 +822,9 @@ public class CampaignService {
             int playerHp = sideHealth(fieldedBoard(playerBoard),
                     kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
             int enemyHp = sideHealth(enemy.board(), enemy.hp());
-            if (kind == ArenaKind.LEGENDARY) enemyHp += legendaryWardTotal(enemy.board(), n);
+            // An Elder Legendary fights warded like a temple Legendary (the same party-size tables).
+            boolean sigilFight = kind == ArenaKind.LEGENDARY || (kind == ArenaKind.ELDER && elderLegendaryStep(run));
+            if (sigilFight) enemyHp += legendaryWardTotal(enemy.board(), n);
 
             GameService.GauntletSide playerSide = new GameService.GauntletSide(
                     run.playerName, playerDeck, playerTrainer, playerHp,
@@ -827,14 +834,14 @@ public class CampaignService {
                     STRATEGY_HAND, enemy.board(), enemy.label());
 
             boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY
-                    || kind == ArenaKind.TEMPLE || kind == ArenaKind.OUTER;
+                    || kind == ArenaKind.TEMPLE || kind == ArenaKind.OUTER || kind == ArenaKind.ELDER;
             GameService.SoloHandle handle = gameService.newCampaignGame(
                     playerSide, enemySide, enemy.label(), official, true,
                     kind == ArenaKind.AKHAR ? run.ralliedLandIds.size() : 0);
             if (handle != null && handle.state() != null) {
                 GameState match = handle.state();
                 applyHeldItems(run, match);
-                if (kind == ArenaKind.LEGENDARY) applyLegendaryWard(match, n);
+                if (sigilFight) applyLegendaryWard(match, n);
                 SiegeLand arenaLand = SiegeLand.byId(challenger == null ? landId : challenger.area());
                 Element arenaElement = arenaLand != null && !arenaLand.elements().isEmpty() ? arenaLand.elements().get(0)
                         : kind == ArenaKind.AKHAR ? Element.SHADOW
@@ -989,6 +996,7 @@ public class CampaignService {
             case KNIGHT -> 40;
             case TEMPLE -> 30;
             case OUTER -> 40;
+            case ELDER -> 50;
             case RIVAL -> 15;
             case AMBUSH -> 25;
             case WILD -> 8;
@@ -1034,6 +1042,9 @@ public class CampaignService {
         } else if (kind == ArenaKind.OUTER) {
             run.lastMessage = outerTrialCleared(run);
             run.phase = phaseForArea(run, kind);
+        } else if (kind == ArenaKind.ELDER) {
+            run.lastMessage = elderTrialCleared(run);
+            run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.RIVAL && landId != null) {
             run.clearedRivalLandIds.add(landId);
             // Clearing a rival unlocks that Land's knight challenge and neighbors.
@@ -1078,6 +1089,7 @@ public class CampaignService {
             case KNIGHT -> 90;
             case TEMPLE -> 70;
             case OUTER -> 110;
+            case ELDER -> 150;
             case LEGENDARY -> 140;
             case AKHAR -> 250;
             case CHALLENGER -> 0;
@@ -1511,6 +1523,179 @@ public class CampaignService {
         }
     }
 
+    // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.4; 2.5 and 2.6 are not built yet) ----
+
+    /**
+     * Where Act 2 stands: LOCKED (Act 1 not done), NOTICE (2.1, the Outer Knight brings the old orders' notice), WATCH
+     * (2.2, the challengers try to bond with Iternity at the Sanctuary Arena), FRIENDS (2.3, Bob's friends talk him round),
+     * KNIGHT / LEGENDARY (2.4, the next Elder Trial step) or LORDS (all Elder Trials passed: the Trial of Lords is next, not built).
+     */
+    static String act2Next(CampaignRun run) {
+        if (!run.actOneComplete) return "LOCKED";
+        if (!run.act2Notice) return "NOTICE";
+        if (!run.act2Watched) return "WATCH";
+        if (!run.act2Resolved) return "FRIENDS";
+        if (run.elderTrials >= CampaignContent.ELDER_TRIAL_STEPS) return "LORDS";
+        return elderLegendaryStep(run) ? "LEGENDARY" : "KNIGHT";
+    }
+
+    /** The next Elder step is a Legendary (odd steps); even steps are the Elder Knight's duel. */
+    static boolean elderLegendaryStep(CampaignRun run) {
+        return run.elderTrials % 2 == 1;
+    }
+
+    /** The Elder realm whose trial is next (or the last one, once all are passed). */
+    static String elderTrialLand(CampaignRun run) {
+        int i = Math.max(0, Math.min(run.elderTrials / 2, CampaignContent.ELDER_TRIAL_LANDS.size() - 1));
+        return CampaignContent.ELDER_TRIAL_LANDS.get(i);
+    }
+
+    /**
+     * Plays an Act 2 story beat that has no battle: NOTICE (2.1), WATCH (2.2) or FRIENDS (2.3). Each is held in Sanctuary
+     * City and only as the next beat, so a scene the player watched is always saved in order.
+     */
+    public CampaignRun advanceAct2(String token, String beat) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            if (!"sanctuary".equals(run.area) || run.interior != null) {
+                throw new IllegalArgumentException("That happens in Sanctuary City.");
+            }
+            String want = beat == null ? "" : beat.trim().toUpperCase();
+            String next = act2Next(run);
+            if (!want.equals(next)) {
+                throw new IllegalArgumentException("LOCKED".equals(next) ? "Finish Act 1 first." : "That is not what happens next.");
+            }
+            String iternity = CampaignContent.ITERNITY_NAME;
+            switch (next) {
+                case "NOTICE" -> {
+                    run.act2Notice = true;
+                    run.lastMessage = "The old orders call every Knight and Lord to try to bond with " + iternity + ". The trial is at the Sanctuary Arena.";
+                    journal(run, "story", "Act 2: Cosmosis. A notice went out to the whole world: only " + iternity + " can stand against Cosmosis,"
+                            + " and any Knight or Lord may try to bond with it. Many will be hurt. Some may die.");
+                }
+                case "WATCH" -> {
+                    run.act2Watched = true;
+                    run.lastMessage = "Challenger after challenger failed to bond with " + iternity + ".";
+                    journal(run, "story", "Watched from the Arena stands as challenger after challenger tried to bond with " + iternity
+                            + " and was thrown down. Nobody has bonded with it in centuries.");
+                }
+                case "FRIENDS" -> {
+                    run.act2Resolved = true;
+                    String first = CampaignContent.ELDER_TRIAL_LANDS.get(0);
+                    run.lastMessage = "Your friends believe in you. The Elder Trials await at the Sanctuary Arena, starting with "
+                            + elderKnightName(first) + ".";
+                    journal(run, "story", "Your friends talked you round: finish your trials and earn your real knighting. The Elder Trials"
+                            + " are held at the Sanctuary Arena: beat each Elder Knight (Light, Shadow, Psychic, Undead), then their Legendary.");
+                }
+                default -> throw new IllegalArgumentException("That is not what happens next.");
+            }
+            return persist(run);
+        }
+    }
+
+    private static void requireElderTrial(CampaignRun run) {
+        if (!"sanctuary".equals(run.area) || run.interior != null) {
+            throw new IllegalArgumentException("The Elder Trials are held at the Sanctuary Arena.");
+        }
+        String next = act2Next(run);
+        if (!"KNIGHT".equals(next) && !"LEGENDARY".equals(next)) {
+            throw new IllegalArgumentException(switch (next) {
+                case "LOCKED" -> "Finish Act 1 first.";
+                case "LORDS" -> "You have passed every Elder Trial.";
+                default -> "The Elder Trials have not begun.";
+            });
+        }
+    }
+
+    private String elderKnightName(String landId) {
+        String id = CampaignContent.ELDER_KNIGHT_BY_LAND.get(landId);
+        return id == null ? "The Elder Knight" : cardDefs.getActiveTrainerById(id).map(TrainerCard::getName).orElse("The Elder Knight");
+    }
+
+    /** An Elder Trial in the Arena: the Elder Knight (leveled, one more Siegeling than Bob), or their Legendary with escorts. */
+    private EncounterSpec elderEncounter(CampaignRun run, String landId, int n) {
+        if (elderLegendaryStep(run)) {
+            EncounterSpec legend = legendaryEncounter(landId, n);
+            String label = legend.label() + ", Elder Trial";
+            return new EncounterSpec(label, label, legend.hp(), legend.trainer(), legend.deck(), legend.board());
+        }
+        SiegeLand land = SiegeLand.byId(landId);
+        if (land == null) throw new IllegalArgumentException("No Elder Trial is ready.");
+        String trainerId = CampaignContent.ELDER_KNIGHT_BY_LAND.get(landId);
+        TrainerCard trainer = trainerId == null ? null : cardDefs.getActiveTrainerById(trainerId)
+                .map(t -> gameService.leveledTrainer(t, CampaignContent.ELDER_KNIGHT_LEVEL))
+                .orElse(null);
+        int size = Math.min(CampaignRun.ARENA_PARTY_MAX, Math.max(3, n + 1));
+        List<String> ids = elementPack(land.elements().get(0), size);
+        String label = (trainer != null ? trainer.getName() : "Elder Knight") + ", Elder Trial";
+        return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(size),
+                placements(ids, CampaignContent.ENEMY_SLOTS));
+    }
+
+    private String elderTrialCleared(CampaignRun run) {
+        int steps = CampaignContent.ELDER_TRIAL_STEPS;
+        if (run.elderTrials >= steps) return "You have passed every Elder Trial.";
+        String landId = elderTrialLand(run);
+        SiegeLand land = SiegeLand.byId(landId);
+        String el = land == null ? landId : land.elements().get(0).name().toLowerCase();
+        String knight = elderKnightName(landId);
+        boolean legend = elderLegendaryStep(run);
+        run.elderTrials = Math.min(steps, run.elderTrials + 1);
+        int realmsDone = run.elderTrials / 2;
+        int realms = CampaignContent.ELDER_TRIAL_LANDS.size();
+        if (!legend) {
+            String legendName = legendaryIdFor(el).map(this::cardName).orElse("their Legendary");
+            journal(run, "story", "Beat " + knight + " in the Elder Trial of " + titleCase(el) + ". " + legendName + " is next.");
+            return knight + " yields. " + legendName + " will face you next.";
+        }
+        run.sigils.add(el);
+        String legendName = legendaryIdFor(el).map(this::cardName).orElse("The Legendary");
+        if (run.elderTrials >= steps) {
+            journal(run, "story", "Beat " + legendName + " and passed the last Elder Trial. The four old orders knighted you for real:"
+                    + " Sir Bob. The Trial of Lords comes next (to be continued).");
+            return "All four Elder Trials passed! You are truly knighted. The Trial of Lords is next.";
+        }
+        journal(run, "sigil", "Beat " + legendName + " and passed the Elder Trial of " + titleCase(el) + " (" + realmsDone + "/" + realms + ").");
+        return legendName + " yields. Elder Trial " + realmsDone + " of " + realms + " passed.";
+    }
+
+    /** The Act 2 story as the client draws it. */
+    private Map<String, Object> act2View(CampaignRun run) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("next", act2Next(run));
+        m.put("iternity", CampaignContent.ITERNITY_NAME);
+        m.put("elderTrials", run.elderTrials);
+        m.put("elderSteps", CampaignContent.ELDER_TRIAL_STEPS);
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (int i = 0; i < CampaignContent.ELDER_TRIAL_LANDS.size(); i++) {
+            String landId = CampaignContent.ELDER_TRIAL_LANDS.get(i);
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("landId", landId);
+            t.put("element", landId.toUpperCase());
+            SiegeLand land = SiegeLand.byId(landId);
+            if (land != null) t.put("landName", land.name());
+            String kid = CampaignContent.ELDER_KNIGHT_BY_LAND.get(landId);
+            t.put("knightId", kid);
+            if (kid != null) cardDefs.getActiveTrainerById(kid).ifPresent(k -> {
+                t.put("knight", k.getName());
+                t.put("artUrl", k.getCardArtUrl());
+            });
+            legendaryIdFor(landId).ifPresent(lid -> {
+                t.put("legendaryId", lid);
+                cardDefs.findCardCopy(lid).ifPresent(c -> {
+                    t.put("legendary", c.getName());
+                    t.put("legendaryArt", c.getCardArtUrl());
+                });
+            });
+            t.put("knightBeaten", run.elderTrials > i * 2);
+            t.put("passed", run.elderTrials > i * 2 + 1);
+            list.add(t);
+        }
+        m.put("elderList", list);
+        return m;
+    }
+
     private String outerKnightName(CampaignRun run) {
         String id = run.outerKnightId;
         if (id == null) return null;
@@ -1565,6 +1750,7 @@ public class CampaignService {
         }
         m.put("outerTrialList", trials);
         m.put("actOneComplete", run.actOneComplete);
+        m.put("act2", act2View(run));
         if ("CEREMONY".equals(next) || "DONE".equals(next)) {
             // Cosmosis's art is the live catalog card's (the scene frames it in the sky).
             Map<String, Object> cosmosis = new LinkedHashMap<>();
@@ -1628,6 +1814,7 @@ public class CampaignService {
      * Playtest shortcut, only reachable through the password-locked debug endpoint.
      * {@code legendaries}: rally all four core realms and clear their temple trials, so each Legendary (Sigil) fight is next.
      * {@code sigils}: the same, plus all four Sigils, so the Quest 1 ending and Quest 2 can be played.
+     * {@code act1}: the same as sigils, plus Quest 2 done and the knighting played, so Act 2 starts in Sanctuary City.
      */
     public CampaignRun debugGrant(String token, String grant) {
         CampaignRun run = require(token);
@@ -1635,7 +1822,8 @@ public class CampaignService {
             settleArenaIfNeeded(run);
             requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
             String g = grant == null ? "" : grant.trim().toLowerCase();
-            boolean sigils = "sigils".equals(g);
+            boolean actOne = "act1".equals(g);
+            boolean sigils = actOne || "sigils".equals(g);
             if (!sigils && !"legendaries".equals(g)) throw new IllegalArgumentException("Unknown debug grant.");
             for (String landId : DEBUG_CORE_LANDS) {
                 SiegeLand land = SiegeLand.byId(landId);
@@ -1646,7 +1834,16 @@ public class CampaignService {
                 run.templeTrials.put(landId, Math.max(templeStep(run, landId), CampaignContent.TEMPLE_TRIALS.size()));
                 if (sigils) run.sigils.add(land.elements().get(0).name().toLowerCase());
             }
-            if (sigils) {
+            if (actOne) {
+                String home = homeLandId(run);
+                if (run.outerKnightId == null) run.outerKnightId = CampaignContent.OUTER_KNIGHT_BY_STARTER_LAND.get(home);
+                run.knightingsSeen.addAll(DEBUG_CORE_LANDS);
+                run.squireSworn = true;
+                run.outerTrials = CampaignContent.OUTER_TRIAL_LANDS.size();
+                run.actOneComplete = true;
+                run.lastMessage = "Debug: Act 1 complete. Your Outer Knight waits by the Sanctuary fountain.";
+                journal(run, "story", "Debug: skipped to the end of Act 1 (Sigils, Quest 2 and the knighting).");
+            } else if (sigils) {
                 String home = homeLandId(run);
                 SiegeLand homeLand = SiegeLand.byId(home);
                 String affinity = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(home, "your Knight");
@@ -2166,6 +2363,7 @@ public class CampaignService {
             case "TEMPLE" -> ArenaKind.TEMPLE;
             case "AMBUSH" -> ArenaKind.AMBUSH;
             case "OUTER" -> ArenaKind.OUTER;
+            case "ELDER" -> ArenaKind.ELDER;
             case "CHALLENGER" -> ArenaKind.CHALLENGER;
             default -> throw new IllegalArgumentException("Pick rival, knight, wild, legendary, or akhar.");
         };
@@ -2254,7 +2452,9 @@ public class CampaignService {
             return Optional.of(preferred);
         }
         for (Card card : cardDefs.getDeckBuilderCatalog()) {
+            // Cosmosis is the story's villain, never a realm's Legendary (it would face Bob as an Elder Trial otherwise).
             if (card instanceof SieglingCard && card.getRarity() == Rarity.LEGENDARY
+                    && !CampaignContent.COSMOSIS_ID.equals(card.getId())
                     && card.getElement() != null && card.getElement().name().equalsIgnoreCase(elementId)) {
                 return Optional.of(card.getId());
             }

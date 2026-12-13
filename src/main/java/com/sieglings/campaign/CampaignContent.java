@@ -122,6 +122,27 @@ public final class CampaignContent {
     /** The cosmic Legendary that interrupts Bob's knighting (live catalog card; art lives in the catalog). */
     public static final String COSMOSIS_ID = "cosmicoracle";
 
+    /*
+     * Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.6). After the interrupted knighting, the old orders send a worldwide
+     * notice (2.1), Bob watches challengers fail to bond with Iternity (2.2), his friends convince him (2.3), and he
+     * passes the Elder Trials at the Sanctuary Arena (2.4): each Elder Knight, then their Legendary. The Trial of Lords
+     * (2.5) and the fight with Cosmosis and the foil (2.6) are not built yet.
+     */
+    public static final List<String> ELDER_TRIAL_LANDS = List.of("light", "shadow", "psychic", "undead");
+    public static final Map<String, String> ELDER_KNIGHT_BY_LAND = Map.of(
+            "light", "trainer35",
+            "shadow", "trainer07",
+            "psychic", "trainer29",
+            "undead", "trainer26"
+    );
+    /** Two steps per Elder realm: the Knight's duel, then the Legendary. */
+    public static final int ELDER_TRIAL_STEPS = ELDER_TRIAL_LANDS.size() * 2;
+    /** Elder Knights fight a level above the Outer Knights. */
+    public static final int ELDER_KNIGHT_LEVEL = 6;
+    /** PLACEHOLDER: the legendary's name is storyboard open question 3 (Iternity / Iterity / Itenity). The client's copy is
+     *  CampaignStory.ACT2.iternity; change both together once the owner decides. */
+    public static final String ITERNITY_NAME = "Iternity";
+
     public static final Map<String, String> OUTER_KNIGHT_ELEMENT_BY_STARTER_LAND = Map.of(
             "fire", "WATER",
             "ice", "POISON",

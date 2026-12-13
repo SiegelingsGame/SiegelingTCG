@@ -4079,7 +4079,7 @@
         var caveDoor = !!(root.CampaignRooms && root.CampaignRooms.doors[a.roomId] && root.CampaignRooms.doors[a.roomId].cave);
         if (L.paperHouses && !caveDoor) self._shopDress(a.roomId, x, z);   // redesign phase 3: each shop dressed as itself
         self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z, snap: true, noDoor: caveDoor,
-          glow: a.act === 'temple' || a.act === 'ceremony' ? '#ffe08a' : undefined });
+          glow: a.act === 'temple' || a.act === 'ceremony' || a.act === 'act2-arena' ? '#ffe08a' : undefined });
         return;
       }
       if (a.atlasExit) {

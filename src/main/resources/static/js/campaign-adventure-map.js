@@ -344,6 +344,7 @@
    */
   function outerActors(run) {
     const story = run.story || {}, next = story.outerNext, outer = story.outerKnight || {};
+    if (next === 'DONE' && outer.id) return act2Actors(run);
     if (!next || next === 'LOCKED' || next === 'DONE' || !outer.id) return [];
     const name = outer.name || 'Outer Knight';
     const trial = (story.outerTrialList || [])[story.outerTrials || 0];
@@ -353,6 +354,28 @@
       : 'Outer trial ' + ((story.outerTrials || 0) + 1) + '/4 · ' + (trial ? trial.knight || trial.element : '') + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
     const list = [trainer(955, 690, name, 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
     if (next === 'CEREMONY') list.push(trainer(720, 372, 'The Knighting', 'ceremony', { doorway: true, sub: 'Sanctuary Arena · Act 1 finale' }));
+    return list;
+  }
+
+  /**
+   * Act 2 in Sanctuary City (docs/STORYBOARD.md 2.1-2.4): the Outer Knight stays by the fountain to bring the old
+   * orders' notice and guide Bob, and the Arena opens for the bonding Bob watches, then the Elder Trials.
+   */
+  function act2Actors(run) {
+    const story = run.story || {}, outer = story.outerKnight || {}, act2 = story.act2 || {}, next = act2.next;
+    if (!next || next === 'LOCKED') return [];
+    const steps = act2.elderSteps || 8, done = act2.elderTrials || 0;
+    const trial = (act2.elderList || [])[Math.min(Math.floor(done / 2), 3)] || {};
+    const sub = next === 'NOTICE' ? 'Your Outer Knight has news'
+      : next === 'WATCH' ? 'Go to the Arena and watch'
+      : next === 'FRIENDS' ? 'Your friends are waiting'
+      : next === 'LORDS' ? 'Sir Bob' : 'Elder Trials · ' + Math.floor(done / 2) + '/' + (steps / 2);
+    const list = [trainer(955, 690, outer.name || 'Outer Knight', 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
+    if (next === 'WATCH') list.push(trainer(720, 372, 'The Bonding', 'act2-arena', { doorway: true, sub: 'Sanctuary Arena · watch' }));
+    if (next === 'KNIGHT' || next === 'LEGENDARY') {
+      const foe = next === 'KNIGHT' ? trial.knight || 'Elder Knight' : trial.legendary || 'Legendary';
+      list.push(trainer(720, 372, 'Elder Trial ' + (Math.floor(done / 2) + 1) + '/4', 'act2-arena', { doorway: true, sub: 'Sanctuary Arena · ' + foe }));
+    }
     return list;
   }
 

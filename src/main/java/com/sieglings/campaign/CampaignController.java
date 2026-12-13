@@ -170,6 +170,13 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.knightingCeremony(token)));
     }
 
+    /** Act 2 story beats with no battle: { beat: NOTICE | WATCH | FRIENDS } (docs/STORYBOARD.md 2.1-2.3). */
+    @PostMapping("/api/campaign/act2/advance")
+    public Map<String, Object> act2Advance(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                           @RequestBody(required = false) Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.advanceAct2(token, str(req, "beat"))));
+    }
+
     @PostMapping("/api/campaign/show-sigil")
     public Map<String, Object> showSigil(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
         return handle(() -> campaign.runView(campaign.showSigil(token)));
