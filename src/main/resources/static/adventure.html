@@ -28,6 +28,8 @@
   <link rel="stylesheet" href="/css/siege-next.css?v=35">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
   <link rel="stylesheet" href="/css/siege-fab.css?v=32">
+  <!-- Victory spoils + level-up picker; last so it owns those two screens. -->
+  <link rel="stylesheet" href="/css/siege-spoils.css?v=1">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=23" data-autoinit></script>
 </head>
@@ -477,25 +479,37 @@
 
   <!-- Rewards -->
   <section class="siege-screen hidden" id="rewardScreen">
-    <div class="epiphany-screen">
-      <div class="epiphany-header"><span class="location-kicker">Victory reward</span><h1>Choose an <em>expedition boon</em></h1><p id="rewardSub">Choose one reward to strengthen the run.</p></div>
-      <div class="xp-recap hidden" id="xpRecap"></div>
-      <div class="reward-grid" id="rewardGrid"></div>
-      <div class="reward-actions"><button class="siege-btn overlay-skip" id="rewardSkipBtn" type="button">Skip Reward</button></div>
+    <!-- The spoils screen (siege-spoils.css): battle XP fills per unit, then the
+         rewards are dealt face down and flip over; tap one to pick it, then Take. -->
+    <div class="spoils-screen" id="rewardSpoils">
+      <div class="spoils-aura" aria-hidden="true"></div>
+      <header class="spoils-head"><span class="spoils-kicker">Victory</span><h1>Claim your <em>spoils</em></h1><p id="rewardSub">Choose one reward to strengthen the run.</p></header>
+      <div class="spoils-xp hidden" id="xpRecap"></div>
+      <div class="spoils-pick" id="rewardPick">
+        <div class="spoils-row" id="rewardGrid" role="listbox" aria-label="Rewards"></div>
+        <div class="spoils-dots" id="rewardDots" aria-hidden="true"></div>
+        <div class="spoils-actions">
+          <button class="siege-btn spoils-skip" id="rewardSkipBtn" type="button">Skip</button>
+          <button class="siege-btn primary spoils-confirm" id="rewardConfirmBtn" type="button" disabled>Tap a reward to pick it</button>
+        </div>
+      </div>
     </div>
   </section>
-
-  <!-- Level-up: the Siegeling that levelled picks one of its cards to amplify -->
   <section class="siege-screen hidden" id="ampScreen">
-    <div class="epiphany-screen">
-      <div class="epiphany-header">
-        <span class="location-kicker">Level up</span>
-        <h1 id="ampTitle">Amplify a <em>card</em></h1>
-        <p id="ampSub">Pick the card this level makes stronger.</p>
+    <div class="spoils-screen is-amp" id="ampSpoils">
+      <div class="spoils-aura" aria-hidden="true"></div>
+      <header class="spoils-head">
+        <div class="amp-hero" id="ampUnit"></div>
+        <div class="spoils-head-text"><span class="spoils-kicker">Level up</span><h1 id="ampTitle">Amplify a <em>card</em></h1><p id="ampSub">Pick the card this level makes stronger.</p></div>
+      </header>
+      <div class="spoils-pick" id="ampPick">
+        <div class="spoils-row" id="ampGrid" role="listbox" aria-label="Cards to amplify"></div>
+        <div class="spoils-dots" id="ampDots" aria-hidden="true"></div>
+        <div class="spoils-actions">
+          <button class="siege-btn spoils-skip" id="ampSkipBtn" type="button">Skip</button>
+          <button class="siege-btn primary spoils-confirm" id="ampConfirmBtn" type="button" disabled>Tap a card to pick it</button>
+        </div>
       </div>
-      <div class="amp-unit" id="ampUnit"></div>
-      <div class="reward-grid amp-grid" id="ampGrid"></div>
-      <div class="reward-actions"><button class="siege-btn overlay-skip" id="ampSkipBtn" type="button">Skip</button></div>
     </div>
   </section>
 
@@ -839,13 +853,13 @@
 </script>
 <script src="/js/siege-maps.js?v=3"></script>
 <script src="/js/coach.js?v=14"></script>
-<script src="/js/siege-tutorial.js?v=30"></script>
+<script src="/js/siege-tutorial.js?v=31"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=19"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
 <script src="/js/siege-stage.js?v=4"></script>
 <script src="/js/campaign-story.js?v=4"></script>
 <script src="/js/adventure-battle-results.js?v=1"></script>
-<script src="/js/adventure.js?v=224"></script>
+<script src="/js/adventure.js?v=225"></script>
 </body>
 </html>

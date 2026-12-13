@@ -139,6 +139,51 @@ class SiegeLevelUpAmpTest {
         assertNull(ampChoice(after), "one Siegeling, one pick — the offer is spent");
     }
 
+    /**
+     * The picker draws the real cards: each option carries the move's face now
+     * and after the amp, and a new-card reward carries the face it will have in
+     * the hand. The faces are presentation only and must stay out of the save.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void ampOptionsAndCardRewardsCarryTheirCardFaces() {
+        String token = startRunInBattle();
+        SiegeRun run = siegeService.lookup(token).orElseThrow();
+        Combatant hero = run.getParty().getFirst();
+        hero.addXp(SiegeTuning.xpForLevel(2) - hero.getXp() - 1);
+
+        Map<String, Object> state = winBattle(token, run);
+        Map<String, Object> offer = ampChoice(state);
+        assertNotNull(offer);
+        for (Map<String, Object> o : options(offer)) {
+            Map<String, Object> from = (Map<String, Object>) o.get("faceFrom");
+            Map<String, Object> to = (Map<String, Object>) o.get("faceTo");
+            assertNotNull(from, "each amp option carries the card as it is now: " + o);
+            assertNotNull(to, "each amp option carries the amplified card: " + o);
+            assertEquals(o.get("beforeValue"), from.get("value"));
+            assertEquals(o.get("afterValue"), to.get("value"));
+            assertEquals(o.get("beforeCost"), from.get("actionCost"));
+            assertEquals(o.get("afterCost"), to.get("actionCost"));
+            assertEquals(hero.getId(), to.get("ownerId"));
+        }
+        for (Map<String, Object> stored : run.getPendingAmps()) {
+            for (Map<String, Object> o : (List<Map<String, Object>>) stored.get("options")) {
+                assertNull(o.get("faceTo"), "card faces must not be written into the saved offer");
+            }
+        }
+
+        Map<String, Object> afterPick = siegeService.chooseAmp(token, "skip");
+        List<Map<String, Object>> rewards = (List<Map<String, Object>>) afterPick.get("pendingRewards");
+        List<Map<String, Object>> cards = rewards.stream().filter(r -> "CARD".equals(r.get("kind"))).toList();
+        assertTrue(!cards.isEmpty(), "a won battle offers new cards: " + rewards);
+        for (Map<String, Object> r : cards) {
+            Map<String, Object> face = (Map<String, Object>) r.get("cardFace");
+            assertNotNull(face, "a new-card reward carries its card face: " + r);
+            assertEquals(r.get("cardValue"), face.get("value"));
+            assertEquals(r.get("cardCost"), face.get("actionCost"));
+        }
+    }
+
     @Test
     void aSwapRiderPaysBothSiegelingsWhenTheMoveResolves() {
         String token = startRunInBattle();
