@@ -115,7 +115,7 @@ public class BattleService {
                 return;
             }
 
-            BattleAbilityOption choice = pickAiAbility(attacker, abilities);
+            BattleAbilityOption choice = pickAiAbility(attacker, withTargets(state, attacker, abilities));
             resolveBattleAction(state, attacker, choice.getIndex(), -1, -1);
             pauseAfterAction(state);
             return;
@@ -297,6 +297,28 @@ public class BattleService {
         state.removeDeadSieglings();
         energyService.recalculateEnergy(state);
         updateWinnerFromHealth(state);
+    }
+
+    /**
+     * In a Sigil (Legendary) fight, drops affordable moves that would hit nobody (a row attack aimed at an empty
+     * row) when another affordable move would land. Without this a solo player could stand out of Glaciemperor's
+     * front-row reach and win while it wasted every turn. Other modes keep their AI unchanged.
+     */
+    private List<BattleAbilityOption> withTargets(GameState state, CardInstance attacker, List<BattleAbilityOption> options) {
+        if (!state.isCampaignSigilFight()) return options;
+        List<BattleAbilityOption> landing = options.stream()
+                .filter(o -> !o.isAffordable() || !missesEmptyRow(state, attacker, o.getAbility()))
+                .toList();
+        return landing.stream().anyMatch(BattleAbilityOption::isAffordable) ? landing : options;
+    }
+
+    private boolean missesEmptyRow(GameState state, CardInstance attacker, Ability ability) {
+        if (ability == null || ability.getTargetRow() == null) return false;
+        TargetType type = ability.getTargetType();
+        if (type != TargetType.ROW_ENEMIES && type != TargetType.SPREAD_ROW) return false;
+        int row = ability.getTargetRow().getIndex();
+        return state.getBoardSieglings(!attacker.isOwner()).stream()
+                .noneMatch(u -> u != null && u.isAlive() && u.getBoardRow() == row);
     }
 
     private BattleAbilityOption pickAiAbility(CardInstance attacker, List<BattleAbilityOption> options) {

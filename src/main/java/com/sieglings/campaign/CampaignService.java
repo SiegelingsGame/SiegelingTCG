@@ -803,7 +803,7 @@ public class CampaignService {
             String landId = kind == ArenaKind.AKHAR || kind == ArenaKind.WILD ? null : battleLandId;
             EncounterSpec enemy = challenger != null ? challengerEncounter(challenger, n)
                     : kind == ArenaKind.WILD ? wildEncounter(run, fightArea, wildCardId)
-                    : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId)
+                    : kind == ArenaKind.LEGENDARY ? legendaryEncounter(run.currentLandId, n)
                     : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
                     : kind == ArenaKind.OUTER ? outerKnightEncounter(battleLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
@@ -817,6 +817,7 @@ public class CampaignService {
             int playerHp = sideHealth(fieldedBoard(playerBoard),
                     kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
             int enemyHp = sideHealth(enemy.board(), enemy.hp());
+            if (kind == ArenaKind.LEGENDARY) enemyHp += legendaryWardTotal(enemy.board(), n);
 
             GameService.GauntletSide playerSide = new GameService.GauntletSide(
                     run.playerName, playerDeck, playerTrainer, playerHp,
@@ -833,6 +834,7 @@ public class CampaignService {
             if (handle != null && handle.state() != null) {
                 GameState match = handle.state();
                 applyHeldItems(run, match);
+                if (kind == ArenaKind.LEGENDARY) applyLegendaryWard(match, n);
                 SiegeLand arenaLand = SiegeLand.byId(challenger == null ? landId : challenger.area());
                 Element arenaElement = arenaLand != null && !arenaLand.elements().isEmpty() ? arenaLand.elements().get(0)
                         : kind == ArenaKind.AKHAR ? Element.SHADOW
@@ -2288,7 +2290,8 @@ public class CampaignService {
                 placements(ids, CampaignContent.ENEMY_SLOTS));
     }
 
-    private EncounterSpec legendaryEncounter(String landId) {
+    /** A Land's Legendary and its escorts; how many escorts depends on the player's party size. */
+    private EncounterSpec legendaryEncounter(String landId, int partySize) {
         SiegeLand land = SiegeLand.byId(landId);
         if (land == null) throw new IllegalArgumentException("Enter a Land first.");
         Element element = land.elements().get(0);
@@ -2296,13 +2299,37 @@ public class CampaignService {
                 .orElseThrow(() -> new IllegalStateException(land.name() + " has no Legendary in the catalog."));
         List<String> ids = new ArrayList<>();
         ids.add(legendId);
-        for (String id : elementPack(element, 2)) {
+        for (String id : elementPack(element, CampaignContent.legendaryEscorts(partySize))) {
             if (ids.size() >= CampaignRun.ARENA_PARTY_MAX) break;
             ids.add(id);
         }
         String label = cardName(legendId) + " of " + land.name();
         return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, null, strategyDeck(ids.size()),
                 placements(ids, CampaignContent.ENEMY_SLOTS));
+    }
+
+    /** Health the party-size ward adds to the enemy side, matching what applyLegendaryWard grants on the board. */
+    static int legendaryWardTotal(List<GameService.GauntletPlacement> board, int partySize) {
+        int total = 0;
+        if (board != null) for (GameService.GauntletPlacement p : board) {
+            if (p == null || p.card() == null) continue;
+            total += p.card().getRarity() == Rarity.LEGENDARY
+                    ? CampaignContent.legendaryWard(partySize) : CampaignContent.legendaryEscortWard(partySize);
+        }
+        return total;
+    }
+
+    /** The temple's ward on a Sigil fight: extra health for the Legendary (and escorts) against a bigger party. */
+    static void applyLegendaryWard(GameState match, int partySize) {
+        match.setCampaignSigilFight(true);
+        for (CardInstance unit : match.getBoardSieglings(false)) {
+            if (unit == null || unit.getCard() == null) continue;
+            boolean legend = unit.getCard().getRarity() == Rarity.LEGENDARY;
+            int bonus = legend ? CampaignContent.legendaryWard(partySize) : CampaignContent.legendaryEscortWard(partySize);
+            if (bonus <= 0) continue;
+            unit.addMaxHealthBoost(bonus);
+            if (legend) match.log("The temple wards " + unit.getCard().getName() + ": +" + bonus + " health.");
+        }
     }
 
     private GameState.AdventureCompanion adventureCompanion(Card card) {
