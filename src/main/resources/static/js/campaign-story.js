@@ -238,7 +238,7 @@
       { who: 'elder', fx: 'glow', say: '“By Light, Shadow, Psychic and Undead, by the orders that woke to a broken sky: rise, Sir Bob.”' },
       { who: 'bob', pose: 'rise', shot: 'close', say: 'This time, nothing interrupts.' },
       { who: 'outer', shot: 'two', fx: 'unglow', say: '“Sir Bob. ...It suits you. Do not let it go to your head.”' },
-      { who: 'scene', shot: 'sky', say: 'Far above, {iternity} turns in its ring of light, and for a moment it seems to turn toward him.' }
+      { who: 'scene', shot: 'sky', enter: 'iternity', target: 'iternity', fx: 'glow', say: 'Far above, {iternity} turns in its ring of light, and for a moment it seems to turn toward him.' }
     ],
     end: { kicker: 'Elder Trials complete', title: 'Sir Bob',
       sub: 'Next comes the Trial of Lords: twelve Siegelords, then {iternity}. That part of Act 2 is still to come. Until then the realms are yours.',
