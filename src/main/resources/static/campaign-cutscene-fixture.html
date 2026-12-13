@@ -9,7 +9,8 @@
 </head>
 <body>
   <!--
-    Plays one Quest 2 / Act 1 finale scene from js/campaign-story.js without a server: ?scene=meet|trial|passed|knighting.
+    Plays one Quest 2 / Act 1 finale scene from js/campaign-story.js without a server: ?scene=meet|trial|passed|knighting,
+    or an Act 2 scene: ?scene=notice|watch|friends|elder|legend|elderPassed|trueKnighting (the cast mirrors campaign.js act2Scene()).
     The cast mirrors campaign.js outerScene(); card art the live catalog serves (Outer Knights, Cosmosis) is stood in
     for by local images, so this checks staging, camera, effects and text, not the final art.
   -->
@@ -21,6 +22,11 @@
     var ctx = { outer: 'Frost Sage', outerEl: 'Water', knight: 'Lady Pyla', starter: 'Sundile', starterEl: 'Fire',
       foil: 'Tessa', rival: 'Kellan', caves: 2, need: 2, trialN: 2, trialKnight: 'Iron Warden', trialEl: 'Metal',
       left: Q.trialLeft[1] };
+    var A = CampaignStory.ACT2;
+    // Act 2: the friends are the two rivals who are not the foil (placeholder, open question 6); the Elder Trial is Shadow.
+    ctx.iternity = A.iternity; ctx.friendA = 'Kellan'; ctx.friendB = 'Milo'; ctx.elderN = 2; ctx.elderEl = 'Shadow';
+    ctx.elderKnight = 'Night Regent'; ctx.elderLegend = 'Penitence';
+    if (/^(notice|watch|friends|elder|legend|elderPassed|trueKnighting)$/.test(which)) ctx.left = A.elderLeft[1];
     var cast = {
       bob: { name: 'Squire Bob', img: still('squire-bob') },
       outer: { name: ctx.outer, img: still('glacia'), card: true },
@@ -31,14 +37,27 @@
       tweeg: { name: 'Tweeg', img: still('tweeg'), late: true },
       glacia: { name: 'Glacia', img: still('glacia'), late: true },
       'ser-airek': { name: 'Ser Airek', img: still('ser-airek'), late: true },
-      cosmosis: { name: 'Cosmosis', img: '/img/lands/thumbs/psychic.webp', card: true, sky: true, late: true }
+      cosmosis: { name: 'Cosmosis', img: '/img/lands/thumbs/psychic.webp', card: true, sky: true, late: true },
+      friendA: { name: 'Kellan', actions: '/img/sprites/kellan/actions.webp' },
+      friendB: { name: 'Milo', actions: '/img/sprites/milo/actions.webp' },
+      herald: { name: 'Herald of the old orders', img: '', late: true },
+      iternity: { name: ctx.iternity, img: '', sky: true, late: true },
+      elder: { name: ctx.elderKnight, img: still('tweeg'), card: true },
+      legend: { name: ctx.elderLegend, img: '/img/sprites/legendaries/penitence-paper.webp', card: true, sky: true, late: true }
     };
     var scenes = {
       meet: { backdrop: '/img/lands/locations/light-shelter.webp', left: ['bob'], right: ['outer'], mood: 'dawn', lines: Q.meet },
       trial: { backdrop: '/img/lands/locations/metal-boss.webp', left: ['bob', 'outer'], right: ['trial'], mood: 'dusk', lines: Q.trialIntro },
       passed: { backdrop: '/img/lands/locations/metal-boss.webp', left: ['bob', 'outer'], right: ['trial'], mood: 'dusk', lines: Q.trialPassed },
       knighting: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer', 'pyla', 'tweeg'],
-        right: ['foil', 'rival', 'glacia', 'ser-airek'], center: ['cosmosis'], mood: 'festival', lines: Q.knighting, end: Q.end }
+        right: ['foil', 'rival', 'glacia', 'ser-airek'], center: ['cosmosis'], mood: 'festival', lines: Q.knighting, end: Q.end },
+      notice: { backdrop: '/img/lands/locations/light-shelter.webp', left: ['bob', 'outer'], right: ['herald'], mood: 'scarred', lines: A.notice },
+      watch: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer', 'friendA'], right: ['foil'], center: ['iternity'], mood: 'storm', lines: A.watch },
+      friends: { backdrop: '/img/lands/locations/light-shelter.webp', left: ['bob', 'outer'], right: ['friendA', 'friendB'], mood: 'dusk', lines: A.friendsTalk },
+      elder: { backdrop: '/img/lands/locations/shadow-boss.webp', left: ['bob', 'outer'], right: ['elder'], center: [], mood: 'scarred', lines: A.elderKnight },
+      legend: { backdrop: '/img/lands/locations/shadow-boss.webp', left: ['bob', 'outer'], right: ['elder'], center: ['legend'], mood: 'void', lines: A.elderLegend },
+      elderPassed: { backdrop: '/img/lands/locations/shadow-boss.webp', left: ['bob', 'outer'], right: ['elder'], mood: 'dusk', lines: A.elderPassed },
+      trueKnighting: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer'], right: ['elder'], center: ['iternity'], mood: 'dawn', lines: A.trueKnighting, end: A.end }
     };
     var opts = scenes[which];
     opts.ctx = ctx; opts.cast = cast; opts.label = 'Fixture: ' + which;
