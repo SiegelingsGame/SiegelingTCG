@@ -204,22 +204,32 @@ Knight: everyone still calls him "Squire" Bob.
 
 ## Act 2: Cosmosis
 
-#### 2.1 The worldwide notice ⬜
+#### 2.1 The worldwide notice 🔶
 The old orders know they can't stand against Cosmosis alone. Only **Iternity** can, but no Knight, or rather
 Lord, has bonded with it in centuries. A notice goes out to the whole world: any Knight or Lord may try. It will
 be a great battle, and many may be hurt or die.
 
-#### 2.2 Watching others fail ⬜
+#### 2.2 Watching others fail 🔶
 "Squire" Bob watches challenger after challenger try to bond with Iternity and fail.
 - Rivals may appear among the challengers.
 
-#### 2.3 His friends convince him ⬜
+#### 2.3 His friends convince him 🔶
 Bob's friends believe he can do it, and convince him to complete his trials and earn his real knighting.
 
-#### 2.4 The Elder Trials ⬜
+#### 2.4 The Elder Trials 🔶
 Bob beats the Light, Shadow, Psychic and Undead Knights and their legendaries (Patience, Penitence, Gos, Mors).
 This is the knighting that counts.
 - These Knights and legendaries already exist as realm content (`trainer35/07/29/26`, `LEGENDARY_BY_ELEMENT`). They need story wrappers and gating.
+- First slice (2.1-2.4, draft PR): after the Act 1 end card the Outer Knight stays by the Sanctuary fountain. Talking
+  to them plays the notice; the Arena doorway plays the failed bonding; the Outer Knight's next talk plays the
+  friends scene; then eight Arena duels at the Sanctuary Arena (each Elder Knight, then their Legendary, warded like a
+  Sigil fight), each Legendary adding its realm's Sigil. After the fourth, "The Knighting That Counts" and an end card
+  that says the Trial of Lords is still to come. Server: `CampaignService.act2Next` / `advanceAct2` / `ArenaKind.ELDER`;
+  client: `CampaignStory.ACT2`, `campaign.js` `talkToAct2` / `act2Arena`. Debug: the "act1" grant skips to here.
+- Placeholders until decided: the Iternity spelling (open question 3, `CampaignContent.ITERNITY_NAME` and
+  `CampaignStory.ACT2.iternity`) and Bob's friends (open question 6: for now the two rival squires who are not the foil).
+  Iternity and the herald have no art yet (blank silhouettes). Light is switched off in the bundled live elements, so
+  the Light trial needs Light turned on to field the Radiant Warden and Patience.
 
 #### 2.5 The Trial of Lords ⬜
 A "final four" style test: Bob must beat the twelve Siegelords, one per element. The Lords then let him battle
@@ -269,6 +279,7 @@ Newest first. One line per change that moves a beat: date, beat, PR, what change
 
 | Date | Beat | PR | Change |
 |---|---|---|---|
+| 2026-12-13 | 2.1-2.4 | (draft PR) 🔶 | Act 2 first slice: the worldwide notice, the failed bonding at the Sanctuary Arena, the friends' talk (placeholder friends) and the four Elder Trials as eight Arena duels (Knight, then Legendary), ending with the true knighting and a "Trial of Lords next" card. Debug grant "act1" starts a run here. |
 | 2026-12-11 | 1.5, 1.6, 1.8 | (this PR) 🔶 | Act 1 playtest fixes: swearing the oath sends the raiders back into every Wildlands cave, so the Outer Knight's training counts only caves cleared after the oath. The foil's spar win line points Bob to his home Knight first. The oath and finale scenes play only after the save succeeds, and a missing portrait draws a blank silhouette instead of Bob. |
 | 2026-12-08 | 1.6, 1.7, 1.8 | — 🛠 | Quest 2 to the end of Act 1 (local branch, not pushed): the Outer Knight's oath by the fountain, cave training, four Outer trials with intro scenes and stingers, and the knighting interrupted by Cosmosis with an "Act 1 complete" end card. Cutscene player rebuilt for camera shots, moods, effects, poses and title cards. Four new Chapter 1 side jobs and a "work" line for the room keepers. NPC sprite prompts in `docs/story/act1-npc-sprite-prompts.md`. |
 | 2026-12-08 | 1.3, 1.5 | #1391 🔶 | The foil waits at the Sanctuary gate for a friendly Siege (Bob's first battle, the Siege tutorial, coached by the foil); the other rivals call it out ("we battle in the Arena"). Knighting-reveal cutscenes for each Sigil, the ceremony with the foil, Bob assigned to his Outer Knight, "Quest 1 complete" end card, free roam after. Akhar sealed until Act 3. |

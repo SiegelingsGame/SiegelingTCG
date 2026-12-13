@@ -560,6 +560,32 @@
     }
   };
 
+  /*
+   * Bob's Outer Knight in Act 2 (docs/STORYBOARD.md 2.2-2.4). ctx: speaker, role, line, iternity; flags watch,
+   * trialReady, lords. 'battle' goes to the Arena (the bonding to watch, or the next Elder Trial).
+   */
+  TREES['act2-guide'] = {
+    speaker: 'Outer Knight', role: 'Outer Knight',
+    nodes: {
+      start: {
+        say: '{line}',
+        choices: [
+          { text: 'Take me to the Arena.', act: 'battle', if: 'watch' },
+          { text: 'I am ready. Begin the trial.', act: 'battle', if: 'trialReady' },
+          { text: 'Tell me about the Elder Trials.', next: 'elders', if: '!watch' },
+          { text: 'What is {iternity}?', next: 'iternity' },
+          { text: 'Later.', act: 'end' }
+        ]
+      },
+      elders: { say: '“Light, Shadow, Psychic, Undead. The old orders slept through every war we remember. Each Elder Knight tests you, then the Legendary they serve does.”',
+        choices: [{ text: 'And after the four?', next: 'after' }, { text: 'Back.', next: 'start' }] },
+      after: { say: '“A real knighting. Then the Trial of Lords. Then, if you are still standing, {iternity}.”',
+        choices: [{ text: 'Back.', next: 'start' }] },
+      iternity: { say: '“The one thing Cosmosis is afraid of, if the old orders are right. It bonds with a Knight or a Lord, or with nobody. So far, nobody.”',
+        choices: [{ text: 'Back.', next: 'start' }] }
+    }
+  };
+
   TREES['optional-challenger'] = {
     speaker: 'Challenger', role: 'Friendly duel',
     nodes: {

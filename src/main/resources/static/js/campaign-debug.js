@@ -25,6 +25,7 @@
       '<input type="password" autocomplete="off" data-pw style="width:100%;box-sizing:border-box;padding:6px;border-radius:6px;border:1px solid #555;background:#141a2e;color:inherit"></label>' +
       '<button type="button" data-grant="legendaries" style="display:block;width:100%;margin:4px 0;padding:7px;border-radius:6px">Open all 4 Legendary fights</button>' +
       '<button type="button" data-grant="sigils" style="display:block;width:100%;margin:4px 0;padding:7px;border-radius:6px">Grant all 4 Sigils</button>' +
+      '<button type="button" data-grant="act1" style="display:block;width:100%;margin:4px 0;padding:7px;border-radius:6px">Skip to the end of Act 1 (start Act 2)</button>' +
       '<div data-msg aria-live="polite" style="margin-top:6px;min-height:1em"></div>' +
       '</div>';
     document.body.appendChild(box);
