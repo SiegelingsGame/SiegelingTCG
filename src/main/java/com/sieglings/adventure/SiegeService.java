@@ -4756,7 +4756,7 @@ public class SiegeService {
         m.put("xpRecap", run.getLastXpRecap());
         // Only the head of the queue: one Siegeling picks at a time, and the next
         // offer appears as soon as this one is answered.
-        m.put("ampChoice", run.getPendingAmps().isEmpty() ? null : run.getPendingAmps().get(0));
+        m.put("ampChoice", run.getPendingAmps().isEmpty() ? null : ampChoiceWithFaces(run, run.getPendingAmps().get(0)));
         m.put("ampsPending", run.getPendingAmps().size());
         m.put("extraction", run.getVeteranTeam());
         m.put("recruit", run.getPendingRecruit());
@@ -5018,6 +5018,7 @@ public class SiegeService {
                 r.put("itemIcon", item == null ? null : item.icon());
             }
             if (option.cardSpec() != null) {
+                putRewardCardFace(r, run, option);
                 r.put("cardEffect", option.cardSpec().effect().name());
                 r.put("cardValue", option.cardSpec().value());
                 r.put("cardCost", option.cardSpec().actionCost());
@@ -5241,6 +5242,54 @@ public class SiegeService {
                 .filter(c -> card.getOwnerId().equals(c.getId())).findFirst().orElse(null);
         m.put("upgradeFrom", cardFace(run, card, card.getSpec(), owner, knightCard));
         m.put("upgradeTo", cardFace(run, card, content.upgradeSpec(card.getSpec()), owner, knightCard));
+    }
+
+    /**
+     * A new-card reward drawn as the hand will draw it once it joins the deck:
+     * the move on its owner's card art. Presentation only — the option itself
+     * is unchanged and the face is rebuilt on every serialize.
+     */
+    private void putRewardCardFace(Map<String, Object> m, SiegeRun run, RewardOption option) {
+        if (content == null || option.cardSpec() == null || option.ownerId() == null) return;
+        boolean knightCard = option.ownerId().startsWith(SiegeCombatEngine.KNIGHT_OWNER_PREFIX);
+        Combatant owner = knightCard ? null : run.getParty().stream()
+                .filter(c -> option.ownerId().equals(c.getId())).findFirst().orElse(null);
+        SiegeCard preview = new SiegeCard("reward-" + option.id(), option.ownerId(), option.cardSpec());
+        m.put("cardFace", cardFace(run, preview, option.cardSpec(), owner, knightCard));
+    }
+
+    /**
+     * The level-up offer as the client shows it: each option also carries the
+     * move's card face as it is now ({@code faceFrom}) and as the amplification
+     * leaves it ({@code faceTo}), so the picker can draw the real cards with the
+     * change on them. Built on a copy: the stored offer rides the run snapshot,
+     * and card faces (art placement, notches) do not belong in a save.
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> ampChoiceWithFaces(SiegeRun run, Map<String, Object> offer) {
+        Map<String, Object> out = new LinkedHashMap<>(offer);
+        Object raw = offer.get("options");
+        if (content == null || !(raw instanceof List<?> list)) return out;
+        String unitId = String.valueOf(offer.get("unitId"));
+        Combatant owner = run.getParty().stream()
+                .filter(c -> c.getId().equals(unitId)).findFirst().orElse(null);
+        List<Map<String, Object>> options = new ArrayList<>();
+        for (Object o : list) {
+            if (!(o instanceof Map<?, ?> opt)) continue;
+            Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) opt);
+            String moveId = String.valueOf(copy.get("moveId"));
+            String kind = String.valueOf(copy.get("kind"));
+            SiegeCard card = run.getDeckTemplates().stream()
+                    .filter(c -> c.getOwnerId().equals(unitId) && c.getSpec().id().equals(moveId))
+                    .findFirst().orElse(null);
+            if (card != null) {
+                copy.put("faceFrom", cardFace(run, card, card.getSpec(), owner, false));
+                copy.put("faceTo", cardFace(run, card, ampedSpec(card.getSpec(), kind), owner, false));
+            }
+            options.add(copy);
+        }
+        out.put("options", options);
+        return out;
     }
 
     /** A move card's face outside the live hand: what it does and whose art it wears. */

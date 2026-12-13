@@ -1,0 +1,537 @@
+/* ---- Victory spoils + level-up picker -------------------------------------
+   The two post-battle picks (adventure.js renderRewards / renderAmpChoice).
+   Loaded last on adventure.html and prefixed spoil-/spoils-/xp-tile so the
+   older .epiphany-* and .reward-card rules in adventure.css never reach it.
+
+   The moment is meant to feel like opening a pack, not filling in a form:
+   battle XP fills each unit's bar (a level-up fills, flashes and refills),
+   then the rewards are dealt face down and flip over one by one with a flash
+   of their kind's colour. Every option is the real card the hand will draw,
+   and an upgrade shows the card as it is now tilted behind the upgraded one,
+   with the change stamped on the face. Layout is a flex column sized to the
+   viewport; adventure.js layoutSpoils sizes the cards to the room left. */
+
+.spoils-screen{
+  position:relative; flex:1 1 auto; min-height:0; height:100%;
+  display:flex; flex-direction:column; align-items:stretch;
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
+  isolation:isolate;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + 46px)
+    max(10px, env(safe-area-inset-right, 0px))
+    calc(10px + env(safe-area-inset-bottom, 0px))
+    max(10px, env(safe-area-inset-left, 0px));
+  color:var(--text, #e8ecf3);
+  background:
+    radial-gradient(ellipse 70% 42% at 50% 30%, rgba(255,196,90,.16), transparent 70%),
+    radial-gradient(ellipse at 15% 90%, rgba(44,165,187,.22), transparent 42%),
+    radial-gradient(ellipse at 88% 85%, rgba(228,132,64,.2), transparent 40%),
+    linear-gradient(170deg, #1b2030, #0c0f16 58%, #16110d);
+}
+.spoils-screen.is-amp{
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 18%, color-mix(in srgb, var(--el, #ffb44d) 26%, transparent), transparent 72%),
+    radial-gradient(ellipse at 12% 92%, rgba(255,150,80,.18), transparent 42%),
+    radial-gradient(ellipse at 90% 88%, rgba(120,170,255,.16), transparent 40%),
+    linear-gradient(170deg, #1d1b2a, #0c0e15 58%, #19120c);
+}
+/* Slow light rays behind the header: the screen's one constant motion. */
+.spoils-aura{
+  position:absolute; z-index:-1; left:50%; top:-30vmax; width:120vmax; height:120vmax;
+  margin-left:-60vmax; pointer-events:none; opacity:.32;
+  background:repeating-conic-gradient(from 0deg, rgba(255,226,150,.22) 0deg 5deg, transparent 5deg 18deg);
+  -webkit-mask-image:radial-gradient(circle, #000 0, transparent 62%);
+          mask-image:radial-gradient(circle, #000 0, transparent 62%);
+  animation:spoils-spin 90s linear infinite;
+}
+@keyframes spoils-spin{ to{ transform:rotate(360deg); } }
+
+/* ---- header ---- */
+.spoils-head{
+  position:relative; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+  gap:12px; text-align:center; margin:0 auto 6px; max-width:760px;
+}
+.spoils-head-text{min-width:0;}
+.spoils-kicker{
+  display:block; font:900 10.5px/1 system-ui, -apple-system, sans-serif; letter-spacing:.32em;
+  text-transform:uppercase; color:#ffd77a; text-shadow:0 0 12px rgba(255,196,80,.6);
+}
+.spoils-head h1{
+  margin:4px 0 0; font:700 clamp(22px, 3.4vw, 32px)/1.08 Georgia, serif; color:#fff;
+  text-shadow:0 3px 18px rgba(0,0,0,.6);
+}
+.spoils-head h1 em{
+  font-style:normal; color:#ffe39a;
+  background:linear-gradient(180deg,#fff3c4,#ffc65a); -webkit-background-clip:text; background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.spoils-head p{margin:4px 0 0; font-size:12.5px; color:#b7c1cf;}
+#ampSub{display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:5px;}
+.amp-sub-ask{flex:1 0 100%; font-size:12px; color:#b7c1cf;}
+
+/* ---- level-up hero ---- */
+.amp-hero{
+  position:relative; flex:0 0 auto; width:72px; height:72px; display:grid; place-items:center;
+}
+.amp-hero-rays{
+  position:absolute; inset:-34px; border-radius:50%; pointer-events:none;
+  background:repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--el, #ffc65a) 70%, #fff) 0deg 7deg, transparent 7deg 22deg);
+  -webkit-mask-image:radial-gradient(circle, #000 18%, transparent 70%);
+          mask-image:radial-gradient(circle, #000 18%, transparent 70%);
+  opacity:.7; animation:spoils-spin 14s linear infinite;
+}
+.amp-hero-face{
+  position:relative; width:64px; height:64px; border-radius:50%;
+  background:#1b2232 center 22% / cover no-repeat;
+  border:3px solid var(--el, #ffc65a);
+  box-shadow:0 0 0 2px rgba(0,0,0,.5), 0 0 26px color-mix(in srgb, var(--el, #ffc65a) 70%, transparent);
+  display:grid; place-items:center; font-size:32px;
+}
+.amp-hero-lv{
+  position:absolute; right:-8px; bottom:-6px; min-width:32px; padding:3px 6px 4px; border-radius:10px;
+  display:flex; flex-direction:column; align-items:center; line-height:1;
+  color:#1b1206; background:linear-gradient(160deg,#fff0b8,#f2b84b);
+  box-shadow:0 3px 0 rgba(4,6,16,.8), 0 0 14px rgba(255,196,80,.7);
+}
+.amp-hero-lv small{font:900 8px/1 system-ui, sans-serif; letter-spacing:.12em; text-transform:uppercase;}
+.amp-hero-lv b{font:900 17px/1 Georgia, serif;}
+.amp-hero.is-fresh .amp-hero-face{animation:hero-pop .7s cubic-bezier(.2,1.6,.4,1) .1s backwards;}
+.amp-hero.is-fresh .amp-hero-lv{animation:hero-pop .6s cubic-bezier(.2,1.8,.4,1) .55s backwards;}
+.amp-hero.is-fresh::after{
+  content:""; position:absolute; inset:-30px; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, rgba(255,240,190,.95), color-mix(in srgb, var(--el, #ffc65a) 60%, transparent) 38%, transparent 66%);
+  animation:spoil-burst .9s ease-out .35s both;
+}
+@keyframes hero-pop{ from{ transform:scale(.3); opacity:0; } }
+
+/* ---- shared chips ---- */
+.spoil-chip{
+  display:inline-flex; align-items:center; gap:3px; white-space:nowrap;
+  padding:3px 8px; border-radius:999px; font:800 11px/1.1 system-ui, -apple-system, sans-serif;
+  color:#e8ecf3; background:rgba(8,12,20,.6); border:1px solid rgba(255,255,255,.16);
+}
+.spoil-chip s{color:rgba(232,236,243,.5); text-decoration-thickness:2px;}
+.spoil-chip b{color:#8ef0a0; font-size:12.5px; text-shadow:0 0 8px rgba(126,231,135,.55);}
+.spoil-chip.is-ap b{color:#8fd8ff; text-shadow:0 0 8px rgba(120,200,255,.6);}
+.spoil-chip.is-new{color:#ffe39a; border-color:rgba(255,214,110,.4);}
+.spoil-chip.is-hp{color:#ff9aa8; border-color:rgba(255,120,140,.45);}
+.spoil-chip.is-heal{color:#9ff0c0; border-color:rgba(120,230,170,.4);}
+
+/* ---- battle XP strip ---- */
+.spoils-xp{position:relative; flex:0 0 auto; margin:2px auto 4px; width:min(100%, 760px);}
+.xp-strip-head{
+  display:flex; align-items:baseline; justify-content:center; gap:8px; margin-bottom:5px;
+  font-size:11px; color:#aeb8c7;
+}
+.xp-strip-kicker{font-weight:900; letter-spacing:.2em; text-transform:uppercase; font-size:9.5px;}
+.xp-strip-total{color:#ffe39a; font-size:12px;}
+.xp-strip-lv{color:#ffd77a; font-weight:800;}
+.xp-strip{
+  display:flex; gap:6px; overflow-x:auto; overflow-y:visible; padding:9px 2px 2px;
+  scrollbar-width:none; touch-action:pan-x pan-y;
+}
+.xp-strip::-webkit-scrollbar{display:none;}
+.xp-strip > :first-child{margin-left:auto;}
+.xp-strip > :last-child{margin-right:auto;}
+.xp-tile{
+  position:relative; flex:1 1 0; min-width:82px; max-width:156px;
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:7px 6px 6px; border-radius:12px; cursor:pointer; color:inherit; font:inherit; text-align:center;
+  border:1px solid color-mix(in srgb, var(--el, #8fcfff) 38%, rgba(255,255,255,.1));
+  background:linear-gradient(170deg, color-mix(in srgb, var(--el, #8fcfff) 16%, #161c29), #0e121b);
+  box-shadow:0 6px 14px rgba(0,0,0,.35);
+}
+.xp-tile:focus-visible{outline:2px solid #ffd77a; outline-offset:2px;}
+.xp-tile-face{
+  width:36px; height:36px; flex:0 0 auto; border-radius:50%;
+  background:#1b2232 center 22% / cover no-repeat;
+  border:2px solid var(--el, #8fcfff); box-shadow:0 0 10px color-mix(in srgb, var(--el, #8fcfff) 50%, transparent);
+  display:grid; place-items:center; font-size:18px;
+}
+.xp-tile-body{display:flex; flex-direction:column; align-items:center; gap:3px; width:100%; min-width:0;}
+.xp-tile .xp-unit-name{
+  font:800 11.5px/1.15 system-ui, -apple-system, sans-serif; color:#fff; max-width:100%;
+  white-space:normal; text-overflow:clip; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.xp-tile-gain{font-weight:900; font-size:11px; color:#ffe39a; white-space:nowrap;}
+.xp-tile-kill{font-style:normal; color:#ff9a7a; font-size:10px;}
+.xp-tile .xp-bar{
+  position:relative; display:block; width:100%; height:6px; border:0; border-radius:999px; overflow:hidden;
+  background:rgba(255,255,255,.1); box-shadow:inset 0 1px 2px rgba(0,0,0,.5);
+}
+.xp-tile .xp-fill{
+  position:absolute; left:0; top:0; bottom:0; width:var(--to); border-radius:inherit;
+  background:linear-gradient(90deg, color-mix(in srgb, var(--el, #8fcfff) 80%, #fff), #fff7d0);
+  box-shadow:0 0 8px color-mix(in srgb, var(--el, #8fcfff) 70%, transparent);
+}
+.xp-tile-lv{font-size:10.5px; color:#c2cad5; white-space:nowrap;}
+.xp-tile-lv i{font-style:normal; color:#8792a3;}
+.xp-tile-lv b{color:#ffe39a; font-size:12px;}
+.xp-tile.leveled{
+  border-color:rgba(255,214,110,.75);
+  background:linear-gradient(170deg, rgba(255,200,90,.22), color-mix(in srgb, var(--el, #8fcfff) 14%, #141a26) 55%, #0e121b);
+  box-shadow:0 6px 16px rgba(0,0,0,.4), 0 0 18px rgba(255,196,80,.35);
+}
+.xp-tile.leveled .xp-fill{background:linear-gradient(90deg,#ffd36a,#fff7d0);}
+.xp-tile-up{
+  position:absolute; top:-9px; left:50%; transform:translateX(-50%); white-space:nowrap;
+  padding:2px 8px 3px; border-radius:999px; font:900 9px/1.2 system-ui, sans-serif;
+  letter-spacing:.14em; text-transform:uppercase; color:#1b1206;
+  background:linear-gradient(160deg,#fff0b8,#f2b84b); box-shadow:0 2px 0 rgba(4,6,16,.8), 0 0 12px rgba(255,196,80,.8);
+}
+/* First draw only: bars fill from where the fight started. */
+.spoils-xp.is-fresh .xp-tile{animation:spoil-rise .45s ease-out calc(var(--i, 0) * 70ms) backwards;}
+.spoils-xp.is-fresh .xp-fill{animation:xp-fill 1.1s cubic-bezier(.3,.7,.3,1) calc(.35s + var(--i, 0) * 120ms) backwards;}
+.spoils-xp.is-fresh .xp-tile.leveled .xp-fill{animation:xp-fill-level 1.9s ease-in-out calc(.35s + var(--i, 0) * 120ms) backwards;}
+.spoils-xp.is-fresh .xp-tile.leveled .xp-tile-up{animation:xp-up-pop .55s cubic-bezier(.2,1.8,.4,1) calc(1.2s + var(--i, 0) * 120ms) backwards;}
+.spoils-xp.is-fresh .xp-tile.leveled{animation:spoil-rise .45s ease-out calc(var(--i, 0) * 70ms) backwards, xp-tile-flash .9s ease-out calc(1.2s + var(--i, 0) * 120ms) backwards;}
+@keyframes xp-fill{ from{ width:var(--from); } to{ width:var(--to); } }
+@keyframes xp-fill-level{
+  0%{ width:var(--from); }
+  48%{ width:100%; }
+  54%{ width:100%; opacity:1; }
+  55%{ width:0; opacity:.4; }
+  100%{ width:var(--to); opacity:1; }
+}
+@keyframes xp-up-pop{ from{ transform:translateX(-50%) scale(0); opacity:0; } }
+@keyframes xp-tile-flash{ from{ box-shadow:0 0 0 2px #fff3c4, 0 0 40px rgba(255,214,110,.95); } }
+@keyframes spoil-rise{ from{ transform:translateY(14px); opacity:0; } }
+
+/* ---- the pick: row of cards, dots, actions ---- */
+.spoils-pick{
+  /* Basis 0: the pick takes the room that is left, never its content's
+     height, so sizing the cards to the row cannot feed back into the row. */
+  position:relative; flex:1 1 0; min-height:230px; display:flex; flex-direction:column;
+  width:min(100%, 1180px); margin:0 auto;
+}
+.spoils-row{
+  --spoil-w:190px;
+  /* Ribbon + title + change chips + two lines of rules text under the face;
+     layoutSpoils subtracts this before sizing the face to the height left. */
+  --spoil-text:112px;
+  position:relative; flex:1 1 0; min-height:0;
+  display:flex; align-items:center; justify-content:center; column-gap:clamp(14px, 2.4vw, 30px);
+  padding:16px 12px 8px; overflow:visible;
+}
+.spoils-row.is-carousel{
+  justify-content:flex-start; column-gap:10px;
+  overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory;
+  padding-left:var(--spoil-pad, 12px); padding-right:var(--spoil-pad, 12px);
+  scrollbar-width:none; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y;
+}
+.spoils-row.is-carousel::-webkit-scrollbar{display:none;}
+.spoils-dots{display:none; justify-content:center; gap:7px; padding:2px 0 4px; flex:0 0 auto;}
+.spoils-row.is-carousel + .spoils-dots{display:flex;}
+.spoils-dots i{width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.25); transition:background .2s, transform .2s;}
+.spoils-dots i.on{background:#ffd77a; transform:scale(1.3); box-shadow:0 0 8px rgba(255,214,110,.8);}
+.spoils-actions{
+  flex:0 0 auto; display:flex; justify-content:center; align-items:center; gap:10px;
+  padding-top:6px;
+}
+.spoils-skip{
+  border-radius:999px; padding:10px 18px; font-size:13px;
+  background:rgba(15,19,27,.7); border:1px solid rgba(255,255,255,.18); color:#c2cad5;
+}
+.spoils-confirm{
+  min-width:min(62vw, 260px); border-radius:999px; padding:11px 22px; font-size:14px; font-weight:800;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:72vw;
+  transition:opacity .2s, filter .2s, box-shadow .2s;
+}
+.spoils-confirm b{font-weight:900;}
+.spoils-confirm:disabled{
+  opacity:1; cursor:default; filter:none; color:#aeb8c7; font-weight:700;
+  background:rgba(15,19,27,.7); border:1px dashed rgba(255,255,255,.22);
+}
+.spoils-confirm.is-ready{
+  box-shadow:0 0 0 2px rgba(255,214,110,.6), 0 8px 22px rgba(255,140,40,.45);
+  animation:confirm-ready .5s cubic-bezier(.2,1.6,.4,1);
+}
+@keyframes confirm-ready{ from{ transform:scale(.92); } }
+
+/* ---- one card ---- */
+.spoil{
+  --kind:#ffd36a;
+  position:relative; flex:0 0 auto; width:var(--spoil-w);
+  padding:0; margin:0; border:0; background:none; color:inherit; font:inherit; text-align:center;
+  cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:pan-x pan-y;
+  perspective:1200px; scroll-snap-align:center;
+  /* Carousel depth (--d from spoilDepth) and the lift of the picked card use
+     the individual transform properties, so they never fight the deal-in
+     animation on .spoil-inner. */
+  scale:calc(1 - var(--d, 0) * .13);
+  translate:0 0;
+  opacity:calc(1 - var(--d, 0) * .4);
+  transition:translate .28s cubic-bezier(.2,1.3,.4,1), scale .12s linear, opacity .2s, filter .2s;
+}
+.spoil.kind-CARD{--kind:#ffd36a;}
+.spoil.kind-UPGRADE{--kind:#7cc8ff;}
+.spoil.kind-RECRUIT{--kind:#7ee787;}
+.spoil.kind-ITEM{--kind:#c9a2ff;}
+.spoil.kind-AMP{--kind:#ffb15c;}
+.spoil.amp-COST{--kind:#7cc8ff;}
+.spoil.amp-SWAP_HEAL{--kind:#ff8fa3;}
+.spoil.amp-SWAP_SHIELD{--kind:#9fd7ff;}
+.spoil:focus-visible{outline:none;}
+.spoil:focus-visible .spoil-hero{outline:2px solid #fff; outline-offset:3px;}
+@media (hover:hover){
+  .spoil:hover{translate:0 -6px;}
+}
+.spoil.is-picked{translate:0 -10px; scale:1.03;}
+.spoils-row.has-pick .spoil:not(.is-picked){opacity:calc(.6 - var(--d, 0) * .25); filter:saturate(.65) brightness(.85);}
+
+.spoil-inner{display:block; position:relative; transform-style:preserve-3d;}
+.spoil-front{
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  -webkit-backface-visibility:hidden; backface-visibility:hidden;
+}
+/* Face-down side: only as tall as the card face, the text plate is simply
+   hidden while the card is turned away. */
+.spoil-back{
+  position:absolute; left:0; right:0; top:0; aspect-ratio:5 / 7; border-radius:4.6% / 3.3%;
+  -webkit-backface-visibility:hidden; backface-visibility:hidden; transform:rotateY(180deg);
+  opacity:0;
+  background:
+    url("/img/siegelings-icon-256.webp") center / 46% auto no-repeat,
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 14px),
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--kind) 55%, #2a2140), #120f1e 72%);
+  border:2px solid color-mix(in srgb, var(--kind) 70%, #fff 10%);
+  box-shadow:0 10px 26px rgba(0,0,0,.55), inset 0 0 0 4px rgba(0,0,0,.35), inset 0 0 0 5px color-mix(in srgb, var(--kind) 50%, transparent);
+}
+
+.spoil-stage{position:relative; display:block; width:100%; aspect-ratio:5 / 7;}
+/* Light rays behind a picked card. */
+.spoil-stage::before{
+  content:""; position:absolute; z-index:-1; inset:-22% -30%; pointer-events:none; opacity:0;
+  background:repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--kind) 75%, #fff) 0deg 6deg, transparent 6deg 20deg);
+  -webkit-mask-image:radial-gradient(closest-side, #000 25%, transparent 100%);
+          mask-image:radial-gradient(closest-side, #000 25%, transparent 100%);
+  transition:opacity .3s;
+}
+.spoil.is-picked .spoil-stage::before{opacity:.55; animation:spoils-spin 16s linear infinite;}
+/* The flash as the card turns face up. */
+.spoil-stage::after{
+  content:""; position:absolute; z-index:3; inset:-18%; pointer-events:none; opacity:0; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,250,225,.9), color-mix(in srgb, var(--kind) 70%, transparent) 36%, transparent 68%);
+}
+.spoil-ribbon{
+  position:absolute; z-index:4; top:-11px; left:50%; transform:translateX(-50%); white-space:nowrap;
+  padding:3px 10px 4px; border-radius:999px;
+  font:900 10px/1.2 system-ui, -apple-system, sans-serif; letter-spacing:.12em; text-transform:uppercase;
+  color:#14100a; background:linear-gradient(160deg, color-mix(in srgb, var(--kind) 45%, #fff), var(--kind));
+  box-shadow:0 2px 0 rgba(4,6,16,.85), 0 0 14px color-mix(in srgb, var(--kind) 70%, transparent);
+}
+.spoil-sheen{
+  position:absolute; z-index:2; inset:0; overflow:hidden; border-radius:4.6% / 3.3%; pointer-events:none;
+}
+.spoil-sheen::after{
+  content:""; position:absolute; top:-20%; bottom:-20%; width:45%; left:-60%;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent);
+  transform:skewX(-14deg); opacity:0;
+}
+
+/* The face itself: the hand's framed card, sized by the slot. */
+.spoil-stage .playcard,
+.spoil-stage .playcard.pc-framed{
+  width:100%; height:auto; aspect-ratio:5 / 7; margin:0; padding:0;
+  transform:none; cursor:inherit; touch-action:auto; scroll-snap-align:none; pointer-events:none;
+}
+.spoil-stage .playcard:not(.pc-framed){padding:9px 10px;}
+.spoil-hero{
+  position:relative; z-index:1;
+  box-shadow:0 12px 26px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--kind) 50%, transparent);
+  transition:box-shadow .25s;
+}
+.spoil-stage .playcard.pc-framed.spoil-hero{box-shadow:0 12px 26px rgba(0,0,0,.55), 0 0 0 1px color-mix(in srgb, var(--kind) 50%, transparent);}
+.spoil.is-picked .spoil-hero,
+.spoil.is-picked .spoil-stage .playcard.pc-framed.spoil-hero{
+  box-shadow:0 16px 32px rgba(0,0,0,.6), 0 0 0 3px var(--kind), 0 0 30px color-mix(in srgb, var(--kind) 80%, transparent);
+}
+
+/* Upgrade / amp: the upgraded card alone, the change stamped on it. */
+.spoil-morph{position:relative; width:100%; height:100%;}
+.spoil-morph > .playcard{position:relative;}
+/* The change, stamped on the new face. */
+.spoil-stamp{
+  position:absolute; z-index:5; right:-8px; top:40%; transform:rotate(-9deg);
+  padding:4px 10px 5px; border-radius:12px; white-space:nowrap;
+  font:900 clamp(15px, calc(var(--spoil-w, 190px) * .1), 24px)/1 Georgia, serif;
+  color:#14100a; background:linear-gradient(160deg,#fff3c4, var(--kind));
+  border:2px solid rgba(255,255,255,.85);
+  box-shadow:0 4px 0 rgba(4,6,16,.85), 0 0 22px color-mix(in srgb, var(--kind) 85%, transparent);
+}
+
+/* Items, recruits and anything without a card face: a framed medallion. */
+.spoil-medal{
+  width:100%; height:100%; border-radius:4.6% / 3.3%; overflow:hidden; display:grid; place-items:center;
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--kind) 50%, transparent), transparent 58%),
+    linear-gradient(170deg, color-mix(in srgb, var(--el, var(--kind)) 30%, #2a2140), #0f0d19 75%);
+  border:2px solid color-mix(in srgb, var(--kind) 75%, #fff 10%);
+}
+.spoil-medal-rays{
+  position:absolute; inset:-30%;
+  background:repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--kind) 60%, #fff) 0deg 5deg, transparent 5deg 16deg);
+  -webkit-mask-image:radial-gradient(closest-side, #000 15%, transparent 100%);
+          mask-image:radial-gradient(closest-side, #000 15%, transparent 100%);
+  opacity:.45; animation:spoils-spin 30s linear infinite;
+}
+.spoil-medal-glyph{
+  position:relative; font-size:calc(var(--spoil-w, 190px) * .42); line-height:1;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 18px color-mix(in srgb, var(--kind) 80%, transparent));
+}
+.spoil-medal.is-art{place-items:stretch;}
+.spoil-medal-art{display:block; width:100%; height:100%; background:center 20% / cover no-repeat;}
+
+.spoil-title{
+  max-width:100%; margin-top:3px; font:700 clamp(14px, calc(var(--spoil-w, 190px) * .085), 18px)/1.15 Georgia, serif; color:#fff;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 2px 8px rgba(0,0,0,.7);
+}
+.spoil-chips{display:flex; flex-wrap:wrap; justify-content:center; gap:4px; max-width:100%;}
+.spoil-desc{
+  max-width:100%; font-size:11.5px; line-height:1.3; color:#b9c3d1;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.spoil-check{
+  position:absolute; z-index:6; top:-12px; right:-10px; width:30px; height:30px; border-radius:50%;
+  display:grid; place-items:center; font:900 17px/1 system-ui, sans-serif;
+  color:#14100a; background:linear-gradient(160deg,#fff, var(--kind));
+  box-shadow:0 3px 0 rgba(4,6,16,.85), 0 0 16px color-mix(in srgb, var(--kind) 85%, transparent);
+  transform:scale(0); transition:transform .3s cubic-bezier(.2,1.8,.4,1);
+}
+.spoil.is-picked .spoil-check{transform:scale(1);}
+
+/* ---- the deal: face down, in from below, then each card turns over ---- */
+.spoils-row:not(.no-deal) .spoil-inner{
+  animation:spoil-deal 1s cubic-bezier(.2,.8,.25,1) calc(120ms + var(--i, 0) * 150ms) backwards;
+}
+.spoils-row:not(.no-deal) .spoil-front{
+  animation:spoil-face-up 1s linear calc(120ms + var(--i, 0) * 150ms) backwards;
+}
+.spoils-row:not(.no-deal) .spoil-back{
+  animation:spoil-face-down 1s linear calc(120ms + var(--i, 0) * 150ms) backwards;
+}
+.spoils-row:not(.no-deal) .spoil-stage::after{
+  animation:spoil-burst .8s ease-out calc(520ms + var(--i, 0) * 150ms) both;
+}
+.spoils-row:not(.no-deal) .spoil-sheen::after{
+  animation:spoil-sheen .9s ease-in-out calc(900ms + var(--i, 0) * 150ms) both;
+}
+.spoils-row:not(.no-deal) .spoil-morph > .spoil-hero{
+  animation:spoil-morph .7s ease-out calc(1050ms + var(--i, 0) * 150ms) backwards;
+}
+.spoils-row:not(.no-deal) .spoil-stamp{
+  animation:spoil-stamp .5s cubic-bezier(.2,1.8,.4,1) calc(1500ms + var(--i, 0) * 150ms) backwards;
+}
+.spoils-row:not(.no-deal) .spoil-ribbon{
+  animation:spoil-ribbon .4s cubic-bezier(.2,1.6,.4,1) calc(800ms + var(--i, 0) * 150ms) backwards;
+}
+/* The turn passes edge-on (90deg) at exactly 69%; the two opacity tracks
+   swap faces there too. backface-visibility alone is not trusted: WebKit
+   lets transformed children of a hidden face (the card art) bleed through. */
+@keyframes spoil-deal{
+  0%{ opacity:0; transform:translateY(70px) rotateY(180deg) scale(.72); }
+  38%{ opacity:1; transform:translateY(0) rotateY(180deg) scale(1); }
+  69%{ transform:translateY(0) rotateY(90deg) scale(1.04); }
+  100%{ opacity:1; transform:translateY(0) rotateY(0deg) scale(1); }
+}
+@keyframes spoil-face-up{ 0%, 68%{ opacity:0; } 70%, 100%{ opacity:1; } }
+@keyframes spoil-face-down{ 0%, 68%{ opacity:1; } 70%, 100%{ opacity:0; } }
+@keyframes spoil-burst{
+  0%{ opacity:0; transform:scale(.4); }
+  25%{ opacity:1; }
+  100%{ opacity:0; transform:scale(1.35); }
+}
+@keyframes spoil-sheen{
+  0%{ left:-60%; opacity:0; }
+  20%{ opacity:1; }
+  100%{ left:120%; opacity:0; }
+}
+/* Once face up, the upgraded card swells with a flash of its kind's light. */
+@keyframes spoil-morph{
+  0%{ transform:scale(1); filter:brightness(1); }
+  45%{ transform:scale(1.06); filter:brightness(1.5) saturate(1.2); }
+  100%{ transform:scale(1); filter:brightness(1); }
+}
+@keyframes spoil-stamp{ from{ transform:rotate(-9deg) scale(2.4); opacity:0; } }
+@keyframes spoil-ribbon{ from{ transform:translateX(-50%) scale(.2); opacity:0; } }
+
+/* ---- short portrait phones (SE class): trim the copy, not the cards ---- */
+@media (orientation:portrait) and (max-height:720px){
+  .spoils-head p:not(#ampSub){display:none;}
+  .amp-sub-ask{display:none;}
+  .spoils-head h1{font-size:21px;}
+  .amp-hero{width:56px; height:56px;}
+  .amp-hero-face{width:50px; height:50px;}
+  .xp-tile{padding:6px 5px 5px; gap:3px;}
+  .xp-tile-face{width:30px; height:30px; font-size:15px;}
+  .spoils-row{--spoil-text:84px;}
+  .spoil-desc{display:none;}
+}
+
+/* ---- phone landscape: rail on the left, the cards across the right ----
+   A short wide screen cannot stack header, XP and cards, so the header and
+   the XP list share a narrow left rail (scrolling on its own) and the cards
+   keep the full height on the right. */
+@media (orientation:landscape) and (max-height:600px){
+  .spoils-screen{
+    display:grid; overflow:hidden;
+    grid-template-columns:minmax(190px, 27%) minmax(0, 1fr);
+    grid-template-rows:auto minmax(0, 1fr);
+    grid-template-areas:"head pick" "xp pick";
+    column-gap:12px; row-gap:6px;
+    padding:
+      calc(env(safe-area-inset-top, 0px) + 36px)
+      max(10px, env(safe-area-inset-right, 0px))
+      calc(6px + env(safe-area-inset-bottom, 0px))
+      max(10px, env(safe-area-inset-left, 0px));
+  }
+  .spoils-head{grid-area:head; margin:0; justify-content:flex-start; text-align:left;}
+  .spoils-screen.is-amp .spoils-head{flex-direction:column; text-align:center; justify-content:center;}
+  .spoils-screen.is-amp .spoils-head{grid-row:1 / span 2;}
+  .spoils-head h1{font-size:19px;}
+  .spoils-head p:not(#ampSub){font-size:11px;}
+  #ampSub{justify-content:center;}
+  .amp-sub-ask{display:none;}
+  .spoils-xp{grid-area:xp; width:auto; margin:0; min-height:0; overflow-y:auto; overscroll-behavior:contain;}
+  .xp-strip-head{justify-content:flex-start;}
+  .xp-strip{flex-direction:column; overflow:visible; padding:4px 0 0; gap:5px;}
+  .xp-strip > :first-child,.xp-strip > :last-child{margin:0;}
+  .xp-tile{
+    flex:0 0 auto; max-width:none; min-width:0; flex-direction:row; align-items:center; gap:7px;
+    padding:6px 8px; text-align:left;
+  }
+  .xp-tile-face{width:30px; height:30px; font-size:15px;}
+  .xp-tile-body{align-items:stretch;}
+  .xp-tile .xp-unit-name{display:block; -webkit-line-clamp:unset; overflow:visible;}
+  .xp-tile-up{left:auto; right:8px; transform:none; top:-7px;}
+  @keyframes xp-up-pop{ from{ transform:scale(0); opacity:0; } }
+  .spoils-pick{grid-area:pick; min-height:0; width:auto;}
+  .spoils-row{--spoil-text:70px; padding-top:14px;}
+  .spoil-desc{display:none;}
+  .spoils-actions{padding-top:2px;}
+  .spoils-skip,.spoils-confirm{padding:8px 16px; font-size:12.5px;}
+}
+
+/* ---- reduced motion: show the end state, no deal, flips or spin ---- */
+@media (prefers-reduced-motion:reduce){
+  .spoils-aura,.amp-hero-rays,.spoil-medal-rays,.spoil.is-picked .spoil-stage::before{animation:none !important;}
+  .spoils-row .spoil-inner,
+  .spoils-row .spoil-front,
+  .spoils-row .spoil-back,
+  .spoils-row .spoil-stage::after,
+  .spoils-row .spoil-sheen::after,
+  .spoils-row .spoil-morph > .spoil-hero,
+  .spoils-row .spoil-stamp,
+  .spoils-row .spoil-ribbon,
+  .spoils-xp .xp-tile,
+  .spoils-xp .xp-fill,
+  .spoils-xp .xp-tile-up,
+  .amp-hero .amp-hero-face,
+  .amp-hero .amp-hero-lv,
+  .amp-hero::after,
+  .spoils-confirm.is-ready{animation:none !important;}
+  .spoils-row:not(.no-deal) .spoil{animation:spoil-fade .4s ease-out backwards;}
+  .spoil{transition:opacity .2s, filter .2s;}
+}
+@keyframes spoil-fade{ from{ opacity:0; } }

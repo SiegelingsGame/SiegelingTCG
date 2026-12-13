@@ -1034,13 +1034,19 @@
 
     M.xpRecap = {
       totalAwarded: 60,
+      // The same fields a real recap carries: without xpInLevel/xpSpan the
+      // reward screen read "Max level", and without levelBefore "Lv ? → 2".
       units: M.party.map(function (p) {
+        var up = !!p.leveledThisBattle;
         return {
-          id: p.id, name: p.name, element: p.element, xpGained: 30,
-          levelBefore: 1, levelAfter: p.level, leveledUp: !!p.leveledThisBattle
+          id: p.id, kind: 'SIEGELING', name: p.name, element: p.element,
+          xpGained: 30, baseXp: 30, killBonus: 0, killCount: 0,
+          xpBefore: p.xp - 30, xpAfter: p.xp,
+          levelBefore: up ? p.level - 1 : p.level, levelAfter: p.level, leveledUp: up,
+          xpInLevel: up ? 10 : 30, xpSpan: up ? 70 : (p.xpSpan || 40), xpToNext: up ? 60 : (p.xpSpan || 40) - 30
         };
       }),
-      levelUps: [{ name: lead.name, levelAfter: 2 }]
+      levelUps: [{ id: lead.id, name: lead.name, levelBefore: 1, levelAfter: 2 }]
     };
 
     var move = (lead.cards || [])[0] || { name: 'Strike', value: 5, actionCost: 0 };
@@ -1057,8 +1063,9 @@
 
     M.pendingRewards = [
       { id: 'rw-item', kind: 'ITEM', title: 'Emberheart Charm', desc: 'Equip to a Siegeling: +2 attack for the run.', element: 'FIRE', artUrl: null, itemId: 'tut-charm', itemIcon: '🔥' },
-      { id: 'rw-card', kind: 'CARD', title: 'Second ' + move.name, desc: 'A second copy of ' + move.name + ' for the deck.', element: lead.element, artUrl: null, cardEffect: 'DAMAGE', cardValue: move.value, cardCost: move.actionCost, cardTarget: 'ENEMY_SINGLE' },
-      { id: 'rw-heal', kind: 'UPGRADE', title: 'Warband Tonic', desc: 'Heal every Siegeling to full.', element: 'WATER', artUrl: null }
+      { id: 'rw-card', kind: 'CARD', title: 'Second ' + move.name, desc: 'A second copy of ' + move.name + ' for the deck.', element: lead.element, artUrl: null, cardEffect: 'DAMAGE', cardValue: move.value, cardCost: move.actionCost, cardTarget: 'ENEMY_SINGLE',
+        cardFace: Object.assign({}, move, { ownerId: lead.id, ownerName: lead.name }) },
+      { id: 'rw-heal', kind: 'UPGRADE', title: 'Warband Tonic', desc: 'Heal every Siegeling to full.', element: 'WATER', artUrl: null, itemIcon: '🧪' }
     ];
 
     var joiner = card('applehead');
@@ -1666,12 +1673,12 @@
         body: 'A wild Siegeling wants to join. Claiming it adds it to your warband <em>and</em> adds its moves to your shared deck. <b>Tap Claim</b>.',
         until: function () { return flags.claimed; },
         skipIf: function () { return !M.recruit && !flags.claimed; } },
-      { id: 'levelup', hint: 'Pick a card to <b>amplify</b>', title: 'Level up', target: '#ampGrid',
-        body: 'Siegelings earn XP from every fight. A level restores health, adds max HP, and lets that Siegeling <b>amplify one of its own cards</b> permanently. <b>Pick one.</b>',
+      { id: 'levelup', hint: 'Tap a card, then <b>Amplify</b>', title: 'Level up', target: '#ampPick',
+        body: 'Siegelings earn XP from every fight. A level restores health, adds max HP, and lets that Siegeling <b>amplify one of its own cards</b> permanently. Each card shows the change. <b>Tap one, then Amplify.</b>',
         until: function () { return !M.ampChoice; },
         skipIf: function () { return !M.ampChoice; } },
-      { id: 'reward', hint: 'Take the <b>Emberheart Charm</b>', title: 'Choose a reward', target: '#rewardGrid',
-        body: 'Now the spoils: an item to equip, a new card, or a heal. <b>Take the Emberheart Charm</b> — we will equip it shortly.',
+      { id: 'reward', hint: 'Tap the <b>Emberheart Charm</b>, then <b>Take</b>', title: 'Choose a reward', target: '#rewardPick',
+        body: 'Now the spoils: an item to equip, a new card, or a heal. <b>Tap the Emberheart Charm, then Take it</b>. We will equip it shortly.',
         until: function () { return flags.rewarded; },
         skipIf: function () { return !(M.pendingRewards && M.pendingRewards.length) && !flags.rewarded; } },
 
@@ -1846,7 +1853,7 @@
    *  The arena counts: a card is played by dragging it ONTO a sprite, so a hint
    *  lying across the foe line blocks the drop itself. */
   var PLAY_AREAS = ['#handRow', '#enemyRow', '#allyRow', '#campGrid', '#smithGrid',
-    '#caravanGrid', '#brokerGrid', '#rewardGrid', '#ampGrid', '#eventChoices',
+    '#caravanGrid', '#brokerGrid', '#rewardPick', '#ampPick', '#xpRecap', '#eventChoices',
     '#riftChoices', '#invBag', '#cacheOptions'];
 
   // ---- lifecycle ----------------------------------------------------------

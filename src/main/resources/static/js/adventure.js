@@ -8976,6 +8976,13 @@
   // ---- rewards ----------------------------------------------------------
   var REWARD_ICON = { CARD: '🃏', UPGRADE: '⬆️', RECRUIT: '🐾', ITEM: '🎒' };
 
+  /**
+   * The battle-XP strip: one tile per unit, its bar filling from where the
+   * fight started to where it ended. A unit that levelled fills to the top,
+   * flashes LEVEL UP and refills into its new level, so the level-up reads as
+   * an event rather than a line of text. The fill only animates the first time
+   * a recap is drawn; a re-render (busy flag, resize) shows the end state.
+   */
   function renderXpRecap() {
     var host = $('xpRecap');
     if (!host) return;
@@ -8984,13 +8991,16 @@
     if (!units.length) {
       host.classList.add('hidden');
       host.innerHTML = '';
+      host.removeAttribute('data-sig');
       return;
     }
-    var levelUps = Array.isArray(recap.levelUps)
-      ? recap.levelUps
-      : units.filter(function (u) { return u.leveledUp || (u.levelAfter || 1) > (u.levelBefore || 1); });
     var totalAwarded = recap.totalAwarded || units.reduce(function (sum, u) { return sum + (u.xpGained || 0); }, 0);
+    var leveled = units.filter(xpUnitLeveled).length;
+    var sig = units.map(function (u) { return (u.id || u.name) + ':' + (u.xpAfter || u.xpInLevel || 0); }).join('|');
+    var fresh = host.getAttribute('data-sig') !== sig;
+    host.setAttribute('data-sig', sig);
     host.classList.remove('hidden');
+    host.classList.toggle('is-fresh', fresh);
     if (!host.dataset.drilldownBound) {
       host.dataset.drilldownBound = '1';
       host.addEventListener('click', function (e) {
@@ -8999,43 +9009,63 @@
       });
     }
     host.innerHTML =
-      '<div class="xp-recap-head">' +
-        '<div><span class="xp-recap-kicker">Battle XP</span><h2>Leveling recap</h2></div>' +
-        '<div class="xp-recap-total">+' + totalAwarded + ' team XP</div>' +
+      '<div class="xp-strip-head">' +
+        '<span class="xp-strip-kicker">Battle XP</span>' +
+        '<b class="xp-strip-total">+' + totalAwarded + ' XP</b>' +
+        (leveled ? '<span class="xp-strip-lv">⭐ ' + leveled + ' level-up' + (leveled > 1 ? 's' : '') + '</span>' : '') +
       '</div>' +
-      (levelUps.length
-        ? '<div class="xp-levelups">' + levelUps.map(function (u) {
-            return '<span class="xp-levelup-chip">⭐ ' + esc(u.name) + ' Lv ' +
-              esc(u.levelBefore || '?') + ' → ' + esc(u.levelAfter || '?') + '</span>';
-          }).join('') + '</div>'
-        : '<div class="xp-levelups muted">No level-ups this fight.</div>') +
-      '<div class="xp-recap-list">' + units.map(renderXpRecapRow).join('') + '</div>';
+      '<div class="xp-strip">' + units.map(renderXpRecapRow).join('') + '</div>';
   }
 
-  function renderXpRecapRow(u) {
+  function xpUnitLeveled(u) {
     var level = u.levelAfter || u.level || 1;
-    var before = u.levelBefore || level;
-    var leveled = u.leveledUp || level > before;
+    return !!u.leveledUp || (u.levelBefore != null && level > u.levelBefore);
+  }
+
+  function xpUnitArt(u) {
+    var run = state.run || {};
+    var member = (run.party || []).find(function (p) { return p.id === u.id; });
+    if (member) return member.artUrl || '';
+    if (u.kind === 'KNIGHT' && run.knight) return run.knight.artUrl || '';
+    return '';
+  }
+
+  function renderXpRecapRow(u, i) {
+    var level = u.levelAfter || u.level || 1;
+    var leveled = xpUnitLeveled(u);
+    var before = u.levelBefore || (leveled ? level - 1 : level);
+    // xpSpan 0 is the server's "max level"; a missing span is just unknown.
+    var maxed = u.xpSpan === 0;
     var span = u.xpSpan || 0;
     var inLevel = Math.max(0, u.xpInLevel || 0);
-    var pct = span > 0 ? Math.max(0, Math.min(100, Math.round(100 * inLevel / span))) : 100;
-    var type = u.kind === 'KNIGHT' ? 'SiegeKnight' : 'Siegeling';
-    var bonus = u.killBonus > 0
-      ? '<span class="xp-kill-bonus">+' + u.killBonus + ' killing blow</span>'
-      : '';
-    var progressText = span > 0 ? (inLevel + '/' + span + ' XP') : 'Max level';
-    return '<button type="button" class="xp-recap-row ' + elClass(u.element) + (leveled ? ' leveled' : '') +
-      '" data-xp-unit="' + esc(u.id || '') + '" aria-label="' + esc(u.name) + ' — view XP and cards">' +
-      '<div class="xp-unit-main">' +
-        '<div class="xp-unit-name">' + icon(u.element) + ' ' + esc(u.name) +
-          '<span class="xp-unit-more" aria-hidden="true">\u203a</span></div>' +
-        '<div class="xp-unit-meta">' + type + ' · +' + (u.xpGained || 0) + ' XP ' + bonus + '</div>' +
-      '</div>' +
-      '<div class="xp-unit-level">' +
-        '<span class="xp-level-badge">' + (leveled ? ('Lv ' + before + ' → ' + level) : ('Lv ' + level)) + '</span>' +
-        '<div class="xp-bar" title="' + esc(progressText) + '"><div class="xp-fill" style="width:' + pct + '%"></div></div>' +
-        '<div class="xp-progress-text">' + progressText + '</div>' +
-      '</div>' +
+    var clampPct = function (v) { return Math.max(0, Math.min(100, Math.round(v))); };
+    var toPct = span > 0 ? clampPct(100 * inLevel / span) : 100;
+    // Where the bar stood before the fight. A level-up's old span is gone, so
+    // the new one stands in: close enough for a fill that is mostly celebration.
+    var fromPct = span > 0 ? clampPct(leveled ? 100 - 100 * Math.max(0, (u.xpGained || 0) - inLevel) / span
+                                              : 100 * (inLevel - (u.xpGained || 0)) / span)
+                           : (leveled ? 40 : 100);
+    var art = xpUnitArt(u);
+    var face = art
+      ? '<span class="xp-tile-face" ' + bgArtAttrs(art, 160) + '></span>'
+      : '<span class="xp-tile-face is-glyph">' + icon(u.element) + '</span>';
+    var progress = maxed ? 'Max level' : (span > 0 ? (inLevel + '/' + span + ' XP') : '');
+    var levelText = leveled
+      ? 'Lv ' + esc(before) + ' → <b>' + esc(level) + '</b>'
+      : 'Lv ' + esc(level) + (progress ? ' <i>· ' + esc(progress) + '</i>' : '');
+    return '<button type="button" class="xp-tile ' + elClass(u.element) + (leveled ? ' leveled' : '') +
+      '" data-xp-unit="' + esc(u.id || '') + '" style="--from:' + fromPct + '%;--to:' + toPct + '%;--i:' + (i || 0) +
+      '" aria-label="' + esc(u.name) + ' — view XP and cards">' +
+      face +
+      '<span class="xp-tile-body">' +
+        '<span class="xp-unit-name">' + esc(u.name) + '</span>' +
+        '<span class="xp-tile-gain">+' + (u.xpGained || 0) + ' XP' +
+          (u.killBonus > 0 ? ' <i class="xp-tile-kill" title="Killing blow bonus">⚔ +' + u.killBonus + '</i>' : '') +
+        '</span>' +
+        '<span class="xp-bar" title="' + esc(progress) + '"><span class="xp-fill"></span></span>' +
+        '<span class="xp-tile-lv">' + levelText + '</span>' +
+      '</span>' +
+      (leveled ? '<span class="xp-tile-up" aria-hidden="true">Level up!</span>' : '') +
     '</button>';
   }
 
@@ -9130,32 +9160,255 @@
     requestAnimationFrame(function () { fitPlayCards(root); });
   }
 
+  // ---- spoils: the shared card picker of the reward and level-up screens ----
+  /* Both post-battle picks deal their options as cards: face down, then each
+   * flips over in turn with a flash of its kind's colour. Tapping a card picks
+   * it (it lifts, glows and gets a check); the confirm button then names the
+   * pick, so taking something is two clear taps and never a stray one. Tapping
+   * the picked card again also confirms. */
+  var SPOIL_KIND = {
+    CARD: { icon: '✦', label: 'New card' },
+    UPGRADE: { icon: '⬆', label: 'Upgrade' },
+    RECRUIT: { icon: '🐾', label: 'Recruit' },
+    ITEM: { icon: '🎒', label: 'Item' }
+  };
+
+  /** A move card drawn exactly as the hand draws it, sized by its slot. */
+  function spoilFace(card, cls) {
+    var face = Object.assign({}, card, { playable: true, instanceId: 'spoil-preview' });
+    var c = el('div', playCardClass(face) + ' spoil-face' + (cls ? ' ' + cls : ''));
+    c.innerHTML = playCardMarkup(face, { preview: true });
+    applyCardFrame(c);
+    return c;
+  }
+
+  /** The upgraded card alone; the stamp and chips under it say what changed. */
+  function spoilMorph(from, to) {
+    var s = el('div', 'spoil-morph');
+    s.appendChild(spoilFace(to, 'spoil-hero upgrade-face' +
+      (from && from.value !== to.value ? ' value-up' : '') +
+      (from && from.actionCost !== to.actionCost ? ' cost-down' : '')));
+    return s;
+  }
+
+  function spoilMedal(glyph, artUrl) {
+    if (artUrl) return el('div', 'spoil-hero spoil-medal is-art', '<span class="spoil-medal-art" ' + bgArtAttrs(artUrl, 480) + '></span>');
+    return el('div', 'spoil-hero spoil-medal', '<span class="spoil-medal-rays" aria-hidden="true"></span>' +
+      '<span class="spoil-medal-glyph">' + esc(glyph) + '</span>');
+  }
+
+  /** "⚔ 5 → 7 power": the old number struck through, the new one lit. */
+  function spoilDelta(cls, glyph, a, b, unit) {
+    return '<span class="spoil-chip is-' + cls + '">' + glyph + ' <s>' + esc(a) + '</s> <b>' + esc(b) + '</b>' +
+      (unit ? ' ' + unit : '') + '</span>';
+  }
+
+  function spoilChanges(from, to) {
+    if (!from || !to) return '';
+    var out = '';
+    if (from.value !== to.value) out += spoilDelta('pow', '⚔', from.value, to.value, 'power');
+    if (from.actionCost !== to.actionCost) out += spoilDelta('ap', '⚡', from.actionCost, to.actionCost, 'AP');
+    return out;
+  }
+
+  function spoilCard(o) {
+    var b = el('button', 'spoil kind-' + o.kind + ' ' + elClass(o.element) + (o.cls ? ' ' + o.cls : ''));
+    b.type = 'button';
+    b.setAttribute('role', 'option');
+    b.setAttribute('aria-selected', 'false');
+    b.dataset.id = o.id;
+    b.dataset.title = o.title || '';
+    b.style.setProperty('--i', o.index || 0);
+    b.innerHTML =
+      '<span class="spoil-inner">' +
+        '<span class="spoil-back" aria-hidden="true"></span>' +
+        '<span class="spoil-front">' +
+          '<span class="spoil-stage">' +
+            '<span class="spoil-ribbon">' + o.ribbon + '</span>' +
+            '<span class="spoil-sheen" aria-hidden="true"></span>' +
+          '</span>' +
+          '<span class="spoil-title">' + esc(o.title || '') + '</span>' +
+          (o.chips ? '<span class="spoil-chips">' + o.chips + '</span>' : '') +
+          (o.desc ? '<span class="spoil-desc">' + esc(o.desc) + '</span>' : '') +
+        '</span>' +
+      '</span>' +
+      '<span class="spoil-check" aria-hidden="true">✓</span>';
+    var stage = b.querySelector('.spoil-stage');
+    stage.insertBefore(o.stage, stage.firstChild);
+    if (o.stamp) stage.appendChild(el('span', 'spoil-stamp', o.stamp));
+    return b;
+  }
+
+  /**
+   * Fills a picker row. The deal-in plays only when the offer itself is new:
+   * renderRun redraws this screen after every failed request, and a re-deal
+   * then would read as a new set of cards.
+   */
+  function mountSpoils(cfg) {
+    var row = cfg.row;
+    var ids = cfg.cards.map(function (c) { return c.dataset.id; }).join('|');
+    var fresh = row.getAttribute('data-sig') !== ids;
+    var keep = fresh ? null : row.getAttribute('data-picked');
+    row.setAttribute('data-sig', ids);
+    row.classList.toggle('no-deal', !fresh);
+    row.innerHTML = '';
+    cfg.cards.forEach(function (c) { row.appendChild(c); });
+
+    var dots = cfg.dots;
+    if (dots) {
+      dots.innerHTML = cfg.cards.map(function () { return '<i></i>'; }).join('');
+    }
+    var confirm = cfg.confirm;
+    var pickedAt = 0;
+    function setPick(id) {
+      var btn = null;
+      Array.prototype.forEach.call(row.children, function (c) {
+        var on = !!id && c.dataset.id === id;
+        if (on) btn = c;
+        c.classList.toggle('is-picked', on);
+        c.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      if (btn) row.setAttribute('data-picked', id); else row.removeAttribute('data-picked');
+      row.classList.toggle('has-pick', !!btn);
+      confirm.disabled = !btn;
+      confirm.classList.toggle('is-ready', !!btn);
+      confirm.innerHTML = btn
+        ? esc(cfg.verb) + ' <b>' + esc(btn.dataset.title) + '</b>'
+        : esc(cfg.prompt);
+      pickedAt = Date.now();
+      return btn;
+    }
+    row.onclick = function (e) {
+      var btn = e.target.closest ? e.target.closest('.spoil') : null;
+      if (!btn || !row.contains(btn) || state.busy) return;
+      var id = btn.dataset.id;
+      if (row.getAttribute('data-picked') === id) {
+        // A quick double tap is one nervous pick, not a pick and a confirm.
+        if (Date.now() - pickedAt > 350) cfg.onConfirm(id);
+        return;
+      }
+      setPick(id);
+      if (row.classList.contains('is-carousel')) centerSpoil(row, btn);
+    };
+    confirm.onclick = function () {
+      var id = row.getAttribute('data-picked');
+      if (id && !state.busy) cfg.onConfirm(id);
+    };
+    row.onscroll = function () {
+      if (row._depthQueued) return;
+      row._depthQueued = true;
+      requestAnimationFrame(function () { row._depthQueued = false; spoilDepth(row); });
+    };
+    setPick(keep);
+    // Layout reads the row's real size, so it waits for the screen to show.
+    requestAnimationFrame(function () {
+      layoutSpoils(row);
+      fitPlayCards(row);
+    });
+  }
+
+  /**
+   * Sizes the cards to the room the row actually has. Wide rows lay every
+   * card out flat; a phone in portrait cannot fit three readable cards side
+   * by side, so the row becomes a centred carousel whose neighbours peek in
+   * from both edges (and shrink back) so it is plain there is more to see.
+   */
+  function layoutSpoils(row) {
+    if (!row || !row.children.length || !row.clientHeight) return;
+    var n = row.children.length;
+    var cs = getComputedStyle(row);
+    var gap = parseFloat(cs.columnGap) || 14;
+    var textH = parseFloat(cs.getPropertyValue('--spoil-text')) || 104;
+    var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var viewW = row.clientWidth;
+    var byHeight = (row.clientHeight - padY - textH) * 5 / 7;
+    var want = Math.max(96, Math.min(byHeight, 250));
+    var flat = (viewW - gap * (n - 1) - 24) / n;
+    var carousel = flat < Math.min(want, 140);
+    var w = carousel ? Math.min(want, viewW * 0.66) : Math.min(want, flat);
+    row.style.setProperty('--spoil-w', Math.floor(w) + 'px');
+    row.style.setProperty('--spoil-pad', Math.max(12, Math.floor((viewW - w) / 2)) + 'px');
+    var was = row.classList.contains('is-carousel');
+    row.classList.toggle('is-carousel', carousel);
+    if (carousel && !was) {
+      var picked = row.querySelector('.spoil.is-picked');
+      row.scrollLeft = 0;
+      if (picked) centerSpoil(row, picked, true);
+    }
+    spoilDepth(row);
+  }
+
+  function centerSpoil(row, btn, instant) {
+    var left = btn.offsetLeft + btn.offsetWidth / 2 - row.clientWidth / 2;
+    if (instant || reducedMotion() || !row.scrollTo) row.scrollLeft = left;
+    else row.scrollTo({ left: left, behavior: 'smooth' });
+  }
+
+  /** Carousel depth: each card shrinks and fades with its distance from centre. */
+  function spoilDepth(row) {
+    var cards = row.children;
+    var dots = row.parentNode && row.parentNode.querySelector('.spoils-dots');
+    if (!row.classList.contains('is-carousel')) {
+      Array.prototype.forEach.call(cards, function (c) { c.style.removeProperty('--d'); });
+      return;
+    }
+    var mid = row.scrollLeft + row.clientWidth / 2;
+    var best = 0, bestD = Infinity;
+    Array.prototype.forEach.call(cards, function (c, i) {
+      var d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) / Math.max(1, c.offsetWidth);
+      if (d < bestD) { bestD = d; best = i; }
+      c.style.setProperty('--d', Math.min(1, d).toFixed(3));
+    });
+    if (dots) Array.prototype.forEach.call(dots.children, function (dot, i) { dot.classList.toggle('on', i === best); });
+  }
+
+  window.addEventListener('resize', function () {
+    ['rewardGrid', 'ampGrid'].forEach(function (id) {
+      var row = $(id);
+      if (row && !row.closest('.hidden')) { layoutSpoils(row); fitPlayCards(row); }
+    });
+  });
+
+  function rewardStage(opt) {
+    if (opt.kind === 'UPGRADE' && opt.upgradeFrom && opt.upgradeTo) return spoilMorph(opt.upgradeFrom, opt.upgradeTo);
+    if (opt.kind === 'CARD') {
+      var face = opt.cardFace || (opt.cardEffect ? {
+        name: opt.title, element: opt.element, effect: opt.cardEffect, value: opt.cardValue,
+        actionCost: opt.cardCost, target: opt.cardTarget, description: opt.desc
+      } : null);
+      if (face) return spoilFace(face, 'spoil-hero');
+    }
+    return spoilMedal(opt.itemIcon || REWARD_ICON[opt.kind] || '🎁', opt.artUrl);
+  }
+
+  function rewardChips(opt) {
+    if (opt.kind === 'UPGRADE') return spoilChanges(opt.upgradeFrom, opt.upgradeTo);
+    if (opt.kind === 'CARD') {
+      var owner = opt.cardFace && opt.cardFace.ownerName;
+      return '<span class="spoil-chip is-new">🃏 +1 card' + (owner ? ' · ' + esc(owner) : '') + '</span>';
+    }
+    return '';
+  }
+
   function renderRewards() {
     showScreen('rewardScreen');
     $('rewardSub').textContent = state.run.lastReward || 'Choose one reward to strengthen the run.';
     renderXpRecap();
-    var grid = $('rewardGrid'); grid.innerHTML = '';
-    (state.run.pendingRewards || []).forEach(function (opt) {
-      var c = el('button', 'reward-card ' + elClass(opt.element) + ' kind-' + opt.kind);
-      c.type = 'button';
-      var art = opt.artUrl
-        ? '<div class="reward-art" ' + bgArtAttrs(opt.artUrl, 320) + '></div>'
-        : '<div class="reward-glyph">' + esc(opt.itemIcon || REWARD_ICON[opt.kind] || '🎁') + '</div>';
-      var meta = '';
-      if (opt.kind === 'CARD' && opt.cardEffect) {
-        meta = '<div class="reward-cardmeta">' + icon(opt.element) + ' ' + esc(opt.cardEffect) + ' · power ' + opt.cardValue + ' · ' + opt.cardCost + ' AP</div>';
-      }
-      c.innerHTML =
-        '<div class="reward-kind">' + esc(kindLabel(opt.kind)) + '</div>' +
-        art +
-        '<div class="reward-title">' + esc(opt.title) + '</div>' +
-        meta +
-        '<div class="reward-desc">' + esc(opt.desc) + '</div>';
-      if (opt.kind === 'UPGRADE') mountUpgradePreview(c, opt, '.reward-art, .reward-glyph');
-      c.addEventListener('click', function () { chooseReward(opt.id); });
-      grid.appendChild(c);
+    var cards = (state.run.pendingRewards || []).map(function (opt, i) {
+      var kind = SPOIL_KIND[opt.kind] || { icon: '✦', label: 'Reward' };
+      return spoilCard({
+        id: opt.id, kind: opt.kind, element: opt.element, index: i,
+        ribbon: kind.icon + ' ' + esc(kind.label),
+        stage: rewardStage(opt),
+        title: opt.title,
+        chips: rewardChips(opt),
+        desc: opt.desc
+      });
     });
-    fitAfterLayout(grid);
+    mountSpoils({
+      row: $('rewardGrid'), dots: $('rewardDots'), confirm: $('rewardConfirmBtn'), cards: cards,
+      verb: 'Take', prompt: 'Tap a reward to pick it', onConfirm: chooseReward
+    });
   }
 
   function kindLabel(kind) {
@@ -9165,51 +9418,86 @@
   // ---- level-up amplification -------------------------------------------
   var AMP_KIND_ICON = { VALUE: '\u2694', COST: '\u26A1', SWAP_HEAL: '\u2764', SWAP_SHIELD: '\u25C7' };
 
-  /** One levelled Siegeling picks one of three of its own cards to amplify. */
+  /**
+   * One levelled Siegeling picks one of three of its own cards to amplify.
+   * Each option is that card as the hand will draw it after the amp, with the
+   * card as it is now tilted behind it and the change stamped on the face.
+   */
   function renderAmpChoice() {
     showScreen('ampScreen');
     var offer = state.run.ampChoice || {};
     var opts = offer.options || [];
     $('ampTitle').innerHTML = esc(offer.unitName || 'Siegeling') + ' reached <em>Lv ' + esc(offer.level || 2) + '</em>';
-    $('ampSub').textContent = 'Full health restored and +' + (offer.hpGained || 0) +
-      ' max HP. Now pick the card this level makes stronger.';
+    $('ampSub').innerHTML =
+      '<span class="spoil-chip is-hp">❤ +' + esc(offer.hpGained || 0) + ' max HP</span>' +
+      '<span class="spoil-chip is-heal">✨ Fully healed</span>' +
+      '<span class="amp-sub-ask">Pick the card this level makes stronger.</span>';
 
-    var art = offer.artUrl
-      ? '<div class="amp-art" ' + bgArtAttrs(offer.artUrl, 320) + '></div>'
-      : '<div class="amp-glyph">' + icon(offer.element) + '</div>';
-    $('ampUnit').className = 'amp-unit ' + elClass(offer.element);
-    $('ampUnit').innerHTML = art +
-      '<div class="amp-unit-meta">' +
-        '<div class="amp-unit-name">' + icon(offer.element) + ' ' + esc(offer.unitName || '') + '</div>' +
-        '<div class="amp-unit-stats">\u2b50 Lv ' + esc(offer.levelBefore || 1) + ' \u2192 ' + esc(offer.level || 2) +
-          ' \u00b7 \u2764 ' + esc(offer.maxHp || 0) + ' max HP \u00b7 fully healed</div>' +
-      '</div>';
+    // The screen takes the Siegeling's element, so its glow is that colour.
+    $('ampSpoils').className = 'spoils-screen is-amp ' + elClass(offer.element);
+    var unit = $('ampUnit');
+    var sig = (offer.unitId || offer.unitName || '') + ':' + (offer.level || 0);
+    var fresh = unit.getAttribute('data-sig') !== sig;
+    unit.setAttribute('data-sig', sig);
+    unit.className = 'amp-hero ' + elClass(offer.element) + (fresh ? ' is-fresh' : '');
+    unit.innerHTML =
+      '<span class="amp-hero-rays" aria-hidden="true"></span>' +
+      (offer.artUrl
+        ? '<span class="amp-hero-face" ' + bgArtAttrs(offer.artUrl, 320) + '></span>'
+        : '<span class="amp-hero-face is-glyph">' + icon(offer.element) + '</span>') +
+      '<span class="amp-hero-lv"><small>Lv</small><b>' + esc(offer.level || 2) + '</b></span>';
 
-    var grid = $('ampGrid'); grid.innerHTML = '';
-    opts.forEach(function (o) {
-      var c = el('button', 'reward-card amp-card ' + elClass(o.element || offer.element));
-      c.type = 'button';
-      c.innerHTML =
-        '<div class="reward-kind">' + (AMP_KIND_ICON[o.kind] || '\u2728') + ' ' + esc(o.label || 'Amplify') + '</div>' +
-        '<div class="amp-move">' + esc(o.moveName || '') + '</div>' +
-        '<div class="amp-delta">' + ampDeltaText(o) + '</div>' +
-        '<div class="reward-desc">' + esc(o.desc || '') + '</div>';
-      c.addEventListener('click', function () { chooseAmp(o.id); });
-      grid.appendChild(c);
+    var cards = opts.map(function (o, i) {
+      var faces = ampFaces(o, offer);
+      var stage = faces ? spoilMorph(faces.from, faces.to) : spoilMedal(AMP_KIND_ICON[o.kind] || '✨');
+      return spoilCard({
+        id: o.id, kind: 'AMP', cls: 'amp-' + (o.kind || 'VALUE'), element: o.element || offer.element, index: i,
+        ribbon: (AMP_KIND_ICON[o.kind] || '✨') + ' ' + esc(o.label || 'Amplify'),
+        stage: stage,
+        stamp: ampStamp(o),
+        title: o.moveName,
+        chips: ampChips(o),
+        desc: o.desc
+      });
+    });
+    mountSpoils({
+      row: $('ampGrid'), dots: $('ampDots'), confirm: $('ampConfirmBtn'), cards: cards,
+      verb: 'Amplify', prompt: 'Tap a card to pick it', onConfirm: chooseAmp
     });
   }
 
-  /** The before → after line: whichever of power or cost this amp actually moves. */
-  function ampDeltaText(o) {
-    if (o.afterCost !== o.beforeCost) {
-      return '<span class="amp-was">' + o.beforeCost + ' AP</span> \u2192 <span class="amp-now">' +
-        o.afterCost + ' AP</span>';
-    }
-    if (o.afterValue !== o.beforeValue) {
-      return '<span class="amp-was">' + o.beforeValue + '</span> \u2192 <span class="amp-now">' +
-        o.afterValue + '</span> power';
-    }
-    return '<span class="amp-now">+' + (o.riderValue || 0) + '</span> after the swap';
+  /**
+   * The card before and after this amp. The server sends both faces; a save
+   * from before it did (or the tutorial's mock run) rebuilds them from the
+   * party member's own move and the option's before/after numbers.
+   */
+  function ampFaces(o, offer) {
+    if (o.faceFrom && o.faceTo) return { from: o.faceFrom, to: o.faceTo };
+    var member = ((state.run && state.run.party) || []).find(function (p) { return p.id === offer.unitId; });
+    var move = member && (member.cards || []).find(function (c) {
+      return (o.moveId && c.id === o.moveId) || c.name === o.moveName;
+    });
+    if (!move) return null;
+    var base = Object.assign({}, move, { ownerId: offer.unitId, ownerName: offer.unitName });
+    var from = Object.assign({}, base, { value: o.beforeValue, actionCost: o.beforeCost });
+    var to = Object.assign({}, base, { value: o.afterValue, actionCost: o.afterCost, name: (move.name || o.moveName) + ' ★' });
+    return { from: from, to: to };
+  }
+
+  /** The change, stamped big on the amplified face. */
+  function ampStamp(o) {
+    if (o.afterCost !== o.beforeCost) return '−' + Math.abs(o.beforeCost - o.afterCost) + ' AP';
+    if (o.afterValue !== o.beforeValue) return '+' + (o.afterValue - o.beforeValue);
+    if (o.riderValue) return (AMP_KIND_ICON[o.kind] || '+') + ' +' + o.riderValue;
+    return '';
+  }
+
+  function ampChips(o) {
+    if (o.afterCost !== o.beforeCost) return spoilDelta('ap', '⚡', o.beforeCost, o.afterCost, 'AP');
+    if (o.afterValue !== o.beforeValue) return spoilDelta('pow', '⚔', o.beforeValue, o.afterValue, 'power');
+    var what = o.kind === 'SWAP_SHIELD' ? 'shield' : 'heal';
+    return '<span class="spoil-chip is-new">' + (AMP_KIND_ICON[o.kind] || '✨') + ' +' + esc(o.riderValue || 0) +
+      ' ' + what + ' on swap-in</span>';
   }
 
   function chooseAmp(optionId) {
@@ -9245,7 +9533,7 @@
 
     $('gachaBanner').textContent = stage >= 3 ? '✦ LEGENDARY MUSTER ✦' : stage === 2 ? '✦ Rare Muster ✦' : 'A Siegeling joins!';
     $('gachaName').innerHTML = icon(r.element) + ' ' + esc(r.name);
-    $('gachaStats').textContent = '❤ ' + (r.hp || '?') + ' · ⚡ ' + (r.speed || '?') + ' · 🃏 ' + (r.moveCount || 0) + ' moves join your deck';
+    $('gachaStats').textContent = '❤ ' + (r.hp || '?') + ' · ⚡ ' + (r.speed || '?') + ' · 🃏 ' + (r.moveCount || 0) + ((r.moveCount || 0) === 1 ? ' move joins' : ' moves join') + ' your deck';
 
     var stars = '';
     for (var i = 0; i < stage; i++) stars += '★';
