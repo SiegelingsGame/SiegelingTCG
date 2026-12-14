@@ -1011,14 +1011,19 @@ public class SiegeService {
         }
         List<Map<String, Object>> out = new ArrayList<>();
         List<AbilitySpec> pool = new ArrayList<>(moves.values());
-        Collections.shuffle(pool, rng(run));
+        Random rng = rng(run);
+        Collections.shuffle(pool, rng);
+        // Each card is offered a named upgrade (a CardMod) first some of the time,
+        // rolled once per card so the three choices stay stable for this offer.
+        Map<String, List<String>> kindsBySpec = new LinkedHashMap<>();
+        for (AbilitySpec spec : pool) kindsBySpec.put(spec.id(), ampKindsFor(spec, rng));
         // First pass gives three different cards; a unit with fewer moves fills
         // the rest with a different amplification of a card already offered, so
         // the player always gets a real choice rather than a single button.
         for (int pass = 0; pass < 3 && out.size() < 3; pass++) {
             for (AbilitySpec spec : pool) {
                 if (out.size() >= 3) break;
-                List<String> kinds = ampKindsFor(spec);
+                List<String> kinds = kindsBySpec.get(spec.id());
                 if (pass >= kinds.size()) continue;
                 String kind = kinds.get(pass);
                 String optionId = "amp-" + unit.getId() + "-" + spec.id() + "-" + kind;
@@ -1027,7 +1032,23 @@ public class SiegeService {
                 out.add(ampOption(optionId, spec, kind));
             }
         }
+        guaranteeModOption(out, unit, pool, rng);
         return out;
+    }
+
+    /**
+     * Every level-up offers at least one named upgrade when any card can take one: the last
+     * plain option gives way to a mod on one of the unit's cards.
+     */
+    private void guaranteeModOption(List<Map<String, Object>> out, Combatant unit, List<AbilitySpec> pool, Random rng) {
+        if (out.isEmpty() || out.stream().anyMatch(o -> CardMod.isModKind(String.valueOf(o.get("kind"))))) return;
+        for (AbilitySpec spec : pool) {
+            CardMod mod = CardMod.weightedPick(CardMod.fitting(spec), rng);
+            if (mod == null) continue;
+            String kind = CardMod.kindFor(mod, spec, rng);
+            out.set(out.size() - 1, ampOption("amp-" + unit.getId() + "-" + spec.id() + "-" + kind, spec, kind));
+            return;
+        }
     }
 
     /**
@@ -1035,9 +1056,16 @@ public class SiegeService {
      * magnitude to raise, and an amped swap must never turn into a damage move,
      * so its only amps are a heal or a shield for both Siegelings that traded.
      */
-    private List<String> ampKindsFor(AbilitySpec spec) {
-        if (spec.effect() == Effect.SWAP) return List.of("SWAP_HEAL", "SWAP_SHIELD");
+    private List<String> ampKindsFor(AbilitySpec spec, Random rng) {
         List<String> kinds = new ArrayList<>();
+        CardMod mod = rng.nextInt(100) < SiegeTuning.MOD_OFFER_CHANCE
+                ? CardMod.weightedPick(CardMod.fitting(spec), rng) : null;
+        if (mod != null) kinds.add(CardMod.kindFor(mod, spec, rng));
+        if (spec.effect() == Effect.SWAP) {
+            kinds.add("SWAP_HEAL");
+            kinds.add("SWAP_SHIELD");
+            return kinds;
+        }
         kinds.add("VALUE");
         if (spec.actionCost() > 0) kinds.add("COST");
         return kinds;
@@ -1060,10 +1088,25 @@ public class SiegeService {
         o.put("afterCost", after.actionCost());
         o.put("rider", after.rider().name());
         o.put("riderValue", after.riderValue());
+        putModPick(o, after, kind);
         return o;
     }
 
+    /** The named-upgrade fields a pick (level-up amp or victory upgrade) carries for the client. */
+    private static void putModPick(Map<String, Object> o, AbilitySpec after, String kind) {
+        CardMod mod = CardMod.fromKind(kind);
+        if (mod == null) return;
+        Map<String, Object> face = CardMod.face(mod, after);
+        o.put("mod", face.get("id"));
+        o.put("modName", face.get("name"));
+        o.put("modIcon", face.get("icon"));
+        o.put("modShort", face.get("short"));
+        o.put("modRarity", face.get("rarity"));
+    }
+
     private String ampLabel(String kind) {
+        CardMod mod = CardMod.fromKind(kind);
+        if (mod != null) return mod.displayName();
         return switch (kind) {
             case "COST" -> "−" + ampCostReduction() + " AP";
             case "SWAP_HEAL" -> "Heals on arrival";
@@ -1073,6 +1116,7 @@ public class SiegeService {
     }
 
     private String ampDescription(AbilitySpec before, AbilitySpec after, String kind) {
+        if (CardMod.isModKind(kind)) return CardMod.describe(before, kind);
         return switch (kind) {
             case "COST" -> before.name() + " costs " + after.actionCost() + " AP instead of "
                     + before.actionCost() + ".";
@@ -1087,17 +1131,13 @@ public class SiegeService {
     private AbilitySpec ampedSpec(AbilitySpec spec, String kind) {
         String name = spec.name().endsWith(AMP_MARK) ? spec.name() : spec.name() + AMP_MARK;
         return switch (kind) {
-            case "COST" -> new AbilitySpec(spec.id(), name, spec.element(), spec.effect(), spec.value(),
-                    spec.target(), Math.max(0, spec.actionCost() - ampCostReduction()),
-                    spec.description(), spec.status(), spec.statusChance(), spec.rider(), spec.riderValue(),
-                    spec.durationRounds());
+            case "COST" -> spec.with(name, spec.value(), Math.max(0, spec.actionCost() - ampCostReduction()));
             case "SWAP_HEAL" -> riderSpec(spec, name, AmpRider.HEAL, SiegeTuning.AMP_SWAP_HEAL);
             case "SWAP_SHIELD" -> riderSpec(spec, name, AmpRider.SHIELD, SiegeTuning.AMP_SWAP_SHIELD);
-            default -> new AbilitySpec(spec.id(), name, spec.element(), spec.effect(),
-                    spec.value() + ampValueBonus(), spec.target(), spec.actionCost(),
-                    // An amp pays magnitude, not duration — see SiegeTuning.BUFF_ATK_ROUNDS.
-                    spec.description(), spec.status(), spec.statusChance(), spec.rider(), spec.riderValue(),
-                    spec.durationRounds());
+            // An amp pays magnitude, not duration — see SiegeTuning.BUFF_ATK_ROUNDS.
+            default -> CardMod.isModKind(kind)
+                    ? CardMod.apply(spec, kind, name)
+                    : spec.with(name, spec.value() + ampValueBonus(), spec.actionCost());
         };
     }
 
@@ -1107,9 +1147,8 @@ public class SiegeService {
      */
     private AbilitySpec riderSpec(AbilitySpec spec, String name, AmpRider rider, int amount) {
         int value = spec.rider() == rider ? spec.riderValue() + amount : amount;
-        return new AbilitySpec(spec.id(), name, spec.element(), spec.effect(), spec.value(),
-                spec.target(), spec.actionCost(), spec.description(),
-                spec.status(), spec.statusChance(), rider, value, spec.durationRounds());
+        return spec.with(name, spec.value(), spec.target(), spec.actionCost(), rider, value,
+                spec.mods(), spec.infuse());
     }
 
     /** Snapshots written before amplifications carry no rider; a retired ATTACK rider becomes SHIELD. */
@@ -1581,6 +1620,8 @@ public class SiegeService {
         b.put("log", new ArrayList<>(battle.getLog()));
         b.put("turnLog", new ArrayList<>(battle.getTurnLog()));
         b.put("killCredit", new LinkedHashMap<>(battle.getKillCredit()));
+        b.put("cardsPlayedThisTurn", battle.getCardsPlayedThisTurn());
+        b.put("playCounts", new LinkedHashMap<>(battle.getPlayCounts()));
         List<Map<String, Object>> combatants = new ArrayList<>();
         for (Combatant c : battle.getCombatants()) {
             combatants.add(snapshotCombatant(c));
@@ -1693,6 +1734,10 @@ public class SiegeService {
         if (killCredit instanceof Map) {
             ((Map<String, Object>) killCredit).forEach((k, v) -> battle.getKillCredit().put(k, intVal(v, 0)));
         }
+        battle.setCardsPlayedThisTurn(intVal(b.get("cardsPlayedThisTurn"), 0));
+        if (b.get("playCounts") instanceof Map<?, ?> counts) {
+            counts.forEach((k, v) -> battle.getPlayCounts().put(String.valueOf(k), intVal(v, 0)));
+        }
         for (Object c : (List<Object>) b.getOrDefault("combatants", List.of())) {
             battle.getCombatants().add(restoreCombatant((Map<String, Object>) c));
         }
@@ -1798,6 +1843,8 @@ public class SiegeService {
             s.put("rider", spec.rider().name());
             s.put("riderValue", spec.riderValue());
         }
+        if (!spec.mods().isEmpty()) s.put("mods", CardMod.names(spec.mods()));
+        if (spec.infuse() != null) s.put("infuse", spec.infuse().name());
         return s;
     }
 
@@ -1983,7 +2030,26 @@ public class SiegeService {
                 // Snapshots written before buff durations existed carry none: fall back to
                 // the effect default rather than restoring the old battle-long buff.
                 intVal(s.get("durationRounds"),
-                        SiegeTuning.defaultBuffRounds(Effect.valueOf(String.valueOf(s.get("effect"))))));
+                        SiegeTuning.defaultBuffRounds(Effect.valueOf(String.valueOf(s.get("effect"))))),
+                // Snapshots written before card upgrades carry neither; an unknown
+                // name (a mod since retired) is dropped rather than failing the load.
+                modsFromSnapshot(s.get("mods")),
+                statusFromSnapshot(s.get("infuse")));
+    }
+
+    private static java.util.Set<CardMod> modsFromSnapshot(Object raw) {
+        java.util.EnumSet<CardMod> out = java.util.EnumSet.noneOf(CardMod.class);
+        if (raw instanceof List<?> list) {
+            for (Object o : list) {
+                try { out.add(CardMod.valueOf(String.valueOf(o))); } catch (IllegalArgumentException ignored) { }
+            }
+        }
+        return out;
+    }
+
+    private static StatusKind statusFromSnapshot(Object raw) {
+        if (raw == null) return null;
+        try { return StatusKind.valueOf(String.valueOf(raw)); } catch (IllegalArgumentException ex) { return null; }
     }
 
     private int intVal(Object value, int fallback) {
@@ -4391,13 +4457,21 @@ public class SiegeService {
         if (!recruited && !run.getDeckTemplates().isEmpty()) {
             int idx = rng(run).nextInt(run.getDeckTemplates().size());
             SiegeCard target = run.getDeckTemplates().get(idx);
-            AbilitySpec upgraded = content.upgradeSpec(target.getSpec());
+            // Half the time the spoil is a named upgrade (a CardMod) instead of +power.
+            Random modRng = rng(run);
+            CardMod mod = modRng.nextInt(100) < SiegeTuning.MOD_REWARD_CHANCE
+                    ? CardMod.weightedPick(CardMod.fitting(target.getSpec()), modRng) : null;
+            String modKind = mod == null ? null : CardMod.kindFor(mod, target.getSpec(), modRng);
+            AbilitySpec upgraded = rewardUpgradeSpec(target.getSpec(), modKind);
             run.getPendingRewards().add(RewardOption.upgrade(
                     "r" + (optId++),
-                    "Upgrade " + target.getSpec().name(),
-                    target.getSpec().name() + " becomes " + upgraded.name() + " ("
-                            + describeUpgrade(target.getSpec(), upgraded) + ").",
-                    target.getSpec().element(), idx));
+                    mod == null ? "Upgrade " + target.getSpec().name()
+                            : mod.icon() + " " + mod.displayName() + ": " + target.getSpec().name(),
+                    mod == null
+                            ? target.getSpec().name() + " becomes " + upgraded.name() + " ("
+                                    + describeUpgrade(target.getSpec(), upgraded) + ")."
+                            : CardMod.describe(target.getSpec(), modKind),
+                    target.getSpec().element(), idx, modKind));
         }
         if (run.getLand() != null && "GOLD".equals(run.getLand().perk())) {
             List<SiegeItem> items = content.randomItems(1, rng(run));
@@ -4476,7 +4550,7 @@ public class SiegeService {
                 int idx = pick.templateIndex();
                 if (idx >= 0 && idx < run.getDeckTemplates().size()) {
                     SiegeCard old = run.getDeckTemplates().get(idx);
-                    AbilitySpec upgraded = content.upgradeSpec(old.getSpec());
+                    AbilitySpec upgraded = rewardUpgradeSpec(old.getSpec(), pick.upgradeKind());
                     run.getDeckTemplates().set(idx, new SiegeCard(old.getInstanceId(), old.getOwnerId(), upgraded));
                     run.setLastReward(old.getSpec().name() + " was upgraded to " + upgraded.name() + ".");
                 }
@@ -4682,9 +4756,20 @@ public class SiegeService {
         if (spec.buffExpires()) s.put("durationRounds", spec.durationRounds());
         if (spec.status() != null && spec.statusChance() > 0) {
             s.put("status", spec.status().name());
-            s.put("statusChance", spec.statusChance());
+            s.put("statusChance", CardMod.statusChance(spec));
         }
+        putMods(s, spec);
         return s;
+    }
+
+    /** A card's named upgrades and any Infuse status, as the card face prints them. */
+    private static void putMods(Map<String, Object> m, AbilitySpec spec) {
+        if (spec.mods().isEmpty()) return;
+        m.put("mods", CardMod.describeAll(spec));
+        if (spec.infuse() != null) {
+            m.put("infuse", spec.infuse().name());
+            m.put("infuseChance", CardMod.infuseChance(spec));
+        }
     }
 
     Map<String, Object> serialize(SiegeRun run) {
@@ -5011,7 +5096,14 @@ public class SiegeService {
             r.put("desc", option.desc());
             r.put("element", option.element() == null ? null : option.element().name());
             r.put("artUrl", option.artUrl());
-            if ("UPGRADE".equals(option.kind())) putUpgradePreview(r, run, option.templateIndex());
+            if ("UPGRADE".equals(option.kind())) {
+                putUpgradePreview(r, run, option.templateIndex(), option.upgradeKind());
+                if (option.upgradeKind() != null && option.templateIndex() >= 0
+                        && option.templateIndex() < run.getDeckTemplates().size()) {
+                    AbilitySpec before = run.getDeckTemplates().get(option.templateIndex()).getSpec();
+                    putModPick(r, rewardUpgradeSpec(before, option.upgradeKind()), option.upgradeKind());
+                }
+            }
             if (option.itemId() != null) {
                 SiegeItem item = content.findItem(option.itemId());
                 r.put("itemId", option.itemId());
@@ -5171,6 +5263,7 @@ public class SiegeService {
                 if (swinging != null && swinging.has(StatusKind.BLIND)) {
                     preview = Math.max(0, preview - 1);
                 }
+                preview = engine.previewModPower(battle, swinging, spec, preview);
                 h.put("boostedValue", preview);
             }
             h.put("target", spec.target().name());
@@ -5179,8 +5272,9 @@ public class SiegeService {
             if (spec.buffExpires()) h.put("durationRounds", spec.durationRounds());
             if (spec.status() != null && spec.statusChance() > 0) {
                 h.put("status", spec.status().name());
-                h.put("statusChance", spec.statusChance());
+                h.put("statusChance", CardMod.statusChance(spec));
             }
+            putMods(h, spec);
             h.put("ownerId", card.getOwnerId());
             h.put("ownerName", knightCard ? run.getKnightName() : (owner == null ? "" : owner.getName()));
             boolean advantaged = !knightCard && owner != null && SiegeAdvantage.holds(battle, owner);
@@ -5235,13 +5329,25 @@ public class SiegeService {
      * Shared by the victory reward, the camp's Sharpen and the smith's Chisel.
      */
     private void putUpgradePreview(Map<String, Object> m, SiegeRun run, int templateIndex) {
+        putUpgradePreview(m, run, templateIndex, null);
+    }
+
+    /** A victory upgrade is +power, or a named upgrade when {@code modKind} is set; the name gains a "+" either way. */
+    private AbilitySpec rewardUpgradeSpec(AbilitySpec spec, String modKind) {
+        if (CardMod.isModKind(modKind) && CardMod.fromKind(modKind) != null) {
+            return CardMod.apply(spec, modKind, spec.name() + " +");
+        }
+        return content.upgradeSpec(spec);
+    }
+
+    private void putUpgradePreview(Map<String, Object> m, SiegeRun run, int templateIndex, String modKind) {
         if (content == null || templateIndex < 0 || templateIndex >= run.getDeckTemplates().size()) return;
         SiegeCard card = run.getDeckTemplates().get(templateIndex);
         boolean knightCard = card.getOwnerId().startsWith(SiegeCombatEngine.KNIGHT_OWNER_PREFIX);
         Combatant owner = knightCard ? null : run.getParty().stream()
                 .filter(c -> card.getOwnerId().equals(c.getId())).findFirst().orElse(null);
         m.put("upgradeFrom", cardFace(run, card, card.getSpec(), owner, knightCard));
-        m.put("upgradeTo", cardFace(run, card, content.upgradeSpec(card.getSpec()), owner, knightCard));
+        m.put("upgradeTo", cardFace(run, card, rewardUpgradeSpec(card.getSpec(), modKind), owner, knightCard));
     }
 
     /**
@@ -5307,8 +5413,9 @@ public class SiegeService {
         if (spec.buffExpires()) m.put("durationRounds", spec.durationRounds());
         if (spec.status() != null && spec.statusChance() > 0) {
             m.put("status", spec.status().name());
-            m.put("statusChance", spec.statusChance());
+            m.put("statusChance", CardMod.statusChance(spec));
         }
+        putMods(m, spec);
         m.put("ownerId", card.getOwnerId());
         m.put("ownerName", knightCard ? run.getKnightName() : (owner == null ? "" : owner.getName()));
         if (SiegeContentService.isSignature(spec)) m.put("signature", true);

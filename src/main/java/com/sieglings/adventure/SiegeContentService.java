@@ -1799,12 +1799,10 @@ public class SiegeContentService {
         if (spec.effect() == Effect.DRAW) value = Math.min(MAX_DRAW_CARDS, value);
         int cost = scaling ? spec.actionCost() : Math.max(0, spec.actionCost() - 1);
         if (spec.effect() == Effect.EXECUTE) cost = Math.max(EXECUTE_MIN_AP, cost);
-        return new AbilitySpec(spec.id(), spec.name() + " +", spec.element(),
-                spec.effect(), value, spec.target(), cost, spec.description(),
-                // An upgrade raises the magnitude, never the window: a buff card that
-                // also bought more rounds is how the old permanent buffs compounded.
-                spec.status(), spec.statusChance(), spec.rider(), spec.riderValue(),
-                spec.durationRounds());
+        // An upgrade raises the magnitude, never the window (a buff card that also
+        // bought more rounds is how the old permanent buffs compounded), and keeps
+        // every named upgrade the card already carries.
+        return spec.with(spec.name() + " +", value, cost);
     }
 
     /** Live mercenary Boon window, or the shipped default when tuning is absent. */

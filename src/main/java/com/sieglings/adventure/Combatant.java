@@ -451,5 +451,13 @@ class Combatant {
         return dmg;
     }
 
+    /** Breach: the blow goes straight to HP and leaves the shield standing. */
+    int takeDamageIgnoringShield(int amount) {
+        int dmg = Math.max(0, amount);
+        int before = hp;
+        setHp(hp - dmg);
+        return before - hp;
+    }
+
     void heal(int amount) { setHp(hp + Math.max(0, amount)); }
 }

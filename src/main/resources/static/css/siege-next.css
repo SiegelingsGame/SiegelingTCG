@@ -1287,6 +1287,48 @@ body #setupStepMode .mode-card.is-coming-soon::before {
     .playcard.up-tier::after { animation: none; opacity: .85; }
 }
 
+/* ---- named upgrades (CardMods) ----
+   Badges down the left edge of the art, under the "+N" tier badge: the icon
+   alone in the hand, icon and name on an upgrade pick's face. Rarity colours
+   the rim (common silver, uncommon teal, rare gold), and the upgrade a pick
+   adds pulses. adventure.js cardModsMarkup writes them from card.mods. */
+.pc-framed .pcf-mods {
+    position: absolute; left: -5px; top: 20px; z-index: 6;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    pointer-events: none;
+}
+.pcf-mod {
+    --mod-rim: #c9d2e3;
+    display: inline-flex; align-items: center; gap: 3px;
+    height: 20px; min-width: 20px; padding: 0 4px;
+    border-radius: 999px;
+    font: 800 10px/1 system-ui, -apple-system, sans-serif;
+    color: #f4f6fb;
+    background: rgba(10, 14, 26, .88);
+    box-shadow: 0 0 0 1.5px var(--mod-rim), 0 2px 0 rgba(4, 6, 16, .8);
+}
+.pcf-mod i { font-style: normal; font-size: 11px; line-height: 1; }
+.pcf-mod b { font-weight: 800; white-space: nowrap; }
+.pcf-mod.r-uncommon { --mod-rim: #5fe0d0; }
+.pcf-mod.r-rare {
+    --mod-rim: #ffc94a;
+    box-shadow: 0 0 0 1.5px var(--mod-rim), 0 2px 0 rgba(4, 6, 16, .8), 0 0 10px rgba(255, 201, 74, .7);
+}
+.pcf-mods.is-named .pcf-mod { height: 22px; padding: 0 7px 0 5px; font-size: 10.5px; }
+.pcf-mod.is-new {
+    color: #1b1206;
+    background: linear-gradient(160deg, #fff3c4, var(--mod-rim));
+    animation: mod-new 1.4s ease-in-out infinite;
+}
+@keyframes mod-new {
+    0%, 100% { box-shadow: 0 0 0 1.5px #fff, 0 2px 0 rgba(4, 6, 16, .8), 0 0 6px var(--mod-rim); }
+    50% { box-shadow: 0 0 0 2px #fff, 0 2px 0 rgba(4, 6, 16, .8), 0 0 16px var(--mod-rim); }
+}
+.pcf-row.pcf-infuse { opacity: .95; }
+@media (prefers-reduced-motion: reduce) {
+    .pcf-mod.is-new { animation: none; }
+}
+
 /* ---- resume impact ----
    The resume screen read as three quiet info panels. Each plate now leads with
    its mode in big italic display type over the art; a saved run is a hero card

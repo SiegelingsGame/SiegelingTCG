@@ -56,6 +56,11 @@ class SiegeLevelUpAmpTest {
         return (Map<String, Object>) state.get("ampChoice");
     }
 
+    private static AbilitySpec swapSpec(SiegeRun run) {
+        return run.getDeckTemplates().stream().filter(c -> SWAP_MOVE_ID.equals(c.getSpec().id()))
+                .findFirst().orElseThrow().getSpec();
+    }
+
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> options(Map<String, Object> offer) {
         return (List<Map<String, Object>>) offer.get("options");
@@ -94,14 +99,18 @@ class SiegeLevelUpAmpTest {
         // Swap cards never deal damage, so their only amps are a heal or a shield rider.
         List<Map<String, Object>> swapOpts = opts.stream()
                 .filter(o -> SWAP_MOVE_ID.equals(o.get("moveId"))).toList();
+        // A named upgrade (CardMod) is allowed on any card it fits; it never adds damage to a swap.
         for (Map<String, Object> o : swapOpts) {
-            assertTrue(List.of("SWAP_HEAL", "SWAP_SHIELD").contains(o.get("kind")),
+            String kind = String.valueOf(o.get("kind"));
+            assertTrue(List.of("SWAP_HEAL", "SWAP_SHIELD").contains(kind)
+                            || (CardMod.isModKind(kind) && CardMod.fromKind(kind).fits(swapSpec(run))),
                     "a swap amp must heal or shield, never attack: " + o);
         }
         for (Map<String, Object> o : opts) {
             if (SWAP_MOVE_ID.equals(o.get("moveId"))) continue;
-            assertTrue(List.of("VALUE", "COST").contains(o.get("kind")),
-                    "a normal amp raises the value or drops the cost: " + o);
+            String kind = String.valueOf(o.get("kind"));
+            assertTrue(List.of("VALUE", "COST").contains(kind) || CardMod.isModKind(kind),
+                    "a normal amp raises the value, drops the cost or adds a named upgrade: " + o);
         }
     }
 
@@ -132,7 +141,8 @@ class SiegeLevelUpAmpTest {
             AbilitySpec spec = copy.getSpec();
             boolean stronger = spec.value() > before.value()
                     || spec.actionCost() < before.actionCost()
-                    || spec.hasRider();
+                    || spec.hasRider()
+                    || spec.mods().size() > before.mods().size();
             assertTrue(stronger, "every copy of the picked card must be amplified: " + spec);
             assertTrue(spec.name().endsWith("★"), "an amplified card is marked: " + spec.name());
         }
@@ -208,5 +218,41 @@ class SiegeLevelUpAmpTest {
         assertTrue(mover.getHp() > moverHp, "the HEAL rider must heal the mover: " + moverHp + " -> " + mover.getHp());
         assertTrue(partner.getHp() > partnerHp,
                 "the HEAL rider must heal its partner too: " + partnerHp + " -> " + partner.getHp());
+    }
+
+    /** Every level-up offers at least one named upgrade, and picking it puts the mod on every copy. */
+    @Test
+    void levelUpAlwaysOffersANamedUpgradeAndItSurvivesTheSave() throws Exception {
+        String token = startRunInBattle();
+        SiegeRun run = siegeService.lookup(token).orElseThrow();
+        Combatant hero = run.getParty().getFirst();
+        hero.addXp(SiegeTuning.xpForLevel(2) - hero.getXp() - 1);
+
+        Map<String, Object> offer = ampChoice(winBattle(token, run));
+        assertNotNull(offer);
+        Map<String, Object> modPick = options(offer).stream()
+                .filter(o -> CardMod.isModKind(String.valueOf(o.get("kind")))).findFirst().orElse(null);
+        assertNotNull(modPick, "one of the three picks must be a named upgrade: " + options(offer));
+        assertNotNull(modPick.get("modName"));
+        assertNotNull(modPick.get("modIcon"));
+        assertNotNull(modPick.get("modRarity"));
+
+        CardMod mod = CardMod.fromKind(String.valueOf(modPick.get("kind")));
+        String moveId = String.valueOf(modPick.get("moveId"));
+        siegeService.chooseAmp(token, String.valueOf(modPick.get("id")));
+        List<SiegeCard> copies = run.getDeckTemplates().stream()
+                .filter(c -> c.getOwnerId().equals(hero.getId()) && c.getSpec().id().equals(moveId)).toList();
+        assertTrue(copies.stream().allMatch(c -> c.getSpec().hasMod(mod)), "every copy carries " + mod);
+
+        // The checkpoint writes mods by name and reads them back.
+        AbilitySpec spec = copies.getFirst().getSpec();
+        java.lang.reflect.Method toMap = SiegeService.class.getDeclaredMethod("specToMap", AbilitySpec.class);
+        java.lang.reflect.Method fromMap = SiegeService.class.getDeclaredMethod("specFromMap", Map.class);
+        toMap.setAccessible(true);
+        fromMap.setAccessible(true);
+        AbilitySpec back = (AbilitySpec) fromMap.invoke(siegeService, toMap.invoke(siegeService, spec));
+        assertEquals(spec.mods(), back.mods());
+        assertEquals(spec.infuse(), back.infuse());
+        assertEquals(spec.target(), back.target());
     }
 }

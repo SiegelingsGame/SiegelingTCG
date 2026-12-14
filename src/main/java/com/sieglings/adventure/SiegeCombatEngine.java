@@ -161,6 +161,7 @@ public class SiegeCombatEngine {
         for (Combatant foe : enemies) {
             battle.getCombatants().add(foe);
         }
+        applyTalismans(run, battle);
 
         // Build the deck (fresh card instances from templates) and shuffle.
         int n = 0;
@@ -492,6 +493,7 @@ public class SiegeCombatEngine {
             battle.log("⚡ Vanguard Rush — +" + SiegeBoon.FIRST_ROUND_AP_BONUS + " AP this opening round.");
         }
         battle.setActionPoints(ap);
+        battle.setCardsPlayedThisTurn(0);
         // The HUD fills its pips off this: a refill is the one AP change that
         // is not tied to a card, so there is nothing else for it to animate on.
         battle.event("apRefill", "amount", ap);
@@ -600,6 +602,7 @@ public class SiegeCombatEngine {
             battle.getHand().remove(card);
             // Evolution cards are consumed for the battle — they do not reshuffle.
             battle.setActionPoints(battle.getActionPoints() - cost);
+            battle.setCardsPlayedThisTurn(battle.getCardsPlayedThisTurn() + 1);
             Combatant evolvedOwner = battle.findCombatant(card.getOwnerId());
             if (advantageFires(battle, evolvedOwner)) {
                 applyAdvantageRider(battle, evolvedOwner, spec, List.of(evolvedOwner), rng);
@@ -638,17 +641,42 @@ public class SiegeCombatEngine {
                 .reduce((a, b2) -> a + ", " + b2).orElse("");
         Map<String, Object> entry = battle.turnEntry("you", attacker.getName(), spec.name(), cost,
                 spec.name() + " → " + targetNames);
+        // Overdrive spends one more AP to double the card, but only when that AP is
+        // spare: it never turns a card you can afford into one you cannot.
+        boolean overdrive = spec.hasMod(CardMod.OVERDRIVE)
+                && battle.getActionPoints() >= cost + SiegeTuning.MOD_OVERDRIVE_AP;
+        int paid = cost + (overdrive ? SiegeTuning.MOD_OVERDRIVE_AP : 0);
+        if (overdrive) {
+            battle.log("\uD83D\uDD25 Overdrive — " + spec.name() + " burns " + SiegeTuning.MOD_OVERDRIVE_AP
+                    + " extra AP for double power.");
+            battle.event("mod", "mod", CardMod.OVERDRIVE.name(), "sourceId", attacker.getId());
+        }
         battle.beginTally();
-        applyEffect(battle, attacker, spec, targets, rng);
+        battle.setOverdriving(overdrive);
+        battle.setActiveCard(spec);
+        try {
+            applyEffect(battle, attacker, spec, targets, rng);
+        } finally {
+            battle.setOverdriving(false);
+            battle.setActiveCard(null);
+        }
         if (advantageFires(battle, attacker)) {
             applyAdvantageRider(battle, attacker, spec, targets, rng);
         }
         battle.stampTally(entry);
         afterUnitActs(battle, attacker);
+        battle.setActionPoints(battle.getActionPoints() - paid);
+        int refund = spec.hasMod(CardMod.SURGE) ? Math.min(SiegeTuning.MOD_SURGE_REFUND, paid) : 0;
+        if (refund > 0) {
+            battle.setActionPoints(battle.getActionPoints() + refund);
+            battle.event("actionPoints", "sourceId", attacker.getId(), "amount", refund,
+                    "total", battle.getActionPoints());
+            battle.log("\uD83D\uDD0B Surge — " + spec.name() + " refunds " + refund + " AP.");
+        }
+        afterCardMods(battle, attacker, spec, rng);
         // A Signature Ultimate is once per battle: consumed like an Evolution card.
         if (signature) attacker.setSignatureUsed(true);
-        else battle.getDiscard().add(card);
-        battle.setActionPoints(battle.getActionPoints() - cost);
+        else placePlayedCard(battle, card, paid - refund, rng);
 
         // Playing a Siegeling's own move fills its evolution gauge.
         if (!signature && !card.getOwnerId().startsWith(KNIGHT_OWNER_PREFIX) && !attacker.isKnight()) {
@@ -1050,30 +1078,21 @@ public class SiegeCombatEngine {
     private void applyEffect(SiegeBattle battle, Combatant attacker, AbilitySpec spec, List<Combatant> targets, Random rng) {
         switch (spec.effect()) {
             case DAMAGE -> {
-                for (Combatant t : targets) {
-                    boolean wasAlive = t.isAlive();
-                    int dmg = resolveAttackDamage(battle, attacker, spec, t, damageValue(attacker, spec));
-                    int hpBefore = t.getHp();
-                    int dealt = t.takeDamage(dmg);
-                    int hpDealt = Math.max(0, hpBefore - t.getHp());
-                    boolean killed = wasAlive && !t.isAlive();
-                    battle.event("hit", "sourceId", attacker.getId(), "targetId", t.getId(),
-                            "amount", dealt, "element", spec.element() == null ? null : spec.element().name(),
-                            "ko", killed);
-                    battle.log(attacker.getName() + " uses " + spec.name() + " → " + t.getName()
-                            + " takes " + dealt + (t.isAlive() ? "" : " and is defeated!"));
-                    if (killed && t.getSide() == Side.ENEMY) battle.creditKill(attacker.getId());
-                    rollStatus(battle, spec, t, attacker, rng, hpDealt);
+                if (spec.mods().isEmpty()) {
+                    for (Combatant t : targets) strike(battle, attacker, spec, t, damageValue(attacker, spec), rng);
+                } else {
+                    resolveModdedDamage(battle, attacker, spec, targets, rng);
                 }
             }
             case HEAL -> {
-                int amount = effectValue(attacker, spec.value());
+                int amount = supportPower(battle, attacker, spec, effectValue(attacker, spec.value()));
                 for (Combatant t : targets) {
                     applyHeal(battle, attacker, t, amount, spec.name());
+                    if (spec.hasMod(CardMod.CLEANSE)) cleanseOne(battle, t);
                 }
             }
             case SHIELD -> {
-                int amount = effectValue(attacker, spec.value());
+                int amount = supportPower(battle, attacker, spec, effectValue(attacker, spec.value()));
                 for (Combatant t : targets) {
                     if (rustBlocksShield(battle, t)) continue;
                     t.addShield(amount, shieldExpiryFor(battle, t));
@@ -1083,7 +1102,7 @@ public class SiegeCombatEngine {
                 }
             }
             case MAX_HP_BOOST -> {
-                int amount = effectValue(attacker, spec.value());
+                int amount = supportPower(battle, attacker, spec, effectValue(attacker, spec.value()));
                 for (Combatant t : targets) {
                     if (t.has(StatusKind.POISON)) {
                         // Toxin/Poison: heals (including max-HP surge) strip the
@@ -1103,7 +1122,7 @@ public class SiegeCombatEngine {
                 }
             }
             case BUFF_ATK -> {
-                int amount = effectValue(attacker, spec.value());
+                int amount = supportPower(battle, attacker, spec, effectValue(attacker, spec.value()));
                 int rounds = buffRoundsFor(spec);
                 for (Combatant t : targets) {
                     grantBuff(battle, t, Combatant.BuffStat.ATTACK, amount, rounds, spec.id());
@@ -1114,7 +1133,7 @@ public class SiegeCombatEngine {
                         + buffedNames(targets) + " gain +" + amount + " attack" + forRounds(rounds) + ".");
             }
             case BUFF_SPD -> {
-                int amount = effectValue(attacker, spec.value());
+                int amount = supportPower(battle, attacker, spec, effectValue(attacker, spec.value()));
                 int rounds = buffRoundsFor(spec);
                 for (Combatant t : targets) {
                     grantBuff(battle, t, Combatant.BuffStat.SPEED, amount, rounds, spec.id());
@@ -1288,6 +1307,245 @@ public class SiegeCombatEngine {
     }
 
     /** Damage is the card's (level-scaled) value plus explicit attack buffs, after Blind. */
+    // ---- Card mods ------------------------------------------------------------
+
+    /**
+     * One blow (or two, with Twin Strike) on one foe. Carries Coup de Grace, Breach and Ricochet,
+     * then rolls the card's status and any Infuse status. Returns the damage dealt.
+     */
+    private int strike(SiegeBattle battle, Combatant attacker, AbilitySpec spec, Combatant t, int power, Random rng) {
+        if (!t.isAlive()) return 0;
+        int p = power;
+        if (spec.hasMod(CardMod.COUP_DE_GRACE) && t.getHp() * 2 < t.getMaxHp()) {
+            p *= 2;
+            battle.log("\uD83D\uDC80 Coup de Grace — " + t.getName() + " is under half HP: double damage.");
+        }
+        boolean twin = spec.hasMod(CardMod.TWIN_STRIKE);
+        int hits = twin ? 2 : 1;
+        int each = twin ? pctUp(p, SiegeTuning.MOD_TWIN_STRIKE_PCT) : p;
+        int total = 0;
+        int hpTotal = 0;
+        for (int h = 0; h < hits && t.isAlive(); h++) {
+            int dmg = resolveAttackDamage(battle, attacker, spec, t, each);
+            int hpBefore = t.getHp();
+            int shieldBefore = t.getShield();
+            boolean breach = spec.hasMod(CardMod.BREACH);
+            int dealt = breach ? t.takeDamageIgnoringShield(dmg) : t.takeDamage(dmg);
+            int hpDealt = Math.max(0, hpBefore - t.getHp());
+            boolean killed = !t.isAlive();
+            battle.event("hit", "sourceId", attacker.getId(), "targetId", t.getId(),
+                    "amount", dealt, "element", spec.element() == null ? null : spec.element().name(),
+                    "ko", killed);
+            battle.log(attacker.getName() + " uses " + spec.name() + (twin ? (h == 0 ? " (1st hit)" : " (2nd hit)") : "")
+                    + " → " + t.getName() + " takes " + dealt + (t.isAlive() ? "" : " and is defeated!"));
+            if (killed && t.getSide() == Side.ENEMY) battle.creditKill(attacker.getId());
+            total += dealt;
+            hpTotal += hpDealt;
+            if (killed && spec.hasMod(CardMod.RICOCHET)) {
+                int absorbed = breach ? 0 : Math.min(shieldBefore, dmg);
+                total += ricochet(battle, attacker, spec, t, dmg - absorbed - hpBefore, rng);
+            }
+        }
+        rollStatus(battle, spec, t, attacker, rng, hpTotal);
+        rollInfuse(battle, spec, t, attacker, rng, hpTotal);
+        return total;
+    }
+
+    /** Ricochet: what a killing blow had left over lands on one other foe, once. */
+    private int ricochet(SiegeBattle battle, Combatant attacker, AbilitySpec spec, Combatant fallen, int overflow,
+                         Random rng) {
+        if (overflow <= 0) return 0;
+        List<Combatant> others = new ArrayList<>();
+        for (Combatant c : battle.living(fallen.getSide())) if (c != fallen) others.add(c);
+        if (others.isEmpty()) return 0;
+        Combatant next = others.get(rng.nextInt(others.size()));
+        boolean breach = spec.hasMod(CardMod.BREACH);
+        int dealt = breach ? next.takeDamageIgnoringShield(overflow) : next.takeDamage(overflow);
+        boolean killed = !next.isAlive();
+        battle.event("hit", "sourceId", attacker.getId(), "targetId", next.getId(), "amount", dealt,
+                "element", spec.element() == null ? null : spec.element().name(), "ko", killed, "mod", "RICOCHET");
+        battle.log("\u21AA Ricochet — " + overflow + " spare damage jumps to " + next.getName() + ", who takes " + dealt
+                + (killed ? " and is defeated!" : "."));
+        if (killed && next.getSide() == Side.ENEMY) battle.creditKill(attacker.getId());
+        return dealt;
+    }
+
+    /** A DAMAGE card with mods: power mods, targeting mods, then Bulwark on what landed. */
+    private void resolveModdedDamage(SiegeBattle battle, Combatant attacker, AbilitySpec spec,
+                                     List<Combatant> targets, Random rng) {
+        int power = modPower(battle, attacker, spec, damageValue(attacker, spec));
+        if (spec.hasMod(CardMod.CONVERGENCE)) {
+            int foes = Math.max(1, battle.living(Side.ENEMY).size());
+            power *= foes;
+            battle.log("\uD83C\uDFAF Convergence — " + spec.name() + " gathers the force of " + foes
+                    + (foes == 1 ? " foe." : " foes."));
+        }
+        if (spec.hasMod(CardMod.SPLINTER)) power = pctUp(power, SiegeTuning.MOD_SPLIT_PCT);
+        Combatant splash = spec.hasMod(CardMod.CLEAVE) && targets.size() == 1 ? neighbourFoe(battle, targets.get(0)) : null;
+        int total = 0;
+        for (Combatant t : targets) total += strike(battle, attacker, spec, t, power, rng);
+        if (splash != null && splash.isAlive()) {
+            battle.log("\uD83E\uDE93 Cleave — " + spec.name() + " carries on into " + splash.getName() + ".");
+            total += strike(battle, attacker, spec, splash, pctUp(power, SiegeTuning.MOD_SPLIT_PCT), rng);
+        }
+        if (spec.hasMod(CardMod.BULWARK) && total > 0 && attacker.isAlive()) {
+            int shield = pctUp(total, SiegeTuning.MOD_BULWARK_PCT);
+            if (!rustBlocksShield(battle, attacker)) {
+                attacker.addShield(shield, shieldExpiryFor(battle, attacker));
+                battle.event("shield", "sourceId", attacker.getId(), "targetId", attacker.getId(), "amount", shield);
+                battle.log("\uD83D\uDEE1 Bulwark — " + attacker.getName() + " gains " + shield + " shield.");
+            }
+        }
+    }
+
+    /** The living foe beside {@code target} in the foe line: the next one along, else the one before. */
+    private Combatant neighbourFoe(SiegeBattle battle, Combatant target) {
+        List<Combatant> line = new ArrayList<>();
+        for (Combatant c : battle.getCombatants()) {
+            if (c.getSide() == target.getSide() && (c.isAlive() || c == target)) line.add(c);
+        }
+        int at = line.indexOf(target);
+        if (at < 0) return null;
+        if (at + 1 < line.size()) return line.get(at + 1);
+        if (at - 1 >= 0) return line.get(at - 1);
+        return null;
+    }
+
+    /**
+     * The number the hand prints for a modded card before it is played: the power mods that are
+     * already settled (Crescendo, Kinship, Vanguard while no card has been played, Convergence,
+     * Splinter, Sweep). Overdrive is left out, because it only fires if the AP is there.
+     */
+    int previewModPower(SiegeBattle battle, Combatant attacker, AbilitySpec spec, int base) {
+        if (spec.mods().isEmpty() || attacker == null) return base;
+        int v = base;
+        if (spec.hasMod(CardMod.CRESCENDO)) {
+            v += battle.playCount(attacker.getId(), spec.id()) * SiegeTuning.MOD_CRESCENDO_STEP;
+        }
+        if (spec.hasMod(CardMod.KINSHIP) && spec.element() != null) {
+            for (Combatant c : battle.living(Side.PLAYER)) {
+                if (c != attacker && !c.isKnight() && c.getElement() == spec.element()) v += SiegeTuning.MOD_KINSHIP_STEP;
+            }
+        }
+        if (spec.hasMod(CardMod.VANGUARD) && battle.getCardsPlayedThisTurn() == 0) v *= 2;
+        if (spec.hasMod(CardMod.CONVERGENCE)) v *= Math.max(1, battle.living(Side.ENEMY).size());
+        if (spec.hasMod(CardMod.SPLINTER) || spec.hasMod(CardMod.SWEEP)) v = pctUp(v, SiegeTuning.MOD_SPLIT_PCT);
+        return v;
+    }
+
+    /** Crescendo, Kinship, Vanguard and Overdrive: the power mods any value card shares. */
+    private int modPower(SiegeBattle battle, Combatant attacker, AbilitySpec spec, int base) {
+        if (spec.mods().isEmpty() || attacker == null) return base;
+        int v = base;
+        if (spec.hasMod(CardMod.CRESCENDO)) {
+            v += battle.playCount(attacker.getId(), spec.id()) * SiegeTuning.MOD_CRESCENDO_STEP;
+        }
+        if (spec.hasMod(CardMod.KINSHIP) && spec.element() != null) {
+            int kin = 0;
+            for (Combatant c : battle.living(Side.PLAYER)) {
+                if (c != attacker && !c.isKnight() && c.getElement() == spec.element()) kin++;
+            }
+            v += kin * SiegeTuning.MOD_KINSHIP_STEP;
+        }
+        if (spec.hasMod(CardMod.VANGUARD) && battle.getCardsPlayedThisTurn() == 0) {
+            v *= 2;
+            battle.log("\uD83D\uDEA9 Vanguard — " + spec.name() + " leads the turn at double power.");
+        }
+        if (battle.isOverdriving()) v *= 2;
+        return v;
+    }
+
+    /** Support cards share the power mods; Sweep trades half the value for the whole warband. */
+    private int supportPower(SiegeBattle battle, Combatant attacker, AbilitySpec spec, int base) {
+        int v = modPower(battle, attacker, spec, base);
+        if (spec.hasMod(CardMod.SWEEP)) v = pctUp(v, SiegeTuning.MOD_SPLIT_PCT);
+        return v;
+    }
+
+    /** Cleanse: the bad status with the most rounds left comes off. */
+    private void cleanseOne(SiegeBattle battle, Combatant target) {
+        StatusKind worst = null;
+        int most = 0;
+        for (Map.Entry<StatusKind, Integer> e : target.getStatuses().entrySet()) {
+            if (e.getValue() > most) {
+                most = e.getValue();
+                worst = e.getKey();
+            }
+        }
+        if (worst == null) return;
+        target.clearStatus(worst);
+        battle.event("status-consumed", "targetId", target.getId(), "status", worst.name(), "mod", "CLEANSE");
+        battle.log("\uD83D\uDCA7 Cleanse — " + target.getName() + " is no longer " + statusVerb(worst) + ".");
+    }
+
+    /** Swift and Spark, then counts the play for Crescendo and Vanguard. */
+    private void afterCardMods(SiegeBattle battle, Combatant attacker, AbilitySpec spec, Random rng) {
+        if (spec.hasMod(CardMod.SWIFT) && attacker.isAlive()) {
+            grantBuff(battle, attacker, Combatant.BuffStat.SPEED, SiegeTuning.MOD_SWIFT_SPEED,
+                    SiegeTuning.MOD_SWIFT_ROUNDS, spec.id() + "#swift");
+            battle.event("buff", "kind", "spd", "amount", SiegeTuning.MOD_SWIFT_SPEED,
+                    "rounds", SiegeTuning.MOD_SWIFT_ROUNDS, "targetIds", List.of(attacker.getId()));
+            battle.log("\uD83D\uDCA8 Swift — " + attacker.getName() + " gains +" + SiegeTuning.MOD_SWIFT_SPEED
+                    + " speed" + forRounds(SiegeTuning.MOD_SWIFT_ROUNDS) + ".");
+        }
+        if (spec.hasMod(CardMod.SPARK)) {
+            int before = battle.getHand().size();
+            draw(battle, 1, rng);
+            int drawn = battle.getHand().size() - before;
+            if (drawn > 0) {
+                battle.event("draw", "count", drawn);
+                battle.log("\u2728 Spark — " + spec.name() + " draws a card.");
+            }
+        }
+        battle.countPlay(attacker.getId(), spec.id());
+        battle.setCardsPlayedThisTurn(battle.getCardsPlayedThisTurn() + 1);
+    }
+
+    /**
+     * Where a played card goes: Keepsake back to hand (only when it cost at least 1 AP net, so it can
+     * never loop a turn), Recall onto the top of the deck, everything else to the discard.
+     */
+    private void placePlayedCard(SiegeBattle battle, SiegeCard card, int netPaid, Random rng) {
+        AbilitySpec spec = card.getSpec();
+        if (spec.hasMod(CardMod.KEEPSAKE) && netPaid >= 1 && battle.getHand().size() < SiegeBattle.HAND_MAX) {
+            battle.getHand().add(card);
+            battle.event("mod", "mod", CardMod.KEEPSAKE.name(), "card", card.getInstanceId());
+            battle.log("\uD83D\uDC8E Keepsake — " + spec.name() + " returns to your hand.");
+            return;
+        }
+        if (spec.hasMod(CardMod.RECALL)) {
+            // The end of the deck list is its top: the next draw takes it.
+            battle.getDeck().add(card);
+            battle.event("mod", "mod", CardMod.RECALL.name(), "card", card.getInstanceId());
+            battle.log("\uD83D\uDD01 Recall — " + spec.name() + " goes back on top of your deck.");
+            return;
+        }
+        battle.getDiscard().add(card);
+    }
+
+    /** Talisman: +2 battle max HP to a Siegeling for each Talisman card of theirs in the deck. */
+    private void applyTalismans(SiegeRun run, SiegeBattle battle) {
+        Map<String, Integer> count = new java.util.LinkedHashMap<>();
+        for (SiegeCard template : run.getDeckTemplates()) {
+            if (template.getSpec() != null && template.getSpec().hasMod(CardMod.TALISMAN)) {
+                count.merge(template.getOwnerId(), 1, Integer::sum);
+            }
+        }
+        for (Map.Entry<String, Integer> e : count.entrySet()) {
+            Combatant owner = battle.findCombatant(e.getKey());
+            if (owner == null || owner.getSide() != Side.PLAYER || !owner.isAlive()) continue;
+            int hp = e.getValue() * SiegeTuning.MOD_TALISMAN_HP;
+            owner.addBattleMaxHp(hp);
+            battle.log("\uD83E\uDDFF Talisman — " + owner.getName() + " starts with +" + hp + " max HP.");
+        }
+    }
+
+    /** {@code pct}% of {@code v}, rounded up so a 1-power card still lands for 1. */
+    private static int pctUp(int v, int pct) {
+        if (v <= 0) return 0;
+        return Math.max(1, (v * pct + 99) / 100);
+    }
+
     private int damageValue(Combatant attacker, AbilitySpec spec) {
         int buff = attacker == null ? 0 : attacker.getAttackBuff();
         return Math.max(0, effectValue(attacker, spec.value()) + buff);
@@ -1350,8 +1608,18 @@ public class SiegeCombatEngine {
             battle.event("insightBlock", "sourceId", inflicter.getId(), "targetId", target.getId());
             return;
         }
-        if (rng.nextInt(100) < spec.statusChance()) {
+        if (rng.nextInt(100) < CardMod.statusChance(spec)) {
             applyStatus(battle, target, spec.status(), inflicter, rng, hpDamageDealt);
+        }
+    }
+
+    /** Infuse: a second status the card can land, rolled on its own after the card's own status. */
+    private void rollInfuse(SiegeBattle battle, AbilitySpec spec, Combatant target, Combatant inflicter,
+                            Random rng, int hpDamageDealt) {
+        if (spec.infuse() == null) return;
+        if (inflicter != null && inflicter.has(StatusKind.INSIGHT)) return;
+        if (rng.nextInt(100) < CardMod.infuseChance(spec)) {
+            applyStatus(battle, target, spec.infuse(), inflicter, rng, hpDamageDealt);
         }
     }
 
@@ -1393,6 +1661,9 @@ public class SiegeCombatEngine {
             case STUN, LEECH, SHOCK, DISORIENT, INSIGHT, BLIND -> 2; // Leech returns above; duration keeps the switch exhaustive
             case SOAK, RUST, CURSE, WITHER -> SiegeBattle.SLOW_ROUNDS;
         };
+        // Lingering: a status from the card in play lasts one more round.
+        AbilitySpec active = battle.getActiveCard();
+        if (active != null && active.hasMod(CardMod.LINGERING)) rounds += 1;
         target.applyStatus(status, rounds);
         battle.event("status", "targetId", target.getId(), "status", status.name());
         battle.log(target.getName() + " is " + statusVerb(status) + "!");
