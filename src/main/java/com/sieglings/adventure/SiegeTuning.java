@@ -89,6 +89,36 @@ final class SiegeTuning {
     /** Shield a swap move's SHIELD rider grants to both units it moved. */
     static final int AMP_SWAP_SHIELD = 5;
 
+    // ---- Named card upgrades (CardMod) -------------------------------------
+
+    /** Percent chance each level-up option is a named upgrade instead of +power / −AP. */
+    static final int MOD_OFFER_CHANCE = 60;
+    /** Percent chance a victory Upgrade spoil is a named upgrade instead of the plain "+". */
+    static final int MOD_REWARD_CHANCE = 50;
+    /** Splinter, Sweep and the Cleave splash each land at this share of full power. */
+    static final int MOD_SPLIT_PCT = 50;
+    /** Twin Strike: each of the two hits lands at this share of full power. */
+    static final int MOD_TWIN_STRIKE_PCT = 70;
+    /** Potent: added to the card's status chance. */
+    static final int MOD_POTENT_BONUS = 20;
+    /** Infuse on a card with no status of its own rolls at this chance. */
+    static final int MOD_INFUSE_CHANCE = 30;
+    /** Crescendo: power gained per earlier play of the card this battle. */
+    static final int MOD_CRESCENDO_STEP = 1;
+    /** Kinship: power per other living ally that shares the card's element. */
+    static final int MOD_KINSHIP_STEP = 1;
+    /** Surge: AP handed back when the card is played. */
+    static final int MOD_SURGE_REFUND = 1;
+    /** Overdrive: extra AP spent to double the card. */
+    static final int MOD_OVERDRIVE_AP = 1;
+    /** Swift: Speed the card's Siegeling gains, and for how many rounds. */
+    static final int MOD_SWIFT_SPEED = 2;
+    static final int MOD_SWIFT_ROUNDS = 2;
+    /** Talisman: max HP its Siegeling starts each battle with, per Talisman card. */
+    static final int MOD_TALISMAN_HP = 2;
+    /** Bulwark: share of the damage dealt that comes back as Shield. */
+    static final int MOD_BULWARK_PCT = 50;
+
     // ---- Buff durations ---------------------------------------------------
 
     /**
