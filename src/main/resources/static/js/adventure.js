@@ -6249,6 +6249,11 @@
       rows += '<div class="pcf-row pcf-status" title="' + esc(meta.tip || '') + '">' + meta.icon + ' ' +
         card.statusChance + '% ' + esc(meta.label) + '</div>';
     }
+    if (card.infuse && card.infuseChance) {
+      var inf = STATUS_META[card.infuse] || { icon: '', label: card.infuse };
+      rows += '<div class="pcf-row pcf-status pcf-infuse" title="Infuse: ' + esc(inf.tip || '') + '">🧪 ' +
+        inf.icon + ' ' + card.infuseChance + '% ' + esc(inf.label) + '</div>';
+    }
     if (card.signature) {
       rows += card.gauge != null ? cardGaugeRow(card, 'Ultimate') : '';
       rows += '<div class="pcf-row pcf-req">✦ Once per battle</div>';
@@ -6339,6 +6344,30 @@
     return null;
   }
 
+  /**
+   * A card's named upgrades (CardMods) as badges down the left edge of the art:
+   * the icon alone in the hand, icon and name on a pick's face, where the one
+   * this pick adds (card.newModId) pulses. Rarity colours the badge.
+   */
+  function cardModsMarkup(card, named) {
+    var mods = card.mods || [];
+    if (!mods.length) return '';
+    return '<div class="pcf-mods' + (named ? ' is-named' : '') + '">' + mods.map(function (m) {
+      var isNew = card.newModId && card.newModId === m.id;
+      return '<span class="pcf-mod r-' + esc(String(m.rarity || 'COMMON').toLowerCase()) + (isNew ? ' is-new' : '') +
+        '" title="' + esc((m.name || '') + ': ' + (m.short || '')) + '"><i>' + esc(m.icon || '✦') + '</i>' +
+        (named ? '<b>' + esc(m.name || '') + '</b>' : '') + '</span>';
+    }).join('') + '</div>';
+  }
+
+  /** The id of the named upgrade {@code to} carries and {@code from} does not. */
+  function addedModId(from, to) {
+    var had = {};
+    ((from && from.mods) || []).forEach(function (m) { had[m.id] = true; });
+    var added = ((to && to.mods) || []).filter(function (m) { return !had[m.id]; });
+    return added.length ? added[0].id : null;
+  }
+
   /** opts.preview: the card shown off the battlefield (upgrade offers), so no
    *  AP is "short" and a kit card finds the run's knight for its frame. */
   function playCardMarkup(card, opts) {
@@ -6388,6 +6417,7 @@
         costPlateInner(cost, held) + '</div>') +
       evoChip +
       (upgradeTier(card) ? '<span class="pcf-up" title="Upgraded ' + upgradeTier(card) + '×">+' + upgradeTier(card) + '</span>' : '') +
+      cardModsMarkup(card, preview) +
       (evo ? evolveGaugeBadge(card) : '') +
       '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
@@ -9185,7 +9215,9 @@
   /** The upgraded card alone; the stamp and chips under it say what changed. */
   function spoilMorph(from, to) {
     var s = el('div', 'spoil-morph');
-    s.appendChild(spoilFace(to, 'spoil-hero upgrade-face' +
+    var newMod = addedModId(from, to);
+    if (newMod) to = Object.assign({}, to, { newModId: newMod });
+    s.appendChild(spoilFace(to, 'spoil-hero upgrade-face' + (newMod ? ' mod-up' : '') +
       (from && from.value !== to.value ? ' value-up' : '') +
       (from && from.actionCost !== to.actionCost ? ' cost-down' : '')));
     return s;
@@ -9381,7 +9413,17 @@
     return spoilMedal(opt.itemIcon || REWARD_ICON[opt.kind] || '🎁', opt.artUrl);
   }
 
+  /** A named-upgrade pick: its rarity and the few words it does, as chips. */
+  function modChips(o) {
+    var r = String(o.modRarity || 'COMMON');
+    return '<span class="spoil-chip is-mod r-' + esc(r.toLowerCase()) + '">' + esc(o.modIcon || '✦') + ' ' +
+      esc(o.modShort || '') + '</span>' +
+      '<span class="spoil-chip is-rarity r-' + esc(r.toLowerCase()) + '">' +
+      esc({ COMMON: 'Common', UNCOMMON: 'Uncommon', RARE: 'Rare' }[r] || r) + '</span>';
+  }
+
   function rewardChips(opt) {
+    if (opt.kind === 'UPGRADE' && opt.mod) return modChips(opt);
     if (opt.kind === 'UPGRADE') return spoilChanges(opt.upgradeFrom, opt.upgradeTo);
     if (opt.kind === 'CARD') {
       var owner = opt.cardFace && opt.cardFace.ownerName;
@@ -9396,10 +9438,13 @@
     renderXpRecap();
     var cards = (state.run.pendingRewards || []).map(function (opt, i) {
       var kind = SPOIL_KIND[opt.kind] || { icon: '✦', label: 'Reward' };
+      var modded = opt.kind === 'UPGRADE' && opt.mod;
       return spoilCard({
         id: opt.id, kind: opt.kind, element: opt.element, index: i,
-        ribbon: kind.icon + ' ' + esc(kind.label),
+        cls: modded ? 'is-mod-pick mod-' + String(opt.modRarity || 'COMMON').toLowerCase() : '',
+        ribbon: modded ? esc(opt.modIcon || '✦') + ' ' + esc(opt.modName || 'Upgrade') : kind.icon + ' ' + esc(kind.label),
         stage: rewardStage(opt),
+        stamp: modded ? esc(opt.modIcon || '✦') : '',
         title: opt.title,
         chips: rewardChips(opt),
         desc: opt.desc
@@ -9450,9 +9495,12 @@
     var cards = opts.map(function (o, i) {
       var faces = ampFaces(o, offer);
       var stage = faces ? spoilMorph(faces.from, faces.to) : spoilMedal(AMP_KIND_ICON[o.kind] || '✨');
+      var modded = !!o.mod;
       return spoilCard({
-        id: o.id, kind: 'AMP', cls: 'amp-' + (o.kind || 'VALUE'), element: o.element || offer.element, index: i,
-        ribbon: (AMP_KIND_ICON[o.kind] || '✨') + ' ' + esc(o.label || 'Amplify'),
+        id: o.id, kind: 'AMP', element: o.element || offer.element, index: i,
+        cls: modded ? 'amp-MOD is-mod-pick mod-' + String(o.modRarity || 'COMMON').toLowerCase() : 'amp-' + (o.kind || 'VALUE'),
+        ribbon: modded ? esc(o.modIcon || '✦') + ' ' + esc(o.modName || o.label || 'Upgrade')
+          : (AMP_KIND_ICON[o.kind] || '✨') + ' ' + esc(o.label || 'Amplify'),
         stage: stage,
         stamp: ampStamp(o),
         title: o.moveName,
@@ -9486,6 +9534,7 @@
 
   /** The change, stamped big on the amplified face. */
   function ampStamp(o) {
+    if (o.mod) return esc(o.modIcon || '✦');
     if (o.afterCost !== o.beforeCost) return '−' + Math.abs(o.beforeCost - o.afterCost) + ' AP';
     if (o.afterValue !== o.beforeValue) return '+' + (o.afterValue - o.beforeValue);
     if (o.riderValue) return (AMP_KIND_ICON[o.kind] || '+') + ' +' + o.riderValue;
@@ -9493,6 +9542,7 @@
   }
 
   function ampChips(o) {
+    if (o.mod) return modChips(o);
     if (o.afterCost !== o.beforeCost) return spoilDelta('ap', '⚡', o.beforeCost, o.afterCost, 'AP');
     if (o.afterValue !== o.beforeValue) return spoilDelta('pow', '⚔', o.beforeValue, o.afterValue, 'power');
     var what = o.kind === 'SWAP_SHIELD' ? 'shield' : 'heal';

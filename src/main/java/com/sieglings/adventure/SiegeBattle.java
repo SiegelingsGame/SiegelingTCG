@@ -70,6 +70,14 @@ class SiegeBattle {
     private java.util.Set<String> boons = java.util.Set.of();
     /** Whether the BATTLE_REVIVE boon has already fired this battle (once per battle). */
     private boolean boonReviveUsed;
+    /** Cards played in the player's current turn — Vanguard looks for the first. */
+    private int cardsPlayedThisTurn;
+    /** Plays this battle per owner|move, for Crescendo. */
+    private final Map<String, Integer> playCounts = new LinkedHashMap<>();
+    /** Set only while an Overdriven card resolves, so every power path doubles it. */
+    private boolean overdriving;
+    /** The player card resolving right now (null otherwise), so Lingering can stretch its statuses. Not saved. */
+    private AbilitySpec activeCard;
 
     SiegeBattle(NodeType nodeType) {
         this.nodeType = nodeType;
@@ -113,6 +121,15 @@ class SiegeBattle {
         this.boons = boonIds == null ? java.util.Set.of() : new java.util.HashSet<>(boonIds);
     }
     boolean hasBoon(SiegeBoon boon) { return boon != null && boons.contains(boon.id()); }
+    int getCardsPlayedThisTurn() { return cardsPlayedThisTurn; }
+    void setCardsPlayedThisTurn(int n) { this.cardsPlayedThisTurn = Math.max(0, n); }
+    Map<String, Integer> getPlayCounts() { return playCounts; }
+    int playCount(String ownerId, String moveId) { return playCounts.getOrDefault(ownerId + "|" + moveId, 0); }
+    void countPlay(String ownerId, String moveId) { playCounts.merge(ownerId + "|" + moveId, 1, Integer::sum); }
+    boolean isOverdriving() { return overdriving; }
+    void setOverdriving(boolean overdriving) { this.overdriving = overdriving; }
+    AbilitySpec getActiveCard() { return activeCard; }
+    void setActiveCard(AbilitySpec activeCard) { this.activeCard = activeCard; }
     boolean isBoonReviveUsed() { return boonReviveUsed; }
     void setBoonReviveUsed(boolean boonReviveUsed) { this.boonReviveUsed = boonReviveUsed; }
 

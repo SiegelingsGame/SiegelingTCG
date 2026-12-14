@@ -116,6 +116,12 @@
 .spoil-chip.is-new{color:#ffe39a; border-color:rgba(255,214,110,.4);}
 .spoil-chip.is-hp{color:#ff9aa8; border-color:rgba(255,120,140,.45);}
 .spoil-chip.is-heal{color:#9ff0c0; border-color:rgba(120,230,170,.4);}
+.spoil-chip.is-mod{color:#f4f6fb; border-color:rgba(201,210,227,.5);}
+.spoil-chip.is-rarity{font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; color:#c9d2e3;}
+.spoil-chip.r-uncommon{border-color:rgba(95,224,208,.55);}
+.spoil-chip.is-rarity.r-uncommon{color:#5fe0d0;}
+.spoil-chip.r-rare{border-color:rgba(255,201,74,.7); box-shadow:0 0 10px rgba(255,190,70,.35);}
+.spoil-chip.is-rarity.r-rare{color:#ffc94a;}
 
 /* ---- battle XP strip ---- */
 .spoils-xp{position:relative; flex:0 0 auto; margin:2px auto 4px; width:min(100%, 760px);}
@@ -272,6 +278,14 @@
 .spoil.amp-COST{--kind:#7cc8ff;}
 .spoil.amp-SWAP_HEAL{--kind:#ff8fa3;}
 .spoil.amp-SWAP_SHIELD{--kind:#9fd7ff;}
+/* A named-upgrade pick (CardMod) takes its rarity's colour; a rare one glows. */
+.spoil.is-mod-pick{--kind:#c9d2e3;}
+.spoil.is-mod-pick.mod-uncommon{--kind:#5fe0d0;}
+.spoil.is-mod-pick.mod-rare{--kind:#ffc94a;}
+.spoil.is-mod-pick.mod-rare .spoil-hero{
+  box-shadow:0 12px 26px rgba(0,0,0,.55), 0 0 0 2px #ffc94a, 0 0 26px rgba(255,190,70,.75);
+}
+.spoil.is-mod-pick .spoil-stamp{font-family:system-ui, -apple-system, sans-serif;}
 .spoil:focus-visible{outline:none;}
 .spoil:focus-visible .spoil-hero{outline:2px solid #fff; outline-offset:3px;}
 @media (hover:hover){

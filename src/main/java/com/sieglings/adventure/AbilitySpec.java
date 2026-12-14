@@ -26,6 +26,8 @@ import com.sieglings.model.enums.Element;
  *                     0 means "no duration" — either the effect is not a buff, or the
  *                     buff is battle-long. Defaulted per effect by
  *                     {@link SiegeTuning#defaultBuffRounds} when a caller does not say.
+ * @param mods         named upgrades the card carries ({@link CardMod}); empty for most cards
+ * @param infuse       second status the {@link CardMod#INFUSE} upgrade adds, or null
  */
 record AbilitySpec(
         String id,
@@ -40,8 +42,44 @@ record AbilitySpec(
         int statusChance,
         AmpRider rider,
         int riderValue,
-        int durationRounds
+        int durationRounds,
+        java.util.Set<CardMod> mods,
+        StatusKind infuse
 ) {
+    AbilitySpec {
+        // Unmodifiable and never null, so equality and the save file stay simple.
+        mods = mods == null || mods.isEmpty()
+                ? java.util.Set.of()
+                : java.util.Collections.unmodifiableSet(java.util.EnumSet.copyOf(mods));
+    }
+
+    /** Every spec built before card upgrades existed: no mods, no infused status. */
+    AbilitySpec(String id, String name, Element element, Effect effect, int value,
+                TargetKind target, int actionCost, String description,
+                StatusKind status, int statusChance, AmpRider rider, int riderValue, int durationRounds) {
+        this(id, name, element, effect, value, target, actionCost, description,
+                status, statusChance, rider, riderValue, durationRounds, null, null);
+    }
+
+    boolean hasMod(CardMod mod) {
+        return mods.contains(mod);
+    }
+
+    /**
+     * A copy with new numbers that keeps everything else — above all the mods,
+     * which every amp, upgrade and chisel must carry forward rather than drop.
+     */
+    AbilitySpec with(String newName, int newValue, TargetKind newTarget, int newCost,
+                     AmpRider newRider, int newRiderValue,
+                     java.util.Set<CardMod> newMods, StatusKind newInfuse) {
+        return new AbilitySpec(id, newName, element, effect, newValue, newTarget, newCost, description,
+                status, statusChance, newRider, newRiderValue, durationRounds, newMods, newInfuse);
+    }
+
+    AbilitySpec with(String newName, int newValue, int newCost) {
+        return with(newName, newValue, target, newCost, rider, riderValue, mods, infuse);
+    }
+
     /** Whether the stat buff this ability grants ever lapses on its own. */
     boolean buffExpires() {
         return durationRounds > 0;
