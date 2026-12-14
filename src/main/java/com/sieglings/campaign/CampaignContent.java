@@ -139,8 +139,8 @@ public final class CampaignContent {
     public static final int ELDER_TRIAL_STEPS = ELDER_TRIAL_LANDS.size() * 2;
     /** Elder Knights fight a level above the Outer Knights. */
     public static final int ELDER_KNIGHT_LEVEL = 6;
-    /** PLACEHOLDER: the legendary's name is storyboard open question 3 (Iternity / Iterity / Itenity). The client's copy is
-     *  CampaignStory.ACT2.iternity; change both together once the owner decides. */
+    /** The Iternity card's name (the Neutral Legendary in the game's data, art /swarm/art/iternity.webp). The client's
+     *  copy is CampaignStory.ACT2.iternity; change both together. */
     public static final String ITERNITY_NAME = "Iternity";
 
     public static final Map<String, String> OUTER_KNIGHT_ELEMENT_BY_STARTER_LAND = Map.of(

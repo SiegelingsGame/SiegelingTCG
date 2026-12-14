@@ -160,13 +160,14 @@
    * Act 2's betrayer), {friendA} / {friendB} Bob's friends, {starter} Bob's partner, {elderKnight} / {elderEl} /
    * {elderLegend} / {elderN} the Elder Trial at hand, {left} what the Outer Knight says is left.
    *
-   * PLACEHOLDERS: the owner's decisions are open (docs/STORYBOARD.md, Open questions). Change them here once decided.
-   *   iternity: the spelling of Iternity / Iternal Lord (question 3). The server's copy is CampaignContent.ITERNITY_NAME.
+   * iternity: the name of the Iternity card (the Neutral Legendary in the game's data, art /swarm/art/iternity.webp).
+   *   The server's copy is CampaignContent.ITERNITY_NAME.
+   * PLACEHOLDER: the owner's decision is open (docs/STORYBOARD.md, Open questions). Change it here once decided.
    *   friends: who convinces Bob in 2.3 (question 6). For now: the two rival squires who are not the foil, plus the
    *            Outer Knight. campaign.js act2Scene() picks them.
    */
   var ACT2 = {
-    iternity: 'Iternity',          // PLACEHOLDER (open question 3)
+    iternity: 'Iternity',          // the Iternity card's name
     friends: 'other-rivals',       // PLACEHOLDER (open question 6): the two rivals who are not the foil
     // The Outer Knight by the fountain, by what Act 2 waits on (story.act2.next).
     guide: {
