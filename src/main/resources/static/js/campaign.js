@@ -1031,6 +1031,7 @@
   // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.4): the notice, the failed bonding, the friends, the Elder Trials ----
 
   var ELDER_TRIAL_KEY = 'sieglingsElderTrial';
+  var LORD_TRIAL_KEY = 'sieglingsLordTrial';
 
   var ITERNITY_ART = '/swarm/art/iternity.webp';
 
@@ -1060,7 +1061,19 @@
     cast.iternity = { name: ctx.iternity, img: ITERNITY_ART, sky: true, late: true };
     cast.elder = { name: ctx.elderKnight, img: trial.artUrl || '', card: !!trial.artUrl };
     cast.legend = { name: ctx.elderLegend, img: trial.legendaryArt || '', card: !!trial.legendaryArt, sky: true, late: true };
-    return { ctx: ctx, cast: cast, trial: trial, act2: act2 };
+    // 2.5 The Trial of Lords: the Siegelord Bob faces next (or the one just beaten, when a stinger passes lordStep).
+    var lords = act2.lordList || [], ln = Math.min(act2.lordTrials || 0, Math.max(0, lords.length - 1));
+    var lord = lords[ln] || {}, rounds = act2.lordRoundNames || ['The first round', 'The second round', 'The third round'];
+    ctx.lordN = ln + 1;
+    ctx.lord = lord.lord || 'The Siegelord';
+    ctx.lordEl = titleCase(lord.element);
+    ctx.lordRound = rounds[lord.round || 0] || '';
+    ctx.roundA = rounds[0]; ctx.roundB = rounds[1]; ctx.roundC = rounds[2];
+    ctx.lordLine = (A.lordLines || [''])[ln % (act2.lordRoundSize || 4)] || '';
+    ctx.lordsBeaten = act2.lordTrials || 0;
+    ctx.iternalLord = act2.iternalLord || 'Iternal Lord';
+    cast.lord = { name: ctx.lord, img: lord.artUrl || '', card: !!lord.artUrl };
+    return { ctx: ctx, cast: cast, trial: trial, act2: act2, lord: lord };
   }
 
   /** Saves an Act 2 beat (NOTICE, WATCH, FRIENDS) server-side, then plays its scene. */
@@ -1081,10 +1094,12 @@
         left: ['bob', 'outer'], right: ['friendA', 'friendB'], mood: 'dusk', lines: A.friendsTalk, label: 'Act 2: Squire Bob' });
       return;
     }
-    var line = A.guide[next] || A.guide.LORDS;
+    var line = A.guide[next] || A.guide.COSMOSIS;
     talkTo('act2-guide', actor, function () { act2Arena(); }, {
       speaker: sc.ctx.outer, role: 'Outer Knight · ' + sc.ctx.outerEl, line: fillText(line, sc.ctx),
-      iternity: sc.ctx.iternity, trialReady: next === 'KNIGHT' || next === 'LEGENDARY', watch: next === 'WATCH', lords: next === 'LORDS'
+      iternity: sc.ctx.iternity, trialReady: next === 'KNIGHT' || next === 'LEGENDARY', watch: next === 'WATCH',
+      lordReady: next === 'LORD', iternityReady: next === 'ITERNITY', lords: next === 'LORD' || next === 'ITERNITY' || next === 'COSMOSIS',
+      bonded: next === 'COSMOSIS'
     });
   }
 
@@ -1097,8 +1112,63 @@
       return;
     }
     if (next === 'KNIGHT' || next === 'LEGENDARY') { startElderTrial(next); return; }
+    if (next === 'LORD' || next === 'ITERNITY') { startLordTrial(next); return; }
     var ow = state.overworld;
-    if (ow && ow.setBanner) ow.setBanner(next === 'LORDS' ? 'The Trial of Lords is still to come.' : 'Talk to your Outer Knight first.');
+    if (ow && ow.setBanner) ow.setBanner(next === 'COSMOSIS' ? 'Cosmosis is still to come.' : 'Talk to your Outer Knight first.');
+  }
+
+  /**
+   * The next duel of the Trial of Lords (docs/STORYBOARD.md 2.5): the twelve gather the first time, the Siegelord
+   * steps up in a short scene, then an Arena duel. After the twelfth, Iternity comes down instead.
+   */
+  function startLordTrial(next) {
+    var A = window.CampaignStory.ACT2, run = state.run, sc = act2Scene(run), act2 = sc.act2, n = act2.lordTrials || 0;
+    try { sessionStorage.setItem(LORD_TRIAL_KEY, JSON.stringify({ token: run.token, n: n })); } catch (e) {}
+    if (next === 'ITERNITY') {
+      playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: sc.cast,
+        left: ['bob', 'outer'], right: ['friendA', 'friendB'], center: ['iternity'], mood: 'storm',
+        lines: A.iternityIntro, label: 'Trial of Lords: ' + sc.ctx.iternity }, null, function () {
+        openPreBattle({ kind: 'lord' }, sc.ctx.iternity);
+      });
+      return;
+    }
+    var lines = (n === 0 ? A.lordsGather : []).concat(A.lordStep);
+    playOuterScene({ backdrop: '/img/lands/locations/' + (sc.lord.landId || 'light') + '-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: ['lord'], center: n === 0 ? ['iternity'] : [], mood: 'scarred',
+      lines: lines, label: 'Trial of Lords ' + sc.ctx.lordN + '/12' }, null, function () {
+      openPreBattle({ kind: 'lord' }, sc.ctx.lord);
+    });
+  }
+
+  /**
+   * Back on the map after a Trial of Lords duel: a round passed gets a short stinger, the twelfth Lord's fall leads
+   * straight into Iternity's scene next time, and beating Iternity plays the bonding and the end card. A single Lord
+   * beaten mid-round, or a loss, only gets the server's banner.
+   */
+  function lordTrialStinger(run) {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(LORD_TRIAL_KEY)); } catch (e) {}
+    if (!saved || saved.token !== run.token || run.area !== 'sanctuary' || run.interior) return false;
+    sessionStorage.removeItem(LORD_TRIAL_KEY);
+    var act2 = (run.story || {}).act2 || {}, n = act2.lordTrials || 0, A = window.CampaignStory.ACT2;
+    if (!window.CampaignCutscene) return false;
+    if (act2.iternityBonded && act2.next === 'COSMOSIS' && saved.n >= (act2.lordSteps || 12)) {
+      var sb = act2Scene(run);
+      playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sb.ctx, cast: sb.cast,
+        left: ['bob', 'outer', 'friendA'], right: ['friendB'], center: ['iternity'], mood: 'dawn',
+        lines: A.iternityBond, end: A.lordsEnd, label: 'Act 2: The ' + sb.ctx.iternalLord }, null);
+      return true;
+    }
+    var size = act2.lordRoundSize || 4;
+    if (n <= saved.n || n % size !== 0) return false;
+    var sc = act2Scene(run), rounds = act2.lordRoundNames || [];
+    sc.ctx.lordRoundDone = rounds[n / size - 1] || 'The Lords';
+    sc.ctx.roundLeft = n >= (act2.lordSteps || 12)
+      ? 'Twelve. Every Siegelord. Rest tonight, Sir Bob. Tomorrow ' + sc.ctx.iternity + ' comes down.'
+      : (A.roundLeft || [])[n / size - 1] || '';
+    playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: [], mood: 'dusk', cinema: true, lines: A.lordRoundPassed, label: 'Trial of Lords' }, null);
+    return true;
   }
 
   /** The next Elder Trial: the Elder Knight (or their Legendary) steps up in a short scene, then an Arena duel. */
@@ -1304,7 +1374,7 @@
     setOverworldActive(!menuOpen());
     if (state.gateExit) { state.gateExit = false; greetFoilAtGate(); }
     if (sparReturn(run)) return;
-    if (!outerTrialStinger(run) && !elderTrialStinger(run)) outerCallout(run);
+    if (!outerTrialStinger(run) && !elderTrialStinger(run) && !lordTrialStinger(run)) outerCallout(run);
   }
 
   // The website's now-playing pill, carried into the game: waveform + song, tinted by the song's element; tap for Music.

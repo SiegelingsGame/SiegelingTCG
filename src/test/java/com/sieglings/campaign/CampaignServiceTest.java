@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -905,9 +906,118 @@ class CampaignServiceTest {
         campaign.view(run.token);
         assertEquals(8, run.elderTrials);
         assertTrue(run.sigils.contains("undead"));
-        assertEquals("LORDS", act2.get().get("next"));
+        assertEquals("LORD", act2.get().get("next"));
         assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("Trial of Lords")));
         assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "elder"));
+    }
+
+    private void finishLordDuel(CampaignRun run, boolean won) {
+        run.pendingArenaKind = CampaignRun.ArenaKind.LORD;
+        run.pendingArenaArea = "sanctuary";
+        finishBattle(run, won);
+        campaign.view(run.token);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theTrialOfLordsRunsTwelveSiegelordsInRoundsOfFourThenIternity() {
+        CampaignRun run = runWith();
+        // Not before the Elder Trials.
+        campaign.setArea(run.token, "sanctuary");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "lord"));
+        campaign.debugGrant(run.token, "elders");
+        assertEquals(CampaignContent.ELDER_TRIAL_STEPS, run.elderTrials);
+        java.util.function.Supplier<Map<String, Object>> act2 = () -> (Map<String, Object>) story(run).get("act2");
+        assertEquals("LORD", act2.get().get("next"));
+        List<Map<String, Object>> lords = (List<Map<String, Object>>) act2.get().get("lordList");
+        assertEquals(CampaignContent.LORD_TRIAL_LANDS, lords.stream().map(l -> l.get("landId")).toList());
+        assertEquals(12, lords.size());
+        assertEquals(List.of(0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2), lords.stream().map(l -> l.get("round")).toList());
+        assertEquals("trainer10", lords.get(0).get("lordId"));
+        // No trainer card in the mocked catalog: the fallback name.
+        assertEquals("The Siegelord of Fire", lords.get(0).get("lord"));
+        // Only at the Sanctuary Arena.
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "lord"));
+        campaign.setArea(run.token, "sanctuary");
+
+        int gold = run.gold;
+        finishLordDuel(run, true);
+        assertEquals(1, run.lordTrials);
+        assertEquals(gold + 60, run.gold);
+        assertTrue(run.lastMessage.contains("The Siegelord of Earth is next"), run.lastMessage);
+        finishLordDuel(run, true);
+        assertEquals(2, run.lordTrials);
+        // A loss mid-round starts the round over.
+        finishLordDuel(run, false);
+        assertEquals(0, run.lordTrials);
+        assertTrue(run.lastMessage.contains("starts over"), run.lastMessage);
+        // A loss on a round's first Lord changes nothing.
+        finishLordDuel(run, false);
+        assertEquals(0, run.lordTrials);
+        // The fourth Lord passes the round, and a later loss only goes back to that round's start.
+        run.lordTrials = 3;
+        finishLordDuel(run, true);
+        assertEquals(4, run.lordTrials);
+        assertTrue(run.lastMessage.startsWith(CampaignContent.LORD_ROUND_NAMES.get(0) + " yield"), run.lastMessage);
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("4/12 Lords")));
+        finishLordDuel(run, true);
+        finishLordDuel(run, false);
+        assertEquals(4, run.lordTrials);
+        // The twelfth Lord brings Iternity.
+        run.lordTrials = 11;
+        finishLordDuel(run, true);
+        assertEquals(12, run.lordTrials);
+        assertEquals("ITERNITY", act2.get().get("next"));
+        assertTrue(run.lastMessage.contains("All twelve Siegelords"), run.lastMessage);
+        // Losing to Iternity keeps the twelve Lords beaten.
+        finishLordDuel(run, false);
+        assertEquals(12, run.lordTrials);
+        assertFalse(run.iternityBonded);
+        gold = run.gold;
+        finishLordDuel(run, true);
+        assertTrue(run.iternityBonded);
+        assertEquals(gold + 120, run.gold);
+        assertEquals("COSMOSIS", act2.get().get("next"));
+        assertTrue(run.lastMessage.contains(CampaignContent.ITERNAL_LORD), run.lastMessage);
+        assertEquals(Boolean.TRUE, act2.get().get("iternityBonded"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "lord"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "elder"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void debugLordsSkipsToTheIternityFight() {
+        CampaignRun run = runWith();
+        campaign.debugGrant(run.token, "lords");
+        assertTrue(run.actOneComplete);
+        assertEquals(CampaignContent.ELDER_TRIAL_STEPS, run.elderTrials);
+        assertEquals(CampaignContent.LORD_TRIAL_STEPS, run.lordTrials);
+        assertEquals("ITERNITY", ((Map<String, Object>) story(run).get("act2")).get("next"));
+    }
+
+    @Test
+    void iternityStandsInWithTheStrongestLegendaryUntilTheCatalogHasIt() {
+        var F = com.sieglings.model.enums.Element.FIRE;
+        com.sieglings.model.SieglingCard big = new com.sieglings.model.SieglingCard();
+        big.setId("big-legend"); big.setName("Big"); big.setElement(F); big.setHealth(20);
+        big.setRarity(com.sieglings.model.enums.Rarity.LEGENDARY);
+        com.sieglings.model.SieglingCard cosmo = new com.sieglings.model.SieglingCard();
+        cosmo.setId(CampaignContent.COSMOSIS_ID); cosmo.setName("Cosmosis"); cosmo.setElement(F); cosmo.setHealth(40);
+        cosmo.setRarity(com.sieglings.model.enums.Rarity.LEGENDARY);
+        lenient().when(cardDefs.getDeckBuilderCatalog()).thenReturn(List.of(big, cosmo));
+        com.sieglings.model.SieglingCard copy = new com.sieglings.model.SieglingCard();
+        copy.setId("big-legend"); copy.setName("Big"); copy.setElement(F); copy.setHealth(20);
+        lenient().when(cardDefs.findCardCopy("big-legend")).thenReturn(Optional.of(copy));
+        com.sieglings.model.SieglingCard stand = campaign.iternityCard().orElseThrow();
+        assertEquals(CampaignContent.ITERNITY_NAME, stand.getName());
+        assertEquals(CampaignContent.ITERNITY_ART, stand.getCardArtUrl());
+        assertEquals(com.sieglings.model.enums.Element.NEUTRAL, stand.getElement());
+        // The real card wins once the catalog has one.
+        com.sieglings.model.SieglingCard real = new com.sieglings.model.SieglingCard();
+        real.setId(CampaignContent.ITERNITY_ID); real.setName("Iternity");
+        lenient().when(cardDefs.findCardCopy(CampaignContent.ITERNITY_ID)).thenReturn(Optional.of(real));
+        assertSame(real, campaign.iternityCard().orElseThrow());
     }
 
     @Test

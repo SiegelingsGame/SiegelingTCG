@@ -174,7 +174,9 @@
       WATCH: '“The bonding is at the Arena. Go and watch, Bob. Only watch. I mean it.”',
       KNIGHT: '“Elder Trial {elderN} of 4: {elderKnight}, of the order of {elderEl}. They are waiting at the Arena.”',
       LEGENDARY: '“You beat {elderKnight}. Now {elderLegend}. It does not care that you are tired. Neither do I.”',
-      LORDS: '“Sir Bob. Next comes the Trial of Lords: twelve Siegelords, one for every element. Not today. Rest. That is an order.”'
+      LORD: '“The Trial of Lords. {lordRound}, Lord {lordN} of 12: {lord}. Four in a row, Sir Bob. Lose one and the round starts over.”',
+      ITERNITY: '“Twelve Lords on their knees, and they are not the hard part. {iternity} is waiting at the Arena.”',
+      COSMOSIS: '“Iternal Lord. Say it out loud once, so you are used to it. Then we go and find Cosmosis. Not today.”'
     },
     // 2.1 By the Sanctuary fountain, days after the cataclysm: the old orders' notice.
     notice: [
@@ -242,7 +244,55 @@
       { who: 'scene', shot: 'sky', enter: 'iternity', target: 'iternity', fx: 'glow', say: 'Far above, {iternity} turns in its ring of light, and for a moment it seems to turn toward him.' }
     ],
     end: { kicker: 'Elder Trials complete', title: 'Sir Bob',
-      sub: 'Next comes the Trial of Lords: twelve Siegelords, then {iternity}. That part of Act 2 is still to come. Until then the realms are yours.',
+      sub: 'Next comes the Trial of Lords: twelve Siegelords, then {iternity}. Talk to {outer} when you are ready.',
+      button: 'Keep exploring' },
+    // 2.5 The Trial of Lords. Round names are PLACEHOLDERS (CampaignContent.LORD_ROUND_NAMES); "Siegelord" may be renamed
+    // (open question 2). The first time only: the twelve gather.
+    lordsGather: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'The Trial of Lords', sub: 'Twelve Siegelords, then {iternity}' }, hold: 3000, mood: 'void', shot: 'wide' },
+      { who: 'scene', shot: 'pan-left', say: 'Twelve banners hang over the broken Arena, one for every element. Under each stands a Siegelord, and none of them has lost in living memory.' },
+      { who: 'scene', shot: 'sky', enter: 'iternity', target: 'iternity', fx: 'glow', say: 'High above the sand, {iternity} turns in its ring of light and waits.' },
+      { who: 'outer', shot: 'close', fx: 'unglow', say: '“Three rounds of four: {roundA}, {roundB}, {roundC}. Each round back to back, no rest between. Lose once and that round starts over.”' },
+      { who: 'bob', shot: 'close', say: '“And after the twelfth?”' },
+      { who: 'outer', shot: 'two', say: '“After the twelfth, the Lords stand aside, and you find out why nobody has done this in centuries.”' }
+    ],
+    // Before each Siegelord's duel.
+    lordStep: [
+      { who: 'scene', card: { kicker: 'Trial of Lords · {lordRound}', title: 'Lord {lordN} of 12', sub: '{lord}, Lord of {lordEl}' }, hold: 2200, mood: 'scarred', shot: 'wide' },
+      { who: 'lord', shot: 'low', fx: 'flash', say: '{lordLine}' }
+    ],
+    lordLines: [
+      '“So you are the squire the old orders knighted twice. Let us see if either one stuck.”',
+      '“I have watched a hundred Knights stand where you stand. I remember none of them.”',
+      '“You are tired already. Good. Tired is honest.”',
+      '“The last of my round. Beat me and you have earned the next.”'
+    ],
+    // After the fourth Lord of a round (played when Bob is back on the map).
+    lordRoundPassed: [
+      { who: 'scene', card: { kicker: 'Trial of Lords', title: '{lordRoundDone} yield', sub: '{lordsBeaten} of 12 Lords' }, hold: 2400, mood: 'dusk', shot: 'wide' },
+      { who: 'outer', shot: 'close', say: '“{roundLeft}”' }
+    ],
+    roundLeft: ['Four down. Breathe. The next four have been watching you.', 'Eight. The Elder Lords are next, and they slept through the last war on purpose.'],
+    // After the twelfth Lord: Iternity comes down.
+    iternityIntro: [
+      { who: 'scene', card: { kicker: 'Trial of Lords', title: '{iternity}' }, hold: 2600, mood: 'storm', shot: 'wide' },
+      { who: 'scene', shot: 'sky', enter: 'iternity', target: 'iternity', fx: 'glow', say: 'The twelve Lords lower their banners. The ring of light comes down to the sand for the first time in centuries.' },
+      { who: 'scene', fx: 'shake', say: 'Nobody in the stands says a word. {friendA} and {friendB} are on their feet in the front row.' },
+      { who: 'bob', pose: 'step', shot: 'push', say: '“I am not here to own you. I am here to ask.”' },
+      { who: 'outer', shot: 'two', say: '“Then ask loudly, Sir Bob. It has been ignoring people for a very long time.”' }
+    ],
+    // After Iternity falls: the bonding, and Bob becomes the Iternal Lord.
+    iternityBond: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'The {iternalLord}' }, hold: 3000, mood: 'dawn', shot: 'wide' },
+      { who: 'scene', shot: 'sky', target: 'iternity', fx: 'glow', say: 'The light does not throw him. It settles over Bob like a cloak, and {starter} sits up very straight inside it.' },
+      { who: 'scene', shot: 'pan-right', say: 'One by one, the twelve Siegelords go to one knee on the broken sand.' },
+      { who: 'outer', shot: 'close', say: '“Iternal Lord.” A pause. “You are still going to clean the Arena steps tomorrow. Do not look at me like that.”' },
+      { who: 'friendA', act: 'cheer', shot: 'two', say: '“Front row! I told you! Did anyone see? Everyone saw!”' },
+      { who: 'scene', shot: 'wide', mood: 'dusk', fx: 'unglow', say: 'Bob looks for {foil} in the stands, to share it. Their seat in the front row is empty.' },
+      { who: 'scene', shot: 'sky', mood: 'void', say: 'Far off, the pale seam in the sky gives one slow pulse, as if something on the other side has felt the bond too.' }
+    ],
+    lordsEnd: { kicker: 'Trial of Lords complete', title: 'The {iternalLord}',
+      sub: '{iternity} has bonded with Bob. Next: Cosmosis. That part of Act 2 is still to come. Until then the realms are yours.',
       button: 'Keep exploring' }
   };
 

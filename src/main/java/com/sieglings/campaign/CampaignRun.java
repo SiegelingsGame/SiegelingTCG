@@ -43,7 +43,9 @@ public class CampaignRun {
         /** Optional solo or duo trainer challenge; rewards only the first win. */
         CHALLENGER,
         /** Act 2 (2.4): an Elder Trial at the Sanctuary Arena, an Elder Knight or their Legendary; winning advances CampaignRun.elderTrials. */
-        ELDER
+        ELDER,
+        /** Act 2 (2.5): the Trial of Lords at the Sanctuary Arena, a Siegelord or (after all twelve) Iternity; winning advances CampaignRun.lordTrials. */
+        LORD
     }
 
     /** ArenaTeam: most Siegelings placed on the Battle Table board. */
@@ -149,6 +151,13 @@ public class CampaignRun {
     public boolean act2Resolved;
     /** 2.4: Elder Trial steps won, 0 to 8: for each of CampaignContent.ELDER_TRIAL_LANDS, the Elder Knight, then their Legendary. */
     public int elderTrials;
+    /**
+     * 2.5: Siegelords beaten in the Trial of Lords, 0 to 12, in CampaignContent.LORD_TRIAL_LANDS order. A loss can send it
+     * back to the start of the round of four (CampaignContent.LORD_ROUND_RESTARTS_ON_LOSS).
+     */
+    public int lordTrials;
+    /** 2.5: Bob beat Iternity after the twelve Lords and bonded with it: he is the Iternal Lord. */
+    public boolean iternityBonded;
 
     public int gold;
     public String lastMessage = "";
