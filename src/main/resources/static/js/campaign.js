@@ -1032,6 +1032,8 @@
 
   var ELDER_TRIAL_KEY = 'sieglingsElderTrial';
 
+  var ITERNITY_ART = '/swarm/art/iternity.webp';
+
   /**
    * Everything the Act 2 scenes fill in and the cast they draw from. Bob's friends are a PLACEHOLDER (open question 6):
    * for now the two rival squires who are not the foil (CampaignStory.ACT2.friends).
@@ -1054,8 +1056,8 @@
     friends.forEach(function (f, i) { cast[i ? 'friendB' : 'friendA'] = { name: f.name, actions: '/img/sprites/' + f.id + '/actions.webp' }; });
     if (!cast.foil) cast.foil = { name: ctx.foil, img: '' };
     cast.herald = { name: 'Herald of the old orders', img: '', late: true };
-    // No art for Iternity yet: a blank silhouette in the sky with its name (CampaignCutscene).
-    cast.iternity = { name: ctx.iternity, img: '', sky: true, late: true };
+    // Iternity is a card in the game; its art (a cut-out, no card frame) stands in the sky.
+    cast.iternity = { name: ctx.iternity, img: ITERNITY_ART, sky: true, late: true };
     cast.elder = { name: ctx.elderKnight, img: trial.artUrl || '', card: !!trial.artUrl };
     cast.legend = { name: ctx.elderLegend, img: trial.legendaryArt || '', card: !!trial.legendaryArt, sky: true, late: true };
     return { ctx: ctx, cast: cast, trial: trial, act2: act2 };

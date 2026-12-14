@@ -14,7 +14,7 @@
     The cast mirrors campaign.js outerScene(); card art the live catalog serves (Outer Knights, Cosmosis) is stood in
     for by local images, so this checks staging, camera, effects and text, not the final art.
   -->
-  <script src="/js/campaign-story.js?v=5"></script>
+  <script src="/js/campaign-story.js?v=6"></script>
   <script src="/js/campaign-cutscene.js?v=3"></script>
   <script>
     var q = new URLSearchParams(location.search), which = q.get('scene') || 'knighting', Q = CampaignStory.QUEST2;
@@ -41,7 +41,7 @@
       friendA: { name: 'Kellan', actions: '/img/sprites/kellan/actions.webp' },
       friendB: { name: 'Milo', actions: '/img/sprites/milo/actions.webp' },
       herald: { name: 'Herald of the old orders', img: '', late: true },
-      iternity: { name: ctx.iternity, img: '', sky: true, late: true },
+      iternity: { name: ctx.iternity, img: '/swarm/art/iternity.webp', sky: true, late: true },
       elder: { name: ctx.elderKnight, img: still('tweeg'), card: true },
       legend: { name: ctx.elderLegend, img: '/img/sprites/legendaries/penitence-paper.webp', card: true, sky: true, late: true }
     };
