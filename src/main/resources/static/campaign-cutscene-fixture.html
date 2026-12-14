@@ -10,11 +10,12 @@
 <body>
   <!--
     Plays one Quest 2 / Act 1 finale scene from js/campaign-story.js without a server: ?scene=meet|trial|passed|knighting,
-    or an Act 2 scene: ?scene=notice|watch|friends|elder|legend|elderPassed|trueKnighting (the cast mirrors campaign.js act2Scene()).
+    or an Act 2 scene: ?scene=notice|watch|friends|elder|legend|elderPassed|trueKnighting, or the Trial of Lords:
+    ?scene=lordsGather|lord|lordRound|iternityIntro|iternityBond (the cast mirrors campaign.js act2Scene()).
     The cast mirrors campaign.js outerScene(); card art the live catalog serves (Outer Knights, Cosmosis) is stood in
     for by local images, so this checks staging, camera, effects and text, not the final art.
   -->
-  <script src="/js/campaign-story.js?v=6"></script>
+  <script src="/js/campaign-story.js?v=7"></script>
   <script src="/js/campaign-cutscene.js?v=3"></script>
   <script>
     var q = new URLSearchParams(location.search), which = q.get('scene') || 'knighting', Q = CampaignStory.QUEST2;
@@ -26,6 +27,10 @@
     // Act 2: the friends are the two rivals who are not the foil (placeholder, open question 6); the Elder Trial is Shadow.
     ctx.iternity = A.iternity; ctx.friendA = 'Kellan'; ctx.friendB = 'Milo'; ctx.elderN = 2; ctx.elderEl = 'Shadow';
     ctx.elderKnight = 'Night Regent'; ctx.elderLegend = 'Penitence';
+    // Trial of Lords: the first round's first Lord is the Fire Siegelord.
+    ctx.lordN = 1; ctx.lord = 'Inferno Lord'; ctx.lordEl = 'Fire'; ctx.lordRound = 'The Core Lords'; ctx.lordLine = A.lordLines[0];
+    ctx.roundA = 'The Core Lords'; ctx.roundB = 'The Outer Lords'; ctx.roundC = 'The Elder Lords'; ctx.lordsBeaten = 4;
+    ctx.lordRoundDone = 'The Core Lords'; ctx.roundLeft = A.roundLeft[0]; ctx.iternalLord = 'Iternal Lord';
     if (/^(notice|watch|friends|elder|legend|elderPassed|trueKnighting)$/.test(which)) ctx.left = A.elderLeft[1];
     var cast = {
       bob: { name: 'Squire Bob', img: still('squire-bob') },
@@ -43,7 +48,8 @@
       herald: { name: 'Herald of the old orders', img: '', late: true },
       iternity: { name: ctx.iternity, img: '/swarm/art/iternity.webp', sky: true, late: true },
       elder: { name: ctx.elderKnight, img: still('tweeg'), card: true },
-      legend: { name: ctx.elderLegend, img: '/img/sprites/legendaries/penitence-paper.webp', card: true, sky: true, late: true }
+      legend: { name: ctx.elderLegend, img: '/img/sprites/legendaries/penitence-paper.webp', card: true, sky: true, late: true },
+      lord: { name: ctx.lord, img: still('pyla'), card: true }
     };
     var scenes = {
       meet: { backdrop: '/img/lands/locations/light-shelter.webp', left: ['bob'], right: ['outer'], mood: 'dawn', lines: Q.meet },
@@ -57,7 +63,12 @@
       elder: { backdrop: '/img/lands/locations/shadow-boss.webp', left: ['bob', 'outer'], right: ['elder'], center: [], mood: 'scarred', lines: A.elderKnight },
       legend: { backdrop: '/img/lands/locations/shadow-boss.webp', left: ['bob', 'outer'], right: ['elder'], center: ['legend'], mood: 'void', lines: A.elderLegend },
       elderPassed: { backdrop: '/img/lands/locations/shadow-boss.webp', left: ['bob', 'outer'], right: ['elder'], mood: 'dusk', lines: A.elderPassed },
-      trueKnighting: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer'], right: ['elder'], center: ['iternity'], mood: 'dawn', lines: A.trueKnighting, end: A.end }
+      trueKnighting: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer'], right: ['elder'], center: ['iternity'], mood: 'dawn', lines: A.trueKnighting, end: A.end },
+      lordsGather: { backdrop: '/img/lands/locations/fire-boss.webp', left: ['bob', 'outer'], right: ['lord'], center: ['iternity'], mood: 'scarred', lines: A.lordsGather.concat(A.lordStep) },
+      lord: { backdrop: '/img/lands/locations/fire-boss.webp', left: ['bob', 'outer'], right: ['lord'], center: [], mood: 'scarred', lines: A.lordStep },
+      lordRound: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer'], right: [], mood: 'dusk', lines: A.lordRoundPassed },
+      iternityIntro: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer'], right: ['friendA', 'friendB'], center: ['iternity'], mood: 'storm', lines: A.iternityIntro },
+      iternityBond: { backdrop: '/img/lands/locations/light-boss.webp', left: ['bob', 'outer', 'friendA'], right: ['friendB'], center: ['iternity'], mood: 'dawn', lines: A.iternityBond, end: A.lordsEnd }
     };
     var opts = scenes[which];
     opts.ctx = ctx; opts.cast = cast; opts.label = 'Fixture: ' + which;

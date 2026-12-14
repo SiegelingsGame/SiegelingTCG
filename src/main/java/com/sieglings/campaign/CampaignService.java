@@ -783,6 +783,10 @@ public class CampaignService {
                 requireWalking(run);
                 requireElderTrial(run);
                 battleLandId = elderTrialLand(run);
+            } else if (kind == ArenaKind.LORD) {
+                requireWalking(run);
+                requireLordTrial(run);
+                battleLandId = run.lordTrials < CampaignContent.LORD_TRIAL_STEPS ? lordTrialLand(run) : null;
             } else if (kind == ArenaKind.LEGENDARY) {
                 requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
                 fightArea = requireTempleLand(run, "LEGENDARY").id();
@@ -811,6 +815,7 @@ public class CampaignService {
                     : kind == ArenaKind.TEMPLE ? templeWardenEncounter(run, run.currentLandId, n)
                     : kind == ArenaKind.OUTER ? outerKnightEncounter(battleLandId, n)
                     : kind == ArenaKind.ELDER ? elderEncounter(run, battleLandId, n)
+                    : kind == ArenaKind.LORD ? lordEncounter(run, battleLandId, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
             if (kind == ArenaKind.RIVAL && roadLandId != null && CampaignContent.ROAD_RIVAL_SQUIRE.containsKey(roadLandId)) {
@@ -823,8 +828,10 @@ public class CampaignService {
                     kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
             int enemyHp = sideHealth(enemy.board(), enemy.hp());
             // An Elder Legendary fights warded like a temple Legendary (the same party-size tables).
-            boolean sigilFight = kind == ArenaKind.LEGENDARY || (kind == ArenaKind.ELDER && elderLegendaryStep(run));
+            boolean iternityFight = kind == ArenaKind.LORD && run.lordTrials >= CampaignContent.LORD_TRIAL_STEPS;
+            boolean sigilFight = kind == ArenaKind.LEGENDARY || (kind == ArenaKind.ELDER && elderLegendaryStep(run)) || iternityFight;
             if (sigilFight) enemyHp += legendaryWardTotal(enemy.board(), n);
+            if (iternityFight) enemyHp += CampaignContent.ITERNITY_EXTRA_WARD;
 
             GameService.GauntletSide playerSide = new GameService.GauntletSide(
                     run.playerName, playerDeck, playerTrainer, playerHp,
@@ -834,7 +841,7 @@ public class CampaignService {
                     STRATEGY_HAND, enemy.board(), enemy.label());
 
             boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY
-                    || kind == ArenaKind.TEMPLE || kind == ArenaKind.OUTER || kind == ArenaKind.ELDER;
+                    || kind == ArenaKind.TEMPLE || kind == ArenaKind.OUTER || kind == ArenaKind.ELDER || kind == ArenaKind.LORD;
             GameService.SoloHandle handle = gameService.newCampaignGame(
                     playerSide, enemySide, enemy.label(), official, true,
                     kind == ArenaKind.AKHAR ? run.ralliedLandIds.size() : 0);
@@ -842,6 +849,7 @@ public class CampaignService {
                 GameState match = handle.state();
                 applyHeldItems(run, match);
                 if (sigilFight) applyLegendaryWard(match, n);
+                if (iternityFight) applyIternityWard(match);
                 SiegeLand arenaLand = SiegeLand.byId(challenger == null ? landId : challenger.area());
                 Element arenaElement = arenaLand != null && !arenaLand.elements().isEmpty() ? arenaLand.elements().get(0)
                         : kind == ArenaKind.AKHAR ? Element.SHADOW
@@ -971,6 +979,7 @@ public class CampaignService {
 
         if (!won) {
             run.lastMessage = kind == ArenaKind.WILD ? "The wild Siegeling got away. Rest and try again."
+                    : kind == ArenaKind.LORD ? lordTrialLost(run)
                     : "Defeat. Regroup and try again.";
             run.phase = phaseForArea(run, kind);
             return;
@@ -997,6 +1006,7 @@ public class CampaignService {
             case TEMPLE -> 30;
             case OUTER -> 40;
             case ELDER -> 50;
+            case LORD -> run.lordTrials >= CampaignContent.LORD_TRIAL_STEPS ? 120 : 60;
             case RIVAL -> 15;
             case AMBUSH -> 25;
             case WILD -> 8;
@@ -1045,6 +1055,9 @@ public class CampaignService {
         } else if (kind == ArenaKind.ELDER) {
             run.lastMessage = elderTrialCleared(run);
             run.phase = phaseForArea(run, kind);
+        } else if (kind == ArenaKind.LORD) {
+            run.lastMessage = lordTrialCleared(run);
+            run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.RIVAL && landId != null) {
             run.clearedRivalLandIds.add(landId);
             // Clearing a rival unlocks that Land's knight challenge and neighbors.
@@ -1090,6 +1103,7 @@ public class CampaignService {
             case TEMPLE -> 70;
             case OUTER -> 110;
             case ELDER -> 150;
+            case LORD -> run.iternityBonded ? 300 : 170;
             case LEGENDARY -> 140;
             case AKHAR -> 250;
             case CHALLENGER -> 0;
@@ -1523,20 +1537,22 @@ public class CampaignService {
         }
     }
 
-    // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.4; 2.5 and 2.6 are not built yet) ----
+    // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.5; 2.6 is not built yet) ----
 
     /**
      * Where Act 2 stands: LOCKED (Act 1 not done), NOTICE (2.1, the Outer Knight brings the old orders' notice), WATCH
      * (2.2, the challengers try to bond with Iternity at the Sanctuary Arena), FRIENDS (2.3, Bob's friends talk him round),
-     * KNIGHT / LEGENDARY (2.4, the next Elder Trial step) or LORDS (all Elder Trials passed: the Trial of Lords is next, not built).
+     * KNIGHT / LEGENDARY (2.4, the next Elder Trial step), LORD (2.5, the next Siegelord of the Trial of Lords), ITERNITY
+     * (2.5, all twelve Lords beaten: Iternity is next) or COSMOSIS (Bob is the Iternal Lord: 2.6 is next, not built).
      */
     static String act2Next(CampaignRun run) {
         if (!run.actOneComplete) return "LOCKED";
         if (!run.act2Notice) return "NOTICE";
         if (!run.act2Watched) return "WATCH";
         if (!run.act2Resolved) return "FRIENDS";
-        if (run.elderTrials >= CampaignContent.ELDER_TRIAL_STEPS) return "LORDS";
-        return elderLegendaryStep(run) ? "LEGENDARY" : "KNIGHT";
+        if (run.elderTrials < CampaignContent.ELDER_TRIAL_STEPS) return elderLegendaryStep(run) ? "LEGENDARY" : "KNIGHT";
+        if (run.lordTrials < CampaignContent.LORD_TRIAL_STEPS) return "LORD";
+        return run.iternityBonded ? "COSMOSIS" : "ITERNITY";
     }
 
     /** The next Elder step is a Legendary (odd steps); even steps are the Elder Knight's duel. */
@@ -1602,7 +1618,7 @@ public class CampaignService {
         if (!"KNIGHT".equals(next) && !"LEGENDARY".equals(next)) {
             throw new IllegalArgumentException(switch (next) {
                 case "LOCKED" -> "Finish Act 1 first.";
-                case "LORDS" -> "You have passed every Elder Trial.";
+                case "LORD", "ITERNITY", "COSMOSIS" -> "You have passed every Elder Trial.";
                 default -> "The Elder Trials have not begun.";
             });
         }
@@ -1653,11 +1669,175 @@ public class CampaignService {
         String legendName = legendaryIdFor(el).map(this::cardName).orElse("The Legendary");
         if (run.elderTrials >= steps) {
             journal(run, "story", "Beat " + legendName + " and passed the last Elder Trial. The four old orders knighted you for real:"
-                    + " Sir Bob. The Trial of Lords comes next (to be continued).");
+                    + " Sir Bob. The Trial of Lords comes next: twelve Siegelords at the Sanctuary Arena, then " + CampaignContent.ITERNITY_NAME + ".");
             return "All four Elder Trials passed! You are truly knighted. The Trial of Lords is next.";
         }
         journal(run, "sigil", "Beat " + legendName + " and passed the Elder Trial of " + titleCase(el) + " (" + realmsDone + "/" + realms + ").");
         return legendName + " yields. Elder Trial " + realmsDone + " of " + realms + " passed.";
+    }
+
+    // ---- 2.5 The Trial of Lords ----
+
+    /** The realm of the next Siegelord (or the last one, once all twelve have fallen). */
+    static String lordTrialLand(CampaignRun run) {
+        int i = Math.max(0, Math.min(run.lordTrials, CampaignContent.LORD_TRIAL_LANDS.size() - 1));
+        return CampaignContent.LORD_TRIAL_LANDS.get(i);
+    }
+
+    /** Which round of four a Lord step belongs to (0 Core, 1 Outer, 2 Elder). */
+    static int lordRound(int step) {
+        return Math.max(0, Math.min(step, CampaignContent.LORD_TRIAL_STEPS - 1)) / CampaignContent.LORD_ROUND_SIZE;
+    }
+
+    private static void requireLordTrial(CampaignRun run) {
+        if (!"sanctuary".equals(run.area) || run.interior != null) {
+            throw new IllegalArgumentException("The Trial of Lords is held at the Sanctuary Arena.");
+        }
+        String next = act2Next(run);
+        if (!"LORD".equals(next) && !"ITERNITY".equals(next)) {
+            throw new IllegalArgumentException(switch (next) {
+                case "LOCKED" -> "Finish Act 1 first.";
+                case "COSMOSIS" -> "You have already bonded with " + CampaignContent.ITERNITY_NAME + ".";
+                default -> "Pass the Elder Trials first.";
+            });
+        }
+    }
+
+    private String siegelordName(String landId) {
+        String id = CampaignContent.SIEGELORD_BY_LAND.get(landId);
+        String fallback = "The Siegelord of " + titleCase(landId);
+        return id == null ? fallback : cardDefs.getActiveTrainerById(id).map(TrainerCard::getName).orElse(fallback);
+    }
+
+    /** A Siegelord's duel (leveled, one more Siegeling than Bob, all of their element), or Iternity after all twelve. */
+    private EncounterSpec lordEncounter(CampaignRun run, String landId, int n) {
+        if (run.lordTrials >= CampaignContent.LORD_TRIAL_STEPS) return iternityEncounter(n);
+        SiegeLand land = SiegeLand.byId(landId);
+        if (land == null) throw new IllegalArgumentException("No Siegelord is ready.");
+        String trainerId = CampaignContent.SIEGELORD_BY_LAND.get(landId);
+        TrainerCard trainer = trainerId == null ? null : cardDefs.getActiveTrainerById(trainerId)
+                .map(t -> gameService.leveledTrainer(t, CampaignContent.SIEGELORD_LEVEL))
+                .orElse(null);
+        int size = Math.min(CampaignRun.ARENA_PARTY_MAX, Math.max(3, n + 1));
+        List<String> ids = elementPack(land.elements().get(0), size);
+        String label = siegelordName(landId) + ", Trial of Lords";
+        return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(size),
+                placements(ids, CampaignContent.ENEMY_SLOTS));
+    }
+
+    /**
+     * Iternity, warded like a Sigil fight plus its own ward, with escorts drawn from across the elements. The live catalog's
+     * Iternity card fights when it exists; otherwise the strongest other Legendary stands in, renamed and wearing
+     * Iternity's art (PLACEHOLDER until Iternity is a Siegeling card in the catalog).
+     */
+    private EncounterSpec iternityEncounter(int partySize) {
+        SieglingCard iternity = iternityCard()
+                .orElseThrow(() -> new IllegalStateException("No Legendary in the catalog can stand in for " + CampaignContent.ITERNITY_NAME + "."));
+        List<GameService.GauntletPlacement> board = new ArrayList<>();
+        int[][] slots = CampaignContent.ENEMY_SLOTS;
+        board.add(new GameService.GauntletPlacement(iternity, slots[0][0], slots[0][1]));
+        int escorts = Math.max(CampaignContent.ITERNITY_MIN_ESCORTS, CampaignContent.legendaryEscorts(partySize));
+        List<String> escortIds = mixedPack(Math.min(escorts, CampaignRun.ARENA_PARTY_MAX - 1));
+        for (GameService.GauntletPlacement p : placements(escortIds, java.util.Arrays.copyOfRange(slots, 1, slots.length))) board.add(p);
+        String label = CampaignContent.ITERNITY_NAME + ", Trial of Lords";
+        return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, null, strategyDeck(board.size()), board);
+    }
+
+    /** The Iternity card: the catalog's own, else a stand-in Legendary (most health, not Cosmosis) renamed with Iternity's art. */
+    Optional<SieglingCard> iternityCard() {
+        Card real = cardDefs.findCardCopy(CampaignContent.ITERNITY_ID).orElse(null);
+        if (real instanceof SieglingCard s) return Optional.of(s);
+        SieglingCard best = null;
+        for (Card card : cardDefs.getDeckBuilderCatalog()) {
+            if (!(card instanceof SieglingCard s) || card.getRarity() != Rarity.LEGENDARY) continue;
+            if (CampaignContent.COSMOSIS_ID.equals(card.getId())) continue;
+            if (best == null || s.getHealth() > best.getHealth()) best = s;
+        }
+        if (best == null) return Optional.empty();
+        Card copy = cardDefs.findCardCopy(best.getId()).orElse(null);
+        if (!(copy instanceof SieglingCard stand)) return Optional.empty();
+        stand.setName(CampaignContent.ITERNITY_NAME);
+        stand.setElement(Element.NEUTRAL);
+        stand.setCardArtUrl(CampaignContent.ITERNITY_ART);
+        stand.setCardArtMode("OVERLAY");
+        return Optional.of(stand);
+    }
+
+    /** One unevolved Siegeling from each element in Trial of Lords order, as many as asked for. */
+    private List<String> mixedPack(int n) {
+        List<String> ids = new ArrayList<>();
+        for (String landId : CampaignContent.LORD_TRIAL_LANDS) {
+            if (ids.size() >= n) break;
+            SiegeLand land = SiegeLand.byId(landId);
+            if (land == null) continue;
+            for (String id : elementPack(land.elements().get(0), 1)) {
+                Card c = cardDefs.findCardCopy(id).orElse(null);
+                if (c != null && c.getElement() == land.elements().get(0) && !ids.contains(id)) ids.add(id);
+            }
+        }
+        if (ids.size() < n) for (String id : elementPack(null, n)) {
+            if (ids.size() >= n) break;
+            if (!ids.contains(id)) ids.add(id);
+        }
+        return ids;
+    }
+
+    /** Iternity's own ward, on top of the Sigil fight's. */
+    static void applyIternityWard(GameState match) {
+        for (CardInstance unit : match.getBoardSieglings(false)) {
+            if (unit == null || unit.getCard() == null) continue;
+            if (!CampaignContent.ITERNITY_NAME.equals(unit.getCard().getName())) continue;
+            unit.addMaxHealthBoost(CampaignContent.ITERNITY_EXTRA_WARD);
+            match.log(CampaignContent.ITERNITY_NAME + " burns brighter: +" + CampaignContent.ITERNITY_EXTRA_WARD + " health.");
+        }
+    }
+
+    private String lordTrialCleared(CampaignRun run) {
+        int steps = CampaignContent.LORD_TRIAL_STEPS;
+        String iternity = CampaignContent.ITERNITY_NAME;
+        if (run.lordTrials >= steps) {
+            if (run.iternityBonded) return "You have already bonded with " + iternity + ".";
+            run.iternityBonded = true;
+            Card real = cardDefs.findCardCopy(CampaignContent.ITERNITY_ID).orElse(null);
+            if (real instanceof SieglingCard && !run.roster.contains(real.getId())) {
+                run.roster.add(real.getId());
+                joinTeams(run, real.getId());
+            }
+            journal(run, "story", "Beat " + iternity + " at the end of the Trial of Lords. It bonded with you: you are the "
+                    + CampaignContent.ITERNAL_LORD + ". Now Cosmosis (to be continued).");
+            return iternity + " yields, and bonds with you. You are the " + CampaignContent.ITERNAL_LORD + "!";
+        }
+        String landId = lordTrialLand(run);
+        String lord = siegelordName(landId);
+        run.lordTrials = Math.min(steps, run.lordTrials + 1);
+        int size = CampaignContent.LORD_ROUND_SIZE;
+        if (run.lordTrials >= steps) {
+            journal(run, "story", "Beat " + lord + ", the last of the twelve Siegelords. The Lords stand aside: " + iternity + " is next.");
+            return "All twelve Siegelords have fallen! " + iternity + " will face you next.";
+        }
+        String next = siegelordName(lordTrialLand(run));
+        if (run.lordTrials % size == 0) {
+            String round = CampaignContent.LORD_ROUND_NAMES.get(lordRound(run.lordTrials - 1));
+            journal(run, "sigil", "Beat " + lord + " and passed " + round + " (" + run.lordTrials + "/" + steps + " Lords).");
+            return round + " yield. " + next + " opens the next round.";
+        }
+        journal(run, "story", "Beat " + lord + " in the Trial of Lords (" + run.lordTrials + "/" + steps + ").");
+        return lord + " yields. " + next + " is next.";
+    }
+
+    /** A lost Trial of Lords duel: the round of four starts over when LORD_ROUND_RESTARTS_ON_LOSS is on. */
+    private String lordTrialLost(CampaignRun run) {
+        if (run.lordTrials >= CampaignContent.LORD_TRIAL_STEPS) {
+            return CampaignContent.ITERNITY_NAME + " threw you down. The Lords will let you try again.";
+        }
+        int start = lordRound(run.lordTrials) * CampaignContent.LORD_ROUND_SIZE;
+        if (!CampaignContent.LORD_ROUND_RESTARTS_ON_LOSS || run.lordTrials == start) {
+            return "Defeat. " + siegelordName(lordTrialLand(run)) + " is waiting when you are ready.";
+        }
+        run.lordTrials = start;
+        String round = CampaignContent.LORD_ROUND_NAMES.get(lordRound(start));
+        journal(run, "story", "Lost in " + round + ". The round starts over with " + siegelordName(lordTrialLand(run)) + ".");
+        return "Defeat. " + round + " must be beaten back to back: the round starts over with " + siegelordName(lordTrialLand(run)) + ".";
     }
 
     /** The Act 2 story as the client draws it. */
@@ -1693,6 +1873,31 @@ public class CampaignService {
             list.add(t);
         }
         m.put("elderList", list);
+        m.put("lordTrials", run.lordTrials);
+        m.put("lordSteps", CampaignContent.LORD_TRIAL_STEPS);
+        m.put("lordRoundSize", CampaignContent.LORD_ROUND_SIZE);
+        m.put("lordRoundNames", CampaignContent.LORD_ROUND_NAMES);
+        m.put("lordRoundRestarts", CampaignContent.LORD_ROUND_RESTARTS_ON_LOSS);
+        List<Map<String, Object>> lords = new ArrayList<>();
+        for (int i = 0; i < CampaignContent.LORD_TRIAL_LANDS.size(); i++) {
+            String landId = CampaignContent.LORD_TRIAL_LANDS.get(i);
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("landId", landId);
+            t.put("element", landId.toUpperCase());
+            t.put("round", lordRound(i));
+            SiegeLand land = SiegeLand.byId(landId);
+            if (land != null) t.put("landName", land.name());
+            String lid = CampaignContent.SIEGELORD_BY_LAND.get(landId);
+            t.put("lordId", lid);
+            t.put("lord", siegelordName(landId));
+            if (lid != null) cardDefs.getActiveTrainerById(lid).ifPresent(k -> t.put("artUrl", k.getCardArtUrl()));
+            t.put("beaten", run.lordTrials > i);
+            lords.add(t);
+        }
+        m.put("lordList", lords);
+        m.put("iternityBonded", run.iternityBonded);
+        m.put("iternityArt", CampaignContent.ITERNITY_ART);
+        m.put("iternalLord", CampaignContent.ITERNAL_LORD);
         return m;
     }
 
@@ -1815,6 +2020,8 @@ public class CampaignService {
      * {@code legendaries}: rally all four core realms and clear their temple trials, so each Legendary (Sigil) fight is next.
      * {@code sigils}: the same, plus all four Sigils, so the Quest 1 ending and Quest 2 can be played.
      * {@code act1}: the same as sigils, plus Quest 2 done and the knighting played, so Act 2 starts in Sanctuary City.
+     * {@code elders}: the same as act1, plus Act 2's scenes and all four Elder Trials, so the Trial of Lords is next.
+     * {@code lords}: the same as elders, plus all twelve Siegelords, so the Iternity fight is next.
      */
     public CampaignRun debugGrant(String token, String grant) {
         CampaignRun run = require(token);
@@ -1822,7 +2029,9 @@ public class CampaignService {
             settleArenaIfNeeded(run);
             requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
             String g = grant == null ? "" : grant.trim().toLowerCase();
-            boolean actOne = "act1".equals(g);
+            boolean lords = "lords".equals(g);
+            boolean elders = lords || "elders".equals(g);
+            boolean actOne = elders || "act1".equals(g);
             boolean sigils = actOne || "sigils".equals(g);
             if (!sigils && !"legendaries".equals(g)) throw new IllegalArgumentException("Unknown debug grant.");
             for (String landId : DEBUG_CORE_LANDS) {
@@ -1843,6 +2052,20 @@ public class CampaignService {
                 run.actOneComplete = true;
                 run.lastMessage = "Debug: Act 1 complete. Your Outer Knight waits by the Sanctuary fountain.";
                 journal(run, "story", "Debug: skipped to the end of Act 1 (Sigils, Quest 2 and the knighting).");
+                if (elders) {
+                    run.act2Notice = true;
+                    run.act2Watched = true;
+                    run.act2Resolved = true;
+                    run.elderTrials = CampaignContent.ELDER_TRIAL_STEPS;
+                    for (String landId : CampaignContent.ELDER_TRIAL_LANDS) run.sigils.add(landId);
+                    run.lastMessage = "Debug: the Elder Trials are passed. The Trial of Lords waits at the Sanctuary Arena.";
+                    journal(run, "story", "Debug: skipped Act 2's scenes and the four Elder Trials. The Trial of Lords is next.");
+                }
+                if (lords) {
+                    run.lordTrials = CampaignContent.LORD_TRIAL_STEPS;
+                    run.lastMessage = "Debug: all twelve Siegelords are beaten. " + CampaignContent.ITERNITY_NAME + " waits at the Sanctuary Arena.";
+                    journal(run, "story", "Debug: skipped the twelve Siegelords. " + CampaignContent.ITERNITY_NAME + " is next.");
+                }
             } else if (sigils) {
                 String home = homeLandId(run);
                 SiegeLand homeLand = SiegeLand.byId(home);
@@ -2364,6 +2587,7 @@ public class CampaignService {
             case "AMBUSH" -> ArenaKind.AMBUSH;
             case "OUTER" -> ArenaKind.OUTER;
             case "ELDER" -> ArenaKind.ELDER;
+            case "LORD" -> ArenaKind.LORD;
             case "CHALLENGER" -> ArenaKind.CHALLENGER;
             default -> throw new IllegalArgumentException("Pick rival, knight, wild, legendary, or akhar.");
         };

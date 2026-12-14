@@ -125,8 +125,8 @@ public final class CampaignContent {
     /*
      * Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.6). After the interrupted knighting, the old orders send a worldwide
      * notice (2.1), Bob watches challengers fail to bond with Iternity (2.2), his friends convince him (2.3), and he
-     * passes the Elder Trials at the Sanctuary Arena (2.4): each Elder Knight, then their Legendary. The Trial of Lords
-     * (2.5) and the fight with Cosmosis and the foil (2.6) are not built yet.
+     * passes the Elder Trials at the Sanctuary Arena (2.4): each Elder Knight, then their Legendary. Then the Trial of
+     * Lords (2.5): twelve Siegelords and Iternity. The fight with Cosmosis and the foil (2.6) is not built yet.
      */
     public static final List<String> ELDER_TRIAL_LANDS = List.of("light", "shadow", "psychic", "undead");
     public static final Map<String, String> ELDER_KNIGHT_BY_LAND = Map.of(
@@ -142,6 +142,51 @@ public final class CampaignContent {
     /** The Iternity card's name (the Neutral Legendary in the game's data, art /swarm/art/iternity.webp). The client's
      *  copy is CampaignStory.ACT2.iternity; change both together. */
     public static final String ITERNITY_NAME = "Iternity";
+    /** Iternity's art in the game's data (a cut-out). Also used when the catalog has no Iternity card and a stand-in fights. */
+    public static final String ITERNITY_ART = "/swarm/art/iternity.webp";
+    /** The catalog card id used for the Iternity fight when the live catalog has it; otherwise a stand-in Legendary is renamed. */
+    public static final String ITERNITY_ID = "iternity";
+    /** The title Bob earns by bonding with Iternity (docs/STORYBOARD.md 2.5). */
+    public static final String ITERNAL_LORD = "Iternal Lord";
+
+    /*
+     * 2.5 The Trial of Lords: the twelve Siegelords, one per element, then Iternity. "Final four" style: three rounds of
+     * four Arena duels (the Core Lords, the Outer Lords, the Elder Lords), each round fought back to back. When
+     * LORD_ROUND_RESTARTS_ON_LOSS is on, losing a duel sends Bob back to the first Lord of that round. The Siegelords are
+     * the SiegeLord-tier trainers already in the trainer catalog. "Siegelord" clashes with the Siege-mode boss tier
+     * (open question 2), so the name may change.
+     */
+    public static final List<String> LORD_TRIAL_LANDS = List.of(
+            "fire", "earth", "ice", "wind",
+            "water", "metal", "electric", "poison",
+            "light", "shadow", "psychic", "undead");
+    public static final Map<String, String> SIEGELORD_BY_LAND = Map.ofEntries(
+            Map.entry("fire", "trainer10"),
+            Map.entry("earth", "trainer13"),
+            Map.entry("ice", "trainer21"),
+            Map.entry("wind", "trainer15"),
+            Map.entry("water", "trainer11"),
+            Map.entry("metal", "trainer24"),
+            Map.entry("electric", "trainer19"),
+            Map.entry("poison", "trainer33"),
+            Map.entry("light", "trainer36"),
+            Map.entry("shadow", "trainer17"),
+            Map.entry("psychic", "trainer30"),
+            Map.entry("undead", "trainer27")
+    );
+    /** Lords per round: four, so twelve Lords make three rounds. */
+    public static final int LORD_ROUND_SIZE = 4;
+    /** PLACEHOLDER names for the three rounds (the elemental groups in docs/STORYBOARD.md). */
+    public static final List<String> LORD_ROUND_NAMES = List.of("The Core Lords", "The Outer Lords", "The Elder Lords");
+    public static final boolean LORD_ROUND_RESTARTS_ON_LOSS = true;
+    /** Siegelords fight a level above the Elder Knights, one more Siegeling than Bob. */
+    public static final int SIEGELORD_LEVEL = 7;
+    /** Twelve Lord duels, then Iternity. */
+    public static final int LORD_TRIAL_STEPS = LORD_TRIAL_LANDS.size();
+    /** Iternity's own ward on top of the Sigil fight tables: it is the strongest thing Bob has faced. */
+    public static final int ITERNITY_EXTRA_WARD = 6;
+    /** Siegelings beside Iternity: the Sigil fight's escort count, at least this many. */
+    public static final int ITERNITY_MIN_ESCORTS = 2;
 
     public static final Map<String, String> OUTER_KNIGHT_ELEMENT_BY_STARTER_LAND = Map.of(
             "fire", "WATER",

@@ -561,8 +561,9 @@
   };
 
   /*
-   * Bob's Outer Knight in Act 2 (docs/STORYBOARD.md 2.2-2.4). ctx: speaker, role, line, iternity; flags watch,
-   * trialReady, lords. 'battle' goes to the Arena (the bonding to watch, or the next Elder Trial).
+   * Bob's Outer Knight in Act 2 (docs/STORYBOARD.md 2.2-2.5). ctx: speaker, role, line, iternity; flags watch,
+   * trialReady, lordReady, iternityReady, lords, bonded. 'battle' goes to the Arena (the bonding to watch, the next
+   * Elder Trial, the next Siegelord or Iternity).
    */
   TREES['act2-guide'] = {
     speaker: 'Outer Knight', role: 'Outer Knight',
@@ -572,6 +573,9 @@
         choices: [
           { text: 'Take me to the Arena.', act: 'battle', if: 'watch' },
           { text: 'I am ready. Begin the trial.', act: 'battle', if: 'trialReady' },
+          { text: 'Bring on the next Lord.', act: 'battle', if: 'lordReady' },
+          { text: 'I am ready for {iternity}.', act: 'battle', if: 'iternityReady' },
+          { text: 'Tell me about the Trial of Lords.', next: 'lords', if: 'lords' },
           { text: 'Tell me about the Elder Trials.', next: 'elders', if: '!watch' },
           { text: 'What is {iternity}?', next: 'iternity' },
           { text: 'Later.', act: 'end' }
@@ -580,6 +584,10 @@
       elders: { say: '“Light, Shadow, Psychic, Undead. The old orders slept through every war we remember. Each Elder Knight tests you, then the Legendary they serve does.”',
         choices: [{ text: 'And after the four?', next: 'after' }, { text: 'Back.', next: 'start' }] },
       after: { say: '“A real knighting. Then the Trial of Lords. Then, if you are still standing, {iternity}.”',
+        choices: [{ text: 'Back.', next: 'start' }] },
+      lords: { say: '“Twelve Siegelords, one for every element, in three rounds of four. Each round back to back: lose once and that round starts over. Beat all twelve and {iternity} comes down to the sand.”',
+        choices: [{ text: 'Why would it fight me?', next: 'why-iternity' }, { text: 'Back.', next: 'start' }] },
+      'why-iternity': { say: '“It does not bond with whoever asks nicely. It bonds with whoever is still standing. That is the whole test.”',
         choices: [{ text: 'Back.', next: 'start' }] },
       iternity: { say: '“The one thing Cosmosis is afraid of, if the old orders are right. It bonds with a Knight or a Lord, or with nobody. So far, nobody.”',
         choices: [{ text: 'Back.', next: 'start' }] }

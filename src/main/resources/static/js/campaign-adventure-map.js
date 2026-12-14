@@ -358,7 +358,7 @@
   }
 
   /**
-   * Act 2 in Sanctuary City (docs/STORYBOARD.md 2.1-2.4): the Outer Knight stays by the fountain to bring the old
+   * Act 2 in Sanctuary City (docs/STORYBOARD.md 2.1-2.5): the Outer Knight stays by the fountain to bring the old
    * orders' notice and guide Bob, and the Arena opens for the bonding Bob watches, then the Elder Trials.
    */
   function act2Actors(run) {
@@ -369,13 +369,21 @@
     const sub = next === 'NOTICE' ? 'Your Outer Knight has news'
       : next === 'WATCH' ? 'Go to the Arena and watch'
       : next === 'FRIENDS' ? 'Your friends are waiting'
-      : next === 'LORDS' ? 'Sir Bob' : 'Elder Trials · ' + Math.floor(done / 2) + '/' + (steps / 2);
+      : next === 'LORD' ? 'Trial of Lords · ' + (act2.lordTrials || 0) + '/' + (act2.lordSteps || 12)
+      : next === 'ITERNITY' ? 'Trial of Lords · ' + (act2.iternity || 'Iternity')
+      : next === 'COSMOSIS' ? (act2.iternalLord || 'Iternal Lord') : 'Elder Trials · ' + Math.floor(done / 2) + '/' + (steps / 2);
     const list = [trainer(955, 690, outer.name || 'Outer Knight', 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
     if (next === 'WATCH') list.push(trainer(720, 372, 'The Bonding', 'act2-arena', { doorway: true, sub: 'Sanctuary Arena · watch' }));
     if (next === 'KNIGHT' || next === 'LEGENDARY') {
       const foe = next === 'KNIGHT' ? trial.knight || 'Elder Knight' : trial.legendary || 'Legendary';
       list.push(trainer(720, 372, 'Elder Trial ' + (Math.floor(done / 2) + 1) + '/4', 'act2-arena', { doorway: true, sub: 'Sanctuary Arena · ' + foe }));
     }
+    if (next === 'LORD') {
+      const lord = (act2.lordList || [])[act2.lordTrials || 0] || {};
+      list.push(trainer(720, 372, 'Trial of Lords ' + ((act2.lordTrials || 0) + 1) + '/' + (act2.lordSteps || 12), 'act2-arena',
+        { doorway: true, sub: 'Sanctuary Arena · ' + (lord.lord || 'Siegelord') }));
+    }
+    if (next === 'ITERNITY') list.push(trainer(720, 372, act2.iternity || 'Iternity', 'act2-arena', { doorway: true, sub: 'Sanctuary Arena · Trial of Lords' }));
     return list;
   }
 
