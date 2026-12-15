@@ -72,7 +72,8 @@
     this.nameEl.textContent = speaker;
     this.roleEl.textContent = v.role || '';
     this.portraitEl.hidden = !speaker || NON_SPEAKER.test(speaker);
-    var src = this.portraitEl.hidden ? '' : portraitFor(speaker);
+    var sprite = this.session.ctx.portraitSprite;
+    var src = this.portraitEl.hidden ? '' : portraitFor(sprite ? sprite.replace(/-/g, ' ') : speaker);
     if (src === this.portraitImg.getAttribute('src')) return;
     // Clear the old face immediately while a new one loads. The neutral glyph remains on an error.
     this.portraitImg.hidden = true;

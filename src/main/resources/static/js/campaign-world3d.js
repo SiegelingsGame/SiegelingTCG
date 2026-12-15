@@ -3859,7 +3859,8 @@
       } else if (p.art === 'house') {
         var w = Math.max(3, Math.min(6, Math.round(tw * 0.85))), d = Math.max(3, Math.min(5, Math.round(th * 0.6)));
         self._house({ id: id, x: Math.round(cx - w / 2), z: Math.round(bz - d), w: w, d: d, wallH: 2.4, theme: theme,
-          awning: p.market ? ['#426c57', '#f4e8d0'] : null });
+          awning: p.market ? ['#426c57', '#f4e8d0'] : p.service === 'broker' ? ['#54447a','#efcc82']
+            : p.service === 'trader' ? ['#a24434','#ffdfb4'] : null });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'campfire') {
         self._camp(cx, bz - 0.6, true);
@@ -4424,6 +4425,10 @@
       g.fillStyle = T.rug || '#426c57'; g.fillRect(rx + 2, rz + 2, rw - 4, rh - 4);
       g.fillStyle = T.trim || '#a9bc79';
       for (var d = rx + 6; d < rx + rw - 6; d += 8) { g.fillRect(d, rz + 4, 3, 2); g.fillRect(d, rz + rh - 6, 3, 2); }
+      if (T.crest) {
+        root.CampaignAdventureMap.paintCityEmblem(g, rx + rw / 2, rz + rh / 2, rh * 0.34, T.crest);
+        return;
+      }
       g.beginPath(); g.moveTo(rx + rw / 2, rz + rh * 0.22); g.lineTo(rx + rw * 0.66, rz + rh / 2); g.lineTo(rx + rw / 2, rz + rh * 0.78); g.lineTo(rx + rw * 0.34, rz + rh / 2); g.closePath(); g.fill();
       g.fillStyle = T.rug || '#426c57'; g.beginPath(); g.moveTo(rx + rw / 2, rz + rh * 0.32); g.lineTo(rx + rw * 0.58, rz + rh / 2); g.lineTo(rx + rw / 2, rz + rh * 0.68); g.lineTo(rx + rw * 0.42, rz + rh / 2); g.closePath(); g.fill();
     }));
@@ -4469,6 +4474,20 @@
             self._box(gx, z1 - 0.24, gx + 0.2, z1 - 0.05, gh, goods[Math.floor(rnd() * goods.length)], y + 0.05);
           }
         });
+      } else if (art === 'teaTable') {
+        self._box(x0, z0, x1, z1, 0.12, '#c58b52', 0.69);
+        [x0 + 0.3, x1 - 0.3].forEach(function (x) {
+          self._box(x - 0.1, z0 + 0.2, x + 0.1, z1 - 0.2, 0.69, '#79472e');
+          self._box(x - 0.13, z0 + 0.4, x + 0.13, z0 + 0.66, 0.23, '#fff2d1', 0.81);
+        });
+        self._box(x0 + 0.9, z0, x1 - 0.9, z1, 0.03, T.rug, 0.81);
+      } else if (art === 'bed') {
+        self._box(x0, z0, x1, z1, 0.42, '#79472e');
+        self._box(x0, z0, x1, z0 + 0.14, 1.05, '#79472e');
+        self._box(x0 + 0.06, z0 + 0.15, x1 - 0.06, z1, 0.2, '#ffe6c3', 0.42);
+        self._box(x0 + 0.3, z0 + 0.28, x1 - 0.3, z0 + 0.86, 0.17, '#fff5e8', 0.62);
+        self._box(x0, z0 + 1, x1, z1, 0.18, T.rug, 0.62);
+        self._box(x0, z0 + 1.15, x1, z0 + 1.31, 0.02, T.trim, 0.8);
       } else if (art === 'counter' || art === 'mapTable') {
         self._box(x0, z0, x1, z1, 0.95, '#8a5a35');
         self._box(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, 0.08, '#c89a62', 0.95);
@@ -4511,7 +4530,12 @@
       var tex = srgb(canvasTex(64, 40, function (g) {
         g.fillStyle = '#3b2a22'; g.fillRect(0, 0, 64, 40); g.fillStyle = '#e8d8a8'; g.fillRect(2, 2, 60, 36);
         g.strokeStyle = '#6b4a2b'; g.lineWidth = 2; g.fillStyle = '#6b4a2b';
-        if (kind === 'Smith Rowan') { g.beginPath(); g.moveTo(32, 5); g.lineTo(38, 18); g.lineTo(32, 33); g.lineTo(26, 18); g.closePath(); g.fillStyle = '#8a8a96'; g.fill(); g.stroke(); g.fillStyle = '#6b4a2b'; g.fillRect(20, 22, 24, 4); }
+        if (T.kind === 'home') {
+          g.fillRect(20, 18, 24, 15); g.beginPath(); g.moveTo(14,19); g.lineTo(32,5); g.lineTo(50,19); g.fill();
+          g.fillStyle = '#ffc55a'; g.fillRect(29,23,6,10);
+        } else if (T.kind === 'broker' || T.kind === 'trader') {
+          g.font = 'bold 30px Georgia'; g.textAlign = 'center'; g.fillText(T.kind === 'broker' ? '✦' : '⇄', 32, 30);
+        } else if (kind === 'Smith Rowan') { g.beginPath(); g.moveTo(32, 5); g.lineTo(38, 18); g.lineTo(32, 33); g.lineTo(26, 18); g.closePath(); g.fillStyle = '#8a8a96'; g.fill(); g.stroke(); g.fillStyle = '#6b4a2b'; g.fillRect(20, 22, 24, 4); }
         else if (kind === 'Scout Iona') { g.beginPath(); g.moveTo(8, 30); g.lineTo(22, 10); g.lineTo(34, 24); g.lineTo(44, 8); g.lineTo(56, 30); g.stroke(); g.fillStyle = '#c0392b'; g.fillRect(42, 6, 5, 5); }
         else { g.fillStyle = '#5e9a3c'; for (var i = 0; i < 5; i++) { g.beginPath(); g.arc(12 + i * 10, 14 + (i % 2) * 6, 6, 0, 6.3); g.fill(); } g.fillStyle = '#c0392b'; g.fillRect(28, 28, 8, 6); }
       }));
@@ -4553,10 +4577,10 @@
         var k = self._actorMesh(1.28, 1.6, true);
         self.interiorKeeper = k;
         // each keeper wears the townsfolk set that suits the shop (no longer a recoloured Bob)
-        self.interiorKeeperTex = self._challengerTex(KEEPER_SPRITE[T.keeper] || 'road-courier');
+        self.interiorKeeperTex = self._challengerTex(a.sprite || KEEPER_SPRITE[T.keeper] || 'road-courier');
         self._setActorTex(k, self.interiorKeeperTex['down-idle']);
         k.mesh.position.set(x, 0, kz); k.shadow.position.set(x, 0.012, kz);
-        self._register({ id: id, act: a.act, label: a.label, sub: 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
+        self._register({ id: id, act: a.act, label: a.label, sub: a.kind === 'home' ? 'Talk' : a.role || 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
       } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
         // A Knight waiting in the shop: the same walking sprite as on the street, with a Talk hotspot
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: 'SiegeKnight', r: 0.6 }]);

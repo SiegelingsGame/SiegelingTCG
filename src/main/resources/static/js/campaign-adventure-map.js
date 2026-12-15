@@ -174,8 +174,31 @@
     g.restore();
   }
 
+  // Each lot faces south onto a through street. The blocked lot itself stays outside the walk mask.
+  const cityLots = {
+    fire: [[5,6],[7,6],[4,4],[2,3]], ice: [[5,4],[7,7],[5,7],[2,5]],
+    wind: [[8,4],[5,6],[5,3],[2,4]], earth: [[5,4],[5,6],[5,7],[2,5]],
+    water: [[7,3],[5,6],[4,4],[4,2]], metal: [[5,4],[7,7],[5,6],[3,8]],
+    electric: [[5,6],[7,2],[4,4],[2,3]], poison: [[6,3],[5,6],[4,3],[1,5]]
+  };
+  const services = ['shop', 'broker', 'trader', 'home'];
+  function cityDoors(run) {
+    return (run.rooms || []).filter(room => room.area === run.area && room.kind).map(room => {
+      const i = services.indexOf(room.kind);
+      const [x,y] = cityLots[run.area] ? atlasCenter(...cityLots[run.area][i])
+        : run.area === 'sanctuary' ? [null,[437,355],[1005,355],[283,833]][i]
+        : [[388,326],[372,590],[755,591],[190,326]][i];
+      return trainer(x, y + (cityLots[run.area] ? 128 : 28), room.name, 'enter-room',
+        { roomId:room.id, portal:true, entrance:true, doorway:true, kind:room.kind });
+    });
+  }
+
   function atlasArea(run, id, land, road) {
-    const { grid, names, lots, bridges, knightAt, templeShift = 0, slimTemple, shoreTrees } = ATLAS[id];
+    const { grid, names, lots: landmarks, bridges, knightAt, templeShift = 0, slimTemple, shoreTrees } = ATLAS[id];
+    const lots = landmarks.slice();
+    cityLots[id].forEach(([r,c]) => {
+      if (!lots.some(([row,col]) => row === r && col === c)) lots.push([r,c]);
+    });
     const pins = {}, roads = [], trees = [], props = [];
     const shore = (row, col) => [[0,1],[1,0],[0,-1],[-1,0]].some(([dr,dc]) => atlasWalk(grid[row+dr]?.[col+dc]));
     for (let row=0; row<11; row++) for (let col=0; col<11; col++) {
@@ -195,7 +218,7 @@
     roads.push([pins.G,[gx,gy+99]]);
     const rallied = (run.ralliedLandIds || []).includes(id);
     const [kdx,kdy] = knightAt || [id==='fire'||id==='wind'?-60:60, id==='earth'||id==='wind'?-44:40];
-    const actors = [trainer(gx,gy+59,'The Wildlands','woods',{portal:true,atlasExit:true}),
+    const actors = [...cityDoors(run), trainer(gx,gy+59,'The Wildlands','woods',{portal:true,atlasExit:true}),
       trainer(cx+kdx,cy+kdy,road.knight,rallied?'talk':'knight',{person:road.sprite})];
     if (road.outer && !(run.clearedRivalLandIds || []).includes(id)) {
       // The realm's unnamed duelist, as on the old square; they wait at the plate's optional-challenger pin.
@@ -221,8 +244,10 @@
     props.push({...prop(tx,ty+8,'shrine',slimTemple?120:158,146,true),atlasTemple:true,slim:!!slimTemple});
     lots.forEach(([r,c],i)=>{
       const [x,y]=atlasCenter(r,c);
+      const service = services[cityLots[id].findIndex(([row,col]) => row === r && col === c)];
       props.push(i===0 ? prop(x,y+67,'arena',232,201,true) :
-        i===3 ? prop(x,y+42,'fountain',90,69,true) : {...prop(x,y+63,'house',166,146,true),market:i===1});
+        i===3 ? prop(x,y+42,'fountain',90,69,true) : {...prop(x,y+(service?98:63),'house',166,146,true),
+          market:service === 'shop', service});
     });
     for (const k of ['T','U','M','Q','R','P','B','X','K','S']) {
       const [x,y]=pins[k];
@@ -404,6 +429,7 @@
         trainer(720, 270, 'Manage ArenaTeam', 'preset', { portal: true }),
         ...knights,
         ...outerActors(run),
+        ...cityDoors(run),
         ...(run.rooms || []).filter(room => room.area === 'sanctuary' && CampaignRooms.doors[room.id])
           .map(room => {
             const door = CampaignRooms.doors[room.id];
@@ -466,7 +492,13 @@
 
   function describeArea(run) {
     const interior = CampaignRooms.room(run);
-    if (interior) return interior;
+    if (interior) {
+      if (interior.theme?.kind && ATLAS[run.area]) {
+        const [rug,trim] = CREST_COLORS[run.area];
+        Object.assign(interior.theme, { crest: run.area, rug, trim });
+      }
+      return interior;
+    }
     const id = run.area || 'sanctuary';
     if (id === 'wildlands') {
       const entrants = [
@@ -544,7 +576,7 @@
     if (road && CORE_ATLAS[id]) return atlasArea(run, id, land, road);
     const outerRealm = OUTER_REALMS.find(item => item.id === id);
     if (outerRealm) return atlasArea(run, id, land, outerRealm);
-    const actors = [trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
+    const actors = [...cityDoors(run), trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
     if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
       // an unnamed duelist of the realm (not a Bob look-alike); the fight and its lines are unchanged
       actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'veteran-duelist', sprite: 'veteran-duelist' }));
@@ -578,7 +610,8 @@
       roads: [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
       props: [
         prop(560, 192, 'arena', 226, 151, true),
-        prop(388, 326, 'house', 128, 116, true),
+        prop(190, 326, 'house', 128, 116, true),
+        { ...prop(388, 326, 'house', 128, 116, true), market: true },
         prop(745, 326, 'shrine', 145, 125, true),
         prop(372, 590, 'house', 133, 110, true),
         prop(755, 591, 'house', 133, 110, true),
@@ -648,6 +681,7 @@
         this.terrainDirty = true;
       }
       this.area = next;
+      this.root.classList.toggle('is-indoors', !!next.indoor);
       this.token = run.token;
       this.follower = follower;
       this.roamers = next.actors.filter(actor => actor.roam);
@@ -1249,7 +1283,7 @@
         else this.paintProp(ctx, actor, x, y);
         return;
       }
-      if (actor.keeper) {
+      if (actor.keeper && !actor.sprite) {
         const id = actor.roomId === 'provisions' ? 'merchant' : actor.roomId === 'forge' ? 'guard' : 'courier';
         const image = this.image(SCENERY + id + '.webp');
         if (image) this.paintSprite(ctx, image, x, y, 65, 81);
@@ -1427,6 +1461,7 @@
   };
   // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
   AdventureMap.describeArea = describeArea;
+  AdventureMap.cityDoors = cityDoors;
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;

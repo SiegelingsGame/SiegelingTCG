@@ -110,6 +110,13 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.learnStrategy(token, str(req, "cardId"))));
     }
 
+    @PostMapping("/api/campaign/room/recruit")
+    public Map<String, Object> recruit(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                       @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.recruit(token, str(req, "cardId"), str(req, "roomId"),
+                str(req, "itemId"), Integer.parseInt(str(req, "cost")))));
+    }
+
     @PostMapping("/api/campaign/room/buy")
     public Map<String, Object> buyRoomItem(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                            @RequestBody Map<String, Object> req) {
