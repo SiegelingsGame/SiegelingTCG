@@ -22,6 +22,7 @@ const realms = {
         page.on('console', m => { if (m.type() === 'error' && !m.text().includes('Failed to load')) console.error(m.text()); });
         page.on('pageerror', err => { errors.push(err.message); console.error(err.stack); });
         const run = { token: 'core-city-fixture', area, phase: 'WORLD', playerName: 'Squire', gold: 10, level: 1,
+          rooms: ['shop','broker','trader','home'].map(kind => ({ id: area + '-' + kind, area, kind, name: kind, keeper: 'Test' })),
           starterId: 'sundile', roster: [], story: { sparDone: true }, unlockedLandIds: [area], ralliedLandIds: [area],
           clearedRivalLandIds: [area], lands: [], wilds: {}, currentLand: { name: city, templeName: temple, templeNext: 'SIEGE' } };
         await page.addInitScript(({ token, area }) => {
@@ -89,6 +90,16 @@ const realms = {
             reached.push([act, ok, m.near?.act]);
             if (flat && ok && m.near?.act === act) m.tryInteract();
           }
+          const visits = layout.actors.filter(a => a.act === 'enter-room').map(door => {
+            Object.assign(m.player, start);
+            const at = m.actorPosition(door);
+            const ok = route([at.x, at.y]);
+            const room = CampaignAdventureMap.describeArea({ ...run, interior: door.roomId });
+            const keeper = room.actors.find(a => a.act === 'room-keeper');
+            return ok && m.near?.roomId === door.roomId && !m.blocked(door.x, door.y + 28) &&
+              room.indoor && room.actors.some(a => a.act === 'leave-room') && keeper?.kind === door.kind &&
+              CampaignDialogue.trees[door.kind === 'home' ? door.roomId : 'city-' + door.kind] ? door.kind : 'unreachable';
+          });
           const isShut = [m.blocked(...pins.K),m.blocked(...pins.S)];
           // Prove that gate collision is the same in HD and flat, and the cache stays isolated.
           Object.assign(m.player, start);
@@ -108,7 +119,7 @@ const realms = {
             color: world?.L.cityStyle?.banner, kit: !!world?.L.paperHouses, setts: !!world?.L.fineSetts,
             noTempleBeforeRally: !locked.actors.some(a => a.act === 'temple'),
             arena: layout.props.filter(p => p.art === 'arena').map(({x,y})=>[x,y]),
-            houses: layout.props.filter(p => p.art === 'house').map(({x,y})=>[x,y]),
+            visits, houses: layout.props.filter(p => p.art === 'house' && p.service).map(p => p.service),
             temple: [actors.temple.x, actors.temple.y, actors.temple.label],
             knight: actors.talk.person, gate: [actors.woods.x, actors.woods.y],
             reached, triggered, points, motion: world?._popPending, pins, grid,
@@ -122,7 +133,8 @@ const realms = {
         assert.equal(result.knight, knight, tag + ' knight');
         const c = ([r,c])=>[(c+.5)*200,(r+.5)*200];
         assert.equal(result.arena.length,1,tag+' city arena');
-        assert.equal(result.houses.length,2,tag+' town buildings');
+        assert.deepEqual(result.houses.sort(), ['broker','home','shop','trader'], tag + ' service buildings');
+        assert.deepEqual(result.visits.sort(), result.houses, tag + ' walkable shops and home');
         assert.deepEqual(result.pins.G,c([10,5]),tag+' south entrance');
         assert.deepEqual(result.pins.C,c(cityPin),tag+' original city marker');
         assert.deepEqual(result.pins.D,c(templePin),tag+' original dungeon tile');

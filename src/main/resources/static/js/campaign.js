@@ -621,11 +621,15 @@
   }
 
   function visitRoom(roomId) {
-    var leaving = state.run.interior && CampaignRooms.doors[state.run.interior];
+    var inside = state.run.interior;
+    var leaving = inside && (CampaignRooms.doors[inside] ||
+      window.CampaignAdventureMap.cityDoors(state.run).find(function (door) { return door.roomId === inside; }));
     setOverworldActive(false);
     busy(function () {
       return api('/api/campaign/room', { method: 'POST', body: { roomId: roomId } }).then(function (run) {
-        if (leaving && !run.interior) state.arrival = { x: leaving.x, y: leaving.y + (leaving.village ? 56 : 28) };
+        if (leaving && !run.interior) state.arrival = {
+          x: leaving.x, y: leaving.y + (leaving.village ? 56 : 28), atlas: 1
+        };
         applyRun(run);
       }).catch(function (error) {
         setOverworldActive(true);
@@ -638,7 +642,17 @@
     busy(function () {
       return api(path, { method: 'POST', body: payload }).then(function (run) {
         applyRun(run);
-        if (panel && menuOpen() && state.menuPanel === panel) menuPanel(panel);
+        if (panel && menuOpen() && state.menuPanel === panel) {
+          menuPanel(panel);
+          if (panel.indexOf('room:') === 0 && run.lastMessage) {
+            var receipt = document.createElement('p');
+            receipt.className = 'cm-room-result';
+            receipt.setAttribute('role', 'status');
+            receipt.textContent = run.lastMessage;
+            $('cmMenuBody').prepend(receipt);
+            return;
+          }
+        }
         toast(run.lastMessage);
       });
     });
@@ -649,7 +663,10 @@
     if (act === 'enter-room' || act === 'leave-room') {
       visitRoom(act === 'enter-room' ? actor.roomId : null);
     } else if (act === 'room-keeper') {
-      talkTo(window.CampaignDialogue && window.CampaignDialogue.roomKeepers[actor.roomId], actor, null);
+      if (actor.kind) {
+        talkTo(actor.kind === 'home' ? actor.roomId : 'city-' + actor.kind, actor, null,
+          { speaker: actor.speaker, role: actor.role, portraitSprite: actor.sprite });
+      } else talkTo(window.CampaignDialogue && window.CampaignDialogue.roomKeepers[actor.roomId], actor, null);
     } else if (act === 'quest-find') {
       updatePlace('/api/campaign/quest', { id: actor.questId, action: 'inspect' });
     } else if (act === 'exit' || act === 'woods') {
@@ -1356,7 +1373,11 @@
         setFlank(left, '\u2756', 'Quests', { aria: 'Open quests' });
         var near = state.actNear;
         if (near) {
-          setFlank(right, ACT_ICONS[near.act] || '\u25C8', state.actText || 'Interact',
+          var label = state.actText || 'Interact';
+          if (near.kind && near.act === 'leave-room') label = 'Go outside';
+          if (near.kind && near.act === 'enter-room') label = { shop: 'Enter shop', trader: 'Visit trader',
+            broker: 'Visit broker', home: 'Enter home' }[near.kind] || label;
+          setFlank(right, ACT_ICONS[near.act] || '\u25C8', label,
             { gold: !near.disabled, live: true, aria: state.actText });
         } else {
           setFlank(right, '\u25C8', 'Look around', { idle: true, aria: 'Nothing in reach' });
@@ -1467,12 +1488,26 @@
     }).join('');
   }
 
+  window.advanceTime = function (ms) {
+    var map = state.overworld;
+    if (!map || !map.active) return;
+    for (var left = ms; left > 0 && map.active; left -= 1000 / 60) {
+      map.step(Math.min(left / 1000, 1 / 60));
+      if (map.hd) map.walkThroughDoors();
+    }
+    if (map.active) map.paint();
+  };
+
   window.render_game_to_text = function () {
     var screen = document.body.dataset.screen;
     return JSON.stringify({
       screen: screen,
       prologue: screen === 'start' ? state.prologue : null,
       starter: state.selectedStarter,
+      gold: state.run && state.run.gold,
+      interior: state.run && state.run.interior,
+      menu: menuOpen() ? state.menuPanel : null,
+      dialogue: state.talk && state.talk.session ? window.CampaignDialogue.view(state.talk.session) : null,
       map: state.overworld ? state.overworld.snapshot() : null
     });
   };
@@ -2453,7 +2488,25 @@
       list.map(function (c) { return supportRow(c); }).join('') + '</div>';
   }
 
+  function recruitPanel(run) {
+    var offers = run.roomOffers || [];
+    if (!offers.length) return '<p class="cm-muted cm-center-pad">No new companions here today. Try another city.</p>';
+    var rows = offers.map(function (card) {
+      var item = card.itemId && (run.itemDefs || []).find(function (d) { return d.id === card.itemId; });
+      var have = item ? run.items.filter(function (id) { return id === item.id; }).length : run.gold;
+      var price = item ? card.cost + ' × ' + item.name : card.cost + ' gold';
+      return '<div class="cm-room-action cm-offer"><span class="cm-fig">' + figureHtml(card, 160, true) +
+        '</span><div><b>' + esc(card.name) + '</b><small>' + esc(card.element) + ' · ' + esc(card.rarity) +
+        '</small><small>' + esc(card.health) + ' HP · ' + esc(card.speed) + ' Speed</small></div>' +
+        '<button type="button" class="siege-btn cm-menu-cta" data-recruit="' + esc(card.id) + '"' +
+        (have < card.cost ? ' disabled' : '') + '>' + (item ? 'Trade' : 'Recruit') + ' · ' + esc(price) +
+        (item ? '<small>In bag · ' + have + '</small>' : '') + '</button></div>';
+    });
+    return '<div class="cm-room-actions">' + rows.join('') + '</div>';
+  }
+
   function roomPanel(run, room) {
+    if (room.kind === 'broker' || room.kind === 'trader') return recruitPanel(run);
     if (room.id === run.strategyRoom) {
       var offers = (run.strategyOffers || []).map(function (c) {
         return supportRow(c, '<button class="siege-btn cm-menu-cta" type="button" data-learn="' + esc(c.id) + '"' +
@@ -2621,6 +2674,13 @@
       if (chapterPages(state.run).some(function (sigil) { return sigil.element === element; })) showChapter(element);
       return;
     }
+    var recruit = t.closest('[data-recruit]');
+    if (recruit) {
+      var offer = state.run.roomOffers.find(function (card) { return card.id === recruit.dataset.recruit; });
+      if (offer) updatePlace('/api/campaign/room/recruit', { roomId: state.run.interior, cardId: offer.id,
+        itemId: offer.itemId, cost: offer.cost }, state.menuPanel);
+      return;
+    }
     var buy = t.closest('[data-room-buy]'), quest = t.closest('[data-place-quest]');
     var learn = t.closest('[data-learn]');
     if (learn) {
@@ -2763,7 +2823,14 @@
     });
   }
 
+  function loadingError() {
+    $('screenLoading').classList.add('is-error');
+    $('cmLoadStatus').textContent = 'Couldn’t load your adventure.';
+    $('cmLoadRetry').hidden = false;
+  }
+
   function boot() {
+    $('cmLoadRetry').addEventListener('click', function () { location.reload(); });
     applySettings();
     bindFormationDrag();
     mountShieldNavigation();
@@ -2787,12 +2854,12 @@
       if (!existing) { prepPrologue(); playIntro('new'); return; }
       store(RUN_TOKEN_KEY, existing);
       // Return to Adventure from a battle this tab started: straight back to the map, no title.
+      $('cmLoadStatus').textContent = 'Restoring your adventure…';
       if (returningFromBattle(existing)) {
         api('/api/campaign/settle', { method: 'POST' }).then(applyRun).catch(function (e) {
           try { sessionStorage.removeItem(BATTLE_LOCATION_KEY); } catch (err) {}
           if (e.message !== 'Campaign run not found.') {
-            $('screenLoading').querySelector('p').textContent = 'Could not load Adventure. Reload to retry.';
-            toast(e.message);
+            loadingError();
             return;
           }
           store(RUN_TOKEN_KEY, null);
@@ -2802,23 +2869,20 @@
         return;
       }
       // A saved run opens on the title too, with Continue; the run settles while the title plays.
-      var pressed = false, settled = null, failed = null;
+      var pressed = false, settled = null;
       function resume() {
-        if (!pressed || failed) return;
-        if (settled) applyRun(settled);
+        if (pressed && settled) applyRun(settled);
       }
       var intro = playIntro('continue', function () { pressed = true; resume(); });
       api('/api/campaign/settle', { method: 'POST' }).then(function (run) { settled = run; resume(); }).catch(function (e) {
-        failed = e;
-        if (e.message !== 'Campaign run not found.') { toast(e.message); return; }
+        if (e.message !== 'Campaign run not found.') { loadingError(); return; }
         store(RUN_TOKEN_KEY, null);
         prepPrologue();
         if (intro && intro.setMode && state.titleOn) intro.setMode('new');   // still on the title: it becomes a new game
         else playIntro('new');
       });
     }).catch(function (e) {
-      $('screenLoading').querySelector('p').textContent = 'Could not load Adventure. Reload to retry.';
-      toast(e.message);
+      loadingError();
     });
 
     document.body.addEventListener('click', function (ev) {

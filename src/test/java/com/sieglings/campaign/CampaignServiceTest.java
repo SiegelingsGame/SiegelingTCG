@@ -174,6 +174,66 @@ class CampaignServiceTest {
     }
 
     @Test
+    void everyElementalCityHasLocalShopsBrokersTradersAndResidents() {
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        for (var land : CampaignContent.elementalLands()) {
+            run.unlockedLandIds.add(land.id());
+            campaign.enterLand(run.token, land.id());
+            for (String kind : List.of("shop", "broker", "trader", "home")) {
+                String id = land.id() + "-" + kind;
+                campaign.visitRoom(run.token, id);
+                assertEquals(kind, CampaignPlaces.room(id).kind());
+                assertTrue(CampaignPlaces.roomsView(land.id()).stream().anyMatch(row -> id.equals(row.get("id"))));
+                assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "sanctuary-home"));
+                campaign.visitRoom(run.token, null);
+                assertEquals(land.id(), run.area);
+            }
+        }
+        campaign.enterLand(run.token, "fire");
+        campaign.visitRoom(run.token, "fire-shop");
+        campaign.buyRoomItem(run.token, "vital-seed");
+        assertTrue(run.items.contains("vital-seed"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "oak-charm"));
+    }
+
+    @Test
+    void brokerAndTraderCheckTheLocationQuoteAndBagBeforeRecruitingOnce() {
+        var card = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("cacty").orElseThrow();
+        card.setElement(com.sieglings.model.enums.Element.EARTH);
+        card.setRarity(com.sieglings.model.enums.Rarity.COMMON);
+        when(cardDefs.getDeckBuilderCatalog()).thenReturn(List.of(card));
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        String broker = "sanctuary-broker";
+        assertThrows(IllegalArgumentException.class, () -> campaign.recruit(run.token, "cacty", broker, null, 20));
+        campaign.visitRoom(run.token, broker);
+        assertThrows(IllegalArgumentException.class, () -> campaign.recruit(run.token, "cacty", broker, null, 1));
+        assertThrows(IllegalArgumentException.class, () -> campaign.recruit(run.token, "pylord", broker, null, 20));
+        run.gold = 19;
+        assertThrows(IllegalArgumentException.class, () -> campaign.recruit(run.token, "cacty", broker, null, 20));
+        run.gold = 40;
+        campaign.recruit(run.token, "cacty", broker, null, 20);
+        assertThrows(IllegalArgumentException.class, () -> campaign.recruit(run.token, "cacty", broker, null, 20));
+        assertEquals(20, run.gold);
+        assertTrue(run.seen.contains("cacty") && run.roster.contains("cacty"));
+        assertTrue(run.siegeSquad.contains("cacty") && run.arenaPreset.contains("cacty"));
+        assertEquals(List.of(), campaign.runView(run).get("roomOffers"));
+
+        CampaignRun other = campaign.start(null, "sundile", "Bob");
+        campaign.enterLand(other.token, "earth");
+        String trader = "earth-trader";
+        campaign.visitRoom(other.token, trader);
+        other.equipped.put("sundile", "oak-charm");
+        assertThrows(IllegalArgumentException.class, () -> campaign.recruit(other.token, "cacty", trader, "oak-charm", 2));
+        other.items.add("oak-charm");
+        assertThrows(IllegalArgumentException.class, () -> campaign.recruit(other.token, "cacty", trader, null, 2));
+        campaign.recruit(other.token, "cacty", trader, "oak-charm", 2);
+        assertFalse(other.items.contains("oak-charm"));
+        assertEquals("oak-charm", other.equipped.get("sundile"));
+        assertTrue(other.roster.contains("cacty"));
+        assertEquals(20, other.gold);
+    }
+
+    @Test
     void roomsSaveTheInteriorWithoutChangingTheOutdoorArea() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         campaign.visitRoom(run.token, "forge");

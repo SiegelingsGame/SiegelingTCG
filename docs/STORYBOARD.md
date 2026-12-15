@@ -136,6 +136,9 @@ forge, Tweeg at the provisions shop, Glacia by the fountain. Each has a short ch
 city sends the rest home.
 - Code: beats `depart → arrive`, `enterCityFromPaper()`, `CampaignRun.cityKnights`, `POST /api/campaign/city-knight`, dialogue trees `city-<knight>`.
 - PR: #1387 ✅.
+- 🛠 Optional city visits (1.2 and 1.4). Wren draws the Arena crowd in Sanctuary. Each elemental city has a
+  resident with a short local story, a supply shop, a Siegeling broker and a caravan trader. These conversations
+  stay available in free roam and do not advance the main story. See `campaign-dialogue.js` (`households`).
 
 #### 1.3 The rivals on the road 🔶
 The foil is the first one Bob meets: they wait just outside the Sanctuary gate, call him over, and offer his
@@ -313,6 +316,7 @@ Newest first. One line per change that moves a beat: date, beat, PR, what change
 
 | Date | Beat | PR | Change |
 |---|---|---|---|
+| 2026-12-15 | 1.2, 1.4 | Local 🛠 | Added 13 household conversations, from Wren’s Arena posters to the bells of Mirror Bay, and optional shop, broker and trader visits. |
 | 2026-12-15 | 2.6 | (this PR) 🔶 | Cosmosis and the rival: the hunt with the Outer Knight, the foil's reveal at the Arena at night, and the final fight (the foil with Cosmosis and their element, warded). A win ends Act 2: Iternity and Cosmosis vanish and the sky closes. Debug grant "iternity" skips to the hunt. |
 | 2026-12-14 | 2.5 | #1429 ✅ | The Trial of Lords: twelve Siegelord duels at the Sanctuary Arena in three rounds of four (a loss restarts the round), then Iternity, which bonds with Bob and makes him the Iternal Lord. Scenes for the gathering, each Lord, each round and the bonding; end card says Cosmosis is still to come. Debug grants "elders" and "lords" start at the first Lord and at Iternity. |
 | 2026-12-14 | 2.1-2.4 | #1427 ✅ | Iternity in the Act 2 scenes is the game's Iternity card: its art stands in the sky in the bonding and the true knighting, in place of the blank silhouette. Its name is no longer marked as a placeholder. |

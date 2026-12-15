@@ -349,6 +349,61 @@ public class CampaignService {
         }
     }
 
+    private record RoomOffer(SieglingCard card, String itemId, int cost) {}
+
+    // A city's two counters share the same eligibility rules as wild catches. Keep the selection stable
+    // across reloads and journal entries, and only offer companions missing from this run.
+    private List<RoomOffer> roomOffers(CampaignRun run) {
+        CampaignPlaces.Room room = CampaignPlaces.room(run.interior);
+        if (room == null || !room.area().equals(run.area)) return List.of();
+        boolean barter = "trader".equals(room.kind());
+        if (!barter && !"broker".equals(room.kind())) return List.of();
+        List<SieglingCard> pool = wildPool(run, "sanctuary".equals(run.area) ? "wildlands" : run.area);
+        // Some elements are switched off in the live catalog. Visiting caravans bring other unlocked elements.
+        if (pool.stream().noneMatch(card -> !run.roster.contains(card.getId()))) pool = wildPool(run, "wildlands");
+        pool.sort(java.util.Comparator.comparing(SieglingCard::getId));
+        Collections.shuffle(pool, new Random((run.token + "|" + room.id()).hashCode()));
+        List<String> goods = List.of("oak-charm", "vital-seed", "swift-feather");
+        List<RoomOffer> offers = new ArrayList<>();
+        for (int i = 0; i < pool.size(); i++) {
+            SieglingCard card = pool.get(i);
+            if (run.roster.contains(card.getId())) continue;
+            boolean common = card.getRarity() == Rarity.COMMON;
+            offers.add(barter ? new RoomOffer(card, goods.get(i % goods.size()), common ? 2 : 3)
+                    : new RoomOffer(card, null, common ? 20 : 32));
+            if (offers.size() == 3) break;
+        }
+        return offers;
+    }
+
+    public CampaignRun recruit(String token, String cardId, String roomId, String itemId, int cost) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            // Match the displayed quote as well as the card. A second tab can change rooms or refresh the stock.
+            RoomOffer offer = roomOffers(run).stream().filter(o -> o.card().getId().equals(cardId)
+                    && run.interior.equals(roomId) && java.util.Objects.equals(itemId, o.itemId())
+                    && cost == o.cost()).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("That offer is no longer available."));
+            String payment;
+            if (itemId == null) {
+                if (run.gold < cost) throw new IllegalArgumentException("Not enough campaign gold.");
+                run.gold -= cost;
+                payment = cost + " gold";
+            } else {
+                if (Collections.frequency(run.items, itemId) < cost) throw new IllegalArgumentException("Not enough spare items in your bag.");
+                for (int i = 0; i < cost; i++) run.items.remove(itemId);
+                payment = cost + " × " + CampaignItems.byId(itemId).name();
+            }
+            run.roster.add(cardId);
+            run.seen.add(cardId);
+            joinTeams(run, cardId);
+            run.lastMessage = offer.card().getName() + " joined your roster for " + payment + ".";
+            journal(run, "capture", run.lastMessage);
+            return persist(run);
+        }
+    }
+
     /** Opens a cave chest: the player must be inside that cave, and each chest pays once. */
     public CampaignRun lootChest(String token, String chestId) {
         CampaignRun run = require(token);
@@ -2235,7 +2290,21 @@ public class CampaignService {
         m.put("followerId", run.followerId != null && run.roster.contains(run.followerId) ? run.followerId : run.starterId);
         m.put("area", run.area);
         m.put("interior", run.interior);
-        m.put("rooms", CampaignPlaces.roomsView());
+        m.put("rooms", CampaignPlaces.roomsView(run.area));
+        m.put("roomOffers", roomOffers(run).stream().map(offer -> {
+            Map<String, Object> row = cardRow(offer.card());
+            // The offline catalog lacks the dashboard overlays. Use the bundled creature art when present.
+            if (offer.card().getCardArtUrl() == null || offer.card().getCardArtUrl().isBlank()) {
+                String art = "/swarm/art/" + offer.card().getId() + ".webp";
+                if (CampaignService.class.getResource("/static" + art) != null) {
+                    row.put("artUrl", art);
+                    row.put("cardArtMode", "OVERLAY");
+                }
+            }
+            row.put("cost", offer.cost());
+            row.put("itemId", offer.itemId());
+            return row;
+        }).toList());
         if (run.villageSave != null) m.put("villageSave", run.villageSave);
         m.put("lootedChests", new ArrayList<>(run.lootedChests));
         m.put("placeQuests", CampaignPlaces.questsView(run));

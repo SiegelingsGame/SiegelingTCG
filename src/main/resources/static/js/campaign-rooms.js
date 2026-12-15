@@ -115,6 +115,22 @@
       ] }
   };
 
+  const cityPlans = {
+    shop: { ...plans.provisions, sprite: 'orchard-keeper' },
+    broker: { ...plans.lodge, rug: '#484271', trim: '#efc975', sprite: 'veteran-duelist',
+      props: [stock[0], stock[1], plans.lodge.props[2], { x: 156, y: 445, w: 104, d: 56, art: 'hearth' }] },
+    trader: { ...plans.provisions, rug: '#823e35', trim: '#f6b66e', sprite: 'ferry-captain',
+      props: [stock[0], stock[2], stock[3], stock[4], { x: 479, y: 186, w: 74, d: 60, art: 'crate' },
+        { x: 405, y: 207, w: 64, d: 52, art: 'crate' }] },
+    home: { ...plans.lodge, rug: '#864b44', trim: '#efb873', sprite: 'hill-shepherd',
+      props: [plans.forge.props[0], stock[1], { x: 320, y: 314, w: 104, d: 48, art: 'teaTable' },
+        { x: 491, y: 414, w: 88, d: 142, art: 'bed' },
+        { x: 154, y: 430, w: 92, d: 54, art: 'crate' }] }
+  };
+  const residents = { sanctuary:'lantern-squire', fire:'forge-squire', ice:'retired-ferryman', earth:'orchard-keeper',
+    wind:'gale-squire', water:'ferry-captain', metal:'forge-squire', electric:'road-courier', poison:'trail-scout',
+    shadow:'lantern-squire', light:'orchard-keeper', psychic:'hill-shepherd', undead:'retired-ferryman' };
+
   // SiegeKnights who wait inside a shop after the opening (run.cityKnights), where Bob can find them: their spot beside
   // the rug and the way out through the door (map px). Ser Airek stays on the Arena steps outside.
   const roomKnights = {
@@ -151,15 +167,18 @@
     const village = villages.find(entry => entry.id === id);
     if (village) return villageRoom(run, village);
     if (doors[id] && doors[id].cave) return caveRoom(run);
-    const theme = plans[id];
+    const local = (run.rooms || []).find(entry => entry.id === id && entry.kind);
+    const home = local?.kind === 'home';
+    const theme = local ? { ...cityPlans[local.kind], keeper: local.keeper, kind: local.kind } : plans[id];
     if (!theme) return null;
     return {
-      id, name: doors[id].name, palette: 'city', indoor: true, theme, width: 640, height: 620,
+      id, name: local?.name || doors[id].name, palette: 'city', indoor: true, theme, width: 640, height: 620,
       spawn: [320, 500], roads: [], props: theme.props,
       actors: [
-        { x: 320, y: 558, label: 'Leave ' + doors[id].name, act: 'leave-room', portal: true, entrance: true },
+        { x: 320, y: 558, label: 'Leave ' + (local?.name || doors[id].name), act: 'leave-room', portal: true, entrance: true, kind: local?.kind },
         { x: 320, y: 343, actorY: 253, label: 'Talk to ' + theme.keeper, act: 'room-keeper',
-          roomId: id, keeper: true }
+          roomId: id, keeper: true, kind: local?.kind, speaker: theme.keeper, role: local?.name,
+          sprite: home ? residents[local.area] : theme.sprite }
       ].concat(roomKnights[id] && (run.cityKnights || []).includes(roomKnights[id].id)
         ? [{ x: knightSpot[0], y: knightSpot[1], label: roomKnights[id].name, act: 'city-knight', person: roomKnights[id].id }]
         : [])
@@ -201,6 +220,7 @@
     polygon(ctx, theme.rug, [[320, 400], [349, 435], [320, 467], [291, 435]]);
     fill(ctx, theme.trim, 315, 425, 10, 20);
     fill(ctx, theme.trim, 306, 431, 28, 8);
+    if (theme.crest) window.CampaignAdventureMap.paintCityEmblem(ctx, 320, 435, 44, theme.crest);
     fill(ctx, '#362528', 265, 554, 110, 48);
     fill(ctx, '#bf9969', 269, 554, 102, 36);
     fill(ctx, '#7e5a45', 274, 562, 92, 19);
@@ -283,6 +303,26 @@
       fill(ctx, wood, x - 14, y - 7, 28, 6);
       warmPool(ctx, x, y - 8, 32, 32);
       fire(ctx, x, y - 4, time, 3);
+      return;
+    }
+    if (obj.art === 'teaTable') {
+      fill(ctx, dark, left, y - 40, w, 40);
+      fill(ctx, wood, left + 3, y - 37, w - 6, 34);
+      fill(ctx, shine, left, y - 37, w, 23);
+      fill(ctx, theme.rug, x - 16, y - 37, 32, 34);
+      [x - 26, x + 26].forEach(cx => {
+        fill(ctx, '#fff1cc', cx - 5, y - 35, 10, 10);
+        fill(ctx, '#7d3d27', cx - 3, y - 34, 6, 3);
+      });
+      return;
+    }
+    if (obj.art === 'bed') {
+      fill(ctx, dark, left - 3, y - 108, w + 6, 112);
+      fill(ctx, wood, left, y - 105, w, 102);
+      fill(ctx, '#f9e8c3', left + 5, y - 94, w - 10, 80);
+      fill(ctx, '#fff6e4', left + 14, y - 91, w - 28, 18);
+      fill(ctx, theme.rug, left + 5, y - 68, w - 10, 58);
+      fill(ctx, theme.trim, left + 5, y - 61, w - 10, 5);
       return;
     }
     if (obj.art === 'crate') {

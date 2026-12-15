@@ -615,6 +615,42 @@
     }
   };
 
+  // House visits are optional. Keep these stories true on both sides of the knighting.
+  var households = {
+    sanctuary: ['Mind the wet ink. I draw the Arena posters. See that little fellow in the front row?', 'The one in the big hat?', 'That’s my dad. He never got to see a match, so I put him in every crowd. Best seat in the house.'],
+    fire: ['If you smell burnt sugar, the Lower Smelter just changed shifts.', 'How can you tell?', 'I bake a tray of buns on the flue. The first whistle means turn them. The second means hide a few for me.'],
+    ice: ['Would you tie a knot in that blue cord before you go?', 'What’s it for?', 'It runs all the way to the next house. In a whiteout we count knots with our mittens on. Three means you’ve reached my kitchen.'],
+    wind: ['That kite on the wall flew all the way here from Windrow. No string, just a note.', 'What did it say?', '“Please send back my kite.” So I did. We’ve been writing to each other for nine years.'],
+    earth: ['Shh. Hear that tapping under the floor?', 'Is something trapped?', 'It’s the orchard crew. These roots run under half of Rootwild. Two knocks means lunch. Three means they need another shovel.'],
+    water: ['The bells in Mirror Bay are early today. Better bring the washing in.', 'Bells out on the water?', 'Under it. The tide swings them. My brother dives down to mend the ropes and comes back with pockets full of shells.'],
+    metal: ['Leave your boots by the door, please. The filings scratch the boards.', 'Is that a train on your table?', 'A model of the old mine line. See the tiny dent in the last car? I put that there on my first shift. On the big one, too.'],
+    electric: ['My little sister thinks she can talk to the relay tower.', 'Does it answer?', 'Every night she flashes her lamp twice. Every night the keeper flashes twice back. He’s our grandad.'],
+    poison: ['Don’t blow out the green lights. I’ve only just got them growing.', 'Are those mushrooms?', 'Glassroot cuttings. They glow brighter when their feet get wet. I keep one under the sink to catch leaks.'],
+    shadow: ['Oh good, you found the door. The trees have been moving the shadows again.', 'How do you find your way?', 'I hum. The hollow trunk outside sings the last note back. Try it on your way out.'],
+    undead: ['One more lantern to mend before dusk. Pass me that spool?', 'Who are they all for?', 'We hang one for every traveler still out on the March. When someone comes home, they take theirs down and bring it here for tea.'],
+    psychic: ['I dreamed you’d knock today. In the dream you brought a pie.', 'Sorry about the pie.', 'Quite all right. I dreamed I ate the whole thing, too. Shall we call it even?'],
+    light: ['Can you step a little to the left? There. A rainbow on the ceiling.', 'Did you make that?', 'The old windows did. Each family saved one piece of colored glass from the ruins. At noon they all meet over this table.']
+  };
+  Object.keys(households).forEach(function (area) {
+    var lines = households[area];
+    TREES[area + '-home'] = { nodes: {
+      start: { say: lines[0], choices: [{ text: lines[1], next: 'story' }, { text: 'Just saying hello!', act: 'end' }] },
+      story: { say: lines[2], choices: [{ text: 'Thanks for having me.', act: 'end' }] }
+    } };
+  });
+  function counter(greeting, choice, question, answer) {
+    return { nodes: {
+      start: { say: greeting, choices: [{ text: choice, act: 'shop' }, { text: question, next: 'help' }, { text: 'Maybe later.', act: 'end' }] },
+      help: { say: answer, choices: [{ text: choice, act: 'shop' }, { text: 'Thanks!', act: 'end' }] }
+    } };
+  }
+  TREES['city-shop'] = counter('Come in, squire. I’ve laid out a few things for the road.', 'Browse supplies.',
+    'How do I use them?', 'Open your Bag and give an item to a Siegeling. It can hold one at a time for Arena battles.');
+  TREES['city-broker'] = counter('Looking for a new traveling companion? These Siegelings are ready to set out.', 'Meet the Siegelings.',
+    'What does the gold cover?', 'Food and lodging while they wait here. A new friend joins your roster and fills any open place on each team.');
+  TREES['city-trader'] = counter('The caravan needs supplies. Got anything to spare? I know a few Siegelings looking for a team.', 'See the trades.',
+    'What can I trade?', 'I’ll take matching items from your Bag. Anything your Siegelings are wearing stays with them.');
+
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 
   function fits(cond, ctx) {

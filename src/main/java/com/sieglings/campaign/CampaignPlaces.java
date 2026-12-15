@@ -9,7 +9,41 @@ final class CampaignPlaces {
     record Stock(String itemId, int price) {}
     /** A treasure chest in a cave: gold, an item, or both. Each chest pays once per run. */
     record Chest(String id, String cave, int gold, String itemId) {}
-    record Room(String id, String area, String name, String keeper, List<Stock> stock) {}
+    record Room(String id, String area, String name, String keeper, List<Stock> stock, String kind) {
+        Room(String id, String area, String name, String keeper, List<Stock> stock) {
+            this(id, area, name, keeper, stock, "");
+        }
+    }
+
+    private record City(String area, String shop, String merchant, String broker, String trader, String resident, int specialty) {
+        Stream<Room> rooms() {
+            List<Stock> wares = List.of(new Stock("oak-charm", 10), new Stock("vital-seed", 12),
+                    new Stock("swift-feather", 16), new Stock("ironbark-plate", 30),
+                    new Stock("heart-ember", 30), new Stock("gale-spur", 30));
+            Stream<Room> neighbors = Stream.of(
+                    new Room(area + "-broker", area, "Siegeling Broker", broker, List.of(), "broker"),
+                    new Room(area + "-trader", area, "Roadside Trader", trader, List.of(), "trader"),
+                    new Room(area + "-home", area, resident + "’s House", resident, List.of(), "home"));
+            if (shop == null) return neighbors; // Sanctuary already has Sunleaf Provisions and the forge.
+            return Stream.concat(neighbors, Stream.of(new Room(area + "-shop", area, shop, merchant,
+                    List.of(wares.get(specialty), wares.get((specialty + 1) % 3), wares.get(specialty + 3)), "shop")));
+        }
+    }
+
+    private static final List<City> CITIES = List.of(
+            new City("sanctuary", null, null, "Nell", "Barto", "Wren", 0),
+            new City("fire", "Coalbright Supply", "Enna", "Flint", "Brass", "Tavi", 1),
+            new City("ice", "Snowcap Stores", "Olle", "Lyra", "Noll", "Edda", 0),
+            new City("earth", "Underleaf Goods", "Sorrel", "Cobb", "Reed", "Alba", 0),
+            new City("wind", "Kite & Cord", "Kit", "Perrin", "Gust", "Sella", 2),
+            new City("water", "Shell Quay Supply", "Coral", "Maris", "Finch", "Ludo", 1),
+            new City("metal", "Rivet Row Goods", "Bron", "Vera", "Clink", "Dell", 0),
+            new City("electric", "Copper Coil Supply", "Cora", "Volt", "Sparks", "Remy", 2),
+            new City("poison", "Reedwick Remedies", "Sage", "Rue", "Mallow", "Nim", 1),
+            new City("shadow", "Veilwood Stores", "Dusk", "Onyx", "Vesper", "Orla", 2),
+            new City("undead", "Lantern Goods", "Moth", "Hush", "Pale", "Elsie", 0),
+            new City("psychic", "The Dream Cabinet", "Lark", "Lyric", "Muse", "Oren", 2),
+            new City("light", "Sunrise Supply", "Auri", "Halo", "Sol", "Dara", 1));
     record Quest(String id, String room, String title, String brief, String found, int reward) {}
     record Village(String id, String name, String keeper, String supply, String errand) {
         Room room() {
@@ -51,7 +85,7 @@ final class CampaignPlaces {
             new Room("frozen-gullet", "wildlands", "Frozen Gullet", "", List.of()),
             new Room("mossroot", "wildlands", "Mossroot Cavern", "", List.of()),
             new Room("whisper-hollow", "wildlands", "Whisper Hollow", "", List.of())
-    ), VILLAGES.stream().map(Village::room)).toList();
+    ), Stream.concat(VILLAGES.stream().map(Village::room), CITIES.stream().flatMap(City::rooms))).toList();
 
     /** Three chests per cave: two in side chambers and a richer one at the far end. */
     private static final List<Chest> CHESTS = List.of(
@@ -120,9 +154,9 @@ final class CampaignPlaces {
         return QUESTS.stream().filter(quest -> quest.id().equals(id)).findFirst().orElse(null);
     }
 
-    static List<Map<String, Object>> roomsView() {
-        return ROOMS.stream().map(room -> Map.<String, Object>of(
-                "id", room.id(), "area", room.area(), "name", room.name(), "keeper", room.keeper(),
+    static List<Map<String, Object>> roomsView(String area) {
+        return ROOMS.stream().filter(room -> room.kind().isEmpty() || room.area().equals(area)).map(room -> Map.<String, Object>of(
+                "id", room.id(), "area", room.area(), "name", room.name(), "keeper", room.keeper(), "kind", room.kind(),
                 "stock", room.stock().stream().map(stock -> Map.of("itemId", stock.itemId(), "price", stock.price())).toList()
         )).toList();
     }
