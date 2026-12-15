@@ -232,16 +232,16 @@ This is the knighting that counts.
   silhouette). Light is switched off in the bundled live elements, so
   the Light trial needs Light turned on to field the Radiant Warden and Patience.
 
-#### 2.5 The Trial of Lords 🔶
+#### 2.5 The Trial of Lords ✅
 A "final four" style test: Bob must beat the twelve Siegelords, one per element. The Lords then let him battle
 Iternity. He wins, bonds with it, and becomes the **Iternal Lord**.
-- Built (draft PR): after the Elder Trials the Outer Knight offers the Trial of Lords at the Sanctuary Arena. Twelve
+- Built (PR #1429): after the Elder Trials the Outer Knight offers the Trial of Lords at the Sanctuary Arena. Twelve
   Arena duels against the existing SiegeLord-tier trainers (level 7, one more Siegeling than Bob up to five, all of
   their element), in three rounds of four: Fire, Earth, Ice, Wind / Water, Metal, Electric, Poison / Light, Shadow,
   Psychic, Undead. A loss partway through a round sends Bob back to that round's first Lord (the "final four"
   reading, `CampaignContent.LORD_ROUND_RESTARTS_ON_LOSS`). Then Iternity, warded like a Sigil fight plus 6 health, with
   escorts from across the elements. Beating it bonds it (`CampaignRun.iternityBonded`), Bob is the Iternal Lord, and an
-  end card says Cosmosis (2.6) is still to come. Scenes: the twelve gather (first time), each Lord's intro, a stinger
+  end card points Bob to his Outer Knight for 2.6. Scenes: the twelve gather (first time), each Lord's intro, a stinger
   per round, Iternity's descent, the bonding (the foil's seat is empty: a clue for 2.6). Server:
   `ArenaKind.LORD`, `CampaignService` "2.5 The Trial of Lords"; client: `CampaignStory.ACT2.lords*` /
   `iternity*`, `campaign.js` `startLordTrial` / `lordTrialStinger`. Debug: the "elders" grant skips to the first
@@ -253,10 +253,25 @@ Iternity. He wins, bonds with it, and becomes the **Iternal Lord**.
   Siegelords (Solar Sovereign, Plague Regent) need those elements turned on; until then those duels fall back to
   "The Siegelord of Light / Poison" and a mixed pack.
 
-#### 2.6 Cosmosis and the rival ⬜ (end of Act 2)
+#### 2.6 Cosmosis and the rival 🔶 (end of Act 2)
 Bob goes after Cosmosis. The foil rival, still jealous of him, has secretly bonded with Cosmosis through a
 ritual, and that bond is how Cosmosis tracked the party. The reveal is an expected shock: "of course... I was
 starting to trust you." In the final battle, Iternity and Cosmosis both disappear.
+- Built (draft PR): after the bonding, talking to the Outer Knight plays "The Hunt": every time the party moved, the
+  seam in the sky pulsed, so something is telling Cosmosis where they are; Iternity's light bends down toward the
+  Sanctuary Arena (`CampaignRun.act2Hunted`). The Arena doorway then plays the reveal at night: the foil stands in a
+  glowing ritual ring, says why (everyone looked at Bob, nobody at them), Cosmosis opens the seam above them, and Bob
+  says "Of course... I was starting to trust you." The final fight (`ArenaKind.COSMOSIS`): the foil as trainer (their
+  road's trainer at level 7) with Cosmosis (the `cosmicoracle` card, fighting as "Cosmosis") and a pack of the foil's
+  element, warded like a Sigil fight plus 6 health. A loss keeps everything. A win (`CampaignRun.cosmosisDefeated`)
+  plays the ending on the map: Iternity rises to meet Cosmosis, the two lights fold into one and vanish, the seam closes,
+  and an "Act 2 complete" card says Act 3 is still to come. Server: `CampaignService` "2.6 Cosmosis and the rival",
+  `act2Next` HUNT / COSMOSIS / DONE; client: `CampaignStory.ACT2.hunt` / `reveal` / `finale`, `campaign.js`
+  `startCosmosisFight` / `cosmosisStinger`. Debug: the "iternity" grant skips to the hunt.
+- Placeholders until decided (open question 7): how the hunt plays (one scene by the fountain for now), where Bob finds
+  the foil (the Sanctuary Arena at night), the ritual's details and the foil's lines, what happens to the foil after
+  the fight (they are left kneeling in the ring), and whether Bob keeps Iternity's card and the Iternal Lord title once
+  Iternity is gone (for now nothing is taken from him).
 
 ---
 
@@ -290,6 +305,7 @@ The game ends with no more divided kingdoms: one world, and a world to rebuild.
 4. **The wall** (3.4): what it is and how it plays.
 5. **Playable rivals**: possible later. Their sheets already match Bob's layout.
 6. **Bob's friends** (2.3): who convinces him? The non-foil rivals, the Knights, the Outer Knight?
+7. **The end of Act 2** (2.6): how the hunt plays, where Bob finds the foil, the ritual, the foil's fate, and whether Bob keeps Iternity's card and title after it disappears.
 
 ## Dev log
 
@@ -297,7 +313,8 @@ Newest first. One line per change that moves a beat: date, beat, PR, what change
 
 | Date | Beat | PR | Change |
 |---|---|---|---|
-| 2026-12-14 | 2.5 | (this PR) 🔶 | The Trial of Lords: twelve Siegelord duels at the Sanctuary Arena in three rounds of four (a loss restarts the round), then Iternity, which bonds with Bob and makes him the Iternal Lord. Scenes for the gathering, each Lord, each round and the bonding; end card says Cosmosis is still to come. Debug grants "elders" and "lords" start at the first Lord and at Iternity. |
+| 2026-12-15 | 2.6 | (this PR) 🔶 | Cosmosis and the rival: the hunt with the Outer Knight, the foil's reveal at the Arena at night, and the final fight (the foil with Cosmosis and their element, warded). A win ends Act 2: Iternity and Cosmosis vanish and the sky closes. Debug grant "iternity" skips to the hunt. |
+| 2026-12-14 | 2.5 | #1429 ✅ | The Trial of Lords: twelve Siegelord duels at the Sanctuary Arena in three rounds of four (a loss restarts the round), then Iternity, which bonds with Bob and makes him the Iternal Lord. Scenes for the gathering, each Lord, each round and the bonding; end card says Cosmosis is still to come. Debug grants "elders" and "lords" start at the first Lord and at Iternity. |
 | 2026-12-14 | 2.1-2.4 | #1427 ✅ | Iternity in the Act 2 scenes is the game's Iternity card: its art stands in the sky in the bonding and the true knighting, in place of the blank silhouette. Its name is no longer marked as a placeholder. |
 | 2026-12-13 | 2.1-2.4 | #1425 ✅ | Act 2 first slice: the worldwide notice, the failed bonding at the Sanctuary Arena, the friends' talk (placeholder friends) and the four Elder Trials as eight Arena duels (Knight, then Legendary), ending with the true knighting and a "Trial of Lords next" card. Debug grant "act1" starts a run here. |
 | 2026-12-11 | 1.5, 1.6, 1.8 | (this PR) 🔶 | Act 1 playtest fixes: swearing the oath sends the raiders back into every Wildlands cave, so the Outer Knight's training counts only caves cleared after the oath. The foil's spar win line points Bob to his home Knight first. The oath and finale scenes play only after the save succeeds, and a missing portrait draws a blank silhouette instead of Bob. |

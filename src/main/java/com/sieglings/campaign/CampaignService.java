@@ -787,6 +787,9 @@ public class CampaignService {
                 requireWalking(run);
                 requireLordTrial(run);
                 battleLandId = run.lordTrials < CampaignContent.LORD_TRIAL_STEPS ? lordTrialLand(run) : null;
+            } else if (kind == ArenaKind.COSMOSIS) {
+                requireWalking(run);
+                requireCosmosisFight(run);
             } else if (kind == ArenaKind.LEGENDARY) {
                 requirePhase(run, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
                 fightArea = requireTempleLand(run, "LEGENDARY").id();
@@ -816,6 +819,7 @@ public class CampaignService {
                     : kind == ArenaKind.OUTER ? outerKnightEncounter(battleLandId, n)
                     : kind == ArenaKind.ELDER ? elderEncounter(run, battleLandId, n)
                     : kind == ArenaKind.LORD ? lordEncounter(run, battleLandId, n)
+                    : kind == ArenaKind.COSMOSIS ? cosmosisEncounter(run, n)
                     : enemyFor(kind, landId, kind == ArenaKind.RIVAL || kind == ArenaKind.AMBUSH ? Math.min(3, n) : Math.max(3, n),
                             run.ralliedLandIds.size());
             if (kind == ArenaKind.RIVAL && roadLandId != null && CampaignContent.ROAD_RIVAL_SQUIRE.containsKey(roadLandId)) {
@@ -829,9 +833,12 @@ public class CampaignService {
             int enemyHp = sideHealth(enemy.board(), enemy.hp());
             // An Elder Legendary fights warded like a temple Legendary (the same party-size tables).
             boolean iternityFight = kind == ArenaKind.LORD && run.lordTrials >= CampaignContent.LORD_TRIAL_STEPS;
-            boolean sigilFight = kind == ArenaKind.LEGENDARY || (kind == ArenaKind.ELDER && elderLegendaryStep(run)) || iternityFight;
+            boolean cosmosisFight = kind == ArenaKind.COSMOSIS;
+            boolean sigilFight = kind == ArenaKind.LEGENDARY || (kind == ArenaKind.ELDER && elderLegendaryStep(run)) || iternityFight
+                    || cosmosisFight;
             if (sigilFight) enemyHp += legendaryWardTotal(enemy.board(), n);
             if (iternityFight) enemyHp += CampaignContent.ITERNITY_EXTRA_WARD;
+            if (cosmosisFight) enemyHp += CampaignContent.COSMOSIS_EXTRA_WARD;
 
             GameService.GauntletSide playerSide = new GameService.GauntletSide(
                     run.playerName, playerDeck, playerTrainer, playerHp,
@@ -841,7 +848,8 @@ public class CampaignService {
                     STRATEGY_HAND, enemy.board(), enemy.label());
 
             boolean official = kind == ArenaKind.KNIGHT || kind == ArenaKind.AKHAR || kind == ArenaKind.LEGENDARY
-                    || kind == ArenaKind.TEMPLE || kind == ArenaKind.OUTER || kind == ArenaKind.ELDER || kind == ArenaKind.LORD;
+                    || kind == ArenaKind.TEMPLE || kind == ArenaKind.OUTER || kind == ArenaKind.ELDER || kind == ArenaKind.LORD
+                    || kind == ArenaKind.COSMOSIS;
             GameService.SoloHandle handle = gameService.newCampaignGame(
                     playerSide, enemySide, enemy.label(), official, true,
                     kind == ArenaKind.AKHAR ? run.ralliedLandIds.size() : 0);
@@ -850,6 +858,8 @@ public class CampaignService {
                 applyHeldItems(run, match);
                 if (sigilFight) applyLegendaryWard(match, n);
                 if (iternityFight) applyIternityWard(match);
+                if (cosmosisFight) applyNamedWard(match, CampaignContent.COSMOSIS_NAME, CampaignContent.COSMOSIS_EXTRA_WARD,
+                        CampaignContent.COSMOSIS_NAME + " pulls on the seam: +" + CampaignContent.COSMOSIS_EXTRA_WARD + " health.");
                 SiegeLand arenaLand = SiegeLand.byId(challenger == null ? landId : challenger.area());
                 Element arenaElement = arenaLand != null && !arenaLand.elements().isEmpty() ? arenaLand.elements().get(0)
                         : kind == ArenaKind.AKHAR ? Element.SHADOW
@@ -980,6 +990,8 @@ public class CampaignService {
         if (!won) {
             run.lastMessage = kind == ArenaKind.WILD ? "The wild Siegeling got away. Rest and try again."
                     : kind == ArenaKind.LORD ? lordTrialLost(run)
+                    : kind == ArenaKind.COSMOSIS ? foilName(run) + " and " + CampaignContent.COSMOSIS_NAME
+                            + " hold the Arena. Rest, and face them again."
                     : "Defeat. Regroup and try again.";
             run.phase = phaseForArea(run, kind);
             return;
@@ -1007,6 +1019,7 @@ public class CampaignService {
             case OUTER -> 40;
             case ELDER -> 50;
             case LORD -> run.lordTrials >= CampaignContent.LORD_TRIAL_STEPS ? 120 : 60;
+            case COSMOSIS -> 150;
             case RIVAL -> 15;
             case AMBUSH -> 25;
             case WILD -> 8;
@@ -1058,6 +1071,9 @@ public class CampaignService {
         } else if (kind == ArenaKind.LORD) {
             run.lastMessage = lordTrialCleared(run);
             run.phase = phaseForArea(run, kind);
+        } else if (kind == ArenaKind.COSMOSIS) {
+            run.lastMessage = cosmosisCleared(run);
+            run.phase = phaseForArea(run, kind);
         } else if (kind == ArenaKind.RIVAL && landId != null) {
             run.clearedRivalLandIds.add(landId);
             // Clearing a rival unlocks that Land's knight challenge and neighbors.
@@ -1104,6 +1120,7 @@ public class CampaignService {
             case OUTER -> 110;
             case ELDER -> 150;
             case LORD -> run.iternityBonded ? 300 : 170;
+            case COSMOSIS -> 400;
             case LEGENDARY -> 140;
             case AKHAR -> 250;
             case CHALLENGER -> 0;
@@ -1537,13 +1554,14 @@ public class CampaignService {
         }
     }
 
-    // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.5; 2.6 is not built yet) ----
+    // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.6) ----
 
     /**
      * Where Act 2 stands: LOCKED (Act 1 not done), NOTICE (2.1, the Outer Knight brings the old orders' notice), WATCH
      * (2.2, the challengers try to bond with Iternity at the Sanctuary Arena), FRIENDS (2.3, Bob's friends talk him round),
      * KNIGHT / LEGENDARY (2.4, the next Elder Trial step), LORD (2.5, the next Siegelord of the Trial of Lords), ITERNITY
-     * (2.5, all twelve Lords beaten: Iternity is next) or COSMOSIS (Bob is the Iternal Lord: 2.6 is next, not built).
+     * (2.5, all twelve Lords beaten: Iternity is next), HUNT (2.6, Bob is the Iternal Lord: he and his Outer Knight go after
+     * Cosmosis), COSMOSIS (2.6, the foil's reveal and the final fight at the Arena) or DONE (Act 2 is complete).
      */
     static String act2Next(CampaignRun run) {
         if (!run.actOneComplete) return "LOCKED";
@@ -1552,7 +1570,9 @@ public class CampaignService {
         if (!run.act2Resolved) return "FRIENDS";
         if (run.elderTrials < CampaignContent.ELDER_TRIAL_STEPS) return elderLegendaryStep(run) ? "LEGENDARY" : "KNIGHT";
         if (run.lordTrials < CampaignContent.LORD_TRIAL_STEPS) return "LORD";
-        return run.iternityBonded ? "COSMOSIS" : "ITERNITY";
+        if (!run.iternityBonded) return "ITERNITY";
+        if (!run.act2Hunted) return "HUNT";
+        return run.cosmosisDefeated ? "DONE" : "COSMOSIS";
     }
 
     /** The next Elder step is a Legendary (odd steps); even steps are the Elder Knight's duel. */
@@ -1567,7 +1587,7 @@ public class CampaignService {
     }
 
     /**
-     * Plays an Act 2 story beat that has no battle: NOTICE (2.1), WATCH (2.2) or FRIENDS (2.3). Each is held in Sanctuary
+     * Plays an Act 2 story beat that has no battle: NOTICE (2.1), WATCH (2.2), FRIENDS (2.3) or HUNT (2.6). Each is held in Sanctuary
      * City and only as the next beat, so a scene the player watched is always saved in order.
      */
     public CampaignRun advanceAct2(String token, String beat) {
@@ -1604,6 +1624,13 @@ public class CampaignService {
                     journal(run, "story", "Your friends talked you round: finish your trials and earn your real knighting. The Elder Trials"
                             + " are held at the Sanctuary Arena: beat each Elder Knight (Light, Shadow, Psychic, Undead), then their Legendary.");
                 }
+                case "HUNT" -> {
+                    run.act2Hunted = true;
+                    run.lastMessage = "Something has been leading Cosmosis to you. " + iternity + " pulls toward the Sanctuary Arena.";
+                    journal(run, "story", "Went after Cosmosis with your Outer Knight. Every time the party moved, the seam in the sky"
+                            + " pulsed: something, or someone, has been telling Cosmosis where you are. " + iternity
+                            + " pulls toward the Sanctuary Arena.");
+                }
                 default -> throw new IllegalArgumentException("That is not what happens next.");
             }
             return persist(run);
@@ -1618,7 +1645,7 @@ public class CampaignService {
         if (!"KNIGHT".equals(next) && !"LEGENDARY".equals(next)) {
             throw new IllegalArgumentException(switch (next) {
                 case "LOCKED" -> "Finish Act 1 first.";
-                case "LORD", "ITERNITY", "COSMOSIS" -> "You have passed every Elder Trial.";
+                case "LORD", "ITERNITY", "HUNT", "COSMOSIS", "DONE" -> "You have passed every Elder Trial.";
                 default -> "The Elder Trials have not begun.";
             });
         }
@@ -1697,7 +1724,7 @@ public class CampaignService {
         if (!"LORD".equals(next) && !"ITERNITY".equals(next)) {
             throw new IllegalArgumentException(switch (next) {
                 case "LOCKED" -> "Finish Act 1 first.";
-                case "COSMOSIS" -> "You have already bonded with " + CampaignContent.ITERNITY_NAME + ".";
+                case "HUNT", "COSMOSIS", "DONE" -> "You have already bonded with " + CampaignContent.ITERNITY_NAME + ".";
                 default -> "Pass the Elder Trials first.";
             });
         }
@@ -1784,11 +1811,17 @@ public class CampaignService {
 
     /** Iternity's own ward, on top of the Sigil fight's. */
     static void applyIternityWard(GameState match) {
+        applyNamedWard(match, CampaignContent.ITERNITY_NAME, CampaignContent.ITERNITY_EXTRA_WARD,
+                CampaignContent.ITERNITY_NAME + " burns brighter: +" + CampaignContent.ITERNITY_EXTRA_WARD + " health.");
+    }
+
+    /** Extra health for the enemy Siegeling with this name (Iternity's or Cosmosis's own ward). */
+    static void applyNamedWard(GameState match, String name, int amount, String logLine) {
         for (CardInstance unit : match.getBoardSieglings(false)) {
             if (unit == null || unit.getCard() == null) continue;
-            if (!CampaignContent.ITERNITY_NAME.equals(unit.getCard().getName())) continue;
-            unit.addMaxHealthBoost(CampaignContent.ITERNITY_EXTRA_WARD);
-            match.log(CampaignContent.ITERNITY_NAME + " burns brighter: +" + CampaignContent.ITERNITY_EXTRA_WARD + " health.");
+            if (!name.equals(unit.getCard().getName())) continue;
+            unit.addMaxHealthBoost(amount);
+            match.log(logLine);
         }
     }
 
@@ -1804,7 +1837,7 @@ public class CampaignService {
                 joinTeams(run, real.getId());
             }
             journal(run, "story", "Beat " + iternity + " at the end of the Trial of Lords. It bonded with you: you are the "
-                    + CampaignContent.ITERNAL_LORD + ". Now Cosmosis (to be continued).");
+                    + CampaignContent.ITERNAL_LORD + ". Now to find Cosmosis: talk to your Outer Knight.");
             return iternity + " yields, and bonds with you. You are the " + CampaignContent.ITERNAL_LORD + "!";
         }
         String landId = lordTrialLand(run);
@@ -1838,6 +1871,66 @@ public class CampaignService {
         String round = CampaignContent.LORD_ROUND_NAMES.get(lordRound(start));
         journal(run, "story", "Lost in " + round + ". The round starts over with " + siegelordName(lordTrialLand(run)) + ".");
         return "Defeat. " + round + " must be beaten back to back: the round starts over with " + siegelordName(lordTrialLand(run)) + ".";
+    }
+
+    // ---- 2.6 Cosmosis and the rival ----
+
+    private static void requireCosmosisFight(CampaignRun run) {
+        if (!"sanctuary".equals(run.area) || run.interior != null) {
+            throw new IllegalArgumentException("Cosmosis is waiting at the Sanctuary Arena.");
+        }
+        String next = act2Next(run);
+        if (!"COSMOSIS".equals(next)) {
+            throw new IllegalArgumentException(switch (next) {
+                case "LOCKED" -> "Finish Act 1 first.";
+                case "HUNT" -> "Talk to your Outer Knight first.";
+                case "DONE" -> CampaignContent.COSMOSIS_NAME + " is gone.";
+                default -> "You are not ready to face " + CampaignContent.COSMOSIS_NAME + " yet.";
+            });
+        }
+    }
+
+    /**
+     * The final fight of Act 2: the foil as trainer (the trainer of their road, at the Siegelords' level) with Cosmosis
+     * and a pack of the foil's element, warded like a Sigil fight plus Cosmosis's own ward.
+     */
+    private EncounterSpec cosmosisEncounter(CampaignRun run, int partySize) {
+        Card c = cardDefs.findCardCopy(CampaignContent.COSMOSIS_ID).orElse(null);
+        if (!(c instanceof SieglingCard cosmosis)) {
+            throw new IllegalStateException(CampaignContent.COSMOSIS_NAME + " is missing from the catalog.");
+        }
+        cosmosis.setName(CampaignContent.COSMOSIS_NAME);
+        String road = foilRoad(run);
+        SiegeLand land = road == null ? null : SiegeLand.byId(road);
+        String trainerId = road == null ? null : CampaignContent.RIVAL_TRAINER_BY_LAND.get(road);
+        TrainerCard trainer = trainerId == null ? null : cardDefs.getActiveTrainerById(trainerId)
+                .map(t -> gameService.leveledTrainer(t, CampaignContent.FOIL_FINAL_LEVEL))
+                .orElse(null);
+        List<GameService.GauntletPlacement> board = new ArrayList<>();
+        int[][] slots = CampaignContent.ENEMY_SLOTS;
+        board.add(new GameService.GauntletPlacement(cosmosis, slots[0][0], slots[0][1]));
+        int escorts = Math.min(CampaignRun.ARENA_PARTY_MAX - 1,
+                Math.max(CampaignContent.COSMOSIS_MIN_ESCORTS, CampaignContent.legendaryEscorts(partySize)));
+        List<String> ids = elementPack(land == null ? null : land.elements().get(0), escorts);
+        for (GameService.GauntletPlacement p : placements(ids, java.util.Arrays.copyOfRange(slots, 1, slots.length))) board.add(p);
+        String foil = foilName(run);
+        String label = foil + " and " + CampaignContent.COSMOSIS_NAME;
+        return new EncounterSpec(foil, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(board.size()), board);
+    }
+
+    /**
+     * Bob beat the foil and Cosmosis: Iternity and Cosmosis are both gone, and Act 2 is complete. Whether Bob keeps
+     * Iternity's card and the Iternal Lord title is open (PLACEHOLDER): for now nothing is taken from his roster.
+     */
+    private String cosmosisCleared(CampaignRun run) {
+        if (run.cosmosisDefeated) return CampaignContent.COSMOSIS_NAME + " is already gone.";
+        run.cosmosisDefeated = true;
+        String foil = foilName(run);
+        String iternity = CampaignContent.ITERNITY_NAME;
+        journal(run, "story", "Beat " + foil + " and " + CampaignContent.COSMOSIS_NAME + " at the Sanctuary Arena. " + foil
+                + " had bonded with " + CampaignContent.COSMOSIS_NAME + " in secret, and that bond is how it tracked you. In the end "
+                + iternity + " and " + CampaignContent.COSMOSIS_NAME + " both disappeared. Act 2 is complete.");
+        return CampaignContent.COSMOSIS_NAME + " is gone, and so is " + iternity + ". Act 2 is complete!";
     }
 
     /** The Act 2 story as the client draws it. */
@@ -1898,6 +1991,9 @@ public class CampaignService {
         m.put("iternityBonded", run.iternityBonded);
         m.put("iternityArt", CampaignContent.ITERNITY_ART);
         m.put("iternalLord", CampaignContent.ITERNAL_LORD);
+        m.put("hunted", run.act2Hunted);
+        m.put("cosmosisDefeated", run.cosmosisDefeated);
+        m.put("cosmosis", CampaignContent.COSMOSIS_NAME);
         return m;
     }
 
@@ -2022,6 +2118,7 @@ public class CampaignService {
      * {@code act1}: the same as sigils, plus Quest 2 done and the knighting played, so Act 2 starts in Sanctuary City.
      * {@code elders}: the same as act1, plus Act 2's scenes and all four Elder Trials, so the Trial of Lords is next.
      * {@code lords}: the same as elders, plus all twelve Siegelords, so the Iternity fight is next.
+     * {@code iternity}: the same as lords, plus Iternity beaten and bonded, so 2.6 (the hunt for Cosmosis) is next.
      */
     public CampaignRun debugGrant(String token, String grant) {
         CampaignRun run = require(token);
@@ -2029,7 +2126,8 @@ public class CampaignService {
             settleArenaIfNeeded(run);
             requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
             String g = grant == null ? "" : grant.trim().toLowerCase();
-            boolean lords = "lords".equals(g);
+            boolean bonded = "iternity".equals(g);
+            boolean lords = bonded || "lords".equals(g);
             boolean elders = lords || "elders".equals(g);
             boolean actOne = elders || "act1".equals(g);
             boolean sigils = actOne || "sigils".equals(g);
@@ -2065,6 +2163,12 @@ public class CampaignService {
                     run.lordTrials = CampaignContent.LORD_TRIAL_STEPS;
                     run.lastMessage = "Debug: all twelve Siegelords are beaten. " + CampaignContent.ITERNITY_NAME + " waits at the Sanctuary Arena.";
                     journal(run, "story", "Debug: skipped the twelve Siegelords. " + CampaignContent.ITERNITY_NAME + " is next.");
+                }
+                if (bonded) {
+                    run.iternityBonded = true;
+                    run.lastMessage = "Debug: you have bonded with " + CampaignContent.ITERNITY_NAME + ". Talk to your Outer Knight to go after "
+                            + CampaignContent.COSMOSIS_NAME + ".";
+                    journal(run, "story", "Debug: skipped the Iternity fight. You are the " + CampaignContent.ITERNAL_LORD + ".");
                 }
             } else if (sigils) {
                 String home = homeLandId(run);
@@ -2588,6 +2692,7 @@ public class CampaignService {
             case "OUTER" -> ArenaKind.OUTER;
             case "ELDER" -> ArenaKind.ELDER;
             case "LORD" -> ArenaKind.LORD;
+            case "COSMOSIS" -> ArenaKind.COSMOSIS;
             case "CHALLENGER" -> ArenaKind.CHALLENGER;
             default -> throw new IllegalArgumentException("Pick rival, knight, wild, legendary, or akhar.");
         };

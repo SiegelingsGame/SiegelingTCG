@@ -126,7 +126,8 @@ public final class CampaignContent {
      * Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.6). After the interrupted knighting, the old orders send a worldwide
      * notice (2.1), Bob watches challengers fail to bond with Iternity (2.2), his friends convince him (2.3), and he
      * passes the Elder Trials at the Sanctuary Arena (2.4): each Elder Knight, then their Legendary. Then the Trial of
-     * Lords (2.5): twelve Siegelords and Iternity. The fight with Cosmosis and the foil (2.6) is not built yet.
+     * Lords (2.5): twelve Siegelords and Iternity. Then 2.6: Bob and his Outer Knight go hunting for Cosmosis, the foil is
+     * revealed to have bonded with it, and the final fight at the Arena, after which Iternity and Cosmosis are both gone.
      */
     public static final List<String> ELDER_TRIAL_LANDS = List.of("light", "shadow", "psychic", "undead");
     public static final Map<String, String> ELDER_KNIGHT_BY_LAND = Map.of(
@@ -187,6 +188,20 @@ public final class CampaignContent {
     public static final int ITERNITY_EXTRA_WARD = 6;
     /** Siegelings beside Iternity: the Sigil fight's escort count, at least this many. */
     public static final int ITERNITY_MIN_ESCORTS = 2;
+
+    /*
+     * 2.6 Cosmosis and the rival. The foil has bonded with Cosmosis through a ritual; that bond is how it tracked the
+     * party. The final fight is the foil (as trainer) with Cosmosis and a pack of the foil's element, at the Sanctuary
+     * Arena at night (PLACEHOLDER place: the storyboard does not say where Bob finds them).
+     */
+    /** The name Cosmosis fights under (the catalog card may still be called Cosmic Oracle). */
+    public static final String COSMOSIS_NAME = "Cosmosis";
+    /** Cosmosis's own ward on top of the Sigil fight tables, as Iternity's. */
+    public static final int COSMOSIS_EXTRA_WARD = 6;
+    /** Siegelings of the foil's element beside Cosmosis: the Sigil fight's escort count, at least this many. */
+    public static final int COSMOSIS_MIN_ESCORTS = 2;
+    /** The foil has grown since the road: their trainer fights at the Siegelords' level. */
+    public static final int FOIL_FINAL_LEVEL = SIEGELORD_LEVEL;
 
     public static final Map<String, String> OUTER_KNIGHT_ELEMENT_BY_STARTER_LAND = Map.of(
             "fire", "WATER",
