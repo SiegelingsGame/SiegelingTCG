@@ -978,7 +978,7 @@ class CampaignServiceTest {
         finishLordDuel(run, true);
         assertTrue(run.iternityBonded);
         assertEquals(gold + 120, run.gold);
-        assertEquals("COSMOSIS", act2.get().get("next"));
+        assertEquals("HUNT", act2.get().get("next"));
         assertTrue(run.lastMessage.contains(CampaignContent.ITERNAL_LORD), run.lastMessage);
         assertEquals(Boolean.TRUE, act2.get().get("iternityBonded"));
         assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "lord"));
@@ -994,6 +994,61 @@ class CampaignServiceTest {
         assertEquals(CampaignContent.ELDER_TRIAL_STEPS, run.elderTrials);
         assertEquals(CampaignContent.LORD_TRIAL_STEPS, run.lordTrials);
         assertEquals("ITERNITY", ((Map<String, Object>) story(run).get("act2")).get("next"));
+    }
+
+    private void finishCosmosisDuel(CampaignRun run, boolean won) {
+        run.pendingArenaKind = CampaignRun.ArenaKind.COSMOSIS;
+        run.pendingArenaArea = "sanctuary";
+        finishBattle(run, won);
+        campaign.view(run.token);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void actTwoEndsWithTheHuntTheFoilAndCosmosis() {
+        CampaignRun run = runWith();
+        campaign.setArea(run.token, "sanctuary");
+        // Not before Iternity has bonded with Bob.
+        campaign.debugGrant(run.token, "lords");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "cosmosis"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.advanceAct2(run.token, "HUNT"));
+        campaign.debugGrant(run.token, "iternity");
+        assertTrue(run.iternityBonded);
+        java.util.function.Supplier<Map<String, Object>> act2 = () -> (Map<String, Object>) story(run).get("act2");
+        assertEquals("HUNT", act2.get().get("next"));
+        assertEquals(Boolean.FALSE, act2.get().get("hunted"));
+        // The fight waits for the hunt with the Outer Knight, and the hunt starts in Sanctuary City.
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "cosmosis"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.advanceAct2(run.token, "COSMOSIS"));
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.advanceAct2(run.token, "HUNT"));
+        campaign.setArea(run.token, "sanctuary");
+        campaign.advanceAct2(run.token, "HUNT");
+        assertTrue(run.act2Hunted);
+        assertEquals("COSMOSIS", act2.get().get("next"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.advanceAct2(run.token, "HUNT"));
+        // The Trials are behind Bob.
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "lord"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "elder"));
+        // Only at the Sanctuary Arena.
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "cosmosis"));
+        campaign.setArea(run.token, "sanctuary");
+
+        // A loss changes nothing but the banner.
+        finishCosmosisDuel(run, false);
+        assertFalse(run.cosmosisDefeated);
+        assertEquals("COSMOSIS", act2.get().get("next"));
+        assertTrue(run.lastMessage.contains(CampaignContent.COSMOSIS_NAME), run.lastMessage);
+        int gold = run.gold;
+        finishCosmosisDuel(run, true);
+        assertTrue(run.cosmosisDefeated);
+        assertEquals(gold + 150, run.gold);
+        assertEquals("DONE", act2.get().get("next"));
+        assertEquals(Boolean.TRUE, act2.get().get("cosmosisDefeated"));
+        assertTrue(run.lastMessage.contains("Act 2 is complete"), run.lastMessage);
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e.get("text")).contains("both disappeared")));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "cosmosis"));
     }
 
     @Test

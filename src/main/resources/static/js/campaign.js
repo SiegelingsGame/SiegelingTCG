@@ -1028,10 +1028,11 @@
     });
   }
 
-  // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.4): the notice, the failed bonding, the friends, the Elder Trials ----
+  // ---- Act 2: Cosmosis (docs/STORYBOARD.md 2.1-2.6): the notice, the bonding, the friends, the trials, Cosmosis ----
 
   var ELDER_TRIAL_KEY = 'sieglingsElderTrial';
   var LORD_TRIAL_KEY = 'sieglingsLordTrial';
+  var COSMOSIS_FIGHT_KEY = 'sieglingsCosmosisFight';
 
   var ITERNITY_ART = '/swarm/art/iternity.webp';
 
@@ -1073,6 +1074,10 @@
     ctx.lordsBeaten = act2.lordTrials || 0;
     ctx.iternalLord = act2.iternalLord || 'Iternal Lord';
     cast.lord = { name: ctx.lord, img: lord.artUrl || '', card: !!lord.artUrl };
+    // 2.6: Cosmosis is the live catalog card's art (cosmicoracle), framed as a card unless it is an overlay cut-out.
+    var cos = story.cosmosis || {};
+    ctx.cosmosis = act2.cosmosis || 'Cosmosis';
+    cast.cosmosis = { name: ctx.cosmosis, img: cos.artUrl || '', card: !!cos.artUrl && String(cos.artMode || '').toUpperCase() !== 'OVERLAY', sky: true, late: true };
     return { ctx: ctx, cast: cast, trial: trial, act2: act2, lord: lord };
   }
 
@@ -1094,12 +1099,18 @@
         left: ['bob', 'outer'], right: ['friendA', 'friendB'], mood: 'dusk', lines: A.friendsTalk, label: 'Act 2: Squire Bob' });
       return;
     }
-    var line = A.guide[next] || A.guide.COSMOSIS;
+    if (next === 'HUNT') {
+      playAct2Beat('HUNT', { backdrop: '/img/lands/locations/light-shelter.webp', ctx: sc.ctx, cast: sc.cast,
+        left: ['bob', 'outer'], right: [], center: ['iternity'], mood: 'night', lines: A.hunt, end: A.huntEnd, label: 'Act 2: The Hunt' });
+      return;
+    }
+    var line = A.guide[next] || A.guide.DONE;
     talkTo('act2-guide', actor, function () { act2Arena(); }, {
       speaker: sc.ctx.outer, role: 'Outer Knight · ' + sc.ctx.outerEl, line: fillText(line, sc.ctx),
-      iternity: sc.ctx.iternity, trialReady: next === 'KNIGHT' || next === 'LEGENDARY', watch: next === 'WATCH',
-      lordReady: next === 'LORD', iternityReady: next === 'ITERNITY', lords: next === 'LORD' || next === 'ITERNITY' || next === 'COSMOSIS',
-      bonded: next === 'COSMOSIS'
+      iternity: sc.ctx.iternity, cosmosis: sc.ctx.cosmosis, trialReady: next === 'KNIGHT' || next === 'LEGENDARY', watch: next === 'WATCH',
+      lordReady: next === 'LORD', iternityReady: next === 'ITERNITY', cosmosisReady: next === 'COSMOSIS',
+      lords: next === 'LORD' || next === 'ITERNITY' || next === 'COSMOSIS' || next === 'DONE',
+      bonded: next === 'COSMOSIS' || next === 'DONE'
     });
   }
 
@@ -1113,8 +1124,44 @@
     }
     if (next === 'KNIGHT' || next === 'LEGENDARY') { startElderTrial(next); return; }
     if (next === 'LORD' || next === 'ITERNITY') { startLordTrial(next); return; }
+    if (next === 'COSMOSIS') { startCosmosisFight(); return; }
     var ow = state.overworld;
-    if (ow && ow.setBanner) ow.setBanner(next === 'COSMOSIS' ? 'Cosmosis is still to come.' : 'Talk to your Outer Knight first.');
+    if (ow && ow.setBanner) ow.setBanner(next === 'DONE' ? 'The Arena is quiet now.' : 'Talk to your Outer Knight first.');
+  }
+
+  /**
+   * 2.6 Cosmosis and the rival: at the Arena at night the foil is revealed (they bonded with Cosmosis in secret), then the
+   * final fight, the foil with Cosmosis and their own element. The ending plays back on the map (cosmosisStinger).
+   */
+  function startCosmosisFight() {
+    var A = window.CampaignStory.ACT2, run = state.run, sc = act2Scene(run);
+    try { sessionStorage.setItem(COSMOSIS_FIGHT_KEY, JSON.stringify({ token: run.token })); } catch (e) {}
+    // The foil walks out of the dark when the reveal names them, not before.
+    var foilFig = {};
+    Object.keys(sc.cast.foil || {}).forEach(function (k) { foilFig[k] = sc.cast.foil[k]; });
+    foilFig.name = foilFig.name || sc.ctx.foil;
+    foilFig.late = true;
+    sc.cast.foil = foilFig;
+    playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: ['foil'], center: ['cosmosis', 'iternity'], mood: 'night',
+      lines: A.reveal, label: 'Act 2: Cosmosis and the Rival' }, null, function () {
+      openPreBattle({ kind: 'cosmosis' }, sc.ctx.foil + ' and ' + sc.ctx.cosmosis);
+    });
+  }
+
+  /** Back on the map after the final fight: a win plays the ending (Iternity and Cosmosis both gone) and Act 2's end card. */
+  function cosmosisStinger(run) {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(COSMOSIS_FIGHT_KEY)); } catch (e) {}
+    if (!saved || saved.token !== run.token || run.area !== 'sanctuary' || run.interior) return false;
+    sessionStorage.removeItem(COSMOSIS_FIGHT_KEY);
+    var act2 = (run.story || {}).act2 || {};
+    if (!act2.cosmosisDefeated || !window.CampaignCutscene) return false;
+    var A = window.CampaignStory.ACT2, sc = act2Scene(run);
+    playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sc.ctx, cast: sc.cast,
+      left: ['bob', 'outer'], right: ['foil'], center: ['cosmosis', 'iternity'], mood: 'void',
+      lines: A.finale, end: A.act2End, label: 'Act 2 finale: Cosmosis' }, null);
+    return true;
   }
 
   /**
@@ -1152,7 +1199,7 @@
     sessionStorage.removeItem(LORD_TRIAL_KEY);
     var act2 = (run.story || {}).act2 || {}, n = act2.lordTrials || 0, A = window.CampaignStory.ACT2;
     if (!window.CampaignCutscene) return false;
-    if (act2.iternityBonded && act2.next === 'COSMOSIS' && saved.n >= (act2.lordSteps || 12)) {
+    if (act2.iternityBonded && saved.n >= (act2.lordSteps || 12)) {
       var sb = act2Scene(run);
       playOuterScene({ backdrop: '/img/lands/locations/light-boss.webp', ctx: sb.ctx, cast: sb.cast,
         left: ['bob', 'outer', 'friendA'], right: ['friendB'], center: ['iternity'], mood: 'dawn',
@@ -1374,7 +1421,7 @@
     setOverworldActive(!menuOpen());
     if (state.gateExit) { state.gateExit = false; greetFoilAtGate(); }
     if (sparReturn(run)) return;
-    if (!outerTrialStinger(run) && !elderTrialStinger(run) && !lordTrialStinger(run)) outerCallout(run);
+    if (!outerTrialStinger(run) && !elderTrialStinger(run) && !lordTrialStinger(run) && !cosmosisStinger(run)) outerCallout(run);
   }
 
   // The website's now-playing pill, carried into the game: waveform + song, tinted by the song's element; tap for Music.

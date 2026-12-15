@@ -45,7 +45,9 @@ public class CampaignRun {
         /** Act 2 (2.4): an Elder Trial at the Sanctuary Arena, an Elder Knight or their Legendary; winning advances CampaignRun.elderTrials. */
         ELDER,
         /** Act 2 (2.5): the Trial of Lords at the Sanctuary Arena, a Siegelord or (after all twelve) Iternity; winning advances CampaignRun.lordTrials. */
-        LORD
+        LORD,
+        /** Act 2 (2.6): the final fight at the Sanctuary Arena, the foil and Cosmosis; winning ends Act 2. */
+        COSMOSIS
     }
 
     /** ArenaTeam: most Siegelings placed on the Battle Table board. */
@@ -158,6 +160,10 @@ public class CampaignRun {
     public int lordTrials;
     /** 2.5: Bob beat Iternity after the twelve Lords and bonded with it: he is the Iternal Lord. */
     public boolean iternityBonded;
+    /** 2.6: Bob and his Outer Knight worked out that something leads Cosmosis to them, and went hunting for it. */
+    public boolean act2Hunted;
+    /** 2.6: Bob beat the foil and Cosmosis at the Arena, and Iternity and Cosmosis are both gone: Act 2 is complete. */
+    public boolean cosmosisDefeated;
 
     public int gold;
     public String lastMessage = "";

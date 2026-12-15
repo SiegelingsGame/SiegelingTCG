@@ -176,7 +176,8 @@
       LEGENDARY: '“You beat {elderKnight}. Now {elderLegend}. It does not care that you are tired. Neither do I.”',
       LORD: '“The Trial of Lords. {lordRound}, Lord {lordN} of 12: {lord}. Four in a row, Sir Bob. Lose one and the round starts over.”',
       ITERNITY: '“Twelve Lords on their knees, and they are not the hard part. {iternity} is waiting at the Arena.”',
-      COSMOSIS: '“Iternal Lord. Say it out loud once, so you are used to it. Then we go and find Cosmosis. Not today.”'
+      COSMOSIS: '“The thread ends at the Arena. Whatever is waiting on the sand tonight, we meet it together, Iternal Lord.”',
+      DONE: '“No seam in the sky this morning. I keep looking up anyway. So does everyone.”'
     },
     // 2.1 By the Sanctuary fountain, days after the cataclysm: the old orders' notice.
     notice: [
@@ -292,7 +293,49 @@
       { who: 'scene', shot: 'sky', mood: 'void', say: 'Far off, the pale seam in the sky gives one slow pulse, as if something on the other side has felt the bond too.' }
     ],
     lordsEnd: { kicker: 'Trial of Lords complete', title: 'The {iternalLord}',
-      sub: '{iternity} has bonded with Bob. Next: Cosmosis. That part of Act 2 is still to come. Until then the realms are yours.',
+      sub: '{iternity} has bonded with Bob. Next: Cosmosis. Talk to {outer} when you are ready to go after it.',
+      button: 'Keep exploring' },
+    // 2.6 Cosmosis and the rival. How the hunt plays, where it ends and the foil's ritual are PLACEHOLDERS (the storyboard
+    // says only that the foil bonded with Cosmosis in secret and that the bond is how it tracked the party).
+    // By the fountain: Bob and his Outer Knight work out that something has been leading Cosmosis to them.
+    hunt: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'The Hunt' }, hold: 2600, mood: 'night', shot: 'wide' },
+      { who: 'outer', shot: 'close', say: '“Every time we went looking for Cosmosis, it was already gone. Every time we stopped, it was already watching.”' },
+      { who: 'scene', shot: 'sky', enter: 'iternity', target: 'iternity', fx: 'glow', say: '{iternity} turns slowly over the fountain. The pale seam in the sky pulses, once, as if it heard its name.' },
+      { who: 'bob', shot: 'close', say: '“It pulsed in the Arena when I bonded. It pulsed on the road. It knows where we are.”' },
+      { who: 'outer', shot: 'two', say: '“Then something is telling it. Or someone. A bond runs both ways, Sir Bob. Follow the thread back.”' },
+      { who: 'scene', shot: 'push', target: 'iternity', say: '{iternity}’s light bends, thin as a hair, away from the sky and down into the city. Toward the Arena.' },
+      { who: 'bob', pose: 'step', shot: 'close', say: '“Tonight, then. Before it moves again.”' }
+    ],
+    huntEnd: { kicker: 'Act 2 · Cosmosis', title: 'The Thread',
+      sub: 'Something has been leading Cosmosis to Bob. The thread ends at the Sanctuary Arena. Go when you are ready.',
+      button: 'Keep exploring' },
+    // At the Arena, at night: the foil's reveal, just before the final fight.
+    reveal: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'Cosmosis and the Rival' }, hold: 2800, mood: 'night', shot: 'wide' },
+      { who: 'scene', shot: 'pan-left', say: 'The Arena is empty. On the broken sand, someone has drawn a ring of marks that glow the same pale colour as the seam.' },
+      { who: 'foil', enter: 'foil', shot: 'close', say: '{foil} stands in the middle of the ring. They do not look surprised.' },
+      { who: 'foil', shot: 'two', say: '“It looked at you. Every time. The Knights, the old orders, {iternity}. Nobody ever looked at me.”' },
+      { who: 'scene', shot: 'sky', enter: 'cosmosis', target: 'cosmosis', fx: ['tear', 'shake'], mood: 'void', say: 'The seam opens above them. Cosmosis looks down, and this time it is not looking at Bob.' },
+      { who: 'foil', shot: 'close', say: '“So I found something that looks at me. The ritual took a night. It has been with me ever since. Every road you took, it knew, because I knew.”' },
+      { who: 'bob', shot: 'close', say: '“The empty seat in the front row.”' },
+      { who: 'bob', shot: 'push', say: '“Of course... I was starting to trust you.”' },
+      { who: 'outer', shot: 'two', say: '“Enough talk. {foil}, step out of that ring.”' },
+      { who: 'foil', shot: 'low', fx: 'flash', say: '“Make me.”' }
+    ],
+    // After the final fight: Iternity and Cosmosis are both gone. What happens to the foil is a PLACEHOLDER.
+    finale: [
+      { who: 'scene', card: { kicker: 'Act 2 · Cosmosis', title: 'The Seam Closes' }, hold: 3000, mood: 'void', shot: 'wide' },
+      { who: 'scene', shot: 'sky', enter: ['cosmosis', 'iternity'], target: 'cosmosis', fx: ['flash', 'quake'], say: 'Cosmosis rises to tear the sky wider, and {iternity} goes up to meet it.' },
+      { who: 'scene', shot: 'sky', target: 'iternity', fx: 'glow', say: 'The two lights meet above the Arena and fold into each other, smaller and smaller, until there is only one bright point.' },
+      { who: 'scene', fx: ['blackout', 'mend'], say: 'Then there is nothing. No Cosmosis. No {iternity}. Only a night sky with no seam in it.' },
+      { who: 'bob', shot: 'close', mood: 'dawn', say: 'Bob is still holding his hand up, where the light used to settle. {starter} presses against his leg.' },
+      { who: 'foil', shot: 'two', pose: 'kneel', say: '{foil} sits in the broken ring with their head down, and says nothing at all.' },
+      { who: 'outer', shot: 'close', say: '“It is gone, Sir Bob. Both of them. Whatever you were bonded to, it spent itself so the sky could close.”' },
+      { who: 'bob', shot: 'push', say: '“Then I will still be here tomorrow. Someone has to clean the Arena steps.”' }
+    ],
+    act2End: { kicker: 'Act 2 complete', title: 'Cosmosis',
+      sub: '{iternity} and Cosmosis are gone, and the sky is whole again. Act 3 is still to come. Until then the realms are yours.',
       button: 'Keep exploring' }
   };
 

@@ -59,7 +59,7 @@ public final class CampaignItems {
         String rarity = switch (kind) {
             case WILD, RIVAL, AMBUSH, CHALLENGER -> rng.nextInt(10) < 8 ? "COMMON" : "RARE";
             case KNIGHT, TEMPLE, OUTER, ELDER -> rng.nextInt(10) < 3 ? "COMMON" : "RARE";
-            case LEGENDARY, AKHAR, LORD -> rng.nextInt(10) < 6 ? "RARE" : "EPIC";
+            case LEGENDARY, AKHAR, LORD, COSMOSIS -> rng.nextInt(10) < 6 ? "RARE" : "EPIC";
         };
         List<Item> pool = ALL.stream().filter(i -> i.rarity().equals(rarity)).toList();
         return pool.get(rng.nextInt(pool.size()));
