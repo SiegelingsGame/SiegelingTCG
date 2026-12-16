@@ -582,6 +582,13 @@
   }
 
   function applyRoster(data) {
+    // Suppress locked card previews for guests; the server still checks
+    // entitlement at start. Tutorial fixtures do not set loggedIn.
+    if (data.loggedIn === false) {
+      data = Object.assign({}, data, { knights: (data.knights || []).filter(function (k) {
+        return k.id === 'squire-bob' && k.selectable;
+      }) });
+    }
     state.roster = data;
     renderSiegeAccount();
     // The roster lands on the mode step; fetching the knight cards and the
@@ -620,7 +627,7 @@
     var status = $('siegeAccountStatus');
     var roster = state.roster;
     if (!status || !roster) return;
-    status.textContent = !roster.loggedIn ? 'Guest · sign in for your collection and unlocks'
+    status.textContent = !roster.loggedIn ? 'Guest · Squire Bob only. Sign in for more SiegeKnights.'
       : roster.accountReady === false ? 'Account data could not load. Refresh to restore your unlocks.'
       : (roster.accountName || 'Signed in') + ' · ' + Number(roster.gold || 0).toLocaleString() + ' Siegecoins';
     if ($('wtrayAccount')) $('wtrayAccount').textContent = status.textContent;

@@ -42,11 +42,42 @@ class SiegeWeeklyChallengeTest {
         assertEquals(SiegeService.WEEKLY_TEAM_SIZE, ids(a).stream().distinct().count(), "no Siegeling twice");
     }
 
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.sieglings.service.AccountService accounts;
+
+    @Autowired
+    private SiegeContentService content;
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void guestRosterAndDirectStandardStartAllowOnlyBob() {
+        var knights = (List<Map<String, Object>>) siegeService.roster(null).get("knights");
+        assertEquals(List.of("squire-bob"), knights.stream()
+                .filter(k -> Boolean.TRUE.equals(k.get("selectable"))).map(k -> k.get("id")).toList());
+        var other = content.selectableKnights().stream()
+                .filter(k -> !"squire-bob".equals(k.getId())).findFirst().orElseThrow();
+        var warband = SiegeStarterTestSupport.starterIds(content, other,
+                SiegeStarterTestSupport.freeSelectable(content).getFirst());
+        var rejection = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> siegeService.newRun(null, other.getId(), warband, "STANDARD"));
+        assertTrue(rejection.getMessage().contains("Squire Bob"));
+    }
+
+    @Test
+    void guestsMustSignInToStartTheFeaturedTeam() {
+        var error = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> siegeService.newWeeklyRun(null));
+        assertTrue(error.getMessage().contains("Sign in"));
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void twoChallengeRunsOpenOnTheSameMapLandAndTeam() {
-        Map<String, Object> first = siegeService.newWeeklyRun(null);
-        Map<String, Object> second = siegeService.newWeeklyRun(null);
+        var player = new com.sieglings.persistence.entity.AccountUser();
+        player.setId("weekly-test");
+        org.mockito.Mockito.when(accounts.findUser("Bearer weekly-test")).thenReturn(player);
+        Map<String, Object> first = siegeService.newWeeklyRun("Bearer weekly-test");
+        Map<String, Object> second = siegeService.newWeeklyRun("Bearer weekly-test");
 
         assertNotEquals(first.get("token"), second.get("token"));
         assertEquals("ENDLESS", first.get("mode"));

@@ -201,6 +201,9 @@ public class CardOverrideEditorService {
         metadata.put("notchDirections", enumNames(NotchDirection.values()));
         metadata.put("reactions", enumNames(Reaction.values()));
         metadata.put("trainers", buildTrainers());
+        metadata.put("guestKnightId", AccountService.GUEST_KNIGHT_ID);
+        metadata.put("starterKnightIds", AccountService.STARTER_KNIGHT_IDS);
+        metadata.put("trainerActionArt", Map.of("tweeg", TrainerCatalogService.TWEEG_ACTION_ART));
         metadata.put("deckRules", buildDeckRules());
         metadata.put("effectTypes", buildEffectTypes());
         metadata.put("targetRules", buildTargetRules());

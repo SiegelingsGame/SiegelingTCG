@@ -91,7 +91,8 @@ public class AuthController {
             AccountService.SessionView session = accountService.register(
                     (String) req.get("email"),
                     (String) req.get("password"),
-                    (String) req.get("displayName")
+                    (String) req.get("displayName"),
+                    AccountService.requireStarterKnight(req.get("starterKnightId"))
             );
             sessionCookieService.setSession(response, session.token());
             return buildProfileResponse(session.user(), session.token());
@@ -363,11 +364,13 @@ public class AuthController {
         if (token != null) {
             response.put("token", token);
         }
-        response.put("user", Map.of(
+        Map<String, Object> userView = new LinkedHashMap<>(Map.of(
                 "id", user.getId(),
                 "email", user.getEmail(),
                 "displayName", user.getDisplayName()
         ));
+        if (user.getStarterKnightId() != null) userView.put("starterKnightId", user.getStarterKnightId());
+        response.put("user", userView);
         response.put("friends", friendsF.join());
         response.put("incomingFriendRequests", incomingF.join());
         response.put("outgoingFriendRequests", outgoingF.join());

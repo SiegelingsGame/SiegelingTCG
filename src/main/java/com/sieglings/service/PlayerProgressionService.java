@@ -140,7 +140,8 @@ public class PlayerProgressionService {
             created.setGold(STARTING_GOLD);
             return store.save(created);
         });
-        if (ensureStarterTrainer(progression)) {
+        if (user.getStarterKnightId() != null ? ensureChosenStarterTrainer(progression, user.getStarterKnightId())
+                : ensureStarterTrainer(progression)) {
             progression.setUpdatedAt(Instant.now());
             store.save(progression);
         }
@@ -163,6 +164,15 @@ public class PlayerProgressionService {
             return false;
         }
         grantTrainer(progression, starterTrainer);
+        return true;
+    }
+
+    private boolean ensureChosenStarterTrainer(PlayerProgressionEntity progression, String id) {
+        if (progression.getTrainerLevels().containsKey(id)) return false;
+        TrainerCard trainer = cardDefinitionService.getTrainerOptions().stream()
+                .filter(card -> id.equals(card.getId())).findFirst().orElse(null);
+        if (trainer == null) return false;
+        grantTrainer(progression, trainer);
         return true;
     }
 
@@ -200,10 +210,8 @@ public class PlayerProgressionService {
             progression.setStarterPackId(result.pack().id());
             // Grant the SiegeKnight matching the player's starting element for free.
             TrainerGrantOutcome trainerOutcome = null;
-            TrainerCard starterTrainer = starterTrainerForPack(result.pack().id());
+            TrainerCard starterTrainer = user.getStarterKnightId() == null ? starterTrainerForPack(result.pack().id()) : null;
             if (starterTrainer != null) {
-                progression.setTrainerLevels(new LinkedHashMap<>());
-                progression.setTrainerPoints(new LinkedHashMap<>());
                 trainerOutcome = grantTrainer(progression, starterTrainer);
             }
             addPackHistory(progression, result, outcomes, trainerOutcome, 0, "STARTER", null);

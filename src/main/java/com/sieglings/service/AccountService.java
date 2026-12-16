@@ -73,8 +73,24 @@ public class AccountService {
     private String passwordResetCode;
 
     public SessionView register(String email, String password, String displayName) {
+        return register(email, password, displayName, null);
+    }
+
+    public static final String GUEST_KNIGHT_ID = "squire-bob";
+    public static final java.util.Set<String> STARTER_KNIGHT_IDS = java.util.Set.of("glacia", "ser-airek", "pyla", "tweeg");
+
+    public static String requireStarterKnight(Object choice) {
+        String id = choice instanceof String raw ? raw.trim().toLowerCase(java.util.Locale.ROOT) : "";
+        if (!STARTER_KNIGHT_IDS.contains(id)) {
+            throw new IllegalArgumentException("Choose Glacia, Ser Airek, Lady Pyla, or Tweeg as your starter SiegeKnight.");
+        }
+        return id;
+    }
+
+    public SessionView register(String email, String password, String displayName, String starterKnightId) {
         String normalizedEmail = normalizeEmail(email);
         validatePassword(password);
+        if (starterKnightId != null) starterKnightId = requireStarterKnight(starterKnightId);
         if (userStore.findById(normalizedEmail).isPresent()) {
             throw new IllegalArgumentException("That email is already registered.");
         }
@@ -85,6 +101,7 @@ public class AccountService {
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setDisplayName(normalizeDisplayName(displayName, normalizedEmail));
         user.setCreatedAt(Instant.now());
+        user.setStarterKnightId(starterKnightId);
         userStore.save(user);
 
         return createSession(user);

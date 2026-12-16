@@ -4304,6 +4304,13 @@
         refs.deckJsonPreview.value = deck ? JSON.stringify(buildExportDeck(deck), null, 2) : "";
     }
 
+    function signupKnightLabel(trainer) {
+        if (!trainer) return "";
+        if (trainer.id === state.metadata?.guestKnightId) return "Guest default";
+        if (state.metadata?.starterKnightIds?.includes(trainer.id)) return "Signup choice";
+        return "";
+    }
+
     function renderTrainerList() {
         if (state.editorPage !== "TRAINERS") {
             return;
@@ -4322,7 +4329,7 @@
                         <strong>${escapeHtml(trainer.name || "Unnamed Siegeknight")}</strong>
                         <span class="summary-badge">${escapeHtml(statusBadge)} | ${escapeHtml(trainer.tier || "Tier")}</span>
                     </div>
-                    <div class="card-meta">${escapeHtml(`${formatEnumLabel(trainer.rarity)} | ${formatEnumLabel(trainer.element)}${trainer.oncePerGame ? " | Once Per Game" : ""}`)}</div>
+                    <div class="card-meta">${escapeHtml(`${formatEnumLabel(trainer.rarity)} | ${formatEnumLabel(trainer.element)}${trainer.oncePerGame ? " | Once Per Game" : ""}${signupKnightLabel(trainer) ? " | " + signupKnightLabel(trainer) : ""}`)}</div>
                     <div class="card-id">${escapeHtml(trainer.id || "missing-id")}</div>
                 </div>
             `;
@@ -4348,7 +4355,11 @@
         setInputValue(refs.trainerIdInput, trainer.id);
         setInputValue(refs.trainerTierInput, trainer.tier);
         setInputValue(refs.trainerNameInput, trainer.name);
+        const signupLabel = signupKnightLabel(trainer);
         refs.trainerActiveCheckbox.checked = Boolean(trainer.active);
+        refs.trainerActiveCheckbox.disabled = Boolean(signupLabel);
+        refs.trainerActiveCheckbox.title = signupLabel ? "Required by the account and guest starter rules" : "";
+        refs.trainerIdInput.readOnly = Boolean(signupLabel);
         refs.trainerOncePerGameCheckbox.checked = Boolean(trainer.oncePerGame);
         if (refs.trainerHolographicCheckbox) {
             refs.trainerHolographicCheckbox.checked = Boolean(trainer.holographic);
@@ -4451,6 +4462,8 @@
             refs.trainerSummaryPanel.innerHTML = `<div class="validation-empty">Select a Siegeknight to see its summary.</div>`;
             return;
         }
+        const signupLabel = signupKnightLabel(trainer);
+        const actionArt = state.metadata?.trainerActionArt?.[trainer.id];
         refs.trainerSummaryPanel.innerHTML = `
             <div class="summary-card-shell">
                 <div class="summary-top">
@@ -4461,12 +4474,17 @@
                     <span class="summary-badge">${trainer.active ? "Active" : "Inactive"}</span>
                 </div>
                 <div class="stat-strip">
+                    ${signupLabel ? `<span class="stat-chip">${escapeHtml(signupLabel)}</span>` : ""}
                     <span class="stat-chip">Tier: ${escapeHtml(trainer.tier || "SiegeKnight")}</span>
                     <span class="stat-chip">Element: ${escapeHtml(formatEnumLabel(trainer.element))}</span>
                     <span class="stat-chip">Rarity: ${escapeHtml(formatEnumLabel(trainer.rarity))}</span>
                     <span class="stat-chip">${trainer.oncePerGame ? "Active is once per game" : "Active can be used each turn"}</span>
                 </div>
             </div>
+            ${actionArt ? `<details class="summary-ability">
+                <summary>View action art</summary>
+                <img src="${escapeHtml(actionArt)}" alt="${escapeHtml(trainer.name)} casting Sproutmend" width="160" height="240" loading="lazy" style="display:block;max-width:100%;height:auto;margin:8px auto 0">
+            </details>` : ""}
             <div class="summary-ability-list">
                 <div class="summary-ability">
                     <strong>Passive: ${escapeHtml(trainer.passiveAbility.name || "Unnamed Passive")}</strong>
@@ -4997,7 +5015,7 @@
         refs.clearDeckCardsBtn.disabled = !hasDeck;
         refs.duplicateTrainerBtn.disabled = !hasTrainer;
         if (refs.deleteTrainerBtn) {
-            refs.deleteTrainerBtn.disabled = !hasTrainer;
+            refs.deleteTrainerBtn.disabled = !hasTrainer || Boolean(signupKnightLabel(getSelectedTrainer()));
         }
         const saveDisabled = !canSaveCurrentData() || (!state.liveEditingEnabled && hasErrors) || !state.dirty;
         refs.saveProjectBtn.disabled = saveDisabled;

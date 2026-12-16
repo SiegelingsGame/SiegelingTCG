@@ -156,7 +156,7 @@ public class SiegeService {
         List<Map<String, Object>> knights = new ArrayList<>();
         for (TrainerCard k : content.selectableKnights()) {
             AbilitySpec active = content.knightActiveSpec(k);
-            boolean starter = content.isExpeditionKnightStarter(k);
+            boolean starter = isFreeKnight(k, user);
             boolean owned = progression != null && progression.getTrainerLevels().containsKey(normalizeKnightId(k.getId()));
             boolean unlocked = starter || (progression != null && progressionService != null
                     && progressionService.isSiegeKnightUnlocked(progression, k.getId()));
@@ -378,7 +378,7 @@ public class SiegeService {
         }
         TrainerCard knight = content.findKnight(knightId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown SiegeKnight."));
-        if (content.isExpeditionKnightStarter(knight)) {
+        if (isFreeKnight(knight, user)) {
             throw new IllegalArgumentException(knight.getName() + " is already available for expeditions.");
         }
         PlayerProgressionEntity progression = loadProgression(user);
@@ -544,8 +544,16 @@ public class SiegeService {
         return ownsCard ? "BUY" : "OWN_CARD";
     }
 
+    private boolean isFreeKnight(TrainerCard knight, AccountUser user) {
+        String id = normalizeKnightId(knight.getId());
+        if (AccountService.GUEST_KNIGHT_ID.equals(id)) return true;
+        if (user == null) return false;
+        return user.getStarterKnightId() != null ? id.equals(user.getStarterKnightId())
+                : content.isExpeditionKnightStarter(knight);
+    }
+
     private boolean isKnightSelectable(TrainerCard knight, AccountUser user, PlayerProgressionEntity progression) {
-        if (content.isExpeditionKnightStarter(knight)) {
+        if (isFreeKnight(knight, user)) {
             return true;
         }
         if (user == null || progression == null || progressionService == null) {
@@ -623,7 +631,9 @@ public class SiegeService {
         }
         PlayerProgressionEntity progression = loadProgression(user);
         if (!isKnightSelectable(knight, user, progression)) {
-            throw new IllegalArgumentException(knight.getName() + " is locked — unlock them with Siegecoins first.");
+            throw new IllegalArgumentException(user == null
+                    ? "Guests play as Squire Bob. Sign in to use other SiegeKnights."
+                    : knight.getName() + " is locked — unlock them with Siegecoins first.");
         }
         boolean startersConfigured = content.expeditionStartersConfigured();
 
@@ -816,13 +826,16 @@ public class SiegeService {
 
     /** Starts (replacing any earlier attempt this week) the caller's Weekly Challenge run. */
     Map<String, Object> newWeeklyRun(String authorizationHeader) {
+        AccountUser user = resolveUser(authorizationHeader);
+        if (user == null) {
+            throw new IllegalArgumentException("Sign in to play the Weekly Challenge with its featured SiegeKnight.");
+        }
         String week = weekId(java.time.Instant.now());
         WeeklyTeam team = weeklyTeam(week);
-        AccountUser user = resolveUser(authorizationHeader);
         purgeStale();
         String token = generateToken();
         SiegeRun run = new SiegeRun(token);
-        run.setOwnerId(user == null ? "" : user.getId());
+        run.setOwnerId(user.getId());
         run.setSeed(weeklySeed(week));
         run.setChallengeWeek(week);
         // Level 1 for everyone: the board measures the run, not the account.
