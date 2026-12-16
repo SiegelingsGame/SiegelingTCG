@@ -4223,6 +4223,8 @@
   // ---- Event ------------------------------------------------------------
   function renderEventSwap(run, scene) {
     showScreen('eventScreen');
+    // The default event monolith would hide the originating encounter's emblem.
+    if (window.SiegeStage) window.SiegeStage.hide();
     $('eventScreen').classList.add('event-recruiting');
     $('eventParty').innerHTML = '';
     $('eventIcon').innerHTML = pxIcon(eventIconKey(scene.title), scene.icon || '❔');

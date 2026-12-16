@@ -55,7 +55,10 @@ try {
   assert.equal(await stage.getAttribute('data-land-location'),theme.land+'-'+theme.art);
   await p.getByRole('button',{name:'Swap out Fawny',exact:true}).first().click();
   assert.equal(chosen,null,'selecting a portrait must not commit');
-  if (process.env.SIEGE_SWAP_SHOTS) await p.screenshot({path:process.env.SIEGE_SWAP_SHOTS+'/'+width+'.png'});
+  if (process.env.SIEGE_SWAP_SHOTS) {
+   await p.waitForFunction(() => [...document.querySelectorAll('.wanderer-panel img')].every(img => img.complete && img.naturalWidth));
+   await p.screenshot({path:process.env.SIEGE_SWAP_SHOTS+'/'+width+'.png'});
+  }
   if(width===375) {
    await p.getByRole('button',{name:'Keep Warband & Take Gift'}).click();
    await p.locator('#mapScreen').waitFor();
