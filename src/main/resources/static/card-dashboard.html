@@ -28,7 +28,7 @@
          and before card-dashboard.css so the dashboard's own chrome rules stay
          authoritative. -->
     <link rel="stylesheet" href="/css/style.css?v=343">
-    <link rel="stylesheet" href="/css/card-dashboard.css?v=60">
+    <link rel="stylesheet" href="/css/card-dashboard.css?v=61">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
 </head>
 <body>
@@ -122,8 +122,13 @@
         <button class="page-tab" id="showEventsBtn" type="button" data-editor-page="EVENTS">Events</button>
     </section>
 
-    <main class="workspace-grid" id="cardWorkspace">
-        <aside class="panel browser-panel">
+    <main class="workspace-grid" id="cardWorkspace" data-card-view="browse">
+        <nav class="card-workspace-nav" aria-label="Card workspace">
+            <button type="button" data-card-view-to="browse" aria-controls="dashboardCardBrowse" aria-pressed="true">Browse</button>
+            <button type="button" data-card-view-to="edit" aria-controls="dashboardCardEdit" aria-pressed="false">Edit</button>
+            <button type="button" data-card-view-to="review" aria-controls="dashboardCardReview" aria-pressed="false">Preview</button>
+        </nav>
+        <aside class="panel browser-panel" id="dashboardCardBrowse" data-fixed-workbench>
             <div class="panel-heading">
                 <div>
                     <div class="section-kicker">Browse</div>
@@ -137,13 +142,15 @@
                 </div>
             </div>
             <div class="browser-filters">
-                <input id="cardSearchInput" type="search" placeholder="Search by name or id">
-                <select id="elementFilterSelect"></select>
+                <input id="cardSearchInput" type="search" aria-label="Search by name or ID" placeholder="Search by name or ID">
+                <select id="elementFilterSelect" aria-label="Filter by element"></select>
                 <select class="hidden" id="actionTypeFilterSelect">
                     <option value="ALL">All Action Cards</option>
                     <option value="SPELL">Strategies Only</option>
                     <option value="TRAP">Deceptions Only</option>
                 </select>
+                <details class="card-advanced-filters" id="dashboardAdvancedFilters">
+                    <summary><strong>Advanced filters</strong><span id="dashboardFilterCount">Rarity, move energy &amp; notches</span></summary>
                 <div class="siegling-filters" id="sieglingFilterRow">
                     <select id="rarityFilterSelect" aria-label="Filter by rarity"></select>
                     <select id="notchCountFilterSelect" aria-label="Filter by active notch count"></select>
@@ -160,25 +167,31 @@
                         </div>
                     </div>
                 </div>
+                </details>
             </div>
-            <div class="card-list" id="cardList"></div>
+            <div class="card-results-line"><p id="dashboardCardResults" role="status"></p><span>Pick a card to edit</span></div>
+            <div class="card-list" id="cardList" role="region" aria-label="Matching cards"></div>
         </aside>
 
-        <section class="editor-column">
-            <div class="panel editor-panel" id="cardEditorPanel">
+        <section class="editor-column" id="dashboardCardEdit">
+            <div class="panel editor-panel" id="cardEditorPanel" data-fixed-workbench>
                 <div class="panel-heading">
                     <div>
                         <div class="section-kicker">Edit</div>
-                        <h2>Card Editor</h2>
+                        <h2 id="dashboardCardEditorHeading" tabindex="-1">Card Editor</h2>
                     </div>
                     <button class="btn btn-danger" id="deleteCardBtn" type="button">Delete Card</button>
                 </div>
 
                 <div class="empty-state" id="emptyEditorState">
-                    Select a card on the left or create a new one to start editing.
+                    Choose a card in Browse or create a new one to start editing.
                 </div>
 
                 <div class="editor-content hidden" id="cardEditorContent">
+                    <div class="selected-card-overview" id="dashboardSelectedOverview"></div>
+                    <details class="card-editor-group" data-desktop-open open>
+                        <summary><strong>Card details</strong><span>Identity, rarity &amp; description</span></summary>
+                        <div class="card-editor-group-body">
                     <section class="form-section">
                         <h3>Identity</h3>
                         <div class="form-grid">
@@ -216,6 +229,11 @@
                         </div>
                     </section>
 
+                        </div>
+                    </details>
+                    <details class="card-editor-group" data-desktop-open open>
+                        <summary><strong>Battle setup</strong><span id="dashboardBattleGroupHint">Stats, cost &amp; notches</span></summary>
+                        <div class="card-editor-group-body">
                     <section class="form-section" id="sieglingStatsSection">
                         <h3>Stats And Setup</h3>
                         <div class="form-grid">
@@ -295,6 +313,11 @@
                         <div class="notch-list" id="activeNotchList"></div>
                     </section>
 
+                        </div>
+                    </details>
+                    <details class="card-editor-group">
+                        <summary><strong id="dashboardEffectsGroupTitle">Moves</strong><span id="dashboardEffectsGroupHint">Assigned moves &amp; shared pool</span></summary>
+                        <div class="card-editor-group-body">
                     <section class="form-section hidden" id="sieglingMovesSection">
                         <div class="panel-heading sub-heading">
                             <div>
@@ -402,11 +425,14 @@
                             <div class="ability-helper ability-effect-note" id="abilityEffectHelper"></div>
                         </div>
                     </section>
+                        </div>
+                    </details>
                 </div>
             </div>
         </section>
 
-        <aside class="preview-column">
+        <aside class="preview-column" id="dashboardCardReview">
+            <div class="selected-card-overview card-review-overview" id="dashboardReviewOverview"></div>
             <div class="panel card-visual-panel">
                 <div class="panel-heading">
                     <div>
@@ -483,19 +509,17 @@
                 <div id="cardSummary" class="card-summary"></div>
             </div>
 
-            <div class="panel preview-panel">
-                <div class="panel-heading">
-                    <div>
-                        <div class="section-kicker">Export</div>
-                        <h2>JSON Preview</h2>
-                    </div>
+            <details class="panel preview-panel card-editor-group card-json-group">
+                <summary><strong>JSON preview</strong><span>Read-only export data</span></summary>
+                <div class="card-json-content">
+                    <label class="card-json-mode" for="jsonPreviewMode">Show</label>
                     <select id="jsonPreviewMode">
                         <option value="card">Selected Card</option>
                         <option value="all">Full File</option>
                     </select>
+                    <textarea id="jsonPreview" aria-label="JSON preview" readonly spellcheck="false"></textarea>
                 </div>
-                <textarea id="jsonPreview" readonly spellcheck="false"></textarea>
-            </div>
+            </details>
 
             <div class="panel validation-panel">
                 <div class="panel-heading">
@@ -1351,7 +1375,7 @@
 <script src="/js/game.js?v=403"></script>
 <script src="/js/card-binder-visual.js?v=38"></script>
 <script src="/js/dashboard-info.js?v=16"></script>
-<script src="/js/card-dashboard.js?v=79"></script>
+<script src="/js/card-dashboard.js?v=81"></script>
 <script src="/js/loading-art-admin.js?v=9"></script>
 <script src="/js/siege-class-admin.js?v=3"></script>
 <script src="/js/siege-item-admin.js?v=2"></script>

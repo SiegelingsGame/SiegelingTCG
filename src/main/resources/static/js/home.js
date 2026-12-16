@@ -111,9 +111,8 @@
     // backgrounds and pack reveals pick up the new files.
     const PACK_CARD_BACK_VERSION = 3;
     const ELEMENTAL_CARD_BACK_VERSION = 6;
-    // Starter SiegeKnights guests can command in Play. Keep in sync with
-    // GameController.GUEST_TRAINER_IDS and game.js.
-    const GUEST_TRAINER_IDS = new Set(['squire-bob', 'pyla', 'ser-airek']);
+    // Guests can only command Bob. Keep in sync with the server and Arena picker.
+    const GUEST_TRAINER_IDS = new Set(['squire-bob']);
     // Free main-four singleton decks — guests may browse only these card lists
     // in the Cards binder (full catalog requires sign-in).
     const FREE_DECK_ELEMENTS = new Set(['FIRE', 'ICE', 'EARTH', 'WIND']);
@@ -2210,8 +2209,7 @@
         }
         const allowed = freePresetDeckCardIdSet();
         const starterCards = catalog.filter((card) => allowed.has(String(card.id || '').toLowerCase()));
-        // Guests can already field the free starter knights in Play; keep those
-        // visible in Cards without pulling in the paid SiegeKnight roster.
+        // Keep the guest-playable knight visible alongside the free preset cards.
         const starterKnights = knights.filter((card) => GUEST_TRAINER_IDS.has(String(card.id || '').toLowerCase()));
         return [...starterCards, ...starterKnights];
     }
@@ -4973,11 +4971,11 @@
     window.addEventListener('orientationchange', handleBuilderViewportChange);
 
     function isTrainerOwned(trainerId) {
-        if (trainerOwnedLevel(trainerId) > 0) {
-            return true;
-        }
         if (!state.profile?.authenticated) {
             return GUEST_TRAINER_IDS.has(String(trainerId || '').toLowerCase());
+        }
+        if (trainerOwnedLevel(trainerId) > 0) {
+            return true;
         }
         const trainer = (state.options?.trainers || []).find(item => String(item?.id || '').toLowerCase() === String(trainerId || '').toLowerCase());
         return !!trainer && trainer.owned === true;

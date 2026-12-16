@@ -10321,7 +10321,7 @@
   var ROOM_MATCH_KEY = 'sieglingsMultiplayerSession';
   var ROOM_PENDING_KEY = 'sieglingsPendingLoadout';
   var ROOM_NAME_KEY = 'sieglingsPlayerName';
-  var GUEST_KNIGHTS = ['squire-bob', 'pyla', 'ser-airek'];
+  var GUEST_KNIGHTS = ['squire-bob'];
   var roomPoll = null;
   var roomTick = null;
   var rv = null;
