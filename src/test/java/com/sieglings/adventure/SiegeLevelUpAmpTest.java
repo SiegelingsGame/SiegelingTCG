@@ -149,6 +149,27 @@ class SiegeLevelUpAmpTest {
         assertNull(ampChoice(after), "one Siegeling, one pick — the offer is spent");
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void warbandMoveSheetIncludesAddedCardWithItsSwapAmplification() {
+        String token = startRunInBattle();
+        SiegeRun run = siegeService.lookup(token).orElseThrow();
+        Combatant hero = run.getParty().getFirst();
+        AbilitySpec swap = new AbilitySpec(SWAP_MOVE_ID, "Move Link ★", Element.NEUTRAL, Effect.SWAP, 0,
+                TargetKind.ALLY_SINGLE, 1, "Trade notches with an ally.");
+        AbilitySpec amplified = swap.with(swap.name(), swap.value(), swap.target(), swap.actionCost(),
+                AmpRider.HEAL, 3, swap.mods(), swap.infuse());
+        run.getDeckTemplates().add(new SiegeCard(hero.getId() + "-swap", hero.getId(), amplified));
+
+        List<Map<String, Object>> party = (List<Map<String, Object>>) siegeService.serialize(run).get("party");
+        Map<String, Object> member = party.stream().filter(p -> hero.getId().equals(p.get("id"))).findFirst().orElseThrow();
+        List<Map<String, Object>> moves = (List<Map<String, Object>>) member.get("cards");
+        Map<String, Object> extra = moves.stream().filter(m -> "Move Link ★".equals(m.get("name"))).findFirst().orElseThrow();
+        assertEquals("HEAL", extra.get("rider"));
+        assertEquals(3, extra.get("riderValue"));
+        assertEquals(1, extra.get("actionCost"));
+    }
+
     /**
      * The picker draws the real cards: each option carries the move's face now
      * and after the amp, and a new-card reward carries the face it will have in

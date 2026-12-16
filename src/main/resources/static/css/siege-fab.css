@@ -1483,3 +1483,89 @@ body.siege-fab.sfab-detail-open #invOverlay .inv-prompt { margin-inline: 3px; }
   #invOverlay .inv-pack-remove { min-width: 28px; }
   #invOverlay .inv-held-label { gap: 2px; }
 }
+
+/* Shared by the Warband tray and its move sheet (including the desktop modal). */
+.siege-equipped {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border: 1px solid #d8b87670;
+  border-radius: 7px;
+  padding: 3px 7px;
+  color: #f7dfb0;
+  background: #6a481e30;
+  font: 750 11px/1.2 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.siege-equipped small {
+  color: #f6cd81;
+  font: 800 9px/1 system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.siege-equipped-icon { flex: none; line-height: 1; }
+.siege-equipped-icon .px-icon { width: 15px; height: 15px; vertical-align: middle; }
+.sfab-wrow .siege-equipped { justify-self: start; margin-top: 3px; }
+.siege-equipped-effect { display: block; margin-top: 3px; color: #ddd9ed; font-weight: 500; }
+#unitModalBody .siege-equipped { margin-top: 9px; padding: 6px 8px; }
+.siege-gear-empty { margin: 8px 0 0; color: #c5c3dd; font: 600 11px/1.25 system-ui, sans-serif; }
+.um-move-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.um-upgrade-tag {
+  display: inline-block;
+  padding: 2px 5px;
+  border: 1px solid #8ae1cc72;
+  border-radius: 999px;
+  color: #9df1d6;
+  background: #247b6d30;
+  font: 800 9px/1.15 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.um-move-upgrade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+  margin-top: 5px;
+  padding: 4px 6px;
+  border-left: 2px solid #79d9bc;
+  border-radius: 5px;
+  color: #d3f4ec;
+  background: #20745e27;
+  font: 600 11px/1.3 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.um-move-upgrade b { color: #9df1d6; }
+
+/* Collapse by Siegeling so a full deck can be scanned from its roster first. */
+.sfab-deck-group:not(.is-knight) {
+  display: block;
+  margin-top: 5px;
+  padding: 0;
+  border: 1px solid #d8b87658;
+  border-radius: 11px;
+  background: #1016326c;
+}
+.sfab-deck-group > summary {
+  list-style: none;
+  min-height: 48px;
+  padding: 7px 8px;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.sfab-deck-group > summary::-webkit-details-marker { display: none; }
+.sfab-deck-group > summary:focus-visible { outline: 2px solid #ffe3a2; outline-offset: -2px; }
+.sfab-deck-group[open] > summary { border-bottom: 1px solid #d8b87658; border-radius: 10px 10px 0 0; }
+.sfab-deck-identity { display: grid; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sfab-deck-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; }
+.sfab-deck-identity .siege-equipped { justify-self: start; text-align: left; }
+.sfab-deck-count { flex: none; white-space: nowrap; }
+.sfab-deck-chevron { display: block; color: #f7d290; font-size: 20px; line-height: .9; }
+.sfab-deck-group[open] .sfab-deck-chevron { transform: rotate(90deg); }
+.sfab-deck-moves { display: grid; gap: 6px; }
+.sfab-deck-group:not(.is-knight) .sfab-deck-moves { padding: 6px; }
+.sfab-deck-moves .sfab-qhead, .sfab-deck-moves .sfab-qline { flex-wrap: wrap; }
+.sfab-deck-mods { color: #9df1d6; font: 750 10px/1.2 system-ui, sans-serif; }
+/* Keep a status percentage with its label when a move wraps on a small phone. */
+#unitModal .um-status, .sfab-deck-moves .um-status { display: inline-block; white-space: nowrap; }
+#unitModal .um-card-main { min-width: 0; }

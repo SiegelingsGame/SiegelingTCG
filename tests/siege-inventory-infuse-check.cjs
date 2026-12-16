@@ -39,6 +39,16 @@ const ampChoice = {
     {id:'n',moveName:'Ember Strike',element:'FIRE',faceFrom:embers,faceTo:{...embers,value:6}}
   ]
 };
+run.party[1].cards = [
+  {...infused,name:'Embers ★',description:'Deal 3 Fire Damage',mods:[{...infused.mods[0],short:'+Rust status'}]},
+  {...embers,name:'Fire Burst +',value:11,actionCost:2},
+  {name:'Move Link ★',element:'NEUTRAL',effect:'SWAP',target:'ALLY_SINGLE',value:0,actionCost:1,rider:'HEAL',riderValue:3},
+  {...embers,name:'Cinder Wake',value:8,actionCost:1}
+];
+run.party[0].cards = [embers];
+run.knight.activeSpec = {name:'Squire Bob: Pep Talk',element:'NEUTRAL',effect:'HEAL',target:'ALLY_SINGLE',value:4,actionCost:2};
+run.knight.passiveName = 'Marshal';
+run.knight.passive = 'Mustering your warband.';
 async function check() {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try {
@@ -76,6 +86,79 @@ async function check() {
       await p.goto(base+'/adventure.html');
       await p.locator('#resumeContinueBtn').first().click();
       const portrait = width < height;
+      const moves = p.locator('#unitModal');
+      const closeDetail = p.locator(portrait ? '#detailCloseBtn' : '#unitModalClose');
+      if (portrait) {
+        await p.locator('#sfabKeyBtn').click();
+        const row = p.locator('.sfab-wrow').filter({hasText:'Sundile'});
+        assert.match(await row.locator('.siege-equipped').textContent(), /Equipped Evolution 2 Sigil/);
+        assert.equal(await p.locator('.sfab-wrow').filter({hasText:'Draco'}).locator('.siege-equipped').count(),0);
+        if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/warband-'+width+'.png'});
+        await row.click();
+      } else {
+        await p.locator('#partyStrip .party-chip').filter({hasText:'Sundile'}).click();
+      }
+      await moves.waitFor();
+      assert.match(await moves.locator('.siege-equipped').textContent(), /Allows a third-stage evolution/);
+      assert.equal(await moves.locator('.um-card').count(),4);
+      assert.match(await moves.getByText('Cinder Wake',{exact:false}).textContent(), /Cinder Wake/);
+      assert.match(await moves.locator('.um-card').filter({hasText:'Embers'}).textContent(), /5 dmg.*20% Burn.*30% Rust.*Infuse/s);
+      assert.match(await moves.locator('.um-card').filter({hasText:'Fire Burst'}).textContent(), /Upgraded.*11 dmg · 2 AP/s);
+      assert.match(await moves.locator('.um-card').filter({hasText:'Move Link'}).textContent(), /Both allies heal 3 HP/);
+      assert.doesNotMatch(await moves.textContent(), /Deal 3 Fire Damage/);
+      if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/moves-'+width+'.png'});
+      await closeDetail.click();
+      if (portrait) {
+        await p.locator('.sn-fab').click();
+        await p.getByRole('button',{name:'War Deck',exact:true}).click();
+        const deck = p.locator('#mapMenu');
+        assert.equal(await deck.locator('details').count(),3);
+        assert.equal(await deck.locator('details[open]').count(),0);
+        const group = deck.locator('[data-deck-member="s"]');
+        const other = deck.locator('[data-deck-member="d"]');
+        assert.match(await group.locator('summary .siege-equipped').textContent(), /Evolution 2 Sigil/);
+        assert.equal(await group.getByRole('button',{name:/Cinder Wake/}).isVisible(),false);
+        await group.locator('summary').click();
+        await other.locator('summary').click();
+        assert.equal(await deck.locator('details[open]').count(),2);
+        await other.locator('summary').click();
+        assert.equal(await deck.locator('details[open]').count(),1);
+        const upgraded = group.getByRole('button',{name:/Embers.*Infuse/});
+        assert.match(await upgraded.textContent(), /30% Rust/);
+        if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/wardeck-'+width+'.png'});
+        await upgraded.click();
+        assert.match(await moves.textContent(), /Infuse.*Rust status/);
+        await p.locator('#detailBackBtn').click();
+        assert.equal(await deck.locator('details[open]').count(),1,'Back preserves the expanded Siegeling');
+        await group.getByRole('button',{name:/Cinder Wake/}).waitFor();
+        await group.locator('summary').click();
+        assert.equal(await group.getByRole('button',{name:/Cinder Wake/}).isVisible(),false);
+        await p.locator('#detailCloseBtn').click();
+        const trackTray = p.getByRole('dialog',{name:'Music'});
+        const menuMusic = async () => {
+          await p.locator('.sn-fab').click();
+          await p.locator('#mapMenu [data-act="music"]').click();
+          await trackTray.waitFor();
+        };
+        await menuMusic();
+        assert.match(await p.locator('#detailBackBtn').textContent(),/Back/);
+        assert.match(await p.locator('#detailCloseBtn').textContent(),/Close/);
+        assert.equal(await p.locator('#sfabItemsBtn').isVisible(),false);
+        assert.equal(await p.locator('#sfabKeyBtn').isVisible(),false);
+        await trackTray.getByRole('button',{name:'Show queue'}).click();
+        assert.equal(await trackTray.locator('[data-music-view]').getAttribute('aria-pressed'),'true');
+        assert.equal(await p.locator('#detailBackBtn').isVisible(),true);
+        if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/music-'+width+'.png'});
+        await p.locator('#detailBackBtn').click();
+        await trackTray.waitFor({state:'hidden'});
+        await p.locator('#mapMenu [data-act="deck"]').waitFor();
+        await p.locator('#mapMenu [data-act="music"]').click();
+        await trackTray.waitFor();
+        await p.locator('#detailCloseBtn').click();
+        await trackTray.waitFor({state:'hidden'});
+        assert.equal(await p.locator('#mapMenu').isVisible(),false);
+        await p.locator('#sfabItemsBtn').waitFor();
+      }
       await p.locator(portrait ? '#sfabItemsBtn' : '#inventoryBtn').click();
       const tray = p.getByRole('dialog',{name:'Warband Inventory'});
       await tray.waitFor();
@@ -130,7 +213,7 @@ async function check() {
       assert.ok(aboveSeal > .087, 'Infuse status should clear the bottom seal');
       if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/infuse-'+width+'.png'});
       assert.deepEqual(errors,[]);
-      console.log('Siege inventory and Infuse passed:',width,height);
+      console.log('Siege inventory, Warband, War Deck, Music, and Infuse passed:',width,height);
       await p.close();
     }
   } finally { await browser.close(); }
