@@ -146,13 +146,17 @@ class SiegeFullWarbandRecruitTest {
     @Test
     void foundryRecruitOffersSurviveCheckpointAndCannotBeTakenTwice() throws Exception {
         run.setInEvent(true);
+        run.setLand(SiegeLand.byId("metal"));
         run.setEventTitle("The Foundry Keeper");
+        run.setEventIcon("⚒️");
         run.getEventOptions().add(CampOption.event("e0", "RECRUIT_CHANCE", "Offer a place", "", 0, 0));
         assertNotNull(siegeService.eventChoose(token, "e0").get("broker"));
         assertEquals(content.partyMax(), run.getParty().size());
         String expectedId = run.getBrokerOptions().getFirst().sieglingId;
         SiegeRun restored = roundTrip();
         assertTrue(restored.isBrokerEncounter());
+        assertEquals(new SiegeRun.WandererScene("event", "The Foundry Keeper", "⚒️", "metal", "shelter"),
+                restored.getWandererScene());
         assertEquals(expectedId, restored.getBrokerOptions().getFirst().sieglingId);
         assertEquals(run.getGold(), restored.getGold());
 

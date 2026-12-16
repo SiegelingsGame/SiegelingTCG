@@ -15,15 +15,20 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH}
 try {
  for(const [width,height] of [[390,844],[375,667],[844,390]]) {
   const p = await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
-  let result=start, chosen=null;
+  const theme = width === 375
+   ? {source:'event',title:'The Fen Herbalist',icon:'🍄',land:'poison',art:'journey'}
+   : {source:'event',title:'The Foundry Keeper',icon:'⚒️',land:'metal',art:'shelter'};
+  const event = {...start,event:{...start.event,title:theme.title}};
+  const themedOffer = {...offer,broker:{...offer.broker,scene:theme}};
+  let result=event, chosen=null;
   p.on('pageerror', e=>console.error('page error:',e.message));
   await p.addInitScript(() => localStorage.setItem('siegeToken','t'));
   await p.route('**/api/siege/**',async route=>{
    const uri = new URL(route.request().url()).pathname;
-   if(uri.endsWith('/event/choose')) result = offer;
+   if(uri.endsWith('/event/choose')) result = themedOffer;
    if(uri.endsWith('/broker/hire')) {
     chosen=route.request().postDataJSON();
-    result={...offer,party:start.party.map(x=>x.id===chosen.replaceId?golork:x),recruit:{...golork,stage:1},broker:{...offer.broker,offers:offer.broker.offers.map(o=>({...o,used:true}))}};
+    result={...themedOffer,party:start.party.map(x=>x.id===chosen.replaceId?golork:x),recruit:{...golork,stage:1},broker:{...themedOffer.broker,offers:offer.broker.offers.map(o=>({...o,used:true}))}};
    }
    if (uri.endsWith('/broker/leave')) result={...start,event:null};
    await route.fulfill({json:uri.endsWith('/run/active')?{runs:[result]}:result});
@@ -35,7 +40,11 @@ try {
   await boot();
   console.log(width, await p.locator('.siege-screen:not(.hidden)').evaluateAll(xs=>xs.map(x=>x.id)));
   await p.getByRole('button',{name:'Offer a place'}).click({timeout:5000});
-  await p.getByRole('heading',{name:'Swap a Siegeling'}).waitFor();
+  await p.getByRole('heading',{name:theme.title}).waitFor();
+  await p.locator('.wanderer-incoming').waitFor();
+  const stage = p.locator('#eventScreen .location-stage');
+  assert.equal(await stage.getAttribute('data-land-location'),theme.land+'-'+theme.art);
+  assert.equal(await p.locator('#brokerScreen').isVisible(),false);
   assert.equal(await p.locator('.wanderer-incoming strong').textContent(),'Golork');
   assert.equal(await p.locator('.wanderer-slot').count(),3);
   assert.equal(await p.locator('.wanderer-slot img').count(),3);
@@ -43,6 +52,7 @@ try {
   assert.equal(await p.locator('#interactionResultScreen').isVisible(),false);
   await boot();
   console.log(width, await p.locator('.siege-screen:not(.hidden)').evaluateAll(xs=>xs.map(x=>x.id)));
+  assert.equal(await stage.getAttribute('data-land-location'),theme.land+'-'+theme.art);
   await p.getByRole('button',{name:'Swap out Fawny',exact:true}).first().click();
   assert.equal(chosen,null,'selecting a portrait must not commit');
   if (process.env.SIEGE_SWAP_SHOTS) await p.screenshot({path:process.env.SIEGE_SWAP_SHOTS+'/'+width+'.png'});

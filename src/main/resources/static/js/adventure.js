@@ -447,6 +447,11 @@
     if (!stage) return;
     var land = state.run && state.run.land;
     var kind = kinds[screenId];
+    var scene = state.run && state.run.broker && state.run.broker.encounter && state.run.broker.scene;
+    if (scene && (screenId === 'brokerScreen' || (screenId === 'eventScreen' && !state.run.event))) {
+      kind = ['journey', 'shelter', 'elite'].indexOf(scene.art) !== -1 ? scene.art : 'journey';
+      if (scene.land && /^[a-z]+$/.test(scene.land) && (!land || land.id !== scene.land)) land = { id: scene.land };
+    }
     var url = landLocationUrl(land, kind);
     if (!url) {
       stage.style.removeProperty('--location-land-art');
@@ -3928,9 +3933,13 @@
 
   // ---- broker stall (recruit or swap Siegelings) --------------------------
   function renderBroker() {
-    showScreen('brokerScreen');
     var run = state.run;
     var b = run.broker;
+    if (b.encounter && b.scene && b.scene.source === 'event') {
+      renderEventSwap(run, b.scene);
+      return;
+    }
+    showScreen('brokerScreen');
     $('brokerGold').textContent = '🪙 ' + (run.gold || 0);
     renderLocationParty('brokerParty', displayParty(run));
 
@@ -3953,6 +3962,7 @@
     var grid = $('brokerGrid'); grid.innerHTML = '';
     var wanderer = pendingWanderer(run);
     $('brokerScreen').classList.toggle('siege-wanderer', !!wanderer);
+    $('brokerScreen').classList.toggle('siege-battle-recruit', !!(b.encounter && b.scene && b.scene.source === 'battle'));
     if (wanderer) {
       renderWandererSwap(grid, run, wanderer);
       return;
@@ -4025,9 +4035,11 @@
   /** Event recruitment starts on the visual chooser, not on a dead-end outcome card. */
   function renderWandererSwap(grid, run, offer) {
     var b = run.broker;
-    $('brokerTitle').textContent = 'Swap a Siegeling';
-    $('brokerNote').textContent = 'Choose who leaves the warband, then confirm the swap.';
-    $('brokerLeaveBtn').textContent = 'Keep Warband & Take Gift';
+    if (grid.id === 'brokerGrid') {
+      $('brokerTitle').textContent = b.scene && b.scene.source === 'battle' ? b.scene.title : 'Swap a Siegeling';
+      $('brokerNote').textContent = 'Choose who leaves the warband, then confirm the swap.';
+      $('brokerLeaveBtn').textContent = 'Keep Warband & Take Gift';
+    }
     var picture = function (unit) {
       return unit.artUrl ? '<img ' + artImgAttrs(unit.artUrl, 240) + ' alt="">' : '<span>' + icon(unit.element) + '</span>';
     };
@@ -4209,7 +4221,29 @@
   }
 
   // ---- Event ------------------------------------------------------------
+  function renderEventSwap(run, scene) {
+    showScreen('eventScreen');
+    $('eventScreen').classList.add('event-recruiting');
+    $('eventParty').innerHTML = '';
+    $('eventIcon').innerHTML = pxIcon(eventIconKey(scene.title), scene.icon || '❔');
+    $('eventTitle').textContent = scene.title || 'Roadside Encounter';
+    $('eventGold').textContent = '🪙 ' + (run.gold || 0);
+    var box = $('eventChoices');
+    box.innerHTML = '';
+    var offer = pendingWanderer(run);
+    $('eventPrompt').textContent = offer
+      ? 'Your warband is full. Pick who leaves, then confirm the swap.'
+      : run.lastReward || 'The warband is ready to move on.';
+    if (offer) renderWandererSwap(box, run, offer);
+    var leave = el('button', 'siege-btn primary event-recruit-leave',
+      offer ? 'Keep Warband & Take Gift' : 'Continue');
+    leave.type = 'button';
+    leave.addEventListener('click', brokerLeave);
+    box.appendChild(leave);
+  }
+
   function renderEvent() {
+    $('eventScreen').classList.remove('event-recruiting');
     showScreen('eventScreen');
     var run = state.run, ev = run.event;
     renderLocationParty('eventParty', displayParty(run));

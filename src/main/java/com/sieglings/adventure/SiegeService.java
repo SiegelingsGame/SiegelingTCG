@@ -1555,6 +1555,7 @@ public class SiegeService {
                 s.put("wandererOffer", o.sieglingId);
                 s.put("wandererTaken", o.used);
                 s.put("wandererOutcome", run.getLastReward());
+                s.put("wandererScene", wandererScene(run));
                 if (run.getPendingRecruit() != null) s.put("wandererReveal", run.getPendingRecruit());
             });
         }
@@ -1941,6 +1942,11 @@ public class SiegeService {
             if (s.get("wandererOffer") instanceof String id) {
                 findRecruitCard(id).ifPresent(card -> {
                     openWandererEncounter(run, card);
+                    if (s.get("wandererScene") instanceof Map<?, ?> scene) {
+                        run.setWandererScene(new SiegeRun.WandererScene(str(scene.get("source")),
+                                str(scene.get("title")), str(scene.get("icon")),
+                                str(scene.get("land")), str(scene.get("art"))));
+                    }
                     if (Boolean.TRUE.equals(s.get("wandererTaken"))) {
                         run.getBrokerOptions().forEach(o -> o.used = true);
                     }
@@ -2187,6 +2193,7 @@ public class SiegeService {
     private void openBroker(SiegeRun run) {
         run.setInBroker(true);
         run.setBrokerEncounter(false);
+        run.setWandererScene(null);
         run.getBrokerOptions().clear();
         int oid = 0;
         boolean full = run.getParty().size() >= content.partyMax();
@@ -2212,9 +2219,23 @@ public class SiegeService {
     private void openWandererEncounter(SiegeRun run, SieglingCard s) {
         run.setInBroker(true);
         run.setBrokerEncounter(true);
+        run.setWandererScene(new SiegeRun.WandererScene("battle", "After the Battle", "⚔️",
+                run.getLand() == null ? null : run.getLand().id(), "elite"));
         run.getBrokerOptions().clear();
         run.getBrokerOptions().add(CampOption.broker("w0", s.getName(), s.getElement(), s.getCardArtUrl(), s.getId(), 0));
         run.getBrokerOptions().add(CampOption.merc("w1", s.getName(), s.getElement(), s.getCardArtUrl(), s.getId(), 0));
+    }
+
+    private Map<String, Object> wandererScene(SiegeRun run) {
+        SiegeRun.WandererScene scene = run.getWandererScene();
+        if (scene == null) return Map.of();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("source", scene.source());
+        result.put("title", scene.title());
+        result.put("icon", scene.icon());
+        result.put("land", scene.land());
+        result.put("art", scene.art());
+        return result;
     }
 
     /** Swap cost for a recruit offer: free from a wandering stranger, else the broker's rate. */
@@ -2338,6 +2359,7 @@ public class SiegeService {
         }
         run.setInBroker(false);
         run.setBrokerEncounter(false);
+        run.setWandererScene(null);
         run.getBrokerOptions().clear();
         SiegeNode node = run.currentNode();
         if (node != null) node.setCleared(true);
@@ -3967,6 +3989,12 @@ public class SiegeService {
                     Optional<SieglingCard> wanderer = content.randomStagedRecruit(names, rng(run), run.getLand());
                     if (wanderer.isPresent()) {
                         openWandererEncounter(run, wanderer.get());
+                        SiegeLand land = run.getLand();
+                        boolean local = land != null && land.eventTitle().equals(run.getEventTitle());
+                        String art = local && (land.feature() == NodeType.SMITH || land.feature() == NodeType.REST)
+                                ? "shelter" : "journey";
+                        run.setWandererScene(new SiegeRun.WandererScene("event", run.getEventTitle(),
+                                run.getEventIcon(), land == null ? null : land.id(), art));
                         run.setLastReward(wanderer.get().getName() + " wants to travel with you, but the warband is full.");
                     } else {
                         grantRandomItem(run);
@@ -4953,6 +4981,7 @@ public class SiegeService {
             broker.put("mercUnderContract", run.getMercenary() != null);
             broker.put("partyFull", partyFull);
             broker.put("encounter", encounter);
+            if (encounter) broker.put("scene", wandererScene(run));
             List<Map<String, Object>> offers = new ArrayList<>();
             for (CampOption o : run.getBrokerOptions()) {
                 Map<String, Object> om = new LinkedHashMap<>();

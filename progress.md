@@ -1,3 +1,5 @@
+- December 15, 2026 — Siege recruit scenes now inherit the originating encounter. Foundry Keeper retains its event title, icon and Ironhold shelter; other recruits reuse their own landmark or travel art and the encounter identity survives resume. Postbattle recruits use the battlefield scene rather than a merchant stall. Normal brokers are unchanged.
+
 - December 15, 2026 — Siege full-warband event recruits. The Foundry Keeper and other wanderer offers now open a portrait-based swap immediately instead of skipping to the map. Choose and confirm a specific departing Siegeling, take a temporary ally, or keep the warband and receive its existing parting gift. Offered and completed exchanges are checkpointed so a restart cannot lose the choice or roll it again. Added browser coverage for the Foundry outcome and Java checkpoint/swap regression coverage.
 
 Original prompt: Update the tutorials with the new fab layout for all modes

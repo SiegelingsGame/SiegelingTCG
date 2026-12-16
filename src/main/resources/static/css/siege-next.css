@@ -1689,3 +1689,9 @@ body #setupStepMode .mode-card.is-coming-soon::before {
 .wanderer-slot small { color: #e0c9f6; font-size: .66rem; }
 .wanderer-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }
 .wanderer-actions .siege-btn { min-height: 44px; }
+/* Recruit choices share the event stage instead of switching to the broker stall. */
+#eventScreen.event-recruiting .location-party,
+#brokerScreen.siege-battle-recruit .location-npc,
+#brokerScreen.siege-battle-recruit .location-art { display: none; }
+#eventScreen.event-recruiting #eventChoices { display: block; width: 100%; }
+#eventScreen.event-recruiting .event-recruit-leave { display: block; margin: .55rem auto 0; min-height: 44px; }
