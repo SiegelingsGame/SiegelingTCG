@@ -153,6 +153,10 @@
         cacheRefs();
         bindEvents();
         setupCollapsiblePanels();
+        if (compactCardWorkspace()) {
+            // Phones start at the group index instead of a screenful of inputs.
+            refs.cardWorkspace.querySelectorAll("[data-desktop-open]").forEach((group) => { group.open = false; });
+        }
         renderAll();
         loadCurrentData();
     }
@@ -171,6 +175,7 @@
 
         const panels = document.querySelectorAll(".panel");
         panels.forEach((panel) => {
+            if (panel.hasAttribute("data-fixed-workbench")) return;
             const heading = Array.from(panel.children).find((child) =>
                 child.classList && child.classList.contains("panel-heading"));
             if (!heading || heading.dataset.collapsible === "1") {
@@ -622,12 +627,19 @@
             renderPreview();
         });
 
+        const cardWorkspaceNav = refs.cardWorkspace.querySelector(".card-workspace-nav");
+        cardWorkspaceNav.addEventListener("click", (event) => {
+            const link = event.target.closest("[data-card-view-to]");
+            if (link) setCardWorkspaceView(link.dataset.cardViewTo, { scroll: true });
+        });
+
         refs.cardList.addEventListener("click", (event) => {
             const row = event.target.closest("[data-card-id]");
             if (!row) {
                 return;
             }
             const nextCardId = row.dataset.cardId;
+            const restoreFocus = document.activeElement === row;
             if (nextCardId !== state.selectedCardId) {
                 clearEphemeralCardArtPreview();
                 clearEphemeralHolographicCardArtPreview();
@@ -636,6 +648,11 @@
             state.cardArtPreviewVariant = "STANDARD";
             state.selectedAbilityIndex = 0;
             renderAll();
+            if (compactCardWorkspace()) {
+                setCardWorkspaceView("edit", { scroll: true, focusEditor: true });
+            } else if (restoreFocus) {
+                refs.cardList.querySelector(".card-row.active")?.focus({ preventScroll: true });
+            }
         });
 
         refs.cardArtControls?.addEventListener("change", (event) => {
@@ -1389,6 +1406,7 @@
         state.dirty = true;
         setStatus(`Created a new ${formatEnumLabel(card.cardType).toLowerCase()} draft.`, "warning");
         renderAll();
+        if (compactCardWorkspace()) setCardWorkspaceView("edit", { scroll: true, focusEditor: true });
     }
 
     function duplicateCard() {
@@ -1412,6 +1430,7 @@
         state.dirty = true;
         setStatus(`Duplicated ${card.name || card.id || "the card"}.`, "warning");
         renderAll();
+        if (compactCardWorkspace()) setCardWorkspaceView("edit", { scroll: true, focusEditor: true });
     }
 
     function deleteCard() {
@@ -3028,6 +3047,7 @@
 
     function setEditorPage(page) {
         state.dashboardSection = "CARDS";
+        if (page === "ACTION" || page === "SIEGLING") setCardWorkspaceView("browse");
         if (page === "ACTION") {
             state.editorPage = "ACTION";
         } else if (page === "DECKS") {
@@ -3494,31 +3514,121 @@
         return costs;
     }
 
+    let cardBrowserScroll = 0;
+    const compactCardWorkspace = () => window.matchMedia("(max-width: 1080px)").matches;
+
+    function setCardWorkspaceView(view, options = {}) {
+        const workspace = refs.cardWorkspace;
+        const current = workspace.dataset.cardView;
+        if (current === "browse" && view !== "browse") cardBrowserScroll = refs.cardList.scrollTop;
+        workspace.dataset.cardView = view;
+        workspace.querySelectorAll("[data-card-view-to]").forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.cardViewTo === view));
+        });
+        if (view === "browse" && current !== "browse") refs.cardList.scrollTop = cardBrowserScroll;
+        if (options.scroll && current !== view) workspace.scrollIntoView({ block: "start" });
+        if (options.focusEditor) {
+            workspace.querySelector("#dashboardCardEditorHeading").focus({ preventScroll: true });
+        }
+    }
+
+    function formatCardListType(type) {
+        return type === "SPELL" ? "Strategy" : type === "TRAP" ? "Deception" : "Siegeling";
+    }
+
+    function cardCostLabel(amount, element) {
+        const cost = Number(amount) || 0;
+        return cost > 0 ? `${cost} ${formatEnumLabel(element)}` : "0";
+    }
+
+    function cardListFacts(card) {
+        const type = card.cardType;
+        if (type === "TRAP") {
+            return [["Trigger", cardCostLabel(card.trapBucketAmount, card.trapBucketElement || card.element)],
+                ["Effects", card.abilities.length]];
+        }
+        const facts = [["Cost", cardCostLabel(card.costAmount, card.costElement || card.element)]];
+        if (type === "SIEGLING") {
+            facts.push(["HP", card.health], ["Speed", card.speed], ["Moves", (card.moveIds || []).length]);
+        } else {
+            if (card.requiredComboSize > 0) facts.push(["Combo", `${card.requiredComboSize}${card.requiredComboSignature ? ` · ${card.requiredComboSignature}` : ""}`]);
+            if (card.requiredReaction) facts.push(["Needs", formatEnumLabel(card.requiredReaction)]);
+            facts.push(["Effects", card.abilities.length]);
+        }
+        return facts;
+    }
+
+    function cardListFactsMarkup(card) {
+        return cardListFacts(card).map(([label, value]) =>
+            `<span class="card-stat-chip"><small>${escapeHtml(label)}</small><b>${escapeHtml(String(value ?? "–"))}</b></span>`
+        ).join("");
+    }
+
+    function cardNotchMiniature(card) {
+        if (card.cardType !== "SIEGLING") return "";
+        const active = new Map(card.notches.map((notch) => [notch.direction, notch.element || card.element]));
+        const directions = NOTCH_LAYOUT.filter((direction) => active.has(direction));
+        const longDescription = directions.length ? directions.map((direction) =>
+            `${formatEnumLabel(direction)} ${formatEnumLabel(active.get(direction))}`
+        ).join(", ") : "No active notches";
+        const description = `${directions.length} of 8 notches. ${longDescription}.`;
+        return `<span class="card-notch-preview" role="img" title="${escapeHtml(description)}" aria-label="${escapeHtml(description)}">
+            <span class="card-notch-mini" aria-hidden="true">${NOTCH_LAYOUT.map((direction) => {
+                const element = active.get(direction);
+                const cls = direction === "CENTER" ? " is-center" : element ? ` is-on ${elementThemeClass(element)}` : "";
+                return `<i class="card-notch-dot${cls}" data-notch-mini-position="${direction}"></i>`;
+            }).join("")}</span>
+            <small aria-hidden="true">${directions.length}/8 notches</small>
+        </span>`;
+    }
+
+    function cardListDetailsMarkup(card) {
+        return `<span class="card-overview-text">
+            <strong>${escapeHtml(card.name || "Unnamed Card")}</strong>
+            <span class="card-overview-tags">${escapeHtml(formatCardListType(card.cardType))} · ${escapeHtml(formatEnumLabel(card.element))} · ${escapeHtml(formatEnumLabel(card.rarity))}</span>
+            <span class="card-overview-stats">${cardListFactsMarkup(card)}</span>
+            <span class="card-id">${escapeHtml(card.id || "missing-id")}</span>
+        </span>${cardNotchMiniature(card)}`;
+    }
+
     function renderCardList() {
         const cards = getFilteredCards();
-        if (cards.length === 0) {
-            refs.cardList.innerHTML = `<div class="empty-browser">No cards match the current page, search, and filter settings.</div>`;
-            return;
+        const filters = refs.cardWorkspace.querySelector("#dashboardAdvancedFilters");
+        const activeFilters = Number(state.rarityFilter !== "ALL")
+            + Number(state.notchCountFilter !== "ALL")
+            + Number(state.energyCostFilter !== "ALL") + Number(state.notchPositionFilter.length > 0);
+        filters.hidden = state.editorPage !== "SIEGLING";
+        refs.cardWorkspace.querySelector("#dashboardFilterCount").textContent = activeFilters
+            ? `${activeFilters} active` : "Rarity, move energy & notches";
+        refs.cardWorkspace.querySelector("#dashboardCardResults").textContent = `${cards.length} card${cards.length === 1 ? "" : "s"}`;
+        refs.cardList.innerHTML = cards.length ? cards.map((card) => {
+            const active = card.id === state.selectedCardId;
+            return `<button type="button" aria-pressed="${active}" class="card-row card-overview ${elementThemeClass(card.element)}${active ? " active" : ""}" data-card-id="${escapeHtml(card.id)}">
+                ${cardListDetailsMarkup(card)}
+            </button>`;
+        }).join("") : `<div class="empty-browser">No matching cards. Try a different search or remove a filter.</div>`;
+    }
+
+    function renderSelectedCardOverview(card) {
+        const work = refs.cardWorkspace;
+        const markup = card ? `<div class="card-overview ${elementThemeClass(card.element)}">${cardListDetailsMarkup(card)}</div>` : "";
+        for (const id of ["dashboardSelectedOverview", "dashboardReviewOverview"]) {
+            const panel = work.querySelector("#" + id);
+            panel.innerHTML = markup;
+            panel.hidden = !card;
         }
-        refs.cardList.innerHTML = cards.map((card) => {
-            const active = card.id === state.selectedCardId ? " active" : "";
-            const elementTheme = elementThemeClass(card.element);
-            return `
-                <div class="card-row ${elementTheme}${active}" data-card-id="${escapeHtml(card.id)}">
-                    <div class="card-row-title">
-                        <strong>${escapeHtml(card.name || "Unnamed Card")}</strong>
-                        <span class="summary-badge">${escapeHtml(formatEnumLabel(card.cardType))} | ${escapeHtml(formatEnumLabel(card.element))}</span>
-                    </div>
-                    <div class="card-meta">${escapeHtml(formatCardMeta(card))}</div>
-                    <div class="card-id">${escapeHtml(card.id || "missing-id")}</div>
-                </div>
-            `;
-        }).join("");
+        const type = card?.cardType;
+        work.querySelector("#dashboardBattleGroupHint").textContent = type === "SIEGLING"
+            ? "Stats, cost & notches" : type === "TRAP" ? "Trigger element & amount" : "Cost, reaction & combo";
+        work.querySelector("#dashboardEffectsGroupTitle").textContent = type === "SIEGLING" ? "Moves" : "Card effects";
+        work.querySelector("#dashboardEffectsGroupHint").textContent = type === "SIEGLING"
+            ? "Assigned moves & shared pool" : "Abilities, effects & targets";
     }
 
     function renderEditor() {
         const card = getSelectedCard();
         const ability = getSelectedAbility();
+        renderSelectedCardOverview(card);
 
         refs.cardEditorPanel.className = `panel editor-panel${card ? ` ${elementThemeClass(card.element)}` : ""}`;
 
