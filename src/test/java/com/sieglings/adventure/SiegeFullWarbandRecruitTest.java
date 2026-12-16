@@ -143,6 +143,37 @@ class SiegeFullWarbandRecruitTest {
         assertTrue(run.getParty().stream().anyMatch(m -> recruit.sieglingId().equals(m.getSourceCardId())));
     }
 
+    @Test
+    void foundryRecruitOffersSurviveCheckpointAndCannotBeTakenTwice() throws Exception {
+        run.setInEvent(true);
+        run.setEventTitle("The Foundry Keeper");
+        run.getEventOptions().add(CampOption.event("e0", "RECRUIT_CHANCE", "Offer a place", "", 0, 0));
+        assertNotNull(siegeService.eventChoose(token, "e0").get("broker"));
+        assertEquals(content.partyMax(), run.getParty().size());
+        String expectedId = run.getBrokerOptions().getFirst().sieglingId;
+        SiegeRun restored = roundTrip();
+        assertTrue(restored.isBrokerEncounter());
+        assertEquals(expectedId, restored.getBrokerOptions().getFirst().sieglingId);
+        assertEquals(run.getGold(), restored.getGold());
+
+        String leaver = run.getParty().getFirst().getId();
+        siegeService.brokerHire(token, optionId("BROKER"), leaver);
+        restored = roundTrip();
+        assertTrue(restored.getBrokerOptions().stream().allMatch(o -> o.used));
+        assertNotNull(restored.getPendingRecruit(), "the reveal survives until acknowledged");
+        assertTrue(restored.getParty().stream().anyMatch(c -> expectedId.equals(c.getSourceCardId())));
+        assertFalse(restored.getParty().stream().anyMatch(c -> leaver.equals(c.getId())));
+    }
+
+    private SiegeRun roundTrip() throws Exception {
+        Method snapshot = SiegeService.class.getDeclaredMethod("snapshotRun", SiegeRun.class);
+        Method restore = SiegeService.class.getDeclaredMethod("restoreRun", String.class, Map.class);
+        snapshot.setAccessible(true);
+        restore.setAccessible(true);
+        return (SiegeRun) ((java.util.Optional<?>) restore.invoke(siegeService, token,
+                snapshot.invoke(siegeService, run))).orElseThrow();
+    }
+
     private void openWanderer() throws Exception {
         Method m = SiegeService.class.getDeclaredMethod("openWandererEncounter", SiegeRun.class, SieglingCard.class);
         m.setAccessible(true);

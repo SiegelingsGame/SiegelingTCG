@@ -1301,6 +1301,7 @@ public class SiegeService {
     Map<String, Object> recruitAck(String token) {
         SiegeRun run = require(token);
         run.setPendingRecruit(null);
+        if (run.isBrokerEncounter()) checkpoint(run);
         return serialize(run);
     }
 
@@ -1433,7 +1434,7 @@ public class SiegeService {
             return;
         }
         boolean battleOver = run.getBattle() != null && run.getBattle().isOver();
-        boolean safe = !battleOver && !run.isInCamp() && !run.isInCache() && !run.isInBroker()
+        boolean safe = !battleOver && !run.isInCamp() && !run.isInCache() && (!run.isInBroker() || run.isBrokerEncounter())
                 && !run.isInMinigame() && run.getPendingRewards().isEmpty();
         if (!safe) return;
         run.setCheckpointSaved(saveCheckpoint(run, false));
@@ -1548,6 +1549,18 @@ public class SiegeService {
         s.put("enemiesDefeated", run.getEnemiesDefeated());
         s.put("goldEarnedTotal", run.getGoldEarnedTotal());
         s.put("currentNodeId", run.getCurrentNodeId());
+        // Unlike a random broker shop, an event's promised recruit must survive a restart.
+        if (run.isInBroker() && run.isBrokerEncounter()) {
+            run.getBrokerOptions().stream().filter(o -> "BROKER".equals(o.kind)).findFirst().ifPresent(o -> {
+                s.put("wandererOffer", o.sieglingId);
+                s.put("wandererTaken", o.used);
+                s.put("wandererOutcome", run.getLastReward());
+                if (run.getPendingRecruit() != null) s.put("wandererReveal", run.getPendingRecruit());
+            });
+        }
+        if (run.getBattle() == null && run.getMercenary() != null) {
+            s.put("mercenaryCard", run.getMercenary().getArtCardId());
+        }
         if (run.getKnightUnit() != null) {
             s.put("knightHp", run.getKnightUnit().getHp());
             s.put("knightMaxHp", run.getKnightUnit().getMaxHp());
@@ -1925,6 +1938,21 @@ public class SiegeService {
             run.setEnemiesDefeated(intVal(s.get("enemiesDefeated"), 0));
             run.setGoldEarnedTotal(intVal(s.get("goldEarnedTotal"), 0));
             run.setCurrentNodeId(intVal(s.get("currentNodeId"), -1));
+            if (s.get("wandererOffer") instanceof String id) {
+                findRecruitCard(id).ifPresent(card -> {
+                    openWandererEncounter(run, card);
+                    if (Boolean.TRUE.equals(s.get("wandererTaken"))) {
+                        run.getBrokerOptions().forEach(o -> o.used = true);
+                    }
+                    run.setLastReward(str(s.get("wandererOutcome")));
+                    if (s.get("wandererReveal") instanceof Map<?, ?> reveal) {
+                        run.setPendingRecruit(new LinkedHashMap<>((Map<String, Object>) reveal));
+                    }
+                });
+            }
+            if (s.get("mercenaryCard") instanceof String id) {
+                content.findAnySiegling(id).ifPresent(card -> contractMercenary(run, card));
+            }
             if (s.get("inventory") instanceof List) {
                 for (Object it : (List<Object>) s.get("inventory")) run.getInventory().add(String.valueOf(it));
             }
@@ -4023,7 +4051,10 @@ public class SiegeService {
 
     Map<String, Object> brokerHire(String token, String optionId, String replaceId) {
         SiegeRun run = require(token);
-        return journaledChoice(run, "choice", run.getBrokerOptions(), optionId, () -> brokerHireImpl(token, optionId, replaceId));
+        Map<String, Object> result = journaledChoice(run, "choice", run.getBrokerOptions(), optionId,
+                () -> brokerHireImpl(token, optionId, replaceId));
+        if (run.isBrokerEncounter()) checkpoint(run);
+        return result;
     }
     Map<String, Object> campChoose(String token, String optionId) {
         return campChoose(token, optionId, null);
@@ -4697,7 +4728,7 @@ public class SiegeService {
         outcomes.add(Map.of("code", "AMBUSH_ELITE", "description", "Starts an elite battle immediately."));
         outcomes.add(Map.of("code", "ITEM_HEALTHCOST", "description", "Party loses HP, then receives a random item (value = HP cost)."));
         outcomes.add(Map.of("code", "BLEED_ITEM", "description", "Party loses HP, then receives a random item (value = HP cost)."));
-        outcomes.add(Map.of("code", "RECRUIT_CHANCE", "description", "Recruits a Siegeling if the party has room; otherwise grants an item."));
+        outcomes.add(Map.of("code", "RECRUIT_CHANCE", "description", "Recruits a Siegeling, or opens a swap choice if the warband is full."));
         outcomes.add(Map.of("code", "SEARCH", "description", "Random loot: item, gold, or ambush."));
         outcomes.add(Map.of("code", "DIG_MAP", "description", "Grants gold and a random item."));
         outcomes.add(Map.of("code", "BLESS_SPEED", "description", "Pays gold for +1 speed to all Siegelings (value = gold cost)."));

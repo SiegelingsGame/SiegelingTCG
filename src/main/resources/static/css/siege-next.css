@@ -1671,3 +1671,21 @@ body #setupStepMode .mode-card.is-coming-soon::before {
 @container (max-height: 112px) {
     .resume-empty .siege-btn.rs-go span { display: none; }
 }
+
+/* Event recruits show the incoming card and the actual slots the player can replace. */
+#brokerScreen.siege-wanderer .location-party { display: none; }
+#brokerScreen.siege-wanderer #brokerGrid { display: block; width: 100%; }
+.wanderer-panel { display: grid; gap: .6rem; max-width: 35rem; margin: auto; text-align: left; }
+.wanderer-incoming { display: flex; align-items: center; gap: .7rem; padding: .5rem .7rem; border: 1px solid #cfa45e; border-radius: .8rem; background: #161127; color: #fff3dd; }
+.wanderer-incoming img, .wanderer-incoming > span { width: 3.4rem; height: 3.4rem; object-fit: cover; object-position: center 30%; border-radius: .45rem; }
+.wanderer-incoming div { display: grid; gap: .15rem; }
+.wanderer-incoming small { color: #ffce78; letter-spacing: .12em; font-size: .65rem; }
+.wanderer-incoming strong { font-size: 1.15rem; }
+.wanderer-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(4.1rem, 100%), 1fr)); gap: .35rem; }
+.wanderer-slot { min-width: 0; display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .35rem .18rem; border: 2px solid #665481; border-radius: .65rem; background: #201630; color: #fff2df; cursor: pointer; }
+.wanderer-slot[aria-pressed="true"] { border-color: #ffd17a; background: #563523; box-shadow: 0 0 0 1px #ffd17a inset; }
+.wanderer-slot img, .wanderer-slot > span { width: 100%; max-width: 3rem; aspect-ratio: 1; object-fit: cover; object-position: center 30%; border-radius: .4rem; }
+.wanderer-slot strong { font-size: .75rem; overflow-wrap: anywhere; text-align: center; }
+.wanderer-slot small { color: #e0c9f6; font-size: .66rem; }
+.wanderer-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }
+.wanderer-actions .siege-btn { min-height: 44px; }

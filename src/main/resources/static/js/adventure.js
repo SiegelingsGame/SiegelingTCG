@@ -2985,7 +2985,7 @@
 
   // ---- run router ----------------------------------------------------
   function interactionClosed(run, source) {
-    if (source === 'event') return true;
+    if (source === 'event') return !run.broker;
     if (source === 'rift') return !run.rift;
     if (source === 'camp') return !run.camp;
     if (source === 'cache') return !run.cache;
@@ -2995,8 +2995,15 @@
     return true;
   }
 
+  function pendingWanderer(run) {
+    var broker = run && run.broker;
+    return broker && broker.encounter && (broker.offers || []).find(function (offer) {
+      return !offer.used && offer.kind !== 'MERC' && !offer.merc;
+    });
+  }
+
   function shouldDeferInteractionResult(run) {
-    return !!(run.battle || run.recruit || (run.pendingRewards && run.pendingRewards.length));
+    return !!(run.battle || run.recruit || pendingWanderer(run) || (run.pendingRewards && run.pendingRewards.length));
   }
 
   /** After an interaction choice, show a popup for lastReward before map / next step. */
@@ -3040,7 +3047,7 @@
       .then(function (run) {
         state.interactionResult = null;
         state.run = run;
-        if (returnToMap) renderMap();
+        if (returnToMap && !pendingWanderer(run)) renderMap();
         else renderRun();
       })
       .catch(function (e) { toast(e.message); })
@@ -3944,6 +3951,12 @@
     $('brokerLeaveBtn').textContent = b.encounter && !taken ? 'Take Gift & Move On' : 'Move On';
 
     var grid = $('brokerGrid'); grid.innerHTML = '';
+    var wanderer = pendingWanderer(run);
+    $('brokerScreen').classList.toggle('siege-wanderer', !!wanderer);
+    if (wanderer) {
+      renderWandererSwap(grid, run, wanderer);
+      return;
+    }
     (b.offers || []).forEach(function (offer) {
       var c = el('div', 'camp-card broker-offer ' + elClass(offer.element) + (offer.used ? ' used' : ''));
       var art = offer.artUrl
@@ -4007,6 +4020,59 @@
       }
       grid.appendChild(c);
     });
+  }
+
+  /** Event recruitment starts on the visual chooser, not on a dead-end outcome card. */
+  function renderWandererSwap(grid, run, offer) {
+    var b = run.broker;
+    $('brokerTitle').textContent = 'Swap a Siegeling';
+    $('brokerNote').textContent = 'Choose who leaves the warband, then confirm the swap.';
+    $('brokerLeaveBtn').textContent = 'Keep Warband & Take Gift';
+    var picture = function (unit) {
+      return unit.artUrl ? '<img ' + artImgAttrs(unit.artUrl, 240) + ' alt="">' : '<span>' + icon(unit.element) + '</span>';
+    };
+    var panel = el('div', 'wanderer-panel');
+    var incoming = el('div', 'wanderer-incoming ' + elClass(offer.element), picture(offer) +
+      '<div><small>WANTS TO JOIN</small><strong>' + esc(offer.name) + '</strong><span>' +
+      esc(offer.element || '') + (offer.hp != null ? ' · ' + offer.hp + ' HP' : '') + '</span></div>');
+    var slots = el('div', 'wanderer-slots');
+    slots.setAttribute('role', 'group');
+    slots.setAttribute('aria-label', 'Current warband');
+    var actions = el('div', 'wanderer-actions');
+    var confirm = el('button', 'siege-btn primary', 'Confirm swap');
+    confirm.type = 'button';
+    confirm.disabled = true;
+    var selected = null;
+    var buttons = [];
+    (run.party || []).forEach(function (member) {
+      var name = partyDisplayName(member) || 'Siegeling';
+      var button = el('button', 'wanderer-slot ' + elClass(member.element), picture(member) +
+        '<strong>' + esc(name) + '</strong><small>' + (member.alive === false ? 'Fallen' : esc(member.element || '')) + '</small>');
+      button.type = 'button';
+      button.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-label', 'Swap out ' + name);
+      button.addEventListener('click', function () {
+        selected = member.id;
+        buttons.forEach(function (other) { other.setAttribute('aria-pressed', String(other === button)); });
+        confirm.disabled = false;
+        confirm.textContent = 'Swap out ' + name;
+      });
+      buttons.push(button);
+      slots.appendChild(button);
+    });
+    confirm.addEventListener('click', function () {
+      if (selected) brokerHire(offer.id, selected);
+    });
+    actions.appendChild(confirm);
+    var merc = (b.offers || []).find(function (o) { return !o.used && (o.kind === 'MERC' || o.merc); });
+    if (merc && !b.mercUnderContract) {
+      var temporary = el('button', 'siege-btn', 'Ally for 1 battle');
+      temporary.type = 'button';
+      temporary.addEventListener('click', function () { brokerHire(merc.id, null); });
+      actions.appendChild(temporary);
+    }
+    panel.append(incoming, slots, actions);
+    grid.appendChild(panel);
   }
 
   function brokerHire(optionId, replaceId) {
