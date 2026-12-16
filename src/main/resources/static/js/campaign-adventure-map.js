@@ -656,7 +656,7 @@
       return { x0: 26, y0: 26, x1: area.width - 26, y1: area.height - 26 };
     }
 
-    load(host, run, follower, arrival) {
+    load(host, run, follower, arrival, options) {
       if (this.root.parentNode !== host) host.appendChild(this.root);
       const next = describeArea(run);
       next.width ??= WIDTH;
@@ -690,7 +690,7 @@
       this.heading.textContent = next.name;
       this.trail = null;
       this.root.querySelector('.cm-road-hud span').textContent = '◎ ' + run.gold + '  ·  ⚑ ' + run.ralliedLandIds.length;
-      this.setBanner(run.lastMessage);
+      this.setBanner(options?.showBanner === false ? null : run.lastMessage);
       this.invalidate();
     }
 

@@ -11,9 +11,10 @@
   function toast(msg) {
     var el = $('cmToast');
     if (!el) return;
-    el.hidden = false;
-    el.textContent = msg || '';
     clearTimeout(toast._t);
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    if (!msg) return;
     toast._t = setTimeout(function () { el.hidden = true; }, 2800);
   }
   function store(key, value) {
@@ -99,7 +100,7 @@
     if (state.overworld) state.overworld.enable(!!on && !state.chapterPage);
   }
 
-  function applyRun(run) {
+  function applyRun(run, options) {
     state.run = run;
     if (run) endIntroFab();
     if (run && run.token) store(RUN_TOKEN_KEY, run.token);
@@ -130,7 +131,7 @@
       show('arenaResume');
       return;
     }
-    renderWalking(run);
+    renderWalking(run, options);
     maybePlayChapter(run);
   }
 
@@ -641,7 +642,7 @@
   function updatePlace(path, payload, panel) {
     busy(function () {
       return api(path, { method: 'POST', body: payload }).then(function (run) {
-        applyRun(run);
+        applyRun(run, { showBanner: false });
         if (panel && menuOpen() && state.menuPanel === panel) {
           menuPanel(panel);
           if (panel.indexOf('room:') === 0 && run.lastMessage) {
@@ -1429,13 +1430,13 @@
     else ow.setBanner('Walk up to a door, sign, or character, then tap the action button.');
   }
 
-  function renderWalking(run) {
+  function renderWalking(run, options) {
     var city = run.area && run.area !== 'wildlands' && run.area !== 'sanctuary';
     show(city ? 'land' : 'world');
     releaseTitleSong();
     if (!state.overworld) state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
     var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
-    state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run));
+    state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run), options);
     state.arrival = null;
     renderHudParty(run);
     $('cmWorldOverlay').hidden = true;
