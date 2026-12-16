@@ -26,6 +26,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AuthControllerTest {
 
     @Test
+    void registrationRequiresAndReturnsCanonicalStarterKnight() throws Exception {
+        AtomicReference<String> selected = new AtomicReference<>();
+        AuthController controller = createController(new AccountService() {
+            @Override
+            public SessionView register(String email, String password, String displayName, String starterKnightId) {
+                selected.set(starterKnightId);
+                AccountUser user = testUser();
+                user.setStarterKnightId(starterKnightId);
+                return new SessionView(user, "token");
+            }
+        });
+        assertEquals(false, controller.register(Map.of(), new MockHttpServletResponse()).get("authenticated"));
+        assertEquals(false, controller.register(Map.of("starterKnightId", "squire-bob"),
+                new MockHttpServletResponse()).get("authenticated"));
+        for (String id : List.of("glacia", "ser-airek", "pyla", "tweeg")) {
+            Map<String, Object> response = controller.register(Map.of("starterKnightId", id.toUpperCase(java.util.Locale.ROOT)),
+                    new MockHttpServletResponse());
+            assertEquals(id, selected.get());
+            assertEquals(true, response.get("authenticated"));
+            assertEquals(id, ((Map<?, ?>) response.get("user")).get("starterKnightId"));
+        }
+    }
+
+
+    @Test
     void meKeepsSessionWhenProfileCollectionsAreUnavailable() throws Exception {
         AccountUser user = testUser();
         AuthController controller = createController(new AccountService() {

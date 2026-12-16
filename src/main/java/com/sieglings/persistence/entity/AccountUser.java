@@ -15,6 +15,11 @@ public class AccountUser {
     private String email;
     private String passwordHash;
     private String displayName;
+    private String starterKnightId;
+
+    public String getStarterKnightId() { return starterKnightId; }
+    public void setStarterKnightId(String starterKnightId) { this.starterKnightId = starterKnightId; }
+
     private List<String> friendEmails = new ArrayList<>();
     private Instant createdAt = Instant.now();
 

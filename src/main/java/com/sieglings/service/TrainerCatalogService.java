@@ -4,6 +4,7 @@ import com.sieglings.diagnostics.FirestoreReadMetrics;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.DocumentReference;
@@ -23,6 +24,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +48,8 @@ public class TrainerCatalogService {
     // avoids re-blocking gameplay on remote config while still allowing save actions to invalidate.
     private static final long CACHE_TTL_MILLIS = 5 * 60_000L;
     static final String RESOURCE_PATH = "cards/trainers.json";
+    static final String TWEEG_CARD_ART = "/img/knights/tweeg-sproutmend-card-v2.png";
+    static final String TWEEG_ACTION_ART = "/img/knights/tweeg-sproutmend-action-v1.webp";
     private static final Path PROJECT_RESOURCE_PATH = Path.of("src", "main", "resources", "cards", "trainers.json");
 
     private final ObjectMapper objectMapper;
@@ -70,12 +74,47 @@ public class TrainerCatalogService {
     public LoadSnapshot loadSnapshot() {
         if (cardOverrideStorageService.isFirestoreReady()) {
             try {
-                return loadFirestoreSnapshot();
+                return ensureStarterRoster(loadFirestoreSnapshot());
             } catch (RuntimeException ignored) {
                 // Fall back to local storage when Firestore trainer config cannot be loaded.
             }
         }
-        return loadLocalSnapshot();
+        return ensureStarterRoster(loadLocalSnapshot());
+    }
+
+    // Older live catalogs can be missing required sign-up choices. Fill in
+    // the display/run snapshot without overwriting stored Firestore card data.
+    LoadSnapshot ensureStarterRoster(LoadSnapshot snapshot) {
+        JsonNode entries = snapshot.data().get("trainers");
+        if (entries == null || !entries.isArray()) return snapshot;
+        ObjectNode data = snapshot.data().deepCopy();
+        ArrayNode trainers = (ArrayNode) data.get("trainers");
+        HashSet<String> present = new HashSet<>();
+        for (JsonNode trainer : trainers) {
+            if (!(trainer instanceof ObjectNode row)) continue;
+            String id = row.path("id").asText().trim().toLowerCase(Locale.ROOT);
+            present.add(id);
+            if (isRequiredStarter(id)) row.put("active", true);
+            if ("tweeg".equals(id)) {
+                String url = row.path("cardArtUrl").asText();
+                if (url.equals("/img/knights/tweeg-full-card.png") || url.equals("/img/knights/tweeg-full-card.webp")) {
+                    row.put("cardArtUrl", TWEEG_CARD_ART);
+                }
+            }
+        }
+        if (!present.containsAll(AccountService.STARTER_KNIGHT_IDS) || !present.contains(AccountService.GUEST_KNIGHT_ID)) {
+            for (TrainerDefinition starter : defaultDefinitions()) {
+                if (isRequiredStarter(starter.id()) && present.add(starter.id())) {
+                    trainers.add(objectMapper.<JsonNode>valueToTree(starter));
+                }
+            }
+        }
+        return new LoadSnapshot(data, snapshot.backend(), snapshot.filePath(), snapshot.canWriteProjectFile(),
+                snapshot.updatedBy(), snapshot.updatedAt());
+    }
+
+    static boolean isRequiredStarter(String id) {
+        return AccountService.GUEST_KNIGHT_ID.equals(id) || AccountService.STARTER_KNIGHT_IDS.contains(id);
     }
 
     public LoadSnapshot saveSnapshot(JsonNode data, String updatedByEmail) {
@@ -125,7 +164,7 @@ public class TrainerCatalogService {
                         Ability.passive("Moss Mantle", "All Earth allies gain +2 max HP", "health_boost", 2),
                         Ability.heal("Sproutmend", "Heal 1 ally for 4", TargetType.SINGLE_ALLY, null, 1, 4),
                         false,
-                        "/img/knights/tweeg-full-card.png",
+                        TWEEG_CARD_ART,
                         true),
                 definition("trainer02", "Flame Tactician", Element.FIRE, Rarity.RARE, "SiegeKnight",
                         Ability.passive("Battle Focus", "All Fire allies gain +1 attack damage", "damage_boost", 1),

@@ -1881,6 +1881,10 @@ public class GameService {
     }
 
     private TrainerCard resolveTrainerSelection(String requestedTrainerId, String fallbackTrainerId, List<Element> deckElements) {
+        if (AccountService.GUEST_KNIGHT_ID.equals(requestedTrainerId)) {
+            return cardDefs.getActiveTrainerById(requestedTrainerId)
+                    .orElseThrow(() -> new IllegalArgumentException("Squire Bob is currently unavailable."));
+        }
         return cardDefs.getActiveTrainerById(requestedTrainerId)
                 .or(() -> cardDefs.getActiveTrainerById(fallbackTrainerId))
                 .or(() -> deckElements == null ? java.util.Optional.empty() : deckElements.stream().findFirst().map(cardDefs::getTrainer))

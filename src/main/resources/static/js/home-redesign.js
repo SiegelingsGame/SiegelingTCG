@@ -9023,7 +9023,7 @@
     var register = Boolean(opts.authMode === 'register');
     var authScene = scene('draco-brood');
     return topMarkup(opts) +
-      '<div class="sg-scroll">' +
+      '<div class="sg-scroll' + (register ? ' is-register' : '') + '">' +
         '<section class="sg-crest sg-crest-short">' +
           '<img class="sg-crest-bg" src="' + plate(authScene) + '" alt="">' +
           '<div class="sg-crest-veil"></div>' +
@@ -9046,7 +9046,8 @@
             '<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>' +
           '<label class="sg-auth-field"><span>Password</span>' +
             '<input type="password" name="password" autocomplete="current-password" placeholder="At least 6 characters" required></label>' +
-          '<p class="sg-auth-error" data-auth-error hidden></p>' +
+          '<div data-auth-starter' + (register ? '' : ' hidden') + '>' + StarterKnightPicker.markup() + '</div>' +
+          '<p class="sg-auth-error" data-auth-error role="alert" hidden></p>' +
           '<button class="sg-auth-submit" type="submit" data-auth-submit>' +
             (register ? 'Create account' : 'Log in') + '</button>' +
           '<a class="sg-auth-guest" href="/home" data-screen="home">Continue as guest</a>' +
@@ -9067,6 +9068,7 @@
     var errorEl = form.querySelector('[data-auth-error]');
     var submit = form.querySelector('[data-auth-submit]');
     var nameField = form.querySelector('[data-auth-name]');
+    var starter = form.querySelector('[data-auth-starter]');
     var mode = form.querySelector('.sg-auth-tab.on').getAttribute('data-auth-mode');
 
     function setMode(next) {
@@ -9075,6 +9077,8 @@
         t.classList.toggle('on', t.getAttribute('data-auth-mode') === next);
       });
       nameField.classList.toggle('is-hidden', next !== 'register');
+      starter.hidden = next !== 'register';
+      form.closest('.sg-scroll').classList.toggle('is-register', next === 'register');
       form.querySelector('[name=password]').setAttribute(
         'autocomplete', next === 'register' ? 'new-password' : 'current-password');
       submit.textContent = next === 'register' ? 'Create account' : 'Log in';
@@ -9099,7 +9103,9 @@
       if (!body.email || !body.password) { fail('Enter your email and password.'); return; }
       if (mode === 'register') {
         body.displayName = String(form.displayName.value || '').trim();
-        if (!body.displayName) { fail('Choose a display name.'); return; }
+        if (!body.displayName) { fail('Choose a display name.'); form.displayName.focus(); return; }
+        body.starterKnightId = StarterKnightPicker.selected(form);
+        if (!body.starterKnightId) { fail('Choose one starter SiegeKnight.'); StarterKnightPicker.focus(form); return; }
       }
       fail('');
       submit.disabled = true;
@@ -10212,7 +10218,9 @@
         '<h3>Seeded Endless</h3>' +
         '<p class="sg-ev-sub">Same seed, same team for everyone. Bank the highest score.</p>' +
         '<div class="sg-ev-team">' + chip(k, true) + team.map(function (u) { return chip(u, false); }).join('') + '</div>' +
-        '<div class="sg-ev-cta"><a class="sg-ev-go" href="/siege?weekly=1">Play this week’s run ›</a>' +
+        '<div class="sg-ev-cta">' + (w.signedIn
+          ? '<a class="sg-ev-go" href="/siege?weekly=1">Play this week’s run ›</a>'
+          : '<a class="sg-ev-go" href="/login" data-screen="auth">Sign in to play ›</a>') +
           '<span class="sg-ev-seed">Seed ' + esc(w.seed || '') + '</span></div>' +
       '</div>' +
       '<div class="sg-ev-board">' +
@@ -10227,7 +10235,7 @@
               }).join('') + '</ol>'
             : '<div class="sg-empty-row">No scores yet this week. The first run takes the top spot.</div>') +
         (me ? '<div class="sg-ev-me">You’re #' + esc(me.place) + ' · best ' + esc(Number(me.best).toLocaleString()) + '</div>'
-            : (w.signedIn ? '' : '<div class="sg-ev-me is-guest">Sign in to rank on the board</div>')) +
+            : (w.signedIn ? '' : '<div class="sg-ev-me is-guest">Sign in to enter the weekly leaderboard</div>')) +
       '</div>';
   }
 

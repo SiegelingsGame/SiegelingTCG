@@ -9595,7 +9595,8 @@ function buildAuthFormMarkup() {
                 <span>Display Name</span>
                 <input type="text" id="welcomeDisplayNameInput" maxlength="20" placeholder="Arena name" value="${escapeHtmlAttribute(draftDisplayName)}" autofocus>
             </label>
-            ${authState.error ? `<div class="welcome-auth-error">${escapeHtml(authState.error)}</div>` : ''}
+            ${StarterKnightPicker.markup(registerDraft.starterKnightId, authState.loading)}
+            <div class="welcome-auth-error" id="welcomeRegisterError" role="alert">${escapeHtml(authState.error || '')}</div>
             <div class="welcome-auth-actions">
                 <button class="btn welcome-auth-submit" type="button" ${authState.loading ? 'disabled' : ''} onclick="backRegisterCredentials()">Back</button>
                 <button class="btn btn-primary welcome-auth-submit" type="button" ${authState.loading ? 'disabled' : ''} onclick="submitAuth('register')">
@@ -9649,6 +9650,9 @@ function renderAuthPopup() {
         return;
     }
     body.innerHTML = buildAuthFormMarkup();
+    body.querySelector('#welcomeDisplayNameInput')?.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); submitAuth('register'); }
+    });
     if (!authState.loading) {
         const firstInput = body.querySelector('input');
         if (firstInput) {
@@ -9658,6 +9662,7 @@ function renderAuthPopup() {
 }
 
 async function submitAuth(mode) {
+    if (authState.loading) return;
     const onRegisterNameStep = mode === 'register' && authRegisterStep === 'display-name';
     const email = onRegisterNameStep
         ? registerDraft.email
@@ -9667,12 +9672,21 @@ async function submitAuth(mode) {
         : document.getElementById('welcomePasswordInput')?.value || '';
     const displayName = document.getElementById('welcomeDisplayNameInput')?.value?.trim() || '';
     const resetCode = document.getElementById('welcomeResetCodeInput')?.value || '';
+    const starterKnightId = mode === 'register' ? StarterKnightPicker.selected(document.getElementById('authPopupBody')) : '';
+    if (mode === 'register' && (!displayName || !starterKnightId)) {
+        const error = document.getElementById('welcomeRegisterError');
+        if (error) error.textContent = displayName ? 'Choose one starter SiegeKnight.' : 'Choose a display name.';
+        if (displayName) StarterKnightPicker.focus(document.getElementById('authPopupBody'));
+        else document.getElementById('welcomeDisplayNameInput')?.focus();
+        return;
+    }
+    if (onRegisterNameStep) registerDraft.starterKnightId = starterKnightId;
     authState.loading = true;
     authState.error = '';
     renderAuthPopup();
 
     const body = mode === 'register'
-        ? { email, password, displayName }
+        ? { email, password, displayName, starterKnightId }
         : mode === 'reset-password'
         ? { email, password, resetCode }
         : { email, password };
@@ -12322,15 +12336,15 @@ function getOwnedTrainerIdSet() {
         return null;
     }
     const owned = authState.profile?.progression?.ownedTrainers;
-    if (!Array.isArray(owned) || owned.length === 0) {
+    if (!Array.isArray(owned)) {
         return null;
     }
-    return new Set(owned.map((entry) => entry?.id).filter(Boolean));
+    return new Set(['squire-bob', ...owned.map((entry) => entry?.id).filter(Boolean).map((id) => String(id).toLowerCase())]);
 }
 
 // Starter SiegeKnights available before sign-in. Keep in sync with
 // GameController.GUEST_TRAINER_IDS on the backend.
-const GUEST_TRAINER_IDS = new Set(['squire-bob', 'pyla', 'ser-airek']);
+const GUEST_TRAINER_IDS = new Set(['squire-bob']);
 
 function isGuestTrainer(trainer) {
     return GUEST_TRAINER_IDS.has(String(trainer?.id || '').toLowerCase());
@@ -12342,12 +12356,13 @@ function getVisibleLoadoutTrainers() {
     }
     const ownedTrainerIds = getOwnedTrainerIdSet();
     if (ownedTrainerIds) {
-        return gameOptions.trainers.filter((trainer) => ownedTrainerIds.has(trainer.id));
+        return gameOptions.trainers.filter((trainer) => ownedTrainerIds.has(String(trainer.id).toLowerCase()));
     }
     if (authState.profile?.authenticated) {
-        return gameOptions.trainers.filter((trainer) => trainer.owned !== false);
+        // While profile entitlements reload, only trust explicit ownership in options.
+        return gameOptions.trainers.filter((trainer) => isGuestTrainer(trainer) || trainer.owned === true);
     }
-    // Guests (no account) can pick the starter trio: Bob, Pyla, and Airek.
+    // Squire Bob is the only no-account trainer.
     return gameOptions.trainers.filter(isGuestTrainer);
 }
 

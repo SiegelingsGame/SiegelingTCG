@@ -26,6 +26,34 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GameControllerTest {
 
     @Test
+    void onlyBobIsFreeForGuestsAndNewAccountsKeepTheirChosenKnight() throws Exception {
+        GameController controller = createController(new MultiplayerService(), accountServiceReturning(null));
+        setField(controller, "playerProgressionService", new PlayerProgressionService() {
+            @Override
+            public boolean ownsTrainer(AccountUser user, String trainerId) {
+                return "glacia".equals(trainerId);
+            }
+        });
+        Method gate = GameController.class.getDeclaredMethod("validateStartOwnership", AccountUser.class, GameService.StartOptions.class);
+        gate.setAccessible(true);
+        AccountUser newAccount = new AccountUser();
+        newAccount.setStarterKnightId("tweeg");
+        AccountUser legacy = new AccountUser();
+        for (String id : List.of("squire-bob", "tweeg", "glacia")) {
+            gate.invoke(controller, newAccount, new GameService.StartOptions(null, id, null, null));
+        }
+        gate.invoke(controller, null, new GameService.StartOptions(null, "squire-bob", null, null));
+        gate.invoke(controller, legacy, new GameService.StartOptions(null, "pyla", null, null));
+        for (String id : List.of("pyla", "ser-airek", "glacia", "tweeg", "trainer05")) {
+            org.junit.jupiter.api.Assertions.assertThrows(java.lang.reflect.InvocationTargetException.class,
+                    () -> gate.invoke(controller, null, new GameService.StartOptions(null, id, null, null)));
+        }
+        org.junit.jupiter.api.Assertions.assertThrows(java.lang.reflect.InvocationTargetException.class,
+                () -> gate.invoke(controller, newAccount, new GameService.StartOptions(null, "pyla", null, null)));
+    }
+
+
+    @Test
     void guestTrainerOptionsExposeFullCatalogForBinderBrowsing() throws Exception {
         GameController controller = createController(new MultiplayerService(), accountServiceReturning(null));
         setField(controller, "gameService", guestTrainerGameService());

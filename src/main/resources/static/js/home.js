@@ -9445,8 +9445,10 @@
                 <div class="welcome-auth-meta">${escapeHtml(state.registerDraft.email || '')}</div>
                 <label class="online-field">
                     <span>Display Name</span>
-                    <input type="text" id="authName" maxlength="20" placeholder="Arena name"${disabledAttr} autofocus>
+                    <input type="text" id="authName" maxlength="20" placeholder="Arena name" value="${escapeHtml(state.registerDraft.displayName || '')}"${disabledAttr} autofocus>
                 </label>
+                ${StarterKnightPicker.markup(state.registerDraft.starterKnightId, loading)}
+                <div class="welcome-auth-error" id="authRegisterError" role="alert"></div>
                 <div class="welcome-auth-actions">
                     <button class="btn welcome-auth-submit" id="backRegisterBtn" type="button"${disabledAttr}>Back</button>
                     <button class="btn btn-primary welcome-auth-submit" id="confirmRegisterBtn" type="button"${disabledAttr}>${loading ? 'Working...' : 'Confirm'}</button>
@@ -9543,6 +9545,7 @@
             else submitAuth('login');
         });
         document.getElementById('confirmRegisterBtn')?.addEventListener('click', () => submitAuth('register'));
+        document.getElementById('authName')?.addEventListener('keydown', event => { if (event.key === 'Enter') submitAuth('register'); });
         document.getElementById('backRegisterBtn')?.addEventListener('click', () => {
             state.authRegisterStep = 'credentials';
             renderAuthModal();
@@ -9570,9 +9573,18 @@
         const onRegisterNameStep = mode === 'register' && state.authRegisterStep === 'display-name';
         const email = onRegisterNameStep ? state.registerDraft.email : (document.getElementById('authEmail')?.value || '');
         const password = onRegisterNameStep ? state.registerDraft.password : (document.getElementById('authPassword')?.value || '');
-        const displayName = mode === 'register' ? (document.getElementById('authName')?.value || '') : '';
+        const displayName = mode === 'register' ? (document.getElementById('authName')?.value || '').trim() : '';
+        const starterKnightId = mode === 'register' ? StarterKnightPicker.selected(document.getElementById('authPanelBody')) : '';
+        if (mode === 'register' && (!displayName || !starterKnightId)) {
+            const error = document.getElementById('authRegisterError');
+            if (error) error.textContent = displayName ? 'Choose one starter SiegeKnight.' : 'Choose a display name.';
+            if (displayName) StarterKnightPicker.focus(document.getElementById('authPanelBody'));
+            else document.getElementById('authName')?.focus();
+            return;
+        }
+        if (onRegisterNameStep) Object.assign(state.registerDraft, { displayName, starterKnightId });
         const body = mode === 'register'
-            ? { email, password, displayName }
+            ? { email, password, displayName, starterKnightId }
             : { email, password };
         // Persist what the user typed so the inputs aren't cleared when the modal
         // re-renders into its "Working..." state.

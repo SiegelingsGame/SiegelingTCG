@@ -57,7 +57,8 @@ public class GameController {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GameController.class);
 
-    private static final Set<String> GUEST_TRAINER_IDS = Set.of("squire-bob", "pyla", "ser-airek");
+    private static final String GUEST_TRAINER_ID = AccountService.GUEST_KNIGHT_ID;
+    private static final Set<String> LEGACY_FREE_TRAINER_IDS = Set.of(GUEST_TRAINER_ID, "pyla", "ser-airek");
 
     @Autowired
     private GameService gameService;
@@ -233,7 +234,7 @@ public class GameController {
                                            HttpServletRequest request) {
         try {
             String playerName = req == null ? null : (String) req.get("playerName");
-            GameService.StartOptions options = parseStartOptions(req, "deck_fire_earth", "trainer05");
+            GameService.StartOptions options = parseStartOptions(req, "deck_fire_earth", GUEST_TRAINER_ID);
             AccountUser user = accountService.findUser(authorizationHeader);
             validateStartOwnership(user, options);
             String tournamentId = req == null ? null : (String) req.get("tournamentId");
@@ -263,7 +264,7 @@ public class GameController {
             // Fallback deck must be one of the always-free main-element decks —
             // Stormtide (Water/Wind) is now a locked deck for most accounts, so a
             // join that omits its deck would be rejected by the unlock check.
-            GameService.StartOptions options = parseStartOptions(req, "deck_fire_earth", "trainer06");
+            GameService.StartOptions options = parseStartOptions(req, "deck_fire_earth", GUEST_TRAINER_ID);
             AccountUser user = accountService.findUser(authorizationHeader);
             validateStartOwnership(user, options);
             checkRoomTournament(user, multiplayerService.getRoom(roomId), options);
@@ -301,7 +302,7 @@ public class GameController {
                     ? existingRoom.getHostOptions()
                     : existingRoom.getGuestOptions();
             String fallbackDeck = existingOptions == null ? "deck_fire_earth" : existingOptions.playerDeckId();
-            String fallbackTrainer = existingOptions == null ? "trainer05" : existingOptions.playerTrainerId();
+            String fallbackTrainer = existingOptions == null ? GUEST_TRAINER_ID : existingOptions.playerTrainerId();
             GameService.StartOptions options = parseStartOptions(req, fallbackDeck, fallbackTrainer);
             AccountUser user = accountService.findUser(authorizationHeader);
             validateStartOwnership(user, options);
@@ -416,7 +417,7 @@ public class GameController {
                         ? gameService.newAdvancedTutorialGame(resolvedName)
                         : gameService.newTutorialGame(resolvedName);
             } else {
-                GameService.StartOptions options = parseStartOptions(req, "deck_fire_earth", "trainer05");
+                GameService.StartOptions options = parseStartOptions(req, "deck_fire_earth", GUEST_TRAINER_ID);
                 validateStartOwnership(user, options);
                 // Battle is a flat-power mode: SiegeKnight levels do not apply here. The
                 // leveling glue (withPlayerTrainerLevel) is kept for the upcoming Siege
@@ -1576,7 +1577,7 @@ public class GameController {
                 : Map.of();
         // Return every live SiegeKnight for binder/shop browsing. Play-time
         // restrictions for guests stay in validateStartOwnership + the client
-        // loadout filter (GUEST_TRAINER_IDS).
+        // loadout filter.
         return gameService.getTrainerOptions().stream()
                 .map(trainer -> serializeTrainerOption(trainer, ownedLevels, gated))
                 .toList();
@@ -1965,7 +1966,7 @@ public class GameController {
         }
         return new GameService.StartOptions(
                 deckId == null ? fallbackDeckId : deckId,
-                trainerId == null ? fallbackTrainerId : trainerId,
+                trainerId == null || trainerId.isBlank() ? fallbackTrainerId : normalizeTrainerId(trainerId),
                 customDeckCards,
                 loadoutLabel
         );
@@ -1989,18 +1990,14 @@ public class GameController {
     }
 
     private void validateStartOwnership(AccountUser user, GameService.StartOptions options) {
-        if (user == null && options.playerTrainerId() != null && !options.playerTrainerId().isBlank()
-                && !GUEST_TRAINER_IDS.contains(normalizeTrainerId(options.playerTrainerId()))) {
-            throw new IllegalArgumentException("Guest players can use Squire Bob, Lady Pyla, and Ser Airek. Sign in to unlock more.");
+        String id = normalizeTrainerId(options.playerTrainerId());
+        if (user == null && !GUEST_TRAINER_ID.equals(id)) {
+            throw new IllegalArgumentException("Guests play as Squire Bob. Sign in to use other SiegeKnights.");
         }
-        // The starter trio is free for every player. Without this exemption a
-        // lingering auth token (guest UI, resolved account server-side) or a
-        // fresh account with no starter pack blocks match start on knights the
-        // UI legitimately offered — and Battle runs knights at base power, so
-        // there is no progression to protect here.
-        if (user != null && options.playerTrainerId() != null && !options.playerTrainerId().isBlank()
-                && !GUEST_TRAINER_IDS.contains(normalizeTrainerId(options.playerTrainerId()))
-                && !playerProgressionService.ownsTrainer(user, options.playerTrainerId())) {
+        if (user != null && !GUEST_TRAINER_ID.equals(id)
+                && !(user.getStarterKnightId() == null && LEGACY_FREE_TRAINER_IDS.contains(id))
+                && !id.equals(user.getStarterKnightId())
+                && !playerProgressionService.ownsTrainer(user, id)) {
             throw new IllegalArgumentException("You haven't unlocked that SiegeKnight yet. Pull it from a pack first.");
         }
         if (options.customDeckCards() == null || options.customDeckCards().isEmpty()) {
