@@ -1245,6 +1245,18 @@
     $('legendClose').addEventListener('click', closeLegend);
     $('legendOverlay').addEventListener('click', function (e) { if (e.target === $('legendOverlay')) closeLegend(); });
     $('invClose').addEventListener('click', closeInventory);
+    $('invCancel').addEventListener('click', function () {
+      var fromSupply = Boolean(state.knightSelectedItem);
+      var itemId = state.knightSelectedItem || invSelectedItem;
+      state.knightSelectedItem = null;
+      invSelectedItem = null;
+      renderInventory();
+      var tiles = $(fromSupply ? 'invKnightBag' : 'invBag').children;
+      for (var i = 0; i < tiles.length; i++) {
+        if (tiles[i].dataset.itemId === itemId) { tiles[i].focus(); break; }
+      }
+    });
+
     $('invOverlay').addEventListener('click', function (e) { if (e.target === $('invOverlay')) closeInventory(); });
     $('smithLeaveBtn').addEventListener('click', function () { simplePost('/api/siege/smith/leave'); });
     $('smithScrapBtn').addEventListener('click', function () { toggleSmithScrap(); });
@@ -4605,82 +4617,116 @@
   }
 
   function openInventory() {
+    if (!state.run) return;
+    state.knightSelectedItem = null;
+    invSelectedItem = null;
     $('invOverlay').classList.remove('hidden');
     renderInventory();
+    $('invOverlay').querySelector('.inv-body').scrollTop = 0;
     if (siegeDetailSurface()) presentSiegeDetail('bag');
   }
   function knightBagItems(run) { return run.knightBag || []; }
   function findKnightItem(run, itemId) {
     return knightBagItems(run).find(function (it) { return it.id === itemId; }) || null;
   }
+  function inventoryItemTile(item, supply, selected) {
+    var action = supply ? 'Use' : 'Equip';
+    var b = el('button', 'inv-pack-item' + (selected ? ' sel' : ''),
+      '<span class="inv-item-icon" aria-hidden="true">' + pxIcon('item:' + item.id, item.icon) + '</span>' +
+      '<span class="inv-item-copy"><strong>' + esc(item.name) + '</strong><span>' + esc(item.effect || '') + '</span></span>' +
+      '<span class="inv-item-action" aria-hidden="true">' + action + '</span>');
+    b.type = 'button';
+    b.setAttribute('aria-label', action + ' ' + item.name);
+    if (item.effect) {
+      b.querySelector('.inv-item-copy span').id = (supply ? 'invSupply-' : 'invGear-') + item.id;
+      b.setAttribute('aria-describedby', b.querySelector('.inv-item-copy span').id);
+    }
+    b.setAttribute('aria-pressed', String(selected));
+    b.dataset.itemId = item.id;
+    b.addEventListener('click', function () {
+      if (state.busy) return;
+      state.knightSelectedItem = supply && !selected ? item.id : null;
+      invSelectedItem = !supply && !selected ? item.id : null;
+      renderInventory();
+      if (!selected) {
+        var target = $('invParty').querySelector('.inv-target-action');
+        if (target) target.focus();
+        else $('invCancel').focus();
+      }
+    });
+    return b;
+  }
+  function inventoryMember(unit, isKnight, supply, gear) {
+    var targetId = isKnight ? (unit.unitId || 'knight-unit') : unit.id;
+    var canUse = knightTargetValid(supply, unit, isKnight);
+    var canEquip = !isKnight && equipItemValid(gear, unit);
+    var name = isKnight ? unit.name : partyDisplayName(unit);
+    var action = canUse ? (supply.kind === 'REVIVE' ? 'Revive' : 'Heal') : canEquip ? 'Equip' : '';
+    var hp = unit.hp == null || !unit.maxHp ? null : unit.hp + ' / ' + unit.maxHp + ' HP';
+    var hpPercent = hp ? Math.max(0, Math.min(100, 100 * unit.hp / unit.maxHp)) : 0;
+    var art = isKnight && /(?:^|\/)squire-bob(?:-full-card)?\.(?:png|webp)$/i.test(unit.artUrl || '')
+      ? '/img/sprites/squire-bob/portrait.webp' : unit.artUrl;
+    var portrait = art ? '<img ' + artImgAttrs(art, 160) + ' alt="">' : icon(unit.element);
+    var row = el('div', 'inv-pack-member ' + elClass(unit.element) + (unit.alive === false ? ' is-fallen' : '') +
+      (action ? ' is-ready' : (supply || gear ? ' is-unavailable' : '')),
+      '<div class="inv-pack-unit"><span class="inv-pack-portrait" aria-hidden="true">' + portrait + '</span>' +
+        '<span class="inv-pack-unit-copy"><strong>' + esc(name) + '</strong>' +
+        '<span>' + (unit.alive === false ? 'Fallen' : hp ? esc(hp) : (isKnight ? 'SiegeKnight' : '')) + '</span>' +
+        (hp ? '<span class="inv-pack-hp" aria-hidden="true"><i style="width:' + hpPercent + '%"></i></span>' : '') +
+        '</span></div>');
+    row.dataset.targetId = targetId;
+    if (!isKnight) row.dataset.memberId = unit.id;
+    if (action) {
+      var target = el('button', 'inv-target-action', action);
+      target.type = 'button';
+      target.setAttribute('aria-label', action + ' ' + name);
+      target.addEventListener('click', function () {
+        if (canUse) useKnightItemFromMap(supply.id, targetId);
+        else simplePostKeepInv('/api/siege/item/equip', { itemId: gear.id, memberId: targetId });
+      });
+      row.appendChild(target);
+    } else if (!isKnight && unit.item) {
+      var held = el('div', 'inv-pack-held',
+        '<span class="inv-held-label" title="' + esc(unit.item.effect || '') + '">' +
+        pxIcon('item:' + unit.item.id, unit.item.icon) + '<span>' + esc(unit.item.name) + '</span></span>');
+      if (!supply && !gear) {
+        var remove = el('button', 'inv-pack-remove', '×');
+        remove.type = 'button';
+        remove.setAttribute('aria-label', 'Return ' + unit.item.name + ' from ' + name + ' to backpack');
+        remove.title = 'Return to backpack';
+        remove.addEventListener('click', function () { simplePostKeepInv('/api/siege/item/unequip', { memberId: unit.id }); });
+        held.appendChild(remove);
+      }
+      row.appendChild(held);
+    } else if (!supply && !gear) {
+      row.appendChild(el('span', 'inv-pack-note', isKnight ? 'Expedition leader' : 'No gear equipped'));
+    }
+    return row;
+  }
   function renderInventory() {
     var run = state.run;
-    var knightBag = $('invKnightBag'); knightBag.innerHTML = '';
-    var bagItems = knightBagItems(run);
-    if (!bagItems.length) {
-      knightBag.innerHTML = '<div class="inv-empty">The knight\'s bag is empty.</div>';
-    } else {
-      bagItems.forEach(function (it) {
-        var b = el('button', 'inv-item inv-knight-item' + (state.knightSelectedItem === it.id ? ' sel' : ''),
-          '<span class="inv-item-icon">' + pxIcon('item:' + it.id, it.icon) + '</span><span class="inv-item-name">' + esc(it.name) + '</span><span class="inv-item-eff">' + esc(it.effect) + '</span>');
-        b.addEventListener('click', function () {
-          state.knightSelectedItem = (state.knightSelectedItem === it.id ? null : it.id);
-          renderInventory();
-        });
-        knightBag.appendChild(b);
-      });
+    var supply = findKnightItem(run, state.knightSelectedItem);
+    var gear = findInventoryItem(run, invSelectedItem);
+    var selected = supply || gear;
+    var knightBag = $('invKnightBag'), party = $('invParty'), backpack = $('invBag');
+    knightBag.innerHTML = party.innerHTML = backpack.innerHTML = '';
+    var supplies = knightBagItems(run), items = run.inventory || [];
+    supplies.forEach(function (it) { knightBag.appendChild(inventoryItemTile(it, true, supply === it)); });
+    items.forEach(function (it) { backpack.appendChild(inventoryItemTile(it, false, gear === it)); });
+    if (!supplies.length) knightBag.appendChild(el('p', 'inv-pack-empty', 'No supplies left.'));
+    if (!items.length) backpack.appendChild(el('p', 'inv-pack-empty', 'No gear packed. Look for loot at caches and caravans.'));
+    $('invCount').textContent = items.length;
+    if (run.knight && run.knight.hp != null) party.appendChild(inventoryMember(run.knight, true, supply, gear));
+    (run.party || []).forEach(function (unit) { party.appendChild(inventoryMember(unit, false, supply, gear)); });
+    $('invPrompt').classList.toggle('hidden', !selected);
+    if (selected) {
+      var hint = party.querySelector('.inv-target-action')
+        ? (supply ? (supply.kind === 'REVIVE' ? 'Choose a fallen Siegeling.' : 'Choose an injured ally.') : 'Choose who should carry it.')
+        : (supply ? (supply.kind === 'REVIVE' ? 'No Siegelings need reviving.' : 'No allies need healing.') : 'No Siegeling can use this gear right now.');
+      $('invPromptIcon').innerHTML = pxIcon('item:' + selected.id, selected.icon);
+      $('invPromptName').textContent = selected.name;
+      $('invPromptHint').textContent = hint;
     }
-
-    var selItem = state.knightSelectedItem ? findKnightItem(run, state.knightSelectedItem) : null;
-    var party = $('invParty'); party.innerHTML = '';
-    if (run.knight && run.knight.hp != null) {
-      var k = run.knight;
-      var krow = el('div', 'inv-member knight-chip ' + elClass(k.element) + (k.alive ? '' : ' dead') +
-        knightTargetClass(selItem, k, true),
-        '<div class="inv-member-name">🛡️ ' + esc(k.name) + ' <span class="phptext">' + k.hp + '/' + k.maxHp + '</span></div>' +
-        '<div class="inv-slot empty">SiegeKnight</div>');
-      krow.dataset.targetId = k.unitId || 'knight-unit';
-      if (selItem && knightTargetValid(selItem, k, true)) {
-        krow.addEventListener('click', function () { useKnightItemFromMap(selItem.id, k.unitId || 'knight-unit'); });
-      }
-      party.appendChild(krow);
-    }
-    (run.party || []).forEach(function (pm) {
-      var slot = pm.item
-        ? '<div class="inv-slot filled" title="' + esc(pm.item.effect) + '">' + pxIcon('item:' + pm.item.id, pm.item.icon) + ' ' + esc(pm.item.name) + ' <button class="inv-unequip" type="button">✕</button></div>'
-        : '<div class="inv-slot empty">— empty slot —</div>';
-      var row = el('div', 'inv-member ' + elClass(pm.element) + (pm.alive ? '' : ' dead') +
-        knightTargetClass(selItem, pm, false),
-        '<div class="inv-member-name">' + icon(pm.element) + ' ' + esc(pm.name) + '</div>' + slot);
-      if (pm.item) {
-        row.querySelector('.inv-unequip').addEventListener('click', function (e) { e.stopPropagation(); simplePostKeepInv('/api/siege/item/unequip', { memberId: pm.id }); });
-      }
-      row.dataset.memberId = pm.id;
-      row.dataset.targetId = pm.id;
-      if (selItem && knightTargetValid(selItem, pm, false)) {
-        row.addEventListener('click', function () { useKnightItemFromMap(selItem.id, pm.id); });
-      } else if (invSelectedItem) {
-        var equipItem = findInventoryItem(run, invSelectedItem);
-        if (equipItemValid(equipItem, pm)) {
-          row.classList.add('inv-targetable');
-          row.addEventListener('click', function () { simplePostKeepInv('/api/siege/item/equip', { itemId: invSelectedItem, memberId: pm.id }); invSelectedItem = null; });
-        }
-      }
-      party.appendChild(row);
-    });
-    var bag = $('invBag'); bag.innerHTML = '';
-    if (!(run.inventory || []).length) bag.innerHTML = '<div class="inv-empty">No spare items. Find them at caravans, events and caches.</div>';
-    (run.inventory || []).forEach(function (it) {
-      var b = el('button', 'inv-item' + (invSelectedItem === it.id ? ' sel' : ''),
-        '<span class="inv-item-icon">' + pxIcon('item:' + it.id, it.icon) + '</span><span class="inv-item-name">' + esc(it.name) + '</span><span class="inv-item-eff">' + esc(it.effect) + '</span>');
-      b.addEventListener('click', function () { invSelectedItem = (invSelectedItem === it.id ? null : it.id); state.knightSelectedItem = null; renderInventory(); });
-      bag.appendChild(b);
-    });
-    var hint = selItem
-      ? (selItem.kind === 'REVIVE' ? 'Tap a fallen Siegeling to revive.' : 'Tap an ally to heal.')
-      : (invSelectedItem ? equipHint(findInventoryItem(run, invSelectedItem)) : 'Tap a knight item, then a target — or tap a backpack item to equip.');
-    var sub = $('invBag').previousElementSibling; if (sub) sub.textContent = 'Backpack — ' + hint;
-    var ksub = $('invKnightBag').previousElementSibling; if (ksub) ksub.textContent = selItem ? 'Knight\'s Bag — ' + hint : 'Knight\'s Bag';
   }
   function findInventoryItem(run, itemId) {
     return (run.inventory || []).find(function (it) { return it && it.id === itemId; }) || null;
@@ -4691,21 +4737,11 @@
     if (item.kind === 'EVOLUTION2') return !!member.hasStage3Evolution;
     return true;
   }
-  function equipHint(item) {
-    if (!item) return 'Tap a Siegeling to equip.';
-    if (item.kind === 'EVOLUTION') return 'Tap a Siegeling with an evolution path.';
-    if (item.kind === 'EVOLUTION2') return 'Tap a Siegeling with a stage-3 evolution line.';
-    return 'Tap a Siegeling to equip.';
-  }
   function knightTargetValid(item, unit, isKnight) {
     if (!item || !unit) return false;
     if (item.kind === 'REVIVE') return !isKnight && !unit.alive;
     if (item.kind === 'HEAL') return unit.alive && unit.hp < unit.maxHp;
     return false;
-  }
-  function knightTargetClass(item, unit, isKnight) {
-    if (!item || !knightTargetValid(item, unit, isKnight)) return '';
-    return ' inv-targetable' + (item.kind === 'REVIVE' ? ' revive-target' : ' heal-target');
   }
   function useKnightItemFromMap(itemId, targetId) {
     if (state.busy) return; state.busy = true;
@@ -4727,7 +4763,11 @@
     var body = { token: token() };
     if (extra) for (var k in extra) body[k] = extra[k];
     api(path, { method: 'POST', body: body })
-      .then(function (run) { state.run = run; if (!$('invOverlay').classList.contains('hidden')) renderInventory(); })
+      .then(function (run) {
+        state.run = run;
+        invSelectedItem = null;
+        if (!$('invOverlay').classList.contains('hidden')) renderInventory();
+      })
       .catch(function (e) { toast(e.message); })
       .then(function () { state.busy = false; });
   }
@@ -6353,7 +6393,7 @@
     }
     if (card.infuse && card.infuseChance) {
       var inf = STATUS_META[card.infuse] || { icon: '', label: card.infuse };
-      rows += '<div class="pcf-row pcf-status pcf-infuse" title="Infuse: ' + esc(inf.tip || '') + '">🧪 ' +
+      rows += '<div class="pcf-row pcf-status pcf-infuse" title="Infuse: ' + esc(inf.tip || '') + '">' +
         inf.icon + ' ' + card.infuseChance + '% ' + esc(inf.label) + '</div>';
     }
     if (card.signature) {
@@ -6452,7 +6492,7 @@
    * this pick adds (card.newModId) pulses. Rarity colours the badge.
    */
   function cardModsMarkup(card, named) {
-    var mods = card.mods || [];
+    var mods = (card.mods || []).filter(function (mod) { return mod.id !== card.previewOmitModId; });
     if (!mods.length) return '';
     return '<div class="pcf-mods' + (named ? ' is-named' : '') + '">' + mods.map(function (m) {
       var isNew = card.newModId && card.newModId === m.id;
@@ -6521,7 +6561,7 @@
       (upgradeTier(card) ? '<span class="pcf-up" title="Upgraded ' + upgradeTier(card) + '×">+' + upgradeTier(card) + '</span>' : '') +
       cardModsMarkup(card, preview) +
       (evo ? evolveGaugeBadge(card) : '') +
-      '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
+      '<div class="pcf-panel' + (evo ? ' pcf-panel-evo' : '') + (cost === 0 ? ' pcf-panel-wide' : '') + (card.infuse && card.infuseChance ? ' pcf-panel-infused' : '') + '">' + (knightCard ? '<div class="pcf-row pcf-ktitle"><span class="pcf-name card-title">' + esc(moveTitle(card)) + '</span></div>' : '') +
         (evo ? evolveCardPanel(card) : moveCardPanel(card)) + '</div>' +
       finishOverlay(finish) +
       '<span class="pcf-frame-src" hidden data-frame="' + esc(frameUrl) + '" data-base="' + esc(cardFrameUrl(frameEl, frameRarity)) +
@@ -9314,11 +9354,20 @@
     return c;
   }
 
+  function addsInfuse(from, to) {
+    return !!(to && to.infuse && to.infuseChance &&
+      (!from || from.infuse !== to.infuse || from.infuseChance !== to.infuseChance));
+  }
+
   /** The upgraded card alone; the stamp and chips under it say what changed. */
   function spoilMorph(from, to) {
     var s = el('div', 'spoil-morph');
     var newMod = addedModId(from, to);
-    if (newMod) to = Object.assign({}, to, { newModId: newMod });
+    if (newMod) to = Object.assign({}, to, {
+      newModId: newMod,
+      // The ribbon already names Infuse; leave its result in the rules panel.
+      previewOmitModId: addsInfuse(from, to) ? newMod : null
+    });
     s.appendChild(spoilFace(to, 'spoil-hero upgrade-face' + (newMod ? ' mod-up' : '') +
       (from && from.value !== to.value ? ' value-up' : '') +
       (from && from.actionCost !== to.actionCost ? ' cost-down' : '')));
@@ -9546,7 +9595,7 @@
         cls: modded ? 'is-mod-pick mod-' + String(opt.modRarity || 'COMMON').toLowerCase() : '',
         ribbon: modded ? esc(opt.modIcon || '✦') + ' ' + esc(opt.modName || 'Upgrade') : kind.icon + ' ' + esc(kind.label),
         stage: rewardStage(opt),
-        stamp: modded ? esc(opt.modIcon || '✦') : '',
+        stamp: modded && !addsInfuse(opt.upgradeFrom, opt.upgradeTo) ? esc(opt.modIcon || '✦') : '',
         title: opt.title,
         chips: rewardChips(opt),
         desc: opt.desc
@@ -9604,7 +9653,7 @@
         ribbon: modded ? esc(o.modIcon || '✦') + ' ' + esc(o.modName || o.label || 'Upgrade')
           : (AMP_KIND_ICON[o.kind] || '✨') + ' ' + esc(o.label || 'Amplify'),
         stage: stage,
-        stamp: ampStamp(o),
+        stamp: faces && addsInfuse(faces.from, faces.to) ? '' : ampStamp(o),
         title: o.moveName,
         chips: ampChips(o),
         desc: o.desc
