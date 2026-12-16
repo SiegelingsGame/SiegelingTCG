@@ -269,6 +269,12 @@ body[data-screen="loading"] .cm-home { background: #100f1ecc; color: #ffe9c1; mi
   transform: translateX(-50%); z-index: 40; max-width: min(90vw, 360px);
   padding: 8px 14px; border-radius: 999px; background: rgba(12,18,36,.94);
   border: 1px solid rgba(230,205,140,.35); font-size: 13px;
+  pointer-events: none; overflow-wrap: anywhere;
+}
+/* Walking receipts sit under the top map HUD, never in the thumb controls or dialogue lane. */
+body:is([data-screen="world"], [data-screen="land"]) .cm-toast {
+  top: calc(126px + var(--sn-sat, env(safe-area-inset-top)));
+  bottom: auto; text-align: center;
 }
 body[data-screen="land"] .cm-screen { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 
