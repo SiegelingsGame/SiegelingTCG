@@ -377,7 +377,9 @@ async function applyLobbyIntent() {
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
 const LOADOUT_ACTION_TIMEOUT_MS = 90000;
-const BATTLE_AUTO_ADVANCE_DELAY_MS = 1550;
+// Playback already gates the next turn. Leave only a brief handoff after it.
+const BATTLE_AUTO_ADVANCE_DELAY_MS = 250;
+let endTurnRequestInFlight = false;
 let battleAutoAdvanceTimer = null;
 let battleAutoAdvanceInFlight = false;
 let battleHandViewOpen = false;
@@ -6078,7 +6080,7 @@ function hidePhaseTransitionBanner() {
     banner?.classList.add('hidden');
 }
 
-function showPhaseTransitionBanner(phase, activeSide, durationMs = phase === 'BATTLE' ? 900 : 2000) {
+function showPhaseTransitionBanner(phase, activeSide, durationMs = phase === 'BATTLE' ? 540 : 760) {
     // The redraw reveal still owns the screen. This banner is fixed at z-index
     // 860 against the mulligan overlay's 70, so it would punch straight through
     // and announce a phase the player has not been let into yet. Queue it behind
@@ -6113,7 +6115,7 @@ function showPhaseTransitionBanner(phase, activeSide, durationMs = phase === 'BA
         });
     }
 
-    const holdMs = Math.max(1200, Number(durationMs) || 2000);
+    const holdMs = Math.max(480, Number(durationMs) || 760);
     if (drawRevealPhase && phase === drawRevealPhase) {
         // The draw reveal already says which phase this is. Keep the banner's
         // hold so queued board animations stay paced, but show nothing.
@@ -6145,7 +6147,7 @@ function showPhaseTransitionBanner(phase, activeSide, durationMs = phase === 'BA
                 phaseTransitionTimer = null;
                 phaseTransitionResolve = null;
                 resolve();
-            }, 360);
+            }, 280);
         }, holdMs);
     });
 }
@@ -10658,7 +10660,7 @@ function shouldAutoAdvanceBattle() {
     );
 }
 
-function scheduleBattleAutoAdvance() {
+function scheduleBattleAutoAdvance(delayMs = BATTLE_AUTO_ADVANCE_DELAY_MS) {
     if (!shouldAutoAdvanceBattle()) {
         cancelBattleAutoAdvance();
         return;
@@ -10672,15 +10674,18 @@ function scheduleBattleAutoAdvance() {
             return;
         }
         battleAutoAdvanceInFlight = true;
+        let advanced = false;
         try {
-            await api('battle');
+            advanced = !!(await api('battle'));
         } finally {
             battleAutoAdvanceInFlight = false;
             if (shouldAutoAdvanceBattle()) {
-                scheduleBattleAutoAdvance();
+                // Keep the old cooldown when the server declines/times out;
+                // a short presentation handoff must not become a retry loop.
+                scheduleBattleAutoAdvance(advanced ? BATTLE_AUTO_ADVANCE_DELAY_MS : 1550);
             }
         }
-    }, BATTLE_AUTO_ADVANCE_DELAY_MS);
+    }, delayMs);
 }
 window.scheduleBattleAutoAdvance = scheduleBattleAutoAdvance;
 window.refreshBattleDockAfterPlayback = () => {
@@ -14684,29 +14689,34 @@ function viewHandDuringBattle() {
 }
 
 async function endTurn() {
-    selectedCard = null;
-    selectedHandIndex = null;
-    closeClaimPopup();
-    clearTargetMode();
-    window.SieglingsSounds?.play('endturn');
+    if (endTurnRequestInFlight) return;
+    endTurnRequestInFlight = true;
     const soloAiEndTurn = !multiplayerSession?.roomId
         && gameState?.currentPhase === 'SETUP'
         && gameState?.activeSide === 'PLAYER'
         && !gameState?.gameOver;
-    if (soloAiEndTurn && window.SieglingsActionQueue?.beginSoloAiEndTurn) {
-        await window.SieglingsActionQueue.beginSoloAiEndTurn(gameState);
-    }
-    const data = await api(
-        'endturn',
-        'POST',
-        null,
-        DEFAULT_REQUEST_TIMEOUT_MS,
-        soloAiEndTurn ? { soloAiEndTurn: true } : null
-    );
-    if (data) {
-        resetDrawButton();
-    } else if (soloAiEndTurn) {
-        window.SieglingsActionQueue?.markOpponentThinking(false);
+    try {
+        selectedCard = null;
+        selectedHandIndex = null;
+        closeClaimPopup();
+        clearTargetMode();
+        window.SieglingsSounds?.play('endturn');
+        if (soloAiEndTurn && window.SieglingsActionQueue?.beginSoloAiEndTurn) {
+            await window.SieglingsActionQueue.beginSoloAiEndTurn(gameState);
+        }
+        const data = await api(
+            'endturn',
+            'POST',
+            null,
+            DEFAULT_REQUEST_TIMEOUT_MS,
+            soloAiEndTurn ? { soloAiEndTurn: true } : null
+        );
+        if (data) resetDrawButton();
+    } finally {
+        if (soloAiEndTurn) {
+            window.SieglingsActionQueue?.markOpponentThinking(false);
+        }
+        endTurnRequestInFlight = false;
     }
 }
 
