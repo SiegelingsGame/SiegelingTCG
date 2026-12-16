@@ -76,6 +76,10 @@ class SiegeRun {
      * not a paid broker: one free take, and walking away leaves a parting gift.
      */
     private boolean brokerEncounter;
+    record WandererScene(String source, String title, String icon, String land, String art) {}
+    private WandererScene wandererScene;
+    WandererScene getWandererScene() { return wandererScene; }
+    void setWandererScene(WandererScene scene) { wandererScene = scene; }
 
     /** Rented mercenary — fights the NEXT battle only, then departs. */
     private Combatant mercenary;
