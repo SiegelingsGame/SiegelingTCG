@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="/css/style.css?v=343">
 <link rel="stylesheet" href="/css/hub-music.css?v=9">
 <link rel="stylesheet" href="/css/shield-navigation.css?v=39">
-<link rel="stylesheet" href="/css/campaign.css?v=63">
+<link rel="stylesheet" href="/css/campaign.css?v=64">
 <link rel="preload" as="image" href="/img/sprites/squire-bob/adventure-frames.png">
 <script src="/js/hub-music.js?v=23" data-autoinit></script>
 <script src="/js/campaign-debug.js?v=4" defer></script>
@@ -66,6 +66,8 @@
       <div class="cm-prologue-dialogue" aria-live="polite">
         <span id="cmPrologueSpeaker">Squire Bob</span>
         <p id="cmPrologueLine">The road to Sanctuary City is blocked. Four SiegeKnights up ahead, and raiders hauling caged Siegelings!</p>
+        <!-- After a starter is tapped on the choose beat, the card shows it instead (campaign.js paintStarterInfo). -->
+        <div class="cm-starter-info" id="cmStarterInfo" hidden></div>
       </div>
       <div class="cm-starters" id="cmStarters" role="radiogroup" aria-label="Choose which Siegeling to reach out to" hidden></div>
       <div class="cm-cta sn-dock">
@@ -182,6 +184,6 @@
 <script src="/js/campaign-story.js?v=8"></script>
 <script src="/js/campaign-cutscene.js?v=3"></script>
 <script src="/js/campaign-intro.js?v=37"></script>
-<script src="/js/campaign.js?v=66"></script>
+<script src="/js/campaign.js?v=67"></script>
 </body>
 </html>
