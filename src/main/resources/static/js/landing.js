@@ -2095,6 +2095,7 @@
                 try { data = await resp.json(); } catch (_ignored) { /* non-JSON */ }
                 if (!resp.ok || !data || data.error || !data.token) {
                     showError((data && data.error) || 'Something went wrong. Please try again.');
+                    if (mode === 'register') StarterKnightPicker.refreshAfterError(body, data && data.error);
                     return;
                 }
                 // Keep the real token for Bearer-header auth unless the server has

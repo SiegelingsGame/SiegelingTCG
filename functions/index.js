@@ -10,6 +10,7 @@ const Busboy = require('busboy');
 const { onRequest } = require('firebase-functions/v2/https');
 const { buildMetadata } = require('./editorMetadata');
 const { missingStarterTrainers } = require('./dashboardStarters');
+const { eligibleKnights, validateRoster, rosterIds } = require('./signupRoster');
 const artThumbs = require('./artThumbs');
 
 // The default Storage bucket resolves to the legacy `<project>.appspot.com`
@@ -53,7 +54,8 @@ const DOCS = {
   decks: { collection: 'appConfig', document: 'presetDecks', field: 'decks' },
   trainers: { collection: 'appConfig', document: 'trainerCards', field: 'trainers' },
   liveElements: { collection: 'appConfig', document: 'liveElements', field: 'elements' },
-  publishSignal: { collection: 'appConfig', document: 'livePublishState' }
+  publishSignal: { collection: 'appConfig', document: 'livePublishState' },
+  signupRoster: { collection: 'appConfig', document: 'signupKnightRoster' }
 };
 
 const AUTH = {
@@ -108,11 +110,12 @@ function withSquireBobFallback(trainers) {
 
 app.get('/api/cards/editor', async (req, res) => {
   try {
-    const [cardsSnapshot, decksSnapshot, trainersSnapshot, liveSnapshot] = await Promise.all([
+    const [cardsSnapshot, decksSnapshot, trainersSnapshot, liveSnapshot, signupSnapshot] = await Promise.all([
       loadCardsSnapshot(),
       loadSimpleSnapshot(DOCS.decks),
       loadSimpleSnapshot(DOCS.trainers),
-      loadSimpleSnapshot(DOCS.liveElements)
+      loadSimpleSnapshot(DOCS.liveElements),
+      docRef(DOCS.signupRoster).get()
     ]);
     const auth = await describeAuth(readEditorToken(req));
     const updatedMeta = latestUpdateMeta([cardsSnapshot, decksSnapshot, trainersSnapshot, liveSnapshot]);
@@ -136,10 +139,56 @@ app.get('/api/cards/editor', async (req, res) => {
       firestoreAvailable: true,
       firestoreError: '',
       auth,
-      metadata: buildMetadata(trainers)
+      metadata: signupMetadata(trainers, signupSnapshot, liveSnapshot.data.elements)
     });
   } catch (error) {
     res.status(500).json({ error: error.message || 'Unable to load editor state.' });
+  }
+});
+
+function signupMetadata(trainers, signupSnapshot, liveElements) {
+  const metadata = buildMetadata(trainers);
+  const ids = rosterIds(signupSnapshot);
+  return {
+    ...metadata,
+    starterKnightIds: Array.isArray(ids) ? ids : [],
+    signupEligibleKnights: eligibleKnights(trainers, liveElements)
+  };
+}
+
+app.post('/api/cards/editor/signup-roster', async (req, res) => {
+  if (!passesGate(req, res)) return;
+  try {
+    const identity = await requireEditor(readEditorToken(req));
+    const ids = await db.runTransaction(async transaction => {
+      const [trainerSnapshot, signupSnapshot, elementSnapshot] = await Promise.all([
+        transaction.get(docRef(DOCS.trainers)),
+        transaction.get(docRef(DOCS.signupRoster)),
+        transaction.get(docRef(DOCS.liveElements))
+      ]);
+      const trainerRows = trainerSnapshot.data()?.trainers;
+      const currentIds = rosterIds(signupSnapshot);
+      if (JSON.stringify(req.body?.expectedIds) !== JSON.stringify(Array.isArray(currentIds) ? currentIds : [])) {
+        const conflict = new Error('Signup choices changed while you were editing. Reload the dashboard and try again.');
+        conflict.statusCode = 409;
+        throw conflict;
+      }
+      let chosenIds;
+      try {
+        chosenIds = validateRoster(req.body?.ids, trainerRows, elementSnapshot.data()?.elements);
+      } catch (error) {
+        throw badRequest(error.message);
+      }
+      transaction.set(docRef(DOCS.signupRoster), {
+        ids: chosenIds,
+        updatedBy: normalizeUpdatedBy(identity.email),
+        updatedAt: FieldValue.serverTimestamp()
+      }, { merge: false });
+      return chosenIds;
+    });
+    res.set('Cache-Control', 'no-store').json({ ids });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message || 'Unable to publish signup choices.' });
   }
 });
 
@@ -203,7 +252,7 @@ app.post('/api/cards/editor', async (req, res) => {
       firestoreAvailable: true,
       firestoreError: '',
       auth: await describeAuth(readEditorToken(req)),
-      metadata: buildMetadata(nextTrainers)
+      metadata: signupMetadata(nextTrainers, await docRef(DOCS.signupRoster).get(), nextLiveElements)
     });
   } catch (error) {
     const status = error.statusCode || (String(error.message || '').includes('Sign in') ? 400 : 500);
@@ -773,42 +822,49 @@ function saveDocument(config, payload) {
 }
 
 async function saveEditorBundle(nextState, updatedByEmail) {
-  const batch = db.batch();
   const now = FieldValue.serverTimestamp();
   const updatedBy = normalizeUpdatedBy(updatedByEmail);
 
-  batch.set(docRef(DOCS.cards), {
-    cards: safeArray(nextState.cards?.cards),
-    moves: safeArray(nextState.cards?.moves),
-    updatedBy,
-    updatedAt: now
-  }, { merge: false });
+  await db.runTransaction(async transaction => {
+    const signup = await transaction.get(docRef(DOCS.signupRoster));
+    if (signup.exists) {
+      try {
+        validateRoster(rosterIds(signup), nextState.trainers?.trainers, nextState.liveElements?.elements);
+      } catch (error) {
+        throw badRequest('Keep published signup choices playable. Update Signup choices before removing a selected SiegeKnight or switching off their element.');
+      }
+    }
+    transaction.set(docRef(DOCS.cards), {
+      cards: safeArray(nextState.cards?.cards),
+      moves: safeArray(nextState.cards?.moves),
+      updatedBy,
+      updatedAt: now
+    }, { merge: false });
 
-  batch.set(docRef(DOCS.decks), {
-    decks: safeArray(nextState.decks?.decks),
-    updatedBy,
-    updatedAt: now
-  }, { merge: false });
+    transaction.set(docRef(DOCS.decks), {
+      decks: safeArray(nextState.decks?.decks),
+      updatedBy,
+      updatedAt: now
+    }, { merge: false });
 
-  batch.set(docRef(DOCS.trainers), {
-    trainers: safeArray(nextState.trainers?.trainers),
-    updatedBy,
-    updatedAt: now
-  }, { merge: false });
+    transaction.set(docRef(DOCS.trainers), {
+      trainers: safeArray(nextState.trainers?.trainers),
+      updatedBy,
+      updatedAt: now
+    }, { merge: false });
 
-  batch.set(docRef(DOCS.liveElements), {
-    elements: safeArray(nextState.liveElements?.elements),
-    updatedBy,
-    updatedAt: now
-  }, { merge: false });
+    transaction.set(docRef(DOCS.liveElements), {
+      elements: safeArray(nextState.liveElements?.elements),
+      updatedBy,
+      updatedAt: now
+    }, { merge: false });
 
-  batch.set(docRef(DOCS.publishSignal), {
-    version: FieldValue.increment(1),
-    updatedBy,
-    updatedAt: now
-  }, { merge: true });
-
-  await batch.commit();
+    transaction.set(docRef(DOCS.publishSignal), {
+      version: FieldValue.increment(1),
+      updatedBy,
+      updatedAt: now
+    }, { merge: true });
+  });
 }
 
 function readEditorToken(req) {

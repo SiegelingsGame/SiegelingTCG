@@ -153,6 +153,7 @@
         cacheRefs();
         bindEvents();
         setupCollapsiblePanels();
+        bindSignupRoster();
         if (compactCardWorkspace()) {
             // Phones start at the group index instead of a screenful of inputs.
             refs.cardWorkspace.querySelectorAll("[data-desktop-open]").forEach((group) => { group.open = false; });
@@ -4330,7 +4331,97 @@
         return "";
     }
 
+    let signupDraft = null;
+    let signupPublishing = false;
+
+    function bindSignupRoster() {
+        const form = document.getElementById("signupRosterForm");
+        form.addEventListener("change", (event) => {
+            if (!event.target.matches("[data-signup-slot]")) return;
+            signupDraft = [...form.querySelectorAll("[data-signup-slot]")].map(select => select.value);
+            setSignupRosterStatus("", "");
+            renderSignupRoster();
+            form.querySelector(`[data-signup-slot="${event.target.dataset.signupSlot}"]`)?.focus();
+        });
+        form.querySelector("#resetSignupRosterBtn").addEventListener("click", () => {
+            signupDraft = null;
+            setSignupRosterStatus("", "");
+            renderSignupRoster();
+        });
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (signupPublishing || !state.auth?.canEdit || !signupDraft) return;
+            const ids = signupDraft.filter(Boolean);
+            const expectedIds = state.metadata?.starterKnightIds;
+            if (!ids.length || new Set(ids).size !== ids.length || !Array.isArray(expectedIds)) return;
+            signupPublishing = true;
+            setSignupRosterStatus("Publishing signup choices…", "warning");
+            renderSignupRoster();
+            try {
+                const result = await requestJson(apiUrl("/api/cards/editor/signup-roster"), {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ids, expectedIds })
+                });
+                if (!Array.isArray(result?.ids)) throw new Error("The server did not confirm the new lineup.");
+                state.metadata.starterKnightIds = result.ids;
+                signupDraft = null;
+                setSignupRosterStatus("Published. New accounts now see this lineup.", "success");
+                renderTrainerList();
+                renderTrainerSummary();
+            } catch (error) {
+                setSignupRosterStatus(error.message || "Could not publish signup choices.", "error");
+            } finally {
+                signupPublishing = false;
+                renderSignupRoster();
+            }
+        });
+    }
+
+    function setSignupRosterStatus(text, tone) {
+        const status = document.getElementById("signupRosterStatus");
+        status.textContent = text;
+        status.dataset.tone = tone;
+    }
+
+    function renderSignupRoster() {
+        const form = document.getElementById("signupRosterForm");
+        const published = state.metadata?.starterKnightIds || [];
+        const eligible = state.metadata?.signupEligibleKnights;
+        const available = Array.isArray(eligible);
+        const summary = document.getElementById("signupRosterSummary");
+        summary.textContent = !available ? "Live lineup editing is unavailable in this runtime"
+            : published.length ? `${published.length} published ${published.length === 1 ? "choice" : "choices"}`
+            : "No valid published choices";
+        const choices = signupDraft || published;
+        const values = choices.filter(Boolean);
+        const distinct = new Set(values);
+        const disabled = !available || !state.auth?.canEdit || signupPublishing;
+        form.querySelector("#signupRosterSlots").innerHTML = Array.from({ length: 4 }, (_, i) => {
+            const picked = choices[i] || "";
+            const known = available && eligible.some(knight => knight.id === picked);
+            const missing = picked && !known ? `<option value="${escapeHtml(picked)}" selected>${escapeHtml(picked)} · unavailable</option>` : "";
+            return `<label><span>Slot ${i + 1}</span><select data-signup-slot="${i}"${disabled ? " disabled" : ""}>
+                <option value="">Not offered</option>${missing}${available ? eligible.map(knight =>
+                    `<option value="${escapeHtml(knight.id)}"${knight.id === picked ? " selected" :
+                        distinct.has(knight.id) ? " disabled" : ""}>
+                        ${escapeHtml(knight.name)} · ${escapeHtml(formatEnumLabel(knight.element))}
+                    </option>`).join("") : ""}
+                </select></label>`;
+        }).join("");
+        const dirty = JSON.stringify(values) !== JSON.stringify(published);
+        const valid = available && values.length > 0 && distinct.size === values.length
+            && values.every(id => eligible.some(knight => knight.id === id));
+        form.querySelector("#publishSignupRosterBtn").disabled = disabled || !dirty || !valid;
+        form.querySelector("#resetSignupRosterBtn").disabled = disabled || !signupDraft;
+        const status = form.querySelector("#signupRosterStatus");
+        if (!available) setSignupRosterStatus("Load the live Card Dashboard to edit signup choices.", "");
+        else if (!state.auth?.canEdit) setSignupRosterStatus("Sign in under Live Publishing to change the lineup.", "");
+        else if (!status.dataset.tone && status.textContent) setSignupRosterStatus("", "");
+    }
+
     function renderTrainerList() {
+        if (state.editorPage === "TRAINERS") renderSignupRoster();
         if (state.editorPage !== "TRAINERS") {
             return;
         }

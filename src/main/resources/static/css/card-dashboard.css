@@ -3765,3 +3765,10 @@ body.move-picker-open {
 @media (prefers-reduced-motion: reduce) {
     #cardWorkspace .card-row { transition: none; }
 }
+
+.signup-roster-panel { grid-column: 1 / -1; }
+.signup-roster-panel form > p { margin: 0; color: var(--text-soft); line-height: 1.45; }
+.signup-roster-panel .form-grid > label, .signup-roster-panel select { min-width: 0; width: 100%; }
+.signup-roster-panel #signupRosterStatus:empty { display: none; }
+.signup-roster-panel #signupRosterStatus[data-tone="error"] { color: #ffd0c8; }
+.signup-roster-panel #signupRosterStatus[data-tone="success"] { color: #d4f3d4; }
