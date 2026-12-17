@@ -65,6 +65,29 @@
     KNIGHT_NPCS[id] = { id: id, name: id.charAt(0).toUpperCase() + id.slice(1), element: '', dir: '/img/sprites/' + id + '/', lazy: true, v: 1 };
   });
 
+  // The camera draws only to just past where the fog turns solid (Fog far is 60 in _newScene): from the HD-2D pose the
+  // farthest ground in view is ~35 deep, so nothing visible lies beyond it. The post pass linearises depth with these.
+  var CAM_NEAR = 0.5, CAM_FAR = 64;
+
+  // Chunk culling. three.js r149 frustum-tests an InstancedMesh against its one source shape at the mesh origin, so it
+  // turns culling off for every batch (InstancedMesh.frustumCulled = false) and a whole area's trees, rocks and bushes
+  // were drawn, and drawn again into the shadow map, every frame. r151 fixed this with a bounding sphere over all the
+  // instances; this backports just that test (a batch that carries .boundingSphere is tested with it), and
+  // World3D#_chunkScenery splits the big batches into grid cells that each carry their own sphere.
+  (function () {
+    var F = THREE.Frustum && THREE.Frustum.prototype, base = F && F.intersectsObject, sphere = new THREE.Sphere();
+    if (!base || F._sgInstancedBounds) return;
+    F.intersectsObject = function (o) {
+      if (o.isInstancedMesh && o.boundingSphere) return this.intersectsSphere(sphere.copy(o.boundingSphere).applyMatrix4(o.matrixWorld));
+      return base.call(this, o);
+    };
+    F._sgInstancedBounds = true;
+  })();
+  /** Grid cell side, in tiles. Big enough that a phone screen spans only a few cells per batch (each cell is a draw call). */
+  var CHUNK = 12;
+  /** Batches lighter than this (triangles across all instances) are cheaper to draw whole than to split; they only get bounds. */
+  var CHUNK_MIN_TRIS = 8000;
+
   function V3(x, y, z) { return new THREE.Vector3(x, y, z); }
   function col(c) { return new THREE.Color(c); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -820,9 +843,9 @@
 
   // ------------------------------------------------------------------ post (grade + soft vignette; no tilt-shift — clarity first)
   var POST_FS = [
-    'uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float ink; uniform vec2 res; uniform vec3 grade; uniform float night; varying vec2 vUv;',
+    'uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float ink; uniform vec2 res; uniform vec3 grade; uniform float night; uniform vec2 camRange; varying vec2 vUv;',
     CUTAWAY_GLSL,
-    'float linearDepth(float rawDepth) { float z = rawDepth * 2.0 - 1.0; return (2.0 * 0.5 * 120.0) / (120.0 + 0.5 - z * (120.0 - 0.5)); }',
+    'float linearDepth(float rawDepth) { float z = rawDepth * 2.0 - 1.0; return (2.0 * camRange.x * camRange.y) / (camRange.y + camRange.x - z * (camRange.y - camRange.x)); }',
     'float lin(vec2 uv) { return linearDepth(texture2D(tDepth, uv).x); }',
     'float ph(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
     'void main() {',
@@ -891,7 +914,7 @@
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false; // frame() refreshes shadows only while something moves
-    this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
+    this.camera = new THREE.PerspectiveCamera(30, 1, CAM_NEAR, CAM_FAR);
     // Godot: Viewport msaa_3d. Desktop gets 4x so building and tree edges are smooth; phones skip it to keep fill cost low.
     this.mobile = Math.min(root.innerWidth, root.innerHeight) < 600;
     this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter, samples: this.mobile ? 0 : 4 });
@@ -907,7 +930,7 @@
     };
     this._cutawayScratch = [V3(0, 0, 0), V3(0, 0, 0), V3(0, 0, 0)];
     this.post = new THREE.ShaderMaterial({
-      uniforms: Object.assign({ tDiffuse: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture }, ink: { value: 0 }, res: { value: new THREE.Vector2(4, 4) }, grade: { value: V3(1, 1, 1) }, night: { value: 0 } }, this._cutaway),
+      uniforms: Object.assign({ tDiffuse: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture }, ink: { value: 0 }, res: { value: new THREE.Vector2(4, 4) }, grade: { value: V3(1, 1, 1) }, night: { value: 0 }, camRange: { value: new THREE.Vector2(CAM_NEAR, CAM_FAR) } }, this._cutaway),
       vertexShader: POST_VS, fragmentShader: POST_FS, depthTest: false, depthWrite: false
     });
     this.postScene = new THREE.Scene();
@@ -1028,6 +1051,7 @@
     this._atlasSeal = null;
     this._disposeScene();
     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
+    this._chunked = false;   // frame() splits this scene's big instanced batches into culled grid cells once it is built
     var L = this.L = LOOK[lookKey] || LOOK.oasis;
     this.mapW = mapW; this.mapH = mapH;
     this.rnd = rng(seed);
@@ -4945,6 +4969,11 @@
     var now = performance.now(), dt = Math.min(0.05, (now - (this._lastT || now)) / 1000);
     this._lastT = now;
     var px = state.x, pz = state.z, dir = state.dir || 'down', walking = !!state.walking;
+    // Every load* builds its whole scene synchronously, so the first frame after one sees it complete.
+    if (!this._chunked) { this._chunked = true; this._chunkScenery(); }
+    // The dev overview (camZoom) pulls the camera back, so its draw distance stretches with it.
+    var far = CAM_FAR * Math.max(1, this.camZoom || 1);
+    if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); this.post.uniforms.camRange.value.y = far; }
 
     if (!this.actors.player) this.actors.player = this._actorMesh(1.36, BOB_PLANE_H, true);
     var p = this.actors.player;
@@ -5083,6 +5112,75 @@
       line.raycast = function () {};
       o.add(line);
     });
+  };
+
+  /** Bounding sphere over every instance of an InstancedMesh, in the mesh's own space (what r151 computes itself). */
+  function instanceSphere(mesh) {
+    var geo = mesh.geometry, box = new THREE.Box3(), one = new THREE.Box3(), m4 = new THREE.Matrix4(), i;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    for (i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m4); box.union(one.copy(geo.boundingBox).applyMatrix4(m4)); }
+    return box.getBoundingSphere(new THREE.Sphere());
+  }
+
+  /**
+   * Chunk culling, run once per built scene. Every instanced batch standing loose in the scene gets real bounds so the
+   * camera (and the sun's shadow camera) can skip it when it is out of view; batches heavy enough to matter (the trees,
+   * the forest ring past the map edge, rocks, bushes, flowers) are also cut into CHUNK-tile grid cells, so only the
+   * cells near Bob are drawn. Each cell shares the batch's geometry and material, so the picture is unchanged.
+   * Batches that belong to a building (they fold up, fade and get cut away with it) or that something animates stay
+   * as they are. Trees keep per-instance handles for the camera cut-through, so those are pointed at the new cells.
+   * Godot: a VisibilityNotifier / visibility range per MultiMeshInstance3D cell.
+   */
+  World3D.prototype._chunkScenery = function () {
+    var S = this.scene;
+    if (!S) return;
+    var pinned = [], moved = [], m4 = new THREE.Matrix4(), c3 = new THREE.Color(), ident = new THREE.Matrix4();
+    (this.buildings || []).concat(this._popOnly || []).forEach(function (b) { pinned = pinned.concat(b.parts || []); });
+    (this.paperSpin || []).forEach(function (sp) { pinned.push(sp.mesh); });
+    (this.crystals || []).forEach(function (cr) { pinned.push(cr.mesh); });
+    (this.popups || []).forEach(function (pu) { pu.pieces.forEach(function (pc) { pinned.push(pc.g); }); });
+    S.children.slice().forEach(function (o) {
+      if (!o.isInstancedMesh || o.boundingSphere || o.count < 1 || pinned.indexOf(o) >= 0) return;
+      o.updateMatrix();
+      if (!o.matrix.equals(ident)) return;   // grid cells are keyed in world space
+      var geo = o.geometry, tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+      var split = tri * o.count >= CHUNK_MIN_TRIS, cells = {}, keys = [], i;
+      for (i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m4);
+        var key = split ? Math.floor(m4.elements[12] / CHUNK) + ',' + Math.floor(m4.elements[14] / CHUNK) : '';
+        if (!cells[key]) { cells[key] = []; keys.push(key); }
+        cells[key].push(i);
+      }
+      if (keys.length === 1) { o.boundingSphere = instanceSphere(o); o.frustumCulled = true; return; }
+      var at = new Array(o.count);
+      keys.forEach(function (key) {
+        var list = cells[key], c = new THREE.InstancedMesh(geo, o.material, list.length);
+        list.forEach(function (src, j) {
+          o.getMatrixAt(src, m4); c.setMatrixAt(j, m4);
+          if (o.instanceColor) c.setColorAt(j, c3.fromArray(o.instanceColor.array, src * 3));
+          at[src] = { mesh: c, i: j };
+        });
+        c.name = o.name; c.visible = o.visible; c.renderOrder = o.renderOrder; c.layers.mask = o.layers.mask;
+        c.castShadow = o.castShadow; c.receiveShadow = o.receiveShadow;
+        c.customDepthMaterial = o.customDepthMaterial; c.customDistanceMaterial = o.customDistanceMaterial;
+        c.boundingSphere = instanceSphere(c);
+        c.frustumCulled = true;
+        S.add(c);
+      });
+      S.remove(o);
+      moved.push({ from: o, at: at, cells: at.reduce(function (a, e) { if (a.indexOf(e.mesh) < 0) a.push(e.mesh); return a; }, []) });
+    });
+    if (!moved.length) return;
+    function find(mesh) { for (var k = 0; k < moved.length; k++) if (moved[k].from === mesh) return moved[k]; return null; }
+    this.trees.forEach(function (td) {
+      td.inst.forEach(function (it) {
+        var mv = find(it.mesh);
+        if (mv) { var to = mv.at[it.i]; it.mesh = to.mesh; it.i = to.i; }
+      });
+    });
+    if (this._treeMeshes) {
+      this._treeMeshes = this._treeMeshes.reduce(function (a, mesh) { var mv = find(mesh); return a.concat(mv ? mv.cells : [mesh]); }, []);
+    }
   };
 
   World3D.exploreFor = exploreFor; // pad/outskirts of an area, so the map adapter can size its walkable bounds
