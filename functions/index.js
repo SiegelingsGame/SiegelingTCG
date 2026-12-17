@@ -9,6 +9,7 @@ const compression = require('compression');
 const Busboy = require('busboy');
 const { onRequest } = require('firebase-functions/v2/https');
 const { buildMetadata } = require('./editorMetadata');
+const { missingStarterTrainers } = require('./dashboardStarters');
 const artThumbs = require('./artThumbs');
 
 // The default Storage bucket resolves to the legacy `<project>.appspot.com`
@@ -162,7 +163,7 @@ app.post('/api/cards/editor', async (req, res) => {
       cards: nextCards.cards,
       moves: nextCards.moves,
       decks: nextDecks,
-      trainers: nextTrainers,
+      trainers: [...nextTrainers, ...missingStarterTrainers(nextTrainers)],
       liveElements: nextLiveElements
     });
 
