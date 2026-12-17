@@ -9046,7 +9046,7 @@
             '<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>' +
           '<label class="sg-auth-field"><span>Password</span>' +
             '<input type="password" name="password" autocomplete="current-password" placeholder="At least 6 characters" required></label>' +
-          '<div data-auth-starter' + (register ? '' : ' hidden') + '>' + StarterKnightPicker.markup() + '</div>' +
+          '<div data-auth-starter' + (register ? '' : ' hidden') + '>' + (register ? StarterKnightPicker.markup() : '') + '</div>' +
           '<p class="sg-auth-error" data-auth-error role="alert" hidden></p>' +
           '<button class="sg-auth-submit" type="submit" data-auth-submit>' +
             (register ? 'Create account' : 'Log in') + '</button>' +
@@ -9078,6 +9078,8 @@
       });
       nameField.classList.toggle('is-hidden', next !== 'register');
       starter.hidden = next !== 'register';
+      if (next === 'register' && !starter.firstElementChild) starter.innerHTML = StarterKnightPicker.markup();
+      if (next !== 'register') starter.replaceChildren();
       form.closest('.sg-scroll').classList.toggle('is-register', next === 'register');
       form.querySelector('[name=password]').setAttribute(
         'autocomplete', next === 'register' ? 'new-password' : 'current-password');
@@ -9120,6 +9122,7 @@
             submit.disabled = false;
             submit.textContent = mode === 'register' ? 'Create account' : 'Log in';
             fail((data && data.error) || 'That did not work. Try again.');
+            if (mode === 'register') StarterKnightPicker.refreshAfterError(form, data && data.error);
             return;
           }
           storeAuthToken(data.token);

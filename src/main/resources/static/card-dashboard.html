@@ -28,7 +28,7 @@
          and before card-dashboard.css so the dashboard's own chrome rules stay
          authoritative. -->
     <link rel="stylesheet" href="/css/style.css?v=343">
-    <link rel="stylesheet" href="/css/card-dashboard.css?v=61">
+    <link rel="stylesheet" href="/css/card-dashboard.css?v=62">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
 </head>
 <body>
@@ -670,6 +670,18 @@
     </section>
 
     <section class="deck-workspace hidden" id="trainerWorkspace">
+        <details class="panel card-editor-group signup-roster-panel">
+            <summary><strong>Signup choices</strong><span id="signupRosterSummary">Which SiegeKnights new accounts can choose</span></summary>
+            <form id="signupRosterForm" class="card-editor-group-body">
+                <p>Choose up to four active, published SiegeKnights. Order the options as they should appear at signup. This does not change anyone’s existing collection or Squire Bob’s guest role.</p>
+                <div class="form-grid" id="signupRosterSlots"></div>
+                <div class="inline-actions">
+                    <button class="btn btn-primary" id="publishSignupRosterBtn" type="submit">Publish signup choices</button>
+                    <button class="btn btn-secondary" id="resetSignupRosterBtn" type="button">Reset draft</button>
+                </div>
+                <p id="signupRosterStatus" role="status" aria-live="polite"></p>
+            </form>
+        </details>
         <aside class="panel deck-list-panel">
             <div class="panel-heading">
                 <div>
@@ -1375,7 +1387,7 @@
 <script src="/js/game.js?v=403"></script>
 <script src="/js/card-binder-visual.js?v=38"></script>
 <script src="/js/dashboard-info.js?v=16"></script>
-<script src="/js/card-dashboard.js?v=82"></script>
+<script src="/js/card-dashboard.js?v=83"></script>
 <script src="/js/loading-art-admin.js?v=9"></script>
 <script src="/js/siege-class-admin.js?v=3"></script>
 <script src="/js/siege-item-admin.js?v=2"></script>

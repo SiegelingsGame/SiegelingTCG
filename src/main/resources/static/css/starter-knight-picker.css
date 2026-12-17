@@ -47,3 +47,9 @@
 .sg-auth [data-auth-starter] { grid-column: 1 / -1; min-width: 0; }
 .sg-app[data-screen="auth"] > .sg-scroll.is-register { overflow-y: auto; align-content: start; }
 .sg-scroll.is-register .sg-auth { align-self: start; }
+
+.starter-knight-status { grid-column: 1 / -1; }
+.starter-knight-status button {
+  min-height: 40px; padding: 0 .6rem; border: 1px solid #ffdc75; border-radius: .5rem;
+  background: #42313f; color: #fff5ca; cursor: pointer;
+}

@@ -9,6 +9,7 @@ import com.sieglings.service.AccountService;
 import com.sieglings.service.CardDefinitionService;
 import com.sieglings.service.MatchHistoryService;
 import com.sieglings.service.SavedDeckService;
+import com.sieglings.service.SignupRosterService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -37,6 +38,13 @@ class AuthControllerTest {
                 return new SessionView(user, "token");
             }
         });
+        AtomicReference<List<String>> choiceIds = new AtomicReference<>(SignupRosterService.DEFAULT_IDS);
+        setField(controller, "signupRosterService", new SignupRosterService(null, null, "appConfig", false, "") {
+            @Override
+            public List<Choice> choices() {
+                return choiceIds.get().stream().map(id -> new Choice(id, id, "NEUTRAL", null)).toList();
+            }
+        });
         assertEquals(false, controller.register(Map.of(), new MockHttpServletResponse()).get("authenticated"));
         assertEquals(false, controller.register(Map.of("starterKnightId", "squire-bob"),
                 new MockHttpServletResponse()).get("authenticated"));
@@ -47,6 +55,15 @@ class AuthControllerTest {
             assertEquals(true, response.get("authenticated"));
             assertEquals(id, ((Map<?, ?>) response.get("user")).get("starterKnightId"));
         }
+        choiceIds.set(List.of("aldera"));
+        assertEquals(200, controller.signupChoices().getStatusCode().value());
+        assertEquals("no-store", controller.signupChoices().getHeaders().getCacheControl());
+        assertEquals(false, controller.register(Map.of("starterKnightId", "glacia"),
+                new MockHttpServletResponse()).get("authenticated"));
+        assertEquals(true, controller.register(Map.of("starterKnightId", "ALDERA"),
+                new MockHttpServletResponse()).get("authenticated"));
+        assertEquals("aldera", selected.get());
+
     }
 
 

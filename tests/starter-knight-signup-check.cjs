@@ -6,12 +6,21 @@ const { resolve, extname, sep } = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assets = resolve(__dirname, '../src/main/resources/static');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp' };
+const defaults = [
+    { id: 'glacia', name: 'Glacia', element: 'ICE', artUrl: '/img/knights/glacia-full-card.webp' },
+    { id: 'ser-airek', name: 'Ser Airek', element: 'WIND', artUrl: '/img/knights/ser-airek-full-card.webp' },
+    { id: 'pyla', name: 'Lady Pyla', element: 'FIRE', artUrl: '/img/knights/lady-pyla-full-card.webp' },
+    { id: 'tweeg', name: 'Tweeg', element: 'EARTH', artUrl: '/img/knights/tweeg-sproutmend-card-v2.webp' }
+];
+let lineup = defaults;
+const changeChoiceError = 'Choose a SiegeKnight from the current signup lineup.';
 const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname;
     const filepath = resolve(assets, '.' + (path === '/login' ? '/home-next.html' : path));
     if (path.startsWith('/api/')) {
         res.setHeader('Content-Type', 'application/json');
-        return res.end(path === '/api/auth/me' ? '{"authenticated":false}' : '{}');
+        return res.end(path === '/api/auth/signup-choices' ? JSON.stringify({ choices: lineup })
+            : path === '/api/auth/me' ? '{"authenticated":false}' : '{}');
     }
     try {
         if (!filepath.startsWith(assets + sep)) throw Error();
@@ -29,11 +38,13 @@ const server = createServer(async (req, res) => {
         for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 650 }, { width: 844, height: 390 }]) {
             const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
             const requests = [];
+            lineup = defaults;
+            let stale = false;
             page.setDefaultTimeout(7000);
             await page.addInitScript(() => localStorage.setItem("siegelingsInstallGuideDismissed.v2", "1"));
             await page.route('**/api/auth/{register,login}', route => {
                 requests.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]);
-                return route.fulfill({ json: { authenticated: false, error: 'Server validation fixture' } });
+                return route.fulfill({ json: { authenticated: false, error: stale ? changeChoiceError : 'Server validation fixture' } });
             });
             await page.goto(`http://127.0.0.1:${server.address().port}/login`, { waitUntil: 'domcontentloaded' });
             const form = page.locator('form[data-auth]');
@@ -54,6 +65,7 @@ const server = createServer(async (req, res) => {
             await create.click();
             await form.getByRole('alert').getByText('Choose one starter SiegeKnight.').waitFor();
             assert.deepEqual(requests, [], 'Do not call registration without choosing a knight');
+            await picker.getByRole('radio').first().waitFor();
             const values = await picker.getByRole('radio').evaluateAll(radios => radios.map(r => r.value));
             assert.deepEqual(values, ['glacia', 'ser-airek', 'pyla', 'tweeg']);
             await page.waitForFunction(() => [...document.querySelectorAll('.starter-knight-art img')].every(img => img.naturalWidth > 100));
@@ -72,6 +84,14 @@ const server = createServer(async (req, res) => {
                 email: 'knight@example.test', password: 'shield-pass', displayName: 'Player', starterKnightId: 'tweeg'
             }]);
             assert(await picker.getByRole('radio', { name: /Tweeg/ }).isChecked());
+            lineup = [{ id: 'aldera', name: 'Aldera', element: 'EARTH' }];
+            stale = true;
+            await create.click();
+            await picker.getByRole('radio', { name: /Aldera/ }).waitFor();
+            assert.equal(await picker.getByRole('radio', { name: /Tweeg/ }).count(), 0);
+            await picker.getByRole('radio', { name: /Aldera/ }).check({ force: true });
+            await create.click();
+            assert.equal(requests.pop()[1].starterKnightId, 'aldera');
             const arena = await page.evaluate(() => {
                 gameOptions = { trainers: ['squire-bob', 'glacia', 'ser-airek', 'pyla', 'tweeg'].map(id => ({ id })) };
                 authState.profile = null;
