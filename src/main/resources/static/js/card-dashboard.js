@@ -2208,6 +2208,24 @@
         renderAll();
     }
 
+    // Bundled game cards appear in the editor, but an unrelated publish must
+    // not create a stored trainer override. Only serialize them after a change.
+    let bundledTrainerBaselines = new Map();
+
+    function appendDashboardStarters(trainers) {
+        bundledTrainerBaselines = new Map();
+        const known = new Set(trainers.map((trainer) => trainer.id.trim().toLowerCase()));
+        for (const raw of state.metadata?.bundledStarterTrainers || []) {
+            const fallback = normalizeTrainer(raw);
+            bundledTrainerBaselines.set(fallback.id, JSON.stringify(buildExportTrainer(fallback)));
+            if (!known.has(fallback.id)) trainers.push(fallback);
+        }
+    }
+
+    function isUnmodifiedBundledTrainer(trainer) {
+        return bundledTrainerBaselines.get(trainer.id) === JSON.stringify(buildExportTrainer(trainer));
+    }
+
     function applyDataSet(data, dirty) {
         if (!dirty) {
             clearEphemeralCardArtPreview();
@@ -2224,6 +2242,7 @@
         const trainers = Array.isArray(resolvedData?.trainers)
             ? resolvedData.trainers.map((trainer) => normalizeTrainer(trainer))
             : state.trainers.map((trainer) => carryIdFollowsName(trainer, normalizeTrainer(buildExportTrainer(trainer))));
+        appendDashboardStarters(trainers);
         const packs = Array.isArray(resolvedData?.packs)
             ? resolvedData.packs.map((pack) => ({ ...pack }))
             : state.packs.map((pack) => ({ ...pack }));
@@ -4329,7 +4348,7 @@
                         <strong>${escapeHtml(trainer.name || "Unnamed Siegeknight")}</strong>
                         <span class="summary-badge">${escapeHtml(statusBadge)} | ${escapeHtml(trainer.tier || "Tier")}</span>
                     </div>
-                    <div class="card-meta">${escapeHtml(`${formatEnumLabel(trainer.rarity)} | ${formatEnumLabel(trainer.element)}${trainer.oncePerGame ? " | Once Per Game" : ""}${signupKnightLabel(trainer) ? " | " + signupKnightLabel(trainer) : ""}`)}</div>
+                    <div class="card-meta">${escapeHtml(`${formatEnumLabel(trainer.rarity)} | ${formatEnumLabel(trainer.element)}${trainer.oncePerGame ? " | Once Per Game" : ""}${signupKnightLabel(trainer) ? " | " + signupKnightLabel(trainer) : ""}${isUnmodifiedBundledTrainer(trainer) ? " | Bundled default" : ""}`)}</div>
                     <div class="card-id">${escapeHtml(trainer.id || "missing-id")}</div>
                 </div>
             `;
@@ -5562,7 +5581,7 @@
             moves: state.movesPool.map((m) => buildExportMove(m)),
             decks: state.decks.map((deck) => buildExportDeck(deck)),
             packs: state.packs.map((pack) => ({ ...pack })),
-            trainers: state.trainers.map((trainer) => buildExportTrainer(trainer)),
+            trainers: state.trainers.filter((trainer) => !isUnmodifiedBundledTrainer(trainer)).map((trainer) => buildExportTrainer(trainer)),
             liveElements: {
                 elements: state.liveElements.map((row) => ({
                     element: row.element,

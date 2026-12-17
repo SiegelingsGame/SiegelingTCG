@@ -11906,8 +11906,14 @@
               '</div>' +
             '</div>' +
           '</section>') +
-        '<div style="height:96px"></div>' +
+        '<div class="sg-settings-dock-clearance" aria-hidden="true"></div>' +
       '</div>' +
+      '<nav class="sn-dock sg-settings-dock" aria-label="Settings shortcuts">' +
+        '<a class="sn-flank is-left sg-pwing" href="/home" data-screen="home">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Home</span></a>' +
+        '<a class="sn-flank is-right is-gold sg-pwing" href="/help" data-screen="help">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .8-1.5 1-1.5 2.5M12 17h.01"/></svg><span>Help &amp; rules</span></a>' +
+      '</nav>' +
       bottomMarkup('more', opts);
   }
 

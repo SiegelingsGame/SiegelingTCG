@@ -214,8 +214,13 @@ const TARGET_RULES = {
   }
 };
 
+const { guestKnightId, starterKnightIds, trainerActionArt, missingStarterTrainers } = require('./dashboardStarters');
+
 function buildMetadata(trainers) {
+  const bundledStarterTrainers = missingStarterTrainers(trainers);
+  const trainerOptions = [...(Array.isArray(trainers) ? trainers : []), ...bundledStarterTrainers];
   return {
+    guestKnightId, starterKnightIds, trainerActionArt, bundledStarterTrainers,
     elements: ['FIRE', 'EARTH', 'WIND', 'ICE', 'WATER', 'ELECTRIC', 'METAL', 'POISON', 'PSYCHIC', 'LIGHT', 'SHADOW', 'UNDEAD', 'NEUTRAL'],
     cardTypes: ['SIEGLING', 'SPELL', 'TRAP'],
     rarities: ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY'],
@@ -223,7 +228,7 @@ function buildMetadata(trainers) {
     targetTypes: ['SINGLE_ENEMY', 'RANDOM_ENEMY', 'ALL_ENEMIES', 'ROW_ENEMIES', 'SPREAD_ROW', 'SPREAD_ALL', 'SINGLE_ALLY', 'ALL_ALLIES', 'ROW_ALLIES', 'ROW_SELECT_ENEMIES', 'ROW_SELECT_ALLIES', 'ENEMY_PLAYER', 'SELF', 'PASSIVE'],
     notchDirections: ['TOP', 'TOP_RIGHT', 'RIGHT', 'BOTTOM_RIGHT', 'BOTTOM', 'BOTTOM_LEFT', 'LEFT', 'TOP_LEFT'],
     reactions: ['MIST'],
-    trainers: Array.isArray(trainers) ? trainers.map((trainer) => ({
+    trainers: trainerOptions.map((trainer) => ({
       id: String(trainer?.id || '').trim(),
       name: String(trainer?.name || '').trim(),
       element: trainer?.element || null,
@@ -231,7 +236,7 @@ function buildMetadata(trainers) {
       tier: trainer?.tier || 'SiegeKnight',
       active: trainer?.active !== false,
       oncePerGame: Boolean(trainer?.oncePerGame)
-    })) : [],
+    })),
     deckRules: {
       minDeckSize: 30,
       maxCopies: 3,
