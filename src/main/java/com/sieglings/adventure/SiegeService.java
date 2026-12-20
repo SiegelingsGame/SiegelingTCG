@@ -4872,6 +4872,10 @@ public class SiegeService {
             s.put("status", spec.status().name());
             s.put("statusChance", CardMod.statusChance(spec));
         }
+        if (spec.hasRider()) {
+            s.put("rider", spec.rider().name());
+            s.put("riderValue", spec.riderValue());
+        }
         putMods(s, spec);
         return s;
     }

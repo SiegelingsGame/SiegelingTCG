@@ -1324,6 +1324,8 @@ body #setupStepMode .mode-card.is-coming-soon::before {
     0%, 100% { box-shadow: 0 0 0 1.5px #fff, 0 2px 0 rgba(4, 6, 16, .8), 0 0 6px var(--mod-rim); }
     50% { box-shadow: 0 0 0 2px #fff, 0 2px 0 rgba(4, 6, 16, .8), 0 0 16px var(--mod-rim); }
 }
+/* Reserve the printed frame's bottom seal before fitting the extra status row. */
+.pc-framed .pcf-panel.pcf-panel-infused { bottom: 9.25%; gap: .35cqw; }
 .pcf-row.pcf-infuse { opacity: .95; }
 @media (prefers-reduced-motion: reduce) {
     .pcf-mod.is-new { animation: none; }

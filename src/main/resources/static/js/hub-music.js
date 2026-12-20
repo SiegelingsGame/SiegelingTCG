@@ -609,18 +609,19 @@
 
   var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
-  function closePanel() {
+  function closePanel(silent) {
     var p = panel();
     var opens = document.querySelectorAll('[data-music-open]');
     for (var i = 0; i < opens.length; i++) opens[i].setAttribute('aria-expanded', 'false');
     // The rail's buttons go at once; the shortcuts come back as the tray irises out.
     removeRail();
     if (!p || p.classList.contains('is-closing')) return;
+    p.classList.add('is-closing');
+    if (!silent) document.dispatchEvent(new CustomEvent('sg-hub-music-tray-close'));
     if (reduceMotion.matches) { p.parentNode.removeChild(p); return; }
     // Irises back into the FAB (or the button), then goes — on the iris's own
     // animationend, so a busy frame can't cut the shrink short; the timer
     // only covers engines that never fire it.
-    p.classList.add('is-closing');
     var gone = false;
     var remove = function () { if (gone) return; gone = true; if (p.parentNode) p.parentNode.removeChild(p); };
     p.addEventListener('animationend', function (e) { if (e.target === p) remove(); });
@@ -872,9 +873,9 @@
     document.documentElement.classList.add('hm-rail-swap');
   }
 
-  function openPanel(btn) {
+  function openPanel(btn, force) {
     var open = panel();
-    if (open && !open.classList.contains('is-closing')) { closePanel(); return; }
+    if (open && !open.classList.contains('is-closing') && !force) { closePanel(); return; }
     removeRail();
     if (open) open.parentNode.removeChild(open);
     view = 'all';
@@ -1198,6 +1199,8 @@
     setOn: setOn,
     toggle: toggle,
     mountPanel: mountPanel,
+    openTray: function (opener) { openPanel(opener, true); },
+    closeTray: function () { closePanel(true); },
     applySpeakerMute: applySpeakerMute,
     tracks: function () { return TRACKS.slice(); },
     element: function () { return audio; },

@@ -25,13 +25,13 @@
 <link rel="stylesheet" href="/css/adventure-battle-results.css?v=1">
   <!-- Art-first re-skin. After adventure.css on purpose: it restates the same
        tokens and expects to win. -->
-  <link rel="stylesheet" href="/css/siege-next.css?v=39">
+  <link rel="stylesheet" href="/css/siege-next.css?v=40">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=33">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=35">
   <!-- Victory spoils + level-up picker; last so it owns those two screens. -->
   <link rel="stylesheet" href="/css/siege-spoils.css?v=3">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
-<script src="/js/hub-music.js?v=24" data-autoinit></script>
+<script src="/js/hub-music.js?v=25" data-autoinit></script>
 </head>
 <body>
 <div class="siege-app" id="siegeApp">
@@ -548,16 +548,32 @@
     </div>
   </div>
 
-  <!-- Inventory overlay: equip one item per Siegeling -->
+  <!-- The map backpack rides the portrait FAB without replacing its controls. -->
   <div class="inv-overlay hidden" id="invOverlay">
-    <div class="inv-panel">
-      <div class="inv-head"><span>🎒 Warband Inventory</span><button class="unit-modal-close" id="invClose" type="button">✕</button></div>
+    <div class="inv-panel inv-pack" role="dialog" aria-labelledby="invTitle">
+      <div class="inv-pack-head">
+        <span class="inv-pack-crest" aria-hidden="true">🎒</span>
+        <div><p>Expedition kit</p><h2 id="invTitle">Warband Inventory</h2></div>
+        <button class="unit-modal-close" id="invClose" type="button" aria-label="Close inventory">✕</button>
+      </div>
+      <div class="inv-prompt hidden" id="invPrompt">
+        <span class="inv-item-icon" id="invPromptIcon" aria-hidden="true"></span>
+        <div role="status"><strong id="invPromptName"></strong><p id="invPromptHint"></p></div>
+        <button type="button" id="invCancel">Cancel</button>
+      </div>
       <div class="inv-body">
-        <h3 class="inv-subhead">Knight's Bag</h3>
-        <div class="inv-knight-bag" id="invKnightBag"></div>
-        <div class="inv-party" id="invParty"></div>
-        <h3 class="inv-subhead">Backpack</h3>
-        <div class="inv-bag" id="invBag"></div>
+        <section class="inv-pack-section" aria-labelledby="invSuppliesTitle">
+          <h3 id="invSuppliesTitle">Supplies</h3>
+          <div class="inv-knight-bag inv-pack-items" id="invKnightBag"></div>
+        </section>
+        <section class="inv-pack-section" aria-labelledby="invWarbandTitle">
+          <h3 id="invWarbandTitle">Warband</h3>
+          <div class="inv-party" id="invParty"></div>
+        </section>
+        <section class="inv-pack-section" aria-labelledby="invBackpackTitle">
+          <h3 id="invBackpackTitle">Backpack <span id="invCount"></span></h3>
+          <div class="inv-bag inv-pack-items" id="invBag"></div>
+        </section>
       </div>
     </div>
   </div>
@@ -864,6 +880,6 @@
 <script src="/js/siege-stage.js?v=4"></script>
 <script src="/js/campaign-story.js?v=8"></script>
 <script src="/js/adventure-battle-results.js?v=1"></script>
-<script src="/js/adventure.js?v=234"></script>
+<script src="/js/adventure.js?v=235"></script>
 </body>
 </html>
