@@ -195,8 +195,8 @@ function probe() {
       };
     }, RUN);
     await page.goto(`http://127.0.0.1:${PORT}/adventure.html?v=check`, { waitUntil: 'load' });
-    await page.waitForSelector('#resumeSaves .siege-btn.primary', { timeout: 15000 });
-    await page.click('#resumeSaves .siege-btn.primary');
+    await page.waitForSelector('#resumeContinueBtn', { timeout: 15000 });
+    await page.click('#resumeContinueBtn');
     await page.waitForTimeout(600);
 
     const m = await page.evaluate(probe);
