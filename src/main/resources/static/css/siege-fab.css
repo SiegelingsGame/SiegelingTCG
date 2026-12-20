@@ -1569,3 +1569,26 @@ body.siege-fab.sfab-detail-open #invOverlay .inv-prompt { margin-inline: 3px; }
 /* Keep a status percentage with its label when a move wraps on a small phone. */
 #unitModal .um-status, .sfab-deck-moves .um-status { display: inline-block; white-space: nowrap; }
 #unitModal .um-card-main { min-width: 0; }
+
+/* ---- Battle over (phone portrait) --------------------------------------- */
+/* The top tray keeps its fixed height and swaps the speed race for the XP
+   message: a headline, then one chip per unit. The one-row compact tracker
+   keeps just the headline. */
+body.siege-fab[data-screen="battleScreen"] .speed-track.is-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+}
+body.siege-fab[data-screen="battleScreen"] .track-result { gap: 5px; }
+body.siege-fab[data-screen="battleScreen"] .track-result-head { font-size: 12.5px; }
+body.siege-fab.sfab-compact-track[data-screen="battleScreen"] .track-result-units,
+body.siege-fab.sfab-compact-track[data-screen="battleScreen"] .track-result-line { display: none; }
+/* Two words each: let a narrow flank wrap them rather than clip. */
+.sfab-recap-wing.sn-flank, .sfab-claim-wing.sn-flank { white-space: normal; text-align: center; line-height: 1.05; }
+.sfab-claim-wing[aria-disabled="true"] { filter: saturate(.4) brightness(.8); }
+/* The recap's tray reads like the ledger tray. */
+#knightMenu[data-page="recap"] .battle-recap { margin-bottom: 2px; }
+#knightMenu[data-page="recap"] .recap-stat { border-color: rgba(217, 180, 95, .3); }
+#knightMenu[data-page="recap"] .recap-unit { border-color: rgba(217, 180, 95, .25); }
+#knightMenu[data-page="recap"] .recap-label { color: var(--sfab-rim, #d9b45f); }

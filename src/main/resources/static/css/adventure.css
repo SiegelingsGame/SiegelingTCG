@@ -3942,3 +3942,46 @@ body.siege-card-dragging .spar-coach{opacity:.12; pointer-events:none;}
    order 3 keeps it with Ultimate/End Turn on the right of the overlay HUD rather than with the AP meter. */
 .siege-btn.flee { order: 3; align-self: flex-end; background: linear-gradient(180deg, #4a5068, #2c3146); color: #e8ecf6; border-color: #8a93b0; }
 .siege-btn.flee:disabled { opacity: .5; }
+
+/* ---- Battle over: result actions, result tray, Battle Recap ---------------- */
+/* Battle Recap on the left, the way on (Claim Rewards / End Expedition) on the
+   right. Phones in portrait put the same pair on the dock's flanks instead. */
+.battle-endactions{display:flex; gap:12px; justify-content:center; align-items:stretch;}
+.battle-endactions .siege-btn{min-width:150px;}
+.battle-recap-btn{background:var(--panel-2); border-color:var(--border); color:var(--text);}
+
+/* The top tray after the fight: the XP the claim will award, or the defeat. */
+.speed-track.is-result{display:flex; align-items:center; gap:10px;}
+.track-result{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px;}
+.track-result-head{display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; font-size:12px; font-weight:700; color:var(--dim); line-height:1.25;}
+.track-result-head b{color:var(--good); font-weight:900; letter-spacing:.3px;}
+.track-result.lose .track-result-head b{color:var(--bad);}
+.track-result-line{font-size:11px; color:var(--dim); line-height:1.25;}
+.track-result-alert{color:#ffd066; font-weight:900;}
+.track-result-units{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none;}
+.track-result-units::-webkit-scrollbar{display:none;}
+.track-xp-chip{display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; padding:2px 8px 2px 2px; border:1px solid var(--border); border-radius:99px; background:rgba(126,231,135,.08); font-size:11px; color:var(--text); white-space:nowrap;}
+.track-xp-chip b{color:var(--good); font-weight:900;}
+.track-xp-chip.is-level{border-color:#ffd066; background:rgba(255,208,102,.14);}
+.track-xp-art{width:20px; height:20px; flex:0 0 20px; border-radius:50%; background:#1d2533 center/cover no-repeat; display:inline-flex; align-items:center; justify-content:center; font-size:11px;}
+.track-xp-ko{font-size:9px; font-weight:900; color:#ffd066;}
+.track-xp-lv{font-size:10px; font-weight:900; color:#ffd066;}
+
+/* Recap totals, above the turn-by-turn ledger (panel and phone tray alike). */
+.battle-recap{display:grid; gap:6px; margin-bottom:6px;}
+.recap-headline{font-size:15px; font-weight:900; letter-spacing:.4px; text-align:center;}
+.recap-headline.win{color:var(--good);} .recap-headline.lose{color:var(--bad);}
+.recap-stats{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px;}
+.recap-stat{display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px; border:1px solid var(--border); border-radius:10px; background:rgba(8,12,32,.45);}
+.recap-stat b{font-size:17px; font-weight:900; line-height:1;}
+.recap-stat small{font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--dim);}
+.recap-stat.dmg b{color:#ff8a6b;} .recap-stat.taken b{color:var(--bad);} .recap-stat.heal b{color:#6be59a;} .recap-stat.ko b{color:#ffd066;}
+.recap-label{margin-top:4px; font-size:10px; font-weight:900; letter-spacing:.14em; text-transform:uppercase; color:var(--dim);}
+.recap-unit{display:grid; grid-template-columns:minmax(0, 1fr) auto; grid-template-areas:"name amts" "moves amts"; align-items:center; gap:0 8px; padding:6px 10px 6px 12px; position:relative; border:1px solid var(--border); border-radius:10px; background:rgba(8,12,32,.45);}
+.recap-unit::before{content:''; position:absolute; inset:0 auto 0 0; width:3px; border-radius:10px 0 0 10px; background:#4fd47a;}
+.recap-unit.foe::before{background:#ff6a5c;}
+.recap-unit-name{grid-area:name; font-size:13px; font-weight:800; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.recap-unit-moves{grid-area:moves; font-size:10px; color:var(--dim);}
+.recap-unit-amts{grid-area:amts; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px;}
+.recap-quiet{color:var(--faint);}
+.recap-note{margin:2px 0 0; font-size:11px; color:var(--dim);}

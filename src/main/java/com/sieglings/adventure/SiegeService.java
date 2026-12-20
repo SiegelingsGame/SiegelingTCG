@@ -948,6 +948,49 @@ public class SiegeService {
         if (knight != null && knight.isAlive()) knight.addXp(amount);
     }
 
+    private static int battleXpFor(boolean boss, boolean elite) {
+        return boss ? SiegeTuning.XP_BOSS_WON : elite ? SiegeTuning.XP_ELITE_WON : SiegeTuning.XP_BATTLE_WON;
+    }
+
+    /**
+     * What Claim Rewards is about to award, worked out the same way
+     * {@link #awardBattleXpWithRecap} does but without touching anyone's XP, so
+     * the victory screen can say it before the player taps. Null until the
+     * battle is won.
+     */
+    private Map<String, Object> battleXpPreview(SiegeRun run, SiegeBattle battle) {
+        if (battle.getPhase() != BattlePhase.WON) return null;
+        int baseXp = battleXpFor(battle.getNodeType() == NodeType.BOSS, battle.getNodeType() == NodeType.ELITE);
+        Map<String, Integer> kills = battle.getKillCredit();
+        List<Map<String, Object>> units = new ArrayList<>();
+        List<Combatant> earners = new ArrayList<>();
+        for (Combatant ally : run.getParty()) if (ally.isAlive()) earners.add(ally);
+        Combatant knight = run.getKnightUnit();
+        if (knight != null && knight.isAlive()) earners.add(knight);
+        int total = 0;
+        for (Combatant unit : earners) {
+            int killCount = kills.getOrDefault(unit.getId(), 0);
+            int gained = baseXp + killCount * SiegeTuning.XP_KILLING_BLOW;
+            int levelAfter = SiegeTuning.levelForXp(Math.max(0, unit.getXp() + gained));
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("id", unit.getId());
+            entry.put("kind", unit == knight ? "KNIGHT" : "SIEGLING");
+            entry.put("name", unit.getName());
+            entry.put("xpGained", gained);
+            entry.put("killCount", killCount);
+            entry.put("levelBefore", unit.getLevel());
+            entry.put("levelAfter", levelAfter);
+            entry.put("leveledUp", levelAfter > unit.getLevel());
+            units.add(entry);
+            total += gained;
+        }
+        Map<String, Object> preview = new LinkedHashMap<>();
+        preview.put("baseXp", baseXp);
+        preview.put("totalAwarded", total);
+        preview.put("units", units);
+        return preview;
+    }
+
     /** Grants battle XP and stores a client-friendly recap for the reward screen. */
     private void awardBattleXpWithRecap(SiegeRun run, SiegeBattle battle, int baseXp) {
         if (run == null || battle == null || baseXp <= 0) return;
@@ -3004,8 +3047,7 @@ public class SiegeService {
 
             // Leveling: every living party member (and the Knight) gains battle XP,
             // plus a killing-blow bonus for units that landed a kill this fight.
-            int battleXp = wasBoss ? SiegeTuning.XP_BOSS_WON
-                    : wasElite ? SiegeTuning.XP_ELITE_WON : SiegeTuning.XP_BATTLE_WON;
+            int battleXp = battleXpFor(wasBoss, wasElite);
             awardBattleXpWithRecap(run, battle, battleXp);
 
             journalBattle(run, battle, "WIN");
@@ -5222,6 +5264,7 @@ public class SiegeService {
         b.put("log", new ArrayList<>(battle.getLog()));
         // Structured turn ledger: each action with the card behind it, by round.
         b.put("turnLog", new ArrayList<>(battle.getTurnLog()));
+        b.put("xpPreview", battleXpPreview(run, battle));
 
         // The Knight: HP, Ultimate Charge, and readiness for the HUD.
         Combatant knightUnit = battle.knight();

@@ -1665,7 +1665,8 @@
       { id: 'finish', hint: 'Attack, <b>End Turn</b>, repeat', title: 'Finish the fight', nodim: true, target: '#handRow', highlight: ['#handRow', '#enemyRow', '#allyRow'],
         body: 'Play out the rest of the fight — attack, end turn, repeat — until both shades are down.',
         until: settled(function () { return !M.battle || M.battle.phase === 'WON'; }) },
-      { id: 'spoils', hint: 'Tap <b>Claim Rewards</b>', title: 'Claim the spoils', target: '#handRow',
+      { id: 'spoils', hint: 'Tap <b>Claim Rewards</b>', title: 'Claim the spoils',
+        target: function () { return fab() ? '#claimRewardsBtn' : '.battle-endactions .siege-btn.primary'; },
         body: 'Victory. Tap <b>Claim Rewards</b> to collect XP, gold and a pick.',
         until: function () { return !screenIs('battleScreen'); } },
 
