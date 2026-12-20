@@ -16,12 +16,13 @@
 <link rel="icon" type="image/png" href="/favicon-48x48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/style.css?v=343">
-<link rel="stylesheet" href="/css/hub-music.css?v=9">
+<link rel="stylesheet" href="/css/hub-music.css?v=10">
 <link rel="stylesheet" href="/css/shield-navigation.css?v=39">
-<link rel="stylesheet" href="/css/campaign.css?v=63">
+<link rel="stylesheet" href="/css/campaign.css?v=64">
 <link rel="preload" as="image" href="/img/sprites/squire-bob/adventure-frames.png">
-<script src="/js/hub-music.js?v=24" data-autoinit></script>
+<script src="/js/hub-music.js?v=25" data-autoinit></script>
 <script src="/js/campaign-debug.js?v=4" defer></script>
+<link rel="stylesheet" href="/css/starter-knight-picker.css?v=2">
 </head>
 <body data-screen="loading">
 <div class="cm-shell">
@@ -65,6 +66,8 @@
       <div class="cm-prologue-dialogue" aria-live="polite">
         <span id="cmPrologueSpeaker">Squire Bob</span>
         <p id="cmPrologueLine">The road to Sanctuary City is blocked. Four SiegeKnights up ahead, and raiders hauling caged Siegelings!</p>
+        <!-- After a starter is tapped on the choose beat, the card shows it instead (campaign.js paintStarterInfo). -->
+        <div class="cm-starter-info" id="cmStarterInfo" hidden></div>
       </div>
       <div class="cm-starters" id="cmStarters" role="radiogroup" aria-label="Choose which Siegeling to reach out to" hidden></div>
       <div class="cm-cta sn-dock">
@@ -164,14 +167,15 @@
 <!-- ArenaTeam cards are the real card faces (frame, notches, art) drawn by the shared
      renderer: card-binder-visual.js over game.js, which only boots its battle UI when
      #loadoutOverlay exists, so here it is a library (same as the Gauntlet). -->
-<script src="/js/game.js?v=402"></script>
+<script src="/js/starter-knight-picker.js?v=2"></script>
+<script src="/js/game.js?v=403"></script>
 <script src="/js/card-binder-visual.js?v=38"></script>
 <script src="/js/shield-navigation.js?v=19"></script>
 <script src="/pixelforge/core.js?v=2"></script>
 <script src="/js/campaign-rooms.js?v=6"></script>
 <script src="/js/campaign-adventure-map.js?v=40"></script>
 <script src="/js/vendor/three.min.js?v=1"></script>
-<script src="/js/campaign-world3d.js?v=65"></script>
+<script src="/js/campaign-world3d.js?v=66"></script>
 <script src="/js/campaign-hd-map.js?v=17"></script>
 <script src="/js/campaign-dialogue.js?v=19"></script>
 <script src="/js/loading-art.js?v=7"></script>
@@ -180,6 +184,6 @@
 <script src="/js/campaign-story.js?v=8"></script>
 <script src="/js/campaign-cutscene.js?v=3"></script>
 <script src="/js/campaign-intro.js?v=37"></script>
-<script src="/js/campaign.js?v=66"></script>
+<script src="/js/campaign.js?v=67"></script>
 </body>
 </html>

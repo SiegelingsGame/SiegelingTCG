@@ -191,8 +191,10 @@
     var list = options.starters || [];
     // Paper cards: the Siegeling's sticker on a disc of its element colour.
     host.innerHTML = list.map(function (s) {
+      // data-el picks the tap effect in campaign.css (embers, leaves, snow, gusts); the <i>s are its particles.
       return '<button type="button" class="cm-starter" role="radio" aria-checked="false" data-starter="' + esc(s.id) +
-        '" style="--cm-el-c:' + elColor(s.element) + '">' +
+        '" data-el="' + esc(String(s.element || 'neutral').toLowerCase()) + '" style="--cm-el-c:' + elColor(s.element) + '">' +
+        '<span class="cm-starter-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
         '<span class="cm-starter-art"><img src="/swarm/art/' + esc(s.id) + '.webp" alt=""></span>' +
         '<span class="cm-starter-name"><b>' + esc(s.name) + '</b><small>' + esc(s.landName || s.element) + '</small></span>' +
         '</button>';
@@ -203,7 +205,60 @@
     if (scene && !scene.querySelector('.cm-paper') && window.CampaignIntro && window.CampaignIntro.paperStage) {
       scene.insertAdjacentHTML('afterbegin', window.CampaignIntro.paperStage(list));
     }
+    loadStarterLore();
     paintPrologue();
+  }
+
+  /* The starter info card reads each Siegeling's binder flavour (the same file the hub's binder uses),
+     so a description edited there shows here too. Until it loads, or if it fails, the server's
+     one-line blurb stands in. */
+  function loadStarterLore() {
+    if (state.starterLore || loadStarterLore.pending) return;
+    loadStarterLore.pending = true;
+    fetch('/assets/creature-descriptions.json', { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error('lore ' + r.status);
+      return r.text();
+    }).then(function (text) {
+      var lore = {};
+      JSON.parse(text.replace(/^\uFEFF/, '')).forEach(function (c) {
+        if (c && c.id && c.description) lore[String(c.id).toLowerCase()] = String(c.description).trim();
+      });
+      state.starterLore = lore;
+      if (state.prologue === 'choose' && state.selectedStarter) paintStarterInfo(true);
+    }).catch(function () {
+      loadStarterLore.pending = false;
+    });
+  }
+  function starterLore(s) {
+    var text = (state.starterLore && state.starterLore[String(s.id).toLowerCase()]) || s.blurb || '';
+    return text && !/[.!?]$/.test(text) ? text + '.' : text;
+  }
+
+  /** On the choose beat, once a starter is tapped, the dialogue card turns into its info card: name, element and Land, description. */
+  function paintStarterInfo(force) {
+    var host = $('cmStarterInfo'), card = host && host.parentNode;
+    if (!host) return;
+    var pick = null;
+    if (state.prologue === 'choose') {
+      ((state.options && state.options.starters) || []).forEach(function (s) { if (s.id === state.selectedStarter) pick = s; });
+    }
+    card.classList.toggle('is-info', !!pick);
+    host.hidden = !pick;
+    if (!pick) { host.dataset.starter = ''; return; }
+    if (host.dataset.starter === pick.id && !force) return;
+    var el = String(pick.element || 'neutral').toLowerCase();
+    var elName = el.charAt(0).toUpperCase() + el.slice(1);
+    host.dataset.starter = pick.id;
+    host.dataset.el = el;
+    host.style.setProperty('--cm-el-c', elColor(pick.element));
+    host.innerHTML =
+      '<span class="cm-starter-info-name">' + esc(pick.name) + '</span>' +
+      '<span class="cm-starter-info-el"><img src="/img/elements/element-' + esc(el) + '-96.webp" alt="">' +
+        '<b>' + esc(elName) + '</b>' + (pick.landName ? '<small>' + esc(pick.landName) + '</small>' : '') + '</span>' +
+      '<p class="cm-starter-info-text">' + esc(starterLore(pick)) + '</p>';
+    card.classList.remove('is-pop');
+    void card.offsetWidth;
+    card.classList.add('is-pop');
   }
 
   /**
@@ -412,6 +467,7 @@
       img.classList.toggle('is-affinity', !!knight && img.dataset.knight === knight.key);
     });
     $('cmStarters').hidden = step !== 'choose';
+    paintStarterInfo();
     var button = $('cmStartBtn');
     button.textContent = copy[2];
     button.disabled = step === 'choose' && !state.selectedStarter;
@@ -424,6 +480,12 @@
       var selected = (node.dataset.starter || node.dataset.captive) === id;
       node.classList.toggle('is-on', selected);
       if (node.dataset.starter) node.setAttribute('aria-checked', String(selected));
+      // One burst of the element on every tap, even a second tap on the same card.
+      if (node.dataset.starter && selected) {
+        node.classList.remove('is-burst');
+        void node.offsetWidth;
+        node.classList.add('is-burst');
+      }
     });
     paintPrologue();
   }

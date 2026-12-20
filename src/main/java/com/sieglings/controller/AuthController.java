@@ -15,11 +15,14 @@ import com.sieglings.service.ProfileSettingsService;
 import com.sieglings.service.FriendRequestService;
 import com.sieglings.service.PresenceService;
 import com.sieglings.service.SavedDeckService;
+import com.sieglings.service.SignupRosterService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,6 +48,9 @@ public class AuthController {
 
     @Autowired
     private AccountService accountService;
+
+    @Autowired
+    private SignupRosterService signupRosterService;
 
     @Autowired
     private SavedDeckService savedDeckService;
@@ -85,13 +91,28 @@ public class AuthController {
                 return thread;
             });
 
+    @GetMapping("/api/auth/signup-choices")
+    public ResponseEntity<Map<String, Object>> signupChoices() {
+        try {
+            var choices = signupRosterService.choices();
+            if (choices.isEmpty()) throw new IllegalStateException(SignupRosterService.UNAVAILABLE);
+            return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore()).body(Map.of("choices", choices));
+        } catch (RuntimeException ex) {
+            return ResponseEntity.status(503)
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("error", SignupRosterService.UNAVAILABLE));
+        }
+    }
+
     @PostMapping("/api/auth/register")
     public Map<String, Object> register(@RequestBody Map<String, Object> req, HttpServletResponse response) {
         try {
             AccountService.SessionView session = accountService.register(
                     (String) req.get("email"),
                     (String) req.get("password"),
-                    (String) req.get("displayName")
+                    (String) req.get("displayName"),
+                    signupRosterService.requireChoice(req.get("starterKnightId"))
             );
             sessionCookieService.setSession(response, session.token());
             return buildProfileResponse(session.user(), session.token());
@@ -363,11 +384,13 @@ public class AuthController {
         if (token != null) {
             response.put("token", token);
         }
-        response.put("user", Map.of(
+        Map<String, Object> userView = new LinkedHashMap<>(Map.of(
                 "id", user.getId(),
                 "email", user.getEmail(),
                 "displayName", user.getDisplayName()
         ));
+        if (user.getStarterKnightId() != null) userView.put("starterKnightId", user.getStarterKnightId());
+        response.put("user", userView);
         response.put("friends", friendsF.join());
         response.put("incomingFriendRequests", incomingF.join());
         response.put("outgoingFriendRequests", outgoingF.join());

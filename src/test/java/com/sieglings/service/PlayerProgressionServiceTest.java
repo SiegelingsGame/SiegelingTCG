@@ -33,6 +33,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlayerProgressionServiceTest {
 
     @Test
+    void chosenStarterIsGrantedOnceAndSurvivesAnUnrelatedStarterPack() throws Exception {
+        FakeProgressionStore store = new FakeProgressionStore();
+        AccountUser player = user();
+        player.setStarterKnightId("tweeg");
+        PlayerProgressionService service = createService(store, new FakePackCatalogService(),
+                new FakeCardDefinitionService() {
+                    @Override
+                    public List<TrainerCard> getTrainerOptions() {
+                        TrainerCard tweeg = new TrainerCard("tweeg", "Tweeg", Element.EARTH, Rarity.UNCOMMON,
+                                Ability.passive("Moss Mantle", "Boost Earth HP", "health_boost", 2),
+                                Ability.heal("Sproutmend", "Heal", TargetType.SINGLE_ALLY, null, 1, 4), false);
+                        return List.of(tweeg);
+                    }
+                });
+        PlayerProgressionEntity progress = service.getOrCreate(player);
+        assertEquals(Map.of("tweeg", 1), progress.getTrainerLevels());
+        int wins = store.saveCount;
+        assertSame(progress, service.getOrCreate(player));
+        assertEquals(wins, store.saveCount);
+        service.chooseStarterPack(player, "pack_fire");
+        assertEquals(Map.of("tweeg", 1), progress.getTrainerLevels());
+        assertEquals(0, progress.getTrainerPoints().get("tweeg"));
+    }
+
+
+    @Test
     void premiumBattlefieldPurchaseIsIdempotentAndGrantsOwnershipWithTheDebit() throws Exception {
         FakeProgressionStore store = new FakeProgressionStore();
         PlayerProgressionEntity progression = new PlayerProgressionEntity();

@@ -613,6 +613,8 @@
     var p = panel();
     var opens = document.querySelectorAll('[data-music-open]');
     for (var i = 0; i < opens.length; i++) opens[i].setAttribute('aria-expanded', 'false');
+    // The rail's buttons go at once; the shortcuts come back as the tray irises out.
+    removeRail();
     if (!p || p.classList.contains('is-closing')) return;
     p.classList.add('is-closing');
     if (!silent) document.dispatchEvent(new CustomEvent('sg-hub-music-tray-close'));
@@ -641,6 +643,7 @@
     if (!host) return null;
     var open = panel();
     if (open && open.parentNode) open.parentNode.removeChild(open);
+    removeRail();
     view = 'all';
     host.innerHTML = panelMarkup(true);
     var p = host.firstChild;
@@ -797,6 +800,9 @@
     p.style.setProperty('--hm-dx', Math.round(cx - left) + 'px');
     p.style.setProperty('--hm-dy', Math.round(dy) + 'px');
     p.style.setProperty('--hm-dr', Math.round(rad) + 'px');
+    // After the foot is set (the rail check needs the tray's real box) and
+    // before the iris is sized (a railed tray is shorter).
+    placeRail(p, left, w);
     // How far the iris must open to cover the tray: from its centre (the S,
     // below the foot) to the farther top corner, plus a margin for the rim.
     var ph = p.offsetHeight, ox = cx - left, oy = ph + dy;
@@ -804,9 +810,73 @@
     p.style.setProperty('--hm-reach', Math.ceil(reach) + 'px');
   }
 
+  /* The Home wall (home-redesign.js stageMarkup) keeps its round shortcuts
+     (Objectives, Hall, ...) in a rail down the right side, and on a phone the
+     tray rises over it. While the tray covers that rail, its Queue and Close
+     become round buttons at the rail's top, where the thumb already goes for
+     the wall's actions: the rail itself steps aside, the tray stops just
+     under the two buttons, and the panel's own pill and x are hidden so each
+     shows once. Anywhere else (or where the tray clears the rail) nothing
+     changes. Only the tray's height moves; the page's own fit is untouched. */
+  var RAIL_MIN_TRAY = 220;   // below this the tray keeps its own buttons instead
+  function homeRail() {
+    var r = document.querySelector('.sg-stage-left');
+    if (!r || r.closest('[hidden]')) return null;
+    var rect = r.getBoundingClientRect();
+    return rect.width && rect.height ? { el: r, rect: rect } : null;
+  }
+  function removeRail() {
+    var old = document.querySelector('[data-music-rail]');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    document.documentElement.classList.remove('hm-rail-swap');
+  }
+  function railMarkup() {
+    return '<nav class="hm-rail" data-music-rail aria-label="Music actions">' +
+      '<button type="button" class="hm-rail-btn" data-music-view aria-pressed="false" aria-label="Show queue">' +
+        '<span class="hm-rail-ico">' + ICON.queue + '</span><span class="hm-rail-label">Queue</span>' +
+        '<b data-music-qcount></b></button>' +
+      '<button type="button" class="hm-rail-btn" data-music-close aria-label="Close music">' +
+        '<span class="hm-rail-ico">' + ICON.x + '</span><span class="hm-rail-label">Close</span></button>' +
+    '</nav>';
+  }
+  function placeRail(p, left, w) {
+    p.classList.remove('hm-railed');
+    // A resize mid-close must not bring the buttons back.
+    if (p.classList.contains('is-closing')) { removeRail(); return; }
+    var found = homeRail();
+    var vh = window.innerHeight;
+    var bottom = parseFloat(p.style.bottom) || 0;
+    var r = found && found.rect;
+    // The tray's own box, before any cap.
+    var covers = r && left < r.right && left + w > r.left && vh - bottom - p.offsetHeight < r.bottom;
+    if (!covers) { removeRail(); return; }
+    var rail = document.querySelector('[data-music-rail]');
+    if (!rail) {
+      var wrap = document.createElement('div');
+      wrap.innerHTML = railMarkup();
+      rail = wrap.firstChild;
+      document.body.appendChild(rail);
+    }
+    // Sized from the real rail, whose icons and columns change with the phone's height.
+    var cs = getComputedStyle(found.el);
+    var ico = found.el.querySelector('.sg-stage-tile-ico');
+    rail.style.top = Math.round(r.top) + 'px';
+    rail.style.left = Math.round(r.left) + 'px';
+    rail.style.width = Math.round(r.width) + 'px';
+    rail.style.setProperty('--hm-rail-cols', cs.gridTemplateColumns || '1fr');
+    rail.style.setProperty('--hm-rail-gap', cs.rowGap && cs.rowGap !== 'normal' ? cs.rowGap : '8px');
+    if (ico && ico.offsetWidth) rail.style.setProperty('--hm-rail-ico', ico.offsetWidth + 'px');
+    var cap = Math.floor(vh - bottom - rail.getBoundingClientRect().bottom - 10);
+    if (cap < RAIL_MIN_TRAY) { removeRail(); return; }
+    p.style.setProperty('--hm-rail-cap', cap + 'px');
+    p.classList.add('hm-railed');
+    document.documentElement.classList.add('hm-rail-swap');
+  }
+
   function openPanel(btn, force) {
     var open = panel();
     if (open && !open.classList.contains('is-closing') && !force) { closePanel(); return; }
+    removeRail();
     if (open) open.parentNode.removeChild(open);
     view = 'all';
     var wrap = document.createElement('div');

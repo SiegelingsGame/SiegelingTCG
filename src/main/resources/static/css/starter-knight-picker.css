@@ -1,0 +1,55 @@
+/* Shared by the register tab and both auth trays. Never affects the login tab. */
+.starter-knight-picker {
+  box-sizing: border-box; min-inline-size: 0; margin: .25rem 0; padding: .58rem .55rem .65rem;
+  border: 1px solid #b2abff47; border-radius: 1rem;
+  background: linear-gradient(155deg, #242051, #151530); color: #f4efff;
+}
+.starter-knight-picker[hidden] { display: none; }
+.starter-knight-picker legend { max-width: 100%; padding: 0 .32rem; font-size: .89rem; font-weight: 850; }
+.starter-knight-picker legend span {
+  display: inline-block; margin-left: .25em; padding: .16em .4em; border-radius: .35em;
+  background: #f7d47624; color: #ffe294; font-size: .65rem; font-weight: 700; vertical-align: 1px;
+}
+.starter-knight-picker p { margin: .05rem .1rem .65rem; color: #d1c8eb; font: 500 .76rem/1.35 system-ui, sans-serif; text-align: left; }
+.starter-knight-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(3px,1.5vw,9px); }
+.starter-knight-option { --element: #98d6ff; display: block; position: relative; min-width: 0; cursor: pointer; }
+.starter-knight-option[data-element="wind"] { --element: #b8ebf8; }
+.starter-knight-option[data-element="fire"] { --element: #ffad82; }
+.starter-knight-option[data-element="earth"] { --element: #c4df92; }
+.starter-knight-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.starter-knight-tile {
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; height: 100%;
+  padding: 2px 2px .36rem; border: 2px solid #c0b3ff40; border-radius: .65rem;
+  background: #100d24; transition: border-color .15s, background-color .15s;
+}
+.starter-knight-art { position: relative; display: block; width: 100%; max-width: 104px; aspect-ratio: 5/7; border-radius: .35rem; overflow: hidden;
+  background: linear-gradient(160deg, var(--element), #272038 76%); }
+.starter-knight-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.starter-knight-check {
+  position: absolute; top: 2px; right: 2px; display: grid; place-items: center;
+  width: 1.08rem; height: 1.08rem; border: 1px solid #ffefb8; border-radius: 50%;
+  background: #201641; color: #fff3b8; font: 800 .71rem/1 system-ui, sans-serif; visibility: hidden;
+}
+.starter-knight-tile strong { margin-top: .32rem; color: #fff8fa; font: 800 clamp(.62rem, 2.3vw, .86rem)/1.1 system-ui, sans-serif; text-align: center; overflow-wrap: anywhere; }
+.starter-knight-tile small { margin-top: .17rem; color: var(--element); font: 650 .65rem/1.05 system-ui, sans-serif; }
+.starter-knight-option input:checked + .starter-knight-tile { border-color: #ffdc75; background: #43303b; }
+.starter-knight-option input:checked + .starter-knight-tile .starter-knight-check { visibility: visible; }
+.starter-knight-option input:focus-visible + .starter-knight-tile { outline: 2px solid #fff; outline-offset: 2px; }
+@media (hover: hover) {
+  .starter-knight-option:hover .starter-knight-tile { border-color: #ffdc75; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .starter-knight-tile { transition: none; }
+}
+
+/* The landscape auth workspace uses a two-column form and normally never
+   scrolls. Span both columns and allow scrolling only for registration. */
+.sg-auth [data-auth-starter] { grid-column: 1 / -1; min-width: 0; }
+.sg-app[data-screen="auth"] > .sg-scroll.is-register { overflow-y: auto; align-content: start; }
+.sg-scroll.is-register .sg-auth { align-self: start; }
+
+.starter-knight-status { grid-column: 1 / -1; }
+.starter-knight-status button {
+  min-height: 40px; padding: 0 .6rem; border: 1px solid #ffdc75; border-radius: .5rem;
+  background: #42313f; color: #fff5ca; cursor: pointer;
+}

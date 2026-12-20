@@ -153,6 +153,11 @@
         cacheRefs();
         bindEvents();
         setupCollapsiblePanels();
+        bindSignupRoster();
+        if (compactCardWorkspace()) {
+            // Phones start at the group index instead of a screenful of inputs.
+            refs.cardWorkspace.querySelectorAll("[data-desktop-open]").forEach((group) => { group.open = false; });
+        }
         renderAll();
         loadCurrentData();
     }
@@ -171,6 +176,7 @@
 
         const panels = document.querySelectorAll(".panel");
         panels.forEach((panel) => {
+            if (panel.hasAttribute("data-fixed-workbench")) return;
             const heading = Array.from(panel.children).find((child) =>
                 child.classList && child.classList.contains("panel-heading"));
             if (!heading || heading.dataset.collapsible === "1") {
@@ -622,12 +628,19 @@
             renderPreview();
         });
 
+        const cardWorkspaceNav = refs.cardWorkspace.querySelector(".card-workspace-nav");
+        cardWorkspaceNav.addEventListener("click", (event) => {
+            const link = event.target.closest("[data-card-view-to]");
+            if (link) setCardWorkspaceView(link.dataset.cardViewTo, { scroll: true });
+        });
+
         refs.cardList.addEventListener("click", (event) => {
             const row = event.target.closest("[data-card-id]");
             if (!row) {
                 return;
             }
             const nextCardId = row.dataset.cardId;
+            const restoreFocus = document.activeElement === row;
             if (nextCardId !== state.selectedCardId) {
                 clearEphemeralCardArtPreview();
                 clearEphemeralHolographicCardArtPreview();
@@ -636,6 +649,11 @@
             state.cardArtPreviewVariant = "STANDARD";
             state.selectedAbilityIndex = 0;
             renderAll();
+            if (compactCardWorkspace()) {
+                setCardWorkspaceView("edit", { scroll: true, focusEditor: true });
+            } else if (restoreFocus) {
+                refs.cardList.querySelector(".card-row.active")?.focus({ preventScroll: true });
+            }
         });
 
         refs.cardArtControls?.addEventListener("change", (event) => {
@@ -1389,6 +1407,7 @@
         state.dirty = true;
         setStatus(`Created a new ${formatEnumLabel(card.cardType).toLowerCase()} draft.`, "warning");
         renderAll();
+        if (compactCardWorkspace()) setCardWorkspaceView("edit", { scroll: true, focusEditor: true });
     }
 
     function duplicateCard() {
@@ -1412,6 +1431,7 @@
         state.dirty = true;
         setStatus(`Duplicated ${card.name || card.id || "the card"}.`, "warning");
         renderAll();
+        if (compactCardWorkspace()) setCardWorkspaceView("edit", { scroll: true, focusEditor: true });
     }
 
     function deleteCard() {
@@ -2189,6 +2209,24 @@
         renderAll();
     }
 
+    // Bundled game cards appear in the editor, but an unrelated publish must
+    // not create a stored trainer override. Only serialize them after a change.
+    let bundledTrainerBaselines = new Map();
+
+    function appendDashboardStarters(trainers) {
+        bundledTrainerBaselines = new Map();
+        const known = new Set(trainers.map((trainer) => trainer.id.trim().toLowerCase()));
+        for (const raw of state.metadata?.bundledStarterTrainers || []) {
+            const fallback = normalizeTrainer(raw);
+            bundledTrainerBaselines.set(fallback.id, JSON.stringify(buildExportTrainer(fallback)));
+            if (!known.has(fallback.id)) trainers.push(fallback);
+        }
+    }
+
+    function isUnmodifiedBundledTrainer(trainer) {
+        return bundledTrainerBaselines.get(trainer.id) === JSON.stringify(buildExportTrainer(trainer));
+    }
+
     function applyDataSet(data, dirty) {
         if (!dirty) {
             clearEphemeralCardArtPreview();
@@ -2205,6 +2243,7 @@
         const trainers = Array.isArray(resolvedData?.trainers)
             ? resolvedData.trainers.map((trainer) => normalizeTrainer(trainer))
             : state.trainers.map((trainer) => carryIdFollowsName(trainer, normalizeTrainer(buildExportTrainer(trainer))));
+        appendDashboardStarters(trainers);
         const packs = Array.isArray(resolvedData?.packs)
             ? resolvedData.packs.map((pack) => ({ ...pack }))
             : state.packs.map((pack) => ({ ...pack }));
@@ -3028,6 +3067,7 @@
 
     function setEditorPage(page) {
         state.dashboardSection = "CARDS";
+        if (page === "ACTION" || page === "SIEGLING") setCardWorkspaceView("browse");
         if (page === "ACTION") {
             state.editorPage = "ACTION";
         } else if (page === "DECKS") {
@@ -3494,31 +3534,121 @@
         return costs;
     }
 
+    let cardBrowserScroll = 0;
+    const compactCardWorkspace = () => window.matchMedia("(max-width: 1080px)").matches;
+
+    function setCardWorkspaceView(view, options = {}) {
+        const workspace = refs.cardWorkspace;
+        const current = workspace.dataset.cardView;
+        if (current === "browse" && view !== "browse") cardBrowserScroll = refs.cardList.scrollTop;
+        workspace.dataset.cardView = view;
+        workspace.querySelectorAll("[data-card-view-to]").forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.cardViewTo === view));
+        });
+        if (view === "browse" && current !== "browse") refs.cardList.scrollTop = cardBrowserScroll;
+        if (options.scroll && current !== view) workspace.scrollIntoView({ block: "start" });
+        if (options.focusEditor) {
+            workspace.querySelector("#dashboardCardEditorHeading").focus({ preventScroll: true });
+        }
+    }
+
+    function formatCardListType(type) {
+        return type === "SPELL" ? "Strategy" : type === "TRAP" ? "Deception" : "Siegeling";
+    }
+
+    function cardCostLabel(amount, element) {
+        const cost = Number(amount) || 0;
+        return cost > 0 ? `${cost} ${formatEnumLabel(element)}` : "0";
+    }
+
+    function cardListFacts(card) {
+        const type = card.cardType;
+        if (type === "TRAP") {
+            return [["Trigger", cardCostLabel(card.trapBucketAmount, card.trapBucketElement || card.element)],
+                ["Effects", card.abilities.length]];
+        }
+        const facts = [["Cost", cardCostLabel(card.costAmount, card.costElement || card.element)]];
+        if (type === "SIEGLING") {
+            facts.push(["HP", card.health], ["Speed", card.speed], ["Moves", (card.moveIds || []).length]);
+        } else {
+            if (card.requiredComboSize > 0) facts.push(["Combo", `${card.requiredComboSize}${card.requiredComboSignature ? ` · ${card.requiredComboSignature}` : ""}`]);
+            if (card.requiredReaction) facts.push(["Needs", formatEnumLabel(card.requiredReaction)]);
+            facts.push(["Effects", card.abilities.length]);
+        }
+        return facts;
+    }
+
+    function cardListFactsMarkup(card) {
+        return cardListFacts(card).map(([label, value]) =>
+            `<span class="card-stat-chip"><small>${escapeHtml(label)}</small><b>${escapeHtml(String(value ?? "–"))}</b></span>`
+        ).join("");
+    }
+
+    function cardNotchMiniature(card) {
+        if (card.cardType !== "SIEGLING") return "";
+        const active = new Map(card.notches.map((notch) => [notch.direction, notch.element || card.element]));
+        const directions = NOTCH_LAYOUT.filter((direction) => active.has(direction));
+        const longDescription = directions.length ? directions.map((direction) =>
+            `${formatEnumLabel(direction)} ${formatEnumLabel(active.get(direction))}`
+        ).join(", ") : "No active notches";
+        const description = `${directions.length} of 8 notches. ${longDescription}.`;
+        return `<span class="card-notch-preview" role="img" title="${escapeHtml(description)}" aria-label="${escapeHtml(description)}">
+            <span class="card-notch-mini" aria-hidden="true">${NOTCH_LAYOUT.map((direction) => {
+                const element = active.get(direction);
+                const cls = direction === "CENTER" ? " is-center" : element ? ` is-on ${elementThemeClass(element)}` : "";
+                return `<i class="card-notch-dot${cls}" data-notch-mini-position="${direction}"></i>`;
+            }).join("")}</span>
+            <small aria-hidden="true">${directions.length}/8 notches</small>
+        </span>`;
+    }
+
+    function cardListDetailsMarkup(card) {
+        return `<span class="card-overview-text">
+            <strong>${escapeHtml(card.name || "Unnamed Card")}</strong>
+            <span class="card-overview-tags">${escapeHtml(formatCardListType(card.cardType))} · ${escapeHtml(formatEnumLabel(card.element))} · ${escapeHtml(formatEnumLabel(card.rarity))}</span>
+            <span class="card-overview-stats">${cardListFactsMarkup(card)}</span>
+            <span class="card-id">${escapeHtml(card.id || "missing-id")}</span>
+        </span>${cardNotchMiniature(card)}`;
+    }
+
     function renderCardList() {
         const cards = getFilteredCards();
-        if (cards.length === 0) {
-            refs.cardList.innerHTML = `<div class="empty-browser">No cards match the current page, search, and filter settings.</div>`;
-            return;
+        const filters = refs.cardWorkspace.querySelector("#dashboardAdvancedFilters");
+        const activeFilters = Number(state.rarityFilter !== "ALL")
+            + Number(state.notchCountFilter !== "ALL")
+            + Number(state.energyCostFilter !== "ALL") + Number(state.notchPositionFilter.length > 0);
+        filters.hidden = state.editorPage !== "SIEGLING";
+        refs.cardWorkspace.querySelector("#dashboardFilterCount").textContent = activeFilters
+            ? `${activeFilters} active` : "Rarity, move energy & notches";
+        refs.cardWorkspace.querySelector("#dashboardCardResults").textContent = `${cards.length} card${cards.length === 1 ? "" : "s"}`;
+        refs.cardList.innerHTML = cards.length ? cards.map((card) => {
+            const active = card.id === state.selectedCardId;
+            return `<button type="button" aria-pressed="${active}" class="card-row card-overview ${elementThemeClass(card.element)}${active ? " active" : ""}" data-card-id="${escapeHtml(card.id)}">
+                ${cardListDetailsMarkup(card)}
+            </button>`;
+        }).join("") : `<div class="empty-browser">No matching cards. Try a different search or remove a filter.</div>`;
+    }
+
+    function renderSelectedCardOverview(card) {
+        const work = refs.cardWorkspace;
+        const markup = card ? `<div class="card-overview ${elementThemeClass(card.element)}">${cardListDetailsMarkup(card)}</div>` : "";
+        for (const id of ["dashboardSelectedOverview", "dashboardReviewOverview"]) {
+            const panel = work.querySelector("#" + id);
+            panel.innerHTML = markup;
+            panel.hidden = !card;
         }
-        refs.cardList.innerHTML = cards.map((card) => {
-            const active = card.id === state.selectedCardId ? " active" : "";
-            const elementTheme = elementThemeClass(card.element);
-            return `
-                <div class="card-row ${elementTheme}${active}" data-card-id="${escapeHtml(card.id)}">
-                    <div class="card-row-title">
-                        <strong>${escapeHtml(card.name || "Unnamed Card")}</strong>
-                        <span class="summary-badge">${escapeHtml(formatEnumLabel(card.cardType))} | ${escapeHtml(formatEnumLabel(card.element))}</span>
-                    </div>
-                    <div class="card-meta">${escapeHtml(formatCardMeta(card))}</div>
-                    <div class="card-id">${escapeHtml(card.id || "missing-id")}</div>
-                </div>
-            `;
-        }).join("");
+        const type = card?.cardType;
+        work.querySelector("#dashboardBattleGroupHint").textContent = type === "SIEGLING"
+            ? "Stats, cost & notches" : type === "TRAP" ? "Trigger element & amount" : "Cost, reaction & combo";
+        work.querySelector("#dashboardEffectsGroupTitle").textContent = type === "SIEGLING" ? "Moves" : "Card effects";
+        work.querySelector("#dashboardEffectsGroupHint").textContent = type === "SIEGLING"
+            ? "Assigned moves & shared pool" : "Abilities, effects & targets";
     }
 
     function renderEditor() {
         const card = getSelectedCard();
         const ability = getSelectedAbility();
+        renderSelectedCardOverview(card);
 
         refs.cardEditorPanel.className = `panel editor-panel${card ? ` ${elementThemeClass(card.element)}` : ""}`;
 
@@ -4194,7 +4324,104 @@
         refs.deckJsonPreview.value = deck ? JSON.stringify(buildExportDeck(deck), null, 2) : "";
     }
 
+    function signupKnightLabel(trainer) {
+        if (!trainer) return "";
+        if (trainer.id === state.metadata?.guestKnightId) return "Guest default";
+        if (state.metadata?.starterKnightIds?.includes(trainer.id)) return "Signup choice";
+        return "";
+    }
+
+    let signupDraft = null;
+    let signupPublishing = false;
+
+    function bindSignupRoster() {
+        const form = document.getElementById("signupRosterForm");
+        form.addEventListener("change", (event) => {
+            if (!event.target.matches("[data-signup-slot]")) return;
+            signupDraft = [...form.querySelectorAll("[data-signup-slot]")].map(select => select.value);
+            setSignupRosterStatus("", "");
+            renderSignupRoster();
+            form.querySelector(`[data-signup-slot="${event.target.dataset.signupSlot}"]`)?.focus();
+        });
+        form.querySelector("#resetSignupRosterBtn").addEventListener("click", () => {
+            signupDraft = null;
+            setSignupRosterStatus("", "");
+            renderSignupRoster();
+        });
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (signupPublishing || !state.auth?.canEdit || !signupDraft) return;
+            const ids = signupDraft.filter(Boolean);
+            const expectedIds = state.metadata?.starterKnightIds;
+            if (!ids.length || new Set(ids).size !== ids.length || !Array.isArray(expectedIds)) return;
+            signupPublishing = true;
+            setSignupRosterStatus("Publishing signup choices…", "warning");
+            renderSignupRoster();
+            try {
+                const result = await requestJson(apiUrl("/api/cards/editor/signup-roster"), {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ids, expectedIds })
+                });
+                if (!Array.isArray(result?.ids)) throw new Error("The server did not confirm the new lineup.");
+                state.metadata.starterKnightIds = result.ids;
+                signupDraft = null;
+                setSignupRosterStatus("Published. New accounts now see this lineup.", "success");
+                renderTrainerList();
+                renderTrainerSummary();
+            } catch (error) {
+                setSignupRosterStatus(error.message || "Could not publish signup choices.", "error");
+            } finally {
+                signupPublishing = false;
+                renderSignupRoster();
+            }
+        });
+    }
+
+    function setSignupRosterStatus(text, tone) {
+        const status = document.getElementById("signupRosterStatus");
+        status.textContent = text;
+        status.dataset.tone = tone;
+    }
+
+    function renderSignupRoster() {
+        const form = document.getElementById("signupRosterForm");
+        const published = state.metadata?.starterKnightIds || [];
+        const eligible = state.metadata?.signupEligibleKnights;
+        const available = Array.isArray(eligible);
+        const summary = document.getElementById("signupRosterSummary");
+        summary.textContent = !available ? "Live lineup editing is unavailable in this runtime"
+            : published.length ? `${published.length} published ${published.length === 1 ? "choice" : "choices"}`
+            : "No valid published choices";
+        const choices = signupDraft || published;
+        const values = choices.filter(Boolean);
+        const distinct = new Set(values);
+        const disabled = !available || !state.auth?.canEdit || signupPublishing;
+        form.querySelector("#signupRosterSlots").innerHTML = Array.from({ length: 4 }, (_, i) => {
+            const picked = choices[i] || "";
+            const known = available && eligible.some(knight => knight.id === picked);
+            const missing = picked && !known ? `<option value="${escapeHtml(picked)}" selected>${escapeHtml(picked)} · unavailable</option>` : "";
+            return `<label><span>Slot ${i + 1}</span><select data-signup-slot="${i}"${disabled ? " disabled" : ""}>
+                <option value="">Not offered</option>${missing}${available ? eligible.map(knight =>
+                    `<option value="${escapeHtml(knight.id)}"${knight.id === picked ? " selected" :
+                        distinct.has(knight.id) ? " disabled" : ""}>
+                        ${escapeHtml(knight.name)} · ${escapeHtml(formatEnumLabel(knight.element))}
+                    </option>`).join("") : ""}
+                </select></label>`;
+        }).join("");
+        const dirty = JSON.stringify(values) !== JSON.stringify(published);
+        const valid = available && values.length > 0 && distinct.size === values.length
+            && values.every(id => eligible.some(knight => knight.id === id));
+        form.querySelector("#publishSignupRosterBtn").disabled = disabled || !dirty || !valid;
+        form.querySelector("#resetSignupRosterBtn").disabled = disabled || !signupDraft;
+        const status = form.querySelector("#signupRosterStatus");
+        if (!available) setSignupRosterStatus("Load the live Card Dashboard to edit signup choices.", "");
+        else if (!state.auth?.canEdit) setSignupRosterStatus("Sign in under Live Publishing to change the lineup.", "");
+        else if (!status.dataset.tone && status.textContent) setSignupRosterStatus("", "");
+    }
+
     function renderTrainerList() {
+        if (state.editorPage === "TRAINERS") renderSignupRoster();
         if (state.editorPage !== "TRAINERS") {
             return;
         }
@@ -4212,7 +4439,7 @@
                         <strong>${escapeHtml(trainer.name || "Unnamed Siegeknight")}</strong>
                         <span class="summary-badge">${escapeHtml(statusBadge)} | ${escapeHtml(trainer.tier || "Tier")}</span>
                     </div>
-                    <div class="card-meta">${escapeHtml(`${formatEnumLabel(trainer.rarity)} | ${formatEnumLabel(trainer.element)}${trainer.oncePerGame ? " | Once Per Game" : ""}`)}</div>
+                    <div class="card-meta">${escapeHtml(`${formatEnumLabel(trainer.rarity)} | ${formatEnumLabel(trainer.element)}${trainer.oncePerGame ? " | Once Per Game" : ""}${signupKnightLabel(trainer) ? " | " + signupKnightLabel(trainer) : ""}${isUnmodifiedBundledTrainer(trainer) ? " | Bundled default" : ""}`)}</div>
                     <div class="card-id">${escapeHtml(trainer.id || "missing-id")}</div>
                 </div>
             `;
@@ -4238,7 +4465,11 @@
         setInputValue(refs.trainerIdInput, trainer.id);
         setInputValue(refs.trainerTierInput, trainer.tier);
         setInputValue(refs.trainerNameInput, trainer.name);
+        const signupLabel = signupKnightLabel(trainer);
         refs.trainerActiveCheckbox.checked = Boolean(trainer.active);
+        refs.trainerActiveCheckbox.disabled = Boolean(signupLabel);
+        refs.trainerActiveCheckbox.title = signupLabel ? "Required by the account and guest starter rules" : "";
+        refs.trainerIdInput.readOnly = Boolean(signupLabel);
         refs.trainerOncePerGameCheckbox.checked = Boolean(trainer.oncePerGame);
         if (refs.trainerHolographicCheckbox) {
             refs.trainerHolographicCheckbox.checked = Boolean(trainer.holographic);
@@ -4341,6 +4572,8 @@
             refs.trainerSummaryPanel.innerHTML = `<div class="validation-empty">Select a Siegeknight to see its summary.</div>`;
             return;
         }
+        const signupLabel = signupKnightLabel(trainer);
+        const actionArt = state.metadata?.trainerActionArt?.[trainer.id];
         refs.trainerSummaryPanel.innerHTML = `
             <div class="summary-card-shell">
                 <div class="summary-top">
@@ -4351,12 +4584,17 @@
                     <span class="summary-badge">${trainer.active ? "Active" : "Inactive"}</span>
                 </div>
                 <div class="stat-strip">
+                    ${signupLabel ? `<span class="stat-chip">${escapeHtml(signupLabel)}</span>` : ""}
                     <span class="stat-chip">Tier: ${escapeHtml(trainer.tier || "SiegeKnight")}</span>
                     <span class="stat-chip">Element: ${escapeHtml(formatEnumLabel(trainer.element))}</span>
                     <span class="stat-chip">Rarity: ${escapeHtml(formatEnumLabel(trainer.rarity))}</span>
                     <span class="stat-chip">${trainer.oncePerGame ? "Active is once per game" : "Active can be used each turn"}</span>
                 </div>
             </div>
+            ${actionArt ? `<details class="summary-ability">
+                <summary>View action art</summary>
+                <img src="${escapeHtml(actionArt)}" alt="${escapeHtml(trainer.name)} casting Sproutmend" width="160" height="240" loading="lazy" style="display:block;max-width:100%;height:auto;margin:8px auto 0">
+            </details>` : ""}
             <div class="summary-ability-list">
                 <div class="summary-ability">
                     <strong>Passive: ${escapeHtml(trainer.passiveAbility.name || "Unnamed Passive")}</strong>
@@ -4887,7 +5125,7 @@
         refs.clearDeckCardsBtn.disabled = !hasDeck;
         refs.duplicateTrainerBtn.disabled = !hasTrainer;
         if (refs.deleteTrainerBtn) {
-            refs.deleteTrainerBtn.disabled = !hasTrainer;
+            refs.deleteTrainerBtn.disabled = !hasTrainer || Boolean(signupKnightLabel(getSelectedTrainer()));
         }
         const saveDisabled = !canSaveCurrentData() || (!state.liveEditingEnabled && hasErrors) || !state.dirty;
         refs.saveProjectBtn.disabled = saveDisabled;
@@ -5434,7 +5672,7 @@
             moves: state.movesPool.map((m) => buildExportMove(m)),
             decks: state.decks.map((deck) => buildExportDeck(deck)),
             packs: state.packs.map((pack) => ({ ...pack })),
-            trainers: state.trainers.map((trainer) => buildExportTrainer(trainer)),
+            trainers: state.trainers.filter((trainer) => !isUnmodifiedBundledTrainer(trainer)).map((trainer) => buildExportTrainer(trainer)),
             liveElements: {
                 elements: state.liveElements.map((row) => ({
                     element: row.element,

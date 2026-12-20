@@ -582,6 +582,13 @@
   }
 
   function applyRoster(data) {
+    // Suppress locked card previews for guests; the server still checks
+    // entitlement at start. Tutorial fixtures do not set loggedIn.
+    if (data.loggedIn === false) {
+      data = Object.assign({}, data, { knights: (data.knights || []).filter(function (k) {
+        return k.id === 'squire-bob' && k.selectable;
+      }) });
+    }
     state.roster = data;
     renderSiegeAccount();
     // The roster lands on the mode step; fetching the knight cards and the
@@ -620,7 +627,7 @@
     var status = $('siegeAccountStatus');
     var roster = state.roster;
     if (!status || !roster) return;
-    status.textContent = !roster.loggedIn ? 'Guest · sign in for your collection and unlocks'
+    status.textContent = !roster.loggedIn ? 'Guest · Squire Bob only. Sign in for more SiegeKnights.'
       : roster.accountReady === false ? 'Account data could not load. Refresh to restore your unlocks.'
       : (roster.accountName || 'Signed in') + ' · ' + Number(roster.gold || 0).toLocaleString() + ' Siegecoins';
     if ($('wtrayAccount')) $('wtrayAccount').textContent = status.textContent;
@@ -1002,10 +1009,10 @@
       blurb: 'This week’s seeded Endless run with a set team.' }
   ];
 
-  /** A plate's display title: the mode in big type, with a kicker line above it. */
+  /** A plate's display title: the mode in big type, with an optional kicker line above it. */
   function resumeTitleHtml(kicker, name, sub) {
     return '<div class="rs-title">' +
-      '<span class="rs-kicker">' + kicker + '</span>' +
+      (kicker ? '<span class="rs-kicker">' + kicker + '</span>' : '') +
       '<span class="rs-name">' + esc(name) + '</span>' +
       (sub ? '<span class="rs-sub">' + esc(sub) + '</span>' : '') +
       '</div>';
@@ -1017,7 +1024,34 @@
     if (kind === 'bg') return 'Tier ' + (['I', 'II', 'III', 'IV', 'V'][(run.bgTier || 1) - 1] || run.bgTier);
     if (kind === 'weekly') return run.challengeWeek || '';
     if (kind === 'endless') return '★ ' + fmtNum(run.score || 0) + ' score';
-    return '';
+    return (run.land && run.land.name) || '';
+  }
+
+  /**
+   * An empty slot gets a New run card only while its mode is open: a mode marked
+   * Coming soon (COMING_SOON below) has no card until it reopens, so a lone
+   * Adventure save takes the whole screen. A save already held in that mode
+   * still shows, since it can still resume.
+   */
+  function showsEmptySlot(slot) {
+    if (slot.savedOnly) return false;
+    return !(COMING_SOON && COMING_SOON[slot.mode]);
+  }
+
+  /** How far a saved run has come, for the plate that has the screen to itself. */
+  function resumeRunStats(run) {
+    var stats = run.stats || {};
+    var chips = [];
+    function chip(cls, iconText, value, label) {
+      chips.push('<span class="rs-stat ' + cls + '"><i aria-hidden="true">' + iconText + '</i><b>' +
+        fmtNum(value) + '</b> ' + esc(label) + '</span>');
+    }
+    if (run.deckSize) chip('deck', '🃏', run.deckSize, run.deckSize === 1 ? 'card' : 'cards');
+    chip('cleared', '⚑', stats.nodesCleared || 0, (stats.nodesCleared === 1 ? 'stop' : 'stops') + ' cleared');
+    chip('foes', '⚔', stats.enemiesDefeated || 0, (stats.enemiesDefeated === 1 ? 'foe' : 'foes') + ' beaten');
+    if (stats.bossKills) chip('bosses', '👑', stats.bossKills, stats.bossKills === 1 ? 'boss' : 'bosses');
+    if (run.inventory && run.inventory.length) chip('items', '🎒', run.inventory.length, run.inventory.length === 1 ? 'item' : 'items');
+    return chips.join('');
   }
 
   /** The boot check found saves: one card per slot, saved or not. */
@@ -1045,10 +1079,17 @@
     }
     $('resumeContinueBtn').onclick = function () { resume(saves[0]); };
     var order = 0;
-    RUN_SLOTS.forEach(function (slot) {
+    var plates = RUN_SLOTS.filter(function (slot) {
+      return saves.some(function (r) { return runSlotKind(r) === slot.kind; }) || showsEmptySlot(slot);
+    });
+    // One saved run and nothing beside it: that plate gets the whole screen and
+    // shows more of the run (siege-next.css "resume: lone run").
+    var lone = plates.length === 1;
+    host.classList.toggle('is-lone', lone);
+    plates.forEach(function (slot) {
       var run = saves.filter(function (r) { return runSlotKind(r) === slot.kind; })[0];
       if (!run) {
-        if (!slot.savedOnly) {
+        if (showsEmptySlot(slot)) {
           var empty = emptySlotCard(slot);
           empty.style.setProperty('--rs-i', order++);
           host.appendChild(empty);
@@ -1057,7 +1098,7 @@
       }
       var node = (run.map || []).find(function (n) { return n.id === run.currentNodeId; });
       var floor = node ? (node.row + 1) : 1;
-      var card = el('div', 'resume-summary resume-save ' + runSlotKind(run));
+      var card = el('div', 'resume-summary resume-save ' + runSlotKind(run) + (lone ? ' is-lone' : ''));
       card.style.setProperty('--rs-i', order++);
       var strip = el('div', 'party-strip');
       var meta = el('div', 'resume-meta');
@@ -1068,11 +1109,15 @@
           ? '<span class="resume-battle-chip">⚔ Battle in progress · Round ' +
             (run.battle.roundNumber || 1) + '</span>'
           : '');
-      // Big mode title over the art, a live "in progress" kicker and the floor
-      // as a stamp (siege-next.css "resume impact").
+      // Big title over the art and the floor as a stamp (siege-next.css "resume
+      // impact"). An Adventure save just reads Resume Siege; the other modes keep
+      // their mode name under a live "in progress" kicker so saves stay apart.
+      var siegeSave = slot.kind === 'siege';
       var head = el('div', 'resume-save-head',
-        resumeTitleHtml('<i class="rs-live" aria-hidden="true"></i>Run in progress', slot.title, resumeRunSub(run)) +
+        resumeTitleHtml(siegeSave ? '' : '<i class="rs-live" aria-hidden="true"></i>Run in progress',
+          siegeSave ? 'Resume Siege' : slot.title, resumeRunSub(run)) +
         '<div class="rs-floor" aria-label="Floor ' + floor + '"><small>Floor</small><b>' + floor + '</b></div>');
+      var runStats = el('div', 'resume-run-stats', resumeRunStats(run));
       var actions = el('div', 'resume-save-actions');
       if (saves.length > 1) {
         var go = el('button', 'siege-btn primary', 'Continue ▸');
@@ -1089,6 +1134,7 @@
 
       card.appendChild(head);
       card.appendChild(strip);
+      card.appendChild(runStats);
       card.appendChild(meta);
       card.appendChild(actions);
       host.appendChild(card);

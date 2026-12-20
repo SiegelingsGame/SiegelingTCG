@@ -2032,7 +2032,8 @@
         function displayNameMarkup() {
             return `
                 <p class="login-copy">This is how other duelists will see you (${escapeHtml(draft.email)}).</p>
-                <input class="login-input" id="loginName" maxlength="20" enterkeyhint="done" placeholder="Display name">
+                <input class="login-input" id="loginName" maxlength="20" enterkeyhint="done" aria-label="Display name" placeholder="Display name">
+                ${StarterKnightPicker.markup()}
                 <p class="login-error" id="loginError" role="alert"></p>`;
         }
 
@@ -2065,10 +2066,19 @@
         async function submit(mode) {
             if (busy) return;
             const payload = mode === 'register'
-                ? { email: draft.email, password: draft.password, displayName: (body.querySelector('#loginName')?.value || '').trim() }
+                ? { email: draft.email, password: draft.password, displayName: (body.querySelector('#loginName')?.value || '').trim(),
+                    starterKnightId: StarterKnightPicker.selected(body) }
                 : readCredentials();
             if (mode === 'login' && (!payload.email || !payload.password)) {
                 return showError('Enter your email and password.');
+            }
+            if (mode === 'register' && !payload.displayName) {
+                body.querySelector('#loginName')?.focus();
+                return showError('Choose a display name.');
+            }
+            if (mode === 'register' && !payload.starterKnightId) {
+                StarterKnightPicker.focus(body);
+                return showError('Choose one starter SiegeKnight.');
             }
             busy = true;
             const originalLabel = submitLabel ? submitLabel.textContent : '';
@@ -2085,6 +2095,7 @@
                 try { data = await resp.json(); } catch (_ignored) { /* non-JSON */ }
                 if (!resp.ok || !data || data.error || !data.token) {
                     showError((data && data.error) || 'Something went wrong. Please try again.');
+                    if (mode === 'register') StarterKnightPicker.refreshAfterError(body, data && data.error);
                     return;
                 }
                 // Keep the real token for Bearer-header auth unless the server has

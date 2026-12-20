@@ -9,6 +9,7 @@ import com.sieglings.service.AccountService;
 import com.sieglings.service.CardDefinitionService;
 import com.sieglings.service.MatchHistoryService;
 import com.sieglings.service.SavedDeckService;
+import com.sieglings.service.SignupRosterService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -24,6 +25,47 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AuthControllerTest {
+
+    @Test
+    void registrationRequiresAndReturnsCanonicalStarterKnight() throws Exception {
+        AtomicReference<String> selected = new AtomicReference<>();
+        AuthController controller = createController(new AccountService() {
+            @Override
+            public SessionView register(String email, String password, String displayName, String starterKnightId) {
+                selected.set(starterKnightId);
+                AccountUser user = testUser();
+                user.setStarterKnightId(starterKnightId);
+                return new SessionView(user, "token");
+            }
+        });
+        AtomicReference<List<String>> choiceIds = new AtomicReference<>(SignupRosterService.DEFAULT_IDS);
+        setField(controller, "signupRosterService", new SignupRosterService(null, null, "appConfig", false, "") {
+            @Override
+            public List<Choice> choices() {
+                return choiceIds.get().stream().map(id -> new Choice(id, id, "NEUTRAL", null)).toList();
+            }
+        });
+        assertEquals(false, controller.register(Map.of(), new MockHttpServletResponse()).get("authenticated"));
+        assertEquals(false, controller.register(Map.of("starterKnightId", "squire-bob"),
+                new MockHttpServletResponse()).get("authenticated"));
+        for (String id : List.of("glacia", "ser-airek", "pyla", "tweeg")) {
+            Map<String, Object> response = controller.register(Map.of("starterKnightId", id.toUpperCase(java.util.Locale.ROOT)),
+                    new MockHttpServletResponse());
+            assertEquals(id, selected.get());
+            assertEquals(true, response.get("authenticated"));
+            assertEquals(id, ((Map<?, ?>) response.get("user")).get("starterKnightId"));
+        }
+        choiceIds.set(List.of("aldera"));
+        assertEquals(200, controller.signupChoices().getStatusCode().value());
+        assertEquals("no-store", controller.signupChoices().getHeaders().getCacheControl());
+        assertEquals(false, controller.register(Map.of("starterKnightId", "glacia"),
+                new MockHttpServletResponse()).get("authenticated"));
+        assertEquals(true, controller.register(Map.of("starterKnightId", "ALDERA"),
+                new MockHttpServletResponse()).get("authenticated"));
+        assertEquals("aldera", selected.get());
+
+    }
+
 
     @Test
     void meKeepsSessionWhenProfileCollectionsAreUnavailable() throws Exception {

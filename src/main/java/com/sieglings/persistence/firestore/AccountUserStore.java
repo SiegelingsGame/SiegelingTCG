@@ -75,6 +75,7 @@ public class AccountUserStore {
         payload.put("email", user.getEmail());
         payload.put("passwordHash", user.getPasswordHash());
         payload.put("displayName", user.getDisplayName());
+        payload.put("starterKnightId", user.getStarterKnightId());
         payload.put("friendEmails", user.getFriendEmails() == null ? java.util.List.of() : user.getFriendEmails());
         payload.put("createdAt", toTimestamp(user.getCreatedAt()));
         try {
@@ -106,6 +107,7 @@ public class AccountUserStore {
         user.setEmail(snapshot.getString("email"));
         user.setPasswordHash(snapshot.getString("passwordHash"));
         user.setDisplayName(snapshot.getString("displayName"));
+        user.setStarterKnightId(snapshot.getString("starterKnightId"));
         Object friendEmails = snapshot.get("friendEmails");
         if (friendEmails instanceof java.util.List<?> rawList) {
             user.setFriendEmails(rawList.stream()

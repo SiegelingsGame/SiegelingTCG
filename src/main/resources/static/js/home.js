@@ -111,9 +111,8 @@
     // backgrounds and pack reveals pick up the new files.
     const PACK_CARD_BACK_VERSION = 3;
     const ELEMENTAL_CARD_BACK_VERSION = 6;
-    // Starter SiegeKnights guests can command in Play. Keep in sync with
-    // GameController.GUEST_TRAINER_IDS and game.js.
-    const GUEST_TRAINER_IDS = new Set(['squire-bob', 'pyla', 'ser-airek']);
+    // Guests can only command Bob. Keep in sync with the server and Arena picker.
+    const GUEST_TRAINER_IDS = new Set(['squire-bob']);
     // Free main-four singleton decks — guests may browse only these card lists
     // in the Cards binder (full catalog requires sign-in).
     const FREE_DECK_ELEMENTS = new Set(['FIRE', 'ICE', 'EARTH', 'WIND']);
@@ -2210,8 +2209,7 @@
         }
         const allowed = freePresetDeckCardIdSet();
         const starterCards = catalog.filter((card) => allowed.has(String(card.id || '').toLowerCase()));
-        // Guests can already field the free starter knights in Play; keep those
-        // visible in Cards without pulling in the paid SiegeKnight roster.
+        // Keep the guest-playable knight visible alongside the free preset cards.
         const starterKnights = knights.filter((card) => GUEST_TRAINER_IDS.has(String(card.id || '').toLowerCase()));
         return [...starterCards, ...starterKnights];
     }
@@ -4973,11 +4971,11 @@
     window.addEventListener('orientationchange', handleBuilderViewportChange);
 
     function isTrainerOwned(trainerId) {
-        if (trainerOwnedLevel(trainerId) > 0) {
-            return true;
-        }
         if (!state.profile?.authenticated) {
             return GUEST_TRAINER_IDS.has(String(trainerId || '').toLowerCase());
+        }
+        if (trainerOwnedLevel(trainerId) > 0) {
+            return true;
         }
         const trainer = (state.options?.trainers || []).find(item => String(item?.id || '').toLowerCase() === String(trainerId || '').toLowerCase());
         return !!trainer && trainer.owned === true;
@@ -9445,8 +9443,10 @@
                 <div class="welcome-auth-meta">${escapeHtml(state.registerDraft.email || '')}</div>
                 <label class="online-field">
                     <span>Display Name</span>
-                    <input type="text" id="authName" maxlength="20" placeholder="Arena name"${disabledAttr} autofocus>
+                    <input type="text" id="authName" maxlength="20" placeholder="Arena name" value="${escapeHtml(state.registerDraft.displayName || '')}"${disabledAttr} autofocus>
                 </label>
+                ${StarterKnightPicker.markup(state.registerDraft.starterKnightId, loading)}
+                <div class="welcome-auth-error" id="authRegisterError" role="alert"></div>
                 <div class="welcome-auth-actions">
                     <button class="btn welcome-auth-submit" id="backRegisterBtn" type="button"${disabledAttr}>Back</button>
                     <button class="btn btn-primary welcome-auth-submit" id="confirmRegisterBtn" type="button"${disabledAttr}>${loading ? 'Working...' : 'Confirm'}</button>
@@ -9543,6 +9543,7 @@
             else submitAuth('login');
         });
         document.getElementById('confirmRegisterBtn')?.addEventListener('click', () => submitAuth('register'));
+        document.getElementById('authName')?.addEventListener('keydown', event => { if (event.key === 'Enter') submitAuth('register'); });
         document.getElementById('backRegisterBtn')?.addEventListener('click', () => {
             state.authRegisterStep = 'credentials';
             renderAuthModal();
@@ -9570,9 +9571,18 @@
         const onRegisterNameStep = mode === 'register' && state.authRegisterStep === 'display-name';
         const email = onRegisterNameStep ? state.registerDraft.email : (document.getElementById('authEmail')?.value || '');
         const password = onRegisterNameStep ? state.registerDraft.password : (document.getElementById('authPassword')?.value || '');
-        const displayName = mode === 'register' ? (document.getElementById('authName')?.value || '') : '';
+        const displayName = mode === 'register' ? (document.getElementById('authName')?.value || '').trim() : '';
+        const starterKnightId = mode === 'register' ? StarterKnightPicker.selected(document.getElementById('authPanelBody')) : '';
+        if (mode === 'register' && (!displayName || !starterKnightId)) {
+            const error = document.getElementById('authRegisterError');
+            if (error) error.textContent = displayName ? 'Choose one starter SiegeKnight.' : 'Choose a display name.';
+            if (displayName) StarterKnightPicker.focus(document.getElementById('authPanelBody'));
+            else document.getElementById('authName')?.focus();
+            return;
+        }
+        if (onRegisterNameStep) Object.assign(state.registerDraft, { displayName, starterKnightId });
         const body = mode === 'register'
-            ? { email, password, displayName }
+            ? { email, password, displayName, starterKnightId }
             : { email, password };
         // Persist what the user typed so the inputs aren't cleared when the modal
         // re-renders into its "Working..." state.

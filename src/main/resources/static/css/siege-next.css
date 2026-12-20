@@ -1697,3 +1697,78 @@ body #setupStepMode .mode-card.is-coming-soon::before {
 #brokerScreen.siege-battle-recruit .location-art { display: none; }
 #eventScreen.event-recruiting #eventChoices { display: block; width: 100%; }
 #eventScreen.event-recruiting .event-recruit-leave { display: block; margin: .55rem auto 0; min-height: 44px; }
+
+/* ---- resume: lone run ----
+   While Battlegrounds and Endless are Coming soon, an Adventure save is usually
+   the only plate, so it has the screen to itself (adventure.js renderResumePrompt
+   adds .is-lone). The space goes to the run: the warband as full info chips
+   (whole names, level, health, XP and speed) and a row of how far the run has
+   come. With two or more plates nothing here applies. */
+.resume-run-stats { display: none; }
+.resume-save.is-lone .resume-run-stats {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin: 0 0 10px;
+}
+.rs-stat {
+    display: inline-flex; align-items: center; gap: 5px;
+    font: 800 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: rgba(255, 255, 255, .9);
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(4, 8, 20, .58);
+    border: 1px solid rgba(255, 255, 255, .18);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    white-space: nowrap;
+}
+.rs-stat i { font-style: normal; }
+.rs-stat b { color: var(--save-accent); font-size: 13px; }
+.resume-save.is-lone .rs-name { font-size: clamp(26px, min(8.6cqw, 11cqh), 60px); }
+#resumeSaves .resume-save.is-lone .party-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    max-width: 1100px;
+    overflow: visible;
+    margin: 0 0 10px; padding: 0;
+    touch-action: auto;
+}
+#resumeSaves .resume-save.is-lone .party-chip {
+    flex: none; min-width: 0;
+    flex-direction: row; align-items: center; gap: 8px;
+    padding: 6px 8px;
+}
+#resumeSaves .resume-save.is-lone .party-chip .pthumb {
+    width: 46px; height: 46px; flex: 0 0 46px;
+}
+#resumeSaves .resume-save.is-lone .party-chip .pbody { flex: 1 1 auto; min-width: 0; }
+#resumeSaves .resume-save.is-lone .party-chip .pname {
+    display: block;
+    font-size: 12.5px; line-height: 1.15; text-align: left;
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+#resumeSaves .resume-save.is-lone .party-chip .phpbar { margin-top: 4px; }
+#resumeSaves .resume-save.is-lone .party-chip .pxpbar,
+#resumeSaves .resume-save.is-lone .party-chip .phptext { display: block; }
+#resumeSaves .resume-save.is-lone .party-chip .phptext { font-size: 10.5px; margin-top: 3px; opacity: .85; }
+@media (min-width: 900px) {
+    /* The floor stamp stays beside the title instead of at the far edge. */
+    .resume-save.is-lone .resume-save-head { width: 100%; max-width: 1100px; }
+    #resumeSaves .resume-save.is-lone .party-strip { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+    #resumeSaves .resume-save.is-lone .party-chip .pthumb { width: 56px; height: 56px; flex-basis: 56px; }
+    #resumeSaves .resume-save.is-lone .party-chip .pname { font-size: 14px; }
+}
+/* Short lone plates (landscape phones, small windows): smaller chips first, then
+   the XP bars and the stats row drop out before anything overflows. */
+@container (max-height: 330px) {
+    #resumeSaves .resume-save.is-lone .party-chip { padding: 4px 6px; gap: 6px; }
+    #resumeSaves .resume-save.is-lone .party-chip .pthumb { width: 34px; height: 34px; flex-basis: 34px; }
+    #resumeSaves .resume-save.is-lone .party-chip .pname { font-size: 11px; }
+    #resumeSaves .resume-save.is-lone .party-chip .pxpbar { display: none; }
+    .resume-save.is-lone .resume-run-stats { margin-bottom: 6px; }
+    .resume-save.is-lone .rs-stat { padding: 3px 8px; font-size: 11px; }
+}
+@container (max-height: 250px) {
+    .resume-save.is-lone .resume-run-stats { display: none; }
+    #resumeSaves .resume-save.is-lone .party-chip .phptext { display: none; }
+}
