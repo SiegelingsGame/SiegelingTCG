@@ -173,8 +173,8 @@ function drive([before, after]) {
     }, [BEFORE, AFTER]);
 
     await page.goto(`http://127.0.0.1:${PORT}/adventure.html?v=check`, { waitUntil: 'load' });
-    await page.waitForSelector('#resumeSaves .siege-btn.primary', { timeout: 15000 });
-    await page.click('#resumeSaves .siege-btn.primary');
+    await page.waitForSelector('#resumeContinueBtn', { timeout: 15000 });
+    await page.click('#resumeContinueBtn');
     await page.waitForSelector('.sprite[data-id="e1"]', { timeout: 15000 });
     await page.waitForSelector('#endTurnBtn', { timeout: 15000 });
     const samples = await page.evaluate(drive, [BEFORE, AFTER]);

@@ -52,7 +52,7 @@ async function main(){
       for(const land of catalog){
         const page=await browser.newPage({viewport:vp});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
         await page.goto(`http://127.0.0.1:${PORT}/adventure.html?land=${land.id}`,{waitUntil:'load'});
-        await page.locator('#resumeSaves .siege-btn.primary').click();await page.locator('#mapLand').waitFor();await page.waitForTimeout(120);
+        await page.locator('#resumeContinueBtn').click();await page.locator('#mapLand').waitFor();await page.waitForTimeout(120);
         const state=JSON.parse(await page.evaluate(()=>window.render_game_to_text()));assert.equal(state.land.id,land.id);
         assert.equal(await page.locator('.map-node-g.type-BOSS').count(),1);
         const probe=await page.evaluate(async()=>{
@@ -75,11 +75,11 @@ async function main(){
     }
     const page=await browser.newPage({viewport:{width:390,height:844}});
     await page.goto(`http://127.0.0.1:${PORT}/adventure.html?land=badlands&boon=1`);
-    await page.locator('#resumeSaves .siege-btn.primary').click();await page.locator('.boon-choice').click();
+    await page.locator('#resumeContinueBtn').click();await page.locator('.boon-choice').click();
     await page.locator('#mapLand').click();assert((await page.locator('#landDetails').textContent()).includes('Riskrunner'));
     await page.waitForTimeout(250);
     await page.screenshot({path:path.join(OUT,'badlands-details.png')});await page.locator('#landClose').click();
-    await page.goto(`http://127.0.0.1:${PORT}/adventure.html?land=aurora&second=1`);await page.locator('#resumeSaves .siege-btn.primary').click();
+    await page.goto(`http://127.0.0.1:${PORT}/adventure.html?land=aurora&second=1`);await page.locator('#resumeContinueBtn').click();
     assert.equal(await page.locator('.map-node-g.type-BOSS').count(),1);
     assert((await page.locator('#mapLand').textContent()).includes('LAND 2'));
     await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);
