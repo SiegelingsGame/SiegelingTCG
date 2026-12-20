@@ -4976,6 +4976,10 @@
   function renderLedger(b) {
     var body = $('ledgerBody'); body.innerHTML = '';
     var entries = b.turnLog || [];
+    var over = b.phase === 'WON' || b.phase === 'LOST';
+    var title = $('ledgerTitle');
+    if (title) title.textContent = over ? 'Battle Recap' : 'Turn ledger';
+    if (over) body.insertAdjacentHTML('beforeend', battleRecapSummaryHtml(b));
     if (!entries.length) { body.appendChild(el('div', 'ledger-empty', 'No actions yet.')); return; }
     var lastRound = null;
     entries.forEach(function (e) {
@@ -5010,7 +5014,8 @@
       }
       body.appendChild(row);
     });
-    body.scrollTop = body.scrollHeight;
+    // Mid-fight the newest action matters; the recap reads from its totals down.
+    body.scrollTop = over ? 0 : body.scrollHeight;
   }
 
   /** The combatant a ledger row's actor name refers to, or null for a system step. */
@@ -5066,6 +5071,60 @@
     if (e.shield > 0) out += '<span class="ledger-amt shield">\u25C7 ' + e.shield + '</span>';
     if (e.ko > 0) out += '<span class="ledger-amt ko">\u2620 KO' + (e.ko > 1 ? ' \u00D7' + e.ko : '') + '</span>';
     return out;
+  }
+
+  /**
+   * Once the fight is decided the speed race means nothing, so the top tray
+   * turns into the result's message: the XP Claim Rewards will award (with
+   * killing-blow bonuses and level-ups called out), or after a defeat what
+   * happens next. It keeps the race's height, so the arena does not jump.
+   */
+  function renderResultTray(host, b) {
+    if (!host.classList.contains('is-result')) {
+      var h = host.offsetHeight;
+      if (h && !siegeFabActive()) host.style.minHeight = h + 'px';
+      host.classList.add('is-result');
+    }
+    host.innerHTML = '';
+    host.appendChild(el('div', 'track-round', 'R' + (b.roundNumber || 1)));
+    var msg = el('div', 'track-result');
+    host.appendChild(msg);
+    if (b.phase === 'LOST') {
+      msg.classList.add('lose');
+      msg.appendChild(el('div', 'track-result-head', '<span><b>Defeat</b> \u00B7 the expedition ends here</span>'));
+      msg.appendChild(el('div', 'track-result-line', 'End Expedition to see what this run earned.'));
+      return;
+    }
+    var preview = b.xpPreview;
+    var units = preview && Array.isArray(preview.units) ? preview.units : [];
+    if (campaignBattle || !units.length) {
+      msg.appendChild(el('div', 'track-result-head', '<span><b>Victory</b> \u00B7 XP and spoils are waiting</span>'));
+      return;
+    }
+    var leveled = units.filter(function (u) { return u.leveledUp; });
+    var head = '<span><b>+' + (preview.baseXp || 0) + ' XP</b> each</span>';
+    if (leveled.length === 1) {
+      head += '<span class="track-result-alert">\u2B50 ' + esc(leveled[0].name) + ' reaches Lv ' + leveled[0].levelAfter + '</span>';
+    } else if (leveled.length > 1) {
+      head += '<span class="track-result-alert">\u2B50 ' + leveled.length + ' level-ups</span>';
+    }
+    msg.appendChild(el('div', 'track-result-head', head));
+    var row = el('div', 'track-result-units');
+    var all = (b.allies || []).concat(b.knight ? [b.knight] : []);
+    units.forEach(function (u) {
+      var unit = all.find(function (a) { return a && a.id === u.id; }) || (u.kind === 'KNIGHT' ? b.knight : null);
+      var chip = el('span', 'track-xp-chip' + (u.leveledUp ? ' is-level' : '') + (u.killCount ? ' has-ko' : ''));
+      chip.title = u.name + ': +' + u.xpGained + ' XP' + (u.killCount ? ' (' + u.killCount + ' killing blow' + (u.killCount === 1 ? '' : 's') + ')' : '') +
+        (u.leveledUp ? ', Lv ' + u.levelBefore + ' \u2192 ' + u.levelAfter : '');
+      var art = unit && unit.artUrl
+        ? '<span class="track-xp-art" style="background-image:url(&quot;' + esc(String(unit.artUrl).replace(/"/g, '%22')) + '&quot;)"></span>'
+        : '<span class="track-xp-art ' + elClass(unit && unit.element) + '">' + icon(unit && unit.element) + '</span>';
+      chip.innerHTML = art + '<b>+' + u.xpGained + '</b>' +
+        (u.killCount ? '<span class="track-xp-ko">KO</span>' : '') +
+        (u.leveledUp ? '<span class="track-xp-lv">Lv ' + u.levelAfter + '</span>' : '');
+      row.appendChild(chip);
+    });
+    msg.appendChild(row);
   }
 
   function renderKnightPlate(b) {
@@ -5176,7 +5235,13 @@
 
   /** Speed race track: both teams' units race along a line; leader acts first. */
   function renderSpeedTrack(b) {
-    var host = $('speedTrack'); host.innerHTML = '';
+    var host = $('speedTrack');
+    if (b.phase === 'WON' || b.phase === 'LOST') { renderResultTray(host, b); return; }
+    if (host.classList.contains('is-result')) {
+      host.classList.remove('is-result');
+      host.style.minHeight = '';
+    }
+    host.innerHTML = '';
     var max = Math.max(b.playerSpeed || 0, b.enemySpeed || 0, 1);
     host.appendChild(el('div', 'track-round', 'R' + b.roundNumber));
 
@@ -6794,6 +6859,99 @@
     layoutHandFan(hand);
   }
 
+  function battleEndLabel(b) {
+    return campaignBattle ? 'Return to Adventure' : (b.phase === 'WON' ? 'Claim Rewards' : 'End Expedition');
+  }
+
+  /**
+   * Battle Recap: on a portrait phone it is a page of the battle tray (so a
+   * tapped name or card opens its sheet with Back to the recap); elsewhere the
+   * turn ledger panel opens with the recap totals on top.
+   */
+  function openBattleRecap() {
+    var b = state.run && state.run.battle;
+    if (!b || (b.phase !== 'WON' && b.phase !== 'LOST')) return;
+    if (!(siegeFabActive() && siegeFabScreen() === 'battleScreen')) {
+      toggleLedger($('ledgerPanel').classList.contains('hidden'));
+      return;
+    }
+    if (sfab.menu === 'knight' && sfab.page === 'recap' && !sfab.detail) { closeSiegeFabPanels(); return; }
+    closeSiegeFabPanels();
+    sfab.suppressClose = true;
+    setTimeout(function () { sfab.suppressClose = false; }, 0);
+    sfab.menu = 'knight';
+    sfab.page = 'recap';
+    renderBattleMenu();
+    $('knightMenu').classList.remove('hidden');
+    $('knightMenu').scrollTop = 0;
+    document.body.classList.add('sfab-menu-open');
+    fitBattleMenuTray();
+    syncBattleMenuWings();
+    syncSiegeFabFace();
+  }
+
+  /** Per-unit totals for the recap, added up from the turn ledger's tallies. */
+  function battleRecapTotals(b) {
+    var entries = b.turnLog || [];
+    var byKey = {};
+    var order = [];
+    entries.forEach(function (e) {
+      if (!e.actor || (e.side !== 'you' && e.side !== 'foe')) return;
+      var key = e.side + '|' + e.actor;
+      var row = byKey[key];
+      if (!row) {
+        row = byKey[key] = { name: e.actor, side: e.side, dmg: 0, heal: 0, shield: 0, ko: 0, moves: 0 };
+        order.push(row);
+      }
+      row.moves += e.card ? 1 : 0;
+      row.dmg += e.dmg || 0;
+      row.heal += e.heal || 0;
+      row.shield += e.shield || 0;
+      row.ko += e.ko || 0;
+    });
+    var sum = function (side, field) {
+      return order.reduce(function (n, r) { return n + (r.side === side ? r[field] : 0); }, 0);
+    };
+    return {
+      you: order.filter(function (r) { return r.side === 'you'; }),
+      foe: order.filter(function (r) { return r.side === 'foe'; }),
+      dealt: sum('you', 'dmg'),
+      taken: sum('foe', 'dmg'),
+      healed: sum('you', 'heal'),
+      kos: sum('you', 'ko'),
+      // The server keeps the newest 120 ledger rows; a long fight loses its start.
+      trimmed: entries.length > 0 && entries[0].round > 1
+    };
+  }
+
+  /** The recap's headline numbers and one row per unit, shared by the tray and the panel. */
+  function battleRecapSummaryHtml(b) {
+    var t = battleRecapTotals(b);
+    var rounds = b.roundNumber || 1;
+    var head = (b.phase === 'WON' ? 'Won' : 'Lost') + ' in ' + rounds + ' round' + (rounds === 1 ? '' : 's');
+    var stat = function (label, value, cls) {
+      return '<span class="recap-stat ' + cls + '"><b>' + value + '</b><small>' + label + '</small></span>';
+    };
+    var unitRow = function (r) {
+      var bits = '';
+      if (r.dmg) bits += '<span class="ledger-amt dmg">\u2694 ' + r.dmg + '</span>';
+      if (r.heal) bits += '<span class="ledger-amt heal">\u2764 +' + r.heal + '</span>';
+      if (r.shield) bits += '<span class="ledger-amt shield">\u25C7 ' + r.shield + '</span>';
+      if (r.ko) bits += '<span class="ledger-amt ko">\u2620 KO' + (r.ko > 1 ? ' \u00D7' + r.ko : '') + '</span>';
+      return '<div class="recap-unit ' + r.side + '"><span class="recap-unit-name">' + esc(r.name) + '</span>' +
+        '<span class="recap-unit-moves">' + r.moves + ' move' + (r.moves === 1 ? '' : 's') + '</span>' +
+        '<span class="recap-unit-amts">' + (bits || '<span class="recap-quiet">\u2014</span>') + '</span></div>';
+    };
+    return '<div class="battle-recap">' +
+      '<div class="recap-headline ' + (b.phase === 'WON' ? 'win' : 'lose') + '">' + head + '</div>' +
+      '<div class="recap-stats">' + stat('dealt', t.dealt, 'dmg') + stat('taken', t.taken, 'taken') +
+        stat('healed', t.healed, 'heal') + stat('KOs', t.kos, 'ko') + '</div>' +
+      (t.you.length ? '<div class="recap-label">Your side</div>' + t.you.map(unitRow).join('') : '') +
+      (t.foe.length ? '<div class="recap-label">Foes</div>' + t.foe.map(unitRow).join('') : '') +
+      (t.trimmed ? '<p class="recap-note">The ledger keeps the most recent actions, so the first rounds are not counted.</p>' : '') +
+    '</div>';
+  }
+
   function renderHand(b, over) {
     // Replacing the hand DOM would orphan any in-flight drag ghost (pointer
     // listeners lived on the destroyed card). Drop the drag first.
@@ -6807,11 +6965,22 @@
       var wrap = el('div', 'battle-endwrap');
       wrap.appendChild(el('div', 'battle-endtitle ' + (b.phase === 'WON' ? 'win' : 'lose'),
         b.phase === 'WON' ? 'Victory!' : 'Defeat'));
-      var cont = el('button', 'siege-btn primary',
-        campaignBattle ? 'Return to Adventure' : (b.phase === 'WON' ? 'Claim Rewards' : 'End Expedition'));
-      cont.disabled = state.busy;
-      cont.addEventListener('click', continueRun);
-      wrap.appendChild(cont);
+      // On a portrait phone the two actions ride the dock's flanks (see
+      // syncBattleEndWings); everywhere else they sit as a pair under the
+      // result, Battle Recap on the left and the way on to the right.
+      if (!siegeFabActive()) {
+        var row = el('div', 'battle-endactions');
+        var recapBtn = el('button', 'siege-btn battle-recap-btn', 'Battle Recap');
+        recapBtn.type = 'button';
+        recapBtn.addEventListener('click', function () { openBattleRecap(); });
+        var cont = el('button', 'siege-btn primary', battleEndLabel(b));
+        cont.type = 'button';
+        cont.disabled = state.busy;
+        cont.addEventListener('click', continueRun);
+        row.appendChild(recapBtn);
+        row.appendChild(cont);
+        wrap.appendChild(row);
+      }
       hand.appendChild(wrap);
       return;
     }
@@ -8211,12 +8380,34 @@
     if ($('menuLeftBtn')) syncBattleMenuWings();
   }
 
+  /**
+   * After the battle the dock's flanks carry Battle Recap (left) and Claim
+   * Rewards / End Expedition (right). A campaign fight shows its own results
+   * dialog instead, so these stay hidden there.
+   */
+  function syncBattleEndWings(b, covered, recapOpen) {
+    var recapBtn = $('battleRecapBtn'), claimBtn = $('claimRewardsBtn');
+    if (!recapBtn || !claimBtn) return;
+    var over = Boolean(b && (b.phase === 'WON' || b.phase === 'LOST'));
+    var show = over && !covered && !(campaignBattle && window.AdventureBattleResults);
+    recapBtn.classList.toggle('hidden', !show);
+    claimBtn.classList.toggle('hidden', !show);
+    if (!show) return;
+    recapBtn.textContent = recapOpen ? 'Close Recap' : 'Battle Recap';
+    recapBtn.setAttribute('aria-expanded', recapOpen ? 'true' : 'false');
+    claimBtn.textContent = battleEndLabel(b);
+    claimBtn.classList.toggle('is-gold', b.phase === 'WON');
+    claimBtn.setAttribute('aria-disabled', state.busy ? 'true' : 'false');
+  }
+
   /** Wings follow the menu page; with the menu shut they go back to AP | End Turn. */
   function syncBattleMenuWings() {
     var left = $('menuLeftBtn'), right = $('menuRightBtn');
     if (!left || !right) return;
     var detail = Boolean(sfab.detail) && siegeFabScreen() === 'battleScreen';
-    var open = sfab.menu === 'knight' && !sfab.detail;
+    // The recap is a tray page, but it keeps the end-of-battle wings.
+    var recap = sfab.menu === 'knight' && sfab.page === 'recap' && !sfab.detail;
+    var open = sfab.menu === 'knight' && !sfab.detail && !recap;
     var b = state.run && state.run.battle;
     var aiming = Boolean(sfab.aimCardId) && !sfab.detail;
     left.classList.toggle('hidden', !open);
@@ -8224,7 +8415,10 @@
     var back = $('battleDetailBackBtn'), closeBtn = $('battleDetailCloseBtn');
     if (back) back.classList.toggle('hidden', !detail);
     if (closeBtn) closeBtn.classList.toggle('hidden', !detail);
-    if (detail && back) back.textContent = sfab.detailReturn ? '‹ Menu' : 'Back';
+    if (detail && back) {
+      back.textContent = !sfab.detailReturn ? 'Back' : sfab.detailReturn.page === 'recap' ? '‹ Recap' : '‹ Menu';
+    }
+    syncBattleEndWings(b, open || detail || aiming, recap);
     $('sfabApWing').classList.toggle('hidden', open || detail || aiming || Boolean(b && (b.phase === 'WON' || b.phase === 'LOST')));
     $('endTurnBtn').classList.toggle('sfab-gone', open || detail || aiming);
     if (detail) {
@@ -8260,10 +8454,12 @@
     if (!tray || !stage || !dock) return;
     var trayBottom = window.innerHeight - (dock.offsetHeight - 10);
     var room = Math.round(trayBottom - stage.getBoundingClientRect().bottom);
-    if (sfab.page === 'knight' || sfab.page === 'root') {
+    if (sfab.page === 'knight' || sfab.page === 'root' || sfab.page === 'recap') {
       // The menu itself and the SiegeKnight page are sized to their content so
       // they open without scrolling: they may rise past the battlefield's edge,
       // up to just under the speed tracker (the top bar is hidden in battle).
+      // The recap does the same: the fight is over, so the arena can give way
+      // while the XP message in the tracker stays in view.
       tray.style.height = 'auto';
       var natural = tray.scrollHeight + 4;
       var topBar = document.querySelector('#battleScreen .battle-top');
@@ -8467,10 +8663,13 @@
         }).join('') + '</div>' +
         (list.length ? '<div class="sfab-qlist">' + list.map(function (c) { return sfabCardRow(c, b, pile === 'hand'); }).join('') + '</div>'
           : '<p class="sfab-empty">' + esc(HAND_SHEET_EMPTY[pile]) + '</p>');
-    } else if (page === 'ledger') {
+    } else if (page === 'ledger' || page === 'recap') {
       var entries = b.turnLog || [];
       var lastRound = null;
-      html = '<div class="sfab-menu-title">Turn ledger</div>' + (entries.length ? '<div class="sfab-ledger">' + entries.map(function (e, i) {
+      html = (page === 'recap'
+          ? '<div class="sfab-menu-title">Battle Recap</div>' + battleRecapSummaryHtml(b) + '<div class="sfab-menu-label">Turn by turn</div>'
+          : '<div class="sfab-menu-title">Turn ledger</div>') +
+        (entries.length ? '<div class="sfab-ledger">' + entries.map(function (e, i) {
         var head = '';
         if (e.round !== lastRound) { lastRound = e.round; head = '<div class="sfab-ledger-round">Round ' + e.round + '</div>'; }
         return head + sfabLedgerRow(e, i);
@@ -8558,7 +8757,10 @@
       btn.addEventListener('click', function () {
         var u = ledgerUnit(b, ledgerRows[Number(btn.getAttribute('data-ledger-actor'))].actor);
         if (!u) return;
-        if (u.knight) openBattleMenuPage('knight'); else showBattleUnitDetails(u);
+        // The knight page is a battle-menu page; after the fight that menu is
+        // gone, so the recap opens the knight's sheet (Back returns here).
+        if (u.knight) { if (sfab.page === 'recap') showKnightSheet(); else openBattleMenuPage('knight'); }
+        else showBattleUnitDetails(u);
       });
     });
     Array.prototype.forEach.call(host.querySelectorAll('[data-ledger-card]'), function (btn) {
@@ -9064,6 +9266,12 @@
   function bindSiegeFab() {
     $('aimCancelBtn').addEventListener('click', function () { cancelSiegeAim(); });
     $('aimPlayBtn').addEventListener('click', playSiegeAim);
+    $('battleRecapBtn').addEventListener('click', function () { openBattleRecap(); });
+    $('claimRewardsBtn').addEventListener('click', function () {
+      if (state.busy) return;
+      closeSiegeFabPanels();
+      continueRun();
+    });
     $('menuLeftBtn').addEventListener('click', function () {
       if (sfab.page === 'root') openBattleMenuPage('knight');
       else openBattleMenuPage('root');
