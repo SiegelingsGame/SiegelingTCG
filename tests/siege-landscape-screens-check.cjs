@@ -88,8 +88,8 @@ function probe(){
      window.fetch=(u,o)=>{const s=String(u);if(s.indexOf('/api/siege/')<0)return orig(u,o);
        if(s.indexOf('/run/active')>=0)return json({runs:[r]});return json(r);};},run);
    await page.goto(`http://127.0.0.1:${PORT}/adventure.html?v=chk`,{waitUntil:'load'});
-   await page.waitForSelector('#resumeSaves .siege-btn.primary',{timeout:15000});
-   await page.click('#resumeSaves .siege-btn.primary');
+   await page.waitForSelector('#resumeContinueBtn',{timeout:15000});
+   await page.click('#resumeContinueBtn');
    await page.waitForTimeout(700);
    if(scene==='map'){await page.click('#mapKeyBtn');await page.waitForTimeout(250);
      const rows=await page.evaluate(()=>({rows:document.querySelectorAll('#legendNodes .legend-row').length,states:document.querySelectorAll('#legendStates .legend-row').length,overflow:(()=>{const b=document.querySelector('#legendOverlay .inv-body');return b.scrollHeight>b.clientHeight;})()}));
