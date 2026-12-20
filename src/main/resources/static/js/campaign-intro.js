@@ -70,6 +70,9 @@
     { stage: 'paper', beat: 'standoff', line: 'And one quiet squire was walking right into the middle of it all…' }
   ];
 
+  /** Who a welcome stage shows: stages that show the same cutout share a figure, so moving between them is no pop. */
+  function stageFigure(s) { return s === 'bond' ? 'bob' : s; }
+
   var images = {};
   function img(src) {
     if (images[src]) return images[src];
@@ -1152,7 +1155,12 @@
         opts.onLine({ speaker: said.stage === 'paper' ? '' : 'Medic Maddi', line: said.line,
           section: said.stage === 'paper' ? 'How it began' : 'The Checkpoint' });
       }
-      if (WELCOME[line].stage !== cast.stage) cast = { stage: WELCOME[line].stage, at: reduce ? -10 : (performance.now() - start) / 1000 };
+      // The cast pops up only when who stands on the platform changes. 'bob' and 'bond' are the same Bob (the bond
+      // line only adds sparkles), so he stays standing instead of folding up again.
+      var next = WELCOME[line].stage;
+      if (next !== cast.stage) {
+        cast = { stage: next, at: stageFigure(next) === stageFigure(cast.stage) ? cast.at : reduce ? -10 : (performance.now() - start) / 1000 };
+      }
       if (WELCOME[line].beat) {
         if (!paper) {
           // Built on first use, once the pixel scenes have loaded and cut the sprites.
