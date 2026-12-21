@@ -358,53 +358,17 @@ body > .hm-panel { position:fixed; z-index:10050; }
 .hm-panel.hm-tray.hm-on-fab.hm-open-left { border-bottom-left-radius:20px; }
 .hm-panel.hm-tray.hm-on-fab.hm-open-right { border-bottom-right-radius:20px; }
 
-/* ---- Home wall rail ---------------------------------------------------------
-   While the tray covers the Home wall's shortcut rail (home-redesign.css
-   .sg-stage-left), Queue and Close stand at the rail's top as round buttons
-   like its own (hub-music.js placeRail sets the position, columns, gap and
-   icon size from the real rail). The rail steps aside, the tray stops under
-   the two buttons, and the panel's own pill and x are hidden meanwhile. */
-.hm-rail {
-  position:fixed; z-index:10051; display:grid; justify-items:center;
-  grid-template-columns:var(--hm-rail-cols, 58px); gap:var(--hm-rail-gap, 8px);
-  pointer-events:none;
-  animation:hmTrayContent .34s cubic-bezier(.2,.7,.2,1) .1s both;
-}
-.hm-rail-btn {
-  pointer-events:auto; position:relative; display:flex; flex-direction:column; align-items:center; gap:3px;
-  padding:0; border:0; background:none; cursor:pointer; color:var(--ink, #eef3fb); font:inherit;
-  -webkit-tap-highlight-color:transparent;
-}
-.hm-rail-ico {
-  width:var(--hm-rail-ico, 38px); height:var(--hm-rail-ico, 38px); border-radius:50%;
-  display:flex; align-items:center; justify-content:center;
-  background:rgba(9,36,52,.7); border:1px solid rgba(255,255,255,.22);
-  box-shadow:0 4px 14px rgba(0,0,0,.35);
-  transition:transform .15s ease, border-color .2s ease;
-}
-.hm-rail-ico svg {
-  width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.9;
-  stroke-linecap:round; stroke-linejoin:round;
-}
-.hm-rail-btn:active .hm-rail-ico { transform:scale(.92); border-color:#ebcd89; }
-/* Queue showing: the button takes the queue pill's gold. */
-.hm-rail-btn.is-on { color:#ffe39a; }
-.hm-rail-btn.is-on .hm-rail-ico { border-color:#ebcd89; background:rgba(60,44,12,.82); }
-.hm-rail-label {
-  font-size:9.5px; font-weight:700; letter-spacing:.02em; white-space:nowrap;
-  text-shadow:0 1px 2px #000, 0 0 8px rgba(0,0,0,.8);
-}
-.hm-rail-btn b:empty { display:none; }
-.hm-rail-btn b {
-  position:absolute; top:-2px; right:2px; min-width:16px; height:16px; padding:0 4px; border-radius:999px;
-  background:#ffd36b; color:#2b0d02; font:800 9.5px/16px system-ui, sans-serif; text-align:center;
-  box-shadow:0 0 0 1.5px #092434;
-}
-html.hm-rail-swap .sg-stage-left { visibility:hidden; }
-.hm-panel.hm-tray.hm-railed {
-  max-height:min(72vh, 560px, calc(100dvh - var(--hm-bottom, 0px) - env(safe-area-inset-top, 0px) - 16px), var(--hm-rail-cap, 100dvh));
-}
-.hm-panel.hm-railed .hm-head-acts { display:none; }
-@media (prefers-reduced-motion: reduce) {
-  .hm-rail { animation:none; }
+/* ---- Home wall flanks -------------------------------------------------------
+   While the tray is open on Home, the Siege and Arena plates either side of
+   the S are its Close Menu and Queue (hub-music.js swapFlanks), so the
+   panel's own x and Queue pill step aside. The plates keep their own look;
+   Queue takes the pill's gold while the queue is showing. */
+.hm-panel.hm-flank-close .hm-close,
+.hm-panel.hm-flank-queue .hm-qbtn { display:none; }
+.sg-stage-mode.hm-flank.is-on { border-color:#ebcd89; }
+.sg-stage-mode.hm-flank.is-on strong { color:#ffe39a; }
+.sg-stage-mode.hm-flank b:empty { display:none; }
+.sg-stage-mode.hm-flank b {
+  display:inline-block; vertical-align:middle; margin-left:6px; min-width:16px; height:16px; padding:0 4px; border-radius:8px;
+  font:800 10px/16px system-ui, sans-serif; text-align:center; color:#2b0d02; background:#ffd36b;
 }

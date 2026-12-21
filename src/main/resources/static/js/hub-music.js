@@ -613,8 +613,8 @@
     var p = panel();
     var opens = document.querySelectorAll('[data-music-open]');
     for (var i = 0; i < opens.length; i++) opens[i].setAttribute('aria-expanded', 'false');
-    // The rail's buttons go at once; the shortcuts come back as the tray irises out.
-    removeRail();
+    // Siege and Arena come back at once, as the tray irises out.
+    restoreFlanks();
     if (!p || p.classList.contains('is-closing')) return;
     p.classList.add('is-closing');
     if (!silent) document.dispatchEvent(new CustomEvent('sg-hub-music-tray-close'));
@@ -643,7 +643,7 @@
     if (!host) return null;
     var open = panel();
     if (open && open.parentNode) open.parentNode.removeChild(open);
-    removeRail();
+    restoreFlanks();
     view = 'all';
     host.innerHTML = panelMarkup(true);
     var p = host.firstChild;
@@ -800,9 +800,8 @@
     p.style.setProperty('--hm-dx', Math.round(cx - left) + 'px');
     p.style.setProperty('--hm-dy', Math.round(dy) + 'px');
     p.style.setProperty('--hm-dr', Math.round(rad) + 'px');
-    // After the foot is set (the rail check needs the tray's real box) and
-    // before the iris is sized (a railed tray is shorter).
-    placeRail(p, left, w);
+    // The Home wall's Siege / Arena plates become the tray's Close and Queue.
+    swapFlanks(p, docked && flanks ? flanks : [], cx);
     // How far the iris must open to cover the tray: from its centre (the S,
     // below the foot) to the farther top corner, plus a margin for the rim.
     var ph = p.offsetHeight, ox = cx - left, oy = ph + dy;
@@ -810,73 +809,89 @@
     p.style.setProperty('--hm-reach', Math.ceil(reach) + 'px');
   }
 
-  /* The Home wall (home-redesign.js stageMarkup) keeps its round shortcuts
-     (Objectives, Hall, ...) in a rail down the right side, and on a phone the
-     tray rises over it. While the tray covers that rail, its Queue and Close
-     become round buttons at the rail's top, where the thumb already goes for
-     the wall's actions: the rail itself steps aside, the tray stops just
-     under the two buttons, and the panel's own pill and x are hidden so each
-     shows once. Anywhere else (or where the tray clears the rail) nothing
-     changes. Only the tray's height moves; the page's own fit is untouched. */
-  var RAIL_MIN_TRAY = 220;   // below this the tray keeps its own buttons instead
-  function homeRail() {
-    var r = document.querySelector('.sg-stage-left');
-    if (!r || r.closest('[hidden]')) return null;
-    var rect = r.getBoundingClientRect();
-    return rect.width && rect.height ? { el: r, rect: rect } : null;
+  /* On the Home wall the tray docks between the Siege and Arena plates that
+     flank the S (home-redesign.js stageMarkup). While it is open those flanks
+     become its actions, the way the Arena's FAB tray turns its own flanks
+     into Close and Play/Pause: the left one closes the menu, the right one
+     flips the list to the queue. The plates keep their shape and place; only
+     their words and what a tap does change, and both come back when the tray
+     closes. The tray's own Queue pill and x step aside so each shows once.
+     Other pages' wings (.sn-flank: the landing, the Arena) are left alone. */
+  var swapped = [];
+  var FLANK_ACTS = {
+    close: { kicker: 'Music', label: 'Close Menu', aria: 'Close music' },
+    queue: { kicker: 'Up next', label: 'Queue', aria: 'Show queue' }
+  };
+  function onFlankTap(e) {
+    // Capture on the plate: ahead of the hub's own handlers, so the link
+    // never navigates and a tap here is not read as a tap outside the tray.
+    e.preventDefault();
+    e.stopPropagation();
+    if (this.getAttribute('data-music-flank') === 'close') closePanel();
+    else toggleView();
   }
-  function removeRail() {
-    var old = document.querySelector('[data-music-rail]');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    document.documentElement.classList.remove('hm-rail-swap');
+  function restoreFlanks() {
+    swapped.forEach(function (s) {
+      var el = s.el;
+      el.removeEventListener('click', onFlankTap, true);
+      if (!el.isConnected) return;
+      el.innerHTML = s.html;
+      ['data-music-flank', 'data-music-view', 'role', 'aria-label', 'aria-pressed', 'title'].forEach(function (a) {
+        if (s.attrs[a] === null) el.removeAttribute(a); else el.setAttribute(a, s.attrs[a]);
+      });
+      el.classList.remove('hm-flank', 'is-on');
+    });
+    swapped = [];
   }
-  function railMarkup() {
-    return '<nav class="hm-rail" data-music-rail aria-label="Music actions">' +
-      '<button type="button" class="hm-rail-btn" data-music-view aria-pressed="false" aria-label="Show queue">' +
-        '<span class="hm-rail-ico">' + ICON.queue + '</span><span class="hm-rail-label">Queue</span>' +
-        '<b data-music-qcount></b></button>' +
-      '<button type="button" class="hm-rail-btn" data-music-close aria-label="Close music">' +
-        '<span class="hm-rail-ico">' + ICON.x + '</span><span class="hm-rail-label">Close</span></button>' +
-    '</nav>';
-  }
-  function placeRail(p, left, w) {
-    p.classList.remove('hm-railed');
-    // A resize mid-close must not bring the buttons back.
-    if (p.classList.contains('is-closing')) { removeRail(); return; }
-    var found = homeRail();
-    var vh = window.innerHeight;
-    var bottom = parseFloat(p.style.bottom) || 0;
-    var r = found && found.rect;
-    // The tray's own box, before any cap.
-    var covers = r && left < r.right && left + w > r.left && vh - bottom - p.offsetHeight < r.bottom;
-    if (!covers) { removeRail(); return; }
-    var rail = document.querySelector('[data-music-rail]');
-    if (!rail) {
-      var wrap = document.createElement('div');
-      wrap.innerHTML = railMarkup();
-      rail = wrap.firstChild;
-      document.body.appendChild(rail);
+  function swapFlanks(p, flanks, cx) {
+    restoreFlanks();
+    p.classList.remove('hm-flank-close', 'hm-flank-queue');
+    // A resize mid-close must not bring the actions back.
+    if (p.classList.contains('is-closing')) return;
+    var plates = flanks.filter(function (f) { return f.el.classList.contains('sg-stage-mode'); });
+    function nearest(side) {
+      var pick = null;
+      plates.forEach(function (f) {
+        var mid = f.rect.left + f.rect.width / 2;
+        if (side === 'left' ? mid < cx : mid > cx) {
+          if (!pick || Math.abs(mid - cx) < Math.abs(pick.rect.left + pick.rect.width / 2 - cx)) pick = f;
+        }
+      });
+      return pick;
     }
-    // Sized from the real rail, whose icons and columns change with the phone's height.
-    var cs = getComputedStyle(found.el);
-    var ico = found.el.querySelector('.sg-stage-tile-ico');
-    rail.style.top = Math.round(r.top) + 'px';
-    rail.style.left = Math.round(r.left) + 'px';
-    rail.style.width = Math.round(r.width) + 'px';
-    rail.style.setProperty('--hm-rail-cols', cs.gridTemplateColumns || '1fr');
-    rail.style.setProperty('--hm-rail-gap', cs.rowGap && cs.rowGap !== 'normal' ? cs.rowGap : '8px');
-    if (ico && ico.offsetWidth) rail.style.setProperty('--hm-rail-ico', ico.offsetWidth + 'px');
-    var cap = Math.floor(vh - bottom - rail.getBoundingClientRect().bottom - 10);
-    if (cap < RAIL_MIN_TRAY) { removeRail(); return; }
-    p.style.setProperty('--hm-rail-cap', cap + 'px');
-    p.classList.add('hm-railed');
-    document.documentElement.classList.add('hm-rail-swap');
+    [['left', 'close'], ['right', 'queue']].forEach(function (pair) {
+      var f = nearest(pair[0]);
+      if (!f) return;
+      var el = f.el, act = FLANK_ACTS[pair[1]];
+      var attrs = {};
+      ['data-music-flank', 'data-music-view', 'role', 'aria-label', 'aria-pressed', 'title'].forEach(function (a) {
+        attrs[a] = el.getAttribute(a);
+      });
+      swapped.push({ el: el, html: el.innerHTML, attrs: attrs });
+      el.innerHTML = '<span class="sg-stage-mode-kicker">' + act.kicker + '</span>' +
+        '<strong>' + act.label + (pair[1] === 'queue' ? '<b data-music-qcount></b>' : '') + '</strong>';
+      el.classList.add('hm-flank');
+      el.setAttribute('data-music-flank', pair[1]);
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', act.aria);
+      el.removeAttribute('title');
+      // paint() keeps the queue flank's state and count with the tray's.
+      if (pair[1] === 'queue') {
+        el.setAttribute('data-music-view', '');
+        // Re-swapped on a resize, between paints: carry the state over now.
+        el.classList.toggle('is-on', view === 'queue');
+        el.setAttribute('aria-pressed', String(view === 'queue'));
+        el.querySelector('[data-music-qcount]').textContent = queue.length ? String(queue.length) : '';
+      }
+      el.addEventListener('click', onFlankTap, true);
+      p.classList.add('hm-flank-' + pair[1]);
+    });
   }
 
   function openPanel(btn, force) {
     var open = panel();
     if (open && !open.classList.contains('is-closing') && !force) { closePanel(); return; }
-    removeRail();
+    restoreFlanks();
     if (open) open.parentNode.removeChild(open);
     view = 'all';
     var wrap = document.createElement('div');
@@ -1016,6 +1031,16 @@
     if (seek) seek.style.setProperty('--hm-fill', (seek.value / 10) + '%');
   }
 
+  // The list flips between every song and the queue (the pill, or Home's flank).
+  function toggleView() {
+    view = view === 'queue' ? 'all' : 'queue';
+    renderLists();
+    var lists = document.querySelectorAll('[data-music-panel] .hm-list');
+    for (var li = 0; li < lists.length; li++) lists[li].scrollTop = 0;
+    paint();
+    if (view === 'all') { var all = panels(); for (var pi = 0; pi < all.length; pi++) scrollToCurrent(all[pi]); }
+  }
+
   var CONTROLS = '[data-music-toggle],[data-music-next],[data-music-prev],[data-music-pick],[data-music-open],[data-music-close],' +
     '[data-music-shuffle],[data-music-repeat],[data-music-view],[data-music-fav],[data-music-qadd],[data-music-qplay],[data-music-qremove],[data-music-qclear]';
   var REPEAT_NEXT = { off: 'all', all: 'one', one: 'off' };
@@ -1048,15 +1073,7 @@
       writePrefs(); paint();
       return;
     }
-    if (el.hasAttribute('data-music-view')) {
-      view = view === 'queue' ? 'all' : 'queue';
-      renderLists();
-      var lists = document.querySelectorAll('[data-music-panel] .hm-list');
-      for (var li = 0; li < lists.length; li++) lists[li].scrollTop = 0;
-      paint();
-      if (view === 'all') { var all = panels(); for (var pi = 0; pi < all.length; pi++) scrollToCurrent(all[pi]); }
-      return;
-    }
+    if (el.hasAttribute('data-music-view')) { toggleView(); return; }
     if (el.hasAttribute('data-music-fav')) {
       var id = TRACKS[Number(el.getAttribute('data-music-fav'))].id;
       var at = favs.indexOf(id);
