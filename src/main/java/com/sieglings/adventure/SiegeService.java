@@ -3035,15 +3035,18 @@ public class SiegeService {
             int foes = (int) battle.getCombatants().stream().filter(c -> c.getSide() == Side.ENEMY).count();
             run.setEnemiesDefeated(run.getEnemiesDefeated() + foes);
             int depth = node == null ? 1 : node.getRow() + 1 + run.getLoop() * SiegeContentService.MAP_ROWS;
-            boolean bossWin = node != null && node.getType() == NodeType.BOSS;
+            // Event ambushes keep the party on an EVENT node while the fight itself
+            // is BATTLE or ELITE. Pay the fight that was actually won, which is also
+            // what battleXpPreview announces on the victory tray.
+            boolean bossWin = battle.getNodeType() == NodeType.BOSS;
             run.getScoreTally().syncWarband(run);
             run.getScoreTally().battleWon(foes, depth, battle.getRoundNumber(), bossWin, run.getBossKills() + 1);
             // A short breather after victory.
             for (Combatant ally : run.getParty()) {
                 if (ally.isAlive()) ally.heal((int) Math.round(ally.getMaxHp() * 0.12));
             }
-            boolean wasBoss = node != null && node.getType() == NodeType.BOSS;
-            boolean wasElite = node != null && node.getType() == NodeType.ELITE;
+            boolean wasBoss = node != null && battle.getNodeType() == NodeType.BOSS;
+            boolean wasElite = battle.getNodeType() == NodeType.ELITE;
 
             // Leveling: every living party member (and the Knight) gains battle XP,
             // plus a killing-blow bonus for units that landed a kill this fight.
