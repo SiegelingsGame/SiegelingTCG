@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="/css/siege-fab.css?v=40">
   <link rel="stylesheet" href="/css/siege-board.css?v=7">
   <!-- Victory spoils + level-up picker; last so it owns those two screens. -->
-  <link rel="stylesheet" href="/css/siege-spoils.css?v=3">
+  <link rel="stylesheet" href="/css/siege-spoils.css?v=4">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=26" data-autoinit></script>
 </head>
@@ -495,7 +495,7 @@
          rewards are dealt face down and flip over; tap one to pick it, then Take. -->
     <div class="spoils-screen" id="rewardSpoils">
       <div class="spoils-aura" aria-hidden="true"></div>
-      <header class="spoils-head"><span class="spoils-kicker">Victory</span><h1>Claim your <em>spoils</em></h1><p id="rewardSub">Choose one reward to strengthen the run.</p></header>
+      <header class="spoils-head"><div class="spoils-head-text"><span class="spoils-kicker">Victory</span><h1>Claim your <em>spoils</em></h1><p id="rewardSub">Choose one reward to strengthen the run.</p></div></header>
       <div class="spoils-xp hidden" id="xpRecap"></div>
       <div class="spoils-pick" id="rewardPick">
         <div class="spoils-row" id="rewardGrid" role="listbox" aria-label="Rewards"></div>
