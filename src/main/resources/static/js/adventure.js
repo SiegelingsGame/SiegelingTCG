@@ -104,7 +104,7 @@
     DISORIENT: 'WIND', POISON: 'POISON', SOAK: 'WATER', RUST: 'METAL',
     CURSE: 'SHADOW', INSIGHT: 'PSYCHIC', BLIND: 'LIGHT', WITHER: 'UNDEAD'
   };
-  var NODE_ICON = { BATTLE: '⚔️', ELITE: '🔺', REST: '🏕️', TREASURE: '💎', BROKER: '🐾', SMITH: '🔨', CARAVAN: '🐫', EVENT: '❔', RIFT: '🌀', BOSS: '👑' };
+  var NODE_ICON = { BATTLE: '⚔️', ELITE: '🔺', REST: '🏕️', TREASURE: '💎', BROKER: '🐾', SMITH: '🔨', CARAVAN: '🐫', EVENT: '❔', RIFT: '🌀', TABLE: '🎴', BOSS: '👑' };
   // Pixel icon trial (js/pixel-icons.js): the sprite for this key when the set
   // has one, else the emoji it stands in for — so a dashboard-made item or a
   // node type without a sprite still renders exactly as before.
@@ -126,11 +126,11 @@
     npc.classList.toggle('has-px', !!html);
     glyph.innerHTML = html || esc(glyph.dataset.glyph);
   }
-  var NODE_TINT = { BATTLE: '#8fa3bf', ELITE: '#ff6e6e', REST: '#7ee787', TREASURE: '#ffd066', BROKER: '#c896ff', SMITH: '#e0935a', CARAVAN: '#ff9d6b', EVENT: '#ffc95a', RIFT: '#5eead4', BOSS: '#ff9a3c' };
+  var NODE_TINT = { BATTLE: '#8fa3bf', ELITE: '#ff6e6e', REST: '#7ee787', TREASURE: '#ffd066', BROKER: '#c896ff', SMITH: '#e0935a', CARAVAN: '#ff9d6b', EVENT: '#ffc95a', RIFT: '#5eead4', TABLE: '#ff7f9c', BOSS: '#ff9a3c' };
   // What the lantern's cards say before they turn over (js/siege-board.js draws the same signs).
   var SIGN_TINT = { BLADES: '#ff8f7a', HEARTH: '#ffb454', STRANGE: '#c896ff', UNKNOWN: '#8fa3bf' };
   // The ribbon under a stop's name, where the name alone already says "Skirmish" or "Rift".
-  var NODE_KIND = { BATTLE: 'Battle', ELITE: 'Hard battle', REST: 'Heal or shop', TREASURE: 'Loot', EVENT: 'A choice', RIFT: 'Portal', BROKER: 'Recruits', SMITH: 'Upgrades', CARAVAN: 'Shop', BOSS: 'Boss' };
+  var NODE_KIND = { BATTLE: 'Battle', ELITE: 'Hard battle', REST: 'Heal or shop', TREASURE: 'Loot', EVENT: 'A choice', RIFT: 'Portal', BROKER: 'Recruits', SMITH: 'Upgrades', CARAVAN: 'Shop', TABLE: 'A wager', BOSS: 'Boss' };
   // One line per emblem, shown in the map key (🗝️ Key on the map HUD). Kept
   // beside NODE_ICON so a new node type is obvious when it has no entry here.
   var NODE_LEGEND = [
@@ -143,6 +143,7 @@
     ['BROKER', 'Broker', 'Recruit or hire an extra Siegeling for the run.'],
     ['SMITH', 'Smith', 'Chisel a card into a stronger one, or scrap one.'],
     ['CARAVAN', 'Caravan', 'Trade goods and buy items with run gold.'],
+    ['TABLE', 'Boss\'s table', 'Stake one of your best moves on a drawn token. Gold: it comes back stronger. Black: the boss holds it until you beat it. You can walk away.'],
     ['BOSS', 'Siegelord', 'The stage boss. Clearing it ends the stage.']
   ];
   // The other two things a card can be on the map table: face-down, or sealed.
@@ -428,7 +429,7 @@
       // survive to fire on the first turn of the next one.
       state.pendingEndTurn = false;
     }
-    ['loadingScreen', 'resumeScreen', 'setupScreen', 'mapScreen', 'campScreen', 'cacheScreen', 'brokerScreen', 'smithScreen', 'caravanScreen', 'eventScreen', 'riftScreen', 'minigameScreen', 'interactionResultScreen', 'battleScreen', 'recruitScreen', 'ampScreen', 'rewardScreen', 'resultScreen'].forEach(function (s) {
+    ['loadingScreen', 'resumeScreen', 'setupScreen', 'mapScreen', 'campScreen', 'cacheScreen', 'brokerScreen', 'smithScreen', 'caravanScreen', 'eventScreen', 'riftScreen', 'tableScreen', 'minigameScreen', 'interactionResultScreen', 'battleScreen', 'recruitScreen', 'ampScreen', 'rewardScreen', 'resultScreen'].forEach(function (s) {
       var node = $(s); if (node) node.classList.toggle('hidden', s !== id);
     });
     // Battle and map are static, full-viewport screens (no page scroll —
@@ -486,7 +487,7 @@
     var battle = run.battle || {};
     var screen = document.body.dataset.screen || 'loadingScreen';
     var visibleChoices = [];
-    var choiceRoots = ['campGrid', 'campServices', 'cacheOptions', 'brokerGrid', 'smithGrid', 'caravanGrid', 'eventChoices', 'rewardGrid'];
+    var choiceRoots = ['campGrid', 'campServices', 'cacheOptions', 'brokerGrid', 'smithGrid', 'caravanGrid', 'eventChoices', 'rewardGrid', 'tableGrid', 'tableBids'];
     choiceRoots.forEach(function (id) {
       var root = $(id);
       if (!root || root.closest('.hidden')) return;
@@ -1509,7 +1510,7 @@
   };
   var LAND_MUSIC_SCREENS = {
     mapScreen: 1, campScreen: 1, cacheScreen: 1, brokerScreen: 1, smithScreen: 1, caravanScreen: 1,
-    eventScreen: 1, riftScreen: 1, minigameScreen: 1, interactionResultScreen: 1, recruitScreen: 1,
+    eventScreen: 1, riftScreen: 1, tableScreen: 1, minigameScreen: 1, interactionResultScreen: 1, recruitScreen: 1,
     ampScreen: 1, rewardScreen: 1
   };
   var siegeFight = 0;          // counts fights, so each one picks its track once
@@ -3233,6 +3234,7 @@
     if (run.caravan) { renderCaravan(); return; }
     if (run.event) { renderEvent(); return; }
     if (run.rift) { renderRift(); return; }
+    if (run.table) { renderTable(); return; }
     if (run.minigame) { renderMinigame(); return; }
     renderMap();
   }
@@ -4036,7 +4038,7 @@
           swapRow.classList.toggle('hidden');
           if (!swapRow.childNodes.length) {
             (run.party || []).forEach(function (p) {
-              var pb = el('button', 'siege-btn broker-member ' + elClass(p.element), '⇄ ' + esc(p.name));
+              var pb = el('button', 'siege-btn broker-member ' + elClass(p.element), '⇄ ' + esc(p.name) + (heldWarning(p) ? '<small>' + esc(heldWarning(p)) + '</small>' : ''));
               pb.addEventListener('click', function () { brokerHire(offer.id, p.id); });
               swapRow.appendChild(pb);
             });
@@ -4083,6 +4085,7 @@
         buttons.forEach(function (other) { other.setAttribute('aria-pressed', String(other === button)); });
         confirm.disabled = false;
         confirm.textContent = 'Swap out ' + name;
+        note.textContent = heldWarning(member);
       });
       buttons.push(button);
       slots.appendChild(button);
@@ -4090,7 +4093,9 @@
     confirm.addEventListener('click', function () {
       if (selected) brokerHire(offer.id, selected);
     });
-    actions.appendChild(confirm);
+    var note = el('p', 'wanderer-held');
+    note.setAttribute('aria-live', 'polite');
+    actions.append(note, confirm);
     var merc = (b.offers || []).find(function (o) { return !o.used && (o.kind === 'MERC' || o.merc); });
     if (merc && !b.mercUnderContract) {
       var temporary = el('button', 'siege-btn', 'Ally for 1 battle');
@@ -4100,6 +4105,12 @@
     }
     panel.append(incoming, slots, actions);
     grid.appendChild(panel);
+  }
+
+  /** A move the boss holds leaves the run with the Siegeling it belongs to. */
+  function heldWarning(member) {
+    var w = state.run && state.run.watcher;
+    return w && w.holds && w.holdsOwner === member.id ? w.name + ' holds ' + w.holds + '. It goes with ' + (partyDisplayName(member) || member.name) + '.' : '';
   }
 
   function brokerHire(optionId, replaceId) {
@@ -7993,6 +8004,7 @@
     cacheScreen: { left: 'cacheDigBtn', right: 'cacheTakeBtn', hint: 'Dig again, or bank it' },
     rewardScreen: { left: 'rewardSkipBtn', right: 'rewardConfirmBtn', hint: 'Choose one reward' },
     ampScreen: { left: 'ampSkipBtn', right: 'ampConfirmBtn', hint: 'Choose a card to strengthen' },
+    tableScreen: { left: 'tableLeaveBtn', right: 'tableStakeBtn', hint: 'Stake a move, or walk away' },
     recruitScreen: { right: 'gachaClaimBtn', hint: 'A new companion' },
     interactionResultScreen: { right: 'interactionResultBtn', hint: '' },
     eventScreen: { hint: 'Make your choice' },
@@ -9153,7 +9165,7 @@
       ['Scouts', 'Every element knows one sign. Fire, Metal, Electric and Undead know Blades. Water, Earth, Light and Wind know Hearth. Ice, Poison, Psychic and Shadow know Strange. Once a Land, a living Siegeling can go ahead and turn over a card it knows, next to you. If one of yours comes from the Land you are in, you get a free light instead.'],
       ['Seals', 'Each seal makes the boss tougher, and closes a stop ahead with an ambush. Win that ambush to break the seal and take the item inside. Tap the boss\'s eyes to see which stops it likes to seal.'],
       ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
-      ['Stops', 'Battles and elite sieges pay gold, experience and a reward. Rest heals, upgrades a card or sells camp stock. A cache is dug for loot. The broker hires, the smith forges and the caravan trades. An event asks you to choose. A rift can drop you in another Land, or you can walk past it. The crowned stop is the boss.'],
+      ['Stops', 'Battles and elite sieges pay gold, experience and a reward. Rest heals, upgrades a card or sells camp stock. A cache is dug for loot. The broker hires, the smith forges and the caravan trades. An event asks you to choose. At the boss\'s table you stake a move: gold makes it stronger for good, black leaves it with the boss until you win it back. A rift can drop you in another Land, or you can walk past it. The crowned stop is the boss.'],
       ['Your warband', 'You march with a SiegeKnight and your Siegelings. Bag holds items for the road. Warband opens anyone\'s cards. Gold and the deck size sit on this menu.'],
       ['The Land', 'Each land favors an element, so that element shows up more often in recruits, prizes and the road itself. Defeat the land\'s boss to enter the next one.'],
       ['Leaving', 'Return to menu takes you back to Play. This expedition stays on this device, so opening Siege again continues it. The Menu button can save before you go.']
@@ -9388,7 +9400,7 @@
 
   // ---- map: rim counts, hint, node preview ---------------------------------
   // Rough danger per stop, for the preview's risk pips (0-3).
-  var NODE_RISK = { BATTLE: 1, ELITE: 3, BOSS: 3, REST: 0, TREASURE: 1, BROKER: 0, SMITH: 0, CARAVAN: 0, EVENT: 2, RIFT: 2 };
+  var NODE_RISK = { BATTLE: 1, ELITE: 3, BOSS: 3, REST: 0, TREASURE: 1, BROKER: 0, SMITH: 0, CARAVAN: 0, EVENT: 2, RIFT: 2, TABLE: 1 };
 
   function renderSiegeFabMap(run) {
     if (!siegeFabActive()) return;
@@ -9410,7 +9422,8 @@
     renderWarbandWing(run);
     var stop = STOP_WINGS[document.body.dataset.screen];
     // Chests and the wheel are caches with nothing to dig.
-    if (stop) $('sfabMapHint').textContent = run.cache && run.cache.game && run.cache.game !== 'DIG' ? 'Make your choice' : stop.hint;
+    if (stop) $('sfabMapHint').textContent = run.cache && run.cache.game && run.cache.game !== 'DIG' ? 'Make your choice'
+      : run.table && (run.table.result || run.table.nothing) ? '' : stop.hint;
     // The lantern is lit from the map; at a stop the chip only counts.
     $('sfabLantern').disabled = Boolean(stop);
   }
@@ -9539,7 +9552,9 @@
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(held) + '</div>' +
         '<div class="sfab-move-desc">Every step onto a face-down card gives it one more seal: +' + w.sealHealthPct + '% health and +' + w.sealAttack + ' attack.</div></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(w.name + ' ' + w.habitText) + '.</div>' +
-        '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' + weakWarning(run);
+        '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' +
+      (w.holds ? '<div class="sfab-move is-held"><div class="sfab-move-eff">It holds ' + esc(w.holds) + '.</div>' +
+        '<div class="sfab-move-desc">Beat ' + esc(w.name) + ' and your deck gets it back.</div></div>' : '') + weakWarning(run);
   }
 
   function onMapNodeTap(n, byKeyboard) {
@@ -9633,7 +9648,8 @@
         ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal and take the item inside.'
         : esc(legend[2] || 'An unmarked stop.') + (n.type === 'SMITH' && run.smithCost
           ? ' <b>An upgrade costs ' + run.smithCost + ' gold' + ((run.gold || 0) < run.smithCost ? '. You have ' + (run.gold || 0) : '') + '.</b>' : '') + (boss && boss.seals
-          ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '')) + '</div></div>') +
+          ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '') + (boss && boss.holds
+          ? ' <b>It holds ' + esc(boss.holds) + '. Win to get it back.</b>' : '')) + '</div></div>') +
       litHtml(n, run) + roadHtml(n, run) + (boss ? weakWarning(run, true) : '') +
       // Past the boss lies another Land, which nobody has seen yet.
       (next.length && n.type !== 'BOSS' ? '<p class="sfab-leads' + (hidden ? ' is-dark' : '') + '">' + (left && left.max > 2 ? 'Boss ' + span({ min: left.min - 1, max: left.max - 1 }) + ' stops on. ' : '') + 'Leads to ' + stopNames(next) + '</p>' : '');
@@ -10074,6 +10090,7 @@
       confirm.innerHTML = btn
         ? esc(cfg.verb) + ' <b>' + esc(btn.dataset.title) + '</b>'
         : '<span class="on-page">' + esc(cfg.prompt) + '</span><span class="on-dock">Pick one</span>';
+      if (cfg.onPick) cfg.onPick(btn && id);
       pickedAt = Date.now();
       return btn;
     }
@@ -10162,7 +10179,7 @@
   }
 
   window.addEventListener('resize', function () {
-    ['rewardGrid', 'ampGrid'].forEach(function (id) {
+    ['rewardGrid', 'ampGrid', 'tableGrid'].forEach(function (id) {
       var row = $(id);
       if (row && !row.closest('.hidden')) { layoutSpoils(row); fitPlayCards(row); }
     });
@@ -10226,6 +10243,178 @@
   function kindLabel(kind) {
     return { CARD: 'New Card', UPGRADE: 'Upgrade', RECRUIT: 'Recruit', ITEM: 'Item' }[kind] || 'Reward';
   }
+
+  // ---- the boss's table ---------------------------------------------------
+  /* One of the party's best moves against the boss of this Land. Gold token: the move
+     comes back stronger for good. Black: the boss holds it until it is beaten. The
+     server drew the token when the party sat down and never sends it before the stake. */
+  var tableBet = {};
+  var tableDraw = null;
+
+  /** "Vex" for Squire Vex, "the Warden" for The Hollow Warden, who has no name of its own. */
+  function bossShort(name) {
+    var last = String(name || 'boss').split(' ').pop();
+    return /^(Squire|Dame|Ser|Siegelord) /.test(name || '') ? last : 'the ' + last;
+  }
+  function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+
+  function tableTokens(total, gold, drawn) {
+    var html = '';
+    for (var i = 0; i < total; i++) {
+      html += '<i class="' + (i < gold ? 'is-gold' : 'is-black') + (i === drawn ? ' is-drawn' : '') + '">' + (i < gold ? '✓' : '✕') + '</i>';
+    }
+    $('tableTokens').innerHTML = html;
+    $('tableTokens').setAttribute('aria-label', gold + ' gold tokens and ' + (total - gold) + ' black');
+  }
+
+  function tableTerm(cls, head, text) {
+    return '<div class="table-term is-' + cls + '"><b>' + esc(head) + '</b><span>' + esc(text) + '</span></div>';
+  }
+
+  /** A move as it lies on the table. Its upgrades sit in a line under it, clear of the name being staked. */
+  function tableCard(o, i) {
+    var mods = (o.face.mods || []).map(function (m) {
+      return '<span class="spoil-chip is-mod r-' + esc(String(m.rarity || 'COMMON').toLowerCase()) + '">' + esc((m.icon || '✦') + ' ' + (m.name || '')) + '</span>';
+    }).join('');
+    return spoilCard({
+      id: o.id, kind: 'CARD', element: o.face.element, index: i, cls: o.cls || '', ribbon: esc(o.ribbon), title: o.name,
+      stage: spoilFace(Object.assign({}, o.face, { mods: [] }), 'spoil-hero'), chips: mods
+    });
+  }
+
+  function renderTable() {
+    showScreen('tableScreen');
+    var run = state.run, t = run.table, res = t.result;
+    var sig = run.token + ':' + run.currentNodeId, boss = bossShort(t.boss);
+    if (tableBet.sig !== sig) tableBet = { sig: sig };
+    if (tableDraw) return;
+    var words = String(t.boss).split(' '), last = words.pop();
+    $('tableTitle').innerHTML = esc(words.join(' ')) + ' <em>' + esc(last) + '</em> ' + (t.nothing ? 'waits' : 'deals');
+    $('tableMask').innerHTML = window.SiegeBoard.mask(t.boss, (run.watcher && run.watcher.tier) || 0);
+    var says = window.SiegeBoard.tableLine(t.boss, res ? (res.won ? 'won' : 'lost') : 'offer');
+    $('tableLine').textContent = says ? '“' + says + '”' : '';
+    $('tableSpoils').className = 'spoils-screen is-table' + (res ? (res.won ? ' is-won' : ' is-lost') : '') + (t.nothing ? ' is-empty' : '');
+    var leave = $('tableLeaveBtn'), stake = $('tableStakeBtn'), row = $('tableGrid');
+    leave.classList.toggle('hidden', Boolean(res || t.nothing));
+    leave.onclick = leaveTable;
+    if (res || t.nothing) {
+      stake.disabled = false;
+      stake.classList.add('is-ready');
+      stake.textContent = 'Back to the road';
+      stake.onclick = leaveTable;
+      row.onclick = null;
+      row.innerHTML = '';
+      row.classList.add('no-deal');
+      row.classList.remove('has-pick');
+      row.removeAttribute('data-sig');
+      $('tableDots').innerHTML = '';
+      $('tableBids').innerHTML = '';
+    }
+    if (t.nothing) {
+      tableTokens(t.tokens, t.gold);
+      $('tableOdds').innerHTML = '';
+      $('tableTerms').innerHTML = tableTerm('plain', 'Nothing to stake', t.nothing);
+      syncMapDockWings();
+      return;
+    }
+    if (res) {
+      tableTokens(t.tokens, res.gold, res.won ? 1 : res.gold);
+      $('tableOdds').innerHTML = '<b>' + (res.won ? 'Gold' : 'Black') + '</b><small>' + (res.won ? 'You win' : esc(capital(boss)) + ' wins') + '</small>';
+      $('tableTerms').innerHTML = tableTerm(res.won ? 'gold' : 'black', res.won ? 'Yours for good' : capital(boss) + ' keeps it for now', res.line);
+      if (res.face) {
+        var shown = tableCard({ id: 'drawn', face: res.face, name: res.face.name, cls: 'is-picked', ribbon: res.won ? 'Stronger for good' : 'Kept by ' + boss }, 0);
+        shown.disabled = true;
+        row.appendChild(shown);
+        requestAnimationFrame(function () { layoutSpoils(row); fitPlayCards(row); });
+      }
+      syncMapDockWings();
+      return;
+    }
+    mountSpoils({
+      row: row, dots: $('tableDots'), confirm: stake, verb: 'Stake', prompt: 'Tap a move to stake it',
+      cards: t.offers.map(function (o, i) {
+        return tableCard({ id: o.id, face: o.face, name: o.name, ribbon: o.only ? '1 of 2 copies' : o.copies === 2 ? 'Both copies' : o.copies > 2 ? 'All ' + o.copies + ' copies' : 'Your only copy' }, i);
+      }),
+      onPick: function (id) { tableBet.id = id; renderTableTerms(); },
+      onConfirm: stakeTable
+    });
+    renderTableTerms();
+    syncMapDockWings();
+  }
+
+  /** The odds, what each colour means for the picked move, and the two things gold can buy. */
+  function renderTableTerms() {
+    var run = state.run, t = run.table, boss = bossShort(t.boss), stake = $('tableStakeBtn');
+    var pick = t.offers.find(function (o) { return o.id === tableBet.id; });
+    var cost = (tableBet.safer ? t.saferCost : 0) + (tableBet.richer ? t.richerCost : 0);
+    var gold = t.gold + (tableBet.safer ? 1 : 0), pct = tableBet.richer ? t.richerPct : t.prizePct;
+    var many = pick && pick.copies > 1, all = pick && pick.copies > 2 ? 'all ' + pick.copies : 'both';
+    tableTokens(t.tokens, gold);
+    $('tableOdds').innerHTML = '<b>' + gold + ' in ' + t.tokens + '</b><small>you win</small>';
+    $('tableTerms').innerHTML =
+      tableTerm('gold', 'Gold: ' + pct + '% stronger', !pick ? 'For good, at the same AP.'
+        : (many ? capital(all) + (pick.copies > 2 ? ': ' : ' copies: ') : '') + (tableBet.richer ? pick.richerGain : pick.gain) + (pick.face.actionCost ? ', still ' + pick.face.actionCost + ' AP.' : ', still free.')) +
+      tableTerm('black', 'Black: ' + boss + ' keeps ' + (many ? all : pick && pick.only ? 'one' : 'it'),
+        'Beat ' + boss + ' to get ' + (many ? 'them' : 'it') + ' back.' + (pick && pick.only ? ' The other copy stays with you.' : ''));
+    var host = $('tableBids');
+    host.innerHTML = '';
+    [['safer', 'Safer odds', (t.gold + 1) + ' in ' + t.tokens, t.saferCost], ['richer', 'Bigger prize', t.richerPct + '% stronger', t.richerCost]].forEach(function (b) {
+      if (b[3] == null) return;
+      var on = Boolean(tableBet[b[0]]), can = on || (run.gold || 0) >= cost + b[3];
+      var btn = el('button', 'table-bid', '<span><b>' + b[1] + '</b><small>' + b[2] + (can ? '' : ' · not enough gold') + '</small></span><em>🪙 ' + b[3] + '</em>');
+      btn.type = 'button';
+      btn.id = 'table-' + b[0];
+      btn.setAttribute('aria-pressed', String(on));
+      btn.setAttribute('aria-disabled', String(!can));
+      btn.addEventListener('click', function () {
+        if (state.busy || tableDraw) return;
+        if (!can) { toast('That needs ' + (cost + b[3]) + ' gold. You have ' + (run.gold || 0) + '.'); return; }
+        tableBet[b[0]] = !on;
+        renderTableTerms();
+        $('table-' + b[0]).focus();
+      });
+      host.appendChild(btn);
+    });
+    if (pick) stake.innerHTML = '<span>Stake it' + (cost ? ' <span class="table-cost">🪙 ' + cost + '</span>' : '') + '</span>';
+  }
+
+  function stakeTable(id) {
+    if (state.busy) return; state.busy = true;
+    api('/api/siege/table/stake', { method: 'POST', body: { token: token(), offerId: id, safer: Boolean(tableBet.safer), richer: Boolean(tableBet.richer) } })
+      .then(function (run) {
+        state.run = run;
+        if (run.table && run.table.result) drawToken(run.table); else renderRun();
+      })
+      .catch(function (e) { toast(e.message); renderRun(); })
+      .then(function () { state.busy = false; });
+  }
+
+  /** The draw: a light runs over the tokens, slows, and stops on one. A tap goes straight to it. */
+  function drawToken(t) {
+    var res = t.result, at = res.won ? 1 : res.gold, hops = t.tokens * 2 + at, hop = 0;
+    if (siegeFabActive()) renderDockRim(state.run);
+    $('tableStakeBtn').disabled = true;
+    $('tableStakeBtn').textContent = 'Drawing…';
+    $('tableLeaveBtn').classList.add('hidden');
+    $('tableSpoils').classList.add('is-drawing');
+    tableTokens(t.tokens, res.gold);
+    function done() {
+      if (!tableDraw) return;
+      clearTimeout(tableDraw);
+      tableDraw = null;
+      document.removeEventListener('pointerdown', done, true);
+      renderRun();
+    }
+    function step() {
+      Array.prototype.forEach.call($('tableTokens').children, function (c, i) { c.classList.toggle('is-lit', i === hop % t.tokens); });
+      tableDraw = hop++ < hops ? setTimeout(step, 45 + 190 * Math.pow(hop / hops, 3)) : setTimeout(done, 480);
+    }
+    if (reducedMotion()) { tableDraw = setTimeout(done, 0); return; }
+    document.addEventListener('pointerdown', done, true);
+    step();
+  }
+
+  function leaveTable() { simplePost('/api/siege/table/leave'); }
 
   // ---- level-up amplification -------------------------------------------
   var AMP_KIND_ICON = { VALUE: '\u2694', COST: '\u26A1', SWAP_HEAL: '\u2764', SWAP_SHIELD: '\u25C7' };

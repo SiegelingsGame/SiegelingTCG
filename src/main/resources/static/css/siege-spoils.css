@@ -552,3 +552,152 @@
   .spoil{transition:opacity .2s, filter .2s;}
 }
 @keyframes spoil-fade{ from{ opacity:0; } }
+
+/* ---- The boss's table ------------------------------------------------------
+   The same shell as the two picks above, with the odds over the cards and the
+   terms under them (adventure.js renderTable). */
+body[data-screen="tableScreen"]{ background:#05070b; height:var(--siege-vh,100dvh); overflow:hidden; }
+body[data-screen="tableScreen"] .siege-app{
+  position:relative; max-width:none; width:100%; height:var(--siege-vh,100dvh); min-height:0;
+  overflow:hidden; padding:0; display:flex; flex-direction:column;
+}
+body[data-screen="tableScreen"] .siege-topbar{
+  position:absolute; top:0; left:0; right:0; z-index:14; pointer-events:none;
+  padding:calc(env(safe-area-inset-top, 0px) + 7px) max(12px, env(safe-area-inset-right, 0px)) 26px
+          max(12px, env(safe-area-inset-left, 0px));
+  background:linear-gradient(180deg,rgba(4,7,12,.72),rgba(4,7,12,.3) 55%,transparent);
+}
+body[data-screen="tableScreen"] .siege-topbar > *{ pointer-events:auto; }
+body[data-screen="tableScreen"] .siege-screen{ flex:1 1 auto; min-height:0; width:100%; max-width:none; padding:0; display:flex; flex-direction:column; }
+
+.spoils-screen.is-table{
+  overflow:hidden;
+  --kind:#ffd36a; --table-tone:255, 196, 80;
+  background:
+    radial-gradient(ellipse 78% 34% at 50% 22%, rgba(var(--table-tone), .2), transparent 72%),
+    radial-gradient(ellipse 120% 46% at 50% 108%, #4a1830, transparent 70%),
+    linear-gradient(170deg, #191628, #0b0c14 58%, #170d14);
+}
+.spoils-screen.is-table.is-lost{ --table-tone:255, 96, 96; }
+.is-table .spoils-head{ gap:14px; }
+.table-mask{ flex:0 0 auto; width:84px; }
+.table-mask .mw-mask{ display:block; width:100%; height:auto; overflow:visible; }
+.table-mask .mw-shape{ fill:#241f45; stroke:#d9b45f; stroke-width:2; }
+.table-mask .mw-trim{ fill:#8a6a34; }
+.table-mask .mw-eye{ filter:none; fill:#ff8f7a; }
+.is-won .table-mask .mw-eye{ transform:scaleY(.4); transform-box:fill-box; transform-origin:center; }
+.spoils-head p.table-line{
+  display:inline-block; margin-top:7px; padding:5px 12px; border-radius:12px; font-size:13px; line-height:1.3;
+  color:#ffe9bd; background:rgba(8,7,20,.6); border:1px solid rgba(217,180,95,.45);
+}
+.spoils-head p.table-line:empty{ display:none; }
+
+.table-odds{ flex:0 0 auto; display:flex; align-items:center; justify-content:center; gap:12px; margin:6px auto 2px; }
+.table-tokens{ display:flex; gap:7px; }
+.table-tokens i{
+  width:36px; height:36px; border-radius:50%; display:grid; place-items:center;
+  font:900 16px/1 system-ui, sans-serif; font-style:normal;
+  transition:translate .2s, box-shadow .2s, opacity .3s;
+}
+.table-tokens .is-gold{ color:#5a3405; background:radial-gradient(circle at 34% 28%, #fff0b5, #f2bd4c 48%, #b9741c); box-shadow:0 3px 0 #6e430f, inset 0 0 0 2px rgba(255,244,200,.5); }
+.table-tokens .is-black{ color:#ff9a9a; background:radial-gradient(circle at 34% 28%, #4c2c40, #20121f 60%); box-shadow:0 3px 0 #0a060d, inset 0 0 0 2px rgba(255,110,120,.55); }
+.table-tokens .is-lit{ translate:0 -5px; box-shadow:0 0 0 3px #fff, 0 0 18px rgba(255,255,255,.8); }
+.table-tokens .is-drawn{ translate:0 -4px; scale:1.18; box-shadow:0 0 0 3px #fff, 0 0 24px rgba(var(--table-tone), .95); animation:hero-pop .4s cubic-bezier(.2,1.6,.4,1); }
+.table-tokens:has(.is-drawn) i:not(.is-drawn){ opacity:.4; }
+.table-odds-text{ display:grid; min-width:62px; line-height:1.1; }
+.table-odds-text:empty{ display:none; }
+.table-odds-text b{ font:900 19px/1.1 system-ui, sans-serif; color:#ffe39a; }
+.table-odds-text small{ font-size:12px; color:#c2cad5; }
+.is-lost .table-odds-text b{ color:#ff9a9a; }
+.is-drawing .table-odds-text, .is-drawing .table-terms, .is-drawing .table-bids{ visibility:hidden; }
+
+.is-table .spoils-pick{ min-height:0; }
+.is-table .spoils-row{ --spoil-text:34px; padding-top:24px; }
+/* The name is on the card's own face, which is what is being staked. */
+.is-table .spoil-title{ display:none; }
+/* The table's own words are under the cards, so nothing falls away behind them. */
+.is-table .spoil-ribbon{ letter-spacing:.07em; }
+.is-lost .spoil .spoil-hero{ filter:grayscale(1) brightness(.62); }
+.is-lost .spoil{ --kind:#ff8f8f; }
+:is(.is-won, .is-lost) .spoil-check{ display:none; }
+.is-empty .spoils-pick{ flex:0 0 14px; }
+
+.table-terms, .table-bids{ flex:0 0 auto; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px; width:min(100%, 620px); margin:0 auto; }
+.table-terms{ margin-top:4px; }
+.table-term{ padding:7px 10px 8px; border-radius:11px; background:rgba(9,8,20,.72); border:1px solid rgba(255,255,255,.2); }
+.table-term b{ display:block; font:800 13px/1.25 system-ui, sans-serif; color:#fff; }
+.table-term span{ display:block; margin-top:2px; font-size:12.5px; line-height:1.35; color:#cfd6e2; }
+.table-term.is-gold{ border-color:rgba(120,220,150,.6); }
+.table-term.is-gold span{ color:#b9f0c8; }
+.table-term.is-black{ border-color:rgba(255,120,130,.6); }
+.table-term.is-black span{ color:#ffccc9; }
+.table-bids{ margin-top:8px; }
+.table-bids:empty{ display:none; }
+.table-bid{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:48px; padding:6px 11px;
+  border-radius:11px; border:1.5px solid rgba(217,180,95,.7); background:rgba(56,40,14,.75); color:#ffe9bd;
+  font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.table-bid b{ display:block; font:800 13.5px/1.2 system-ui, sans-serif; color:#fff1cc; }
+.table-bid small{ display:block; margin-top:1px; font-size:12px; line-height:1.25; }
+.table-bid em{ flex:0 0 auto; font:900 14px/1 system-ui, sans-serif; font-style:normal; color:#ffd77a; white-space:nowrap; }
+.table-bid[aria-pressed="true"]{ background:linear-gradient(170deg,#ffe49a,#e8aa3c); border-color:#fff1c4; color:#3a2506; box-shadow:0 0 16px rgba(255,196,80,.5); }
+.table-bid[aria-pressed="true"] :is(b, em){ color:#2a1a03; }
+.table-bid[aria-disabled="true"]{ opacity:.55; }
+.table-bid:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+
+/* The price stays on one line, with its coin. */
+.table-cost{ display:inline-block; white-space:nowrap; margin-left:4px; }
+.table-cost img{ margin-right:3px; }
+
+@media (min-width:900px) and (min-height:601px){
+  .table-mask{ width:128px; }
+  .table-tokens i{ width:48px; height:48px; font-size:21px; }
+  .table-tokens{ gap:10px; }
+  .table-odds-text b{ font-size:24px; }
+  .table-odds-text small, .table-term span, .table-bid small{ font-size:14px; }
+  .table-term b, .table-bid b{ font-size:15px; }
+}
+@media (orientation:portrait) and (max-height:620px){
+  .is-table .spoils-kicker{ display:none; }
+  .table-mask{ width:62px; }
+  .table-odds{ margin:2px auto 0; }
+  .table-tokens i{ width:27px; height:27px; font-size:13px; }
+  .is-table:is(.is-won, .is-lost) #tableLine{ display:inline-block; }
+  .spoils-head p.table-line{ margin-top:3px; padding:3px 9px; font-size:12px; }
+  .is-table .spoils-row{ --spoil-text:28px; padding:23px 12px 2px; }
+  .is-table .spoils-dots{ padding:1px 0; }
+  .table-term{ padding:5px 8px 6px; }
+  .table-term b{ font-size:12.5px; }
+  .table-term span{ font-size:12px; line-height:1.25; }
+  .table-bids{ margin-top:5px; }
+  .table-bid{ min-height:44px; padding:4px 9px; }
+}
+@media (orientation:landscape) and (max-height:600px){
+  .spoils-screen.is-table{
+    grid-template-columns:minmax(250px, 38%) minmax(0, 1fr); grid-template-rows:auto auto auto auto minmax(0, 1fr);
+    grid-template-areas:"head pick" "odds pick" "terms pick" "bids pick" ". pick"; row-gap:5px;
+    padding-top:calc(env(safe-area-inset-top, 0px) + 45px);
+  }
+  .is-table .spoils-head{ justify-content:center; text-align:center; }
+  .is-table .spoils-kicker{ display:none; }
+  .table-mask{ width:62px; }
+  .spoils-head p.table-line{ margin-top:3px; padding:3px 9px; font-size:12px; }
+  .table-odds{ grid-area:odds; margin:0 auto; }
+  .table-tokens i{ width:27px; height:27px; font-size:13px; }
+  .table-terms{ grid-area:terms; margin-top:0; }
+  .table-bids{ grid-area:bids; margin-top:0; }
+  .table-term{ padding:4px 8px 5px; }
+  .table-term b{ font-size:12.5px; }
+  .table-term span{ font-size:12px; line-height:1.25; }
+  .table-bid{ min-height:44px; padding:3px 9px; }
+  .is-table .spoils-row{ --spoil-text:30px; padding:23px 6px 2px; }
+}
+@media (prefers-reduced-motion:reduce){ .table-tokens .is-drawn{ animation:none; } }
+
+/* Who takes the boss's prize along when they leave. */
+.wanderer-held{ flex:1 0 100%; margin:0; text-align:center; font-size:12.5px; color:#ffccc9; }
+.wanderer-held:empty{ display:none; }
+.broker-member small{ display:block; margin-top:2px; font-weight:600; color:#ffccc9; }
+/* What gold buys here is the last line above the dock, so it keeps clear of the rim's chips. */
+body.siege-fab .spoils-screen.is-table{ padding-bottom:calc(var(--stop-foot) + 10px); }

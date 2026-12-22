@@ -16,10 +16,12 @@
 //   - the keyboard and reduced motion both get through a step;
 //   - in Land 2, whose rows the server counts on from Land 1, a scout, a dark step's gold and its
 //     seal all land on their own cards;
+//   - at the boss's table a move is picked, staked, won, lost, paid for or kept, all from the dock,
+//     and nothing in any response tells the draw before the stake;
 //   - on the way there, the camp shows its trader and the boss's line covers no other words.
 //
 //   SIEGE_SIZES=phone,desktop         only these sizes
-//   SIEGE_PART=land1 or land2         only that half
+//   SIEGE_PART=land1, land2 or table  only that part
 const assert = require('assert');
 const path = require('path');
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
@@ -64,6 +66,7 @@ async function finishStop(p, token) {
     else if (s.broker) s = await post('broker/leave');
     else if (s.smith) s = await post('smith/leave');
     else if (s.caravan) s = await post('caravan/leave');
+    else if (s.table) s = await post('table/leave');
     else if (s.map.some(n => n.reachable)) break;
     else if (s.rift) s = await post('rift/pass');
     else if (s.cache) s = await post('cache/take');
@@ -450,10 +453,132 @@ async function checkSecondLand(browser, size) {
   console.log('ok  ' + size.name + ' Land 2');
 }
 
+/** Walks one run on until it sits down at a table, answering everything else as finishStop does. */
+async function sitDown(p, roster) {
+  const pick = roster.siegelings.filter(s => s.expeditionStarter).slice(0, 2).map(s => s.id);
+  const token = (await api(p, '/api/siege/run/new', { knightId: 'squire-bob', sieglingIds: pick })).token;
+  for (let i = 0; i < 30; i++) {
+    const s = await finishStop(p, token);
+    if (s.status !== 'ACTIVE' || !s.map.some(n => n.reachable)) return null;
+    const open = s.map.filter(n => n.reachable), here = s.map.find(n => n.current);
+    const next = open.find(n => n.type === 'TABLE') || open.find(n => n.sign === 'STRANGE') || open.find(n => here && n.row === here.row) || open.find(n => !n.sealed) || open[0];
+    const at = await api(p, '/api/siege/node/enter', { token, nodeId: next.id });
+    if (at.table && !at.table.nothing) return at;
+  }
+  return null;
+}
+
+/** The boss's table: every way it can go, played through the dock. */
+async function checkTable(browser, size) {
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height },
+    hasTouch: !!size.touch, isMobile: !!size.touch, reducedMotion: size.reduced ? 'reduce' : 'no-preference' });
+  const p = await ctx.newPage(), errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  const shot = n => SHOTS ? p.screenshot({ path: path.join(SHOTS, size.name + '-' + n + '.png') }) : null;
+  await p.goto(BASE + '/siege');
+  const roster = await api(p, '/api/siege/roster');
+  const seen = { walk: false, won: false, lost: false, paid: false };
+  const tidy = async at => {
+    const bad = await p.evaluate(() => {
+      const out = [], box = n => n.getBoundingClientRect(), shown = sel => Array.from(document.querySelectorAll(sel)).filter(n => n.checkVisibility({ visibilityProperty: true }));
+      if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push('page scrolls');
+      const dock = Math.min(...shown('#mapDock > .sn-flank, #sfabGold, #sfabLantern').map(n => box(n).top));
+      shown('#tableTokens, #tableTerms, .table-bid, .spoil.is-picked .spoil-hero').forEach(n => {
+        const b = box(n);
+        if (b.bottom > dock + 1 || b.top < 0 || b.left < -1 || b.right > innerWidth + 1) out.push((n.id || n.className) + ' leaves its room');
+      });
+      const rows = shown('#tableTokens, .spoil.is-picked .spoil-hero, #tableTerms, #tableBids').map(box);
+      rows.forEach((a, i) => rows.slice(i + 1).forEach(b => {
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) out.push('two parts of the table overlap');
+      }));
+      shown('.table-bid, #tableLeaveBtn, #tableStakeBtn').forEach(n => { const b = box(n); if (b.width < 43.5 || b.height < 43.5) out.push(n.id + ' is ' + b.width.toFixed(0) + 'x' + b.height.toFixed(0)); });
+      shown('#tableLeaveBtn, #tableStakeBtn').forEach(n => { const b = box(n), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); if (n.parentNode.id !== 'mapDock' || !h || !n.contains(h)) out.push(n.id + ' is not on the dock'); });
+      shown('.spoil-face').forEach(n => { if (n.querySelector('.pcf-mods')) out.push('badges over a move\'s name'); });
+      return out;
+    });
+    assert.deepEqual(bad, [], size.name + ' ' + at);
+  };
+  for (let run = 0; run < 60 && Object.values(seen).includes(false); run++) {
+    let s = await sitDown(p, roster);
+    if (!s) continue;
+    const table = s.table;
+    // The first walk away and the loss can come from any table; a paid one needs the gold.
+    if (seen.won && seen.walk && !seen.paid && seen.lost && s.gold < table.richerCost) continue;
+    assert.deepEqual(Object.keys(table).filter(k => /draw|roll|result/i.test(k) && table[k]), [], 'the draw is not sent before the stake');
+    assert.ok(!s.map.find(n => n.current).cleared, 'the stop is still open');
+    await p.evaluate(t => localStorage.setItem('siegeToken', t), s.token);
+    await p.goto(BASE + '/siege');
+    await p.click('#resumeContinueBtn');
+    await p.waitForFunction(() => document.body.dataset.screen === 'tableScreen');
+    await p.waitForTimeout(size.reduced ? 700 : 2300);
+    assert.ok(await p.locator('#tableStakeBtn').isDisabled(), 'nothing is staked until a move is picked');
+    if (!seen.walk) {
+      await tidy('table'); await shot('table');
+      await p.click('#tableLeaveBtn');
+      await p.waitForFunction(() => document.body.dataset.screen === 'mapScreen');
+      const after = await state(p, s.token);
+      assert.equal(after.deckSize, s.deckSize, 'walking away costs no card');
+      assert.equal(after.gold, s.gold, 'and no gold');
+      assert.ok(after.map.find(n => n.current).cleared && after.map.some(n => n.reachable), 'and the road goes on');
+      seen.walk = true;
+      continue;
+    }
+    await p.locator('#tableGrid .spoil[data-id="t0"]').click();
+    await p.waitForTimeout(400);
+    const offer = table.offers[0];
+    assert.ok((await p.locator('#tableTerms').textContent()).includes(offer.gain), 'the terms name the gain');
+    let cost = 0;
+    if (s.gold >= table.richerCost) {
+      await p.click('#table-richer');
+      cost = table.richerCost;
+      assert.ok((await p.locator('#tableTerms').textContent()).includes(offer.richerGain));
+      assert.ok((await p.locator('#tableStakeBtn').textContent()).includes(String(cost)), 'the wing shows the price');
+      assert.equal((await state(p, s.token)).gold, s.gold, 'nothing is paid yet');
+      if (table.saferCost) {
+        await p.click('#table-safer');
+        if (s.gold >= cost + table.saferCost) { cost += table.saferCost; assert.equal(await p.locator('#tableTokens .is-gold').count(), table.gold + 1); }
+      }
+      await tidy('paid table');
+      if (!seen.paid) await shot('table-paid');
+    } else await tidy('picked table');
+    await p.click('#tableStakeBtn');
+    await p.waitForFunction(() => /road/.test(document.getElementById('tableStakeBtn').textContent), null, { timeout: 8000 });
+    await p.waitForTimeout(500);
+    s = await state(p, s.token);
+    const won = s.table.result.won, kind = won ? 'won' : 'lost';
+    assert.equal(await p.locator('#tableTokens .is-drawn').getAttribute('class').then(c => /is-gold/.test(c)), won, 'the lit token is the colour the server drew');
+    await tidy(kind);
+    if (!seen[kind]) await shot('table-' + kind);
+    if (cost) seen.paid = true;
+    seen[kind] = true;
+    // Playing it again, or coming back to it after a reload, changes nothing.
+    const twice = await api(p, '/api/siege/table/stake', { token: s.token, offerId: 't1' });
+    assert.equal(twice.gold, s.gold);
+    assert.equal(twice.deckSize, s.deckSize);
+    await p.click('#tableStakeBtn');
+    await p.waitForFunction(() => document.body.dataset.screen === 'mapScreen');
+    await p.waitForTimeout(900);
+    const map = await state(p, s.token);
+    if (won) assert.ok(!map.watcher.holds, 'the boss holds nothing');
+    else {
+      assert.ok(map.watcher.holds.includes(offer.name), 'the boss holds the move');
+      await p.click('#mapWatcher');
+      await p.waitForTimeout(400);
+      assert.ok((await p.locator('#mapMenu').textContent()).includes('It holds ' + map.watcher.holds), 'and its tray says so');
+      await shot('watcher-holds');
+      await p.click('#detailCloseBtn');
+    }
+  }
+  assert.deepEqual(Object.keys(seen).filter(k => !seen[k]), [], 'every way the table can go was met');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+  console.log('ok  ' + size.name + ' table');
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const sizes = SIZES.filter(z => !process.env.SIEGE_SIZES || process.env.SIEGE_SIZES.split(',').includes(z.name));
-  const parts = { land1: check, land2: checkSecondLand };
+  const parts = { land1: check, land2: checkSecondLand, table: checkTable };
   let failed = 0;
   // Each size plays its own run in its own browser context, so they can go side by side.
   await Promise.all(sizes.map(async size => {

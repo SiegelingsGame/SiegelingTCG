@@ -3400,7 +3400,7 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
 
   /* The remaining (page-scrolling) screens keep a readable column rather than
      stretching prose across 2000px — only their grids spend the new width. */
-  body:not([data-screen="mapScreen"]):not([data-screen="battleScreen"]):not([data-screen="recruitScreen"]) .siege-screen{
+  body:not([data-screen="mapScreen"]):not([data-screen="battleScreen"]):not([data-screen="recruitScreen"]):not([data-screen="tableScreen"]) .siege-screen{
     /* width:100%: auto margins cancel the flex column's stretch, and a stop's
        stage is all absolutely positioned, so without it the section shrank to
        0px and every camp/broker/smith/cache/event stop rendered blank here. */

@@ -21,8 +21,8 @@
     STRANGE: { name: 'Strange', odds: 'Event, cache or rift', path: 'M12 12.500c1-1.700 3.700-.5 3.300 1.700-.5 2.800-4 3.800-6.100 2.100-2.900-2.300-2.300-6.800.8-8.600 4-2.300 8.800.2 9.700 4.600M4.500 5.500l1 1M12 2.500v1.400M4 19.500l1.300-1' },
     UNKNOWN: { name: 'Unknown', odds: 'Past what anyone has mapped', path: 'M9 9a3 3 0 1 1 4.200 2.800c-.9.500-1.200 1-1.200 2.200M12 17.500v.5' }
   };
-  var SHORT = { BATTLE: 'Battle', ELITE: 'Elite', REST: 'Rest', TREASURE: 'Cache', BROKER: 'Broker', SMITH: 'Smith', CARAVAN: 'Caravan', EVENT: 'Event', RIFT: 'Rift', BOSS: 'Boss' };
-  var TINT = { BATTLE: '#4d6a94', ELITE: '#c0392f', REST: '#2f8f4e', TREASURE: '#b9831b', BROKER: '#7d4fc4', SMITH: '#a5602a', CARAVAN: '#b8652b', EVENT: '#a8791c', RIFT: '#1c8f80', BOSS: '#c25a12' };
+  var SHORT = { BATTLE: 'Battle', ELITE: 'Elite', REST: 'Rest', TREASURE: 'Cache', BROKER: 'Broker', SMITH: 'Smith', CARAVAN: 'Caravan', EVENT: 'Event', RIFT: 'Rift', TABLE: 'Table', BOSS: 'Boss' };
+  var TINT = { BATTLE: '#4d6a94', ELITE: '#c0392f', REST: '#2f8f4e', TREASURE: '#b9831b', BROKER: '#7d4fc4', SMITH: '#a5602a', CARAVAN: '#b8652b', EVENT: '#a8791c', RIFT: '#1c8f80', TABLE: '#8a2f4a', BOSS: '#c25a12' };
 
   var B = null;          // the board on screen
   var skipBeat = null;   // resolves the beat in progress early
@@ -728,15 +728,24 @@
     return HELM.filter(function (h) { return h.of === name; })[0] || HELM[tier * 3];
   }
   var LINES = {
-    'Squire Odo': { greet: 'Cozy fires out here. Shame about them.', dark: 'You did not even look!', seal: 'No bed for you.', keep: 'I will save this one.', wide: 'Hey. No fair, a lamp.', broken: 'I only had so many!', pass: 'Skipping? I wanted to nap first.', fight: 'Make it quick. I had a nap planned.', near: 'Um. You got here fast.' },
-    'Dame Cressida': { greet: 'Rest while you can, dear.', dark: 'Brave. Or tired?', seal: 'That camp is mine now.', keep: 'This seal I shall wear.', wide: 'Do mind the oil.', broken: 'Careless of me.', pass: 'In such a hurry, dear?', fight: 'Do sit. This will only hurt once.', near: 'You look exhausted.' },
-    'The Hollow Warden': { greet: 'No hearth burns on my road.', dark: 'The dark walks with you.', seal: 'The fire goes out.', keep: 'I keep what you give.', wide: 'Light. How it itches.', broken: 'One less candle to snuff.', pass: 'You run toward the cold.', fight: 'Here is where the warmth ends.', near: 'Come in from the cold.' },
-    'Squire Vex': { greet: 'Finders keepers, right?', dark: 'Ooh, risky!', seal: 'Dibs on that one!', keep: 'Shiny. Keeping it.', wide: 'Aw, you peeked.', broken: 'Give that back!', pass: 'Ha! All that loot, left for me.', fight: 'Winner keeps everything!', near: 'I spent it all already.' },
-    'The Fallen Knight': { greet: 'All that glitters here was mine.', dark: 'I fell the same way.', seal: 'You will not have it.', keep: 'Another scar to wear.', wide: 'Look closely, then.', broken: 'It was never worth much.', pass: 'I hurried once too.', fight: 'One of us still wants this.', near: 'Show me how you hold a blade.' },
-    'Umbral Titan': { greet: 'I count every coin you miss.', dark: 'You step inside my shadow.', seal: 'Mine.', keep: 'I grow.', wide: 'Small light.', broken: 'You chip at a mountain.', pass: 'Less of you to crush.', fight: 'Now you see how large I am.', near: 'Now I stand up.' },
-    'Squire Bram': { greet: 'I will just stand in the way.', dark: 'Oof. Mind your feet.', seal: 'Not that way either!', keep: 'I will hold on to this.', wide: 'Fine, look around.', broken: 'You walked right through it?', pass: 'Hey, that is not the long way!', fight: 'Nobody gets by me. Mostly.', near: 'Last gate. It is me.' },
-    'Ser Malachar': { greet: 'Every road here ends at me.', dark: 'Blind. Good.', seal: 'That road is closed.', keep: 'A plate for my armor.', wide: 'See what waits, then.', broken: 'You prefer the hard way.', pass: 'Good. Come to me sooner.', fight: 'All roads. One end.', near: 'No more forks.' },
-    'Siegelord Vareth': { greet: 'I have watched longer marches fail.', dark: 'You trust the dark. So do I.', seal: 'Closed, by my hand.', keep: 'Your nerve, on my shoulders.', wide: 'Burn it all. It ends the same.', broken: 'Then I shall do it myself.', pass: 'Haste. The last mistake of many.', fight: 'You chose your road. I chose this ground.', near: 'Kneel, or draw.' }
+    'Squire Odo': { greet: 'Cozy fires out here. Shame about them.', dark: 'You did not even look!', seal: 'No bed for you.', keep: 'I will save this one.', wide: 'Hey. No fair, a lamp.', broken: 'I only had so many!', pass: 'Skipping? I wanted to nap first.', fight: 'Make it quick. I had a nap planned.', near: 'Um. You got here fast.',
+      offer: 'Play sitting down. Best kind.', won: 'Fine. Take it. Yawn.', lost: 'I will keep it warm for you.' },
+    'Dame Cressida': { greet: 'Rest while you can, dear.', dark: 'Brave. Or tired?', seal: 'That camp is mine now.', keep: 'This seal I shall wear.', wide: 'Do mind the oil.', broken: 'Careless of me.', pass: 'In such a hurry, dear?', fight: 'Do sit. This will only hurt once.', near: 'You look exhausted.',
+      offer: 'Something dear to you, please.', won: 'How rude of you to win.', lost: 'It suits me better, dear.' },
+    'The Hollow Warden': { greet: 'No hearth burns on my road.', dark: 'The dark walks with you.', seal: 'The fire goes out.', keep: 'I keep what you give.', wide: 'Light. How it itches.', broken: 'One less candle to snuff.', pass: 'You run toward the cold.', fight: 'Here is where the warmth ends.', near: 'Come in from the cold.',
+      offer: 'Put it where the fire was.', won: 'It still has some warmth.', lost: 'Cold hands hold it now.' },
+    'Squire Vex': { greet: 'Finders keepers, right?', dark: 'Ooh, risky!', seal: 'Dibs on that one!', keep: 'Shiny. Keeping it.', wide: 'Aw, you peeked.', broken: 'Give that back!', pass: 'Ha! All that loot, left for me.', fight: 'Winner keeps everything!', near: 'I spent it all already.',
+      offer: 'Bet one you would miss.', won: 'Hey! That was mine already!', lost: 'Finders keepers. Come and get it.' },
+    'The Fallen Knight': { greet: 'All that glitters here was mine.', dark: 'I fell the same way.', seal: 'You will not have it.', keep: 'Another scar to wear.', wide: 'Look closely, then.', broken: 'It was never worth much.', pass: 'I hurried once too.', fight: 'One of us still wants this.', near: 'Show me how you hold a blade.',
+      offer: 'I lost mine at a table like this.', won: 'Keep it longer than I did.', lost: 'Now you know how it felt.' },
+    'Umbral Titan': { greet: 'I count every coin you miss.', dark: 'You step inside my shadow.', seal: 'Mine.', keep: 'I grow.', wide: 'Small light.', broken: 'You chip at a mountain.', pass: 'Less of you to crush.', fight: 'Now you see how large I am.', near: 'Now I stand up.',
+      offer: 'Small thing. Show me.', won: 'Take it. I have plenty.', lost: 'Mine.' },
+    'Squire Bram': { greet: 'I will just stand in the way.', dark: 'Oof. Mind your feet.', seal: 'Not that way either!', keep: 'I will hold on to this.', wide: 'Fine, look around.', broken: 'You walked right through it?', pass: 'Hey, that is not the long way!', fight: 'Nobody gets by me. Mostly.', near: 'Last gate. It is me.',
+      offer: 'I know one game. This one.', won: 'Oh. Well done, you.', lost: 'It is behind me now. Like everything.' },
+    'Ser Malachar': { greet: 'Every road here ends at me.', dark: 'Blind. Good.', seal: 'That road is closed.', keep: 'A plate for my armor.', wide: 'See what waits, then.', broken: 'You prefer the hard way.', pass: 'Good. Come to me sooner.', fight: 'All roads. One end.', near: 'No more forks.',
+      offer: 'Lay it down.', won: 'It will not save you.', lost: 'You know where to find it.' },
+    'Siegelord Vareth': { greet: 'I have watched longer marches fail.', dark: 'You trust the dark. So do I.', seal: 'Closed, by my hand.', keep: 'Your nerve, on my shoulders.', wide: 'Burn it all. It ends the same.', broken: 'Then I shall do it myself.', pass: 'Haste. The last mistake of many.', fight: 'You chose your road. I chose this ground.', near: 'Kneel, or draw.',
+      offer: 'Wager what you lead with.', won: 'Good. Bring it to me.', lost: 'You armed me yourself.' }
   };
   var spoken = '';
 
@@ -826,6 +835,8 @@
   window.SiegeBoard = {
     render: render, walk: walk, comeBack: comeBack, light: light, scout: scout, dark: dark, broken: broken, dive: dive, greet: greet,
     mask: mask, isBoss: function (name) { return LINES.hasOwnProperty(name); }, fightLine: function (name) { return (LINES[name] || {}).fight || ''; },
+    /** What the boss says at its table: 'offer', 'won' or 'lost', each from the player's side. */
+    tableLine: function (name, kind) { return (LINES[name] || {})[kind] || ''; },
     roadTo: function (id) { return B ? roadKind(B.here, B.byId[id]) : ''; },
     /** Stops to the boss from where the party stands, or counted from one of the stops ahead. */
     stopsLeft: function (id) {

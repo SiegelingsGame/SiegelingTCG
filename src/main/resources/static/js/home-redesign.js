@@ -12032,7 +12032,7 @@
       ]]
     ]],
     ['Siege mode', 'Expeditions, Endless and Battlegrounds', '/img/lands/badlands.webp', 'EARTH', [
-      ['p', 'Siege is the solo roguelike. Pick a SiegeKnight and a starter warband, cross a branching map of battles, elites, rest camps, caches, the broker, the smith, the caravan and events, then fight AP-based card battles up to a boss.'],
+      ['p', 'Siege is the solo roguelike. Pick a SiegeKnight and a starter warband, cross a branching map of battles, elites, rest camps, caches, the broker, the smith, the caravan, events and the boss\'s table, then fight AP-based card battles up to a boss.'],
       ['defs', [
         ['Build a run', 'Earn gold, recruit Siegelings, collect items and level your warband as you climb.'],
         ['Spend AP', 'Drag cards from the hand fan onto the battlefield, resolve them, and End Turn when your plan is set.'],

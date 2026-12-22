@@ -1860,7 +1860,7 @@
    *  lying across the foe line blocks the drop itself. */
   var PLAY_AREAS = ['#handRow', '#enemyRow', '#allyRow', '#campGrid', '#smithGrid',
     '#caravanGrid', '#brokerGrid', '#rewardPick', '#ampPick', '#xpRecap', '#eventChoices',
-    '#riftChoices', '#invBag', '#cacheOptions'];
+    '#riftChoices', '#tableGrid', '#invBag', '#cacheOptions'];
 
   // ---- lifecycle ----------------------------------------------------------
 

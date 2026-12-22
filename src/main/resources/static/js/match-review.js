@@ -28,7 +28,7 @@
     BOSS: ['#ff8a1e', '♛', 'Boss'], REST: ['#6ee07f', '⛺', 'Rest'],
     TREASURE: ['#ffd97a', '✦', 'Cache'], BROKER: ['#63d6d0', '⚖', 'Broker'],
     SMITH: ['#a0aab4', '⚒', 'Smith'], CARAVAN: ['#3296ff', '⇄', 'Caravan'],
-    EVENT: ['#f06ec0', '?', 'Event'], RIFT: ['#7c8cff', '◎', 'Rift'],
+    EVENT: ['#f06ec0', '?', 'Event'], RIFT: ['#7c8cff', '◎', 'Rift'], TABLE: ['#ff7f9c', '◈', 'Table'],
     // A face-down card the run never turned over; the server keeps what it was.
     HIDDEN: ['#8f8ab8', '·', 'Never seen']
   };
@@ -734,7 +734,7 @@
   // carried their own points: the journal already holds every input (stop types,
   // battles with rounds and survivors, purse and warband before/after), so the
   // run can be re-scored with today's rules and shown as an estimate.
-  var ROUTE_PTS = { BOSS: 60, ELITE: 40, EVENT: 20, RIFT: 20, BATTLE: 15, TREASURE: 10, BROKER: 10, SMITH: 10, CARAVAN: 10, REST: 5 };
+  var ROUTE_PTS = { BOSS: 60, ELITE: 40, EVENT: 20, RIFT: 20, TABLE: 20, BATTLE: 15, TREASURE: 10, BROKER: 10, SMITH: 10, CARAVAN: 10, REST: 5 };
   function estimateStops(run) {
     var stops = run.stops || [], bosses = 0, spentTotal = 0;
     var per = stops.map(function (s, idx) {

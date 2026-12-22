@@ -4261,13 +4261,14 @@ public class SiegeService {
             String gain = SiegeTable.gain(copies, richer);
             boolean won = SiegeTable.wins(run, table, buySafer);
             SiegeTable.settle(run, offer, won, richer);
-            String line = won ? names + " is stronger for good: " + gain + "."
+            String line = won ? names + ": " + gain + "."
                     : boss + " holds " + names + ". Beat " + boss + " and " + (copies.size() > 1 ? "they come" : "it comes") + " back.";
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("won", won);
             result.put("owner", offer.ownerId());
             result.put("spec", offer.specId());
             result.put("line", line);
+            result.put("gold", SiegeTable.goldTokens(run) + (buySafer ? 1 : 0));
             table.result = result;
             SiegeNode node = run.currentNode();
             if (node != null) node.setCleared(true);
@@ -4332,6 +4333,7 @@ public class SiegeService {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("won", table.result.get("won"));
             result.put("line", table.result.get("line"));
+            result.put("gold", table.result.get("gold"));
             SiegeTable.Offer played = new SiegeTable.Offer(str(table.result.get("owner")), str(table.result.get("spec")));
             boolean won = Boolean.TRUE.equals(table.result.get("won"));
             (won ? run.getDeckTemplates() : run.getHeldCards()).stream().filter(played::covers)
