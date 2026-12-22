@@ -1644,6 +1644,6 @@ body.siege-fab:not([data-screen="battleScreen"]) #mapDock { --sn-dock-fill: rgba
   body.siege-fab :is(.location-party, .location-npc, .camp-checkpoint, .cache-focus, .event-focus) { margin-bottom: calc(var(--sn-dock-h) - 46px); }
 }
 @media (max-height: 620px) and (orientation: portrait) {
-  body.siege-fab[data-screen="minigameScreen"] .event-scene { display: none; }
+  body.siege-fab[data-screen="minigameScreen"] :is(.event-scene, #mgPrompt) { display: none; }
   body.siege-fab .location-copy p { -webkit-line-clamp: 1; }
 }

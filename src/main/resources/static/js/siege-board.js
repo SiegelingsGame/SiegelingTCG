@@ -13,7 +13,7 @@
   var NS = 'http://www.w3.org/2000/svg';
   var CARD_W = 50, CARD_H = 62;
   // How long each beat holds. Every one can be skipped with a tap.
-  var WALK_MS = 520, FLIP_MS = 300, BEAT_MS = 420;
+  var WALK_MS = 460, FLIP_MS = 300, BEAT_MS = 420, DIVE_MS = 300;
 
   var SIGNS = {
     BLADES: { name: 'Blades', odds: 'Battle or Elite', path: 'M5 3l12 13M19 3L7 16M14.5 18.5l5-5M9.5 18.5l-5-5M17 16l3.5 4M7 16l-3.500 4' },
@@ -164,6 +164,7 @@
   function word(host, text, y, cls) {
     var t = make('text', { 'text-anchor': 'middle', y: y, 'class': cls }, host);
     t.textContent = text;
+    return t;
   }
 
   /** The boss's wax: an eye pressed into it, red in every Land. */
@@ -242,10 +243,11 @@
     return { width: lay.W, height: lay.H, focus: p };
   }
 
-  /** Where the piece stands: on the card's outer corner, clear of its name. */
+  /** Where the piece stands: at the card's near edge, the side the party came from, so the card stays readable. */
   function perch(n) {
-    var p = B.lay.pos(n);
-    return { x: p.x - 20 * p.s, y: p.y + 1 * p.s, s: p.s };
+    var p = B.lay.pos(n), k = B.lay.size;
+    return B.lay.wide ? { x: p.x - CARD_W / 2 * p.s - 14 * k, y: p.y + 8 * k, s: p.s }
+      : { x: p.x, y: p.y + CARD_H / 2 * p.s + 27 * k, s: p.s };
   }
 
   function road(a, b, wide) {
@@ -302,6 +304,8 @@
     make('path', { d: matPath(lay, 0) }, mat);
     var token = make('clipPath', { id: 'bcToken' }, defs);
     make('circle', { r: 17 }, token);
+    make('path', { d: 'M1-20L-4-8 3-2-3 5 3 10-1 20H-24V-20z' }, make('clipPath', { id: 'bcCrackl' }, defs));
+    make('path', { d: 'M1-20L-4-8 3-2-3 5 3 10-1 20H24V-20z' }, make('clipPath', { id: 'bcCrackr' }, defs));
     var face = make('linearGradient', { id: 'bcPaper', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     make('stop', { offset: 0, 'stop-color': '#fdf3d6' }, face);
     make('stop', { offset: 1, 'stop-color': '#e2cc9c' }, face);
@@ -441,8 +445,11 @@
     if (!c) return;
     B.byId[n.id] = n;
     if (reduced()) { paintCard(c.flip, n); return; }
+    // The shadow is the whole card's width, so it lifts with the card or shows as a dark slab behind it.
+    c.g.classList.add('is-turning');
     c.flip.classList.add('is-edge');
     setTimeout(function () { paintCard(c.flip, n); c.flip.classList.remove('is-edge'); }, FLIP_MS / 2);
+    setTimeout(function () { c.g.classList.remove('is-turning'); }, FLIP_MS);
   }
 
   /** Lantern: the light swells and the cards in it turn over, nearest first. */
@@ -455,35 +462,114 @@
     return wait(160 + nodes.length * 70 + FLIP_MS + 120);
   }
 
-  /** A step in the dark: the card turns, the coin is paid, and the boss answers with a seal. */
+  /** A small plaque that rises off a card: the coin a dark step pays, the item a seal held. */
+  function chip(p, text) {
+    var g = make('g', { 'class': 'board-coin', transform: at(p.x, p.y - 46 * p.s) }, B.svg);
+    var inner = make('g', { 'class': 'board-coin-in' }, g);
+    var plate = make('rect', { y: -13, height: 26, rx: 13 }, inner);
+    var words = word(inner, text, 5, 'board-coin-word');
+    var w = Math.max(80, (words.getComputedTextLength ? words.getComputedTextLength() : text.length * 7.5) + 26);
+    plate.setAttribute('x', -w / 2);
+    plate.setAttribute('width', w);
+    // On a narrow table a long name would run off the edge.
+    var room = B.lay.W / 2 - Math.abs(p.x - B.lay.W / 2) - 4;
+    if (w / 2 > room) g.setAttribute('transform', at(p.x + (p.x > B.lay.W / 2 ? -1 : 1) * Math.min(w / 2 - room, B.lay.W / 2), p.y - 46 * p.s));
+    return g;
+  }
+
+  /**
+   * A step in the dark: the card turns and pays, and while the coin is still rising the
+   * boss answers with its seal. One beat, not two, so the fight is never far off.
+   */
   function dark(run, ev) {
     var b = B, node = pick(run, [ev.nodeId])[0], c = node && b.cards[node.id];
     if (!c) return Promise.resolve();
     setMood('narrow');
     sound('flip');
     turnOver(node);
-    var p = b.lay.pos(node);
-    var chip = make('g', { 'class': 'board-coin', transform: at(p.x, p.y - 46 * p.s) }, b.svg);
-    var inner = make('g', { 'class': 'board-coin-in' }, chip);
-    make('rect', { x: -40, y: -13, width: 80, height: 26, rx: 13 }, inner);
-    word(inner, '+' + ev.gold + ' gold', 5, 'board-coin-word');
-    return wait(FLIP_MS + BEAT_MS).then(function () {
+    chip(b.lay.pos(node), '+' + ev.gold + ' gold');
+    return wait(FLIP_MS).then(function () {
       var target = ev.sealNodeId == null ? null : pick(run, [ev.sealNodeId])[0];
       say(ev.sealNodeId == null ? 'keep' : 'seal');
       setSeals(ev.seals, true);
-      if (!target || !b.cards[target.id]) return wait(BEAT_MS);
+      if (!target || !b.cards[target.id]) return wait(BEAT_MS + 160);
       var t = b.lay.pos(target), tc = b.cards[target.id];
       lookAt(t.x, t.y);
       keepInView(t);
       var wax = make('g', { transform: at(t.x, t.y) + ' scale(' + (t.s * 1.5).toFixed(2) + ')' }, b.svg);
-      var slam = make('g', { 'class': 'board-slam' }, wax);
-      drawWax(slam, 0, 0, 1);
+      drawWax(make('g', { 'class': 'board-slam' }, wax), 0, 0, 1);
       return wait(240).then(function () {
         sound('seal');
         tc.g.classList.add('is-struck');
         turnOver(target);
-        return wait(BEAT_MS + 260);
+        return wait(BEAT_MS + 60);
       });
+    });
+  }
+
+  /**
+   * The winning walk back: the wax on the cleared stop cracks in two, what it held shows,
+   * the mark drops off the boss, and only then does the boss say what it thinks of that.
+   */
+  function broken(run, ev) {
+    var b = B, node = b && b.byId[ev.nodeId];
+    if (!node) return Promise.resolve();
+    var p = b.lay.pos(node);
+    setSeals(ev.seals + 1, false);
+    lookAt(p.x, p.y);
+    keepInView(p);
+    var wax = make('g', { 'class': 'board-crack', transform: at(p.x, p.y) + ' scale(' + (p.s * 1.7).toFixed(2) + ')' }, b.svg);
+    // Two halves of one seal: each is the whole wax, cut along the same ragged line.
+    ['l', 'r'].forEach(function (half) {
+      var g = make('g', { 'class': 'crack-half is-' + half }, wax);
+      drawWax(make('g', { 'clip-path': 'url(#bcCrack' + half + ')' }, g), 0, 0, 1);
+    });
+    make('path', { d: 'M1-17L-4-8 3-2-3 5 3 10-1 17', 'class': 'crack-line' }, wax);
+    return wait(380).then(function () {
+      if (b !== B) return null;
+      sound('seal');
+      wax.classList.add('is-open');
+      if (ev.item) chip(p, ev.item);
+      var mark = b.host && b.host.querySelector('.mw-seal:last-of-type');
+      if (mark) mark.classList.add('is-gone');
+      setMood('wide', true);
+      return wait(520);
+    }).then(function () {
+      if (b !== B) return null;
+      if (wax.parentNode) wax.parentNode.removeChild(wax);
+      setSeals(ev.seals, false);
+      say('broken');
+      return wait(300);
+    });
+  }
+
+  /**
+   * The chosen card comes up off the table until it is the screen. Resolves once it covers
+   * everything; the caller draws the next screen under it and calls the function it gets to
+   * fade the card away.
+   */
+  function dive(n) {
+    var c = B && n && B.cards[n.id];
+    if (!c || reduced() || !document.body.animate) return Promise.resolve(function () { });
+    var box = c.flip.getBoundingClientRect();
+    if (!box.width) return Promise.resolve(function () { });
+    var face = document.createElement('div');
+    face.className = 'board-dive';
+    face.setAttribute('aria-hidden', 'true');
+    face.style.setProperty('--tint', TINT[n.type] || '#4d6a94');
+    face.innerHTML = '<svg viewBox="' + [-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H].join(' ') + '" class="siege-board"></svg>';
+    face.firstChild.appendChild(c.flip.cloneNode(true));
+    document.body.appendChild(face);
+    c.g.style.visibility = 'hidden';
+    // Drawn at full size and shrunk to the card, so it arrives sharp.
+    var W = innerWidth, H = innerHeight;
+    var small = 'translate(' + (box.left + box.width / 2 - W / 2).toFixed(1) + 'px,' + (box.top + box.height / 2 - H / 2).toFixed(1) + 'px) scale(' + (box.width / W).toFixed(4) + ',' + (box.height / H).toFixed(4) + ')';
+    face.animate([{ transform: small, borderRadius: '12vmin' }, { transform: 'none', borderRadius: '0' }], { duration: DIVE_MS, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'both' });
+    return wait(DIVE_MS).then(function () {
+      return function () {
+        face.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'both' });
+        setTimeout(function () { face.remove(); }, 240);
+      };
     });
   }
 
@@ -590,17 +676,26 @@
     return HELM.filter(function (h) { return h.of === name; })[0] || HELM[tier * 3];
   }
   var LINES = {
-    'Squire Odo': { greet: 'Cozy fires out here. Shame about them.', dark: 'You did not even look!', seal: 'No bed for you.', keep: 'I will save this one.', wide: 'Hey. No fair, a lamp.', broken: 'I only had so many!', pass: 'Skipping? I wanted to nap first.', near: 'Um. You got here fast.' },
-    'Dame Cressida': { greet: 'Rest while you can, dear.', dark: 'Brave. Or tired?', seal: 'That camp is mine now.', keep: 'This seal I shall wear.', wide: 'Do mind the oil.', broken: 'Careless of me.', pass: 'In such a hurry, dear?', near: 'You look exhausted.' },
-    'The Hollow Warden': { greet: 'No hearth burns on my road.', dark: 'The dark walks with you.', seal: 'The fire goes out.', keep: 'I keep what you give.', wide: 'Light. How it itches.', broken: 'One less candle to snuff.', pass: 'You run toward the cold.', near: 'Come in from the cold.' },
-    'Squire Vex': { greet: 'Finders keepers, right?', dark: 'Ooh, risky!', seal: 'Dibs on that one!', keep: 'Shiny. Keeping it.', wide: 'Aw, you peeked.', broken: 'Give that back!', pass: 'Ha! All that loot, left for me.', near: 'I spent it all already.' },
-    'The Fallen Knight': { greet: 'All that glitters here was mine.', dark: 'I fell the same way.', seal: 'You will not have it.', keep: 'Another scar to wear.', wide: 'Look closely, then.', broken: 'It was never worth much.', pass: 'I hurried once too.', near: 'Show me how you hold a blade.' },
-    'Umbral Titan': { greet: 'I count every coin you miss.', dark: 'You step inside my shadow.', seal: 'Mine.', keep: 'I grow.', wide: 'Small light.', broken: 'You chip at a mountain.', pass: 'Less of you to crush.', near: 'Now I stand up.' },
-    'Squire Bram': { greet: 'I will just stand in the way.', dark: 'Oof. Mind your feet.', seal: 'Not that way either!', keep: 'I will hold on to this.', wide: 'Fine, look around.', broken: 'You walked right through it?', pass: 'Hey, that is not the long way!', near: 'Last gate. It is me.' },
-    'Ser Malachar': { greet: 'Every road here ends at me.', dark: 'Blind. Good.', seal: 'That road is closed.', keep: 'A plate for my armor.', wide: 'See what waits, then.', broken: 'You prefer the hard way.', pass: 'Good. Come to me sooner.', near: 'No more forks.' },
-    'Siegelord Vareth': { greet: 'I have watched longer marches fail.', dark: 'You trust the dark. So do I.', seal: 'Closed, by my hand.', keep: 'Your nerve, on my shoulders.', wide: 'Burn it all. It ends the same.', broken: 'Then I shall do it myself.', pass: 'Haste. The last mistake of many.', near: 'Kneel, or draw.' }
+    'Squire Odo': { greet: 'Cozy fires out here. Shame about them.', dark: 'You did not even look!', seal: 'No bed for you.', keep: 'I will save this one.', wide: 'Hey. No fair, a lamp.', broken: 'I only had so many!', pass: 'Skipping? I wanted to nap first.', fight: 'Make it quick. I had a nap planned.', near: 'Um. You got here fast.' },
+    'Dame Cressida': { greet: 'Rest while you can, dear.', dark: 'Brave. Or tired?', seal: 'That camp is mine now.', keep: 'This seal I shall wear.', wide: 'Do mind the oil.', broken: 'Careless of me.', pass: 'In such a hurry, dear?', fight: 'Do sit. This will only hurt once.', near: 'You look exhausted.' },
+    'The Hollow Warden': { greet: 'No hearth burns on my road.', dark: 'The dark walks with you.', seal: 'The fire goes out.', keep: 'I keep what you give.', wide: 'Light. How it itches.', broken: 'One less candle to snuff.', pass: 'You run toward the cold.', fight: 'Here is where the warmth ends.', near: 'Come in from the cold.' },
+    'Squire Vex': { greet: 'Finders keepers, right?', dark: 'Ooh, risky!', seal: 'Dibs on that one!', keep: 'Shiny. Keeping it.', wide: 'Aw, you peeked.', broken: 'Give that back!', pass: 'Ha! All that loot, left for me.', fight: 'Winner keeps everything!', near: 'I spent it all already.' },
+    'The Fallen Knight': { greet: 'All that glitters here was mine.', dark: 'I fell the same way.', seal: 'You will not have it.', keep: 'Another scar to wear.', wide: 'Look closely, then.', broken: 'It was never worth much.', pass: 'I hurried once too.', fight: 'One of us still wants this.', near: 'Show me how you hold a blade.' },
+    'Umbral Titan': { greet: 'I count every coin you miss.', dark: 'You step inside my shadow.', seal: 'Mine.', keep: 'I grow.', wide: 'Small light.', broken: 'You chip at a mountain.', pass: 'Less of you to crush.', fight: 'Now you see how large I am.', near: 'Now I stand up.' },
+    'Squire Bram': { greet: 'I will just stand in the way.', dark: 'Oof. Mind your feet.', seal: 'Not that way either!', keep: 'I will hold on to this.', wide: 'Fine, look around.', broken: 'You walked right through it?', pass: 'Hey, that is not the long way!', fight: 'Nobody gets by me. Mostly.', near: 'Last gate. It is me.' },
+    'Ser Malachar': { greet: 'Every road here ends at me.', dark: 'Blind. Good.', seal: 'That road is closed.', keep: 'A plate for my armor.', wide: 'See what waits, then.', broken: 'You prefer the hard way.', pass: 'Good. Come to me sooner.', fight: 'All roads. One end.', near: 'No more forks.' },
+    'Siegelord Vareth': { greet: 'I have watched longer marches fail.', dark: 'You trust the dark. So do I.', seal: 'Closed, by my hand.', keep: 'Your nerve, on my shoulders.', wide: 'Burn it all. It ends the same.', broken: 'Then I shall do it myself.', pass: 'Haste. The last mistake of many.', fight: 'You chose your road. I chose this ground.', near: 'Kneel, or draw.' }
   };
   var spoken = '';
+
+  /** The same head for the fight, so the face across the table is the one the party meets. */
+  function mask(name, tier) {
+    var helm = helmOf(name, tier);
+    return '<svg class="mw-mask" viewBox="-6 -8 132 68" aria-hidden="true"><path class="mw-shape" d="' + helm.shape + '"/><path class="mw-slot" d="' + helm.slot + '"/><path class="mw-trim" d="' + helm.trim + '"/>' +
+      helm.eyes.map(function (x, i) {
+        return '<ellipse class="mw-eye" cx="' + x + '" cy="' + helm.y + '" rx="6.200" ry="' + helm.ry[i] + '"/>';
+      }).join('') + '</svg>';
+  }
 
   function drawWatcher(run, host) {
     B.host = host;
@@ -625,7 +720,8 @@
     host.setAttribute('aria-label', w.name + ', boss of this Land. Holds ' + w.seals + (w.seals === 1 ? ' seal' : ' seals') + '. Read about seals.');
     var last = B.here && B.nodes.some(function (n) { return n.reachable && n.type === 'BOSS'; });
     var key = run.token + ':' + w.name;
-    if (spoken !== key && !B.here) { spoken = key; say('greet'); }
+    // A new boss waits for the Land's title card to lift, or it greets an empty room.
+    if (spoken !== key && !B.here) { if (!B.opts.hushed || !B.opts.hushed()) { spoken = key; say('greet'); } }
     else if (last && spoken !== key + ':near') { spoken = key + ':near'; say('near'); }
   }
 
@@ -647,12 +743,17 @@
     say._t = setTimeout(function () { box.classList.remove('is-on'); }, 3600);
   }
 
-  function setMood(mood) {
+  /** The greeting a title card held back. */
+  function greet() {
+    if (B && B.host && B.run.watcher) drawWatcher(B.run, B.host);
+  }
+
+  function setMood(mood, quiet) {
     if (!B || !B.host) return;
     var host = B.host;
     host.classList.remove('is-narrow', 'is-wide');
     host.classList.add('is-' + mood);
-    say(mood === 'narrow' ? 'dark' : 'wide');
+    if (!quiet) say(mood === 'narrow' ? 'dark' : 'wide');
     clearTimeout(setMood._t);
     setMood._t = setTimeout(function () { host.classList.remove('is-narrow', 'is-wide'); }, 1900);
   }
@@ -671,7 +772,8 @@
   document.addEventListener('pointerdown', function () { if (skipBeat) skipBeat(); }, true);
 
   window.SiegeBoard = {
-    render: render, walk: walk, comeBack: comeBack, light: light, dark: dark,
+    render: render, walk: walk, comeBack: comeBack, light: light, dark: dark, broken: broken, dive: dive, greet: greet,
+    mask: mask, isBoss: function (name) { return LINES.hasOwnProperty(name); }, fightLine: function (name) { return (LINES[name] || {}).fight || ''; },
     roadTo: function (id) { return B ? roadKind(B.here, B.byId[id]) : ''; },
     /** Stops to the boss from where the party stands, or counted from one of the stops ahead. */
     stopsLeft: function (id) {

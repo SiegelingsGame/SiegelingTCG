@@ -80,6 +80,8 @@ body.siege-fab[data-screen="mapScreen"] #mapScroll {
 .siege-board .bc-hit { fill: transparent; }
 .siege-board .bc-flip { transition: transform .15s ease-in; }
 .siege-board .bc-flip.is-edge { transform: scaleX(.04); }
+.siege-board .bc-shadow { transition: opacity .12s ease; }
+.siege-board .is-turning .bc-shadow { opacity: 0; }
 .siege-board .map-node-g.off { opacity: .34; }
 .siege-board .map-node-g.reachable { cursor: pointer; }
 .siege-board .map-halo { fill: rgba(255, 201, 90, .16); stroke: #ffd27a; stroke-width: 2.6; opacity: 1; animation: board-halo 1.8s ease-in-out infinite; }
@@ -105,6 +107,49 @@ body.siege-fab[data-screen="mapScreen"] #mapScroll {
 .siege-board .board-coin rect { fill: #14163f; stroke: #ffc95a; stroke-width: 2; }
 .siege-board .board-coin-word { fill: #ffe2a0; font: 900 13px/1 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
 @keyframes board-coin { 0% { transform: translateY(16px) scale(.6); opacity: 0; } 18% { transform: none; opacity: 1; } 80% { transform: translateY(-6px); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+
+/* Breaking a seal: the wax splits, falls apart and fades. */
+.siege-board .board-crack { pointer-events: none; }
+.siege-board .crack-half { transition: transform .5s cubic-bezier(.3, 0, .6, 1), opacity .5s ease .12s; }
+.siege-board .crack-line { fill: none; stroke: #2a0508; stroke-width: 1.8; stroke-linejoin: round; stroke-dasharray: 48; animation: board-crack .3s ease-in both; }
+.siege-board .is-open .crack-line { opacity: 0; }
+.siege-board .is-open .crack-half { opacity: 0; }
+.siege-board .is-open .is-l { transform: translate(-13px, 10px) rotate(-34deg); }
+.siege-board .is-open .is-r { transform: translate(13px, 12px) rotate(30deg); }
+@keyframes board-crack { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
+.mw-seal.is-gone { animation: mw-drop .5s cubic-bezier(.5, 0, .9, .6) both; }
+@keyframes mw-drop { to { transform: translateY(26px) rotate(50deg) scale(.7); opacity: 0; } }
+
+/* The chosen card on its way to being the next screen (SiegeBoard.dive). */
+.board-dive { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: color-mix(in srgb, var(--tint) 70%, #0a0a1e); pointer-events: none; will-change: transform; }
+.board-dive svg { display: block; width: 100%; height: 100%; }
+
+/* ---- The boss in the fight ------------------------------------------------- */
+.sp-mask { display: block; width: 88px; height: 45px; margin: 0 auto -4px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .7)); }
+.sp-mask .mw-mask { display: block; width: 100%; height: 100%; }
+.sp-mask .mw-shape { fill: #26234a; stroke: #ff9a8a; stroke-width: 2.4; }
+.sp-mask .mw-eye { filter: none; fill: #ffe2a0; }
+.boss-says {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  top: 42%;
+  width: max-content;
+  max-width: min(78vw, 340px);
+  padding: 9px 14px;
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  border: 1.5px solid #e0a07a;
+  border-radius: 12px;
+  background: rgba(8, 8, 26, .95);
+  color: #fff3d2;
+  font: italic 700 15px/1.3 Georgia, serif;
+  text-align: center;
+  pointer-events: none;
+  animation: boss-says 3.2s ease both;
+}
+.boss-says b { display: block; margin-bottom: 2px; color: #ffb9a8; font: 800 11px/1.2 system-ui, sans-serif; letter-spacing: .04em; }
+@keyframes boss-says { 0% { opacity: 0; transform: translate(-50%, 8px); } 8%, 86% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -4px); } }
 
 /* ---- The party's piece --------------------------------------------------- */
 /* The same ring as the FAB's emblem (.sn-emblem), so dock and board show one knight. */
@@ -294,6 +339,8 @@ body:not(.siege-fab) .map-watcher { display: none; }
   #nodePreview .sfab-deal > span { padding: 7px 9px; }
   body.siege-fab[data-screen="mapScreen"] { --map-title-h: 48px; --map-watch-h: 48px; }
   .mw-helm { height: 46px; }
+  /* No room over the plate here, so the head sits under it, on the unit's shoulder. */
+  .sp-mask { position: absolute; z-index: 4; top: 76px; left: 0; width: 56px; height: 29px; margin: 0; }
 }
 
 /* ---- Landscape and desktop: the same dock, the road running across --------- */
@@ -330,4 +377,6 @@ body:not(.siege-fab) .map-watcher { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .siege-board *, .map-watcher *, .mw-line { animation: none !important; transition: none !important; }
+  .boss-says { animation: boss-says-still 3.2s linear both; }
+  @keyframes boss-says-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
 }

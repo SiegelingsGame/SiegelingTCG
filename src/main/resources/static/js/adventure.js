@@ -3429,6 +3429,7 @@
     if (!host || host.classList.contains('hidden')) return;
     clearTimeout(playLandTransition._h);
     state.landTransition = false;
+    if (document.body.dataset.screen === 'mapScreen') window.SiegeBoard.greet();
     if (reducedMotion()) { host.classList.add('hidden'); return; }
     host.classList.add('leaving');
     setTimeout(function () {
@@ -3505,6 +3506,7 @@
     var padL = parseFloat(cs.paddingLeft) || 0, padT = parseFloat(cs.paddingTop) || 0;
     var drawn = window.SiegeBoard.render(run, nodes, {
       svg: svg, wide: land, onPick: onMapNodeTap, sound: mapSound, watcherHost: $('mapWatcher'),
+      hushed: function () { return Boolean(state.landTransition); },
       box: {
         w: scroll.clientWidth - padL - (parseFloat(cs.paddingRight) || 0),
         h: scroll.clientHeight - padT - (parseFloat(cs.paddingBottom) || 0)
@@ -3557,7 +3559,9 @@
           // The bounty lands in the dock's purse as the coin shows on the card.
           $('sfabGold').innerHTML = '<span aria-hidden="true">🪙</span>' + (run.gold || 0);
           return board.dark(run, run.mapEvent);
-        }).then(function () { applyRun(run); });
+        }).then(function () {
+          return board.dive((run.map || []).find(function (n) { return n.id === nodeId; }));
+        }).then(function (lift) { applyRun(run); lift(); });
       })
       .catch(function (e) { board.comeBack(); toast(e.message); })
       .then(function () { state.busy = false; });
@@ -3583,7 +3587,7 @@
       .then(function () { state.busy = false; });
   }
 
-  /** The boss remarks on a seal the party has just broken, once, on the way back to the map. */
+  /** A seal the party has just broken gets its scene once, on the way back to the map. */
   var boardNewsSeen = null;
   function maybeBoardNews(run) {
     var ev = run.mapEvent;
@@ -3591,7 +3595,7 @@
     var key = run.token + ':' + ev.nodeId;
     if (boardNewsSeen === key) return;
     boardNewsSeen = key;
-    window.SiegeBoard.say('broken');
+    window.SiegeBoard.broken(run, ev);
   }
 
   /** Map sounds follow the music switch, the only sound control Siege shows. */
@@ -4874,6 +4878,25 @@
     document.head.appendChild(battleMapPreload);
   }
 
+  /** The boss's one line as its fight opens. Coming back to a fight already under way, it has been said. */
+  var bossSpoke = '';
+  function bossOpens(b) {
+    var foe = b.nodeType === 'BOSS' && (b.enemies || []).find(function (u) { return u.leader; });
+    var key = foe && state.run.token + ':' + state.run.currentNodeId;
+    if (!foe || bossSpoke === key) return;
+    bossSpoke = key;
+    var line = window.SiegeBoard.fightLine(foe.name);
+    if (!line || b.roundNumber > 1 || b.phase !== 'PLAYER_INPUT') return;
+    // The round banner opens in the same place, so the boss lets it finish.
+    setTimeout(function () {
+      if (document.body.dataset.screen !== 'battleScreen') return;
+      var box = el('div', 'boss-says', '<b>' + esc(foe.name) + '</b>' + esc(line));
+      box.setAttribute('role', 'status');
+      $('battleStage').appendChild(box);
+      setTimeout(function () { box.remove(); }, 3200);
+    }, 1500);
+  }
+
   function renderBattle() {
     showScreen('battleScreen');
     var b = state.run.battle;
@@ -4887,6 +4910,8 @@
     renderSpeedTrack(b);
     renderSpriteLine($('enemyRow'), b.enemies, 'enemy', b);
     renderSpriteLine($('allyRow'), b.allies, 'ally', b);
+
+    bossOpens(b);
 
     // log ticker (tap to expand the full turn ledger)
     var log = $('battleLog'); log.innerHTML = '';
@@ -5490,7 +5515,9 @@
       // ride in the tag row with HP instead. Sharing the name line with them is
       // what pushed "Glaciemperor" and "Applehead Sprout" into an ellipsis at
       // phone widths — the name is the one thing on the plate that must read.
-      sp.innerHTML =
+      var watcher = side === 'enemy' && u.leader && b.nodeType === 'BOSS' && state.run.watcher;
+      var face = watcher && window.SiegeBoard.isBoss(u.name) ? '<span class="sp-mask">' + window.SiegeBoard.mask(u.name, watcher.tier) + '</span>' : '';
+      sp.innerHTML = face +
         '<div class="sp-plate">' +
           '<div class="sp-name">' + plateName + '</div>' +
           '<div class="sp-hpbar"><div class="sp-hpfill" style="width:' + pct + '%"></div></div>' +

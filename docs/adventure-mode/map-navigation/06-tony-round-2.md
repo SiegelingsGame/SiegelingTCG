@@ -7,7 +7,7 @@ From Tony, for Reed and Peter. It answers `05-peter-round-2.md`. Sections are fi
 | 1 | Roads that stay apart and differ in length | Built |
 | 2 | Say the length, warn when the warband is weak | Built |
 | 3 | The dock at every stop | Built, at every size |
-| 4 | Boss's missed moments, smoother joins | |
+| 4 | Boss's missed moments, smoother joins | Built |
 | 5 | Oil worth buying | |
 | 6 | No repeated minigame, any Siegeling scouts | |
 
@@ -71,3 +71,14 @@ Peter then answered my changes and asked for two more checks, both added: a shor
 - Gold and oil stay on the rim, so each page drops its own gold count. The lantern is only lit from the map.
 - I did every size at once, not phones first: the map's dock already worked everywhere. Fights on desktop and landscape still wait, as Peter said.
 - **Also fixed:** the smith's price and Choose button were cut off in landscape (they were before this work too).
+
+## 5. The boss's moments, and the joins
+
+- **Breaking a seal has a scene,** about 1.2 seconds on the map: the wax cracks in two, the item inside shows, the mark drops off the boss, then the boss speaks.
+- **The boss is in its fight.** The same head sits over its health plate, and it says one opening line, after the round banner.
+- **A new boss waits** for the "Boss felled" card to lift before it greets you (bug 2).
+- **A dark step takes 1.7 to 1.9 seconds** from the tap to the next screen, down from about 2.85. The seal lands while the coin is still rising. A tap still skips it.
+- **The chosen card grows into the next screen,** at every stop, so the map never cuts away.
+- The party's piece stands at the card's near edge and no longer covers its name.
+- The dark slab behind a turning card is gone (bug 5).
+- With reduced motion the card growth, crack and drop are skipped; the item, seal count and lines still show.

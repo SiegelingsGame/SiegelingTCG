@@ -3310,8 +3310,10 @@ public class SiegeService {
                     SiegeItem item = grantRandomItem(run);
                     run.setLastReward("Seal broken! " + (item == null ? "" : "It held " + item.name() + ". ")
                             + watcherName(run) + " is weaker for it. +" + gold + " gold." + mercNote);
-                    run.setMapEvent(new LinkedHashMap<>(Map.of("kind", "BROKEN", "nodeId", node.getId(),
-                            "seals", run.getWatcherSeals())));
+                    Map<String, Object> broken = new LinkedHashMap<>(Map.of("kind", "BROKEN", "nodeId", node.getId(),
+                            "seals", run.getWatcherSeals()));
+                    if (item != null) broken.put("item", item.name());
+                    run.setMapEvent(broken);
                 }
                 if (wasElite && SiegeWatch.oilMatters(run) && run.getOil() < SiegeTuning.LANTERN_MAX_OIL) {
                     run.setOil(run.getOil() + SiegeTuning.LANTERN_ELITE_OIL);
