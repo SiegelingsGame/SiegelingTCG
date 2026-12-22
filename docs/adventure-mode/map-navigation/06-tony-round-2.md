@@ -24,7 +24,7 @@ Peter's section 9 listed eight likely arguments. I accept all but the second:
 | The level warning | Accepted, only on a shortcut and in the boss's tray. |
 | Dock at every stop | Accepted. |
 | The middle shortcut can be sealed | Accepted. The last ones lead to camps, which never are. |
-| The lit-fight shield | Accepted, subject to the 700-run check. |
+| The lit-fight shield | Accepted, then cut from 6 to 4 by the 700-run check (section 8). |
 
 Peter then answered my changes and asked for two more checks, both added: a shorter road must be open from every card up to the fourth row (I had three), and roads must be tested as lines on a 320px and a 390px screen, not only by card order. Peter also ran four shortcuts in one Land: a rusher won 65% against 62% with three, which is within noise.
 
@@ -85,8 +85,9 @@ Peter then answered my changes and asked for two more checks, both added: a shor
 
 ## 6. Oil worth buying
 
-- **A fight the lantern showed you starts with a small shield** on each living Siegeling, whether the light was free or paid for. The card carries a small shield mark, and its tray says "Lit: your warband starts with 6 shield." A card turned up any other way does not count, and neither does an event that turns into a fight.
+- **A fight the lantern showed you starts with a small shield** on each living Siegeling, whether the light was free or paid for. The card carries a small shield mark, and its tray says "Lit: your warband starts with 4 shield." A card turned up any other way does not count, and neither does an event that turns into a fight.
 - **The camp before every boss always has the trader** (it was 65%). A trader sells one oil for 15 gold while there is still dark road ahead.
+- **The camp trader no longer sells a meal,** and the shield is 4, not 6. Section 8 has the numbers. The caravan still sells its meal.
 - A full lantern refuses more oil and refuses the camp's lamp, so nobody pays or skips sleep for nothing.
 - **The oil stays on the dock's rim to the last boss** (Reed's bug 4). It used to turn into the deck count once a Land had nothing left to light.
 
@@ -99,3 +100,55 @@ Peter then answered my changes and asked for two more checks, both added: a shor
 - The lantern's tray lists which signs your Siegelings know. How Siege works explains all twelve elements.
 
 **Level-up healing** is one number, `SiegeTuning.LEVELUP_HEAL_PCT`, left at 100 (today's rule) for the owner to decide.
+
+## 8. What the simulations say
+
+A simple bot plays whole Adventure runs against the real rules. It is not a person, so read the gaps between rows, not the win rates themselves. At 700 runs a win rate is good to about 3 points either way, at 300 runs about 5.
+
+**The shield and the trader.** Peter's rule: if a mixed habit's win rate rises more than 5 points, first drop the trader's healing, then lower the shield. "Mixed" lights some rows and walks others dark.
+
+| Build, 700 runs each | Mixed | Always light | Never light |
+|---|---|---|---|
+| Before oil was worth buying (items 1 to 4) | 78.7% | not run | not run |
+| 6 shield, meal at camp | 85.9% (+7.2) | 80.1% | not finished |
+| 6 shield, no meal | 84.7% (+6.0) | 81.4% | 79.4% |
+| **4 shield, no meal (shipped)** | **82.1% (+3.4)** | **81.9%** | **79.4%** |
+
+- With no shield at all, always lighting won 73.0% (with the meal). So the shield is what makes oil pay.
+- Always lighting never got ahead of a mixed habit, so the dark stays tempting.
+- The three habits now sit within 3 points of each other. That is within chance: no habit is shown to be best.
+
+**The roads,** mixed habit on the shipped build:
+
+| Road | Runs | Wins | Stops per Land | Level at the end |
+|---|---|---|---|---|
+| Always the short road | 300 | 69.3% | 6.3 | 4.0 |
+| Any road | 700 | 82.1% | 7.7 | 5.0 |
+| Short only when hurt | 300 | 82.7% | 9.4 | 5.2 |
+| Always the long road | 300 | 84.3% | 9.8 | 5.2 |
+
+The short road costs about 13 points and a level, and saves about three and a half stops a Land. That is the trade the owner asked for: a way out that gives up the rewards.
+
+**Not reached:** Peter hoped a win would end with under about 150 gold. The mixed bot still ends with about 259, and always lighting with 162. The bot hardly buys oil in the mixed habit, so real players should be watched before prices change.
+
+## 9. Checks
+
+- Java: 1,095 tests, 5 failures, the same 5 as on main.
+- `tests/siege-map-navigation-check.cjs` against a real local server at 390x844, 360x740, 320x568 with reduced motion, 844x390 and 1920x1080: all pass. Nothing is injected.
+- Every kind of stop was visited on the real server with its dock buttons pressed, on the final build at phone and desktop, and just before the last balance change at 320x568 and landscape.
+- The tutorial was walked from start to end by clicking, at 390x844 and 320x568. Its fight was advanced through the tutorial's own rules rather than by dragging cards.
+- Eleven older Siege browser checks fail with the same messages on the commit before this work, so they show nothing either way: event-swap, stun-telegraph, effect-timing, inventory-infuse, lands-tutorial, lands, landscape-screens, mode-saves, merc-at-stops, hand-sheet, ledger-lookup.
+
+## 10. Not done
+
+- Fights on desktop and landscape still use the old bars, not the dock. Peter put that off.
+- Level-up healing waits for the owner.
+- Nobody has tested this on a real phone.
+
+## 11. For Reed
+
+```bash
+./mvnw spring-boot:run       # then open http://localhost:8080/siege
+```
+
+A guest can play with no sign-in. Pictures are in `img/round2/`, all taken from a real server.
