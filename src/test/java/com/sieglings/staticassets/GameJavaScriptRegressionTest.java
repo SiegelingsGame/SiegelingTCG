@@ -1,5 +1,6 @@
 package com.sieglings.staticassets;
 
+import com.sieglings.service.AccountService;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -166,7 +167,8 @@ class GameJavaScriptRegressionTest {
     void battleLoadoutHidesLockedPremadeDecks() throws IOException {
         String gameScript = readGameScript();
         String visibleDecks = extractFunction(gameScript, "function getVisibleLoadoutDecks()");
-        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptions()");
+        // renderLoadoutOptions() keeps the strips' scroll around this function, which builds the tiles.
+        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptionsContent()");
         String renderSwaps = extractFunction(gameScript, "function renderLoadoutSwaps()");
         String lobbyWaiting = extractFunction(readHomeScript(), "function lobbyWaitingContext()");
 
@@ -175,7 +177,11 @@ class GameJavaScriptRegressionTest {
                 "Battle loadout must expose a helper that filters out locked premade decks."
         );
         assertTrue(
-                renderLoadout.contains("getVisibleLoadoutDecks()")
+                extractFunction(gameScript, "function renderLoadoutOptions()").contains("renderLoadoutOptionsContent()"),
+                "The loadout render entry point must build its tiles through renderLoadoutOptionsContent."
+        );
+        assertTrue(
+                renderLoadout.contains("deckEl.innerHTML = getVisibleLoadoutDecks()")
                         && !renderLoadout.contains("is-locked")
                         && !renderLoadout.contains("Unlock for"),
                 "Choose Your Deck must only render unlocked presets, with no locked-tile UI."
@@ -1174,13 +1180,25 @@ class GameJavaScriptRegressionTest {
     }
 
     @Test
-    void guestBinderUsesFullTrainerCatalogFromOptions() throws IOException {
+    void guestsOnlyOwnTheServersGuestKnightInHubAndArena() throws IOException {
         String homeScript = readHomeScript();
+        String gameScript = readGameScript();
+        String isTrainerOwned = extractFunction(homeScript, "function isTrainerOwned(trainerId)");
+        String guestIds = "const GUEST_TRAINER_IDS = new Set(['" + AccountService.GUEST_KNIGHT_ID + "'])";
 
         assertTrue(
-                homeScript.contains("const GUEST_TRAINER_IDS = new Set(['squire-bob', 'pyla', 'ser-airek'])")
-                        && extractFunction(homeScript, "function isTrainerOwned(trainerId)").contains("GUEST_TRAINER_IDS.has"),
-                "Guest binder browsing must use the full trainer catalog while play keeps starter knights only."
+                homeScript.contains(guestIds) && gameScript.contains(guestIds),
+                "The hub and the Arena picker must offer guests exactly the knight the server lets them field."
+        );
+        int guestCheck = isTrainerOwned.indexOf("return GUEST_TRAINER_IDS.has");
+        assertTrue(
+                guestCheck >= 0 && guestCheck < isTrainerOwned.indexOf("trainerOwnedLevel(trainerId)"),
+                "Guest ownership must be decided before any leftover progression levels are read."
+        );
+        assertTrue(
+                extractFunction(homeScript, "function binderCatalog()")
+                        .contains("knights.filter((card) => GUEST_TRAINER_IDS.has("),
+                "The guest binder must show the guest knight only, not the whole SiegeKnight roster."
         );
     }
 
@@ -1347,10 +1365,10 @@ class GameJavaScriptRegressionTest {
         );
         String selectTrainer = extractFunction(gameScript, "function selectTrainerOption(");
         String updateTrainer = extractFunction(gameScript, "function updateTrainerSelectionUI(");
-        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptions(");
+        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptionsContent(");
         assertTrue(
                 selectTrainer.contains("updateTrainerSelectionUI()")
-                        && !selectTrainer.contains("renderLoadoutOptions()")
+                        && !selectTrainer.contains("renderLoadoutOptions")
                         && updateTrainer.contains(".knight-card[data-trainer-id]")
                         && updateTrainer.contains("card.classList.toggle('selected', selected)")
                         && updateTrainer.contains("card.setAttribute('aria-pressed'")
