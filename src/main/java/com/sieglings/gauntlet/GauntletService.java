@@ -19,6 +19,7 @@ import com.sieglings.model.TrapCard;
 import com.sieglings.model.enums.Element;
 import com.sieglings.model.enums.Rarity;
 import com.sieglings.persistence.entity.AccountUser;
+import com.sieglings.service.AccountService;
 import com.sieglings.service.CardDefinitionService;
 import com.sieglings.service.GameService;
 import com.sieglings.service.MovesPoolService;
@@ -33,6 +34,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -53,7 +55,6 @@ import java.util.function.Function;
 @Service
 public class GauntletService {
 
-    static final Set<String> GUEST_KNIGHT_IDS = Set.of("squire-bob", "pyla", "ser-airek");
     private static final Duration RUN_TTL = Duration.ofDays(14);
 
     public static final List<String> PERKS = List.of("VITALITY", "COMMAND", "TACTICS", "PLUNDER", "FORGEMASTER");
@@ -124,7 +125,7 @@ public class GauntletService {
                 .orElseThrow(() -> new IllegalArgumentException("Pick a SiegeKnight."));
         if (!knightUnlocked(user, knight.getId())) {
             throw new IllegalArgumentException(user == null
-                    ? "Guests can lead with Squire Bob, Lady Pyla or Ser Airek. Sign in to use more SiegeKnights."
+                    ? "Guests play as Squire Bob. Sign in to use other SiegeKnights."
                     : "You haven't unlocked that SiegeKnight yet.");
         }
         GauntletRun run = new GauntletRun();
@@ -749,10 +750,16 @@ public class GauntletService {
         }
     }
 
+    /** Same rule as the Arena's {@code GameController.validateStartOwnership}. */
     private boolean knightUnlocked(AccountUser user, String knightId) {
-        String id = knightId == null ? "" : knightId.trim().toLowerCase();
-        if (GUEST_KNIGHT_IDS.contains(id)) return true;
+        String id = knightId == null ? "" : knightId.trim().toLowerCase(Locale.ROOT);
+        if (AccountService.GUEST_KNIGHT_ID.equals(id)) return true;
         if (user == null) return false;
+        if (user.getStarterKnightId() == null
+                ? AccountService.LEGACY_FREE_TRAINER_IDS.contains(id)
+                : id.equals(user.getStarterKnightId())) {
+            return true;
+        }
         try {
             return progressionService.ownsTrainer(user, knightId);
         } catch (RuntimeException ex) {
