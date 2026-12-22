@@ -1,5 +1,6 @@
 package com.sieglings.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sieglings.model.Ability;
 import com.sieglings.model.Card;
 import com.sieglings.model.SieglingCard;
@@ -14,6 +15,7 @@ import com.sieglings.persistence.entity.AccountUser;
 import com.sieglings.persistence.entity.PlayerProgressionEntity;
 import com.sieglings.persistence.entity.ProfileSettingsEntity;
 import com.sieglings.service.AccountService;
+import com.sieglings.service.BattlefieldSkinCatalogService;
 import com.sieglings.service.CardDefinitionService;
 import com.sieglings.service.PackCatalogService;
 import com.sieglings.service.PlayerProgressionService;
@@ -105,6 +107,7 @@ class PlayerProgressionControllerStarterPackTest {
         setField(progressionService, "store", new InMemoryProgressionStore());
         setField(progressionService, "packCatalogService", packs);
         setField(progressionService, "cardDefinitionService", cards);
+        setField(progressionService, "battlefieldSkinCatalog", new BattlefieldSkinCatalogService(new ObjectMapper()));
 
         PlayerProgressionController controller = new PlayerProgressionController();
         setField(controller, "accountService", new AccountService() {

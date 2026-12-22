@@ -1,5 +1,6 @@
 package com.sieglings.staticassets;
 
+import com.sieglings.service.AccountService;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -166,13 +167,19 @@ class GameJavaScriptRegressionTest {
     void battleLoadoutHidesLockedPremadeDecks() throws IOException {
         String gameScript = readGameScript();
         String visibleDecks = extractFunction(gameScript, "function getVisibleLoadoutDecks()");
-        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptions()");
+        // renderLoadoutOptions() only keeps the strips' scroll; the Content function draws the tiles.
+        String renderLoadoutWrapper = extractFunction(gameScript, "function renderLoadoutOptions()");
+        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptionsContent()");
         String renderSwaps = extractFunction(gameScript, "function renderLoadoutSwaps()");
         String lobbyWaiting = extractFunction(readHomeScript(), "function lobbyWaitingContext()");
 
         assertTrue(
                 visibleDecks.contains("!isPremadeDeckLocked(deck)"),
                 "Battle loadout must expose a helper that filters out locked premade decks."
+        );
+        assertTrue(
+                renderLoadoutWrapper.contains("renderLoadoutOptionsContent()"),
+                "The loadout entry point must draw its tiles through renderLoadoutOptionsContent()."
         );
         assertTrue(
                 renderLoadout.contains("getVisibleLoadoutDecks()")
@@ -1176,11 +1183,21 @@ class GameJavaScriptRegressionTest {
     @Test
     void guestBinderUsesFullTrainerCatalogFromOptions() throws IOException {
         String homeScript = readHomeScript();
+        String gameScript = readGameScript();
+        // The server rejects any other knight for a guest (GameController.validateStartOwnership),
+        // so both clients must offer exactly this one.
+        String guestKnights = "const GUEST_TRAINER_IDS = new Set(['" + AccountService.GUEST_KNIGHT_ID + "'])";
 
         assertTrue(
-                homeScript.contains("const GUEST_TRAINER_IDS = new Set(['squire-bob', 'pyla', 'ser-airek'])")
+                homeScript.contains(guestKnights)
                         && extractFunction(homeScript, "function isTrainerOwned(trainerId)").contains("GUEST_TRAINER_IDS.has"),
-                "Guest binder browsing must use the full trainer catalog while play keeps starter knights only."
+                "The hub must treat only the server's guest knight (Squire Bob) as owned before sign-in."
+        );
+        assertTrue(
+                gameScript.contains(guestKnights)
+                        && extractFunction(gameScript, "function getVisibleLoadoutTrainers()")
+                                .contains("return gameOptions.trainers.filter(isGuestTrainer);"),
+                "The Battle Table loadout must offer guests only the server's guest knight (Squire Bob)."
         );
     }
 
@@ -1347,10 +1364,11 @@ class GameJavaScriptRegressionTest {
         );
         String selectTrainer = extractFunction(gameScript, "function selectTrainerOption(");
         String updateTrainer = extractFunction(gameScript, "function updateTrainerSelectionUI(");
-        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptions(");
+        String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptionsContent(");
         assertTrue(
                 selectTrainer.contains("updateTrainerSelectionUI()")
                         && !selectTrainer.contains("renderLoadoutOptions()")
+                        && !selectTrainer.contains("renderLoadoutOptionsContent()")
                         && updateTrainer.contains(".knight-card[data-trainer-id]")
                         && updateTrainer.contains("card.classList.toggle('selected', selected)")
                         && updateTrainer.contains("card.setAttribute('aria-pressed'")
@@ -1401,7 +1419,7 @@ class GameJavaScriptRegressionTest {
         String gameScript = readGameScript();
         String style = Files.readString(STYLE_CSS);
         String binderCard = extractFunction(homeScript, "function renderKnightBinderCard(");
-        String loadout = extractFunction(gameScript, "function renderLoadoutOptions(");
+        String loadout = extractFunction(gameScript, "function renderLoadoutOptionsContent(");
         String hudCard = extractFunction(gameScript, "function knightHudOverlayCardInnerHtml(");
 
         assertFalse(
