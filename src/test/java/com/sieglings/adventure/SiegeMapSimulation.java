@@ -41,7 +41,7 @@ class SiegeMapSimulation {
         int[] restN = new int[4];
         long gold; long items;
         int[] fightsByLand = new int[4];
-        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign, unspent;
+        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign, unspent, bought;
 
         void add(Tally o) {
             for (var f : Tally.class.getDeclaredFields()) {
@@ -84,7 +84,7 @@ class SiegeMapSimulation {
     }
 
     void report(String name, Tally t) {
-        System.out.printf("SIM %-14s runs=%d win=%.1f%% boss1=%.0f%% boss2=%.0f%% boss3=%.0f%% fights/L1=%.2f L2=%.2f L3=%.2f elites/run=%.2f gold/run=%.0f hpAtRest=%.2f/%.2f/%.2f hpAtBoss=%.2f/%.2f/%.2f oneExit=%.0f%% fightOrSafe/Land=%.2f | perLand dark=%.2f lit=%.2f(free %.2f) sealsAtBoss=%.2f broken=%.2f trims=%.2f level=%.2f floor=%.1f stops/Land=%.2f unspent=%.0f%n",
+        System.out.printf("SIM %-14s runs=%d win=%.1f%% boss1=%.0f%% boss2=%.0f%% boss3=%.0f%% fights/L1=%.2f L2=%.2f L3=%.2f elites/run=%.2f gold/run=%.0f hpAtRest=%.2f/%.2f/%.2f hpAtBoss=%.2f/%.2f/%.2f oneExit=%.0f%% fightOrSafe/Land=%.2f | perLand dark=%.2f lit=%.2f(free %.2f) sealsAtBoss=%.2f broken=%.2f trims=%.2f level=%.2f floor=%.1f stops/Land=%.2f unspent=%.0f bought/run=%.2f%n",
                 name, t.runs, 100.0 * t.won / t.runs, pct(t.bossWins[0], t.bossTries[0]), pct(t.bossWins[1], t.bossTries[1]), pct(t.bossWins[2], t.bossTries[2]),
                 t.fightsByLand[0] / (double) t.runs, t.fightsByLand[1] / (double) Math.max(1, t.landReached[1]), t.fightsByLand[2] / (double) Math.max(1, t.landReached[2]),
                 t.elites / (double) t.runs, t.gold / (double) t.runs,
@@ -92,7 +92,7 @@ class SiegeMapSimulation {
                 t.hpAtBoss[0] / Math.max(1, t.bossTries[0]), t.hpAtBoss[1] / Math.max(1, t.bossTries[1]), t.hpAtBoss[2] / Math.max(1, t.bossTries[2]),
                 100.0 * t.oneExit / t.steps, t.mixed / lands(t), t.dark / lands(t), t.lit / lands(t), t.free / lands(t),
                 t.sealsAtBoss / (double) Math.max(1, t.bossTries[0] + t.bossTries[1] + t.bossTries[2]), t.broken / lands(t), t.trims / lands(t),
-                t.levels / (double) Math.max(1, t.members), t.floors / (double) t.runs, t.steps / lands(t), t.unspent / (double) t.runs);
+                t.levels / (double) Math.max(1, t.members), t.floors / (double) t.runs, t.steps / lands(t), t.unspent / (double) t.runs, t.bought / (double) t.runs);
     }
     static double lands(Tally t) { return Math.max(1, t.landReached[0] + t.landReached[1] + t.landReached[2]); }
     static double pct(int a, int b) { return 100.0 * a / Math.max(1, b); }
@@ -245,6 +245,8 @@ class SiegeMapSimulation {
                     if (!o.used && "SHOP_ITEM".equals(o.kind) && run.getGold() >= o.cost) { service.caravanBuy(tk, o.id); break; }
                 for (CampOption o : new ArrayList<>(run.getCaravanOptions()))
                     if (!o.used && "SHOP_HEAL".equals(o.kind) && hp(run) < .7 && run.getGold() >= o.cost) service.caravanBuy(tk, o.id);
+                if (wantsOil(run, policy)) for (CampOption o : new ArrayList<>(run.getCaravanOptions()))
+                    if (!o.used && "SHOP_OIL".equals(o.kind) && run.getGold() >= o.cost) service.caravanBuy(tk, o.id);
                 equip(run); service.caravanLeave(tk); continue;
             }
             if (run.isInEvent()) {
@@ -285,6 +287,13 @@ class SiegeMapSimulation {
             }
         service.brokerLeave(run.getToken());
     }
+    boolean wantsOil(SiegeRun run, Policy policy) {
+        return switch (policy) {
+            case ALWAYS_LIGHT -> run.getOil() < SiegeTuning.LANTERN_MAX_OIL;
+            case MIXED, LIGHT_WHEN_HURT -> run.getOil() < 2;
+            default -> false;
+        };
+    }
     void camp(SiegeRun run, Policy policy, Tally t) {
         String tk = run.getToken();
         for (CampOption o : new ArrayList<>(run.getCampOptions())) if ("REVIVE50".equals(o.kind) && !o.used && run.getGold() >= o.cost) service.campChoose(tk, o.id);
@@ -292,6 +301,7 @@ class SiegeMapSimulation {
         boolean trim = policy == Policy.ALWAYS_LIGHT ? hp(run) > .75 : policy == Policy.MIXED && hp(run) > .85 && run.getOil() < 2;
         if (trim) for (CampOption o : new ArrayList<>(run.getCampOptions())) if ("TRIM_LAMP".equals(o.kind) && !o.used) { service.campChoose(tk, o.id); t.trims++; }
         for (CampOption o : new ArrayList<>(run.getCampOptions())) if ("REST".equals(o.kind) && !o.used) service.campChoose(tk, o.id);
+        if (wantsOil(run, policy)) for (CampOption o : new ArrayList<>(run.getCampOptions())) if ("SHOP_OIL".equals(o.kind) && !o.used && run.getGold() >= o.cost) { service.campChoose(tk, o.id); t.bought++; }
         for (CampOption o : new ArrayList<>(run.getCampOptions())) if ("SHOP_HEAL".equals(o.kind) && !o.used && hp(run) < .75 && run.getGold() >= o.cost) service.campChoose(tk, o.id);
         for (CampOption o : new ArrayList<>(run.getCampOptions())) if ("SHOP_UPGRADE".equals(o.kind) && !o.used && run.getGold() >= o.cost + 20) service.campChoose(tk, o.id);
         service.campLeave(tk);

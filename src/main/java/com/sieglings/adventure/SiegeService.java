@@ -1702,6 +1702,7 @@ public class SiegeService {
             if (node.isSealed()) n.put("sealed", true);
             if (node.getSealedOver() != null) n.put("sealedOver", node.getSealedOver());
             if (node.isDarkSpoils()) n.put("darkSpoils", true);
+            if (node.isLit()) n.put("lit", true);
             map.add(n);
         }
         s.put("map", map);
@@ -2114,6 +2115,7 @@ public class SiegeService {
                 node.setSealed(Boolean.TRUE.equals(n.get("sealed")));
                 node.setSealedOver(str(n.get("sealedOver")));
                 node.setDarkSpoils(Boolean.TRUE.equals(n.get("darkSpoils")));
+                node.setLit(Boolean.TRUE.equals(n.get("lit")));
                 for (Object next : (List<Object>) n.get("next")) {
                     node.getNext().add(intVal(next, 0));
                 }
@@ -2318,7 +2320,10 @@ public class SiegeService {
                 throw new IllegalArgumentException("The lantern is dry. Elites, caravans and camps have oil.");
             }
             if (scout != null) run.setPathfinderUsed(true); else run.setOil(run.getOil() - 1);
-            for (SiegeNode node : reach) node.setRevealed(true);
+            for (SiegeNode node : reach) {
+                node.setRevealed(true);
+                node.setLit(true);
+            }
             run.setDarkStreak(0);
             Map<String, Object> event = new LinkedHashMap<>();
             event.put("kind", "LIGHT");
@@ -2390,6 +2395,15 @@ public class SiegeService {
         }
         engine.startBattle(run, battleType, enemies, rng(run));
         if (ambush && run.getBattle() != null) run.getBattle().log("Ambush! The enemy struck first.");
+        // After startBattle, which clears the shields the last fight left. Only the fight that
+        // was on the card: an event that turns into one is not what the lantern showed.
+        if (node.isLit() && node.isBattle()) {
+            for (Combatant ally : run.getParty()) {
+                if (ally.isAlive()) ally.addShield(SiegeTuning.LANTERN_FIGHT_SHIELD, SiegeCombatEngine.BATTLE_START_SHIELD_EXPIRY);
+            }
+            run.getBattle().log("You lit this road and came ready: the warband starts with "
+                    + SiegeTuning.LANTERN_FIGHT_SHIELD + " shield.");
+        }
         if (seals > 0) {
             run.getBattle().log(watcherName(run) + " wears " + seals + (seals == 1 ? " seal" : " seals")
                     + " from your steps in the dark: +" + seals * SiegeTuning.SEAL_BOSS_HP_PCT + "% health, +"
@@ -2608,7 +2622,11 @@ public class SiegeService {
             }
         }
 
-        boolean trader = rng(run).nextInt(100) < 65;
+        // The last camp before a boss always has the trader, so gold always has somewhere to go.
+        // The roll is still made there: a Weekly run's shared numbers must not shift.
+        SiegeNode here = run.currentNode();
+        boolean bossNext = here != null && SiegeWatch.rowInLand(here) == SiegeWatch.LAST_DARK_ROW + 1;
+        boolean trader = rng(run).nextInt(100) < 65 || bossNext;
         boolean broker = rng(run).nextInt(100) < 45;
         boolean partyFull = run.getParty().size() >= content.partyMax();
 
@@ -2622,6 +2640,9 @@ public class SiegeService {
                 }
             }
             run.getCampOptions().add(CampOption.shopHeal("c" + (oid++), 15));
+            if (SiegeWatch.oilMatters(run) && run.getOil() < SiegeTuning.LANTERN_MAX_OIL) {
+                run.getCampOptions().add(CampOption.shopOil("oil", SiegeTuning.LANTERN_OIL_COST));
+            }
             if (!run.getDeckTemplates().isEmpty()) {
                 int idx = rng(run).nextInt(run.getDeckTemplates().size());
                 AbilitySpec spec = run.getDeckTemplates().get(idx).getSpec();
@@ -2660,6 +2681,7 @@ public class SiegeService {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown camp option."));
         if (pick.used) throw new IllegalArgumentException("Already used this stop.");
         if (run.getGold() < pick.cost) throw new IllegalArgumentException("Not enough gold.");
+        refuseWhenFull(run, pick);
         String campLearner = shopCardLearner(run, pick, learnerId);
         if (pick.choosesLeaver() && (learnerId == null || run.getParty().stream().noneMatch(m -> m.getId().equals(learnerId)))) {
             throw new IllegalArgumentException("Choose who leaves the warband.");
@@ -2691,6 +2713,11 @@ public class SiegeService {
                 run.setOil(before + SiegeTuning.LANTERN_TRIM_OIL);
                 run.setLastReward("You sit up with the lamp: +" + (run.getOil() - before) + " oil. Nobody slept.");
                 spendCampHour(run);
+            }
+            case "SHOP_OIL" -> {
+                run.addGold(-pick.cost);
+                run.setOil(run.getOil() + 1);
+                run.setLastReward("Lamp oil bought: one more light for the road.");
             }
             case "SHOP_HEAL" -> {
                 run.addGold(-pick.cost);
@@ -2764,6 +2791,15 @@ public class SiegeService {
         }
         pick.used = true;
         return serialize(run);
+    }
+
+    /** One camp can both sell oil and trim the lamp, so either can find the lantern already full. */
+    private static boolean lanternFull(SiegeRun run, CampOption o) {
+        return ("SHOP_OIL".equals(o.kind) || "TRIM_LAMP".equals(o.kind)) && run.getOil() >= SiegeTuning.LANTERN_MAX_OIL;
+    }
+
+    private static void refuseWhenFull(SiegeRun run, CampOption pick) {
+        if (lanternFull(run, pick)) throw new IllegalArgumentException("The lantern is already full.");
     }
 
     /** Resting and trimming the lamp are one choice: taking either spends both. */
@@ -4122,6 +4158,7 @@ public class SiegeService {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown wares."));
         if (pick.used) throw new IllegalArgumentException("Already bought.");
         if (run.getGold() < pick.cost) throw new IllegalArgumentException("Not enough gold.");
+        refuseWhenFull(run, pick);
         String caravanLearner = shopCardLearner(run, pick, learnerId);
         run.addGold(-pick.cost);
         switch (pick.kind) {
@@ -5213,7 +5250,7 @@ public class SiegeService {
                 om.put("element", o.element == null ? null : o.element.name());
                 om.put("artUrl", o.artUrl);
                 om.put("used", o.used);
-                om.put("affordable", run.getGold() >= o.cost);
+                om.put("affordable", run.getGold() >= o.cost && !lanternFull(run, o));
                 if (o.cardSpec != null) om.put("card", serializeSpec(o.cardSpec));
                 if ("SHOP_UPGRADE".equals(o.kind) && !o.used) putUpgradePreview(om, run, o.templateIndex);
                 if (o.choosesLearner()) om.put("chooseLearner", true);
@@ -5239,7 +5276,7 @@ public class SiegeService {
                 om.put("desc", o.desc);
                 om.put("cost", o.cost);
                 om.put("used", o.used);
-                om.put("affordable", run.getGold() >= o.cost);
+                om.put("affordable", run.getGold() >= o.cost && !lanternFull(run, o));
                 copts.add(om);
             }
             cache.put("options", copts);
@@ -5437,6 +5474,8 @@ public class SiegeService {
                 n.put("sealed", true);
                 n.put("sealedOver", node.getSealedOver());
             }
+            // Only while it still means something: the shield is for the fight on the card.
+            if (node.isLit() && node.isBattle() && !node.isCleared()) n.put("lit", true);
             n.put("cleared", node.isCleared());
             n.put("current", node.getId() == run.getCurrentNodeId());
             n.put("reachable", reachable.contains(node.getId()));
@@ -5486,9 +5525,9 @@ public class SiegeService {
         return m;
     }
 
-    /** The lantern and the price of not using it; null once this Land has nothing left to turn over. */
+    /** The lantern and the price of not using it; null on a map with no face-down cards. */
     private Map<String, Object> serializeLantern(SiegeRun run) {
-        if (run.getStatus() != RunStatus.ACTIVE || !SiegeWatch.landIsDark(run)) return null;
+        if (run.getStatus() != RunStatus.ACTIVE || !SiegeWatch.hasLantern(run)) return null;
         Combatant scout = run.isPathfinderUsed() ? null : SiegeWatch.pathfinder(run);
         List<SiegeNode> reach = SiegeWatch.lanternReach(run);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -5500,6 +5539,7 @@ public class SiegeService {
         if (scout != null) m.put("scout", Map.of("id", scout.getId(), "name", scout.getName()));
         m.put("darkGold", goldFor(run, SiegeTuning.darkStepGold(run.getDarkStreak())));
         m.put("darkStreak", run.getDarkStreak());
+        m.put("fightShield", SiegeTuning.LANTERN_FIGHT_SHIELD);
         return m;
     }
 
@@ -5514,6 +5554,7 @@ public class SiegeService {
         m.put("seals", run.getWatcherSeals());
         m.put("sealHealthPct", SiegeTuning.SEAL_BOSS_HP_PCT);
         m.put("sealAttack", SiegeTuning.SEAL_BOSS_ATTACK);
+        m.put("sealsOnBoard", SiegeTuning.SEALS_ON_BOARD);
         // Battlegrounds squads arrive already levelled, and its foes scale to them.
         int aim = run.isBattlegrounds() ? 0 : SiegeTuning.bossLevel(run.getBossKills());
         if (aim > 0) {
@@ -5944,7 +5985,7 @@ public class SiegeService {
             om.put("cost", o.cost);
             om.put("element", o.element == null ? null : o.element.name());
             om.put("used", o.used);
-            om.put("affordable", run.getGold() >= o.cost);
+            om.put("affordable", run.getGold() >= o.cost && !lanternFull(run, o));
             om.put("templateIndex", hideOutcome ? 0 : o.templateIndex);
             if (!hideOutcome && "CHISEL".equals(o.kind) && !o.used) putUpgradePreview(om, run, o.templateIndex);
             if (!hideOutcome && "SHOP_ITEM".equals(o.kind) && o.sieglingId != null) {

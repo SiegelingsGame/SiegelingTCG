@@ -76,6 +76,7 @@ body.siege-fab[data-screen="mapScreen"] #mapScroll {
 .siege-board .bc-word { fill: #33200c; font: 800 10.5px/1 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; letter-spacing: 0; }
 .siege-board .bc-word.is-back { fill: #ffe2a0; font-size: 10px; }
 .siege-board .bc-spent { fill: #100e28; opacity: .62; }
+.siege-board .bc-lit { fill: #ffd58a; stroke: #5a3508; stroke-width: 1.6; stroke-linejoin: round; }
 .siege-board .bc-tick { fill: none; stroke: #9ef0c0; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .siege-board .bc-hit { fill: transparent; }
 .siege-board .bc-flip { transition: transform .15s ease-in; }
@@ -311,6 +312,7 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .sfab-road { flex: 0 0 auto; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--road, #f0dfb4) 55%, transparent); border-radius: 12px; background: rgba(8, 10, 34, .55); }
 .sfab-road.is-pass { --road: #9ef0c0; }
 .sfab-road.is-side { --road: #a6dcff; }
+.sfab-road.is-lit { --road: #ffd58a; }
 .sfab-road.is-warn { --road: #ffb9a8; }
 .sfab-road svg { flex: 0 0 auto; width: 24px; height: 24px; fill: none; stroke: var(--road); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .sfab-road > span { display: grid; gap: 2px; }

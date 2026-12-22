@@ -254,6 +254,53 @@ class SiegeMapNavigationTest {
         assertThrows(IllegalArgumentException.class, () -> service.campChoose(run.getToken(), option(run, "REST").id));
     }
 
+    @Test
+    void aFightTheLanternShowedStartsWithAShieldAndNoOtherDoes() throws Exception {
+        SiegeRun run = run(start());
+        run.setPathfinderUsed(true);
+        service.lightLantern(run.getToken());
+        clearOpener(run);
+        service.saveRun(run.getToken());
+        SiegeRun now = reload(run);
+        SiegeNode lit = now.getMap().stream().filter(n -> n.isLit() && n.isBattle()).findFirst().orElseThrow();
+        assertEquals(true, onMap(now, lit.getId()).get("lit"));
+        now.nodeById(now.getCurrentNodeId()).getNext().add(lit.getId());
+        service.enterNode(now.getToken(), lit.getId());
+        int withLight = now.getParty().getFirst().getShield();
+        clearStop(now);
+        assertNull(onMap(now, lit.getId()).get("lit"), "spent with the fight");
+
+        // Turned up without the lantern: the same fight, no head start.
+        SiegeNode seen = now.reachableNodeIds().stream().map(now::nodeById).findFirst().orElseThrow();
+        now.replaceNode(seen.retyped(NodeType.BATTLE, "Skirmish"));
+        now.nodeById(seen.getId()).setRevealed(true);
+        now.nodeById(seen.getId()).setLit(false);
+        service.enterNode(now.getToken(), seen.getId());
+        assertEquals(SiegeTuning.LANTERN_FIGHT_SHIELD, withLight - now.getParty().getFirst().getShield());
+    }
+
+    @Test
+    void theCampBeforeABossAlwaysSellsOilUnlessTheLanternIsFull() throws Exception {
+        for (int i = 0; i < 12; i++) {
+            SiegeRun run = run(start());
+            SiegeNode camp = run.getMap().stream().filter(n -> SiegeWatch.rowInLand(n) == 6).findFirst().orElseThrow();
+            SiegeNode before = run.getMap().stream().filter(n -> n.getNext().contains(camp.getId())).findFirst().orElseThrow();
+            before.setCleared(true);
+            run.setCurrentNodeId(before.getId());
+            run.setOil(2);
+            run.addGold(100);
+            service.enterNode(run.getToken(), camp.getId());
+            int gold = run.getGold();
+            service.campChoose(run.getToken(), option(run, "SHOP_OIL").id);
+            assertEquals(3, run.getOil());
+            assertEquals(gold - SiegeTuning.LANTERN_OIL_COST, run.getGold());
+            // The lamp was offered while there was room; now it would spend the night for nothing.
+            assertThrows(IllegalArgumentException.class, () -> service.campChoose(run.getToken(), option(run, "TRIM_LAMP").id));
+            assertFalse(option(run, "REST").used);
+            assertNotNull(serialized(run).get("lantern"), "the oil stays on show where nothing is left to light");
+        }
+    }
+
     // ---- the step in the dark ----------------------------------------------------
 
     @Test
@@ -413,7 +460,7 @@ class SiegeMapNavigationTest {
         Map<String, Object> old = JSON.readValue(SAVES.get(run.getToken()), Map.class);
         List.of("oil", "pathfinderUsed", "watcherName", "watcherSeals", "darkStreak", "committedNodeId").forEach(old::remove);
         for (Map<String, Object> n : (List<Map<String, Object>>) old.get("map")) {
-            List.of("revealed", "sealed", "sealedOver", "darkSpoils").forEach(n::remove);
+            List.of("revealed", "sealed", "sealedOver", "darkSpoils", "lit").forEach(n::remove);
         }
         SAVES.put(run.getToken(), JSON.writeValueAsString(old));
 
@@ -478,6 +525,11 @@ class SiegeMapNavigationTest {
     }
 
     private Map<String, Object> serialized(SiegeRun run) { return service.state(run.getToken()); }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> onMap(SiegeRun run, int id) {
+        return ((List<Map<String, Object>>) serialized(run).get("map")).stream().filter(n -> n.get("id").equals(id)).findFirst().orElseThrow();
+    }
 
     private SiegeRun run(Map<String, Object> response) throws Exception { return runs((String) response.get("token")); }
 

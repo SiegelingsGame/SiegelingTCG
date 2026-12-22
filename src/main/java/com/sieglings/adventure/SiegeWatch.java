@@ -154,6 +154,14 @@ final class SiegeWatch {
                 || run.getMap().stream().anyMatch(n -> n.getRow() >= row && !n.isRevealed());
     }
 
+    /**
+     * True on a map that was dealt with face-down cards. The oil stays on show to the last
+     * boss there, dark road left or not; a map from before the lantern never has one.
+     */
+    static boolean hasLantern(SiegeRun run) {
+        return run.getMap().stream().anyMatch(n -> !n.isRevealed() || n.isLit());
+    }
+
     /** The living warband member at home in this Land: it lights the first lantern for free. */
     static Combatant pathfinder(SiegeRun run) {
         SiegeLand land = run.getLand();

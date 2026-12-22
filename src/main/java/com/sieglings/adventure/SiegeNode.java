@@ -27,6 +27,8 @@ class SiegeNode {
     private String sealedOver;
     /** Walked onto unlit and it was a fight: the extra spoil is owed on the win. */
     private boolean darkSpoils;
+    /** Turned over by the lantern, so a fight here starts with the warband braced for it. */
+    private boolean lit;
     /** Ids of the nodes on the next row this node connects to. */
     private final List<Integer> next = new ArrayList<>();
 
@@ -54,6 +56,8 @@ class SiegeNode {
     void setSealedOver(String sealedOver) { this.sealedOver = sealedOver; }
     boolean isDarkSpoils() { return darkSpoils; }
     void setDarkSpoils(boolean darkSpoils) { this.darkSpoils = darkSpoils; }
+    boolean isLit() { return lit; }
+    void setLit(boolean lit) { this.lit = lit; }
 
     /**
      * This stop as another type. Type and label are final, so re-theming and sealing
@@ -66,6 +70,7 @@ class SiegeNode {
         copy.sealed = sealed;
         copy.sealedOver = sealedOver;
         copy.darkSpoils = darkSpoils;
+        copy.lit = lit;
         copy.next.addAll(next);
         return copy;
     }

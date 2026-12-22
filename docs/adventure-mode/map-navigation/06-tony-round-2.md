@@ -8,7 +8,7 @@ From Tony, for Reed and Peter. It answers `05-peter-round-2.md`. Sections are fi
 | 2 | Say the length, warn when the warband is weak | Built |
 | 3 | The dock at every stop | Built, at every size |
 | 4 | Boss's missed moments, smoother joins | Built |
-| 5 | Oil worth buying | |
+| 5 | Oil worth buying | Built |
 | 6 | No repeated minigame, any Siegeling scouts | |
 
 ## 1. Settled with Peter
@@ -82,3 +82,10 @@ Peter then answered my changes and asked for two more checks, both added: a shor
 - The party's piece stands at the card's near edge and no longer covers its name.
 - The dark slab behind a turning card is gone (bug 5).
 - With reduced motion the card growth, crack and drop are skipped; the item, seal count and lines still show.
+
+## 6. Oil worth buying
+
+- **A fight the lantern showed you starts with a small shield** on each living Siegeling, whether the light was free or paid for. The card carries a small shield mark, and its tray says "Lit: your warband starts with 6 shield." A card turned up any other way does not count, and neither does an event that turns into a fight.
+- **The camp before every boss always has the trader** (it was 65%). A trader sells one oil for 15 gold while there is still dark road ahead.
+- A full lantern refuses more oil and refuses the camp's lamp, so nobody pays or skips sleep for nothing.
+- **The oil stays on the dock's rim to the last boss** (Reed's bug 4). It used to turn into the deck count once a Land had nothing left to light.

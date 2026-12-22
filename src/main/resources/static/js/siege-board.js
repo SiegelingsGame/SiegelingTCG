@@ -121,6 +121,7 @@
     } else {
       what = n.sealed ? 'Sealed battle, was ' + (n.sealedOver || 'a stop') : n.label;
     }
+    if (n.lit && run.lantern) what += ', lit: you start with ' + run.lantern.fightShield + ' shield.';
     var kind = n.reachable && B.here ? roadKind(B.here, n) : '';
     if (kind) what += kind === 'pass' ? ' Shortcut: skips a stop.' : ' Side road: one stop more.';
     if (n.current) return 'You are here: ' + what;
@@ -155,6 +156,8 @@
     else { var t = make('text', { 'text-anchor': 'middle', y: 2, 'font-size': 22 }, host); t.textContent = '•'; }
     word(host, n.sealed ? 'Sealed' : (SHORT[n.type] || n.label), y + CARD_H - 7, 'bc-word');
     if (n.sealed && !n.cleared) drawWax(host, 13, -20, 0.62);
+    // A fight the lantern showed starts with the warband shielded.
+    if (n.lit) make('path', { d: 'M0-8l7 2.500v5C7 4 4 7 0 9-4 7-7 4-7-.5v-5z', transform: at(n.sealed ? -14 : 14, -21), 'class': 'bc-lit' }, host);
     if (n.cleared) {
       make('rect', { x: x, y: y, width: CARD_W, height: CARD_H, rx: 6, 'class': 'bc-spent' }, host);
       make('path', { d: 'M-8 -6l6 6 11-13', 'class': 'bc-tick' }, host);

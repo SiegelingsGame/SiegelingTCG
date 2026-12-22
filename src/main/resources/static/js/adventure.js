@@ -154,7 +154,7 @@
   var MAP_RULE_LEGEND = [
     ['pass', 'Shortcut', 'Skips a stop. You give up that stop\'s XP, gold and drops. It always leads to a card you can see.'],
     ['side', 'Side road', 'One stop more before you move up: another chance at XP, gold and drops.'],
-    ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two steps. Elites, caravans and camps have oil. Each new Land adds one.'],
+    ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two steps. A fight it shows you starts with 6 shield on each Siegeling. Elites, caravans and camps have oil. Each new Land adds one.'],
     ['foot', 'Step in the dark', 'Walking onto a face-down card pays gold at once, more for each one in a row. A fight you walk into blind also offers an item.'],
     ['seal', 'Seal', 'Every step in the dark gives the boss a seal. It makes the boss tougher, and it turns a stop ahead into an ambush. Win that ambush to break the seal and take the item inside.']
   ];
@@ -3771,7 +3771,7 @@
       '<div class="camp-card-head"><span class="camp-service-badge">' + (isShop ? 'SHOP' : 'RECRUIT') + '</span><span class="camp-service-count">' + available + '/' + offers.length + ' available</span></div>' +
       '<div class="camp-glyph">' + (isShop ? CAMP_ICON.SHOP_MENU : CAMP_ICON.BROKER_MENU) + '</div>' +
       '<div class="camp-card-title">' + (isShop ? 'Wandering Trader' : 'Siegeling Broker') + '</div>' +
-      '<div class="camp-card-desc">' + (isShop ? 'Browse cards, a hot meal, and field upgrades.' : 'Browse companions available to join the warband.') + '</div>' +
+      '<div class="camp-card-desc">' + (isShop ? 'Browse cards, a hot meal, lamp oil and field upgrades.' : 'Browse companions available to join the warband.') + '</div>' +
       '<div class="camp-service-open">Open menu ▸</div>';
     c.addEventListener('click', function () {
       state.campMenu = kind;
@@ -9372,6 +9372,11 @@
       '<small>Aim for level ' + w.levelAim + ' before this boss.</small></span></div>';
   }
 
+  /** The lantern's gift in a fight it showed. */
+  function litHtml(n, run) {
+    return !n.lit || !run.lantern ? '' : '<div class="sfab-road is-lit">' + SFAB_ICON.lantern + '<span><b>Lit: your warband starts with ' + run.lantern.fightShield + ' shield</b></span></div>';
+  }
+
   /** What the road to this stop does to the length, and what a short one gives up. */
   function roadHtml(n, run) {
     var kind = window.SiegeBoard.roadTo(n.id);
@@ -9385,9 +9390,9 @@
   }
 
   /**
-   * The rim's right chip on the map. While this Land still has cards to turn it is
-   * the lantern: oil as pips, and a tap opens the lantern tray, the way the battle's
-   * charge chip opens the Ultimate. With nothing to turn it goes back to the deck count.
+   * The rim's right chip on the map: the lantern, with oil as pips, and a tap opens its
+   * tray, the way the battle's charge chip opens the Ultimate. It stays to the last boss,
+   * dark road left or not. Maps from before the lantern show the deck count instead.
    */
   function renderLanternChip(run) {
     var lamp = run.lantern, chip = $('sfabLantern'), deck = $('sfabDeck');
@@ -9437,8 +9442,9 @@
         '<span class="sfab-riskbox"><em>Oil</em>' + oilPips(lamp) + '</span></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + (n ? 'Turns over ' + n + (n === 1 ? ' card' : ' cards') : 'Nothing left to turn over from here') + '</div>' +
         '<div class="sfab-move-desc">' + (n ? 'The glowing cards: everything on your paths in the next two steps.' : 'Every card the light would reach is already face-up.') + '</div>' +
+        '<div class="sfab-move-desc">A fight it shows you starts with ' + lamp.fightShield + ' shield on each of your Siegelings.</div>' +
         (lamp.scout ? '<div class="sfab-move-adv">◆ ' + esc(lamp.scout.name) + ' comes from this Land and scouts once for free.</div>' : '') + '</div>' +
-      '<p class="sfab-tip">More oil: beat an Elite, buy it from a caravan, trim the lamp at camp instead of resting, or reach the next Land.</p>';
+      '<p class="sfab-tip">More oil: beat an Elite, buy it from a caravan or a camp\'s trader, trim the lamp at camp instead of resting, or reach the next Land.</p>';
     window.SiegeBoard.showReach(lamp.reach);
     host.classList.remove('hidden');
     window.SiegeBoard.clearOf(host, lamp.reach);
@@ -9548,7 +9554,7 @@
         ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal. You take the item inside, and ' + esc((run.watcher && run.watcher.name) || 'the boss') + ' loses that seal’s strength.'
         : esc(legend[2] || 'An unmarked stop.') + (boss && boss.seals
           ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '')) + '</div></div>') +
-      roadHtml(n, run) +
+      litHtml(n, run) + roadHtml(n, run) +
       // Past the boss lies another Land, which nobody has seen yet.
       (next.length && n.type !== 'BOSS' ? '<p class="sfab-leads' + (hidden ? ' is-dark' : '') + '">' + (left && left.max > 2 ? 'Boss ' + span({ min: left.min - 1, max: left.max - 1 }) + ' stops on. ' : '') + 'Leads to ' + stopNames(next) + '</p>' : '');
     panel.classList.remove('hidden');
