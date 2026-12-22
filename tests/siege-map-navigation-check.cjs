@@ -297,7 +297,8 @@ async function check(browser, size) {
 async function walkUntil(p, token, want) {
   for (let i = 0; i < 40; i++) {
     const s = await finishStop(p, token);
-    if (s.status !== 'ACTIVE') return null;
+    // No open road means a fight that finishStop gave up on: the next run will do.
+    if (s.status !== 'ACTIVE' || !s.map.some(n => n.reachable)) return null;
     if (want(s)) return s;
     // Healing first: a lost run only costs time.
     const open = s.map.filter(n => n.reachable), hurt = s.party.some(a => !a.alive || a.hp < a.maxHp * 0.6);
@@ -437,7 +438,7 @@ async function checkSecondLand(browser, size) {
         await p.waitForFunction(() => document.body.dataset.screen !== 'mapScreen', null, { timeout: 15000 });
       } else await api(p, '/api/siege/node/enter', { token, nodeId: s.map.find(n => n.reachable).id });
       s = await finishStop(p, token);
-      if (s.status !== 'ACTIVE') s = null;
+      if (s.status !== 'ACTIVE' || !s.map.some(n => n.reachable)) s = null;
     }
   }
   assert.deepEqual(Object.keys(seen).filter(k => !seen[k]), [], 'every beat was met');

@@ -469,12 +469,16 @@
   function scout(run, id, face, from) {
     var node = pick(run, [id])[0], c = node && B.cards[id];
     if (!c) return Promise.resolve();
-    keepInView(B.lay.pos(node));
+    var box = B.svg.parentNode, scroll = keepInView(B.lay.pos(node));
+    // The tray that sent the scout has only just closed: the table is still sliding back and may
+    // be about to scroll. Aim for where the card will come to rest, not for where it is now.
+    var m = getComputedStyle(B.svg).transform, drift = m && m !== 'none' ? new DOMMatrix(m) : { e: 0, f: 0 }, slid = B.slid || { x: 0, y: 0 };
     var a = from.getBoundingClientRect(), z = c.flip.getBoundingClientRect();
+    var moveX = slid.x - drift.e, moveY = slid.y - drift.f + box.scrollTop - scroll;
     if (reduced() || !document.body.animate || !a.width) { sound('flip'); turnOver(node); return wait(BEAT_MS); }
     face.setAttribute('aria-hidden', 'true');
     document.body.appendChild(face);
-    var x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, dx = z.left + z.width / 2 - x0, dy = z.top + z.height * 0.35 - y0;
+    var x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, dx = z.left + moveX + z.width / 2 - x0, dy = z.top + moveY + z.height * 0.35 - y0;
     face.style.left = x0 + 'px';
     face.style.top = y0 + 'px';
     var hops = 3, frames = [];
@@ -482,10 +486,16 @@
       var t = i / (hops * 2);
       frames.push({ transform: 'translate(-50%,-50%) translate(' + (dx * t).toFixed(1) + 'px,' + (dy * t - (i % 2 ? 26 : 0)).toFixed(1) + 'px)', easing: i % 2 ? 'ease-in' : 'ease-out' });
     }
-    face.animate(frames, { duration: 600, fill: 'both' });
+    var hop = face.animate(frames, { duration: 600, fill: 'both' });
     sound('step');
     setTimeout(function () { sound('step'); }, 200);
-    return wait(620).then(function () {
+    // The card turns when the Siegeling is there, however slowly the phone draws the way over.
+    return new Promise(function (done) {
+      function land() { if (skipBeat === land) skipBeat = null; hop.onfinish = null; hop.finish(); done(); }
+      hop.onfinish = land;
+      skipBeat = land;
+      setTimeout(land, 1600);
+    }).then(function () {
       sound('flip');
       turnOver(node);
       face.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 220, fill: 'both' });
@@ -617,11 +627,13 @@
     }).filter(Boolean);
   }
 
-  /** On a short phone the board scrolls: bring a sealed stop up before the stamp lands. */
+  /** On a short phone the board scrolls: bring a stop up before something lands on it. Returns where the scroll will stop. */
   function keepInView(p) {
     var box = B.svg.parentNode, pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
-    if (box.scrollHeight <= box.clientHeight + 2) return;
-    box.scrollTo({ top: Math.max(0, p.y - (box.clientHeight - pad) * 0.35), behavior: reduced() ? 'auto' : 'smooth' });
+    if (box.scrollHeight <= box.clientHeight + 2) return box.scrollTop;
+    var top = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, p.y - (box.clientHeight - pad) * 0.35));
+    box.scrollTo({ top: top, behavior: reduced() ? 'auto' : 'smooth' });
+    return top;
   }
 
   /**
