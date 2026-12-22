@@ -122,6 +122,8 @@ async function check(browser, size) {
     await p.waitForTimeout(400);
   };
   const tidy = async at => {
+    // A wing just pressed is still easing back to its full size.
+    await p.waitForFunction(() => !document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running' && a.effect.target.closest('.shield-nav, .sn-dock, .sn-flank')), null, { timeout: 3000 }).catch(() => {});
     const bad = await p.evaluate(() => {
       const out = [];
       if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push('page scrolls');

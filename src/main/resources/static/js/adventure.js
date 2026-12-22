@@ -9549,12 +9549,14 @@
       '<div class="sfab-plate"><span class="sfab-sigil">' + pxIcon('node:BOSS', '👑') + '</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(w.name) + '</b>' +
           '<span class="sfab-ribbon"><span>Boss of this Land</span><span>' + w.seals + (w.seals === 1 ? ' seal' : ' seals') + '</span></span></span></div>' +
+      // First, so the smallest phones show it without a scroll.
+      (w.holds ? '<div class="sfab-move is-held"><div class="sfab-move-eff">It holds ' + esc(w.holds) + '.</div>' +
+        '<div class="sfab-move-desc">Beat ' + esc(w.name) + ' and your deck gets it back.</div></div>' : '') +
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(held) + '</div>' +
         '<div class="sfab-move-desc">Every step onto a face-down card, side roads apart, gives it one more seal: +' + w.sealHealthPct + '% health and +' + w.sealAttack + ' attack.</div></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(w.name + ' ' + w.habitText) + '.</div>' +
         '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' +
-      (w.holds ? '<div class="sfab-move is-held"><div class="sfab-move-eff">It holds ' + esc(w.holds) + '.</div>' +
-        '<div class="sfab-move-desc">Beat ' + esc(w.name) + ' and your deck gets it back.</div></div>' : '') + weakWarning(run);
+      weakWarning(run);
   }
 
   function onMapNodeTap(n, byKeyboard) {
@@ -10332,7 +10334,7 @@
       $('tableOdds').innerHTML = '<b>' + (res.won ? 'Gold' : 'Black') + '</b><small>' + (res.won ? 'You win' : esc(capital(boss)) + ' wins') + '</small>';
       $('tableTerms').innerHTML = tableTerm(res.won ? 'gold' : 'black', res.won ? 'Yours for good' : capital(boss) + ' keeps it for now', res.line);
       if (res.face) {
-        var shown = tableCard({ id: 'drawn', face: res.face, name: res.face.name, cls: 'is-picked', ribbon: res.won ? 'Stronger for good' : 'Kept by ' + boss }, 0);
+        var shown = tableCard({ id: 'drawn', face: res.face, name: res.face.name, cls: 'is-picked', ribbon: res.won ? 'Stronger for good' : 'Lost for now' }, 0);
         shown.disabled = true;
         row.appendChild(shown);
         requestAnimationFrame(function () { layoutSpoils(row); fitPlayCards(row); });
