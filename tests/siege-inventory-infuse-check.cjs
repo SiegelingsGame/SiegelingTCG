@@ -85,18 +85,16 @@ async function check() {
       });
       await p.goto(base+'/adventure.html');
       await p.locator('#resumeContinueBtn').first().click();
-      const portrait = width < height;
       const moves = p.locator('#unitModal');
-      const closeDetail = p.locator(portrait ? '#detailCloseBtn' : '#unitModalClose');
-      if (portrait) {
+      const closeDetail = p.locator('#detailCloseBtn');
+      // The map is docked at every size, so every size walks the same trays.
+      {
         await p.locator('#sfabKeyBtn').click();
         const row = p.locator('.sfab-wrow').filter({hasText:'Sundile'});
         assert.match(await row.locator('.siege-equipped').textContent(), /Equipped Evolution 2 Sigil/);
         assert.equal(await p.locator('.sfab-wrow').filter({hasText:'Draco'}).locator('.siege-equipped').count(),0);
         if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/warband-'+width+'.png'});
         await row.click();
-      } else {
-        await p.locator('#partyStrip .party-chip').filter({hasText:'Sundile'}).click();
       }
       await moves.waitFor();
       assert.match(await moves.locator('.siege-equipped').textContent(), /Allows a third-stage evolution/);
@@ -108,7 +106,7 @@ async function check() {
       assert.doesNotMatch(await moves.textContent(), /Deal 3 Fire Damage/);
       if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/moves-'+width+'.png'});
       await closeDetail.click();
-      if (portrait) {
+      {
         await p.locator('.sn-fab').click();
         await p.getByRole('button',{name:'War Deck',exact:true}).click();
         const deck = p.locator('#mapMenu');
@@ -159,7 +157,7 @@ async function check() {
         assert.equal(await p.locator('#mapMenu').isVisible(),false);
         await p.locator('#sfabItemsBtn').waitFor();
       }
-      await p.locator(portrait ? '#sfabItemsBtn' : '#inventoryBtn').click();
+      await p.locator('#sfabItemsBtn').click();
       const tray = p.getByRole('dialog',{name:'Warband Inventory'});
       await tray.waitFor();
       assert.equal(await tray.locator('.inv-pack-unit').count(),4);
@@ -195,7 +193,7 @@ async function check() {
       await tray.getByRole('button',{name:'Use Revive Card'}).click();
       await tray.getByRole('button',{name:'Revive Spookweed'}).click();
       await tray.getByText('12 / 24 HP').waitFor();
-      await (portrait ? p.locator('#detailCloseBtn') : tray.getByRole('button',{name:'Close inventory'})).click();
+      await p.locator('#detailCloseBtn').click();
       await tray.waitFor({state:'hidden'});
       result = {...result,ampChoice};
       await p.reload();
