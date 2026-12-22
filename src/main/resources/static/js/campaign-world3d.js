@@ -1009,9 +1009,13 @@
       else if (onload) (this.imgTex[url].userData.waiters = this.imgTex[url].userData.waiters || []).push(onload);
       return this.imgTex[url];
     }
-    var t = this.loader.load(url, function (tex) {
+    var pics = this.imgTex, t = this.loader.load(url, function (tex) {
       (tex.userData.waiters || []).forEach(function (f) { f(tex); });
       tex.userData.waiters = null;
+    }, undefined, function () {
+      // A picture that never comes must let go of the scenes that waited for it; the next place asks for it afresh.
+      t.userData.waiters = null;
+      if (pics[url] === t) delete pics[url];
     });
     srgb(t);
     t.magFilter = THREE.NearestFilter;
@@ -1095,6 +1099,7 @@
     this._atlasSeal = null;
     this._disposeScene();
     this._room = this._roomArea = this._caveArea = null;
+    this._emblems = null;   // or a room, which draws no emblem, keeps the whole town outside it
     this._soft = null; this._wild = null;   // campaign-world-ground.js: the soft ground's material, and the Wildlands' padding in tiles
     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
     this._chunked = false;   // frame() splits this scene's big instanced batches into culled grid cells once it is built
@@ -1153,6 +1158,7 @@
     var spare = this._spareTex = this._spareTex || {};
     this.scene.traverse(function (o) {
       if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();   // its own buffers of places and colours
       [].concat(o.material || [], o.customDepthMaterial || []).forEach(function (m) {
         if (m.userData && m.userData.uniforms && root.CampaignWorldGround) root.CampaignWorldGround.free(m);
         ['map', 'emissiveMap'].forEach(function (k) {
@@ -3019,7 +3025,6 @@
     trunks.castShadow = fronds.castShadow = nuts.castShadow = true;
     trunks.receiveShadow = fronds.receiveShadow = true;
     S.add(trunks, fronds, nuts);
-    this._treeMeshes = (this._treeMeshes || []).concat([trunks, fronds, nuts]);
   };
 
   /** Leaf colours at a spot: the scene's own, or in the Wildlands those of the region it stands in. */
@@ -3074,7 +3079,6 @@
     trunks.castShadow = blobs.castShadow = true;
     trunks.receiveShadow = blobs.receiveShadow = true;
     S.add(trunks, blobs);
-    this._treeMeshes = (this._treeMeshes || []).concat([trunks, blobs]);
   };
 
   /** Dense trees beyond the map edge so the world never ends in a void. */
@@ -3276,7 +3280,11 @@
     if (!this.scene) return;
     if (this.actors.follower && this.followerId === cardId) return;
     if (this.actors.follower) {
-      this.scene.remove(this.actors.follower.mesh, this.actors.follower.shadow);
+      var gone = this.actors.follower;
+      this.scene.remove(gone.mesh, gone.shadow);
+      [gone.mesh, gone.shadow].forEach(function (m) { m.geometry.dispose(); m.material.dispose(); });
+      gone.mesh.customDepthMaterial.dispose();
+      Object.keys(gone.strips || {}).forEach(function (k) { gone.strips[k].tex.dispose(); });   // its own copies, never the shared picture
       this.actors.follower = null;
     }
     this.followerId = cardId || null;
@@ -3887,6 +3895,7 @@
       else if (best <= 52 || pbest <= 24) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
+      if (area.village && z > self.mapH - 3) return 'grass';   // the land outside starts as lawn: sand up to the sill would end in a ruled line
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
     });
     if (area.atlas) this._atlasTerrain(area, S);
@@ -4119,11 +4128,9 @@
         return;
       }
       if (a.objective === 'crate') {
-        self._box(x - 0.35, z - 0.3, x + 0.35, z + 0.3, 0.45, '#a8793f');
-        self._box(x - 0.38, z - 0.33, x + 0.38, z + 0.33, 0.08, '#7d5a30', 0.4);
-        self.circles.push({ x: x, z: z, r: 0.36 });
+        root.CampaignWayside.build(self, { kind: 'parcel', r: 0.36 * S }, x, z);   // with the circle it blocks
         self._register({ id: actorId, act: a.act, label: a.label, sub: 'Inspect' },
-          [], [x - 0.38, z - 0.33, x + 0.38, z + 0.33, 0.48], [x, z + 0.7]);
+          [], [x - 0.38, z - 0.33, x + 0.38, z + 0.33, 1.2], [x, z + 0.7]);
         return;
       }
       if (a.act === 'challenger') {
@@ -5024,7 +5031,8 @@
         S.add(c);
       });
       S.remove(o);
-      moved.push({ from: o, at: at, cells: at.reduce(function (a, e) { if (a.indexOf(e.mesh) < 0) a.push(e.mesh); return a; }, []) });
+      moved.push({ from: o, at: at });
+      o.dispose();
     });
     if (!moved.length) return;
     function find(mesh) { for (var k = 0; k < moved.length; k++) if (moved[k].from === mesh) return moved[k]; return null; }
@@ -5034,9 +5042,6 @@
         if (mv) { var to = mv.at[it.i]; it.mesh = to.mesh; it.i = to.i; }
       });
     });
-    if (this._treeMeshes) {
-      this._treeMeshes = this._treeMeshes.reduce(function (a, mesh) { var mv = find(mesh); return a.concat(mv ? mv.cells : [mesh]); }, []);
-    }
   };
 
   World3D.exploreFor = exploreFor; // pad/outskirts of an area, so the map adapter can size its walkable bounds

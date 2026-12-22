@@ -160,6 +160,64 @@ const cases = {
     }
   },
 
+  async 'a flat town is one sheet, in its realm\'s colour'(b) {
+    const p = await world(b); await tools(p);
+    const r = await p.evaluate(ids => {
+      const host = document.createElement('div'); host.style.cssText = 'width:390px;height:844px'; document.body.append(host); const m = new CampaignAdventureMap(() => {}, () => {});
+      return ids.map(id => {
+        m.load(host, makeRun(id), null); m.paintTerrain(); const { atlas, width: W, height: H } = m.area, g = m.terrainCtx, M = (m.terrain.width - W) / 2, P = W / 11;
+        const mean = (x, y, w, h) => { const d = g.getImageData(x + M, y + M, w, h).data, t = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) t[k] += d[i + k]; return lab(t.map(v => v / d.length * 4)); };
+        const base = lab([1, 3, 5].map(i => parseInt(CampaignAdventureMap.ATLAS_GROUND[id][0].slice(i, i + 2), 16))), walk = c => !!c && !'#KS'.includes(c), lots = atlas.lotCells.map(String);
+        const page = [], lot = [], floor = [], river = id === 'ice' ? 6 : id === 'wind' ? 8 : -9;
+        atlas.grid.forEach((row, y) => [...row].forEach((code, x) => { if (Math.abs(x - river) < 2) return; if (!walk(code)) (lots.includes(y + ',' + x) ? lot : page).push(mean((x + .3) * P, (y + .3) * P, P * .4, P * .4)); else if (code === '.') floor.push(mean((x + .04) * P, (y + .04) * P, P * .12, P * .12)); }));
+        const rim = [.1, .3, .7, .9].map(f => mean(W * f - 30, H + 20, 60, 40)), sill = Math.max(...[.1, .25, .75, .9].map(f => gap(mean(W * f - 40, H - 14, 80, 12), mean(W * f - 40, H + 2, 80, 12))));
+        const avg = l => [0, 1, 2].map(k => l.reduce((a, q) => a + q[k], 0) / l.length), far = l => gap(avg(l), base);
+        return { id, page: far(page), lot: lot.length ? far(lot) : 0, rim: far(rim), floor: far(floor), sill };
+      });
+    }, CITY);
+    const worst = k => r.reduce((a, q) => q[k] > a[k] ? q : a);
+    console.log('  flat towns, distance from the realm\'s ground, worst:', ['page', 'lot', 'rim', 'floor', 'sill'].map(k => `${k} ${worst(k)[k].toFixed(1)} (${worst(k).id})`).join(', '));
+    r.forEach(q => { ['page', 'lot', 'rim', 'floor'].forEach(k => assert(q[k] < 16, `${q.id}: the ${k} is another colour (${q[k].toFixed(1)})`)); assert(q.sill < 6, `${q.id}: a ruled line under the gate (${q.sill.toFixed(1)})`); });
+  },
+
+  async 'a hamlet ends in no ruled line, and its paving stays on the road'(b) {
+    const p = await world(b); await tools(p);
+    const r = await p.evaluate(() => CampaignRooms.villages.map(v => {
+      show(makeRun('wildlands', v.id)); const W = w3.mapW, H = w3.mapH, a = w3.apronRoad, sand = w3.kinds.slice((H - 2) * W, H * W).filter(k => k === 'sand').length;
+      if (!a) return { id: v.id, sand, off: 99, agree: 0 };
+      const drawn = CampaignWorldGround.roadAt(a.kinds, a.W, a.H), off = a.laid.flat().filter(q => drawn(q[0] - a.x, q[1] - a.z) < .5).length;
+      // The sum is a copy of the shader's, so check it against the shader: the road painted flat pink, read back point by point.
+      w3.scene.fog = null; const box = w3.scene.getObjectByName('outside-gate'), ground = box.children.find(o => o.name === 'soft-ground'), u = ground.material.userData.uniforms; at = { x: W / 2, z: H + 3 };
+      w3.scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints) o.visible = o.name === 'soft-ground' && o.parent === box; });
+      const was = u.gRoad.value, pink = new THREE.DataTexture(new Uint8Array([255, 0, 255, 255]), 1, 1, THREE.RGBAFormat); pink.needsUpdate = true; u.gRoad.value = pink; const { w, h, px } = pixels(390); u.gRoad.value = was; pink.dispose();
+      let n = 0, same = 0; const q = new THREE.Vector3();
+      for (let x = -4; x < a.W - 16; x += .3) for (let z = .4; z < 8; z += .3) {
+        const s = drawn(x - a.x + W / 2 - 4, z), on = s > .47; if (Math.abs(s - .47) < .12) continue; q.set(x + W / 2 - 4, 0, H + z).project(w3.camera); if (Math.abs(q.x) > .95 || Math.abs(q.y) > .95) continue;
+        const c = px[Math.floor((1 - q.y) / 2 * h) * w + Math.floor((q.x + 1) / 2 * w)]; n++; if ((c[0] - c[1] > 40 && c[2] - c[1] > 40) === on) same++;
+      }
+      return { id: v.id, sand, off, agree: same / n, n, laid: a.laid.length };
+    }));
+    console.log('  hamlets: sum against the drawn road, worst', Math.min(...r.map(q => q.agree)).toFixed(3), 'of', Math.min(...r.map(q => q.n)), 'points; pieces laid', Math.min(...r.map(q => q.laid)), 'to', Math.max(...r.map(q => q.laid)));
+    r.forEach(q => { assert.equal(q.sand, 0, q.id + ': sand runs up to the sill and stops in a ruled line'); assert.equal(q.off, 0, q.id + ': paving or wheel marks over the road\'s edge'); assert(q.agree > .97, q.id + ': roadAt no longer matches the shader (' + q.agree.toFixed(3) + ')'); });
+  },
+
+  async 'the quest crate is one drawing in both views, where it always was'(b) {
+    const p = await world(b), v = 'dewmoor', quests = [['missing-supplies', 1450, 1850], ['sunleaf-seeds', 1820, 3560], ['ashgrove-ore', 3830, 1960], ['errand']];
+    const r = await p.evaluate(([quests, v]) => {
+      const host = document.createElement('div'); host.style.cssText = 'width:390px;height:844px'; document.body.append(host); const m = new CampaignAdventureMap(() => {}, () => {}), home = CampaignRooms.villages.find(q => q.id === v);
+      return quests.map(([id, x = home.x - 160, y = home.y + 148]) => {
+        const run = makeRun('wildlands', null, { placeQuests: [{ id, stage: 'ACTIVE', ...(id === 'errand' ? { objectiveLabel: 'Lost net', room: v } : {}) }] }); show(run);
+        const X = x / 40 + w3.origin.x, Z = y / 40 + w3.origin.z, it = w3.buildings.find(q => q.id.startsWith('a-quest-find-')), cards = []; w3.scene.traverse(o => { if (o.userData.kind === 'parcel') cards.push([o.position.x, o.position.z]); });
+        // the flat view must ask for the same drawing, at the same foot
+        const asked = [], real = CampaignWayside.flat; CampaignWayside.flat = (g, q, fx, fy) => { if (q.kind === 'parcel') asked.push(1); return real(g, q, fx, fy); };
+        m.load(host, run, null); m.player.x = x; m.player.y = y + 40; m.paint(); CampaignWayside.flat = real;
+        const a = m.area.actors.find(q => q.objective === 'crate'); return { id, x: a.x - x, y: a.y - y, cards: cards.map(c => Math.hypot(c[0] - X, c[1] - Z)), circle: w3.circles.some(c => Math.hypot(c.x - X, c.z - Z) < .01 && Math.abs(c.r - .36) < .001), flat: asked.length, reach: it ? Math.hypot(it.approachX - X, it.approachZ - Z - .7) : 9 };
+      });
+    }, [quests, v]);
+    console.log('  quest crates:', JSON.stringify(r));
+    r.forEach(q => { assert(q.cards.length === 1 && q.cards[0] < .01 && q.flat === 1, q.id + ': not drawn once in each view'); assert(q.circle && !q.x && !q.y, q.id + ': moved, or no longer the same size underfoot'); assert(q.reach < .01, q.id + ': picked up from somewhere else'); });
+  },
+
   async 'every place is put away when Bob leaves it'(b) {
     const p = await world(b);
     const r = await p.evaluate(async () => {
@@ -170,6 +228,71 @@ const cases = {
     });
     console.log('  textures held, on the card, shapes, after each round:', r.map(q => q.join('/')).join('  '));
     [0, 1, 2].forEach(k => assert(r[4][k] <= r[1][k], 'something is left behind on every journey: ' + JSON.stringify(r)));
+  },
+
+  // The case above counts what the graphics card holds. This one asks whether the page itself lets go of a place Bob has left.
+  async 'an old place can be forgotten'(b) {
+    const p = await world(b), out = [], cdp = await p.context().newCDPSession(p);
+    // Shape data lives outside the script heap, so ask for both; performance.memory is rounded in some browsers.
+    const mb = async () => { const h = await cdp.send('Runtime.getHeapUsage'); assert(h.backingStorageSize > 0); return (h.usedSize + h.backingStorageSize) / 1048576; };
+    await p.evaluate(() => {
+      window.left = []; const make = w3._newScene;
+      w3._newScene = function () { if (this.scene) left.push(new WeakRef(this.scene)); return make.apply(this, arguments); };
+    });
+    // Towns, rooms and a cave: a room draws no emblem of its own, so it shows whether the town's are let go. The last town
+    // also asks for a picture that never comes, as a Knight's card art does when the player is offline.
+    const LAP = [['fire'], ['shadow'], ['wildlands'], ['fire', 'fire-shop'], ['wildlands', 'dewmoor'], ['ice'], ['wildlands', 'hollow-gaze']];
+    const forget = async () => { for (let k = 0; k < 4; k++) { await p.requestGC(); await p.waitForTimeout(50); } };
+    // Load, clean up and look in separate calls: a place just read stays alive until its own call ends.
+    for (let lap = 0; lap < 3; lap++) {
+      for (const [area, inside] of LAP) {
+        await p.evaluate(([a, n]) => { show(makeRun(a, n)); if (a === 'ice') w3._cutout('/img/not-there.webp', 3, 3, 1, 1); }, [area, inside || null]);
+        await p.waitForTimeout(60);
+      }
+      await forget(); out.push([await p.evaluate(() => left.filter(r => r.deref()).length), await mb()]);
+    }
+    const shapes = await p.evaluate(async () => {
+      show(makeRun('fire')); const n = [];
+      for (let i = 0; i < 6; i++) { w3.setFollower(['sundile', 'fawny'][i % 2], { id: 'x', rarity: 'COMMON' }); await new Promise(q => setTimeout(q, 120)); draw(); n.push(w3.renderer.info.memory.geometries); }
+      return n;
+    });
+    console.log('  old places alive / page MB after each lap:', out.map(q => q[0] + ' / ' + q[1].toFixed(1)).join(', '), '- shapes as the follower changes:', shapes.join(' '));
+    assert.equal(out[2][0], 0, 'old places are still held: ' + out.map(q => q[0]));
+    assert(out[2][1] - out[0][1] < 5, `the page grew ${(out[2][1] - out[0][1]).toFixed(1)} MB in two laps`);
+    assert(shapes[5] <= shapes[3], 'a follower leaves its shape behind: ' + shapes);
+  },
+
+  async 'the real page forgets places too, and after a battle'(b) {
+    const p = await b.newPage({ viewport: { width: 200, height: 420 } }), errors = [], cdp = await p.context().newCDPSession(p); p.on('pageerror', e => errors.push(e.message));
+    let run = { token: 'memory', area: 'wildlands', interior: 'hollow-gaze', phase: 'WORLD', playerName: 'Squire', gold: 10, level: 1, rooms: [], starterId: 'sundile', roster: [], story: { sparDone: true }, lootedChests: [], ambushCleared: ['hollow-gaze'], unlockedLandIds: ['fire'],
+      ralliedLandIds: [], clearedRivalLandIds: [], lands: [], currentLand: { name: 'Sanctuary', templeNext: 'SIEGE' }, wilds: { wildlands: [], cave: [{ id: 'wild-1', name: 'Wild 1' }] } };
+    await p.addInitScript(() => {
+      localStorage.setItem('sieglingsCampaignToken', 'memory');   // the first visit skips the title page as a battle return does; the later one is the page's own
+      if (!sessionStorage.getItem('begun')) { sessionStorage.setItem('begun', '1'); sessionStorage.setItem('sieglingsAdventureBattleLocation', JSON.stringify({ token: 'memory', area: 'hollow-gaze', player: { x: 560, y: 700, facing: 'up' }, at: Date.now() })); }
+    });
+    // Keep the map and what the page last gave it, so the laps below go through the page's own load.
+    await p.route('**/js/campaign-hd-map.js?*', async r => { const q = await r.fetch(); await r.fulfill({ response: q, body: (await q.text()) + '\n{const l=CampaignAdventureMap.prototype.load;CampaignAdventureMap.prototype.load=function(...a){window.__m=this;window.__a=a;const w=this.world3d;if(w&&w.scene)(window.__left=window.__left||[]).push(new WeakRef(w.scene));return l.apply(this,a)}}' }); });
+    await p.route('**/siege?campaign=1', r => r.fulfill({ contentType: 'text/html', body: '<title>battle</title>' }));
+    await p.route('**/api/**', r => {
+      const url = r.request().url(); if (url.includes('/options')) return r.fulfill({ json: { starters: [] } });
+      if (url.endsWith('/wild/start')) run = { ...run, phase: 'WILD_BATTLE' }; if (url.endsWith('/settle')) run = { ...run, phase: 'WORLD' }; return r.fulfill({ json: run });
+    });
+    const open = async () => { await p.goto(origin + '/campaign.html'); await p.waitForFunction(() => window.__m?.active && __m.hd && __m.area?.id === 'hollow-gaze', null, { timeout: 30000 }); };
+    const PLACES = [['fire'], ['shadow'], ['wildlands', 'dewmoor'], ['wildlands']], out = [];
+    const laps = async n => {
+      for (let i = 0; i < n; i++) {
+        for (const [area, interior] of PLACES) { await p.evaluate(([area, interior]) => { __m.load(__a[0], { ...__a[1], area, interior, currentLand: { name: area } }, __a[2]); }, [area, interior || null]); await p.waitForTimeout(250); }
+        for (let k = 0; k < 4; k++) { await p.requestGC(); await p.waitForTimeout(60); }
+        const h = await cdp.send('Runtime.getHeapUsage'); out.push([await p.evaluate(() => __left.filter(r => { const s = r.deref(); return s && s !== __m.world3d.scene; }).length), (h.usedSize + h.backingStorageSize) / 1048576]);
+      }
+    };
+    await open(); await laps(3);
+    // Back into the cave, up to its Siegeling, off to the battle and home again.
+    await p.evaluate(run => { __m.load(__a[0], run, __a[2]); const foe = __m.area.actors.find(a => a.act === 'wild-foe'); __m.player.x = foe.x; __m.player.y = foe.y + 14; __m.encounterDistance = 1e9; __m.stick = [0, 0]; __m.step(.001); __m.tryInteract(); }, run);
+    await p.waitForURL('**/siege?campaign=1', { timeout: 15000 }); await open(); await laps(3);
+    console.log('  old places alive / page MB after 4, 8, 12 places, then after a battle:', out.map(q => q[0] + ' / ' + q[1].toFixed(1)).join(', '));
+    [2, 5].forEach(i => { assert.equal(out[i][0], 0, 'the page still holds old places: ' + out.map(q => q[0])); assert(out[i][1] - out[i - 2][1] < 5, 'the page grows: ' + out.map(q => q[1].toFixed(1))); });
+    assert.deepEqual(errors.filter(e => !/^Transition was/.test(e)), []); await p.close();   // the browser's own note when a page is left mid fade
   },
 
   async 'emblems wear their own notch\'s colours'(b) {

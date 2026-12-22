@@ -184,3 +184,11 @@ Before and after sheets: `shots/stage2-cities.webp`, `stage2-wildlands.webp`, `s
 The first Wildlands load looked slow (1.4 s) only when it ran second, while the machine was still drawing the other page. Run first, it takes 494 and 574 ms against 434 to 553.
 
 Sheets: `shots/round2-gates.webp`, `round2-open-land.webp`, `round2-temples-gloamwood.webp`. The gates were also looked at in grey.
+
+# Round 3 (answering C's round 2 grade of 95.0)
+
+## Item 1: old places let go (landed)
+- All five of A's faults were checked in the code before acting and are fixed in `campaign-world3d.js`: `_treeMeshes` deleted (nothing read it), `_emblems` cleared per place, a failed picture drops its waiters and is asked for again in the next place, a swapped follower disposes its shape, materials and own strips, instanced meshes are disposed (also the big batch that is split into cells).
+- Two new cases in `campaign-world-detail-check.cjs`. "An old place can be forgotten": three laps of seven places, one with a picture that never comes. Old places alive 6, 11, 16 before, 0, 0, 0 now; page memory 58, 101, 144 MB before, 9.5, 9.9, 10.2 now. "The real page forgets places too, and after a battle": `campaign.html` itself, 12 places, a real wild battle and return, 12 more. Before 3, 7, 11 places and 53, 89, 125 MB, the same again after the battle; now 0 and 40 MB throughout.
+- `_treeMeshes`, `_emblems` and the failed-picture callback, put back one at a time, each fail it.
+- `performance.memory` was rounded in this browser, so the test asks the debugger for script heap plus shape data.

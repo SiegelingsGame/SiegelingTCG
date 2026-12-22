@@ -99,7 +99,7 @@
     ''
   ].join('\n');
   var MAP = [
-    // Bend the grid before reading it: a road that follows whole tiles comes out as a hand-cut strip.
+    // Bend the grid before reading it: a road that follows whole tiles comes out as a hand-cut strip. (roadAt repeats this bend.)
     'vec2 gw = vec2(gFold(vGround * .62), gFold(vGround.yx * .55 + 7.3)) * .42 + vec2(gFold(vGround.yx * 1.9 + 3.1), gFold(vGround * 2.1 + 5.7)) * .13;',
     'vec2 gp = (vGround + gw) / gSize;',
     'vec4 gm = texture2D(gMask, gp);',
@@ -140,6 +140,25 @@
     mat.extensions = { derivatives: true };   // fwidth on WebGL1 phones
     mat.userData.uniforms = uniforms;   // so textures can be freed with the scene (free, below)
     return mat;
+  }
+
+  /**
+   * Where the drawn road of a sheet really lies: returns (x, z) => 0..1, drawn as road above .47. It must stay the same sum
+   * as the first lines of MAP and gFold in the shader, and the blur in build(), or loose stones end up on the grass.
+   */
+  function roadAt(kinds, W, H) {
+    function fold(x, y) { return 0.5 * (Math.sin(x + 1.7 * Math.sin(y * 0.83)) + Math.sin(y * 1.13 + 1.9 * Math.sin(x * 0.71))); }
+    function is(x, z) { return kinds[Math.max(0, Math.min(H - 1, z)) * W + Math.max(0, Math.min(W - 1, x))] === 'road' ? 1 : 0; }
+    function soft(x, z) {
+      x = Math.max(0, Math.min(W - 1, x)); z = Math.max(0, Math.min(H - 1, z));
+      return (4 * is(x, z) + is(x - 1, z) + is(x + 1, z) + is(x, z - 1) + is(x, z + 1)) / 8;
+    }
+    return function (x, z) {
+      var u = x + fold(x * 0.62, z * 0.62) * 0.42 + fold(z * 1.9 + 3.1, x * 1.9 + 3.1) * 0.13 - 0.5;
+      var v = z + fold(z * 0.55 + 7.3, x * 0.55 + 7.3) * 0.42 + fold(x * 2.1 + 5.7, z * 2.1 + 5.7) * 0.13 - 0.5;
+      var i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j;   // between four tiles, as the card reads its mask
+      return (soft(i, j) * (1 - s) + soft(i + 1, j) * s) * (1 - t) + (soft(i, j + 1) * (1 - s) + soft(i + 1, j + 1) * s) * t;
+    };
   }
 
   /** Compile the patched shader once, off to the side: a phone whose driver refuses it must get the old tiles, not a black world. */
@@ -243,5 +262,5 @@
     to(world.sun.color, 'sun'); to(world.hemi.color, 'hemi'); to(world.scene.fog.color, 'fog'); to(world.scene.background, 'sky');
   }
 
-  root.CampaignWorldGround = { REGIONS: REGIONS, HOME: HOME, weights: weights, near: near, leaves: leaves, region: region, groundAt: groundAt, build: build, free: free, sheet: sheet, light: light, forceTiles: false, breakShader: '' };
+  root.CampaignWorldGround = { REGIONS: REGIONS, HOME: HOME, weights: weights, near: near, leaves: leaves, region: region, groundAt: groundAt, roadAt: roadAt, build: build, free: free, sheet: sheet, light: light, forceTiles: false, breakShader: '' };
 })(window);

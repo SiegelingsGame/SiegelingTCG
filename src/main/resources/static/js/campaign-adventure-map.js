@@ -96,15 +96,18 @@
     undead: ['#9fab9c','#7f8d86','#cbcbbd']
   };
 
-  function paintAtlasGround(ctx, atlas, id, size) {
+  /** The 3D view wants only the closed squares, with holes where its streets run. The flat view (whole) prints one unbroken sheet. */
+  function paintAtlasGround(ctx, atlas, id, size, whole) {
     const [base, low, high] = ATLAS_GROUND[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
     ctx.save();
-    ctx.beginPath();
-    atlas.grid.forEach((row,r)=>[...row].forEach((code,c)=>{
-      if (code==='#'&&!lots.has(r+','+c)) ctx.rect(c*span,r*span,span,span);
-    }));
-    ctx.clip();
-    ctx.fillStyle=base; ctx.fillRect(0,0,size,size);
+    if (!whole) {
+      ctx.beginPath();
+      atlas.grid.forEach((row,r)=>[...row].forEach((code,c)=>{
+        if (code==='#'&&!lots.has(r+','+c)) ctx.rect(c*span,r*span,span,span);
+      }));
+      ctx.clip();
+      ctx.fillStyle=base; ctx.fillRect(0,0,size,size);
+    }
     // Broad overlapping pools of colour are independent of the collision grid.
     for (let i=0;i<29;i++) {
       const x=((i*397+83)%863)/863*size, y=((i*499+17)%857)/857*size, r=(.072+(i%5)*.032)*size;
@@ -116,9 +119,10 @@
     // The water is printed on the same sheet; the bridges stay as existing scenery.
     if (id==='ice'||id==='wind') {
       const col=id==='ice'?6:8, first=id==='ice'?3:4, last=id==='ice'?8:9, x=(col+.5)*span;
-      ctx.beginPath(); ctx.moveTo(x-span*.12,first*span);
-      ctx.bezierCurveTo(x+span*.23,(first+1.6)*span,x-span*.28,(last-1.5)*span,x+span*.07,(last+1)*span);
-      ctx.lineWidth=span*.76; ctx.lineCap='round'; ctx.strokeStyle=id==='ice'?'#80b7cc':'#699f9e'; ctx.stroke();
+      const river=new Path2D(); river.moveTo(x-span*.12,first*span);
+      river.bezierCurveTo(x+span*.23,(first+1.6)*span,x-span*.28,(last-1.5)*span,x+span*.07,(last+1)*span);
+      ctx.lineWidth=span*.76; ctx.lineCap='round'; ctx.strokeStyle=id==='ice'?'#80b7cc':'#699f9e'; ctx.stroke(river);
+      if (whole) atlas.river=river;
       ctx.strokeStyle='#d8edf087'; ctx.lineWidth=span*.045;
       for(let r=first;r<=last;r++) {
         const y=(r+.45)*span, off=(r%3-1)*span*.13;
@@ -142,6 +146,34 @@
         ctx.stroke();
       }
     }
+    ctx.restore();
+  }
+
+  const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+
+  /** Flat view: where Bob may walk, as one paler cut sheet with round corners. Its edge lies on the collision squares' edge. */
+  function paintAtlasFloor(ctx, atlas, id, bottom) {
+    const [ground, low, light] = ATLAS_GROUND[id], P = ATLAS_PITCH, IN = 22, open = new Path2D();
+    const walk = (r, c) => !!atlasWalk(atlas.grid[r]?.[c]);
+    atlas.grid.forEach((row, r) => [...row].forEach((code, c) => {
+      if (!walk(r, c)) return;
+      const x = c * P + IN, y = r * P + IN, side = P - IN * 2;
+      // Below the gate the sheet runs off the page, as the road does.
+      open.rect(x, y, side, code === 'G' ? bottom - y : walk(r + 1, c) ? P : side);
+      if (walk(r, c + 1)) open.rect(x, y, P, side);
+      if (walk(r, c + 1) && walk(r + 1, c) && walk(r + 1, c + 1)) open.rect(x, y, P, P);
+    }));
+    // A closed square's own corner, where three open ones meet round it, is cut round as well.
+    for (let r = 1; r < 11; r++) for (let c = 1; c < 11; c++) for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+      const round = [[0, 0], [0, 1], [1, 0], [1, 1]].every(([y, x]) => walk(r - 1 + y, c - 1 + x) === !(y === dr && x === dc));
+      if (!round) continue;
+      const sx = dc ? 1 : -1, sy = dr ? 1 : -1, x = c * P - sx * IN, y = r * P - sy * IN, R = 52;
+      open.moveTo(x, y); open.lineTo(x + sx * R, y); open.arcTo(x, y, x, y + sy * R, R); open.closePath();
+    }
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = low; ctx.lineWidth = 52; ctx.stroke(open);
+    ctx.strokeStyle = ctx.fillStyle = mixHex(ground, light, .42); ctx.lineWidth = 42; ctx.stroke(open); ctx.fill(open);
     ctx.restore();
   }
 
@@ -953,7 +985,9 @@
 
     paintTerrain() {
       const ctx = this.terrainCtx;
-      const [ground, light, road, dark] = PALETTES[this.area.palette] || PALETTES.city;
+      let [ground, light, road, dark] = PALETTES[this.area.palette] || PALETTES.city;
+      // A town's open land is the same colour here as in the 3D view; only its road colour is the flat view's own.
+      if (this.area.atlas) [ground, dark, light] = ATLAS_GROUND[this.area.id];
       const wild = this.area.id === 'wildlands';
       const { width, height } = this.area;
       if (this.area.indoor) {
@@ -999,8 +1033,14 @@
         ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 2);
       }
 
+      if (this.area.atlas) {
+        paintAtlasGround(ctx, this.area.atlas, this.area.id, width, true);
+        paintAtlasFloor(ctx, this.area.atlas, this.area.id, height + TERRAIN_MARGIN);
+      }
+      // Drawing only: past the gate the road runs off the page, as it does in the 3D view.
+      const roads = this.area.atlas ? this.area.roads.concat([[this.area.atlas.pins.G, [this.area.atlas.pins.G[0], height + TERRAIN_MARGIN]]]) : this.area.roads;
       const routes = new Path2D();
-      this.area.roads.forEach(points => {
+      roads.forEach(points => {
         points.forEach(([x, y], i) => i ? routes.lineTo(x, y) : routes.moveTo(x, y));
       });
       ctx.lineJoin = ctx.lineCap = 'round';
@@ -1012,16 +1052,6 @@
           ctx.stroke(routes);
         });
 
-      if (this.area.atlas) {
-        const {bridges}=this.area.atlas;
-        paintAtlasGround(ctx,this.area.atlas,this.area.id,width);
-        bridges.forEach(([r,c])=>{
-          const [x,y]=atlasCenter(r,c);
-          ctx.fillStyle='#648da0'; ctx.fillRect(x-55,y-28,110,56);
-          ctx.fillStyle='#a98257'; ctx.fillRect(x-43,y-28,86,56);
-          ctx.fillStyle='#e4c296'; for(let k=-24;k<26;k+=8) ctx.fillRect(x-43,y+k,86,2);
-        });
-      }
       if (this.area.lanes) {
         const lanes = new Path2D();
         this.area.lanes.forEach(points => {
@@ -1047,7 +1077,7 @@
         // Stagger the paving across the full road network, including intersections.
         for (let y = 174; y < height + 95; y += 17) {
           for (let x = 142 + (y % 2) * 13; x < width - 110; x += 28) {
-            if (!isOnRoad(this.area.roads, x + 13, y + 7, roadWidth / 2 - 15)) continue;
+            if (!isOnRoad(roads, x + 13, y + 7, roadWidth / 2 - 15)) continue;
             const sy = y + random() * 2;
             ctx.fillStyle = '#604e3d38';
             ctx.beginPath();
@@ -1067,8 +1097,13 @@
         for (let x = -64; x < width + 70; x += 25) {
           const gx = x + random() * 24;
           const gy = y + random() * 22;
-          if (random() < .36 || isOnRoad(this.area.roads, gx, gy, roadWidth / 2 + 11)
+          if (random() < .36 || isOnRoad(roads, gx, gy, roadWidth / 2 + 11)
               || (this.area.lanes && isOnRoad(this.area.lanes, gx, gy, 23))) continue;
+          if (this.area.atlas?.river) {   // no grass on open water; a bridge or floor over it keeps its own
+            const [r, c] = [Math.floor(gy / ATLAS_PITCH), Math.floor(gx / ATLAS_PITCH)];
+            ctx.lineWidth = ATLAS_PITCH * .76;
+            if (!atlasWalk(this.area.atlas.grid[r]?.[c]) && ctx.isPointInStroke(this.area.atlas.river, gx + TERRAIN_MARGIN, gy + TERRAIN_MARGIN)) continue;
+          }
           const accent = (wild ? trailAt(gx, gy) : null)?.colors[1] || light;
           const size = .45 + random() * .65;
           const lean = random() * 8 - 4;
@@ -1084,8 +1119,17 @@
           ctx.fill();
         }
       }
-      // after the paving and the tufts, so nothing is laid over the emblem
-      if (this.area.atlas) paintCityEmblem(ctx, ...this.area.atlas.pins.C, 56, this.area.id);
+      // after the paving and the tufts, so nothing is laid over a bridge or the emblem
+      if (this.area.atlas) {
+        const {bridges}=this.area.atlas;
+        bridges.forEach(([r,c])=>{
+          const [x,y]=atlasCenter(r,c);
+          ctx.fillStyle='#648da0'; ctx.fillRect(x-55,y-28,110,56);
+          ctx.fillStyle='#a98257'; ctx.fillRect(x-43,y-28,86,56);
+          ctx.fillStyle='#e4c296'; for(let k=-24;k<26;k+=8) ctx.fillRect(x-43,y+k,86,2);
+        });
+        paintCityEmblem(ctx, ...this.area.atlas.pins.C, 56, this.area.id);
+      }
       ctx.restore();
 
       const groves = this.area.trees?.slice() || [[55, 85], [241, 112], [411, 101], [695, 111], [896, 126], [1053, 89],
@@ -1217,7 +1261,7 @@
       if (this.terrainDirty) this.paintTerrain();
       const ctx = this.ctx;
       ctx.setTransform(pixels, 0, 0, pixels, 0, 0);
-      ctx.fillStyle = this.area.indoor ? this.backdrop() : (PALETTES[this.area.palette] || PALETTES.city)[3];
+      ctx.fillStyle = this.area.indoor ? this.backdrop() : this.area.atlas ? ATLAS_GROUND[this.area.id][1] : (PALETTES[this.area.palette] || PALETTES.city)[3];
       ctx.fillRect(0, 0, width, height);
       ctx.save();
       ctx.scale(scale, scale);
@@ -1284,7 +1328,7 @@
         return;
       }
       if (actor.objective) {
-        if (actor.objective === 'crate') CampaignRooms.prop(ctx, { art: 'crate', w: 46 }, x, y, null, this.clock);
+        if (actor.objective === 'crate') CampaignWayside.flat(ctx, { kind: 'parcel' }, x, y);
         else this.paintProp(ctx, { art: 'waystone', w: 48, h: 52 }, x, y);
         return;
       }
