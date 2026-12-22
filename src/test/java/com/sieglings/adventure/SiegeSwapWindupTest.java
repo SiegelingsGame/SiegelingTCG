@@ -44,6 +44,7 @@ class SiegeSwapWindupTest {
         siegeService.enterNode(token, run.reachableNodeIds().stream().findFirst().orElseThrow());
         SiegeBattle battle = run.getBattle();
         assertNotNull(battle, "row 0 is a battle node");
+        SiegeStarterTestSupport.shakeOffOpeningTurn(run);
 
         List<Combatant> allies = battle.living(Side.PLAYER);
         if (allies.size() < 2) return; // a solo warband has nobody to trade notches with
@@ -56,7 +57,7 @@ class SiegeSwapWindupTest {
         SiegeCard card = new SiegeCard("swap-card-1", mover.getId(), swap);
         battle.getHand().add(card);
 
-        Map<String, Object> after = siegeService.playCard(token, card.getInstanceId(), partner.getId());
+        Map<String, Object> after = SiegeStarterTestSupport.play(siegeService, token, card, partner);
 
         List<String> types = events(after).stream().map(e -> String.valueOf(e.get("type"))).toList();
         int windup = types.lastIndexOf("swapStart");
