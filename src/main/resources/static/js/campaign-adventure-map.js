@@ -229,7 +229,9 @@
       props.push({ ...prop(x,y,'atlas-setpiece',110,86), token:k, name:names[k] });
     }
     return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true, outerCity:!!road.outer,
-      atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads, trees };
+      atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads,
+      // In the Elder towns nothing stands between the camera and the temple door; the older towns keep every tree they had.
+      trees: ELDER_ATLAS[id] ? trees.filter(t => !(Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230)) : trees };
   }
 
   // The Wildlands are a long route: cities sit far apart, with caves, meadows and hamlets between them.
