@@ -9,6 +9,8 @@ import com.sieglings.model.GameState;
 import com.sieglings.model.SieglingCard;
 import com.sieglings.model.SpellCard;
 import com.sieglings.model.TrapCard;
+import com.sieglings.persistence.entity.AccountUser;
+import com.sieglings.service.AccountService;
 import com.sieglings.service.GameService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +40,32 @@ class GauntletServiceTest {
 
     private GauntletRun newRun() {
         return gauntlet.start(null, "Tester", "deck_fire_earth", "squire-bob");
+    }
+
+    /** Same rule as the Battle Table: without an account, only the server's guest knight. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void guestsCanOnlyLeadWithSquireBob() {
+        List<Map<String, Object>> knights = (List<Map<String, Object>>) gauntlet.options(null).get("knights");
+        assertTrue(knights.size() > 1, "the other knights stay listed, shown as locked");
+        assertEquals(List.of(AccountService.GUEST_KNIGHT_ID), knights.stream()
+                .filter(k -> !Boolean.TRUE.equals(k.get("locked"))).map(k -> k.get("id")).toList());
+
+        for (String id : List.of("pyla", "ser-airek")) {
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                    () -> gauntlet.start(null, "Tester", "deck_fire_earth", id));
+            assertTrue(refused.getMessage().contains("Squire Bob"), refused.getMessage());
+        }
+        assertEquals(AccountService.GUEST_KNIGHT_ID, newRun().knightId);
+    }
+
+    @Test
+    void signedInPlayersKeepTheFreeKnights() {
+        AccountUser user = new AccountUser();
+        user.setId("gauntlet-tester");
+        for (String id : List.of("squire-bob", "pyla", "ser-airek")) {
+            assertEquals(id, gauntlet.start(user, "Tester", "deck_fire_earth", id).knightId);
+        }
     }
 
     @Test
