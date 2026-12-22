@@ -5538,6 +5538,8 @@ public class SiegeService {
         m.put("lantern", serializeLantern(run));
         m.put("watcher", serializeWatcher(run));
         m.put("mapEvent", run.getMapEvent());
+        // Said on the map, so nobody walks to a forge they cannot pay.
+        m.put("smithCost", SMITH_UPGRADE_COST);
 
         List<Map<String, Object>> rewards = new ArrayList<>();
         for (RewardOption option : run.getPendingRewards()) {

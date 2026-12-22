@@ -141,7 +141,7 @@
     ['EVENT', 'Event', 'An encounter with a choice; outcomes vary.'],
     ['RIFT', 'Rift', 'A rare portal. Step through for a random new Land, or travel past to stay.'],
     ['BROKER', 'Broker', 'Recruit or hire an extra Siegeling for the run.'],
-    ['SMITH', 'Smith', 'Forge and upgrade gear for the warband.'],
+    ['SMITH', 'Smith', 'Chisel a card into a stronger one, or scrap one.'],
     ['CARAVAN', 'Caravan', 'Trade goods and buy items with run gold.'],
     ['BOSS', 'Siegelord', 'The stage boss. Clearing it ends the stage.']
   ];
