@@ -40,6 +40,7 @@ class SiegeLedgerAmountsTest {
         SiegeRun run = siegeService.lookup(token).orElseThrow();
         siegeService.enterNode(token, run.reachableNodeIds().stream().findFirst().orElseThrow());
         assertNotNull(run.getBattle(), "row 0 is a battle node");
+        SiegeStarterTestSupport.shakeOffOpeningTurn(run);
         return token;
     }
 
@@ -55,7 +56,7 @@ class SiegeLedgerAmountsTest {
         if (attack == null) return; // an opening hand with no attack has nothing to prove here
         Combatant foe = battle.living(Side.ENEMY).getFirst();
 
-        Map<String, Object> after = siegeService.playCard(token, attack.getInstanceId(), foe.getId());
+        Map<String, Object> after = SiegeStarterTestSupport.play(siegeService, token, attack, foe);
         Map<String, Object> row = turnLog(after).stream()
                 .filter(e -> attack.getSpec().name().equals(e.get("card")))
                 .reduce((a, b) -> b).orElseThrow();
@@ -76,7 +77,7 @@ class SiegeLedgerAmountsTest {
         Combatant foe = battle.living(Side.ENEMY).getFirst();
         String foeName = foe.getName();
 
-        Map<String, Object> after = siegeService.playCard(token, attack.getInstanceId(), foe.getId());
+        Map<String, Object> after = SiegeStarterTestSupport.play(siegeService, token, attack, foe);
         Map<String, Object> row = turnLog(after).stream()
                 .filter(e -> attack.getSpec().name().equals(e.get("card")))
                 .reduce((a, b) -> b).orElseThrow();
