@@ -593,6 +593,18 @@ class SiegeMapNavigationTest {
         assertNull(((Map<?, ?>) serialized(run).get("watcher")).get("levelAim"), "nobody measured a fourth Land");
     }
 
+    @Test
+    void theMapCountsTheFallenBeforeABoss() throws Exception {
+        SiegeRun run = run(start());
+        assertEquals(0, ((Map<?, ?>) serialized(run).get("watcher")).get("fallen"));
+        run.getParty().getFirst().setHp(0);
+        Map<?, ?> watcher = (Map<?, ?>) serialized(run).get("watcher");
+        assertEquals(1, watcher.get("fallen"), "the level only averages the living, so an empty place needs its own count");
+        assertEquals(run.getParty().size(), watcher.get("warbandSize"));
+        run.setBossKills(3);
+        assertEquals(1, ((Map<?, ?>) serialized(run).get("watcher")).get("fallen"), "and it counts in every Land");
+    }
+
     // ---- helpers ------------------------------------------------------------------------
 
     private Map<String, Object> start() {

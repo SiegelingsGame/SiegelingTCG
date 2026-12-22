@@ -356,6 +356,8 @@ async function checkSecondLand(browser, size) {
     if (s && land(s) === 0 && !seen.boss) {
       await openPage(token, 'mapScreen');
       await tapCard(s.map.find(n => n.reachable && n.type === 'BOSS').id);
+      const down = s.party.filter(a => !a.alive).length, tray = await p.locator('#nodePreview').textContent();
+      expect(new RegExp(down + ' of ' + s.party.length + ' Siegelings ha(s|ve) fallen').test(tray) === down > 0, 'the boss\'s tray counts the fallen (' + down + '): ' + tray);
       await p.evaluate(() => {
         window.__hits = {}; window.__said = '';
         const words = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };

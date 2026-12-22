@@ -5616,6 +5616,9 @@ public class SiegeService {
         m.put("sealHealthPct", SiegeTuning.SEAL_BOSS_HP_PCT);
         m.put("sealAttack", SiegeTuning.SEAL_BOSS_ATTACK);
         m.put("sealsOnBoard", SiegeTuning.SEALS_ON_BOARD);
+        // An empty place in the warband shows in no average, and it hurts in every Land.
+        m.put("warbandSize", run.getParty().size());
+        m.put("fallen", (int) run.getParty().stream().filter(ally -> !ally.isAlive()).count());
         // Battlegrounds squads arrive already levelled, and its foes scale to them.
         int aim = run.isBattlegrounds() ? 0 : SiegeTuning.bossLevel(run.getBossKills());
         if (aim > 0) {

@@ -9418,12 +9418,18 @@
   }
   function span(left) { return left.min === left.max ? String(left.min) : left.min + ' to ' + left.max; }
 
-  /** The warning a short road owes the player; empty when the warband is up to this boss. */
-  function levelWarning(run) {
-    var w = run.watcher || {};
-    if (!w.levelAim || w.warbandLevel >= w.levelAim) return '';
-    return '<div class="sfab-road is-warn">' + SFAB_ICON.warn + '<span><b>Your warband is level ' + w.warbandLevel + '</b>' +
-      '<small>Aim for level ' + w.levelAim + ' before this boss.</small></span></div>';
+  /** What is wrong with the warband that stands before this boss: fallen, too low, or both. Empty when it is ready. */
+  function weakWarning(run, atBoss) {
+    var w = run.watcher || {}, low = w.levelAim && w.warbandLevel < w.levelAim, title, more;
+    if (w.fallen) {
+      title = w.fallen + ' of ' + w.warbandSize + ' Siegelings ' + (w.fallen === 1 ? 'has' : 'have') + ' fallen';
+      more = low ? 'Those standing are level ' + w.warbandLevel + '. Aim for ' + w.levelAim + ' before this boss.'
+        : atBoss ? 'You would meet this boss short-handed.' : 'A camp can revive them for gold.';
+    } else if (low) {
+      title = 'Your warband is level ' + w.warbandLevel;
+      more = 'Aim for level ' + w.levelAim + ' before this boss.';
+    } else return '';
+    return '<div class="sfab-road is-warn">' + SFAB_ICON.warn + '<span><b>' + title + '</b><small>' + more + '</small></span></div>';
   }
 
   /** The lantern's gift in a fight it showed. */
@@ -9436,7 +9442,7 @@
     var kind = window.SiegeBoard.roadTo(n.id);
     if (kind === 'pass') {
       return '<div class="sfab-road is-pass">' + SFAB_ICON.pass + '<span><b>Shortcut: skips 1 stop</b>' +
-        '<small>You give up that stop\'s XP, gold and drops.</small></span></div>' + levelWarning(run);
+        '<small>You give up that stop\'s XP, gold and drops.</small></span></div>' + weakWarning(run);
     }
     // A face-down card's tray already holds the two prices and the lantern, so there it is one line.
     return kind !== 'side' ? '' : '<div class="sfab-road is-side">' + SFAB_ICON.side + '<span><b>Side road: 1 stop more</b>' +
@@ -9528,7 +9534,7 @@
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(held) + '</div>' +
         '<div class="sfab-move-desc">Every step onto a face-down card gives it one more seal: +' + w.sealHealthPct + '% health and +' + w.sealAttack + ' attack.</div></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(w.name + ' ' + w.habitText) + '.</div>' +
-        '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' + levelWarning(run);
+        '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' + weakWarning(run);
   }
 
   function onMapNodeTap(n, byKeyboard) {
@@ -9621,7 +9627,7 @@
         ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal. You take the item inside, and ' + esc((run.watcher && run.watcher.name) || 'the boss') + ' loses that seal’s strength.'
         : esc(legend[2] || 'An unmarked stop.') + (boss && boss.seals
           ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '')) + '</div></div>') +
-      litHtml(n, run) + roadHtml(n, run) +
+      litHtml(n, run) + roadHtml(n, run) + (boss ? weakWarning(run, true) : '') +
       // Past the boss lies another Land, which nobody has seen yet.
       (next.length && n.type !== 'BOSS' ? '<p class="sfab-leads' + (hidden ? ' is-dark' : '') + '">' + (left && left.max > 2 ? 'Boss ' + span({ min: left.min - 1, max: left.max - 1 }) + ' stops on. ' : '') + 'Leads to ' + stopNames(next) + '</p>' : '');
     panel.classList.remove('hidden');
