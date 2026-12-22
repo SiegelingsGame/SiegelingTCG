@@ -486,7 +486,7 @@
     var battle = run.battle || {};
     var screen = document.body.dataset.screen || 'loadingScreen';
     var visibleChoices = [];
-    var choiceRoots = ['campGrid', 'cacheOptions', 'brokerGrid', 'smithGrid', 'caravanGrid', 'eventChoices', 'rewardGrid'];
+    var choiceRoots = ['campGrid', 'campServices', 'cacheOptions', 'brokerGrid', 'smithGrid', 'caravanGrid', 'eventChoices', 'rewardGrid'];
     choiceRoots.forEach(function (id) {
       var root = $(id);
       if (!root || root.closest('.hidden')) return;
@@ -3842,7 +3842,8 @@
       cart.setAttribute('aria-label', shopOptions.length ? 'Checkpoint healing cart: open the shop' : 'Checkpoint healing cart');
     }
 
-    var grid = $('campGrid'); grid.innerHTML = '';
+    var grid = $('campGrid'), services = $('campServices');
+    grid.innerHTML = ''; services.innerHTML = '';
     if (inShop || inBroker) {
       (inShop ? shopOptions : brokerOptions).forEach(function (opt) {
         renderCampOption(grid, opt, inShop ? 'Wandering Trader' : 'Siegeling Broker', inShop ? '🛒' : '🐾');
@@ -3852,8 +3853,11 @@
     options.filter(function (opt) { return campOptionGroup(opt) === 'CAMP'; }).forEach(function (opt) {
       renderCampOption(grid, opt, 'Rest Camp', '🏕️');
     });
-    if (shopOptions.length) renderCampService(grid, 'SHOP', shopOptions);
-    if (brokerOptions.length) renderCampService(grid, 'BROKER', brokerOptions);
+    // The trader and broker stand apart from the fire's own choices, so a long row of those never hides them.
+    if (shopOptions.length) renderCampService(services, 'SHOP', shopOptions);
+    if (brokerOptions.length) renderCampService(services, 'BROKER', brokerOptions);
+    // Side by side, the two groups share the width by how many cards each holds.
+    [grid, services].forEach(function (host) { host.style.setProperty('--cards', host.children.length); });
   }
 
   function campChoose(optionId, resultTitle, resultIcon, learnerId) {
