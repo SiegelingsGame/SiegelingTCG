@@ -39,6 +39,7 @@ class SiegeLevelUpAmpTest {
         SiegeRun run = siegeService.lookup(token).orElseThrow();
         siegeService.enterNode(token, run.reachableNodeIds().stream().findFirst().orElseThrow());
         assertNotNull(run.getBattle(), "row 0 is a battle node");
+        SiegeStarterTestSupport.shakeOffOpeningTurn(run);
         return token;
     }
 
@@ -234,7 +235,7 @@ class SiegeLevelUpAmpTest {
                         null, 0, AmpRider.HEAL, SiegeTuning.AMP_SWAP_HEAL));
         battle.getHand().add(amped);
 
-        siegeService.playCard(token, amped.getInstanceId(), partner.getId());
+        SiegeStarterTestSupport.play(siegeService, token, amped, partner);
 
         assertTrue(mover.getHp() > moverHp, "the HEAL rider must heal the mover: " + moverHp + " -> " + mover.getHp());
         assertTrue(partner.getHp() > partnerHp,

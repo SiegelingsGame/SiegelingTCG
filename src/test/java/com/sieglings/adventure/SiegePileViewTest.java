@@ -36,6 +36,7 @@ class SiegePileViewTest {
         SiegeRun run = siegeService.lookup(token).orElseThrow();
         siegeService.enterNode(token, run.reachableNodeIds().stream().findFirst().orElseThrow());
         assertNotNull(run.getBattle(), "row 0 is a battle node");
+        SiegeStarterTestSupport.shakeOffOpeningTurn(run);
         return token;
     }
 
@@ -84,8 +85,8 @@ class SiegePileViewTest {
         // A starter hand can swallow the whole deck, so play a card to be sure
         // there is something in each list worth reading.
         SiegeCard played = ordinaryPlays(battle, 1, false).getFirst();
-        String foe = battle.living(Side.ENEMY).getFirst().getId();
-        siegeService.playCard(token, played.getInstanceId(), foe);
+        Combatant foe = battle.living(Side.ENEMY).getFirst();
+        SiegeStarterTestSupport.play(siegeService, token, played, foe);
 
         Map<String, Object> b = battle(siegeService.state(token));
         List<Map<String, Object>> deck = pile(b, "deck");
@@ -128,10 +129,10 @@ class SiegePileViewTest {
         String token = startRunInBattle();
         SiegeRun run = siegeService.lookup(token).orElseThrow();
         SiegeBattle battle = run.getBattle();
-        String foe = battle.living(Side.ENEMY).getFirst().getId();
+        Combatant foe = battle.living(Side.ENEMY).getFirst();
         List<SiegeCard> plays = ordinaryPlays(battle, 2, false);
         assertEquals(2, plays.size(), "the warband carries at least two ordinary moves");
-        for (SiegeCard c : plays) siegeService.playCard(token, c.getInstanceId(), foe);
+        for (SiegeCard c : plays) SiegeStarterTestSupport.play(siegeService, token, c, foe);
 
         List<Map<String, Object>> discard = pile(battle(siegeService.state(token)), "discard");
         assertEquals(run.getBattle().getDiscard().size(), discard.size());
