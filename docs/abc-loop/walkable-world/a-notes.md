@@ -329,6 +329,8 @@ Caravan: striped cloth and wheel marks, with small flags for the eight realms re
 
 ## 9. Teach B, in build order
 
+*Round 2 update: slices 0 to 6 are built. The current list is "R2.8 Teach B, round 2" near the end; the rules below still apply.*
+
 Put new work in new ES5 modules (for example `campaign-world-ground.js`, `-rooms-kit.js`, `-landmarks.js`), called from
 one-line hooks. PR 1419 adds 148 lines to `campaign-world3d.js` and PR 1432 bumps the same `?v=` numbers.
 
@@ -445,3 +447,305 @@ the biggest wow but the most new art.
 4. How dark may Gloamwood be? Default: dusk, never night.
 5. Should winning a realm change its city (lights, bunting)? Default: a small sign only.
 6. Can someone try each slice on a real iPhone? Default: ship slice 1 by itself and ask for that check.
+
+---
+
+# Round 2 additions
+
+Written after C's round 1 grade (91.5). Labels as before: **[Read]**, **[Code]**, **[Measured]**, **[Inference]**.
+Measured on a private copy of commit 53cac5a4 at 390x844, software rendering.
+
+Pictures (before on top, prototype below): `shots/a-r2-gates.webp`, `shots/a-r2-open-land.webp`, `shots/a-r2-gloamwood.webp`.
+Scratch code: `a-r2-prototype.diff`. Picture ruler: `calm.py`.
+
+## R2.0 The short version
+
+| Gap | Cause found | Tried | Result |
+|---|---|---|---|
+| Gate edge | The map simply stops. Beyond it lies one plain plane, 0.6 lower | A second sheet of the *same* soft ground outside the gate, with road and dressing | Biggest blank patch in the lower third: 15-26% down to 2-6% in all 12 cities |
+| Open country | Nothing is grouped; loose beads and single tufts | 669 groups in five regional sets, plus the open country's own | Blank share 37-57% down to 23-35% |
+| Gloamwood | Ground, trees, landmark and paving are all violet | Dusk sage ground, paler paving, lighter crowns | Landmark against ground: colour difference 35 to 56 |
+| Paving seams | Every tile shows the *same quarter* of a texture, so neighbours never match | One 4x4-tile sheet, laid by world position | Step across a tile edge: 50 down to 10 (inside a stone sheet: 7-8). Loads faster too |
+
+## R2.1 New sources, all fetched and read
+
+29. [80.lv, vegetation tips for shooters](https://80.lv/articles/level-design-tips-for-placing-vegetation-in-fast-paced-multiplayer-shooters)
+    [Read]. "Small objects should be grouped with larger ones to create clear, larger shapes"; many bushes and grass planted
+    apart make "visual noise"; keep a zone clear where players must be seen; use no more than three size groups.
+    **This names our problem exactly:** beads, tufts and rocks, each on its own.
+30. [Game Developer, building forests](https://www.gamedeveloper.com/art/art-tips-for-building-forests) [Read]. "Resist the
+    urge to scatter foliage and trees evenly"; cluster boldly and leave other parts "practically barren". Small plants at
+    the foot of big ones also hide ugly joins with the ground.
+31. [Foundry dev blog 46](https://www.paradoxinteractive.com/games/foundry/news/dev-blog-46-force-of-nature) [Read]. Layered
+    noise: one mask for clearings, one for grass clumps, a third inside it for flower clumps. A very broad light/dark noise
+    helps "break up the underlying tiling terrain textures".
+32. [80.lv, Simon Barle on vegetation](https://80.lv/articles/tips-on-utilizing-vegetation-in-game-scenes) [Read]. A few large
+    "anchor" plants with small ones around them; real triangles are usually cheaper than stacked see-through cards.
+33. [80.lv, Dorfromantik](https://80.lv/articles/how-dorfromantik-expands-its-cozy-world-through-minimalist-design) [Read].
+    "we regularly check everything in grayscale to validate the value structure"; "Readability through value and then add
+    atmosphere and emotion through hue and saturation". They also watch for "too much visual noise".
+34. [Game Developer, Bloodless](https://www.gamedeveloper.com/art/deep-dive-behind-the-starkly-stylish-art-direction-of-bloodless)
+    [Read]. Seven shades for scenery plus five accent colours "that were not affected by lighting".
+35. [Wayline, limited palettes](https://www.wayline.io/blog/limited-color-palettes-game-art) [Read]. If all colours are close
+    in brightness, "the image will appear flat and lack depth". A general guide, not a game team's account.
+36. [Game Developer, composition in level design](https://www.gamedeveloper.com/design/composition-in-level-design) [Read].
+    Foreground is "commonly overlooked in games" and should frame the main subject and relate to it. Plan the picture for a
+    known standing point, the "observation spot". Our arrival tile is one.
+37. [Unity, level design basics](https://unity.com/blog/level-design-basics) and
+    [Game Developer, Ethan Carter](https://www.gamedeveloper.com/design/guiding-the-player-leading-lines-in-quot-the-vanishing-of-ethan-carter-quot-)
+    [Read]. Hedge rows, a change of floor and road markings lead the eye. Unity adds that a line only guides when there is a
+    choice, so outside our gate the road is for *finishing the picture*, not guidance.
+38. [Model Rail, planning a model scene](https://pocketmags.com/model-rail-magazine/nov-24/articles/how-to-plan-set-up-a-model-scene)
+    [Read, free part only]. Plan the backdrop early, with the scenery; hide what the viewer does not need to see.
+39. [GamesRadar, A Short Hike's developer](https://www.gamesradar.com/games/open-world/a-short-hike-dev-says-wheres-waldo-moments-like-zelda-breath-of-the-wilds-korok-seeds-help-to-stop-you-getting-too-bored-when-traveling-around-in-open-world-games)
+    [Read]. Small finds "stop you getting too bored" or "post a question: what's around that corner?"
+40. [Eurogamer, Tearaway](https://www.eurogamer.net/tearaway-review) [Read]. The rustle of paper sells the world; objects
+    that respond to touch are praised, but piling on inputs "becomes a frustrating fumble". So: small and automatic.
+41. [Godot Shaders, texture without repeats](https://godotshaders.com/shader/seamless-texture-sampler-without-repeating-patterns-tiling/)
+    and [Wikipedia, Wang tiles](https://en.wikipedia.org/wiki/Wang_tile) [Read]. Two known cures for repeats: two reads of the
+    texture chosen by noise, or tiles with matching edges. I tried neither; world-position mapping was enough.
+
+**Not read, so not cited:** trains.com scenery articles (refused), Inigo Quilez's texture-repetition page (not found) and Tuts+
+on vistas (refused). I found no source about pop-up book base edges, and no A Short Hike or Animal Crossing talk on ground
+cover. The edge composition below is therefore my design, built on 36-38.
+
+## R2.2 The ruler: `calm.py`
+
+"Calm" means a small neighbourhood (about 5% of the picture's width) where neither light nor colour changes noticeably.
+The script gives the calm share and the biggest calm rectangle, for the whole picture and the lower third.
+Sanctuary's plaza, the best place in the game, is 7% calm.
+
+It measures emptiness, not beauty: noise would pass. Always look at the pictures too. Small tufts break a rectangle, so in
+open country use the calm *share* and the group count.
+
+## R2.3 Outside the gate (fix 2)
+
+**Before** [Measured]. Bob arrives in the middle of the screen, about 2.5 tiles inside the map's end. The screen shows some
+7 tiles south of him, so everything below the gate is the plain plane from `_ground` ("Outer ground beyond the map edge").
+
+**Composition** (bottom of the screen upward)
+1. **Torn edge.** The town's own ground runs 1-3 tiles past the gate and ends in an uneven cut with a shadow.
+2. **Outside land** in a neighbouring tone: the town's ground mixed about 28% toward the Wildlands' `#a5bd62`.
+3. **Road**, 3 tiles wide, starting under the gate and bending gently one way until it leaves the bottom of the picture. Add
+   broken wheel marks and about 25 pebbles, or the road itself becomes the next blank patch.
+4. **Two low fences** on the first 3-7 tiles; one side stops early, so it does not look like a corridor.
+5. **Staggered groups**, left and right in turn, every 1-1.5 tiles: flowers, stones, stump, grass. Use the realm's cloth
+   colour for flowers. Keep them under 0.7 high.
+6. **Existing big trees** stay as the dark frame at the sides (source 36).
+
+**How** [Code + prototype]. Call `CampaignWorldGround.build` a second time with a small grid (map width x 14 tiles), a group
+moved to `z = mapH` as its scene, the town's ground as "sand" and the outside tone as "grass". No shader change is needed.
+Bob cannot walk there, so collision, `kinds` and the minimap stay the same.
+
+**Cost** [Measured]: about 2,400 triangles, 2-10 ms, and, together with the new paving, 0-1 *fewer* main draws in all 12
+cities (hamlets 0-3 more). Texture memory with the new paving:
+0.3 MB more.
+
+**Target, at 390x844 on the arrival tile**
+
+| Lower third | Before | Prototype | Target |
+|---|---|---|---|
+| Cities: biggest calm rectangle | 15-26% of it | 2.2-5.9% | **at most 6%** |
+| Cities: calm share | 48-57% | 19-26% | **at most 30%** |
+| Hamlets: biggest calm rectangle | 7-24% | 2.0-6.8% | **at most 7%** |
+| Hamlets: calm share | 40-53% | 9-34% | **at most 35%** |
+
+Also: road reaches the bottom edge of the picture; at least 3 groups visible; Bob, the exit button and gate fully clear. I
+photographed all 12 cities but only 4 of 12 hamlets. Sanctuary was already good (3% and 28%).
+
+**Still wrong in my version:** at hamlets the new road meets the old one in a straight line with a colour change. Start the
+new road in the *last kind and colour* used inside, and hide the join under a plank step or gate stones. The fence is
+partly lost behind trees. I did not check 320x568, landscape or desktop; at 1920x1080 more than 14 tiles may be needed.
+
+## R2.4 Open country (fix 3)
+
+**Rule: a group, then a rest.** Never one bead, one tuft, one rock.
+- **Group:** one patch of tinted ground (4-5 flat discs), a main thing, and a fringe. About 1.1-2 tiles in radius.
+- **Four kinds:** flower *drift* (12-18 blooms of **one** colour, 4 tufts), *clover* mat, *tall grass* (8-10 tufts), and an
+  *anchor* (stump, rock pair, mushrooms, ice shards) with grass and a few flowers at its foot.
+- **Choose by broad noise**, so drifts sit near drifts and clover near clover (source 31). A third are anchors.
+- **Leave about one spot in seven empty** on purpose.
+- **Remove the loose beads** in the Wildlands (`_clutter` flowers). This also settles optional item 6.
+
+| Region | Ground groups | Flowers | Anchors |
+|---|---|---|---|
+| Home | Clover, mid grass | White, butter, pink | Stump, stones |
+| Sanctuary | Mown stripes, clover | Sunflower gold, white, poppy | Hay roll, stump |
+| Frostveil | Snow humps, blue sedge | Pale blue, white, lilac | Ice shards, capped stones |
+| Zephyr Reach | Cream feather grass | Coral poppies, white | Leaning tall grass, ribbon stake |
+| Emberfall | Rust grass, ash patches | Yellow, dark red | Burnt stump, cracked rock |
+| Rootwild | Ferns, deep clover | Cream, orange | Mushrooms, roots |
+| Caravan side | Trampled patches, wheel marks | Mixed, few | Dropped crate, scrap of striped cloth |
+
+Hay, ribbon stakes, roots, cracks and Caravan items are suggestions; I did not draw them.
+
+**Mix patch colours 35-50% toward the ground they lie on.** My first try left scarlet stains in green land at the border.
+Even after mixing, Emberfall's patches look slightly strong.
+
+**Keep people and Siegelings clear**
+- Nothing within 2.6 tiles of an actor. For roaming Siegelings use their roam radius plus 1.
+- Nothing solid, and nothing taller than 0.8 (Bob's waist). Tall grass at most one group in three.
+- No pure white, yellow or red bigger than a bloom: those belong to Bob, foes and signs.
+- At least 1 tile from roads, water, doors and roadside wonders.
+
+**Targets a test can measure**
+
+| Off-road phone screens | Now | Prototype | Target |
+|---|---|---|---|
+| Groups on screen: poorest 5% / middle / richest 5% | 0 by design | 4 / 7 / 10 | **at least 3 / 6-8 / at most 11** |
+| Different kinds: poorest 5% / middle | - | 2 / 3 | **at least 2 / 3** |
+| C's five spots: calm share of the picture | 37-57% | 23-35% | **at most 36%** |
+| C's five spots: biggest calm rectangle | 1.9-5.3% | 1.0-1.9% | **at most 2.5%** |
+
+Count over a 5-tile grid of open spots at least 6 tiles from a road (180 screens in my run). A screen is 4.2 tiles to each side, 9
+north and 5.5 south. Add: **each region's three most common kind-and-colour pairs must differ from its neighbours'**.
+
+**Cost** [Measured]: 669 groups, 183k triangles stored in 70 cells of 16x16 tiles, and 9-25k more in
+view at C's five spots. Main draws there 38-47 (35-42 before); main triangles 37-52k (26-33k before), so up to 2k over the
+50k line. The Wildlands arrival went from 77 to 81 draws, one over its limit. Texture memory unchanged. **Load rose about
+200 ms** (218 to 420, middle of five), because each blade is built one by one.
+**So:** build about 12 group shapes once and copy them, turned and tinted, into each cell's arrays. A test of just that copy
+took 17 ms in Node; it leaves out upload and patch mixing. Aim for **at most 60 ms and 170 triangles a group**
+(mine average 273), which should bring both limits back [Inference].
+
+**Trap:** faces that are "lit like the ground" must be wound upwards. With `DoubleSide`, a face wound the other way flips
+its normal and turns black. My first wheel marks did this. Winding correctly also lets you drop `DoubleSide` for flat pieces.
+
+## R2.5 Gloamwood and other one-colour realms (fix 4)
+
+Colour difference here is plain Lab distance; dL is the difference in lightness alone.
+
+**Rendered, view from the seal** [Measured]
+
+| Against the ground | Now | Prototype |
+|---|---|---|
+| Landmark | 35 (dL -34) | **56** (dL -27) |
+| Tree | 38 | **55** |
+| Paving | **15** (dL +6) | **34** (dL +12) |
+
+Now, the landmark is already much darker than the ground, but it shares its *hue*; so does everything else. And paving is
+almost the same lightness as the ground, so streets do not lead. Changing the ground fixes both at once.
+
+**Four rules**
+1. **Ground gives up the realm's hue.** It takes the greyest colour in the picture. The realm's hue belongs to buildings.
+2. **Paving is the lightest large layer:** at least 10 L above the ground as drawn.
+3. **Landmark and trees sit below the ground in lightness**, and the landmark's sunny side is lighter than its trees.
+4. **One warm accent, only where people live:** windows, lanterns, stall cloth, landmark's foot. About 3-5% of the picture,
+   in small spots, as bright card that ignores the light (source 34).
+
+**Gloamwood's colours** (authored)
+
+| Layer | Now | Use | Tried? |
+|---|---|---|---|
+| Ground: middle, low, high | `#7078ac #545c92 #9290c4` | `#6b8c86 #4f6e70 #93b29c` | Yes |
+| Look `grass` | `#767eb2 ...` | `#6f9088 #5b7c78 #86a698 #4c6a6a` | Yes |
+| Look `sand` | `#9c98cc ...` | `#9db3a2 #8aa294 #b0c4b2 #7a9286` | Yes |
+| Paving stones; mortar | `#b9add6 ...`; `#6d5f94` | `#d6cbe2 #c6bad6 #e6ddec #b7aaca`; `#7d6e98` | Yes |
+| Front crown | `#8b74cc #6d57ae #5a4694` | `#c4b2f0 #8f79cc #6d57ae` | Yes; gain is small |
+| Side; back crowns | `#7a63b8 ...`; `#5a4694 ...` | `#a48fdc #7b64b8 #5d489a`; `#7c67b6 #5d4a98 #8a75c0` | Yes |
+| Landmark foot, lowest ring | `#8d80bc` | `#ffd79a`: a pool of lantern light | Yes; drew brown, so make it glow |
+| Trees | `#3f7288 #548c9c #8a6fc0` | Keep the teal pair; use violet for one tree in six | No |
+| Accent | `#f0a53c`, glow `#ffb648` | Keep | - |
+
+The ground still says dusk, not night. The two spots C named, streets away from the seal, gain most (pictures 2-5). What is
+left: the crowns' lit edge needs more. Add a thin strip of `#ffd79a` card along each front fold rather than lighter violet,
+and light the moon (it draws brown now). In the last street view big lawns are still 66% calm in the lower third: use
+section R2.4's groups in city lawns too (mushrooms, violet drifts, fallen leaves).
+
+**Other realms: authored colours against their ground**
+
+| Realm | Paving | Leaf | Roof | View |
+|---|---|---|---|---|
+| Frostveil | **5** (dL -4) | 52 | 61 | Weakest paving of all. Its hex outline saves it at the seal. Make side streets bluer: `#a9c3dc` |
+| Zephyr Reach | 34 | **11** | 55 | Trees melt into grass. Lean on the pink and pale leaves |
+| Hollow March | 17 | **11** | 34 | Same; use the amber leaf for one tree in three |
+| Poison, Earth | 31-33 | **14-16** | 46-83 | Leaf close to ground, but roofs carry it. Fine |
+| Dreamfold | 17 | 24 | 42 | Fine; teal accent does the work |
+| Ironhold | 23 | 21 | **19** | Roofs close to ground. Darken roof to about `#3f7466` |
+| Stormspire | 36 | 32 | 33 | Good model of a one-hue realm |
+| Gloamwood now | 23 | 24 | 31 | All three middling, and all one hue |
+
+**Target:** authored paving at least 15 from the ground, roof at least 25, and leaf at least 15 *or* one leaf colour in
+three at least 30 away. Rendered at the seal in Gloamwood: landmark at least 50, trees at least 40, paving at least 30 and
+at least 10 L lighter. Frostveil is the one realm where paving may be *darker* than the ground, since snow is the light.
+Of these other realms I tried none; the replacement colours are suggestions.
+
+## R2.6 Paving without seams (fix 5)
+
+**Cause** [Code]. `groundSet` lays one unit plane per tile with `repeat 0.5`. Every tile therefore shows the same quarter of a
+2x2-tile texture, chosen from four textures. The painter does wrap its stones, but the wrap edge is never used, so no two
+neighbours can match. [Measured] Lightness step across a tile edge **50**, against **7** between neighbouring dots inside.
+
+**Cure, tried.** One 384x384 sheet covering 4x4 tiles, with texture position taken from the tile's place in the world.
+Stones sit on a wrapped, shaken grid (12 x 12), so each dot checks 25 stones, not 306.
+- Step across the wrap edge: **10**, against 8 inside. No seams in any capture.
+- Same memory as four 192 sheets. Two draws or fewer instead of up to six.
+- Painting takes 54-123 ms. Whole load: Gloamwood 206 to **125 ms**, Emberfall 189 to **126 ms** (middle of five).
+- `half()` must run first, then set `repeat` to 0.25, or it is reset.
+- Works for Sanctuary too (seen in `sanctuary-spawn`). I changed `plaza` and `walk` only; the tile *fallback* for road, sand
+  and grass has the same fault but shows no stones, so leave it.
+
+The pattern repeats every 4 tiles. I could not see it in phone pictures; check 1920x1080, where C saw seams best. If it
+shows, use source 31's broad light/dark wash. Do not add two-read blending: it would blur the cut edges of the stones.
+
+**Target:** edge step no more than 1.5 times the inside step; load no slower than now.
+
+**Same fault, one more place:** hamlets and Sanctuary use this painter too, so one change fixes all.
+
+## R2.7 Optional items 6 to 9
+
+- **6. Flowers:** done by R2.4. A bloom is a thin stem and five flat diamond petals round a dot, tilted to the camera, 0.13-0.18
+  across. About 18 triangles. It reads as a flower at phone size.
+- **7. Rocks and ponds:** put a dark ellipse 1.35 times the rock's width under it and sink the rock 10%. For ponds, keep
+  the water tiles for collision but draw the *shore* from the soft mask: lift `light` around water so the pale sheet
+  overlaps the bank, and lay reed groups on outer corners. Not tried.
+- **8. Temples:** one flat add-on over the door, cut from the realm's landmark: flames, leaf fan, icicles, sail, shell,
+  half gear, rings, bell glass, sun rays, crescent, folded diamond, small bell. One shape each, under 150 triangles.
+- **9. A thing that notices Bob:** build three, and do them well.
+
+| City | When Bob comes within 3 tiles | Lasts |
+|---|---|---|
+| **Hollow March** | The bell nods twice, as if to say hello | 1.6 s |
+| **Emberfall** | The hearth puffs one extra smoke ring | 1.2 s |
+| **Gloamwood** | The nearest lanterns swell from dim to bright, one after another | 1 s, stay lit while near |
+| Dawnhaven | Sun fan opens a little | later |
+| Zephyr Reach | Kite dips | later |
+| Rootwild | A bird card pops out of a window | later |
+
+Rules [Inference]: one per city; start on *entering* the circle, not every frame; wait 8 s before repeating; ease with a
+settling swing; move or tint existing pieces only; no sound, button, reward or text. Under reduced motion, only Gloamwood's
+glow may change, and at once. `moves[].step(group, t)` already gives the timer version; pass Bob's distance as a third value.
+Gloamwood's version also helps fix 4. Test: far away nothing changes; inside the circle the part has moved after 0.5 s; back
+at rest after 2 s; still under reduced motion.
+
+## R2.8 Teach B, round 2 (in build order)
+
+1. **Paving** (smallest, safest, and buys load time). Then **trapped saves** (C's fix 1, yours alone).
+2. **Gloamwood's colours.** Tables only. Update `paintAtlasGround`, `CITY_PALETTES` and the landmark together, and view the
+   flat fallback, which shares the first.
+3. **Outside the gate**, one shared function for cities and hamlets.
+4. **Group shapes**, once, in a new module. Use them in gate aprons, open country and big city lawns.
+5. **Rocks, ponds, then three noticing things.** Temples if there is time.
+
+**Done when**
+- Paving: R2.6 target met in all 14 paved styles, and seen clean at 1920x1080.
+- Gates: R2.3 targets met for 12 cities and all 12 hamlets at 390x844. No blank edge at 320x568, 844x390 or 1920x1080.
+- Open country: R2.4 targets met, and `kinds`, `solid` and `circles` are identical before and after.
+- A walk past ten wild Siegelings and all people: nobody has more than a tenth of their body behind dressing.
+- Gloamwood: R2.5 rendered targets met.
+- Budgets: cities 170 main draws; Wildlands 80 draws, 50k main triangles, 33 MB; load no slower than round 1's.
+- Look at every picture in grey (source 33).
+
+**Do not**
+- Do not chase `calm.py` with noise or tiny scatter. Fewer, larger groups.
+- Do not make the area outside the gate walkable, or put anything there that looks like a goal.
+- Do not move arena pins. C and I agree.
+- Do not copy the prototype: it has scratch names, wraps nothing, and builds slowly.
+
+## R2.9 Not verified
+
+- Real iPhone or graphics chip; live server; desktop, landscape and 320 px views.
+- Wild Siegelings among the new dressing: my stand-in run had none, so the clearances are reasoned, not seen.
+- Flat 2D view: my groups and aprons exist only in 3D. They are not solid, so the views still agree on collision.
+- Load times come from one shared computer; compare them only with each other.
+- Whether players feel the difference. No player test was run.

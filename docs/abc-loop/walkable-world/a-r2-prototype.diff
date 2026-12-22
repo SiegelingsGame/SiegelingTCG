@@ -1,0 +1,216 @@
+--- src/main/resources/static/js/campaign-world3d.js	2026-12-22 13:54:51.000000000 +0000
++++ p/main/resources/static/js/campaign-world3d.js	2026-12-22 13:58:51.526946730 +0000
+@@ -271,10 +271,10 @@
+       look: { grass: ['#c6cb86', '#b6bd74', '#d6d99c', '#a6ae66'], sand: ['#ecdcaa', '#e0cb92', '#f4e4b8', '#d3bd82'], dirt: ['#c79a58', '#b98c4c', '#d4a968'],
+         sky: '#fbdca2', fog: '#f8dfae', sun: '#fff0cc', sunI: 0.78, hemiS: '#fff4da', hemiG: '#9c7c56', hemiI: 0.6, lampI: 0.25,
+         leaf: ['#dcb548', '#ebca6a', '#c79c3c', '#a9b35a'], trunk: '#8f6a3e', water: ['#8cc4da', '#a4d3e4', '#c0e2ec', '#74b2cc'], grade: [1.02, 1, 0.96], night: 0.15, edge: 'tree' } },
+-    shadow: { base: 'abyss', fountain: 'lantern', stone: ['#b9add6', '#a598c8', '#cfc5e6', '#9488b8'], mortar: '#6d5f94',
++    shadow: { base: 'abyss', fountain: 'lantern', stone: ['#d6cbe2', '#c6bad6', '#e6ddec', '#b7aaca'], mortar: '#7d6e98',
+       walkTint: '#a99dc8', banner: '#5a3488', accent: '#ffb24e', house: 'timber',
+       roof: ['#5d4688', '#4c3872', '#735a9e'], crest: 5, outer: true,
+-      look: { grass: ['#767eb2', '#6068a0', '#868ec0', '#525a90'], sand: ['#9c98cc', '#8a88be', '#aeaad8', '#7a78ae'], dirt: ['#6a5688', '#5e4b7c', '#766294'],
++      look: { grass: ['#6f9088', '#5b7c78', '#86a698', '#4c6a6a'], sand: ['#9db3a2', '#8aa294', '#b0c4b2', '#7a9286'], dirt: ['#8a7898', '#7c6b8a', '#988aa6'],
+         sky: '#51427a', fog: '#62528c', sun: '#f2e4f4', sunI: 0.66, hemiS: '#cdbcf2', hemiG: '#5c4886', hemiI: 0.72, lampI: 1.1,
+         leaf: ['#6d549a', '#8468b2', '#5a4484', '#9c80c6'], trunk: '#46345e', water: ['#4a4a92', '#5a5aa6', '#7a78c2', '#3c3c7c'], grade: [1, 0.98, 1.03], night: 0.45, edge: 'tree' } },
+     psychic: { base: 'rift', fountain: 'folds', stone: ['#f3e4f1', '#e6d2e8', '#fbf2f9', '#d6c0de'], mortar: '#ab8dba',
+@@ -383,6 +383,24 @@
+       grain(g, w, h, r, w * h / 18, 0.08, 0.2);
+     });
+   }
++  /** PROTO: one 4x4-tile sheet, stones on a jittered wrapped grid; each pixel only looks at 5x5 neighbours. */
++  function paveTex(L, seed, tint) {
++    var N = PX * 4 * PAPER_RES, G = L.fineSetts ? 12 : 7, c = document.createElement('canvas'); c.width = c.height = N;
++    var g = c.getContext('2d'), r = rng(seed), cs = N / G, P = [], i, j, x, y;
++    for (i = 0; i < G * G; i++) { var sc = col(pick(r, L.stone)).lerp(col('#ffffff'), (r() - 0.5) * 0.12); if (tint) sc.lerp(col(tint), 0.28); P.push([(i % G + .5 + (r() - .5) * .95) * cs, (Math.floor(i / G) + .5 + (r() - .5) * .95) * cs, sc]); }
++    var img = g.createImageData(N, N), d = img.data, back = col(L.mortar).lerp(col('#f4e6c8'), 0.25), shade = back.clone().multiplyScalar(0.78), white = col('#fffaf0'), gap = 2.6 * PAPER_RES, rim = gap + 1.6 * PAPER_RES;
++    for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
++      var a = 1e9, b = 1e9, q = null, gx = Math.floor(x / cs), gy = Math.floor(y / cs);
++      for (j = -2; j <= 2; j++) for (i = -2; i <= 2; i++) {
++        var ix = gx + i, iy = gy + j, p = P[(iy + G) % G * G + (ix + G) % G], dx = p[0] + (ix < 0 ? -N : ix >= G ? N : 0) - x, dy = p[1] + (iy < 0 ? -N : iy >= G ? N : 0) - y, dd = dx * dx + dy * dy;
++        if (dd < a) { b = a; a = dd; q = p[2]; } else if (dd < b) b = dd;
++      }
++      var e = Math.sqrt(b) - Math.sqrt(a), k = e < rim && e >= gap ? .55 : 0, u = e < gap ? (e < gap * .55 ? shade : back) : q, o = (y * N + x) * 4;
++      d[o] = (u.r + (white.r - u.r) * k) * 255; d[o + 1] = (u.g + (white.g - u.g) * k) * 255; d[o + 2] = (u.b + (white.b - u.b) * k) * 255; d[o + 3] = 255;
++    }
++    g.putImageData(img, 0, 0); grain(g, N, N, r, N * N / 18, 0.08, 0.2);
++    return new THREE.CanvasTexture(c);
++  }
+   /** Felt grass: a flat base, dense fibres in the palette's greens and a few stitched paper flowers. */
+   function feltTex(pal, seed, flowers) {
+     return paperTex(function (g, w, h) {
+@@ -1237,8 +1255,17 @@
+     }
+     // Painting setts is the slowest part of a load, so a place with no paving (the Wildlands) paints none.
+     var fine = L.fineSetts ? 34 : 12;   // the redesigned Sanctuary paves in small setts, not slabs
+-    if (lists.plaza.length) groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(paperCobbleTex(L, 11 + i, fine)); }));
+-    if (lists.walk.length) groundSet(lists.walk, [0, 1].map(function (i) { return half(paperCobbleTex(L, 71 + i, 46, L.walkTint || '#b9a58a')); }));
++    function pave(list, tex) {
++      half(tex); tex.repeat.set(0.25, 0.25);
++      var pos = [], uv = [], nor = [];
++      list.forEach(function (p) { var a = p[0], b = p[1]; [[a, b], [a, b + 1], [a + 1, b + 1], [a, b], [a + 1, b + 1], [a + 1, b]].forEach(function (v) { pos.push(v[0], 0, v[1]); uv.push(v[0], -v[1]); nor.push(0, 1, 0); }); });
++      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
++      var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; m.userData.noInk = true; S.add(m);
++    }
++    var tp = performance.now();
++    if (lists.plaza.length) pave(lists.plaza, paveTex(L, 11));
++    if (lists.walk.length) pave(lists.walk, paveTex(L, 71, L.walkTint || '#b9a58a'));
++    root.__pave = performance.now() - tp;
+     // Everything unpaved is one soft sheet (campaign-world-ground.js); a phone that refuses its shader gets the tiles.
+     var card = ['#f6f6f6', '#ececec', '#fdfdfd', '#e2e2e2'];
+     this._soft = root.CampaignWorldGround ? root.CampaignWorldGround.build(this, { tiles: lists.road.concat(lists.sand, lists.grass), kinds: kinds, W: W, H: H,
+@@ -3502,7 +3529,7 @@
+       bushes.forEach(function (b, k) { m4.compose(V3(b[0], b[2] * 0.55, b[1]), q, V3(b[2], b[2] * 0.7, b[2])); bm.setMatrixAt(k, m4); bm.setColorAt(k, col(pick(rnd, self._leafAt(b[0], b[1])))); });
+       bm.castShadow = bm.receiveShadow = true; S.add(bm);
+     }
+-    if (flowers.length) {
++    if (flowers.length && !this._wild) {
+       var fm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 5, 4), new THREE.MeshLambertMaterial({ color: col('#ffffff') }), flowers.length);
+       var fc = ['#ffffff', '#ffd84a', '#ff8fb8', '#b48cff', '#ff7a5a'];
+       flowers.forEach(function (f, k) { m4.makeTranslation(f[0], 0.08, f[1]); fm.setMatrixAt(k, m4); fm.setColorAt(k, col(fc[k % fc.length])); });
+@@ -4165,6 +4192,7 @@
+     var villageExit = area.village && aactors.find(function (a) { return a.act === 'leave-room'; });
+     this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf',
+       villageExit ? villageExit.x / S : area.atlas ? area.atlas.pins.G[0] / S : undefined);
++    if (root.PROTO) root.PROTO(this, area, aactors, S);
+     this._motes();
+     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
+     this.setFollower(cfg.followerId, cfg.follower);
+--- src/main/resources/static/js/campaign-adventure-map.js	2026-12-22 13:54:51.000000000 +0000
++++ p/main/resources/static/js/campaign-adventure-map.js	2026-12-22 13:58:51.527490009 +0000
+@@ -92,7 +92,7 @@
+       electric: ['#8088b8','#5a659c','#b5b2dc'],
+       poison: ['#8a9a50','#5f7238','#93bd86'],
+       light: ['#c3c987','#a3ae66','#ecdfa0'],
+-      shadow: ['#7078ac','#545c92','#9290c4'],
++      shadow: ['#6b8c86','#4f6e70','#93b29c'],
+       psychic: ['#e6bcd8','#b9b6e8','#fadfee'],
+       undead: ['#9fab9c','#7f8d86','#cbcbbd']
+     };
+--- src/main/resources/static/js/campaign-world-city.js	2026-12-22 13:54:51.000000000 +0000
++++ p/main/resources/static/js/campaign-world-city.js	2026-12-22 14:00:10.828071384 +0000
+@@ -255,14 +255,14 @@
+       return { door: [0, 0.66, 0.86, 0.72, 0.98], leaf: '#e0a03c', moves: [{ at: [0, 2.15, -0.95], make: function (Q) { for (var k = 0; k < 13; k++) { var a = -1.75 + k * 3.5 / 12, L = k % 2 ? 2.45 : 3.05; Q.poly([[-0.2, 1.2], [0.2, 1.2], [0, L]], 0.1, k % 2 ? '#fff0b8' : '#f6b83c', 0, 0, k % 2 ? 0.02 : 0.08, [0, 0, -a], { glow: 1.08 }); } }, step: function (g, t) { g.rotation.z = Math.sin(t * 0.35) * 0.09; } }] };
+     },
+     shadow: function (P, S) {
+-      P.can(2.4, 2.3, 0.2, 0, 0, 0, '#8d80bc', 10); P.can(1.5, 1.4, 0.16, 0, 0.2, 0.9, '#c9bfe6', 10); P.can(1.1, 1.0, 0.14, 0, 0.36, 0.95, '#f0e8fb', 10);
++      P.can(2.4, 2.3, 0.2, 0, 0, 0, '#ffd79a', 10); P.can(1.5, 1.4, 0.16, 0, 0.2, 0.9, '#c9bfe6', 10); P.can(1.1, 1.0, 0.14, 0, 0.36, 0.95, '#f0e8fb', 10);
+       function hood(x, z, y, s, tones) {
+         P.can(0.3 * s, 0.24 * s, y + 0.5, x, 0.1, z, '#3a2c56', 7);
+         P.add(lathe([[0.42, -0.12], [0.98, 0], [1.02, 0.5], [0.78, 1.35], [0.4, 2.15], [0.02, 2.95]], 7), '#fff', x, y, z, [0, x, x * -0.05], { scale: [s, s, s], tones: tones });
+       }
+-      var A = ['#7a63b8', '#7a63b8', '#5d489a', '#5d489a', '#4a3a84'], B = ['#5a4694', '#5a4694', '#473680', '#473680', '#69549f'];
++      var A = ['#a48fdc', '#a48fdc', '#7b64b8', '#7b64b8', '#5d489a'], B = ['#7c67b6', '#7c67b6', '#5d4a98', '#5d4a98', '#8a75c0'];
+       hood(-0.8, -1.15, 1.95, 0.98, B); hood(0.85, -1.2, 1.75, 0.98, B); hood(-1.6, 0, 1.25, 0.8, A); hood(1.6, 0, 1.25, 0.8, A);
+-      P.can(0.95, 0.78, 1.85, 0, 0.3, -0.05, '#54427f', 8); hood(0, -0.05, 1.85, 1.02, ['#8b74cc', '#8b74cc', '#6d57ae', '#6d57ae', '#5a4694']);
++      P.can(0.95, 0.78, 1.85, 0, 0.3, -0.05, '#54427f', 8); hood(0, -0.05, 1.85, 1.02, ['#c4b2f0', '#c4b2f0', '#8f79cc', '#8f79cc', '#6d57ae']);
+       doorway(P, 0, 0.42, 0.7, 0.76, 1.12, '#d9cdf2', '#ffb648'); [-1, 1].forEach(function (s) { win(P, s * 1.6, 0.62, 0.32, 0.22, 0.4, S.glow); P.box(0.08, 1.15, 0.08, s * 1.12, 0.1, 1.45, '#3a2c56'); P.can(0.16, 0.16, 0.32, s * 1.12, 1.2, 1.45, '#ffb648', 6, null, { glow: 1.25 }); P.can(0.24, 0.03, 0.16, s * 1.12, 1.52, 1.45, '#3a2c56', 6); });
+       P.slab(crescent(0.62), 0.12, '#ffd67a', 1.65, 4.3, -1.1, [0, 0, 0.3], { glow: 1.12 });
+       return { door: [0, 0.42, 0.88, 0.76, 1.08], leaf: '#3a2c60', crest: [0, 2.2, 1.06, 0.3], moves: [{ at: [0.72, 2.0, 0.95], make: function (Q) { Q.box(0.03, 0.4, 0.03, 0, -0.4, 0, '#e0a53c', null, { ink: false }); Q.box(0.3, 0.42, 0.3, 0, -0.82, 0, '#ffb23c', null, { glow: 1.3 }); Q.can(0.28, 0.05, 0.16, 0, -0.42, 0, '#d8963a', 4, [0, 0.785, 0]); }, step: function (g, t) { g.rotation.z = Math.sin(t * 1.2) * 0.18; } }] };
+--- /dev/null	2026-12-22 06:10:48.069169794 +0000
++++ p/main/resources/static/js/proto.js	2026-12-22 14:00:10.827545627 +0000
+@@ -0,0 +1,105 @@
++(function () {
++  'use strict';
++  var T = THREE;
++  function col(c) { return new T.Color(c); }
++  function rng(s) { s >>>= 0; return function () { s = Math.imul(s, 1664525) + 1013904223 >>> 0; return s / 4294967296; }; }
++  function Bag() { this.p = []; this.n = []; this.c = []; }
++  Bag.prototype.tri = function (a, b, c, color, up) {
++    if (up && (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0) { var sw = b; b = c; c = sw; }
++    var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
++    var n = up ? [0, 1, 0] : [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(n[0], n[1], n[2]) || 1, k = this, q = col(color);
++    [a, b, c].forEach(function (v) { k.p.push(v[0], v[1], v[2]); k.n.push(n[0] / l, n[1] / l, n[2] / l); k.c.push(q.r, q.g, q.b); });
++  };
++  Bag.prototype.quad = function (a, b, c, d, color, up) { this.tri(a, b, c, color, up); this.tri(a, c, d, color, up); };
++  Bag.prototype.disc = function (x, y, z, r, color, n, sq) { for (var i = 0; i < n; i++) { var a = i / n * 6.283, b = (i + 1) / n * 6.283; this.tri([x, y, z], [x + Math.cos(b) * r, y, z + Math.sin(b) * r * (sq || 1)], [x + Math.cos(a) * r, y, z + Math.sin(a) * r * (sq || 1)], color, true); } };
++  Bag.prototype.cone = function (x, y, z, r0, r1, h, color, n) { for (var i = 0; i < n; i++) { var a = i / n * 6.283, b = (i + 1) / n * 6.283, A = [x + Math.cos(a) * r0, y, z + Math.sin(a) * r0], B = [x + Math.cos(b) * r0, y, z + Math.sin(b) * r0], C = [x + Math.cos(b) * r1, y + h, z + Math.sin(b) * r1], D = [x + Math.cos(a) * r1, y + h, z + Math.sin(a) * r1]; this.quad(A, D, C, B, color); } };
++  Bag.prototype.mesh = function (scene, name) {
++    if (!this.p.length) return; var g = new T.BufferGeometry();
++    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
++    var m = new T.Mesh(g, this.mat || (Bag.mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))); m.receiveShadow = true; m.userData.noInk = true; m.name = name; scene.add(m); return m;
++  };
++  // ---- pieces, all flat card, normals up so they are lit like the ground
++  function tuft(b, x, z, h, w, c, r, n) { for (var i = 0; i < n; i++) { var u = (i / (n - 1) - .5) * w, lean = u * .9 + (r() - .5) * .12, H = h * (.7 + r() * .4); b.tri([x + u - .05, 0, z], [x + u + .05, 0, z], [x + u + lean, H, z - H * .25], c[i % c.length], true); } }
++  function flower(b, x, z, h, s, c, eye, r) {
++    b.quad([x - .018, 0, z], [x + .018, 0, z], [x + .018, h, z - .04], [x - .018, h, z - .04], '#5f7f3c', true);
++    for (var i = 0; i < 5; i++) { var a = i * 1.2566 + r(), dx = Math.cos(a), dz = Math.sin(a), y = h + .01, px = -dz * s * .42, pz = dx * s * .42;
++      b.quad([x, y, z], [x + dx * s * .6 + px, y + .02 - dz * s * .35, z + dz * s * .6 + pz], [x + dx * s, y - dz * s * .6, z + dz * s], [x + dx * s * .6 - px, y + .02 - dz * s * .35, z + dz * s * .6 - pz], c, true); }
++    b.disc(x, h + .035, z, s * .3, eye, 6);
++  }
++  function clover(b, x, z, s, c, r) { for (var i = 0; i < 3; i++) { var a = i * 2.094 + r(); b.disc(x + Math.cos(a) * s * .55, .012 + i * .002, z + Math.sin(a) * s * .55, s * .55, c[i % c.length], 6); } }
++  function stump(b, x, z, s, bark, face) { b.disc(x + .12, .006, z + .08, s * 1.5, SH, 10, .8); b.cone(x, 0, z, s * 1.15, s * .9, s * 1.1, bark, 9); b.disc(x, s * 1.1, z, s * .9, face, 9); b.disc(x, s * 1.1 + .004, z, s * .5, bark, 9); b.disc(x, s * 1.1 + .008, z, s * .36, face, 9); }
++  function cap(b, x, z, s, c, dot) { b.cone(x, 0, z, s * .28, s * .22, s * .9, '#f4e8cf', 6); b.cone(x, s * .8, z, s, s * .15, s * .62, c, 8); b.disc(x, s * 1.42, z, s * .15, c, 6); b.disc(x + s * .1, s * 1.2, z + s * .45, s * .16, dot, 5); }
++  function stone(b, x, z, s, c) { b.disc(x + .1, .006, z + .06, s * 1.35, SH, 8, .75); b.cone(x, 0, z, s, s * .62, s * .55, c[0], 6); b.disc(x, s * .55, z, s * .62, c[1], 6); }
++  function shard(b, x, z, h, c) { b.cone(x, 0, z, h * .22, 0, h, c, 4); }
++  function scrap(b, x, z, s, c, r) { var a = r() * 3; b.quad([x, .014, z], [x + Math.cos(a) * s, .014, z + Math.sin(a) * s], [x + Math.cos(a + .8) * s * 1.3, .03, z + Math.sin(a + .8) * s * 1.3], [x + Math.cos(a + 1.6) * s, .014, z + Math.sin(a + 1.6) * s], c, true); }
++  var SH = '#6f7f52';
++  var SETS = {   // grass shades, then [petal, eye], patch, anchor
++    home: { sh: '#738f4a', g: ['#7da04c', '#8fb158', '#a9c56c'], f: [['#fffaf0', '#f0b83a'], ['#f7d255', '#c9822e'], ['#f3a7b4', '#fff2c8']], anchor: ['stump', 'stone', 'grass'], bark: '#8a6443', face: '#e3c08a', rock: ['#8d8a80', '#b9b5a6'] },
++    sanctuary: { sh: '#8a9a52', g: ['#8fae4c', '#a8c25e', '#c4d47a'], f: [['#f6c63c', '#8a5a2e'], ['#fffaf0', '#f0b83a'], ['#e8664c', '#ffe08a']], anchor: ['grass', 'stump', 'stone'], bark: '#94704a', face: '#efd2a0', rock: ['#a89c86', '#d8ccb0'] },
++    ice: { sh: '#b3c8dc', g: ['#8fb0cc', '#a9c6dc', '#c9deed'], f: [['#7f9fe0', '#fff6d0'], ['#ffffff', '#8fb4e8'], ['#b9a0e6', '#ffffff']], anchor: ['shard', 'stone', 'shard'], bark: '#7d8ba6', face: '#eef6fc', rock: ['#8ea6c0', '#ffffff'] },
++    wind: { sh: '#94b078', g: ['#d9dc98', '#eef0bc', '#a9cc84'], f: [['#e9604c', '#3f3a3a'], ['#fffaf0', '#f0b83a'], ['#6fb4c4', '#fff6d0']], anchor: ['grass', 'grass', 'stone'], bark: '#b08a5a', face: '#f0dcae', rock: ['#b8a27c', '#e2d2ac'] },
++    fire: { sh: '#a8582f', g: ['#b5502c', '#8f3d2a', '#f0b04e'], f: [['#ffd95a', '#a83a24'], ['#fff0c8', '#e8742c'], ['#b8322a', '#ffd95a']], anchor: ['stump', 'stone', 'shard'], bark: '#5a3230', face: '#f0a04a', rock: ['#5b3a38', '#8a544a'] },
++    earth: { sh: '#567a3e', g: ['#4f8238', '#669a46', '#8ab65c'], f: [['#fff4dc', '#e8a83a'], ['#e88f4a', '#6a3a20'], ['#c7a0dc', '#fff2c8']], anchor: ['caps', 'stump', 'caps'], bark: '#6e4a30', face: '#d9ae74', rock: ['#7c7a66', '#a6ab7e'] }
++  };
++  function group(b, x, z, S, kind, r, tally) {
++    var fl = S.f[Math.floor(r() * S.f.length)], i, a, d, R = 1.1 + r() * .9; SH = S.sh;
++    function at(k) { a = r() * 6.283; d = Math.sqrt(r()) * R * k; return [x + Math.cos(a) * d * 1.25, z + Math.sin(a) * d * .8]; }
++    tally[kind] = (tally[kind] || 0) + 1;
++    for (i = 0; i < 5; i++) { var q = at(1.1); b.disc(q[0], .004 + i * .0006, q[1], .5 + r() * .5, i % 2 ? S.g[1] : S.sh, 9, .7); }
++    if (kind === 'drift') { for (i = 0; i < 15; i++) { q = at(1); flower(b, q[0], q[1], .16 + r() * .14, .13 + r() * .05, fl[0], fl[1], r); } for (i = 0; i < 4; i++) { q = at(1); tuft(b, q[0], q[1], .34, .26, S.g, r, 5); } }
++    else if (kind === 'clover') { for (i = 0; i < 18; i++) { q = at(1.15); clover(b, q[0], q[1], .13 + r() * .06, [S.g[0], S.g[2], S.g[1]], r); } for (i = 0; i < 4; i++) { q = at(.9); flower(b, q[0], q[1], .12, .1, S.f[0][0], S.f[0][1], r); } }
++    else if (kind === 'grass') { for (i = 0; i < 9; i++) { q = at(1); tuft(b, q[0], q[1], .55 + r() * .25, .42, S.g, r, 7); } }
++    else {
++      if (kind === 'stump') stump(b, x, z, .36, S.bark, S.face); else if (kind === 'caps') { cap(b, x, z, .34, '#d8553c', '#fff4dc'); cap(b, x + .55, z + .2, .22, '#e8a24a', '#fff4dc'); cap(b, x - .4, z + .32, .17, '#d8553c', '#fff4dc'); }
++      else if (kind === 'shard') { shard(b, x, z, .95, S.rock[0]); shard(b, x + .3, z + .12, .65, S.g[2]); shard(b, x - .28, z + .1, .5, S.g[1]); }
++      else { stone(b, x, z, .4, S.rock); stone(b, x + .55, z + .2, .24, S.rock); }
++      for (i = 0; i < 6; i++) { a = i / 6 * 6.283 + r(); tuft(b, x + Math.cos(a) * .75, z + Math.sin(a) * .55 + .1, .36, .3, S.g, r, 5); }
++      for (i = 0; i < 4; i++) { a = r() * 6.283; flower(b, x + Math.cos(a) * 1.05, z + Math.sin(a) * .7 + .15, .18, .13, fl[0], fl[1], r); }
++    }
++  }
++  // patches are mixed half way back to the ground they lie on, so a fire patch at the border is not a red stain
++  function tinted(S, G, wt) { var c = col(G.HOME.ground).multiplyScalar(wt[wt.length - 1]), i; for (i = 0; i < G.REGIONS.length; i++) { var q = col(G.REGIONS[i].ground); c.r += q.r * wt[i]; c.g += q.g * wt[i]; c.b += q.b * wt[i]; }
++    function m(h, t) { return '#' + col(h).lerp(c, t).getHexString(); } var o = Object.assign({}, S); o.sh = m(S.sh, .5); o.g = S.g.map(function (h) { return m(h, .35); }); return o; }
++  function openLand(w, area, actors, S) {
++    var G = CampaignWorldGround, o = w._wild, W = w.mapW, H = w.mapH, r = rng(90210), P = +(window.PITCH || 3.5), cells = {}, n = 0, tally = {}, x, z, spots = [];
++    function kind(a, b) { return w.kinds[Math.max(0, Math.min(H - 1, b | 0)) * W + Math.max(0, Math.min(W - 1, a | 0))]; }
++    for (z = 2; z < H - 2; z += P * .9) for (x = 2; x < W - 2; x += P) {
++      var a = x + (r() - .5) * P * .7, b = z + (r() - .5) * P * .7, bad = false, i, j;
++      if (r() < .14) continue;   // rests
++      for (j = -1; j <= 1 && !bad; j += 1) for (i = -1.4; i <= 1.4; i += 1.4) { var k = kind(a + i, b + j); if (k === 'road' || k === 'water' || k === 'plaza' || w.isBlocked(a + i * .7, b + j * .7, .3)) { bad = true; break; } }
++      if (bad || actors.some(function (q) { return Math.hypot(q.x / S - a, q.y / S - b) < 2.6; })) continue;
++      var px = (a - o.x) * 40, py = (b - o.z) * 40, wt = G.weights(px, py), t = r(), id = 'home'; for (i = 0; i < G.REGIONS.length; i++) { if ((t -= wt[i]) < 0) { id = G.REGIONS[i].id; break; } }
++      var set = tinted(SETS[id], G, wt), f = Math.sin(a * .21 + 1.7 * Math.sin(b * .16)) + Math.sin(b * .19 + 2), kd = r() < .34 ? set.anchor[Math.floor(r() * 3)] : f > .5 ? 'drift' : f > -.6 ? 'clover' : 'grass';
++      var key = Math.floor(a / 16) + ',' + Math.floor(b / 16); group(cells[key] = cells[key] || new Bag(), a, b, set, kd, r, tally); spots.push([a, b, kd, id]); n++;
++    }
++    Object.keys(cells).forEach(function (k) { cells[k].mesh(w.scene, 'open-land'); });
++    window.__open = { n: n, tally: tally, tris: Object.values(cells).reduce(function (s, b) { return s + b.p.length / 9; }, 0), cells: Object.keys(cells).length, spots: spots };
++  }
++  // ---- outside a gate: a second sheet of soft ground beyond the map edge, the town's own ground torn over its top
++  function apron(w, area, S, actors) {
++    var L = w.L, id = area.id, gx = area.atlas ? area.atlas.pins.G[0] / S : (actors.find(function (a) { return a.act === 'leave-room'; }) || { x: area.spawn[0] }).x / S, W = w.mapW, D = 14, H = w.mapH, kinds = [], tiles = [], x, z, r = rng(id.length * 77 + id.charCodeAt(0));
++    var i2, bend = id.charCodeAt(1) % 2 ? 1 : -1, sg = SETS[{ fire: 'fire', ice: 'ice', wind: 'wind', earth: 'earth', electric: 'home', water: 'sanctuary' }[id] || 'home'];
++    function mid(z) { return gx + bend * Math.max(0, z - 2) * Math.max(0, z - 2) * .035; }
++    for (z = 0; z < D; z++) for (x = 0; x < W; x++) { var m = mid(z + .5); kinds.push(Math.abs(x + .5 - m) < 1.6 ? 'road' : z < 1.4 + Math.sin(x * .9) * .9 + (Math.abs(x + .5 - gx) > 6 ? 1 : 0) ? 'sand' : 'grass'); tiles.push([x, z]); }
++    function mx(a, b, t) { return '#' + col(a).lerp(col(b), t).getHexString(); }
++    var out = mx(L.grass[0], '#a5bd62', .28), gp = new T.Group(); gp.position.set(0, 0, H); w.scene.add(gp);
++    var felt = null, kraft = null; w._soft && (felt = w._soft.map, kraft = w._soft.userData.uniforms.gKraft.value);
++    if (!felt) return;
++    var look = { grass: [out], sand: [L.grass[0]], dirt: [L.dirt[0]] };
++    CampaignWorldGround.build({ renderer: w.renderer, scene: gp }, { tiles: tiles, kinds: kinds, W: W, H: D, look: look, wild: null, felt: felt, kraft: kraft });
++    var b = new Bag(), g = { sh: mx(out, '#2a2a40', .22), g: [mx(out, '#203a30', .3), mx(out, '#ffffff', .16), mx(out, '#ffffff', .34)], f: sg.f, anchor: ['stone'], bark: L.trunk || '#7a5a3a', face: L.sand[2], rock: [mx(L.stone[0], '#30304a', .3), L.stone[2]] }, ta = {}, acc = (L.cityStyle || {}).accent || '#f0b040';
++    var ST = (window.CampaignCity && CampaignCity.STYLE[id]) || {}; g.f = [[ST.cloth || acc, '#fff4d8'], [ST.glow || '#fff4d8', ST.cloth || '#c98030']];
++    [[-1, 2.4, 'drift'], [1, 3.4, 'stone'], [-1, 5.0, 'stump'], [1, 5.9, 'drift'], [-1, 7.4, 'grass'], [1, 8.4, 'clover'], [-1, 9.8, 'drift'], [1, 11, 'grass']].forEach(function (q) { var m = mid(q[1]); group(b, m + q[0] * (2.9 + r() * .5), q[1], g, q[2], r, ta); });
++    for (z = 1.6; z < 8.5; z += 1.15) [-1, 1].forEach(function (s) { if (s === bend && z > 5) return; var X = mid(z) + s * 1.95, X2 = mid(z + 1.15) + s * 1.95; b.cone(X, 0, z, .08, .06, .62, g.bark, 5); b.quad([X, .34, z], [X2, .34, z + 1.15], [X2, .46, z + 1.15], [X, .46, z], mx(g.bark, '#ffffff', .3), true); });
++    var rut = mx(L.dirt[0], '#2a2030', .2), pale = mx(L.dirt[0], '#ffffff', .3);
++    for (z = .4; z < D - .6; z += .55) [-.55, .55].forEach(function (s) { if (r() < .2) return; var X = mid(z) + s, X2 = mid(z + .4) + s; b.quad([X - .09, .012, z], [X + .09, .012, z], [X2 + .09, .012, z + .42], [X2 - .09, .012, z + .42], rut, true); });
++    for (i2 = 0; i2 < 26; i2++) { z = .8 + r() * (D - 2); var Q = mid(z) + (r() - .5) * 2.6; b.disc(Q, .016, z, .07 + r() * .1, r() < .5 ? pale : rut, 5, .7); }
++    var mm = b.mesh(gp, 'gate-apron'); mm.castShadow = false;
++    window.__apron = b.p.length / 9;
++  }
++  window.PROTO = function (w, area, actors, S) {
++    window.__open = window.__apron = null; var t = performance.now();
++    if (w._wild) openLand(w, area, actors, S); else if (area.atlas || area.village) apron(w, area, S, actors);
++    window.__protoMs = performance.now() - t;
++  };
++})();
