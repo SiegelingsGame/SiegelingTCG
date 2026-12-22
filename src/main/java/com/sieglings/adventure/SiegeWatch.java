@@ -38,7 +38,7 @@ final class SiegeWatch {
             return switch (type) {
                 case BATTLE, ELITE, BOSS -> BLADES;
                 case REST, BROKER, SMITH, CARAVAN -> HEARTH;
-                case EVENT, TREASURE, RIFT -> STRANGE;
+                case EVENT, TREASURE, RIFT, TABLE -> STRANGE;
             };
         }
     }
@@ -220,7 +220,8 @@ final class SiegeWatch {
         for (SiegeNode node : ahead) {
             int row = rowInLand(node);
             if (row > LAST_DARK_ROW || row > rowInLand(from) + SiegeTuning.SEAL_REACH) continue;
-            if (node.isSealed() || node.isCleared()) continue;
+            // The table is the boss's own: it never closes it.
+            if (node.isSealed() || node.isCleared() || node.getType() == NodeType.TABLE) continue;
             boolean avoidable = sources.stream().filter(s -> s.getNext().contains(node.getId()))
                     .allMatch(s -> s.getNext().stream().anyMatch(id -> {
                         SiegeNode other = run.nodeById(id);

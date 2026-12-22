@@ -28,7 +28,7 @@ class SiegeRoadsTest {
             List<Spot> openers = roads.spots().stream().filter(s -> s.row() == 0).toList();
             assertEquals(6, openers.stream().mapToInt(fewest::get).min().orElseThrow());
             int longest = openers.stream().mapToInt(most::get).max().orElseThrow();
-            assertTrue(longest == 9 || longest == 10, "longest road " + longest);
+            assertTrue(longest >= 8 && longest <= 10, "longest road " + longest);
             for (int w : roads.widths) assertTrue(w <= SiegeRoads.MAX_ACROSS);
             for (Spot s : roads.exits.keySet()) {
                 List<Spot> on = roads.exits.get(s);
@@ -146,6 +146,27 @@ class SiegeRoadsTest {
         System.out.println("ROADS runs with two Lands of one shape: " + alike + " of " + EACH
                 + "; two of one outline before the check: " + sameOutline);
         assertEquals(0, alike);
+    }
+
+    /** One kind of Land has to be told from another at a glance, and two of a kind should not be twins. */
+    @Test
+    void eachKindOfLandHasItsOwnOutlines() {
+        for (Lean lean : Lean.values()) {
+            Map<String, Integer> outlines = new java.util.TreeMap<>();
+            Set<Integer> waists = new HashSet<>();
+            Random rng = new Random(41);
+            for (int i = 0; i < EACH; i++) {
+                int[] w = SiegeRoads.draw(lean, rng).widths;
+                outlines.merge(java.util.Arrays.toString(w), 1, Integer::sum);
+                int cards = w[1] + w[2] + w[3] + w[4] + w[5];
+                if (lean == Lean.SHORTCUTS) assertTrue(cards <= 14, "shortcuts run up a narrow board");
+                if (lean == Lean.WINDING) assertTrue(cards >= 16, "winding roads fill a wide one");
+                if (lean == Lean.CROSSROADS) for (int r = 2; r <= 4; r++) if (w[r] == 2 && w[r - 1] == 3 && w[r + 1] == 3) waists.add(r);
+            }
+            System.out.println("ROADS " + lean + " outlines " + outlines);
+            assertTrue(outlines.size() >= 4, lean + " has only " + outlines.size() + " outlines");
+            if (lean == Lean.CROSSROADS) assertEquals(Set.of(2, 3, 4), waists, "the waist sits high, low or in the middle");
+        }
     }
 
     private static long pct(long n) { return Math.round(100.0 * n / EACH); }

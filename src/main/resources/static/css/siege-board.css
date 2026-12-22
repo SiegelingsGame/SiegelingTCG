@@ -191,7 +191,24 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .map-watcher.is-narrow .mw-lid { transform: scaleY(.42); animation: none; }
 .map-watcher.is-wide .mw-lid { transform: scale(1.18, 1.45); animation: none; }
 @keyframes mw-blink { 0%, 95.500%, 99%, 100% { transform: none; } 97% { transform: scaleY(.06); } }
-.mw-id { align-self: center; display: grid; justify-items: end; gap: 4px; min-width: 0; }
+/* The move it won at its table: a grey card under its chin, on the side its words never reach. */
+.mw-head { position: relative; display: block; }
+.mw-held {
+  position: absolute;
+  bottom: -3px;
+  left: -5px;
+  width: 22px;
+  height: 30px;
+  box-sizing: border-box;
+  transform: rotate(-9deg);
+  border: 2px solid #d5d3dd;
+  border-radius: 4px;
+  background: #3a3946 center / cover no-repeat;
+  filter: grayscale(1);
+  box-shadow: 0 2px 6px #000;
+}
+.mw-held.hidden { display: none; }
+.mw-id { align-self: center; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 4px; min-width: 0; }
 .mw-name { color: #ffe2a0; font: 700 13px/1.1 Georgia, serif; text-align: right; text-shadow: 0 1px 4px #000; }
 .mw-seals { display: flex; align-items: center; gap: 3px; min-height: 17px; }
 .mw-seals:empty { display: none; }
@@ -281,6 +298,8 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .sfab-deal em { overflow: hidden; color: rgba(246, 231, 188, .82); font: 800 11px/1.2 system-ui, sans-serif; text-overflow: ellipsis; }
 .sfab-deal b { color: #ffe2a0; font: 900 16px/1.2 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
 .sfab-deal .is-cost b { color: #ffb9a8; }
+.sfab-deal .is-cost.is-free { border-color: rgba(142, 240, 160, .5); }
+.sfab-deal .is-cost.is-free b { color: #b9f0c8; }
 .sfab-deal small { color: rgba(232, 236, 250, .86); font: 600 11.5px/1.3 system-ui, sans-serif; }
 .sfab-lightrow {
   display: flex;
@@ -306,6 +325,12 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .sfab-lightrow.is-scout { border-color: rgba(158, 240, 192, .6); }
 .sfab-lightrow.is-scout > svg { color: #9ef0c0; }
 .sfab-lightrow[aria-disabled="true"] { border-color: rgba(217, 180, 95, .4); background: rgba(8, 10, 34, .5); color: #a9a4b8; cursor: default; }
+/* A light and a scout are the same question, so they share one row. */
+.sfab-look { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sfab-look .sfab-lightrow { min-width: 0; gap: 8px; padding: 6px 10px; }
+.sfab-look b { font-size: 13.5px; overflow-wrap: anywhere; }
+/* On the narrowest phones a name like Rattlebones needs the icon's room. */
+@media (max-width: 339px) { .sfab-look .sfab-lightrow > svg { display: none; } }
 /* A second fact about the stop, on its own line of the ribbon in its road's colour. */
 #nodePreview .sfab-ribbon :is(.is-side, .is-lit) { flex-basis: 100%; color: #a6dcff; }
 #nodePreview .sfab-ribbon .is-lit { color: #ffd58a; }
@@ -333,6 +358,9 @@ body:not(.siege-fab) .map-watcher { display: none; }
   .mw-line { padding: 4px 7px; font-size: 11.5px; }
   .map-watcher { grid-template-columns: 1fr 92px 1fr; padding: 0 8px; }
   .mw-helm { width: 92px; }
+  .mw-seals { gap: 0; }
+  .mw-seal { width: 15px; height: 15px; }
+  .mw-held { left: -2px; width: 19px; height: 26px; }
   .sfab-deal b { font-size: 15px; }
   .sfab-wing-ico { font-size: 15px; }
   .sfab-hpbars i { width: 11px; }
@@ -362,6 +390,7 @@ body:not(.siege-fab) .map-watcher { display: none; }
   .map-watcher { width: 620px; grid-template-columns: 1fr 168px 1fr; gap: 14px; }
   .mw-helm { width: 168px; height: 88px; }
   .mw-name { font-size: 20px; }
+  .mw-held { width: 36px; height: 50px; border-width: 3px; border-radius: 6px; }
   .mw-seals .mw-seal { width: 24px; height: 24px; background-size: auto; }
   .mw-line { padding: 9px 16px; font-size: 18px; }
   /* Under the watcher, who leans on its far edge. */
@@ -375,16 +404,14 @@ body:not(.siege-fab) .map-watcher { display: none; }
   .siege-topbar #mapLand .land-summary { display: none; }
   .map-watcher { width: 420px; grid-template-columns: 1fr 80px 1fr; padding: 0; }
   .mw-helm { width: 80px; height: 42px; }
+  .mw-held { width: 18px; height: 25px; }
   body.siege-fab[data-screen="mapScreen"] .sfab-tray { max-height: calc(100dvh - var(--sn-dock-h) - 8px); width: min(430px, calc(100vw - 24px)); }
   body.siege-fab[data-screen="mapScreen"] #mapScroll { padding-bottom: calc(var(--sn-dock-h) + 2px); }
   .sfab-leads.is-dark { display: none; }
 }
 
-/* Light and scout, one line each, wherever the screen is short. */
 @media (max-height: 620px) {
   #nodePreview:has(.is-warn) .sfab-leads { display: none; }
-  #nodePreview .sfab-lightrow:has(+ .is-scout), #nodePreview .is-scout { min-height: 44px; padding: 4px 10px; }
-  #nodePreview .sfab-lightrow:has(+ .is-scout) small, #nodePreview .is-scout small { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

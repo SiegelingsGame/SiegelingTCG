@@ -114,7 +114,8 @@ class SiegeMapNavigationTest {
     @Test
     void theOnlyWayOnTurnsOverAsTheStopClosesAndIsNoStepInTheDark() throws Exception {
         SiegeRun run = run(start());
-        SiegeNode from = run.getMap().stream().filter(n -> SiegeWatch.rowInLand(n) >= 1 && SiegeWatch.rowInLand(n) <= 3).findFirst().orElseThrow();
+        SiegeNode from = run.getMap().stream().filter(n -> SiegeWatch.rowInLand(n) >= 1 && SiegeWatch.rowInLand(n) <= 3
+                && run.nodeById(n.getNext().get(0)).getType() != NodeType.TABLE).findFirst().orElseThrow(); // a table with nothing to want pays
         SiegeNode only = run.nodeById(from.getNext().get(0));
         from.getNext().subList(1, from.getNext().size()).clear();
         only.setRevealed(false);
@@ -189,7 +190,8 @@ class SiegeMapNavigationTest {
         run.setPathfinderUsed(true);
         int oil = run.getOil();
         List<SiegeNode> reach = SiegeWatch.lanternReach(run);
-        assertTrue(reach.stream().anyMatch(n -> SiegeWatch.rowInLand(n) == 2),
+        assertFalse(reach.isEmpty());
+        assertTrue(reach.stream().noneMatch(n -> SiegeWatch.rowInLand(n) == 0),
                 "from the start the openers are already showing, so the light looks past them");
 
         Map<String, Object> lit = service.lightLantern(run.getToken());
@@ -221,7 +223,7 @@ class SiegeMapNavigationTest {
         assertTrue(run.isPathfinderUsed());
         step(run, 0);
         clearStop(run);
-        step(run, 1);
+        step(run, run.reachableNodeIds().size() - 1);
         assertThrows(IllegalArgumentException.class, () -> service.lightLantern(run.getToken()));
     }
 
@@ -404,12 +406,39 @@ class SiegeMapNavigationTest {
     }
 
     @Test
+    void theBossDoesNotSeeASideRoad() throws Exception {
+        for (int i = 0; i < 40; i++) {
+            SiegeRun run = run(start());
+            SiegeNode to = run.getMap().stream().filter(n -> n.getRow() >= 1 && n.getRow() <= 5)
+                    .flatMap(n -> n.getNext().stream().map(run::nodeById).filter(m -> m.getRow() == n.getRow()))
+                    .findFirst().orElse(null);
+            if (to == null) continue;
+            SiegeNode from = run.getMap().stream().filter(n -> n.getRow() == to.getRow() && n.getNext().contains(to.getId())).findFirst().orElseThrow();
+            from.setCleared(true);
+            run.setCurrentNodeId(from.getId());
+            to.setRevealed(false);
+            int gold = run.getGold();
+
+            Map<?, ?> event = (Map<?, ?>) service.enterNode(run.getToken(), to.getId()).get("mapEvent");
+
+            assertTrue(run.getGold() > gold, "the nerve is still paid");
+            assertEquals(Boolean.TRUE, event.get("unseen"));
+            assertEquals(0, run.getWatcherSeals());
+            assertTrue(run.getMap().stream().noneMatch(SiegeNode::isSealed));
+            SiegeRun loaded = reload(run);
+            assertEquals(0, loaded.getWatcherSeals());
+            return;
+        }
+        throw new AssertionError("no side road in 40 maps");
+    }
+
+    @Test
     void quittingOnTheTurnedCardNeitherUndoesTheStepNorPaysItTwice() throws Exception {
-        SiegeRun run = run(start());
-        clearOpener(run);
+        SiegeRun run;
+        // A few cards have a single way on, where quitting could not change the choice anyway.
+        do { run = run(start()); clearOpener(run); } while (run.reachableNodeIds().size() < 2);
         int before = run.getCurrentNodeId();
         int id = darkStop(run);
-        assertTrue(run.reachableNodeIds().size() >= 2);
         int gold = run.getGold();
         service.enterNode(run.getToken(), id);
         int paid = run.getGold();
@@ -436,16 +465,18 @@ class SiegeMapNavigationTest {
             SiegeRun run = run(start());
             Random walk = new Random(i);
             clearOpener(run);
+            int unseen = 0;
             for (int row = 1; row <= 5; row++) {
                 List<Integer> open = run.reachableNodeIds();
                 SiegeNode to = run.nodeById(open.get(walk.nextInt(open.size())));
                 to.setRevealed(false);
+                if (to.getRow() == run.currentNode().getRow()) unseen++;
                 service.enterNode(run.getToken(), to.getId());
                 assertTrue(SiegeWatch.sealsOnBoard(run, 0) <= SiegeTuning.SEALS_ON_BOARD);
                 assertSomeRoadIsOpen(run, to);
                 clearStop(run);
             }
-            assertEquals(5, run.getWatcherSeals(), "every dark step gives the boss a seal, on the board or not");
+            assertEquals(5 - unseen, run.getWatcherSeals(), "every dark step up the road gives the boss a seal, on the board or not");
         }
     }
 
@@ -581,6 +612,43 @@ class SiegeMapNavigationTest {
         assertEquals(RunStatus.ACTIVE, run.getStatus());
     }
 
+    /** A run in progress when the boss's table shipped: no table on its first map, one in every Land after it. */
+    @Test
+    void aSaveFromBeforeTheTableFinishesItsLandAndMeetsATableInTheNext() throws Exception {
+        try (var in = getClass().getResourceAsStream("/siege/round2-save.json")) {
+            SAVES.put("round2-save", new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        }
+        Map<String, Object> state = service.state("round2-save");
+        SiegeRun run = runs("round2-save");
+        assertNotNull(state.get("landRoads"));
+        assertTrue(run.getMap().stream().noneMatch(n -> n.getType() == NodeType.TABLE));
+        assertTrue(run.getMap().stream().anyMatch(SiegeNode::isCleared), "it kept its place on the road");
+        for (int land = 1; land <= 2; land++) {
+            while (true) {
+                SiegeNode to = run.nodeById(run.reachableNodeIds().get(0));
+                service.enterNode(run.getToken(), to.getId());
+                if (to.getType() == NodeType.BOSS) break;
+                if (run.getBattle() == null && run.nodeById(to.getId()).getType() == NodeType.TABLE) service.tableLeave(run.getToken());
+                else clearStop(run);
+                service.saveRun(run.getToken());
+                run = reload(run);
+            }
+            run.getBattle().setPhase(BattlePhase.WON);
+            service.continueRun(run.getToken(), null);
+            assertEquals(land, run.getBossKills());
+            int here = land;
+            assertEquals(1, run.getMap().stream().filter(n -> n.getType() == NodeType.TABLE && SiegeWatch.landOf(n) == here).count());
+            SiegeRoads.Lean roads = SiegeRoads.leanOf(run.getMap().stream().filter(n -> SiegeWatch.landOf(n) == here).toList());
+            assertTrue(run.getLand().roads() == null || run.getLand().roads() == roads, "the new Land fits the roads the old build drew");
+            run.setAwaitingBoonPick(false);
+            run.setPendingRecruit(null);
+            run.getLandBoonOffer().clear();
+            clearStop(run);
+            service.saveRun(run.getToken());
+            run = reload(run);
+        }
+    }
+
     @Test
     void theMapSaysWhatLevelItsBossExpects() throws Exception {
         Map<String, Object> state = start();
@@ -663,13 +731,20 @@ class SiegeMapNavigationTest {
         run.setInCaravan(false);
         run.setInEvent(false);
         run.setInRift(false);
+        run.setTable(null);
         run.setInMinigame(false);
         run.getParty().forEach(c -> c.setHp(c.getMaxHp()));
         assertFalse(run.reachableNodeIds().isEmpty(), "the road must be open again");
     }
 
     private int darkStop(SiegeRun run) {
-        return run.reachableNodeIds().stream().filter(id -> !run.nodeById(id).isRevealed()).findFirst().orElseThrow();
+        int row = run.currentNode().getRow();
+        List<Integer> ahead = run.reachableNodeIds().stream().filter(id -> run.nodeById(id).getRow() > row).toList();
+        // Side roads are the exception, so a step in the dark here goes up the road.
+        return ahead.stream().filter(id -> !run.nodeById(id).isRevealed()).findFirst().orElseGet(() -> {
+            run.nodeById(ahead.get(0)).setRevealed(false);
+            return ahead.get(0);
+        });
     }
 
     /** Puts the party on a cleared stop with a stop of this type next, and returns that stop. */

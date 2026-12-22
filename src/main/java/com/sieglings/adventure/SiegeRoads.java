@@ -25,7 +25,7 @@ import java.util.TreeMap;
  * </ul>
  *
  * <p>Shapes are drawn at random and thrown away until one passes {@link #sound}: links that
- * never cross, no choice that rejoins at once, a 6-stop road and a 9 or 10-stop road (always 10 where roads wind), and a
+ * never cross, no choice that rejoins at once, a 6-stop road and one of 8 to 10 stops, and a
  * shorter road still open from every card up to the fourth row. Positions are in card
  * widths from the middle of a row, which is how the board lays them out.
  */
@@ -41,16 +41,36 @@ final class SiegeRoads {
 
     /** What a Land's roads lean toward. A run deals all three before it repeats one. */
     enum Lean {
-        SHORTCUTS("Land of shortcuts", 4, 2),
-        WINDING("Winding roads", 3, 4),
-        CROSSROADS("Crossroads", 3, 3);
+        SHORTCUTS("Land of shortcuts", 4, 2, "2323232", "3233232", "3323232", "2223232", "2322232"),
+        WINDING("Winding roads", 3, 4, "3434343", "4343343", "3434432", "3443432", "4344432", "4434432"),
+        CROSSROADS("Crossroads", 3, 3, "3323432", "2323432", "3432343", "4432343", "2432343",
+                "2343232", "3343232", "2443232", "3443232", "2243232");
 
         final String text;
         final int passes, sideRoads;
-        Lean(String text, int passes, int sideRoads) {
+        /**
+         * Cards in each row up to the boss, the thing that tells one kind of Land from another
+         * at a glance: shortcuts run up a narrow board, winding roads fill a wide one, and
+         * crossroads squeeze through a waist of two cards, low, in the middle or high. These are
+         * the outlines that can meet {@link #sound}; most cannot, because a pass needs an odd
+         * row between even ones or the other way round.
+         */
+        private final String[] outlines;
+
+        Lean(String text, int passes, int sideRoads, String... outlines) {
             this.text = text;
             this.passes = passes;
             this.sideRoads = sideRoads;
+            this.outlines = outlines;
+        }
+
+        int[] widths(Random rng) {
+            return (outlines[rng.nextInt(outlines.length)] + "1").chars().map(c -> c - '0').toArray();
+        }
+
+        /** Stops on the longest road: always 9 past shortcuts and 10 where roads wind. */
+        boolean longEnough(int longest) {
+            return this == SHORTCUTS ? longest == ROWS + 1 : this == WINDING ? longest == ROWS + 2 : longest >= ROWS && longest <= ROWS + 2;
         }
     }
 
@@ -66,11 +86,16 @@ final class SiegeRoads {
     private SiegeRoads(int[] widths) { this.widths = widths; }
 
     static SiegeRoads draw(Lean lean, Random rng) {
-        // One in about 30 to 500 tries is sound, each a few microseconds. The cap only guards
-        // against a change here that makes the checks impossible to meet.
-        for (int i = 0; i < 200_000; i++) {
-            SiegeRoads roads = attempt(lean, rng);
-            if (roads != null && roads.sound() && (lean != Lean.WINDING || roads.longest() == ROWS + 2)) return roads;
+        // The outline comes first and is kept while roads are tried on it, or the ones that are
+        // easy to link would be the only ones ever seen. One try in 10 to 300 is sound, each a
+        // few microseconds. The caps only guard against a change here that makes the checks
+        // impossible to meet.
+        for (int outline = 0; outline < 40; outline++) {
+            int[] widths = lean.widths(rng);
+            for (int i = 0; i < 5_000; i++) {
+                SiegeRoads roads = attempt(widths, lean, rng);
+                if (roads != null && roads.sound() && lean.longEnough(roads.longest())) return roads;
+            }
         }
         return fallback();
     }
@@ -142,19 +167,7 @@ final class SiegeRoads {
 
     static double x(int col, int width) { return col - (width - 1) / 2.0; }
 
-    private static SiegeRoads attempt(Lean lean, Random rng) {
-        int[] w = new int[ROWS];
-        w[0] = 2 + rng.nextInt(3);
-        int narrow = 0;
-        for (int r = 1; r < ROWS - 1; r++) {
-            // A pass needs the gap of an odd row over an even one, or the other way round,
-            // so rows mostly alternate.
-            w[r] = rng.nextInt(100) < 80 ? (w[r - 1] != 3 ? 3 : rng.nextInt(3) == 0 ? 2 : 4) : 3 + rng.nextInt(2);
-            if (w[r] == 2 && r < ROWS - 2) narrow++;
-        }
-        w[ROWS - 1] = 1;
-        if (narrow > 1 || w[1] == 2 || w[ROWS - 3] == 2 || w[ROWS - 2] == MAX_ACROSS) return null;
-
+    private static SiegeRoads attempt(int[] w, Lean lean, Random rng) {
         SiegeRoads roads = new SiegeRoads(w);
         for (int r = 0; r < ROWS - 2; r++) {
             int[][] links = links(w[r], w[r + 1], r > LAST_FORK_ROW, rng);
@@ -348,7 +361,9 @@ final class SiegeRoads {
             }
         }
         for (Spot s : exits.keySet()) if (s.row() > 0 && !led.contains(s)) return false;
-        return shortest == SHORTEST && (longest == ROWS + 1 || longest == ROWS + 2) && oneWay <= 2;
+        // Three cards with a single way on in a thin Land, where two would rule out most shapes.
+        int cards = widths[1] + widths[2] + widths[3] + widths[4];
+        return shortest == SHORTEST && longest >= ROWS && longest <= ROWS + 2 && oneWay <= (cards <= 12 ? 3 : 2);
     }
 
     /** The same text for two boards that look alike, a mirror image included. */

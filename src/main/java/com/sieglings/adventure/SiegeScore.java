@@ -51,7 +51,7 @@ final class SiegeScore {
         return switch (type) {
             case BOSS -> 60;
             case ELITE -> 40;
-            case EVENT, RIFT -> 20;
+            case EVENT, RIFT, TABLE -> 20;
             case BATTLE -> 15;
             case TREASURE, BROKER, SMITH, CARAVAN -> 10;
             case REST -> 5;
