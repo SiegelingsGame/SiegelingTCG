@@ -166,6 +166,10 @@ async function check(browser, size) {
   for (const n of s.map.filter(n => n.reachable && n.row - at.row !== 1)) {
     await tap(n.id);
     assert.match(await p.locator('#nodePreview').textContent(), n.row === at.row ? /Side road: 1 stop more/ : /Shortcut: skips 1 stop[^]*give up/);
+    if (n.row === at.row && n.type === 'HIDDEN') {
+      assert.match(await p.locator('.sfab-deal .is-cost').textContent(), /gains\s*Nothing/, 'the boss cannot see a side road');
+      await shot('side-road');
+    }
     await tidy('road tray');
     await p.click('#nodeBackBtn');
     await p.waitForTimeout(300);
@@ -177,6 +181,10 @@ async function check(browser, size) {
     const oil = s.lantern.oil;
     await tap(reader.nodeId);
     await tidy('scout tray');
+    const look = await p.evaluate(() => ['previewLightBtn', 'previewScoutBtn'].map(id => document.getElementById(id).getBoundingClientRect()).map(b => [b.top, b.height]));
+    assert.equal(look[0][0], look[1][0], 'the light and the scout share a row');
+    assert.ok(look.every(b => b[1] >= 44), 'and both can be tapped');
+    await shot('scout-tray');
     await p.click('#previewScoutBtn');
     await p.waitForFunction(id => !document.querySelector('.map-node-g[data-node-id="' + id + '"]').classList.contains('face-down'), reader.nodeId, { timeout: 8000 });
     await p.locator('#nodeTravelBtn').waitFor();
@@ -193,13 +201,14 @@ async function check(browser, size) {
   }
 
   // ---- a step in the dark
-  // A scout may have turned over the only dark card beside the party: then walk on until there is another.
-  while (s.status === 'ACTIVE' && !s.map.some(n => n.reachable && n.type === 'HIDDEN')) {
+  // A scout may have turned over the only dark card ahead: then walk on until there is another. Side roads are the exception.
+  const ahead = s => n => n.reachable && n.type === 'HIDDEN' && n.row > s.map.find(m => m.current).row;
+  while (s.status === 'ACTIVE' && !s.map.some(ahead(s))) {
     await api(p, '/api/siege/node/enter', { token, nodeId: s.map.find(n => n.reachable).id });
     s = await finishStop(p, token);
     await openMap();
   }
-  const dark = s.map.find(n => n.reachable && n.type === 'HIDDEN');
+  const dark = s.map.find(ahead(s));
   const label = await p.locator('.map-node-g[data-node-id="' + dark.id + '"]').getAttribute('aria-label');
   assert.match(label, /face-down/i);
   assert.ok(label.toUpperCase().includes(dark.sign), 'the card states its sign to a screen reader: ' + label);

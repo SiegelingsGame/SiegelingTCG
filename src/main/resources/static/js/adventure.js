@@ -9612,12 +9612,21 @@
         (side ? '<span class="is-cost is-free"><em>' + esc(foe) + ' gains</em><b>Nothing</b><small>It cannot see side roads</small></span>'
         : '<span class="is-cost"><em>' + esc(foe) + ' gains</em><b><i class="mw-seal"></i> 1 seal</b><small>+' + w.sealHealthPct + '% health, +' + w.sealAttack + ' attack' + (sealsUp ? '' : ', and it may seal a stop ahead') + '</small></span>') +
       '</div>' +
-      '<button type="button" class="sfab-lightrow" id="previewLightBtn"' + (lamp.canLight ? '' : ' aria-disabled="true"') + '>' + SFAB_ICON.lantern +
-        '<span><b>' + (lamp.canLight ? 'Light it first' : 'The lantern is dry') + '</b><small>' +
-          (lamp.canLight ? 'Turns over the ' + lamp.reach.length + (lamp.reach.length === 1 ? ' glowing card' : ' glowing cards') : 'Elites, caravans and camps have oil') + '</small></span>' +
-        '<em>' + (lamp.scout ? 'Free' : '1 oil') + '</em></button>' +
-      (readerOf(n, run) ? '<button type="button" class="sfab-lightrow is-scout" id="previewScoutBtn">' + SFAB_ICON.scout +
-        '<span><b>Send ' + esc(readerOf(n, run).name) + ' ahead</b><small>Turns over this card. Once a Land</small></span><em>Free</em></button>' : '');
+      lookHtml(n, run, lamp);
+  }
+
+  /** The two ways to look before stepping in: a light, and next to it a scout when one of the party can read this card. */
+  function lookHtml(n, run, lamp) {
+    var scout = readerOf(n, run), cards = lamp.reach.length + (lamp.reach.length === 1 ? ' card' : ' cards');
+    var price = lamp.scout ? 'free' : '1 oil', dry = !lamp.canLight;
+    var light = '<button type="button" class="sfab-lightrow" id="previewLightBtn"' + (dry ? ' aria-disabled="true"' : '') + '>' + SFAB_ICON.lantern;
+    if (!scout) {
+      return light + '<span><b>' + (dry ? 'The lantern is dry' : 'Light ' + cards) + '</b><small>' +
+        (dry ? 'Elites, caravans and camps have oil' : 'Turns over the ones that glow') + '</small></span><em>' + (lamp.scout ? 'Free' : '1 oil') + '</em></button>';
+    }
+    return '<div class="sfab-look">' + light + '<span><b>' + (dry ? 'No oil left' : 'Light ' + cards) + '</b><small>' + price + '</small></span></button>' +
+      '<button type="button" class="sfab-lightrow is-scout" id="previewScoutBtn">' + SFAB_ICON.scout +
+        '<span><b>Send ' + esc(scout.name) + '</b><small>this card, free</small></span></button></div>';
   }
 
   function sameWord(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }

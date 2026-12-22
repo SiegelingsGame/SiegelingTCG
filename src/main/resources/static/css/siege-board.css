@@ -308,6 +308,10 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .sfab-lightrow.is-scout { border-color: rgba(158, 240, 192, .6); }
 .sfab-lightrow.is-scout > svg { color: #9ef0c0; }
 .sfab-lightrow[aria-disabled="true"] { border-color: rgba(217, 180, 95, .4); background: rgba(8, 10, 34, .5); color: #a9a4b8; cursor: default; }
+/* A light and a scout are the same question, so they share one row. */
+.sfab-look { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sfab-look .sfab-lightrow { min-width: 0; gap: 8px; padding: 6px 10px; }
+.sfab-look b { font-size: 13.5px; overflow-wrap: anywhere; }
 /* A second fact about the stop, on its own line of the ribbon in its road's colour. */
 #nodePreview .sfab-ribbon :is(.is-side, .is-lit) { flex-basis: 100%; color: #a6dcff; }
 #nodePreview .sfab-ribbon .is-lit { color: #ffd58a; }
@@ -382,11 +386,8 @@ body:not(.siege-fab) .map-watcher { display: none; }
   .sfab-leads.is-dark { display: none; }
 }
 
-/* Light and scout, one line each, wherever the screen is short. */
 @media (max-height: 620px) {
   #nodePreview:has(.is-warn) .sfab-leads { display: none; }
-  #nodePreview .sfab-lightrow:has(+ .is-scout), #nodePreview .is-scout { min-height: 44px; padding: 4px 10px; }
-  #nodePreview .sfab-lightrow:has(+ .is-scout) small, #nodePreview .is-scout small { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
