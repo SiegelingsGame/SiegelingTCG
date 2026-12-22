@@ -404,12 +404,39 @@ class SiegeMapNavigationTest {
     }
 
     @Test
+    void theBossDoesNotSeeASideRoad() throws Exception {
+        for (int i = 0; i < 40; i++) {
+            SiegeRun run = run(start());
+            SiegeNode to = run.getMap().stream().filter(n -> n.getRow() >= 1 && n.getRow() <= 5)
+                    .flatMap(n -> n.getNext().stream().map(run::nodeById).filter(m -> m.getRow() == n.getRow()))
+                    .findFirst().orElse(null);
+            if (to == null) continue;
+            SiegeNode from = run.getMap().stream().filter(n -> n.getRow() == to.getRow() && n.getNext().contains(to.getId())).findFirst().orElseThrow();
+            from.setCleared(true);
+            run.setCurrentNodeId(from.getId());
+            to.setRevealed(false);
+            int gold = run.getGold();
+
+            Map<?, ?> event = (Map<?, ?>) service.enterNode(run.getToken(), to.getId()).get("mapEvent");
+
+            assertTrue(run.getGold() > gold, "the nerve is still paid");
+            assertEquals(Boolean.TRUE, event.get("unseen"));
+            assertEquals(0, run.getWatcherSeals());
+            assertTrue(run.getMap().stream().noneMatch(SiegeNode::isSealed));
+            SiegeRun loaded = reload(run);
+            assertEquals(0, loaded.getWatcherSeals());
+            return;
+        }
+        throw new AssertionError("no side road in 40 maps");
+    }
+
+    @Test
     void quittingOnTheTurnedCardNeitherUndoesTheStepNorPaysItTwice() throws Exception {
-        SiegeRun run = run(start());
-        clearOpener(run);
+        SiegeRun run;
+        // A few cards have a single way on, where quitting could not change the choice anyway.
+        do { run = run(start()); clearOpener(run); } while (run.reachableNodeIds().size() < 2);
         int before = run.getCurrentNodeId();
         int id = darkStop(run);
-        assertTrue(run.reachableNodeIds().size() >= 2);
         int gold = run.getGold();
         service.enterNode(run.getToken(), id);
         int paid = run.getGold();
@@ -436,16 +463,18 @@ class SiegeMapNavigationTest {
             SiegeRun run = run(start());
             Random walk = new Random(i);
             clearOpener(run);
+            int unseen = 0;
             for (int row = 1; row <= 5; row++) {
                 List<Integer> open = run.reachableNodeIds();
                 SiegeNode to = run.nodeById(open.get(walk.nextInt(open.size())));
                 to.setRevealed(false);
+                if (to.getRow() == run.currentNode().getRow()) unseen++;
                 service.enterNode(run.getToken(), to.getId());
                 assertTrue(SiegeWatch.sealsOnBoard(run, 0) <= SiegeTuning.SEALS_ON_BOARD);
                 assertSomeRoadIsOpen(run, to);
                 clearStop(run);
             }
-            assertEquals(5, run.getWatcherSeals(), "every dark step gives the boss a seal, on the board or not");
+            assertEquals(5 - unseen, run.getWatcherSeals(), "every dark step up the road gives the boss a seal, on the board or not");
         }
     }
 
@@ -670,7 +699,13 @@ class SiegeMapNavigationTest {
     }
 
     private int darkStop(SiegeRun run) {
-        return run.reachableNodeIds().stream().filter(id -> !run.nodeById(id).isRevealed()).findFirst().orElseThrow();
+        int row = run.currentNode().getRow();
+        List<Integer> ahead = run.reachableNodeIds().stream().filter(id -> run.nodeById(id).getRow() > row).toList();
+        // Side roads are the exception, so a step in the dark here goes up the road.
+        return ahead.stream().filter(id -> !run.nodeById(id).isRevealed()).findFirst().orElseGet(() -> {
+            run.nodeById(ahead.get(0)).setRevealed(false);
+            return ahead.get(0);
+        });
     }
 
     /** Puts the party on a cleared stop with a stop of this type next, and returns that stop. */

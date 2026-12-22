@@ -81,7 +81,7 @@ class SiegeTableTest {
                 if (run.getMap().stream().anyMatch(n -> n.getRow() == table.getRow() && n.getNext().contains(table.getId()))) bySideRoad++;
             }
         }
-        assertTrue(bySideRoad > runs * 3 * .7, bySideRoad + " tables are at the end of a side road");
+        assertTrue(bySideRoad > runs * 3 * .8, bySideRoad + " tables are at the end of a side road");
     }
 
     @Test

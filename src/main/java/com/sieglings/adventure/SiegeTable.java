@@ -73,12 +73,34 @@ final class SiegeTable {
             return row >= 2 && row <= 4 && !n.isCleared() && !n.isSealed() && !onlyFight(here, n);
         }).toList();
         List<SiegeNode> best = spots.stream().filter(ends::contains).toList();
+        if (best.isEmpty()) best = handOver(run, here, ends, rng);
         if (best.isEmpty()) best = spots.stream().filter(n -> SiegeWatch.rowInLand(n) == 3).toList();
         if (best.isEmpty()) best = spots;
         if (best.isEmpty()) return;
         SiegeNode table = best.get(rng.nextInt(best.size())).retyped(NodeType.TABLE, LABEL);
         table.setRevealed(true);
         run.replaceNode(table);
+    }
+
+    /**
+     * Where every side road ends on its row's only fight, the fight changes places with a card
+     * beside it, so the table still stands at the end of one. The Land gives up the same stop
+     * as if the table had been put on that other card.
+     */
+    private static List<SiegeNode> handOver(SiegeRun run, List<SiegeNode> land, Set<SiegeNode> ends, Random rng) {
+        List<SiegeNode[]> pairs = new ArrayList<>();
+        for (SiegeNode end : ends) {
+            int row = SiegeWatch.rowInLand(end);
+            if (row < 2 || row > 4 || end.isCleared() || end.isSealed()) continue;
+            for (SiegeNode n : land) {
+                // A face-up card is what a shortcut leads to, and that is never an Elite.
+                if (n != end && n.getRow() == end.getRow() && !n.isCleared() && !n.isSealed() && !n.isRevealed()) pairs.add(new SiegeNode[] { end, n });
+            }
+        }
+        if (pairs.isEmpty()) return List.of();
+        SiegeNode[] pair = pairs.get(rng.nextInt(pairs.size()));
+        run.replaceNode(pair[1].retyped(pair[0].getType(), pair[0].getLabel()));
+        return List.of(pair[0]);
     }
 
     private static boolean onlyFight(List<SiegeNode> land, SiegeNode node) {

@@ -1803,7 +1803,7 @@
       // Told, not played: the practice map stays face-up so its lanes can teach the stops.
       { id: 'dark', title: 'Out there, the cards are face-down',
         body: 'In a real run each back shows a sign: <b>Blades</b> for fights, <b>Hearth</b> for camps and shops, <b>Strange</b> for the rest. Your <b>lantern</b> spends oil to turn over the cards on your paths, two steps ahead, and a fight it shows you starts with a small shield.' +
-          '<span class="tut-p">Or <b>step in blind</b>. That pays gold at once, more each time in a row, but the boss watching from the far side takes a <b>seal</b>: it grows tougher and turns a stop ahead into an ambush. Break the ambush to win an item and take the seal back.</span>' +
+          '<span class="tut-p">Or <b>step in blind</b>. That pays gold at once, more each time in a row, but the boss watching from the far side takes a <b>seal</b>: it grows tougher and turns a stop ahead into an ambush. Break the ambush to win an item and take the seal back. It cannot see <b>side roads</b>, so a blind step there gives no seal.</span>' +
           '<span class="tut-p">Roads differ in length. A green <b>shortcut</b> skips a stop, and gives up what it held. A blue <b>side road</b> adds one.</span>' },
       { id: 'done', kicker: 'Tutorial complete', title: '🎉 Congratulations, Marshal', finish: true, finale: true,
         body: 'You have run the whole loop: travel, fight, spend, and arrive at the boss stronger than the map expected.' +

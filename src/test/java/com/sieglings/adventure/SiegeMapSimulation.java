@@ -197,7 +197,9 @@ class SiegeMapSimulation {
                     case BLADES -> hp > .75 ? 2.5 : hp > .55 ? .8 : -2;
                     case HEARTH -> hp < .6 ? 3 : 2;
                     default -> 2.1;
-                } + (policy == Policy.GREEDY_DARK ? 1.5 : 0);
+                } + (policy == Policy.GREEDY_DARK ? 1.5 : 0)
+                        // Paid, and the boss does not see it: the tray says both.
+                        + (run.currentNode() != null && run.currentNode().getRow() == n.getRow() ? .8 : 0);
             }
             s += rnd.nextDouble() * 0.5 + lengthPull(run, id, open);
             if (s > top) { top = s; best = id; }

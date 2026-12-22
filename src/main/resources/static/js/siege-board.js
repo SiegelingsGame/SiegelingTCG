@@ -117,7 +117,7 @@
     if (n.type === 'HIDDEN') {
       var gold = run.lantern && run.lantern.darkGold;
       what = signOf(n).name + ' card, face-down. ' + signOf(n).odds + '.';
-      if (n.reachable) what += ' Stepping in unlit pays ' + (gold || 0) + ' gold and gives the boss a seal.';
+      if (n.reachable) what += ' Stepping in unlit pays ' + (gold || 0) + ' gold' + (B.here && roadKind(B.here, n) === 'side' ? '. The boss cannot see side roads.' : ' and gives the boss a seal.');
     } else {
       what = n.sealed ? 'Sealed battle, was ' + (n.sealedOver || 'a stop') : n.label;
     }
@@ -526,10 +526,12 @@
   function dark(run, ev) {
     var b = B, node = pick(run, [ev.nodeId])[0], c = node && b.cards[node.id];
     if (!c) return Promise.resolve();
-    setMood('narrow');
+    // The boss does not see a side road, so it keeps still and only the gold shows.
+    if (!ev.unseen) setMood('narrow');
     sound('flip');
     turnOver(node);
     chip(b.lay.pos(node), '+' + ev.gold + ' gold');
+    if (ev.unseen) return wait(FLIP_MS + BEAT_MS);
     return wait(FLIP_MS).then(function () {
       var target = ev.sealNodeId == null ? null : pick(run, [ev.sealNodeId])[0];
       say(ev.sealNodeId == null ? 'keep' : 'seal');

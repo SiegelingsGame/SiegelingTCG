@@ -154,10 +154,10 @@
   ];
   var MAP_RULE_LEGEND = [
     ['pass', 'Shortcut', 'Skips a stop. You give up that stop\'s XP, gold and drops. It always leads to a card you can see.'],
-    ['side', 'Side road', 'One stop more before you move up: another chance at XP, gold and drops.'],
+    ['side', 'Side road', 'One stop more before you move up: another chance at XP, gold and drops. The boss cannot see it, so a step in the dark there gives no seal.'],
     ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two steps. A fight it shows you starts with 4 shield on each Siegeling. Elites, caravans and camps have oil. Each new Land adds one.'],
     ['foot', 'Step in the dark', 'Walking onto a face-down card pays gold at once, more for each one in a row. A fight you walk into blind also offers an item.'],
-    ['seal', 'Seal', 'Every step in the dark gives the boss a seal. It makes the boss tougher, and it turns a stop ahead into an ambush. Win that ambush to break the seal and take the item inside.']
+    ['seal', 'Seal', 'Every step in the dark up the road gives the boss a seal. It makes the boss tougher, and it turns a stop ahead into an ambush. Win that ambush to break the seal and take the item inside.']
   ];
   var NODE_STATE_LEGEND = [
     ['current', 'Where you stand', 'Your warband is here now.'],
@@ -9160,8 +9160,8 @@
     syncMapDockWings();
     var tips = [
       ['The road', 'The map branches. A gold ring is a stop you can take: tap the card, then Travel. A check on a faded card means that stop is already cleared.'],
-      ['Long and short roads', 'Every Land has a road of 6 stops to its boss and one of 9 or 10. A green double arrow is a shortcut: it skips a stop, and you give up that stop\'s XP, gold and drops. A blue arrow is a side road: one stop more before you move up. Take a short one to get out while you are hurt, and a long one to arrive stronger.'],
-      ['Light and dark', 'Most cards lie face-down and show only a sign: Blades, Hearth or Strange. Light the lantern (on the knight button\'s rim) to turn over the cards on your paths in the next two steps. Or step in unlit: it pays gold at once, and the boss takes a seal.'],
+      ['Long and short roads', 'Every Land has a road of 6 stops to its boss and one of 8 to 10. A green double arrow is a shortcut: it skips a stop, and you give up that stop\'s XP, gold and drops. A blue arrow is a side road: one stop more before you move up, and the boss cannot see you take it. Take a short one to get out while you are hurt, and a long one to arrive stronger.'],
+      ['Light and dark', 'Most cards lie face-down and show only a sign: Blades, Hearth or Strange. Light the lantern (on the knight button\'s rim) to turn over the cards on your paths in the next two steps. Or step in unlit: it pays gold at once, and the boss takes a seal, unless it is a side road.'],
       ['Scouts', 'Every element knows one sign. Fire, Metal, Electric and Undead know Blades. Water, Earth, Light and Wind know Hearth. Ice, Poison, Psychic and Shadow know Strange. Once a Land, a living Siegeling can go ahead and turn over a card it knows, next to you. If one of yours comes from the Land you are in, you get a free light instead.'],
       ['Seals', 'Each seal makes the boss tougher, and closes a stop ahead with an ambush. Win that ambush to break the seal and take the item inside. Tap the boss\'s eyes to see which stops it likes to seal.'],
       ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
@@ -9550,7 +9550,7 @@
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(w.name) + '</b>' +
           '<span class="sfab-ribbon"><span>Boss of this Land</span><span>' + w.seals + (w.seals === 1 ? ' seal' : ' seals') + '</span></span></span></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(held) + '</div>' +
-        '<div class="sfab-move-desc">Every step onto a face-down card gives it one more seal: +' + w.sealHealthPct + '% health and +' + w.sealAttack + ' attack.</div></div>' +
+        '<div class="sfab-move-desc">Every step onto a face-down card, side roads apart, gives it one more seal: +' + w.sealHealthPct + '% health and +' + w.sealAttack + ' attack.</div></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(w.name + ' ' + w.habitText) + '.</div>' +
         '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' +
       (w.holds ? '<div class="sfab-move is-held"><div class="sfab-move-eff">It holds ' + esc(w.holds) + '.</div>' +
@@ -9599,17 +9599,18 @@
   /** A face-down card's tray: what it might be, the light instead, and the price of not looking. */
   function darkPreviewHtml(n, run) {
     var lamp = run.lantern || { reach: [], oil: 0 }, w = run.watcher || {}, sign = window.SiegeBoard.signs[n.sign];
-    var foe = w.name || 'The boss';
+    var foe = w.name || 'The boss', side = window.SiegeBoard.roadTo(n.id) === 'side';
     // The board holds two sealed stops at most; past that the boss only wears the seal.
     var here = run.landSegment || 0, rows = run.landSegmentRows || 8;
     var sealsUp = (run.map || []).filter(function (m) { return m.sealed && !m.cleared && Math.floor(m.row / rows) === here; }).length >= (w.sealsOnBoard || 2);
     return '<div class="sfab-plate">' +
         '<span class="sfab-sigil sfab-sigil-line">' + window.SiegeBoard.signSvg(n.sign) + '</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(sign.name) + ', face-down</b>' +
-          '<span class="sfab-ribbon"><span>' + esc(sign.odds) + '</span>' + (window.SiegeBoard.roadTo(n.id) === 'side' ? '<span class="is-side">Side road: 1 stop more</span>' : '') + '</span></span></div>' +
+          '<span class="sfab-ribbon"><span>' + esc(sign.odds) + '</span>' + (side ? '<span class="is-side">Side road: 1 stop more, unseen</span>' : '') + '</span></span></div>' +
       '<div class="sfab-deal">' +
         '<span class="is-gain"><em>You gain</em><b>🪙 +' + lamp.darkGold + ' now</b>' + (n.sign === 'BLADES' ? '<small>and an extra item to pick from if you win</small>' : '<small>more for each dark step in a row</small>') + '</span>' +
-        '<span class="is-cost"><em>' + esc(foe) + ' gains</em><b><i class="mw-seal"></i> 1 seal</b><small>+' + w.sealHealthPct + '% health, +' + w.sealAttack + ' attack' + (sealsUp ? '' : ', and it may seal a stop ahead') + '</small></span>' +
+        (side ? '<span class="is-cost is-free"><em>' + esc(foe) + ' gains</em><b>Nothing</b><small>It cannot see side roads</small></span>'
+        : '<span class="is-cost"><em>' + esc(foe) + ' gains</em><b><i class="mw-seal"></i> 1 seal</b><small>+' + w.sealHealthPct + '% health, +' + w.sealAttack + ' attack' + (sealsUp ? '' : ', and it may seal a stop ahead') + '</small></span>') +
       '</div>' +
       '<button type="button" class="sfab-lightrow" id="previewLightBtn"' + (lamp.canLight ? '' : ' aria-disabled="true"') + '>' + SFAB_ICON.lantern +
         '<span><b>' + (lamp.canLight ? 'Light it first' : 'The lantern is dry') + '</b><small>' +

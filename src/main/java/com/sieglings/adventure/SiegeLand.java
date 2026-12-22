@@ -41,7 +41,22 @@ public record SiegeLand(String id, String name, String kind, List<Element> eleme
         return art;
     }
 
+    /** How this Land's roads run, the same on every visit. Null for the Badlands, where any may turn up. */
+    SiegeRoads.Lean roads() {
+        return switch (id) {
+            case "fire", "wind", "electric", "shadow", "aurora" -> SiegeRoads.Lean.SHORTCUTS;
+            case "metal", "ice", "psychic", "light", "obsidian" -> SiegeRoads.Lean.CROSSROADS;
+            case "water", "earth", "undead", "poison", "relic" -> SiegeRoads.Lean.WINDING;
+            default -> null;
+        };
+    }
+
     static SiegeLand roll(SiegeLand previous, int bosses, List<Element> active, Random rng) {
+        return roll(previous, bosses, active, null, rng);
+    }
+
+    /** As above, among the Lands that own the roads already on the map ({@code roads} null: any Land). */
+    static SiegeLand roll(SiegeLand previous, int bosses, List<Element> active, SiegeRoads.Lean roads, Random rng) {
         String kind = "ELEMENTAL";
         if (bosses > 0) {
             int roll = rng.nextInt(100);
@@ -50,7 +65,14 @@ public record SiegeLand(String id, String name, String kind, List<Element> eleme
             kind = roll < bad ? "BADLANDS" : roll < bad + rare ? "RARE" : "ELEMENTAL";
         }
         final String category = kind;
-        List<SiegeLand> eligible = ALL.stream().filter(l -> l != previous && l.kind.equals(category)
+        List<SiegeLand> eligible = List.of();
+        // Each kind of roads has one rare Land, so leaving it through a Rift leads to an ordinary one.
+        if (roads != null) for (String k : List.of(category, "ELEMENTAL")) {
+            if (eligible.isEmpty()) eligible = ALL.stream().filter(l -> l != previous && l.kind.equals(k)
+                    && (active == null || active.containsAll(l.elements)) && (l.roads() == null || l.roads() == roads)).toList();
+        }
+        // No roads to match, or a catalog without any of those elements: any Land of the kind.
+        if (eligible.isEmpty()) eligible = ALL.stream().filter(l -> l != previous && l.kind.equals(category)
                 && (active == null || active.containsAll(l.elements))).toList();
         if (eligible.isEmpty()) eligible = ALL.stream().filter(l -> l != previous && l.kind.equals("ELEMENTAL")
                 && (active == null || active.containsAll(l.elements))).toList();

@@ -910,7 +910,7 @@ public class SiegeService {
     private void enterNextLand(SiegeRun run) {
         // Replaying an older battle checkpoint must not let a player reroll the next land.
         Random landRng = new Random(java.util.Objects.hash(runKey(run), run.getBossKills(), "lands-v1"));
-        SiegeLand land = SiegeLand.roll(run.getLand(), run.getBossKills(), content.defaultPalette(), landRng);
+        SiegeLand land = SiegeLand.roll(run.getLand(), run.getBossKills(), content.defaultPalette(), roadsHere(run), landRng);
         applyLandChange(run, land, landRng);
         run.setWatcherName(rollWatcher(run));
         run.setWatcherSeals(0);
@@ -928,6 +928,11 @@ public class SiegeService {
     private String rollWatcher(SiegeRun run) {
         return content.bossName(run.getBossKills(),
                 new Random(java.util.Objects.hash(runKey(run), run.getBossKills(), "watcher-v1")));
+    }
+
+    /** The kind of roads on the map where the run is now; null on a map from before roads had one. */
+    private static SiegeRoads.Lean roadsHere(SiegeRun run) {
+        return SiegeRoads.leanOf(run.getMap().stream().filter(n -> SiegeWatch.landOf(n) == run.getBossKills()).toList());
     }
 
     private String watcherName(SiegeRun run) {
@@ -2300,18 +2305,25 @@ public class SiegeService {
         int gold = earnGold(run, SiegeTuning.darkStepGold(run.getDarkStreak()));
         run.setDarkStreak(run.getDarkStreak() + 1);
 
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("kind", "DARK");
+        event.put("nodeId", node.getId());
+        event.put("gold", gold);
+        String note = "Walked in the dark: +" + gold + " gold.";
+        SiegeNode here = run.currentNode();
+        if (here != null && here.getRow() == node.getRow()) {
+            // The boss watches the road ahead, so a side road costs no seal.
+            event.put("unseen", true);
+            return walkOn(run, node, event, note + " " + watcherName(run) + " did not see it.");
+        }
+
         String boss = watcherName(run);
         run.setWatcherSeals(run.getWatcherSeals() + 1);
         // Its own seed, not rng(run): a seal must not shift a Weekly run's shared rolls,
         // and the same step in the same Weekly map must always draw the same answer.
         Random sealRng = new Random(java.util.Objects.hash(runKey(run), node.getId(), "seal-v1"));
         SiegeNode target = SiegeWatch.chooseSeal(run, node, sealRng);
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("kind", "DARK");
-        event.put("nodeId", node.getId());
-        event.put("gold", gold);
         event.put("seals", run.getWatcherSeals());
-        String note = "Walked in the dark: +" + gold + " gold.";
         if (target != null) {
             SiegeNode sealed = target.retyped(NodeType.BATTLE, "Sealed");
             sealed.setSealed(true);
@@ -2324,6 +2336,11 @@ public class SiegeService {
         } else {
             note += " " + boss + " keeps the seal for the fight.";
         }
+        return walkOn(run, node, event, note);
+    }
+
+    /** Saves a step in the dark with the promise to finish it. */
+    private String walkOn(SiegeRun run, SiegeNode node, Map<String, Object> event, String note) {
         run.setMapEvent(event);
         run.setCommittedNodeId(node.getId());
         run.setCheckpointSaved(saveCheckpoint(run));
@@ -4587,7 +4604,7 @@ public class SiegeService {
         // Seed on history size so each Rift in a run is stable across retries but
         // cannot collide with the boss-transition land roll (lands-v1 / bossKills).
         Random landRng = new Random(java.util.Objects.hash(runKey(run), run.getLandHistory().size(), "rift-v1"));
-        SiegeLand next = SiegeLand.roll(run.getLand(), run.getBossKills(), content.defaultPalette(), landRng);
+        SiegeLand next = SiegeLand.roll(run.getLand(), run.getBossKills(), content.defaultPalette(), roadsHere(run), landRng);
         applyLandChange(run, next, landRng);
         run.setLastReward("The Rift closes. You stand in " + next.name() + ".");
         checkpoint(run);
@@ -5432,8 +5449,7 @@ public class SiegeService {
         m.put("land", run.getLand() == null ? null : run.getLand().toMap());
         m.put("landHistory", run.getLandHistory().stream().map(SiegeLand::byId).filter(java.util.Objects::nonNull).map(SiegeLand::toMap).toList());
         m.put("landSegment", run.getBossKills());
-        SiegeRoads.Lean lean = SiegeRoads.leanOf(run.getMap().stream()
-                .filter(n -> SiegeWatch.landOf(n) == run.getBossKills()).toList());
+        SiegeRoads.Lean lean = roadsHere(run);
         m.put("landRoads", lean == null ? null : lean.text);
         m.put("landSegmentRows", SiegeContentService.SEGMENT_ROWS);
         m.put("landBoons", run.getLandBoons().stream().map(SiegeLandBoon::byId).filter(java.util.Objects::nonNull).map(SiegeLandBoon::toMap).toList());
