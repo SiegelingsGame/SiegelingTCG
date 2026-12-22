@@ -8072,3 +8072,45 @@ body.sg-hfab .sg-guide-panel { padding-bottom:calc(var(--sn-dock-h, 88px) - 10px
 .sg-hrow em { font-style:normal; font-size:11px; color:rgba(244,236,214,.68); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .sg-hrow i { font-style:normal; font-size:20px; color:#d9b45f; }
 .sg-hempty { margin:6px 4px; font-size:12.5px; color:rgba(244,236,214,.7); }
+
+/* ==========================================================================
+   STAGE MODE LETTERING: the three ways to play read as forged plates, not
+   plain labels. Adventure's word is engraved into the ember bar between two
+   flourishes; Siege and Arena are gilt small caps under a gem-marked kicker.
+   Text fill (not color) carries the gilt, so hub-music's flank swap still
+   recolours by background and children reset their own fill.
+   ========================================================================== */
+.sg-stage-play-label { position:relative; z-index:1; display:inline-flex; align-items:center; gap:.5em; max-width:100%; }
+.sg-stage-play-word {
+  /* letter-spacing trails the last glyph; pull it back so the word centres */
+  margin-right:-.2em; white-space:nowrap;
+  background:linear-gradient(180deg, #6a2406 0%, #2b0d02 58%, #541705 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(255,246,214,.8)) drop-shadow(0 -1px 0 rgba(120,40,0,.25));
+}
+.sg-play-orn {
+  position:relative; flex:0 1 1.5em; min-width:.6em; height:1.5px; border-radius:1px;
+  background:linear-gradient(90deg, rgba(43,13,2,0), rgba(43,13,2,.75));
+}
+.sg-play-orn::after {
+  content:''; position:absolute; right:-3px; top:50%; width:6px; height:6px; margin-top:-3px;
+  transform:rotate(45deg); background:#3a1203; box-shadow:0 0 0 1.5px rgba(255,236,190,.55);
+}
+.sg-play-orn.is-end { transform:scaleX(-1); }
+
+.sg-app .sg-stage-mode strong {
+  font-variant-caps:small-caps; letter-spacing:.06em; font-weight:700; font-size:18px; line-height:1.05;
+  background:linear-gradient(180deg, #fff6d8 0%, #f6d98a 46%, #d6a24a 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.55));
+}
+.sg-app .sg-stage-mode strong > * { -webkit-text-fill-color:initial; }
+.sg-app .sg-stage-mode.hm-flank.is-on strong { background:#ffe39a; -webkit-background-clip:text; background-clip:text; }
+.sg-app .sg-stage-mode .sg-stage-mode-kicker { color:rgba(232,196,120,.82); letter-spacing:.2em; font-weight:600; }
+.sg-stage-mode-kicker::before, .sg-stage-mode-kicker::after {
+  display:inline-block; width:4px; height:4px; vertical-align:middle; transform:rotate(45deg);
+  background:#d9b45f; box-shadow:0 0 4px rgba(255,210,120,.7);
+}
+/* The gem sits on the side facing the S, so both flanks point inward. */
+.sg-stage-mode:not(.is-arena) .sg-stage-mode-kicker::after { content:''; margin:-2px 0 0 7px; }
+.sg-stage-mode.is-arena .sg-stage-mode-kicker::before { content:''; margin:-2px 7px 0 0; }

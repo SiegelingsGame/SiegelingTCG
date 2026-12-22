@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Collections;
+import java.util.TreeMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -966,6 +968,13 @@ public class SiegeContentService {
      */
     List<Combatant> generateEnemies(NodeType type, int floor, int partySize, int segment, Random rng,
                                     List<Element> palette, double bgHpScalar, double bgDmgScalar, int squadSize) {
+        return generateEnemies(type, floor, partySize, segment, rng, palette, bgHpScalar, bgDmgScalar, squadSize, null);
+    }
+
+    /** @param namedBoss the boss who has been watching this Land, so the fight is with the same one; null rolls a name. */
+    List<Combatant> generateEnemies(NodeType type, int floor, int partySize, int segment, Random rng,
+                                    List<Element> palette, double bgHpScalar, double bgDmgScalar, int squadSize,
+                                    String namedBoss) {
         List<Combatant> enemies = new ArrayList<>();
         // Every encounter is a squad of 2–3. A lone foe telegraphs the same one or
         // two moves every round, so bosses and elites field an escort of minions
@@ -1049,7 +1058,9 @@ public class SiegeContentService {
             // Bosses keep their own title: they are named antagonists (a Squire, a
             // rogue SiegeKnight, the Siegelord), not corrupted Siegelings. Only the
             // boss itself — its escorts are ordinary shades.
-            String bossTitle = leader && type == NodeType.BOSS ? bossName(tier, rng) : null;
+            // The roll is always spent, so a named boss leaves the numbers below unchanged.
+            String rolledTitle = leader && type == NodeType.BOSS ? bossName(tier, rng) : null;
+            String bossTitle = rolledTitle != null && namedBoss != null ? namedBoss : rolledTitle;
             // Escorts run a shorter kit than the unit they guard, and at most one foe
             // per squad gets the party-wide Sweep: three sweepers would multiply
             // line damage by the squad size.
@@ -1240,10 +1251,10 @@ public class SiegeContentService {
     }
 
     /**
-     * Generates a Slay-the-Spire-style branching DAG: {@value #MAP_ROWS} rows,
-     * 2–4 nodes per middle row, non-crossing forward edges, a rest row before
-     * the final Siegelord node. Every node is reachable and every path reaches
-     * the boss.
+     * Generates the expedition's roads: {@value #SEGMENTS} Lands of {@value #SEGMENT_ROWS}
+     * rows, each ending in camps and a boss every road leads to. {@link SiegeRoads} draws
+     * the shape; the three Lands lean three different ways, so no two in a run look alike.
+     * Rows 1 to 5 of each Land are dealt face-down, except the landmarks a pass leads to.
      */
     List<SiegeNode> generateMap(Random rng) {
         return generateMap(rng, false);
@@ -1255,87 +1266,115 @@ public class SiegeContentService {
      * knob. STANDARD/ENDLESS pass {@code false} and are unaffected.
      */
     List<SiegeNode> generateMap(Random rng, boolean battlegrounds) {
-        return generateSegments(0, 0, SEGMENTS, rng, battlegrounds);
+        List<SiegeRoads.Lean> leans = new ArrayList<>(List.of(SiegeRoads.Lean.values()));
+        Collections.shuffle(leans, rng);
+        List<SiegeNode> map = new ArrayList<>();
+        List<int[]> seen = new ArrayList<>();
+        for (int land = 0; land < SEGMENTS; land++) {
+            SiegeNode boss = map.isEmpty() ? null : map.get(map.size() - 1);
+            List<SiegeNode> next = dealLand(land * SEGMENT_ROWS, map.size(), leans.get(land % leans.size()), seen, rng, battlegrounds);
+            seen.add(SiegeRoads.widthsOf(next));
+            if (boss != null) next.stream().filter(n -> SiegeWatch.rowInLand(n) == 0).forEach(n -> boss.getNext().add(n.getId()));
+            map.addAll(next);
+        }
+        return map;
     }
 
-    /** One more segment for Endless mode, appended after the current last row. */
-    List<SiegeNode> generateEndlessSegment(int startRow, int startId, int loop, Random rng) {
-        return generateSegments(startRow, startId, 1, rng, false);
+    /** One more Land for Endless mode, leaning another way than the one {@code before} it. */
+    List<SiegeNode> generateEndlessSegment(int startRow, int startId, List<SiegeNode> before, Random rng) {
+        List<SiegeRoads.Lean> leans = new ArrayList<>(List.of(SiegeRoads.Lean.values()));
+        leans.remove(SiegeRoads.leanOf(before));
+        return dealLand(startRow, startId, leans.get(rng.nextInt(leans.size())), List.of(SiegeRoads.widthsOf(before)), rng, false);
     }
+
+    private List<SiegeNode> dealLand(int startRow, int startId, SiegeRoads.Lean lean, List<int[]> seen, Random rng, boolean battlegrounds) {
+        SiegeRoads roads = SiegeRoads.drawUnlike(lean, seen, rng);
+        // The Elite, the broker and the rest have a usual end of their row. Which end is a
+        // coin flip, or a regular player could read a face-down card by its place.
+        boolean flipped = rng.nextBoolean();
+        Map<SiegeRoads.Spot, SiegeNode> at = new TreeMap<>();
+        int id = startId;
+        for (SiegeRoads.Spot spot : roads.spots()) {
+            int across = roads.widths[spot.row()], place = flipped ? across - 1 - spot.col() : spot.col();
+            NodeType type = nodeTypeFor(spot.row(), place, across, rng, battlegrounds);
+            String label = type == NodeType.BOSS
+                    ? SEGMENT_BOSS_LABELS[Math.min(segmentOf(startRow), SEGMENT_BOSS_LABELS.length - 1)]
+                    : labelFor(type);
+            SiegeNode node = new SiegeNode(id++, startRow + spot.row(), spot.col(), type, label);
+            node.setRevealed(!SiegeWatch.dealtFaceDown(spot.row()));
+            at.put(spot, node);
+        }
+        roads.exits.forEach((from, on) -> on.forEach(to -> {
+            at.get(from).getNext().add(at.get(to).getId());
+            // A pass leads somewhere the party can see, or taking it would be a guess, not a plan.
+            if (to.row() == from.row() + 2) at.get(to).setRevealed(true);
+        }));
+        List<SiegeNode> land = new ArrayList<>(at.values());
+        partNeighbours(land, startRow, rng);
+        return land;
+    }
+
+    private static final SiegeWatch.Sign[] SIGNS = { SiegeWatch.Sign.BLADES, SiegeWatch.Sign.HEARTH, SiegeWatch.Sign.STRANGE };
 
     /**
-     * Builds {@code segmentCount} chained segments starting at global row
-     * {@code rowOffset}. Each segment is {@value #SEGMENT_ROWS} rows ending in a
-     * single unskippable boss row (rest row just before it); every path funnels
-     * through each boss, and a boss links onward to the next segment's openers.
+     * Retypes as few mid-Land cards as it takes for neighbours never to show the same sign
+     * and for every row to hold a fight and something that is not one. Forks are between
+     * neighbours, so a fork is then a choice between two different things. Runs again after
+     * a Land themes the map, since theming turns fights into its own stops. Cards the party
+     * has already dealt with or seen are never changed under it.
      */
-    private List<SiegeNode> generateSegments(int rowOffset, int idOffset, int segmentCount, Random rng, boolean battlegrounds) {
-        int totalRows = SEGMENT_ROWS * segmentCount;
-        int[] counts = new int[totalRows];
-        for (int r = 0; r < totalRows; r++) {
-            int rin = r % SEGMENT_ROWS;
-            if (rin == 0) {
-                int seg = segmentOf(rowOffset + r);
-                counts[r] = switch (Math.min(seg, 2)) {
-                    case 0 -> 3 + rng.nextInt(3);   // Squire: 3–5 main paths
-                    case 1 -> 2 + rng.nextInt(3);   // SiegeKnight: 2–4
-                    default -> 2 + rng.nextInt(2);  // Siegelord: 2–3
-                };
+    static void partNeighbours(List<SiegeNode> map, int startRow, Random rng) {
+        boolean fresh = map.stream().noneMatch(n -> SiegeWatch.landStart(n) == startRow && n.isCleared());
+        for (int row = 1; row <= SiegeWatch.LAST_DARK_ROW; row++) {
+            int globalRow = startRow + row;
+            List<SiegeNode> here = map.stream().filter(n -> n.getRow() == globalRow).toList();
+            SiegeWatch.Sign[] want = signsFor(here, fresh, rng);
+            for (int i = 0; i < here.size(); i++) {
+                SiegeNode node = here.get(i);
+                NodeType type = want[i] == SiegeWatch.Sign.of(node.getType()) ? node.getType() : stopFor(want[i], row, rng);
+                // What waits at the end of a pass is on show; an Elite there would close it.
+                if (fresh && node.isRevealed() && type == NodeType.ELITE) type = NodeType.BATTLE;
+                if (type != node.getType()) map.set(map.indexOf(node), node.retyped(type, labelFor(type)));
             }
-            else if (rin == SEGMENT_ROWS - 1) counts[r] = 1;          // the boss
-            else if (rin == SEGMENT_ROWS - 2) counts[r] = 2;          // rest row
-            else counts[r] = 2 + rng.nextInt(3);                      // 2–4
         }
+    }
 
-        List<SiegeNode> nodes = new ArrayList<>();
-        int nextId = idOffset;
-        int[][] rowIds = new int[totalRows][];
-        for (int r = 0; r < totalRows; r++) {
-            int globalRow = rowOffset + r;
-            rowIds[r] = new int[counts[r]];
-            for (int c = 0; c < counts[r]; c++) {
-                NodeType type = nodeTypeFor(r % SEGMENT_ROWS, c, counts[r], rng, battlegrounds);
-                String label = type == NodeType.BOSS
-                        ? SEGMENT_BOSS_LABELS[Math.min(segmentOf(globalRow), SEGMENT_BOSS_LABELS.length - 1)]
-                        : labelFor(type);
-                SiegeNode node = new SiegeNode(nextId, globalRow, c, type, label);
-                rowIds[r][c] = nextId;
-                nodes.add(node);
-                nextId++;
+    /** The signs this row should show: of all the ways to keep the rules, one that changes least. */
+    private static SiegeWatch.Sign[] signsFor(List<SiegeNode> row, boolean fresh, Random rng) {
+        int n = row.size(), combos = (int) Math.pow(SIGNS.length, n), best = Integer.MAX_VALUE, ties = 0;
+        SiegeWatch.Sign[] want = new SiegeWatch.Sign[n];
+        for (int combo = 0; combo < combos; combo++) {
+            SiegeWatch.Sign[] pick = new SiegeWatch.Sign[n];
+            int cost = 0, fights = 0;
+            for (int i = 0, rest = combo; i < n; i++, rest /= SIGNS.length) {
+                pick[i] = SIGNS[rest % SIGNS.length];
+                if (pick[i] == SiegeWatch.Sign.BLADES) fights++;
+                if (i > 0 && pick[i] == pick[i - 1]) cost += 100;
+                if (pick[i] == SiegeWatch.Sign.of(row.get(i).getType())) continue;
+                SiegeNode node = row.get(i);
+                boolean settled = node.isCleared() || node.isSealed() || (node.isRevealed() && !fresh);
+                // The ends of a row hold its anchors (the Elite, the broker, the Land's own stop).
+                cost += settled ? 10_000 : i == 0 || i == n - 1 ? 3 : 2;
             }
+            if (fights == 0 || fights == n) cost += 100;
+            if (cost > best) continue;
+            ties = cost < best ? 1 : ties + 1;
+            best = cost;
+            if (rng.nextInt(ties) == 0) want = pick;
         }
+        return want;
+    }
 
-        // Forward edges. Mapping each node onto the next row's index space keeps
-        // the paths monotonic (non-crossing) so the map reads cleanly.
-        for (int r = 0; r < totalRows - 1; r++) {
-            int a = counts[r], b = counts[r + 1];
-            boolean[] hasIncoming = new boolean[b];
-            for (int i = 0; i < a; i++) {
-                SiegeNode from = nodes.get(rowIds[r][i] - idOffset);
-                int base = a == 1 ? (b - 1) / 2 : (int) Math.round(i * (double) (b - 1) / (a - 1));
-                from.getNext().add(rowIds[r + 1][base]);
-                hasIncoming[base] = true;
-                // Occasionally branch to a neighbor for route choice.
-                if (b > 1 && rng.nextInt(100) < 45) {
-                    int alt = base + (base == b - 1 ? -1 : (base == 0 ? 1 : (rng.nextBoolean() ? 1 : -1)));
-                    if (alt >= 0 && alt < b && !from.getNext().contains(rowIds[r + 1][alt])) {
-                        from.getNext().add(rowIds[r + 1][alt]);
-                        hasIncoming[alt] = true;
-                    }
-                }
+    private static NodeType stopFor(SiegeWatch.Sign sign, int row, Random rng) {
+        return switch (sign) {
+            case HEARTH -> {
+                List<NodeType> warm = row < 2 ? List.of(NodeType.BROKER, NodeType.REST)
+                        : List.of(NodeType.BROKER, NodeType.SMITH, NodeType.CARAVAN, NodeType.REST);
+                yield warm.get(rng.nextInt(warm.size()));
             }
-            // Guarantee every next-row node is reachable.
-            for (int j = 0; j < b; j++) {
-                if (!hasIncoming[j]) {
-                    int i = a == 1 ? 0 : (int) Math.round(j * (double) (a - 1) / Math.max(1, b - 1));
-                    SiegeNode from = nodes.get(rowIds[r][i] - idOffset);
-                    if (!from.getNext().contains(rowIds[r + 1][j])) {
-                        from.getNext().add(rowIds[r + 1][j]);
-                    }
-                }
-            }
-        }
-        return nodes;
+            case STRANGE -> rng.nextBoolean() ? NodeType.TREASURE : NodeType.EVENT;
+            default -> rng.nextInt(100) < SiegeTuning.eliteShare(row) ? NodeType.ELITE : NodeType.BATTLE;
+        };
     }
 
     /** {@code row} here is the row within its segment (0..SEGMENT_ROWS-1). */
@@ -1364,10 +1403,11 @@ public class SiegeContentService {
         if (row >= 1 && roll < 56) return NodeType.BROKER;
         if (row >= 2 && roll < 66) return NodeType.SMITH;
         if (row >= 2 && roll < 74) return NodeType.CARAVAN;
-        return NodeType.BATTLE;
+        // A face-down fight has to be able to be an Elite, or the blades sign tells all.
+        return rng.nextInt(100) < SiegeTuning.eliteShare(row) ? NodeType.ELITE : NodeType.BATTLE;
     }
 
-    private String labelFor(NodeType type) {
+    static String labelFor(NodeType type) {
         return switch (type) {
             case BATTLE -> "Skirmish";
             case ELITE -> "Elite Siege";
@@ -1616,8 +1656,11 @@ public class SiegeContentService {
         return def;
     }
 
-    EventDef randomEvent(Random rng) {
-        return events.get(rng.nextInt(events.size()));
+    /** Any event but the ones already met, while there is still one left. */
+    EventDef randomEvent(Random rng, java.util.Set<String> met) {
+        List<EventDef> fresh = events.stream().filter(e -> !met.contains(e.id())).toList();
+        List<EventDef> from = fresh.isEmpty() ? events : fresh;
+        return from.get(rng.nextInt(from.size()));
     }
 
     private List<EventDef> buildEvents() {

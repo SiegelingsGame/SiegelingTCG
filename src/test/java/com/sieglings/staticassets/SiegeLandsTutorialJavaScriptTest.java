@@ -14,7 +14,7 @@ class SiegeLandsTutorialJavaScriptTest {
         String tutorial = Files.readString(Path.of("src/main/resources/static/js/siege-tutorial.js"));
         String html = Files.readString(Path.of("src/main/resources/static/adventure.html"));
 
-        assertTrue(tutorial.contains("land: land, landHistory: [land], landSegment: 0, landSegmentRows: 8"),
+        assertTrue(tutorial.contains("land: land, landHistory: [land], landSegment: 0, landSegmentRows: 9"),
                 "the simulated expedition must render through the real Lands UI");
         assertTrue(tutorial.contains("background: '/img/lands/fire.webp'")
                         && tutorial.contains("effect: 'FIRE Siegelings start battles with +1 Attack.'"),

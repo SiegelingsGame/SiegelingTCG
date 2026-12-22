@@ -352,7 +352,7 @@
       token: 'tutorial', status: 'ACTIVE', currentNodeId: -1, lastReward: '',
       deckSize: deck.length, gold: 140, mode: 'STANDARD', slot: 'SIEGE',
       slotLabel: 'Tutorial', score: 0, loop: 0, partyMax: 3, tutorial: true,
-      land: land, landHistory: [land], landSegment: 0, landSegmentRows: 8,
+      land: land, landHistory: [land], landSegment: 0, landSegmentRows: 9, // nine rows, or the boss the coach points at is cut off
       landBoons: [], boonOffer: null,
       stats: { nodesCleared: 0, bossKills: 0, enemiesDefeated: 0, goldEarned: 0 },
       endRewards: null, xpRecap: null, ampChoice: null, ampsPending: 0,
@@ -1516,9 +1516,9 @@
       // orientation would be wrong the moment the player rotated mid-step.
       { id: 'map', title: 'The expedition map', target: '#mapSvg',
         body: 'A Siege run is a branching path: read it <b>bottom to top</b> in portrait, or <b>left to right</b> in landscape — either way you start at the near end and the boss waits at the far one.' +
-          '<span class="tut-p">You travel one node at a time, and every node you clear is gone for good — the route you pick <em>is</em> the run.</span>' },
+          '<span class="tut-p">Every stop is a card on the table, and your knight is the piece that walks it. You travel one card at a time and never walk back — the route you pick <em>is</em> the run.</span>' },
       // FAB layout: the Key lives in the Expedition tray the Knight opens.
-      { id: 'key', title: 'What the emblems mean',
+      { id: 'key', title: 'What the cards mean',
         hint: function () {
           if (!fab()) return 'Tap <b>🗝️ Key</b>';
           return trayOpen('mapMenu') ? 'Tap <b>Map key</b>' : 'Tap your <b>Knight</b>, then <b>Map key</b>';
@@ -1529,13 +1529,13 @@
         },
         body: function () {
           return fab()
-            ? 'Each node type has its own emblem. Tap your <b>Knight</b> at the bottom to open the <b>Expedition</b> tray, then <b>Map key</b>. The same tray holds Land details, your War Deck, music and Help.'
-            : 'Each node type has its own emblem. Tap <b>🗝️ Key</b> to read them.';
+            ? 'Each kind of stop has its own emblem. Tap your <b>Knight</b> at the bottom to open the <b>Expedition</b> tray, then <b>Map key</b>. The same tray holds Land details, your War Deck, music and Help.'
+            : 'Each kind of stop has its own emblem. Tap <b>🗝️ Key</b> to read them.';
         },
         until: function () { return !hidden('legendOverlay'); } },
       { id: 'key-read', hint: closeHint, title: 'Read the key', target: '.legend-panel', avoid: '#legendClose',
         body: function () {
-          return 'Fights, camps, caches, Rifts, shops and the Siegelord all live on this list, along with what the ring around a node means. When you are done, ' + closeWord() + '.';
+          return 'Fights, camps, caches, Rifts, shops and the Siegelord all live on this list, along with how open and cleared cards look. When you are done, ' + closeWord() + '.';
         },
         until: function () { return hidden('legendOverlay'); } },
       // FAB layout: no party strip; the Warband wing opens the roster tray.
@@ -1562,7 +1562,7 @@
       { id: 'navigate', hint: function () { return travelHint('the <b>⚔️ Ruined Gate</b>'); }, title: 'Navigate',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: function () {
-          return 'A pulsing ring means you can travel there. <b>Tap the ⚔️ Ruined Gate</b>' +
+          return 'A gold edge means you can travel there. <b>Tap the ⚔️ Ruined Gate</b>' +
             (fab() ? ' to read what waits there, then <b>Travel</b> on the right wing' : '') + ' to start the first fight.';
         },
         until: function () { return screenIs('battleScreen'); } },
@@ -1684,9 +1684,9 @@
         skipIf: function () { return !(M.pendingRewards && M.pendingRewards.length) && !flags.rewarded; } },
 
       // ---- first branch ----------------------------------------------------
-      { id: 'branch-1', hint: function () { return travelHint('<b>either</b> node'); }, title: 'The path forks',
+      { id: 'branch-1', hint: function () { return travelHint('<b>either</b> card'); }, title: 'The path forks',
         target: travelTarget('#mapSvg'), highlight: TRAVEL_LIT,
-        body: function () { return 'Two routes open out of the gate, and you may only walk one. <b>In this tutorial both lanes reach the same two stops in the opposite order</b>, so you will see everything either way — in a real run they hold different things, and choosing is the game. <b>Tap either node.</b>' +
+        body: function () { return 'Two routes open out of the gate, and you may only walk one. <b>In this tutorial both lanes reach the same two stops in the opposite order</b>, so you will see everything either way — in a real run they hold different things, and choosing is the game. <b>Tap either card.</b>' +
           (fab() ? ' A tap shows what the stop holds; <b>Travel</b> on the right wing goes there.' : ''); },
         until: function () { return screenIs('campScreen') || screenIs('caravanScreen'); } },
       { id: 'branch-1-route', route: function () { return lane1(); } },
@@ -1726,7 +1726,7 @@
       { id: 'stop-1-done', route: function () {
         return (visited['camp-a'] && visited['caravan-a']) ? 'branch-2' : 'other-lane-1';
       } },
-      { id: 'other-lane-1', hint: function () { return travelHint('the <b>open node</b>'); }, title: 'The other lane',
+      { id: 'other-lane-1', hint: function () { return travelHint('the <b>open card</b>'); }, title: 'The other lane',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'This lane rejoins the other one — the stop ahead is the type you did not just visit. <b>Travel there.</b>',
         until: function () { return screenIs('campScreen') || screenIs('caravanScreen'); },
@@ -1754,7 +1754,7 @@
       { id: 'stop-2-done', route: function () {
         return (visited['broker-a'] && visited['smith-a']) ? 'branch-3' : 'other-lane-2';
       } },
-      { id: 'other-lane-2', hint: function () { return travelHint('the <b>open node</b>'); }, title: 'The other lane',
+      { id: 'other-lane-2', hint: function () { return travelHint('the <b>open card</b>'); }, title: 'The other lane',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'And this lane carries the stop you skipped. <b>Travel there.</b>',
         until: function () { return screenIs('brokerScreen') || screenIs('smithScreen'); },
@@ -1782,7 +1782,7 @@
       { id: 'stop-3-done', route: function () {
         return (visited['cache-a'] && visited['rift-a']) ? 'event-a' : 'other-lane-3';
       } },
-      { id: 'other-lane-3', hint: function () { return travelHint('the <b>open node</b>'); }, title: 'The other stop',
+      { id: 'other-lane-3', hint: function () { return travelHint('the <b>open card</b>'); }, title: 'The other stop',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'This lane carries the stop you have not visited yet — just like Ember Forge after Merc Post. <b>Travel there.</b>',
         until: function () { return screenIs('cacheScreen') || screenIs('riftScreen'); },
@@ -1799,7 +1799,12 @@
         until: function () { return screenIs('mapScreen'); } },
 
       { id: 'boss', title: 'The Siegelord', target: '.map-node-g.type-BOSS',
-        body: 'The 👑 node at the top of every stage is the Siegelord. Clearing it ends the stage — and in a real run, winning lets you <b>bank</b> the team you just leveled.' },
+        body: 'The 👑 card at the far end of every stage is the Siegelord. Clearing it ends the stage — and in a real run, winning lets you <b>bank</b> the team you just leveled.' },
+      // Told, not played: the practice map stays face-up so its lanes can teach the stops.
+      { id: 'dark', title: 'Out there, the cards are face-down',
+        body: 'In a real run each back shows a sign: <b>Blades</b> for fights, <b>Hearth</b> for camps and shops, <b>Strange</b> for the rest. Your <b>lantern</b> spends oil to turn over the cards on your paths, two steps ahead, and a fight it shows you starts with a small shield.' +
+          '<span class="tut-p">Or <b>step in blind</b>. That pays gold at once, more each time in a row, but the boss watching from the far side takes a <b>seal</b>: it grows tougher and turns a stop ahead into an ambush. Break the ambush to win an item and take the seal back.</span>' +
+          '<span class="tut-p">Roads differ in length. A green <b>shortcut</b> skips a stop, and gives up what it held. A blue <b>side road</b> adds one.</span>' },
       { id: 'done', kicker: 'Tutorial complete', title: '🎉 Congratulations, Marshal', finish: true, finale: true,
         body: 'You have run the whole loop: travel, fight, spend, and arrive at the boss stronger than the map expected.' +
           '<span class="tut-p"><b>What it all builds toward.</b> Win an expedition and you can bank that warband as a <b>veteran team</b> — up to ten of them are kept. Once you hold <b>3 banked veterans</b>, they can march into <b>Battlegrounds</b>: five tiers, each unlocked by clearing the one below, paying <b>Warmarks</b> for its own shop. Lose there and the team is fatigued until its timer runs out, so Siege never stops being the place you rebuild.</span>' +

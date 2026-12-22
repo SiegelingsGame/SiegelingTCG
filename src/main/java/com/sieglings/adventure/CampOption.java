@@ -73,6 +73,17 @@ class CampOption {
                 cost, null, null, null, null, -1, null);
     }
 
+    /** Fill the lantern instead of resting: the camp's one free hour goes to either. */
+    static CampOption trimLamp(String id, int oil) {
+        return new CampOption(id, "TRIM_LAMP", "Trim the lamp", "+" + oil + " lantern oil, but nobody rests tonight.",
+                0, null, null, null, null, -1, null);
+    }
+
+    static CampOption shopOil(String id, int cost) {
+        return new CampOption(id, "SHOP_OIL", "Lamp oil", "+1 oil for the lantern.", cost,
+                null, null, null, null, -1, null);
+    }
+
     static CampOption shopUpgrade(String id, String cardName, Element element, int templateIndex, int cost) {
         return new CampOption(id, "SHOP_UPGRADE", "Sharpen " + cardName,
                 "The trader hones this card: it grows stronger (or cheaper).", cost, element, null, null, null,
