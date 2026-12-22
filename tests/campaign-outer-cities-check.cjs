@@ -3,12 +3,20 @@ const assert = require('node:assert/strict');
 const { chromium, devices } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.env.CAMPAIGN_TEST_URL || 'http://127.0.0.1:8789';
 // The Outer Knight towns from the #1412 Outer plates. Their Knight and rival keep the old Realm City behaviour.
-const realms = {
+// `node campaign-outer-cities-check.cjs elder` walks the four Elder towns by the same rules.
+const outerRealms = {
   water: ['Tideglass', 'Conch Vault', 'squire-bob', [8,5], [2,5]],
   metal: ['Ironhold', 'Iron Foundry Depths', 'squire-bob', [6,3], [1,5]],
   electric: ['Stormspire', 'Thunder Relay Tower', 'squire-bob', [6,7], [3,7]],
   poison: ['Venomfen', 'Glassroot Conservatory', 'squire-bob', [8,5], [1,3]]
 };
+const elderRealms = {
+  light: ['Dawnhaven', 'Temple of the First Lantern', 'squire-bob', [6,3], [3,3]],
+  shadow: ['Gloamwood', 'The Unlit Archive', 'squire-bob', [9,5], [3,7]],
+  psychic: ['Dreamfold', 'The Folded Observatory', 'squire-bob', [8,5], [3,3]],
+  undead: ['Hollow March', 'Crypt of the Last Watch', 'squire-bob', [8,5], [1,1]]
+};
+const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE,
@@ -112,9 +120,10 @@ const realms = {
           Object.assign(m.player, {x:pins.C[0],y:pins.C[1]+32,facing:'up'});
           m.cameraReset = true; m.paint();
           const world = m.world3d;
-          const ground = world?.scene.getObjectByName('atlas-flat-ground');
-          const flatGround = !!ground && ground.geometry.type==='PlaneGeometry' && ground.position.y<.01 &&
-            Math.abs(ground.rotation.x+Math.PI/2)<.001 && !ground.castShadow;
+          // The painted land is part of the soft ground: flush sheets that cast nothing (tiles and one plane if the shader fails).
+          const sheets = []; world?.scene.traverse(o => o.name === 'soft-ground' && sheets.push(o));
+          const flatGround = sheets.length > 0 && sheets[0].material.userData.uniforms.gSheetOn.value === 1 &&
+            sheets.every(o => !o.castShadow && o.position.y < .01 && Array.from(o.geometry.attributes.position.array).every((v, i) => i % 3 !== 1 || v < .01));
           const bridges = !!world?.scene.getObjectByName('atlas-bridge-props');
           return { heading: layout.name, active: !!m.hd, roads: JSON.stringify(layout.roads), trees: layout.trees?.length,
             color: world?.L.cityStyle?.banner, kit: !!world?.L.paperHouses, setts: !!world?.L.fineSetts,

@@ -274,11 +274,20 @@ public final class CampaignContent {
 
     public static int legendaryEscortWard(int partySize) { return byParty(LEGENDARY_ESCORT_WARD_BY_PARTY, partySize); }
 
-    public static final Map<String, String> TEMPLE_NAME_BY_LAND = Map.of(
-            "ice", "Glacier Temple",
-            "earth", "Rootheart Temple",
-            "fire", "Cinder Temple",
-            "wind", "Skyspire Temple");
+    public static final Map<String, String> TEMPLE_NAME_BY_LAND = Map.ofEntries(
+            Map.entry("ice", "Glacier Temple"),
+            Map.entry("earth", "Rootheart Temple"),
+            Map.entry("fire", "Cinder Temple"),
+            Map.entry("wind", "Skyspire Temple"),
+            // The owner's names for the Outer and Elder realms' temples (2026-12-22, from the region atlas draft, #1412).
+            Map.entry("water", "Conch Vault"),
+            Map.entry("metal", "Iron Foundry Depths"),
+            Map.entry("electric", "Thunder Relay Tower"),
+            Map.entry("poison", "Glassroot Conservatory"),
+            Map.entry("light", "Temple of the First Lantern"),
+            Map.entry("shadow", "The Unlit Archive"),
+            Map.entry("psychic", "The Folded Observatory"),
+            Map.entry("undead", "Crypt of the Last Watch"));
 
     /** What the realm's knight tells you about the temple once you beat them. */
     public static final Map<String, String> TEMPLE_LORE_BY_LAND = Map.of(
@@ -290,6 +299,12 @@ public final class CampaignContent {
     public static String templeName(String landId, String landName) {
         String named = landId == null ? null : TEMPLE_NAME_BY_LAND.get(landId);
         return named != null ? named : (landName == null ? "Legendary Temple" : landName + " Temple");
+    }
+
+    /** The temple's name for use after "the" in a sentence: some names carry their own ("The Unlit Archive"). */
+    public static String templeNameAfterThe(String landId, String landName) {
+        String name = templeName(landId, landName);
+        return name.startsWith("The ") ? name.substring(4) : name;
     }
 
     /**

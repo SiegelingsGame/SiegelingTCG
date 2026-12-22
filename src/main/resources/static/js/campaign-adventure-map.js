@@ -32,7 +32,11 @@
     water: ['#5f8f8a', '#a9d2c8', '#e2d6b2', '#2f5a64'],
     metal: ['#69735f', '#a3ab92', '#c6c2b4', '#3a403c'],
     electric: ['#5e6688', '#a3a8cc', '#cfcbd8', '#2f3558'],
-    poison: ['#5d6b3c', '#97a061', '#d8cba4', '#3a3a2a']
+    poison: ['#5d6b3c', '#97a061', '#d8cba4', '#3a3a2a'],
+    light: ['#d6b566', '#f0dca0', '#f3e6c2', '#a07a3e'],
+    shadow: ['#66508f', '#8b74b8', '#a698c0', '#30244d'],
+    psychic: ['#cf9cc8', '#f0cbe4', '#ead6ec', '#8d5f9f'],
+    undead: ['#9a90a8', '#c3bacb', '#cfc8c4', '#584d6a']
   };
   // Runtime copy of the four 11×11 grids from draft #1412, with cellar-sized building lots
   // inside their blocked cells. B is the atlas COMB token; all other tokens are verbatim.
@@ -59,35 +63,51 @@
     { id: 'electric', city: 'Stormspire', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true },
     { id: 'poison', city: 'Venomfen', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true }
   ];
-  const ATLAS = { ...CORE_ATLAS, ...OUTER_ATLAS };
+  // The four Elder towns, from the same draft's Elder grids (ELDER_REGION_PAPER_POPOUT.md). The owner approved its streets and
+  // its names; its puzzles, skills and rewards are still only proposals, so nothing here refers to those.
+  const ELDER_ATLAS = {
+    light: {"grid":["###########","#####..B###","#.###.#####","#XKDV....M#","#.###.###.#","#.###.###.#","#.SC..R..Q#","#.#..P#####","#####TN.U##","#####.#####","#####G#####"],"names":{"G":"Road or regional gate","C":"Dawnhaven","T":"Sunstep","U":"Bell Terrace","B":"Gleam Quarry","D":"Temple of the First Lantern","M":"Prism Mosaics","Q":"A Light Through the Window","R":"First Light Circuit","X":"Moonless Cloister"},"lots":[[5,3],[5,2],[5,4],[7,2]],"bridges":[[4,5],[4,9]]},
+    shadow: {"grid":["###########","#######B###","#######.#.#","#M....VDKX#","#.###.###.#","#.###.###.#","#Q.....US.#","###R#P..#.#","#####N#####","##T..C#####","#####G#####"],"names":{"G":"Road or regional gate","C":"Gloamwood","T":"Wickshade","U":"Nightmarket","B":"Veilbreak Woods","D":"The Unlit Archive","M":"Lantern Hide and Seek","Q":"Three Familiar Shadows","R":"Moving Cover","X":"Sunshaft Archives"},"lots":[[8,4],[8,6],[8,3],[9,6]],"bridges":[[4,1],[7,9]],"templeShift":50,"slimTemple":true},
+    psychic: {"grid":["###########","###########","#.###...B##","#XKDV.##.##","#.###...M##","#.###.#####","#.ST..#####","#.#..P.R.##","#####CN..U#","#####.##Q##","#####G#####"],"names":{"G":"Road or regional gate","C":"Dreamfold","T":"Glasswake","U":"Pillowcross","B":"Fractured Gallery","D":"The Folded Observatory","M":"Dream Tile Match","Q":"The Letter With No Address","R":"False Paths","X":"Locked Memory Annex"},"lots":[[8,4],[6,6],[9,6],[9,4]],"bridges":[[5,5],[4,7]],"knightAt":[62,-50]},
+    undead: {"grid":["###########","#D....#####","#.###.###.#","#.#Q#.VUKX#","#.#.#.###.#","#.#.#.###.#","#M.R...TS.#","#####P#.#.#","##B.NC..###","#####.#####","#####G#####"],"names":{"G":"Road or regional gate","C":"Hollow March","T":"Bellrest","U":"Lantern Barrow","B":"March of Mounds","D":"Crypt of the Last Watch","M":"Grave Bell Ensemble","Q":"The Watch That Never Ended","R":"Chimes of the Watch","X":"Names Beneath the Bell"},"lots":[[7,6],[7,4],[9,6],[9,4]],"bridges":[[4,1],[5,3]],"knightAt":[62,-50]}
+  };
+  const ELDER_REALMS = [
+    { id: 'light', city: 'Dawnhaven' }, { id: 'shadow', city: 'Gloamwood' }, { id: 'psychic', city: 'Dreamfold' }, { id: 'undead', city: 'Hollow March' }
+  ].map(realm => ({ ...realm, knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true }));
+  const ATLAS = { ...CORE_ATLAS, ...OUTER_ATLAS, ...ELDER_ATLAS };
   const ATLAS_PITCH = 200;
   const atlasCenter = (row, col) => [(col + .5) * ATLAS_PITCH, (row + .5) * ATLAS_PITCH];
   const atlasWalk = code => code && code !== '#' && code !== 'K' && code !== 'S';
   const atlasCode = (grid, x, y) => grid[Math.floor(y / ATLAS_PITCH)]?.[Math.floor(x / ATLAS_PITCH)];
-  const CREST_COLORS = { fire: ['#6e271e','#ffcb76'], ice: ['#214e76','#e1f7ff'],
-    earth: ['#374a28','#f2cf8c'], wind: ['#24564e','#e4f7df'],
-    water: ['#1f5a7a','#dff5ee'], metal: ['#3b4448','#e2b07a'], electric: ['#2a3768','#ffd95a'], poison: ['#4c2a4a','#a8e6c2'] };
-
   // A shared, seam-free paper wash for the background. The grid is a mask, not a set of visible tiles.
-  function paintAtlasGround(ctx, atlas, id, size) {
-    const palettes = {
-      fire: ['#b47847','#81473c','#e1a76b'],
-      ice: ['#c4d5e4','#8fa9c5','#eef5fb'],
-      earth: ['#8f9a61','#627744','#b5ad6e'],
-      wind: ['#a6ae78','#7f9477','#d8ca94'],
-      water: ['#6fb0b0','#3d7d9a','#dff2ea'],
-      metal: ['#8a9481','#5c655c','#c08d5f'],
-      electric: ['#7d85b2','#4a5588','#cbc4e8'],
-      poison: ['#6f7c43','#4d5a30','#6fb294']
-    };
-    const [base, low, high] = palettes[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
+  const ATLAS_GROUND = {
+    // Each realm's open land is its own colour, away from its paving and its roofs, so the three read apart.
+    fire: ['#b98a5c','#96593f','#dcb380'],
+    ice: ['#e3edf5','#b3cbdf','#ffffff'],
+    earth: ['#86a553','#5f8440','#b9bf6c'],
+    wind: ['#abc473','#7fa665','#dcd694'],
+    water: ['#7cc3b8','#3f8fa6','#ecdcae'],
+    metal: ['#8f9d80','#667560','#b7a883'],
+    electric: ['#8088b8','#5a659c','#b5b2dc'],
+    poison: ['#8a9a50','#5f7238','#93bd86'],
+    light: ['#c3c987','#a3ae66','#ecdfa0'],
+    shadow: ['#577e69','#44655a','#86a884'],
+    psychic: ['#e6bcd8','#b9b6e8','#fadfee'],
+    undead: ['#9fab9c','#7f8d86','#cbcbbd']
+  };
+
+  /** The 3D view wants only the closed squares, with holes where its streets run. The flat view (whole) prints one unbroken sheet. */
+  function paintAtlasGround(ctx, atlas, id, size, whole) {
+    const [base, low, high] = ATLAS_GROUND[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
     ctx.save();
-    ctx.beginPath();
-    atlas.grid.forEach((row,r)=>[...row].forEach((code,c)=>{
-      if (code==='#'&&!lots.has(r+','+c)) ctx.rect(c*span,r*span,span,span);
-    }));
-    ctx.clip();
-    ctx.fillStyle=base; ctx.fillRect(0,0,size,size);
+    if (!whole) {
+      ctx.beginPath();
+      atlas.grid.forEach((row,r)=>[...row].forEach((code,c)=>{
+        if (code==='#'&&!lots.has(r+','+c)) ctx.rect(c*span,r*span,span,span);
+      }));
+      ctx.clip();
+      ctx.fillStyle=base; ctx.fillRect(0,0,size,size);
+    }
     // Broad overlapping pools of colour are independent of the collision grid.
     for (let i=0;i<29;i++) {
       const x=((i*397+83)%863)/863*size, y=((i*499+17)%857)/857*size, r=(.072+(i%5)*.032)*size;
@@ -99,9 +119,10 @@
     // The water is printed on the same sheet; the bridges stay as existing scenery.
     if (id==='ice'||id==='wind') {
       const col=id==='ice'?6:8, first=id==='ice'?3:4, last=id==='ice'?8:9, x=(col+.5)*span;
-      ctx.beginPath(); ctx.moveTo(x-span*.12,first*span);
-      ctx.bezierCurveTo(x+span*.23,(first+1.6)*span,x-span*.28,(last-1.5)*span,x+span*.07,(last+1)*span);
-      ctx.lineWidth=span*.76; ctx.lineCap='round'; ctx.strokeStyle=id==='ice'?'#80b7cc':'#699f9e'; ctx.stroke();
+      const river=new Path2D(); river.moveTo(x-span*.12,first*span);
+      river.bezierCurveTo(x+span*.23,(first+1.6)*span,x-span*.28,(last-1.5)*span,x+span*.07,(last+1)*span);
+      ctx.lineWidth=span*.76; ctx.lineCap='round'; ctx.strokeStyle=id==='ice'?'#80b7cc':'#699f9e'; ctx.stroke(river);
+      if (whole) atlas.river=river;
       ctx.strokeStyle='#d8edf087'; ctx.lineWidth=span*.045;
       for(let r=first;r<=last;r++) {
         const y=(r+.45)*span, off=(r%3-1)*span*.13;
@@ -109,14 +130,18 @@
       }
     }
     // Outer towns print one quiet pattern on the same sheet (from the plates): sea foam, rail ties, circuit traces, reeds.
-    if (OUTER_ATLAS[id]) {
-      ctx.lineCap='round'; ctx.lineWidth=span*.035; ctx.strokeStyle=id==='metal'?'#3c403d55':id==='electric'?'#efe6ff4d':'#f4fff466';
+    if (OUTER_ATLAS[id] || ELDER_ATLAS[id]) {
+      ctx.lineCap='round'; ctx.lineWidth=span*.035; ctx.strokeStyle=id==='metal'?'#3c403d55':id==='electric'?'#efe6ff4d':id==='shadow'?'#c9b4ee40':'#f4fff466';
       for (let i=0;i<46;i++) {
         const x=((i*331+41)%811)/811*size, y=((i*577+59)%797)/797*size, k=span*(.16+(i%3)*.06);
         ctx.beginPath();
         if (id==='water') { ctx.moveTo(x-k,y); ctx.quadraticCurveTo(x,y-k*.7,x+k,y); ctx.quadraticCurveTo(x+k*.4,y+k*.2,x+k*.1,y-k*.2); }
         else if (id==='metal') { ctx.moveTo(x-k,y-k*.15); ctx.lineTo(x+k,y-k*.15); ctx.moveTo(x-k,y+k*.15); ctx.lineTo(x+k,y+k*.15); }
         else if (id==='electric') { ctx.moveTo(x-k,y); ctx.lineTo(x,y); ctx.lineTo(x,y+k); ctx.moveTo(x+k*.12,y+k); ctx.arc(x,y+k,k*.12,0,Math.PI*2); }
+        else if (id==='light') { for (let n=0;n<5;n++) { const a=Math.PI*(1+n/4); ctx.moveTo(x+Math.cos(a)*k*.45,y+Math.sin(a)*k*.45); ctx.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k); } }
+        else if (id==='shadow') { ctx.moveTo(x-k,y); ctx.quadraticCurveTo(x,y-k*.8,x+k,y); ctx.quadraticCurveTo(x,y+k*.5,x-k,y); ctx.moveTo(x-k,y); ctx.lineTo(x+k,y); }
+        else if (id==='psychic') { ctx.moveTo(x,y-k); ctx.lineTo(x+k*.6,y); ctx.lineTo(x,y+k); ctx.lineTo(x-k*.6,y); ctx.closePath(); ctx.moveTo(x,y-k); ctx.lineTo(x,y+k); }
+        else if (id==='undead') { ctx.moveTo(x-k,y); ctx.quadraticCurveTo(x-k*.4,y-k*.45,x,y-k*.1); ctx.quadraticCurveTo(x+k*.5,y+k*.3,x+k,y-k*.1); }
         else { ctx.moveTo(x,y+k*.5); ctx.quadraticCurveTo(x-k*.2,y,x-k*.1,y-k*.6); ctx.moveTo(x+k*.2,y+k*.5); ctx.quadraticCurveTo(x+k*.3,y,x+k*.4,y-k*.45); }
         ctx.stroke();
       }
@@ -124,70 +149,52 @@
     ctx.restore();
   }
 
-  function paintCityEmblem(g, x, y, r, element) {
-    const [base, ink] = CREST_COLORS[element];
-    g.save(); g.translate(x, y); g.scale(r, r);
-    g.fillStyle = '#f1e3c0'; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
-    g.fillStyle = base; g.beginPath(); g.arc(0, 0, .92, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = ink; g.lineWidth = .045; g.beginPath(); g.arc(0, 0, .76, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = g.strokeStyle = ink; g.lineWidth = .10; g.lineJoin = g.lineCap = 'round';
-    if (element === 'fire') {
-      g.beginPath(); g.moveTo(0,-.59); g.bezierCurveTo(.10,-.19,.58,-.12,.45,.29);
-      g.bezierCurveTo(.38,.57,-.34,.62,-.45,.24); g.bezierCurveTo(-.52,.07,-.40,-.12,-.28,-.23);
-      g.bezierCurveTo(-.26,-.04,-.15,.02,-.15,-.10); g.bezierCurveTo(-.23,-.33,-.06,-.38,0,-.59); g.fill();
-      g.fillStyle = base; g.beginPath(); g.moveTo(.05,-.01); g.quadraticCurveTo(.45,.42,.04,.43);
-      g.quadraticCurveTo(-.25,.42,.05,-.01); g.fill();
-    } else if (element === 'ice') {
-      for (let i=0;i<6;i++) {
-        g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0,0); g.lineTo(0,-.58);
-        g.moveTo(-.15,-.39); g.lineTo(0,-.25); g.lineTo(.15,-.39); g.stroke(); g.restore();
-      }
-    } else if (element === 'earth') {
-      g.beginPath(); g.moveTo(0,.52); g.lineTo(0,-.33); g.moveTo(0,.15); g.lineTo(-.38,-.16);
-      g.moveTo(0,.02); g.lineTo(.38,-.28); g.moveTo(-.34,.49); g.lineTo(0,.28); g.lineTo(.34,.49); g.stroke();
-      [[0,-.48],[-.40,-.23],[.40,-.37]].forEach(([u,v]) => {
-        g.beginPath(); g.ellipse(u,v,.22,.13,u ? Math.sign(u)*-.65 : -Math.PI/2,0,Math.PI*2); g.fill();
-      });
-    } else if (element === 'water') {
-      g.beginPath(); g.moveTo(-.58,.16); g.bezierCurveTo(-.42,-.34,.14,-.50,.32,-.14);
-      g.bezierCurveTo(.42,.08,.22,.24,.06,.12); g.bezierCurveTo(-.05,.03,.04,-.12,.15,-.06); g.stroke();
-      g.beginPath(); g.moveTo(-.58,.40); g.quadraticCurveTo(-.29,.24,0,.40); g.quadraticCurveTo(.29,.56,.58,.40); g.stroke();
-    } else if (element === 'metal') {
-      for (let i=0;i<8;i++) { g.save(); g.rotate(i * Math.PI / 4); g.fillRect(-.10,-.62,.20,.24); g.restore(); }
-      g.beginPath(); g.arc(0,0,.46,0,Math.PI*2); g.fill();
-      g.fillStyle = base; g.beginPath(); g.arc(0,0,.17,0,Math.PI*2); g.fill();
-    } else if (element === 'electric') {
-      g.beginPath();
-      [[.14,-.62],[-.30,.08],[-.02,.08],[-.14,.62],[.32,-.12],[.04,-.12],[.24,-.62]].forEach(([u,v],i) => i ? g.lineTo(u,v) : g.moveTo(u,v));
-      g.closePath(); g.fill();
-    } else if (element === 'poison') {
-      g.beginPath(); g.moveTo(0,-.60); g.bezierCurveTo(.14,-.32,.42,-.08,.42,.16); g.bezierCurveTo(.42,.42,.22,.56,0,.56);
-      g.bezierCurveTo(-.22,.56,-.42,.42,-.42,.16); g.bezierCurveTo(-.42,-.08,-.14,-.32,0,-.60); g.fill();
-      g.fillStyle = base; g.beginPath(); g.arc(-.13,.22,.10,0,Math.PI*2); g.arc(.12,.02,.06,0,Math.PI*2); g.fill();
-    } else {
-      for (let i=0;i<4;i++) {
-        g.save(); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(0,0);
-        g.quadraticCurveTo(.04,-.33,.50,-.43); g.quadraticCurveTo(.47,-.08,.10,.08); g.fill(); g.restore();
-      }
-      g.beginPath(); g.arc(0,0,.12,0,Math.PI*2); g.fill();
+  const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+
+  /** Flat view: where Bob may walk, as one paler cut sheet with round corners. Its edge lies on the collision squares' edge. */
+  function paintAtlasFloor(ctx, atlas, id, bottom) {
+    const [ground, low, light] = ATLAS_GROUND[id], P = ATLAS_PITCH, IN = 22, open = new Path2D();
+    const walk = (r, c) => !!atlasWalk(atlas.grid[r]?.[c]);
+    atlas.grid.forEach((row, r) => [...row].forEach((code, c) => {
+      if (!walk(r, c)) return;
+      const x = c * P + IN, y = r * P + IN, side = P - IN * 2;
+      // Below the gate the sheet runs off the page, as the road does.
+      open.rect(x, y, side, code === 'G' ? bottom - y : walk(r + 1, c) ? P : side);
+      if (walk(r, c + 1)) open.rect(x, y, P, side);
+      if (walk(r, c + 1) && walk(r + 1, c) && walk(r + 1, c + 1)) open.rect(x, y, P, P);
+    }));
+    // A closed square's own corner, where three open ones meet round it, is cut round as well.
+    for (let r = 1; r < 11; r++) for (let c = 1; c < 11; c++) for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+      const round = [[0, 0], [0, 1], [1, 0], [1, 1]].every(([y, x]) => walk(r - 1 + y, c - 1 + x) === !(y === dr && x === dc));
+      if (!round) continue;
+      const sx = dc ? 1 : -1, sy = dr ? 1 : -1, x = c * P - sx * IN, y = r * P - sy * IN, R = 52;
+      open.moveTo(x, y); open.lineTo(x + sx * R, y); open.arcTo(x, y, x, y + sy * R, R); open.closePath();
     }
-    g.restore();
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = low; ctx.lineWidth = 52; ctx.stroke(open);
+    ctx.strokeStyle = ctx.fillStyle = mixHex(ground, light, .42); ctx.lineWidth = 42; ctx.stroke(open); ctx.fill(open);
+    ctx.restore();
   }
+
+  // The element emblems are drawn in campaign-emblems.js, for this view and the 3D one alike.
+  function paintCityEmblem(g, x, y, r, element) { window.CampaignEmblems.paint(g, x, y, r, element); }
 
   // Each lot faces south onto a through street. The blocked lot itself stays outside the walk mask.
   const cityLots = {
     fire: [[5,6],[7,6],[4,4],[2,3]], ice: [[5,4],[7,7],[5,7],[2,5]],
     wind: [[8,4],[5,6],[5,3],[2,4]], earth: [[5,4],[5,6],[5,7],[2,5]],
     water: [[7,3],[5,6],[4,4],[4,2]], metal: [[5,4],[7,7],[5,6],[3,8]],
-    electric: [[5,6],[7,2],[4,4],[2,3]], poison: [[6,3],[5,6],[4,3],[1,5]]
+    electric: [[5,6],[7,2],[4,4],[2,3]], poison: [[6,3],[5,6],[4,3],[1,5]],
+    light: [[5,4],[7,7],[5,7],[2,6]], shadow: [[8,3],[5,6],[5,3],[2,3]],
+    psychic: [[6,8],[3,6],[5,4],[1,6]], undead: [[7,3],[5,6],[5,2],[5,4]]
   };
   const services = ['shop', 'broker', 'trader', 'home'];
   function cityDoors(run) {
     return (run.rooms || []).filter(room => room.area === run.area && room.kind).map(room => {
       const i = services.indexOf(room.kind);
       const [x,y] = cityLots[run.area] ? atlasCenter(...cityLots[run.area][i])
-        : run.area === 'sanctuary' ? [null,[437,355],[1005,355],[283,833]][i]
-        : [[388,326],[372,590],[755,591],[190,326]][i];
+        : [null,[437,355],[1005,355],[283,833]][i];   // Sanctuary, whose shop is Provisions
       return trainer(x, y + (cityLots[run.area] ? 128 : 28), room.name, 'enter-room',
         { roomId:room.id, portal:true, entrance:true, doorway:true, kind:room.kind });
     });
@@ -245,16 +252,25 @@
     lots.forEach(([r,c],i)=>{
       const [x,y]=atlasCenter(r,c);
       const service = services[cityLots[id].findIndex(([row,col]) => row === r && col === c)];
-      props.push(i===0 ? prop(x,y+67,'arena',232,201,true) :
+      props.push(i===0 ? {...prop(x,y+67,'arena',232,201,true), realm:id} :
         i===3 ? prop(x,y+42,'fountain',90,69,true) : {...prop(x,y+(service?98:63),'house',166,146,true),
           market:service === 'shop', service});
     });
+    // One small sign in the square once the realm's Knight is won over, on ground the plan already blocks.
+    if (rallied) {
+      const beside = ['ice','metal','light','fire','electric'].includes(id);   // towns whose blocked ground comes level with the seal
+      const west = ['ice','metal','light','earth','shadow','psychic'].includes(id);   // the side a phone looks toward
+      props.push(prop(cx+(west?-113:113), cy+(beside?66:113), 'won-sign', 34, 40));
+    }
     for (const k of ['T','U','M','Q','R','P','B','X','K','S']) {
       const [x,y]=pins[k];
       props.push({ ...prop(x,y,'atlas-setpiece',110,86), token:k, name:names[k] });
     }
     return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true, outerCity:!!road.outer,
-      atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads, trees };
+      atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads,
+      // Nothing tall stands over the seal, between it and the landmark, or in front of an Elder temple's door.
+      trees: trees.filter(t => !(window.CampaignCity && window.CampaignCity.coversSquare((t[0]-cx)/40, (t[1]-cy)/40)) &&
+        !(ELDER_ATLAS[id] && Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230)) };
   }
 
   // The Wildlands are a long route: cities sit far apart, with caves, meadows and hamlets between them.
@@ -493,10 +509,7 @@
   function describeArea(run) {
     const interior = CampaignRooms.room(run);
     if (interior) {
-      if (interior.theme?.kind && ATLAS[run.area]) {
-        const [rug,trim] = CREST_COLORS[run.area];
-        Object.assign(interior.theme, { crest: run.area, rug, trim });
-      }
+      if (interior.theme?.kind && window.CampaignEmblems.has(run.area)) interior.theme.crest = run.area;
       return interior;
     }
     const id = run.area || 'sanctuary';
@@ -565,60 +578,14 @@
           ...CampaignRooms.villages.flatMap(village => [
             { ...prop(village.x - 49, village.y + 26, 'house', 84, 80, true), flatOnly: true },
             { ...prop(village.x + 50, village.y + 10, 'house', 80, 82, true), flatOnly: true }
-          ])
+          ]),
+          ...window.CampaignWayside.wildProps(CampaignRooms.villages, ROADS, CampaignRooms.doors)
         ]
       };
     }
 
     if (id === 'sanctuary') return sanctuary(run);
-    const land = run.currentLand || {};
-    const road = ROADS.find(item => item.id === id);
-    if (road && CORE_ATLAS[id]) return atlasArea(run, id, land, road);
-    const outerRealm = OUTER_REALMS.find(item => item.id === id);
-    if (outerRealm) return atlasArea(run, id, land, outerRealm);
-    const actors = [...cityDoors(run), trainer(560, 748, 'The Wildlands', 'woods', { portal: true }), ...challengerActors(run)];
-    if (!road && !(run.clearedRivalLandIds || []).includes(id)) {
-      // an unnamed duelist of the realm (not a Bob look-alike); the fight and its lines are unchanged
-      actors.push(trainer(372, 408, 'Realm rival', 'rival', { person: 'veteran-duelist', sprite: 'veteran-duelist' }));
-    }
-    const rallied = (run.ralliedLandIds || []).includes(id);
-    actors.push(trainer(560, 248, road ? road.knight : 'Realm SiegeKnight', rallied ? 'talk' : 'knight',
-      { person: road ? road.sprite : 'squire-bob' }));
-    // The squire this Knight knighted (run.story.knighted) stands beside them once Bob holds the realm's Sigil.
-    // Bob's own Knight is last: their new knight (the foil) appears only for the ceremony.
-    const story = run.story || {}, tales = typeof window !== 'undefined' ? window.CampaignStory : null;
-    const knightedName = road && (story.knighted || {})[id];
-    const home = id === story.homeLandId;
-    if (tales && knightedName && land.sigilEarned && (!home || story.ceremonyReady || story.questOneComplete)) {
-      const newKnight = tales.rivalByName(knightedName);
-      if (newKnight) actors.push(trainer(650, 262, newKnight.name, 'knighted', { person: newKnight.id, sub: 'New Knight of ' + road.city }));
-    }
-    // The Legendary Temple (the stepped pyramid): its knight's defeat opens it; trials, then the Legendary.
-    const next = land.templeNext;
-    if (rallied && next && next !== 'LOCKED' && next !== 'DONE') {
-      const steps = land.templeSteps || 4;
-      const sub = next === 'LEGENDARY'
-        ? (land.legendary ? land.legendary.name : 'The Legendary') + ' · Final battle'
-        : 'Trial ' + Math.min((land.templeStep || 0) + 1, steps) + '/' + steps + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
-      actors.push(trainer(745, 352, land.templeName || 'Legendary Temple', 'temple', { doorway: true, sub }));
-    }
-    return {
-      id, name: land.name || 'Realm City', palette: id,
-      spawn: [560, 639], actors,
-      // City wall (map px): the gate is the pair of pillars on the south road.
-      walls: { x0: 40, y0: -40, x1: 1080, y1: 701, gate: [560, 42] },
-      roads: [[[560, 820], [560, 180]], [[215, 455], [905, 455]], [[685, 455], [807, 370]]],
-      props: [
-        prop(560, 192, 'arena', 226, 151, true),
-        prop(190, 326, 'house', 128, 116, true),
-        { ...prop(388, 326, 'house', 128, 116, true), market: true },
-        prop(745, 326, 'shrine', 145, 125, true),
-        prop(372, 590, 'house', 133, 110, true),
-        prop(755, 591, 'house', 133, 110, true),
-        prop(686, 475, 'fountain', 90, 69, true),
-        prop(518, 717, 'pillar', 43, 65), prop(602, 717, 'pillar', 43, 65)
-      ]
-    };
+    return atlasArea(run, id, run.currentLand || {}, [...ROADS, ...OUTER_REALMS, ...ELDER_REALMS].find(item => item.id === id));
   }
 
   class AdventureMap {
@@ -681,6 +648,7 @@
         this.terrainDirty = true;
       }
       this.area = next;
+      if (changedArea && arrival && !this.skipTerrain) this.freeBob();   // the 3D map asks once its own scene stands
       this.root.classList.toggle('is-indoors', !!next.indoor);
       this.token = run.token;
       this.follower = follower;
@@ -692,6 +660,34 @@
       this.root.querySelector('.cm-road-hud span').textContent = '◎ ' + run.gold + '  ·  ⚑ ' + run.ralliedLandIds.length;
       this.setBanner(run.lastMessage);
       this.invalidate();
+    }
+
+    /**
+     * A place saved before the scenery changed may lie inside something solid now, or in a pocket with no way out. Bob
+     * goes to the nearest spot he could have walked to from this area's own entrance, so he never lands past a closed
+     * gate or across water. Both views run this; each asks its own blocked().
+     */
+    freeBob() {
+      const STEP = 20, p = this.player, b = this.walkBounds(this.area), flood = (x0, y0, limit) => {
+        const seen = new Set([x0 + ',' + y0]), open = [[x0, y0]];
+        for (let i = 0; i < open.length && open.length < limit; i++) for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+          const x = open[i][0] + dx, y = open[i][1] + dy, key = x + ',' + y;
+          if (seen.has(key) || x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+          seen.add(key);
+          if (!this.blocked(x, y)) open.push([x, y]);
+        }
+        return open;
+      };
+      const stuck = this.blocked(p.x, p.y);
+      if (!stuck && flood(p.x, p.y, 60).length >= 60) return false;   // room for some 60 steps is not a pocket
+      let [sx, sy] = this.area.spawn;
+      if (this.area.indoor) { p.x = sx; p.y = sy; return true; }
+      for (let r = STEP, a = 0; this.blocked(sx, sy) && r < 400; a += .8, r += 2) { sx = this.area.spawn[0] + Math.cos(a) * r; sy = this.area.spawn[1] + Math.sin(a) * r; }
+      let best = [sx, sy], least = Infinity;
+      flood(sx, sy, Infinity).forEach(q => { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < least) { least = d; best = q; } });
+      [p.x, p.y] = best;
+      this.companion = { x: p.x - 38, y: p.y + 22 };
+      return true;
     }
 
     /** Bob's lines rise out of the FAB as a speech bubble (tab pointing down at it) rather than sitting in the top card.
@@ -923,11 +919,12 @@
 
     blocked(x, y) {
       if (this.area.atlas && [-15,15].some(dx => [-15,15].some(dy => !atlasWalk(atlasCode(this.area.atlas.grid,x+dx,y+dy))))) return true;
+      if (this.area.cave) return window.CampaignCaves.blocked(this.area, x, y);
       if (this.area.indoor) {
-        if (x < 76 || x > 564 || y < 132 || y > 572) return true;
-        return this.area.props.some(p => Math.abs(x - p.x) < p.w / 2 + 8 && y > p.y - p.d && y < p.y + 9);
+        return CampaignRooms.blocked(this.area, x, y);
       }
       return this.area.props.some(p => {
+        if (p.r || p.rect) return window.CampaignWayside.blocks(p, x, y);   // the same footprint as in 3D
         const distance = Math.abs(x - p.x);
         if (p.passage) return distance > p.passage && distance < p.w / 2 && Math.abs(y - p.y) < 17;
         return p.solid && distance < p.w * .36 && y > p.y - p.h * .46 && y < p.y - 7;
@@ -988,15 +985,17 @@
 
     paintTerrain() {
       const ctx = this.terrainCtx;
-      const [ground, light, road, dark] = PALETTES[this.area.palette] || PALETTES.city;
+      let [ground, light, road, dark] = PALETTES[this.area.palette] || PALETTES.city;
+      // A town's open land is the same colour here as in the 3D view; only its road colour is the flat view's own.
+      if (this.area.atlas) [ground, dark, light] = ATLAS_GROUND[this.area.id];
       const wild = this.area.id === 'wildlands';
       const { width, height } = this.area;
       if (this.area.indoor) {
-        ctx.fillStyle = '#181821';
+        ctx.fillStyle = this.backdrop();
         ctx.fillRect(0, 0, this.terrain.width, this.terrain.height);
         ctx.save();
         ctx.translate(TERRAIN_MARGIN, TERRAIN_MARGIN);
-        CampaignRooms.ground(ctx, this.area.theme);
+        if (this.area.cave) window.CampaignCaves.ground(ctx, this.area); else CampaignRooms.ground(ctx, this.area.theme);
         ctx.restore();
         this.groves = [];
         this.terrainDirty = false;
@@ -1034,8 +1033,14 @@
         ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 2);
       }
 
+      if (this.area.atlas) {
+        paintAtlasGround(ctx, this.area.atlas, this.area.id, width, true);
+        paintAtlasFloor(ctx, this.area.atlas, this.area.id, height + TERRAIN_MARGIN);
+      }
+      // Drawing only: past the gate the road runs off the page, as it does in the 3D view.
+      const roads = this.area.atlas ? this.area.roads.concat([[this.area.atlas.pins.G, [this.area.atlas.pins.G[0], height + TERRAIN_MARGIN]]]) : this.area.roads;
       const routes = new Path2D();
-      this.area.roads.forEach(points => {
+      roads.forEach(points => {
         points.forEach(([x, y], i) => i ? routes.lineTo(x, y) : routes.moveTo(x, y));
       });
       ctx.lineJoin = ctx.lineCap = 'round';
@@ -1047,17 +1052,6 @@
           ctx.stroke(routes);
         });
 
-      if (this.area.atlas) {
-        const {pins,bridges}=this.area.atlas;
-        paintAtlasGround(ctx,this.area.atlas,this.area.id,width);
-        bridges.forEach(([r,c])=>{
-          const [x,y]=atlasCenter(r,c);
-          ctx.fillStyle='#648da0'; ctx.fillRect(x-55,y-28,110,56);
-          ctx.fillStyle='#a98257'; ctx.fillRect(x-43,y-28,86,56);
-          ctx.fillStyle='#e4c296'; for(let k=-24;k<26;k+=8) ctx.fillRect(x-43,y+k,86,2);
-        });
-        paintCityEmblem(ctx,pins.C[0],pins.C[1],56,this.area.id);
-      }
       if (this.area.lanes) {
         const lanes = new Path2D();
         this.area.lanes.forEach(points => {
@@ -1083,7 +1077,7 @@
         // Stagger the paving across the full road network, including intersections.
         for (let y = 174; y < height + 95; y += 17) {
           for (let x = 142 + (y % 2) * 13; x < width - 110; x += 28) {
-            if (!isOnRoad(this.area.roads, x + 13, y + 7, roadWidth / 2 - 15)) continue;
+            if (!isOnRoad(roads, x + 13, y + 7, roadWidth / 2 - 15)) continue;
             const sy = y + random() * 2;
             ctx.fillStyle = '#604e3d38';
             ctx.beginPath();
@@ -1103,8 +1097,13 @@
         for (let x = -64; x < width + 70; x += 25) {
           const gx = x + random() * 24;
           const gy = y + random() * 22;
-          if (random() < .36 || isOnRoad(this.area.roads, gx, gy, roadWidth / 2 + 11)
+          if (random() < .36 || isOnRoad(roads, gx, gy, roadWidth / 2 + 11)
               || (this.area.lanes && isOnRoad(this.area.lanes, gx, gy, 23))) continue;
+          if (this.area.atlas?.river) {   // no grass on open water; a bridge or floor over it keeps its own
+            const [r, c] = [Math.floor(gy / ATLAS_PITCH), Math.floor(gx / ATLAS_PITCH)];
+            ctx.lineWidth = ATLAS_PITCH * .76;
+            if (!atlasWalk(this.area.atlas.grid[r]?.[c]) && ctx.isPointInStroke(this.area.atlas.river, gx + TERRAIN_MARGIN, gy + TERRAIN_MARGIN)) continue;
+          }
           const accent = (wild ? trailAt(gx, gy) : null)?.colors[1] || light;
           const size = .45 + random() * .65;
           const lean = random() * 8 - 4;
@@ -1119,6 +1118,23 @@
           ctx.lineTo(gx + 4 * size, gy);
           ctx.fill();
         }
+      }
+      // after the paving and the tufts, so nothing is laid over a bridge or the emblem
+      if (this.area.atlas) {
+        // A boardwalk, as in the 3D view: boards across the way Bob walks, a rail on each side. The water is the town sheet's own.
+        const { bridges, grid } = this.area.atlas, wood = this.area.id === 'ice' ? '#a28365' : '#bc985d';
+        bridges.forEach(([r, c]) => {
+          ctx.save();
+          ctx.translate(...atlasCenter(r, c));
+          if (!(atlasWalk(grid[r][c - 1]) && atlasWalk(grid[r][c + 1]))) ctx.rotate(Math.PI / 2);
+          ctx.fillStyle = '#3a2c2140'; ctx.fillRect(-47, -48, 94, 102);
+          for (let k = -5; k <= 5; k++) {
+            ctx.fillStyle = k % 3 ? wood : '#d5b487'; ctx.fillRect(k * 8.4 - 3.7, -47, 7.4, 94);
+          }
+          ctx.fillStyle = '#6d4b33'; ctx.fillRect(-48, -51, 96, 7); ctx.fillRect(-48, 44, 96, 7);
+          ctx.restore();
+        });
+        paintCityEmblem(ctx, ...this.area.atlas.pins.C, 56, this.area.id);
       }
       ctx.restore();
 
@@ -1154,10 +1170,18 @@
       ctx.restore();
     }
 
+    /** What a room stands on: a cave's top sheet of rock, or a table in the realm's own dark wood. */
+    backdrop() {
+      if (this.area.cave) return window.CampaignCaves.LOOK[this.area.id].sheets[3];
+      const wall = parseInt((this.area.theme?.wall || '#8a6a58').slice(1), 16), dark = n => Math.round(((wall >> n) & 255) * .4 + [40, 26, 30][2 - n / 8]);
+      return 'rgb(' + dark(16) + ',' + dark(8) + ',' + dark(0) + ')';
+    }
+
     paintSprite(ctx, image, x, y, maxW, maxH) {
-      const scale = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight);
-      const w = image.naturalWidth * scale;
-      const h = image.naturalHeight * scale;
+      const iw = image.naturalWidth || image.width, ih = image.naturalHeight || image.height;   // a drawing or a picture
+      const scale = Math.min(maxW / iw, maxH / ih);
+      const w = iw * scale;
+      const h = ih * scale;
       ctx.drawImage(image, x - w / 2, y - h, w, h);
     }
 
@@ -1175,12 +1199,31 @@
       ctx.restore();
     }
 
+    landmark(id) {
+      const held = this.landmarks || (this.landmarks = {});
+      return held[id] || (held[id] = window.CampaignPaperMapArt.landmark(id, 420, 'open').canvas);
+    }
+
+    /** A won realm's one small sign (campaign-world-city.js wonSign is the same thing in 3D). */
+    paintWonSign(ctx, x, y) {
+      ctx.save();
+      ctx.lineJoin = 'round'; ctx.lineWidth = 1.5; ctx.strokeStyle = '#2b2233';
+      ctx.fillStyle = '#6a4a2e'; ctx.fillRect(x - 13, y - 40, 4, 40); ctx.fillRect(x + 9, y - 40, 4, 40);
+      ctx.fillStyle = '#f3e6c8'; ctx.fillRect(x - 17, y - 40, 34, 27); ctx.strokeRect(x - 17, y - 40, 34, 27);
+      ctx.fillStyle = '#c9482f'; ctx.beginPath(); ctx.moveTo(x - 21, y - 40); ctx.lineTo(x, y - 52); ctx.lineTo(x + 21, y - 40); ctx.closePath(); ctx.fill(); ctx.stroke();
+      paintCityEmblem(ctx, x, y - 27, 11, this.area.id);
+      ctx.restore();
+    }
+
     paintProp(ctx, p, x, y) {
       if (p.art === 'campfire') {
         CampaignRooms.prop(ctx, p, x, y, null, this.clock);
         return;
       }
-      const image = this.image(SCENERY + p.art + '.webp');
+      if (p.art === 'wayside' || p.art === 'cave-front') return window.CampaignWayside.flat(ctx, p, x, y);
+      if (p.art === 'won-sign') return this.paintWonSign(ctx, x, y);
+      // A realm's arena is its landmark here too, in the drawing the paper map uses.
+      const image = p.realm && window.CampaignPaperMapArt ? this.landmark(p.realm) : this.image(SCENERY + p.art + '.webp');
       if (!image) return;
       ctx.save();
       const aboveFoot = (p.y - this.player.y) * PITCH;
@@ -1219,12 +1262,12 @@
         : clamp(px - viewW / 2, left, right - viewW);
       const depth = projectY(this.area.height);
       const spare = Math.max(74, (viewH - depth) / 2 + 20);
-      const y = this.area.indoor ? (depth - 75 - viewH) / 2
+      const y = this.area.indoor && !this.area.cave ? (depth - 75 - viewH) / 2
         : clamp(py - viewH * .56, -spare, depth + spare - viewH);
       if (this.terrainDirty) this.paintTerrain();
       const ctx = this.ctx;
       ctx.setTransform(pixels, 0, 0, pixels, 0, 0);
-      ctx.fillStyle = this.area.indoor ? '#181821' : (PALETTES[this.area.palette] || PALETTES.city)[3];
+      ctx.fillStyle = this.area.indoor ? this.backdrop() : this.area.atlas ? ATLAS_GROUND[this.area.id][1] : (PALETTES[this.area.palette] || PALETTES.city)[3];
       ctx.fillRect(0, 0, width, height);
       ctx.save();
       ctx.scale(scale, scale);
@@ -1234,7 +1277,7 @@
       ctx.transform(1, 0, SKEW, PITCH, -HEIGHT * SKEW / 2, 0);
       ctx.drawImage(this.terrain, -TERRAIN_MARGIN, -TERRAIN_MARGIN);
       ctx.restore();
-      if (this.area.indoor) {
+      if (this.area.indoor && !this.area.cave) {
         CampaignRooms.shell(ctx, this.area.theme, projectX, projectY);
         CampaignRooms.accents(ctx, this.clock, projectX, projectY);
       }
@@ -1279,7 +1322,8 @@
           this.paintProp(ctx, {...actor, art:tile}, x-30, y-48);
           return;
         }
-        if (this.area.indoor) CampaignRooms.prop(ctx, actor, x, y, this.area.theme, this.clock);
+        if (this.area.cave) window.CampaignCaves.prop(ctx, actor, x, y, this.area);
+        else if (this.area.indoor) CampaignRooms.prop(ctx, actor, x, y, this.area.theme, this.clock);
         else this.paintProp(ctx, actor, x, y);
         return;
       }
@@ -1290,7 +1334,7 @@
         return;
       }
       if (actor.objective) {
-        if (actor.objective === 'crate') CampaignRooms.prop(ctx, { art: 'crate', w: 46 }, x, y, null, this.clock);
+        if (actor.objective === 'crate') CampaignWayside.flat(ctx, { kind: 'parcel' }, x, y);
         else this.paintProp(ctx, { art: 'waystone', w: 48, h: 52 }, x, y);
         return;
       }
@@ -1464,6 +1508,7 @@
   AdventureMap.cityDoors = cityDoors;
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;
+  AdventureMap.ATLAS_GROUND = ATLAS_GROUND;
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
   window.CampaignAdventureMap = AdventureMap;
 })();
