@@ -2438,6 +2438,8 @@ public class SiegeService {
         if (run.getLand() != null && run.getLand().badlands()) { bgHp *= 1.25; bgDmg *= 1.15; }
         bgHp *= SiegeTuning.ROAD_FOE_SCALAR;
         bgDmg *= SiegeTuning.ROAD_FOE_SCALAR;
+        // Battlegrounds foes already answer to the veterans who march there.
+        if (run.getBossKills() == 0 && !run.isBattlegrounds()) bgDmg *= SiegeTuning.FIRST_LAND_DAMAGE_SCALAR;
         // The run's opening fight is a fixed yardstick — same foe for every warband,
         // so the difficulty curve starts from one known point instead of moving with
         // the starting party size. Everything after it scales as usual. Row 0 is
