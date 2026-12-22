@@ -27,7 +27,7 @@
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=40">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=37">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=38">
   <link rel="stylesheet" href="/css/siege-board.css?v=2">
   <!-- Victory spoils + level-up picker; last so it owns those two screens. -->
   <link rel="stylesheet" href="/css/siege-spoils.css?v=3">
@@ -233,27 +233,29 @@
       </div>
       <div class="party-strip" id="partyStrip"></div>
     </div>
-    <!-- Every size (body.siege-fab, siege-fab.css): the map docks on the shield
-         FAB. Bag | knight | Warband, gold and the lantern's oil on the rim, and a
-         tapped card previews in the tray before Back | Travel. -->
-    <div class="sn-dock sfab-dock hidden" id="mapDock">
-      <button class="sn-flank is-left sfab-wing" id="sfabItemsBtn" type="button"><span class="sfab-wing-ico" aria-hidden="true">🎒</span>Bag</button>
-      <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button" aria-haspopup="dialog"><span class="sfab-wing-ico" aria-hidden="true">🛡️</span><span class="sfab-wing-stack">Warband<span class="sfab-hpbars" id="sfabWarbandHp" aria-hidden="true"></span></span></button>
-      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="nodeBackBtn" type="button">Back</button>
-      <button class="sn-flank is-right is-gold sfab-wing hidden" id="nodeTravelBtn" type="button">Travel</button>
-      <!-- Bag, map key, land details and a Siegeling sheet take the tray; these
-           wings step back to the menu that opened it, or close it. -->
-      <button class="sn-flank is-left sfab-wing sfab-back hidden" id="detailBackBtn" type="button">Back</button>
-      <button class="sn-flank is-right sfab-wing hidden" id="detailCloseBtn" type="button">Close</button>
-      <span class="sfab-rim is-l" id="sfabGold" title="Gold"></span>
-      <button class="sn-flank is-right sfab-wing hidden" id="lanternLightBtn" type="button">Light</button>
-      <span class="sfab-rim is-r" id="sfabDeck" title="Cards in your deck"></span>
-      <button class="sfab-rim is-r sfab-lantern-chip hidden" id="sfabLantern" type="button" aria-haspopup="dialog"></button>
-      <p class="sfab-hint" id="sfabMapHint" aria-live="polite"></p>
-    </div>
     <section class="sfab-tray hidden" id="nodePreview" aria-live="polite"></section>
-    <section class="sfab-tray sfab-menu hidden" id="mapMenu" aria-label="Expedition menu"></section>
   </section>
+
+  <!-- The road's dock (body.siege-fab, siege-fab.css), for the map and every stop
+       on it. On the map: Bag | knight | Warband, and a tapped card previews in the
+       tray before Back | Travel. At a stop its own way on takes the right wing
+       (STOP_WINGS in adventure.js). Gold and the lantern's oil ride the rim. -->
+  <div class="sn-dock sfab-dock hidden" id="mapDock">
+    <button class="sn-flank is-left sfab-wing" id="sfabItemsBtn" type="button"><span class="sfab-wing-ico" aria-hidden="true">🎒</span>Bag</button>
+    <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button" aria-haspopup="dialog"><span class="sfab-wing-ico" aria-hidden="true">🛡️</span><span class="sfab-wing-stack">Warband<span class="sfab-hpbars" id="sfabWarbandHp" aria-hidden="true"></span></span></button>
+    <button class="sn-flank is-left sfab-wing sfab-back hidden" id="nodeBackBtn" type="button">Back</button>
+    <button class="sn-flank is-right is-gold sfab-wing hidden" id="nodeTravelBtn" type="button">Travel</button>
+    <!-- Bag, map key, land details and a Siegeling sheet take the tray; these
+         wings step back to the menu that opened it, or close it. -->
+    <button class="sn-flank is-left sfab-wing sfab-back hidden" id="detailBackBtn" type="button">Back</button>
+    <button class="sn-flank is-right sfab-wing hidden" id="detailCloseBtn" type="button">Close</button>
+    <span class="sfab-rim is-l" id="sfabGold" title="Gold"></span>
+    <button class="sn-flank is-right sfab-wing hidden" id="lanternLightBtn" type="button">Light</button>
+    <span class="sfab-rim is-r" id="sfabDeck" title="Cards in your deck"></span>
+    <button class="sfab-rim is-r sfab-lantern-chip hidden" id="sfabLantern" type="button" aria-haspopup="dialog"></button>
+    <p class="sfab-hint" id="sfabMapHint" aria-live="polite"></p>
+  </div>
+  <section class="sfab-tray sfab-menu hidden" id="mapMenu" aria-label="Expedition menu"></section>
 
   <div class="unit-modal hidden" id="landModal" role="dialog" aria-modal="true" aria-labelledby="landModalTitle">
     <div class="unit-modal-card land-modal-card">
@@ -888,6 +890,6 @@
 <script src="/js/adventure-battle-results.js?v=1"></script>
 <script src="/js/sounds.js?v=5"></script>
 <script src="/js/siege-board.js?v=2"></script>
-<script src="/js/adventure.js?v=237"></script>
+<script src="/js/adventure.js?v=238"></script>
 </body>
 </html>

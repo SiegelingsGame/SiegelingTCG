@@ -1599,3 +1599,51 @@ body.siege-fab.sfab-compact-track[data-screen="battleScreen"] .track-result-line
 #knightMenu[data-page="recap"] .recap-stat { border-color: rgba(217, 180, 95, .3); }
 #knightMenu[data-page="recap"] .recap-unit { border-color: rgba(217, 180, 95, .25); }
 #knightMenu[data-page="recap"] .recap-label { color: var(--sfab-rim, #d9b45f); }
+
+/* ---- The dock at a stop ---------------------------------------------------
+   Camp, shops, cache, rewards and the rest keep the map's dock: the stop's own
+   way on sits in the right wing (moved there by syncStopWings), so each page
+   only has to end above it. --stop-foot is the room it needs. */
+body.siege-fab { --stop-foot: calc(var(--sn-dock-h) + 6px); }
+body:not(.siege-fab) .on-dock, body.siege-fab .on-page { display: none; }
+.sfab-stop-wing.sn-flank { gap: 0; white-space: normal; line-height: 1.08; }
+.sfab-stop-wing.sfab-gone { display: none; }
+/* The long name of a pick is on its card, and the wing is a verb. */
+.sfab-stop-wing b { display: none; }
+.sfab-stop-wing.is-ready { animation: sfab-wing-ready .4s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes sfab-wing-ready { from { transform: scale(.94); } }
+.sfab-lantern-chip:disabled { cursor: default; opacity: 1; animation: none; }
+
+/* The scene names the stop, so the bar keeps its corners only. */
+body.siege-fab:not([data-screen="battleScreen"]):not([data-screen="setupScreen"]):not([data-screen="resumeScreen"]):not([data-screen="resultScreen"]):not([data-screen="loadingScreen"]) .siege-topbar .siege-title { visibility: hidden; }
+
+/* The rim already counts the gold. */
+body.siege-fab .location-meta .gold-chip,
+body.siege-fab #mgGold, body.siege-fab .interaction-result-meta { display: none; }
+body.siege-fab .location-overlay { padding-bottom: var(--stop-foot); }
+body.siege-fab .spoils-screen { padding-bottom: var(--stop-foot); }
+body.siege-fab .spoils-actions { display: none; }
+body.siege-fab[data-screen="recruitScreen"] .gacha-stage { padding-bottom: calc(var(--stop-foot) + 14px); }
+body.siege-fab[data-screen="minigameScreen"] .siege-screen,
+body.siege-fab[data-screen="interactionResultScreen"] .siege-screen { padding-bottom: var(--stop-foot); }
+body.siege-fab[data-screen="minigameScreen"] { --mg-board: min(88vw, 340px, 46dvh, calc(100dvh - var(--stop-foot) - 250px)); }
+@media (orientation: landscape) {
+  body.siege-fab[data-screen="minigameScreen"] { --mg-board: min(46vw, 66dvh, 420px, calc(100dvh - var(--stop-foot) - 112px)); }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  /* The price is what the choice is about, so the card grows to show it. */
+  body.siege-fab .location-overlay .upgrade-choice-card { height: auto; min-height: 0; max-height: none; }
+  body.siege-fab .upgrade-choice-index { display: none; }
+  body.siege-fab .smith-overlay .location-choice-grid { max-height: none; }
+}
+/* Each scene shows through the dock, as it does under the map. */
+body.siege-fab:not([data-screen="battleScreen"]) #mapDock { --sn-dock-fill: rgba(9, 9, 28, .62); }
+@media (prefers-reduced-motion: reduce) { .sfab-stop-wing.is-ready { animation: none; } }
+/* The dock lifts each page's words, so the party and the stop's keeper stand higher with them. */
+@media (orientation: portrait) {
+  body.siege-fab :is(.location-party, .location-npc, .camp-checkpoint, .cache-focus, .event-focus) { margin-bottom: calc(var(--sn-dock-h) - 46px); }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  body.siege-fab[data-screen="minigameScreen"] .event-scene { display: none; }
+  body.siege-fab .location-copy p { -webkit-line-clamp: 1; }
+}

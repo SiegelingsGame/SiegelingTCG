@@ -6,7 +6,7 @@ From Tony, for Reed and Peter. It answers `05-peter-round-2.md`. Sections are fi
 |---|---|---|
 | 1 | Roads that stay apart and differ in length | Built |
 | 2 | Say the length, warn when the warband is weak | Built |
-| 3 | The dock at every stop | |
+| 3 | The dock at every stop | Built, at every size |
 | 4 | Boss's missed moments, smoother joins | |
 | 5 | Oil worth buying | |
 | 6 | No repeated minigame, any Siegeling scouts | |
@@ -62,3 +62,12 @@ Peter then answered my changes and asked for two more checks, both added: a shor
 - **In the tray:** "Shortcut: skips 1 stop. You give up that stop's XP, gold and drops." or "Side road: 1 stop more", and how many stops the boss is from there.
 - **Warning:** "Your warband is level 1. Aim for level 2 before this boss." Targets are Peter's 2, 3 and 5. It is hidden in Battlegrounds and after the third Land, which nobody measured.
 - The boss has a new line for a shortcut, and the map key and How Siege works explain both roads.
+
+## 4. The dock at every stop
+
+- Camp, trader, caravan, broker, smith, cache, rewards, card upgrades, new companion, results, events, rifts and puzzles all use the map's dock. **The way on is always the right wing.** Left is Bag, or Skip and Dig Deeper where a stop has a second choice.
+- The buttons are the real ones, moved into the dock, so nothing about what they do changed. An event or rift keeps its choices on the page, and its wings stay Bag and Warband.
+- The knight's button opens the same menu as on the map. At a stop it also lists Bag and Warband, because a wing may be taken.
+- Gold and oil stay on the rim, so each page drops its own gold count. The lantern is only lit from the map.
+- I did every size at once, not phones first: the map's dock already worked everywhere. Fights on desktop and landscape still wait, as Peter said.
+- **Also fixed:** the smith's price and Choose button were cut off in landscape (they were before this work too).

@@ -3932,7 +3932,7 @@
       : b.partyFull
         ? 'Your warband is full. Swap a member for a recruit, or rent a temporary ally for the next battle.'
         : 'Hire a companion for the next battle or reshape your warband.';
-    $('brokerLeaveBtn').textContent = b.encounter && !taken ? 'Take Gift & Move On' : 'Move On';
+    $('brokerLeaveBtn').innerHTML = b.encounter && !taken ? '<span class="on-page">Take Gift &amp; Move On</span><span class="on-dock">Take the gift</span>' : 'Move On';
 
     var grid = $('brokerGrid'); grid.innerHTML = '';
     var wanderer = pendingWanderer(run);
@@ -4013,7 +4013,7 @@
     if (grid.id === 'brokerGrid') {
       $('brokerTitle').textContent = b.scene && b.scene.source === 'battle' ? b.scene.title : 'Swap a Siegeling';
       $('brokerNote').textContent = 'Choose who leaves the warband, then confirm the swap.';
-      $('brokerLeaveBtn').textContent = 'Keep Warband & Take Gift';
+      $('brokerLeaveBtn').innerHTML = '<span class="on-page">Keep Warband &amp; Take Gift</span><span class="on-dock">Take the gift</span>';
     }
     var picture = function (unit) {
       return unit.artUrl ? '<img ' + artImgAttrs(unit.artUrl, 240) + ' alt="">' : '<span>' + icon(unit.element) + '</span>';
@@ -7886,17 +7886,68 @@
     detail: null, detailReturn: null, mapView: 'root', suppressClose: false };
 
   /**
-   * Portrait phones and tablets dock every run screen on the FAB. The map docks on
-   * it at every size, so the lantern, its warnings and the trays are one set of
+   * Portrait phones and tablets dock the fight on the FAB too. The map and its stops
+   * dock on it at every size, so the way on, the bag, gold and oil are one set of
    * controls in one place whichever way the screen is held.
    */
   function siegeFabActive() {
-    return document.body.dataset.screen === 'mapScreen' || Boolean(SIEGE_FAB_QUERY && SIEGE_FAB_QUERY.matches);
+    return onRoad() || Boolean(SIEGE_FAB_QUERY && SIEGE_FAB_QUERY.matches);
   }
 
   function siegeFabScreen() {
     var screen = document.body.dataset.screen;
-    return screen === 'battleScreen' || screen === 'mapScreen' ? screen : null;
+    return screen === 'battleScreen' || onRoad() ? screen : null;
+  }
+
+  /* Each stop's own buttons, by the wing they take. They are MOVED into the dock like
+     End Turn, so their handlers, labels and disabled states stay theirs. An event or a
+     rift has none: its choices are the content and stay on the page. */
+  var STOP_WINGS = {
+    campScreen: { right: 'campLeaveBtn', hint: 'Rest, shop or train' },
+    caravanScreen: { right: 'caravanLeaveBtn', hint: 'Buy what you need' },
+    brokerScreen: { right: 'brokerLeaveBtn', hint: 'Take on a companion' },
+    smithScreen: { right: 'smithLeaveBtn', hint: 'Choose a card to forge' },
+    cacheScreen: { left: 'cacheDigBtn', right: 'cacheTakeBtn', hint: 'Dig again, or bank it' },
+    rewardScreen: { left: 'rewardSkipBtn', right: 'rewardConfirmBtn', hint: 'Choose one reward' },
+    ampScreen: { left: 'ampSkipBtn', right: 'ampConfirmBtn', hint: 'Choose a card to strengthen' },
+    recruitScreen: { right: 'gachaClaimBtn', hint: 'A new companion' },
+    interactionResultScreen: { right: 'interactionResultBtn', hint: '' },
+    eventScreen: { hint: 'Make your choice' },
+    riftScreen: { hint: 'Step through, or travel past' },
+    minigameScreen: { hint: '' }
+  };
+  /** Classes that shape a button on its own page and would fight the wing's shape. */
+  var STOP_BTN_LOOK = ['siege-btn', 'primary', 'spoils-skip', 'spoils-confirm', 'gacha-claim', 'interaction-result-btn'];
+
+  /** On the map or at one of its stops, where the road's dock (#mapDock) is the one in use. */
+  function onRoad() {
+    var screen = document.body.dataset.screen;
+    return screen === 'mapScreen' || STOP_WINGS.hasOwnProperty(screen);
+  }
+
+  /** Puts the open stop's buttons on the dock's wings and every other stop's back on its page. */
+  function syncStopWings(on) {
+    var screen = document.body.dataset.screen, dock = $('mapDock');
+    Object.keys(STOP_WINGS).forEach(function (id) {
+      ['left', 'right'].forEach(function (side) {
+        var btn = STOP_WINGS[id][side] && $(STOP_WINGS[id][side]);
+        if (!btn) return;
+        var here = on && id === screen;
+        if (here && btn.parentNode !== dock) {
+          btn.sfabHome = document.createComment(btn.id);
+          btn.parentNode.replaceChild(btn.sfabHome, btn);
+          btn.sfabLook = STOP_BTN_LOOK.filter(function (c) { return btn.classList.contains(c); });
+          btn.sfabLook.forEach(function (c) { btn.classList.remove(c); });
+          dock.insertBefore(btn, $('sfabGold'));
+          btn.classList.add('sn-flank', 'sfab-wing', 'sfab-stop-wing', side === 'left' ? 'is-left' : 'is-right', side === 'left' ? 'sfab-back' : 'is-gold');
+        } else if (!here && btn.parentNode === dock) {
+          btn.classList.remove('sn-flank', 'sfab-wing', 'sfab-stop-wing', 'is-left', 'is-right', 'sfab-back', 'is-gold', 'sfab-gone');
+          btn.sfabLook.forEach(function (c) { btn.classList.add(c); });
+          btn.sfabHome.parentNode.replaceChild(btn, btn.sfabHome);
+        }
+      });
+    });
+    if (on && STOP_WINGS[screen] && state.run) renderDockRim(state.run);
   }
 
   /** Moves the HUD controls between the battle HUD and the dock to match the layout. */
@@ -7923,7 +7974,8 @@
     }
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
-    $('mapDock').classList.toggle('hidden', screen !== 'mapScreen');
+    $('mapDock').classList.toggle('hidden', !onRoad());
+    syncStopWings(on);
     placeMapLand(on);
     syncSiegeFabFace();
     syncSiegeDetailWings();
@@ -8089,7 +8141,7 @@
     if (!siegeNav || !siegeNav.setFabFace) return;
     var b = state.run && state.run.battle;
     var battle = siegeFabActive() && siegeFabScreen() === 'battleScreen';
-    var onMap = siegeFabActive() && siegeFabScreen() === 'mapScreen';
+    var onMap = onRoad();
     var k = battle ? (b && b.knight) : (onMap ? state.run && state.run.knight : null);
     var shieldOpen = Boolean(siegeNav && siegeNav.isShieldOpen && siegeNav.isShieldOpen());
     // The knight wears the button on the map and in battle until a menu opens;
@@ -8144,14 +8196,14 @@
     if (!siegeFabActive()) return false;
     var screen = siegeFabScreen();
     if (!screen) return false;
-    if (screen === 'mapScreen') {
+    if (onRoad()) {
       // Shield up: let it close, then the knight returns to the button.
       if (info && info.shieldOpen) { setTimeout(syncSiegeFabFace, 420); return false; }
     }
     // A detail tray (bag, key, land, Siegeling) sits on top of a menu. One tap
     // steps back to that menu; with nothing under it, the knight returns.
     if (sfab.detail) { closeSiegeDetail(true); return true; }
-    if (screen === 'mapScreen') {
+    if (onRoad()) {
       // Knight → Expedition tray (button turns to the S); S → the Siegelings menu.
       if (sfab.menu === 'map') {
         sfab.menu = null;
@@ -8352,7 +8404,8 @@
   function syncMapDockWings() {
     var bag = $('sfabItemsBtn');
     if (!bag || !sfab) return;
-    var onMap = siegeFabScreen() === 'mapScreen';
+    var onMap = onRoad();
+    var stop = STOP_WINGS[siegeFabScreen()];
     var detail = Boolean(sfab.detail) && onMap;
     // An open Expedition menu or Warband tray takes the same Back | Close
     // wings a detail sheet does; Back steps a menu sub-page up to the menu.
@@ -8373,8 +8426,10 @@
     if (detail && back) back.textContent = sfab.detail === 'music' ? '‹ Back' : sfab.detailReturn ? '‹ Menu' : 'Back';
     if (menu && back) back.textContent = mapMenuSubPage() ? '‹ Menu' : 'Back';
     var main = !detail && !preview && !menu;
-    bag.classList.toggle('hidden', !main);
-    $('sfabKeyBtn').classList.toggle('hidden', !main);
+    // A stop's own button may be hidden for its own reasons, so it steps aside with a class of its own.
+    [stop && stop.left, stop && stop.right].forEach(function (id) { if (id) $(id).classList.toggle('sfab-gone', !main); });
+    bag.classList.toggle('hidden', !main || Boolean(stop && stop.left && !$(stop.left).classList.contains('hidden')));
+    $('sfabKeyBtn').classList.toggle('hidden', !main || Boolean(stop && stop.right && !$(stop.right).classList.contains('hidden')));
     if (detail || main || menu) {
       $('nodeBackBtn').classList.add('hidden');
       $('nodeTravelBtn').classList.add('hidden');
@@ -8973,7 +9028,9 @@
     if (!host || !run) return;
     sfab.mapView = 'root';
     syncMapDockWings();
-    var canExtract = !$('extractBtn').classList.contains('hidden');
+    // At a stop the wings are taken by the way on, so the menu carries what they usually hold.
+    var atStop = Boolean(STOP_WINGS[siegeFabScreen()]);
+    var canExtract = !atStop && !$('extractBtn').classList.contains('hidden');
     var musicOn = siegeMusicOn();
     host.innerHTML =
       '<div class="sfab-plate el-NEUTRAL"><span class="sfab-sigil">🧭</span>' +
@@ -8985,6 +9042,7 @@
         '<button type="button" class="sfab-link" data-act="key">Map key</button>' +
         '<button type="button" class="sfab-link" data-act="land">Land details</button>' +
         '<button type="button" class="sfab-link" data-act="deck">War Deck</button>' +
+        (atStop ? '<button type="button" class="sfab-link" data-act="bag">Bag</button><button type="button" class="sfab-link" data-act="warband">Warband</button>' : '') +
         (canExtract ? '<button type="button" class="sfab-link is-danger" data-act="extract">⚑ End run</button>' : '') +
       '</div>' +
       '<div class="sfab-tools">' +
@@ -9039,6 +9097,8 @@
         if (act === 'land') { openLandDetails(); return; }
         if (act === 'key') { openLegend(); return; }
         if (act === 'music') { openSiegeMenuMusic(); return; }
+        if (act === 'bag') { openInventory(); return; }
+        if (act === 'warband') { closeSiegeFabPanels(); toggleSiegeFabMenu('warband'); return; }
         if (act === 'home') { location.href = SIEGE_EXIT_PATH; return; }
         closeSiegeFabPanels();
         if (act === 'nav' && siegeNav && siegeNav.openShield) siegeNav.openShield();
@@ -9247,10 +9307,7 @@
 
   function renderSiegeFabMap(run) {
     if (!siegeFabActive()) return;
-    $('sfabGold').innerHTML = '<span aria-hidden="true">🪙</span>' + (run.gold || 0);
-    $('sfabGold').setAttribute('aria-label', (run.gold || 0) + ' gold');
-    renderLanternChip(run);
-    renderWarbandWing(run);
+    renderDockRim(run);
     var node = sfab.previewNodeId != null ? (run.map || []).find(function (n) { return n.id === sfab.previewNodeId && n.reachable; }) : null;
     if (sfab.previewNodeId != null && !node) closeNodePreview(true);
     syncSiegeFabFace();
@@ -9258,6 +9315,19 @@
     $('sfabMapHint').textContent = node ? (node.type === 'HIDDEN' ? 'Step in, or light it first?' : node.sealed ? 'Break the seal?'
       : 'Travel to ' + (node.type === 'BOSS' && run.watcher ? run.watcher.name : node.label) + '?')
       : ($('mapHint').textContent || 'Choose your path') + bossDistance(run);
+  }
+
+  /** Gold, oil and the warband's health: the same three counts on the map and at every stop. */
+  function renderDockRim(run) {
+    $('sfabGold').innerHTML = '<span aria-hidden="true">🪙</span>' + (run.gold || 0);
+    $('sfabGold').setAttribute('aria-label', (run.gold || 0) + ' gold');
+    renderLanternChip(run);
+    renderWarbandWing(run);
+    var stop = STOP_WINGS[document.body.dataset.screen];
+    // Chests and the wheel are caches with nothing to dig.
+    if (stop) $('sfabMapHint').textContent = run.cache && run.cache.game && run.cache.game !== 'DIG' ? 'Make your choice' : stop.hint;
+    // The lantern is lit from the map; at a stop the chip only counts.
+    $('sfabLantern').disabled = Boolean(stop);
   }
 
   /** " · Boss in 4 to 7 stops": how far every road still open runs, so the player can choose a length. */
@@ -9888,7 +9958,7 @@
       confirm.classList.toggle('is-ready', !!btn);
       confirm.innerHTML = btn
         ? esc(cfg.verb) + ' <b>' + esc(btn.dataset.title) + '</b>'
-        : esc(cfg.prompt);
+        : '<span class="on-page">' + esc(cfg.prompt) + '</span><span class="on-dock">Pick one</span>';
       pickedAt = Date.now();
       return btn;
     }
