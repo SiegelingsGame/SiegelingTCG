@@ -21,16 +21,16 @@
 <link rel="stylesheet" href="/css/hub-music.css?v=11">
 <!-- Card finishes (Holo/HSP/Gold/Carat overlays), shared with the Arena and binder. -->
 <link rel="stylesheet" href="/css/holographic.css?v=11">
-<link rel="stylesheet" href="/css/adventure.css?v=146">
+<link rel="stylesheet" href="/css/adventure.css?v=147">
 <link rel="stylesheet" href="/css/adventure-battle-results.css?v=1">
   <!-- Art-first re-skin. After adventure.css on purpose: it restates the same
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=40">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=40">
-  <link rel="stylesheet" href="/css/siege-board.css?v=7">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=41">
+  <link rel="stylesheet" href="/css/siege-board.css?v=9">
   <!-- Victory spoils + level-up picker; last so it owns those two screens. -->
-  <link rel="stylesheet" href="/css/siege-spoils.css?v=4">
+  <link rel="stylesheet" href="/css/siege-spoils.css?v=6">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
 <script src="/js/hub-music.js?v=26" data-autoinit></script>
 </head>
@@ -525,6 +525,31 @@
     </div>
   </section>
 
+  <!-- The boss's table: one move against the Land's boss (adventure.js renderTable) -->
+  <section class="siege-screen hidden" id="tableScreen">
+    <div class="spoils-screen is-table" id="tableSpoils">
+      <div class="spoils-aura" aria-hidden="true"></div>
+      <header class="spoils-head">
+        <div class="table-mask" id="tableMask" aria-hidden="true"></div>
+        <div class="spoils-head-text"><span class="spoils-kicker">The boss's table</span><h1 id="tableTitle"></h1><p class="table-line" id="tableLine"></p></div>
+      </header>
+      <div class="table-odds">
+        <div class="table-tokens" id="tableTokens" role="img"></div>
+        <div class="table-odds-text" id="tableOdds" aria-live="polite"></div>
+      </div>
+      <div class="spoils-pick">
+        <div class="spoils-row" id="tableGrid" role="listbox" aria-label="Moves you can stake"></div>
+        <div class="spoils-dots" id="tableDots" aria-hidden="true"></div>
+      </div>
+      <div class="table-terms" id="tableTerms" aria-live="polite"></div>
+      <div class="table-bids" id="tableBids"></div>
+      <div class="spoils-actions">
+        <button class="siege-btn spoils-skip" id="tableLeaveBtn" type="button">Walk away</button>
+        <button class="siege-btn primary spoils-confirm" id="tableStakeBtn" type="button" disabled>Tap a move to stake it</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Gacha-style Siegeling join reveal -->
   <section class="siege-screen hidden" id="recruitScreen">
     <div class="gacha-stage" id="gachaStage">
@@ -881,15 +906,15 @@
 </script>
 <script src="/js/siege-maps.js?v=3"></script>
 <script src="/js/coach.js?v=14"></script>
-<script src="/js/siege-tutorial.js?v=35"></script>
+<script src="/js/siege-tutorial.js?v=37"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=19"></script>
-<script src="/js/pixel-icons.js?v=5"></script>
+<script src="/js/pixel-icons.js?v=6"></script>
 <script src="/js/siege-stage.js?v=4"></script>
 <script src="/js/campaign-story.js?v=8"></script>
 <script src="/js/adventure-battle-results.js?v=1"></script>
 <script src="/js/sounds.js?v=5"></script>
-<script src="/js/siege-board.js?v=7"></script>
-<script src="/js/adventure.js?v=246"></script>
+<script src="/js/siege-board.js?v=9"></script>
+<script src="/js/adventure.js?v=248"></script>
 </body>
 </html>

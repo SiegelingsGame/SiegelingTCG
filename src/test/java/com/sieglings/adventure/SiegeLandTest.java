@@ -18,6 +18,21 @@ class SiegeLandTest {
     @Autowired SiegeCombatEngine engine;
     @Autowired ObjectMapper json;
 
+    @Test void aLandAlwaysHasItsOwnKindOfRoads() {
+        for (SiegeRoads.Lean roads : SiegeRoads.Lean.values()) {
+            assertEquals(5, SiegeLand.ALL.stream().filter(l -> l.roads() == roads).count(), "every kind has four Lands and a rare one");
+            SiegeLand before = null;
+            for (int seed = 0; seed < 200; seed++) {
+                SiegeLand land = SiegeLand.roll(before, seed % 4, null, roads, new Random(seed));
+                assertTrue(land.badlands() || land.roads() == roads, land.name() + " has " + land.roads() + " roads, not " + roads);
+                assertNotEquals(before, land);
+                before = land;
+            }
+        }
+        // A catalog without any of those elements still opens a Land.
+        assertNotNull(SiegeLand.roll(null, 0, List.of(Element.FIRE), SiegeRoads.Lean.WINDING, new Random(1)));
+    }
+
     @Test void everyLandPublishesFourDistinctJourneyLocationBackgrounds() {
         for (SiegeLand land : SiegeLand.ALL) {
             Map<String,String> art = land.locations();

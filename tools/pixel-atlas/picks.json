@@ -1101,5 +1101,9 @@
    "subject": "chalice",
    "row": 9624
   }
- }
+ },
+  "_drawn": "Sprites drawn by hand for keys the dataset has no subject for: 16x16 PNG, base64.",
+  "drawn": {
+    "node:TABLE": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA2UlEQVR42mNgoBAwwhgcbGL/cSn68esVI14DONjE/j+8cwCnLfIqDjgNYUHmLPQtwVAQv7kHrxdY0AXSCvXg7Fn9lwiGARM2QWI04jUA2RXyKg7wQMYW0Cz4bK+7fobh+6sVKPLfr/X8F3I4Aw9UFlxOg2n+fg0zEN8dMGEQcjjz/8evV4xMxPpVyOEMnH1t1TP8YYDkXBTNyIZgDQPkOK+DBh6SkxneHTDBbsCPX68Y5VUc/uNzDUwzsvNR8gI6gEXZkSwpDDmbac/gscBIKPCwxT2+zEUyAAAcnlXnCT6IVQAAAABJRU5ErkJggg=="
+  }
 }

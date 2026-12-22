@@ -332,6 +332,19 @@ public class SiegeController {
         return siege.smithLeave(str(body.get("token")));
     }
 
+    /** Stake a move at the boss's table: body { token, offerId, safer, richer }. */
+    @PostMapping("/api/siege/table/stake")
+    public Map<String, Object> tableStake(@RequestBody Map<String, Object> body) {
+        return siege.tableStake(str(body.get("token")), str(body.get("offerId")),
+                Boolean.TRUE.equals(body.get("safer")), Boolean.TRUE.equals(body.get("richer")));
+    }
+
+    /** Walk away from the table, before or after a stake: body { token }. */
+    @PostMapping("/api/siege/table/leave")
+    public Map<String, Object> tableLeave(@RequestBody Map<String, Object> body) {
+        return siege.tableLeave(str(body.get("token")));
+    }
+
     @PostMapping("/api/siege/caravan/buy")
     public Map<String, Object> caravanBuy(@RequestBody Map<String, Object> body) {
         return siege.caravanBuy(str(body.get("token")), str(body.get("optionId")), str(body.get("learnerId")));

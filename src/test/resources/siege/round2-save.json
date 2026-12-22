@@ -1,0 +1,1197 @@
+{
+ "version": 1,
+ "token": "round2-save",
+ "ownerId": "",
+ "knightId": "squire-bob",
+ "knightAccountLevel": 1,
+ "gold": 20,
+ "mode": "STANDARD",
+ "landId": "metal",
+ "landHistory": [
+  "metal"
+ ],
+ "journal": [
+  {
+   "nodeId": 0,
+   "floor": 1,
+   "type": "BATTLE",
+   "title": "Skirmish",
+   "land": "Ironhold",
+   "landId": "metal",
+   "goldBefore": 0,
+   "partyBefore": [
+    {
+     "name": "Squire Bob",
+     "element": "NEUTRAL",
+     "hp": 40,
+     "maxHp": 40,
+     "art": "/img/knights/squire-bob-full-card.png",
+     "knight": true
+    },
+    {
+     "name": "Applehead",
+     "element": "EARTH",
+     "hp": 74,
+     "maxHp": 74
+    },
+    {
+     "name": "Cacty",
+     "element": "EARTH",
+     "hp": 70,
+     "maxHp": 70
+    }
+   ],
+   "events": [],
+   "goldAfter": 8,
+   "partyAfter": [
+    {
+     "name": "Squire Bob",
+     "element": "NEUTRAL",
+     "hp": 40,
+     "maxHp": 40,
+     "art": "/img/knights/squire-bob-full-card.png",
+     "knight": true
+    },
+    {
+     "name": "Applehead",
+     "element": "EARTH",
+     "hp": 74,
+     "maxHp": 74
+    },
+    {
+     "name": "Cacty",
+     "element": "EARTH",
+     "hp": 70,
+     "maxHp": 70
+    }
+   ],
+   "score": {
+    "route": 15,
+    "goldEarned": 8
+   }
+  },
+  {
+   "nodeId": 3,
+   "floor": 2,
+   "type": "SMITH",
+   "title": "Iron Foundry",
+   "land": "Ironhold",
+   "landId": "metal",
+   "goldBefore": 8,
+   "partyBefore": [
+    {
+     "name": "Squire Bob",
+     "element": "NEUTRAL",
+     "hp": 40,
+     "maxHp": 40,
+     "art": "/img/knights/squire-bob-full-card.png",
+     "knight": true
+    },
+    {
+     "name": "Applehead",
+     "element": "EARTH",
+     "hp": 74,
+     "maxHp": 74
+    },
+    {
+     "name": "Cacty",
+     "element": "EARTH",
+     "hp": 70,
+     "maxHp": 70
+    }
+   ],
+   "events": [
+    {
+     "k": "dark",
+     "outcome": "Walked in the dark: +8 gold. Squire Bram sealed the Iron Foundry ahead."
+    }
+   ],
+   "goldAfter": 20,
+   "partyAfter": [
+    {
+     "name": "Squire Bob",
+     "element": "NEUTRAL",
+     "hp": 40,
+     "maxHp": 40,
+     "art": "/img/knights/squire-bob-full-card.png",
+     "knight": true
+    },
+    {
+     "name": "Applehead",
+     "element": "EARTH",
+     "hp": 74,
+     "maxHp": 74
+    },
+    {
+     "name": "Cacty",
+     "element": "EARTH",
+     "hp": 70,
+     "maxHp": 70
+    }
+   ],
+   "score": {
+    "route": 10,
+    "goldEarned": 12
+   }
+  },
+  {
+   "nodeId": 7,
+   "floor": 3,
+   "type": "TREASURE",
+   "title": "Buried Cache",
+   "land": "Ironhold",
+   "landId": "metal",
+   "goldBefore": 20,
+   "partyBefore": [
+    {
+     "name": "Squire Bob",
+     "element": "NEUTRAL",
+     "hp": 40,
+     "maxHp": 40,
+     "art": "/img/knights/squire-bob-full-card.png",
+     "knight": true
+    },
+    {
+     "name": "Applehead",
+     "element": "EARTH",
+     "hp": 74,
+     "maxHp": 74
+    },
+    {
+     "name": "Cacty",
+     "element": "EARTH",
+     "hp": 70,
+     "maxHp": 70
+    }
+   ],
+   "scoreStart": {
+    "route": 25,
+    "battles": 0,
+    "mastery": 0,
+    "fallen": 0,
+    "revived": 0,
+    "goldEarned": 20,
+    "goldSpent": 0
+   },
+   "events": [
+    {
+     "k": "dark",
+     "outcome": "Walked in the dark: +12 gold. Squire Bram sealed the Caravan ahead."
+    }
+   ]
+  }
+ ],
+ "historyRecorded": false,
+ "landBoons": [],
+ "landBoonOffer": [],
+ "score": 55,
+ "scoreTally": {
+  "nodes": {
+   "BATTLE": 1,
+   "SMITH": 1,
+   "TREASURE": 1
+  },
+  "battlePoints": 0,
+  "battlesWon": 0,
+  "swiftPoints": 0,
+  "flawlessWins": 0,
+  "fallen": 0,
+  "revived": 0,
+  "goldSpent": 0,
+  "carried": 0,
+  "fallenThisBattle": 0,
+  "down": []
+ },
+ "loop": 0,
+ "nodesCleared": 0,
+ "bossKills": 0,
+ "enemiesDefeated": 0,
+ "goldEarnedTotal": 20,
+ "currentNodeId": 7,
+ "oil": 2,
+ "pathfinderUsed": false,
+ "dealt": [
+  "RPS"
+ ],
+ "watcherName": "Squire Bram",
+ "watcherSeals": 2,
+ "darkStreak": 2,
+ "committedNodeId": -1,
+ "knightHp": 40,
+ "knightMaxHp": 40,
+ "knightBaseMaxHp": 40,
+ "knightLevel": 1,
+ "knightXp": 0,
+ "party": [
+  {
+   "id": "ally-0-applehead",
+   "sourceCardId": "applehead",
+   "hp": 74,
+   "maxHp": 74,
+   "baseMaxHp": 74,
+   "level": 1,
+   "xp": 0,
+   "position": 0,
+   "itemId": null,
+   "baseSpeed": 4
+  },
+  {
+   "id": "ally-1-cacty",
+   "sourceCardId": "cacty",
+   "hp": 70,
+   "maxHp": 70,
+   "baseMaxHp": 70,
+   "level": 1,
+   "xp": 0,
+   "position": 1,
+   "itemId": null,
+   "baseSpeed": 4
+  }
+ ],
+ "pendingAmps": [],
+ "discoveredSieglings": [
+  "applehead",
+  "cacty"
+ ],
+ "inventory": [],
+ "knightBag": [
+  "revive-card",
+  "healing-potion"
+ ],
+ "deck": [
+  {
+   "iid": "ally-0-applehead-m0",
+   "owner": "ally-0-applehead",
+   "spec": {
+    "id": "legacy:applehead:0",
+    "name": "Applehead Poke",
+    "element": "EARTH",
+    "effect": "DAMAGE",
+    "value": 3,
+    "target": "ENEMY_SINGLE",
+    "cost": 0,
+    "desc": "Deal 1 damage to 1 enemy",
+    "status": "LEECH",
+    "statusChance": 20,
+    "durationRounds": 0
+   }
+  },
+  {
+   "iid": "ally-0-applehead-m1",
+   "owner": "ally-0-applehead",
+   "spec": {
+    "id": "legacy:applehead:0",
+    "name": "Applehead Poke",
+    "element": "EARTH",
+    "effect": "DAMAGE",
+    "value": 3,
+    "target": "ENEMY_SINGLE",
+    "cost": 0,
+    "desc": "Deal 1 damage to 1 enemy",
+    "status": "LEECH",
+    "statusChance": 20,
+    "durationRounds": 0
+   }
+  },
+  {
+   "iid": "ally-1-cacty-m0",
+   "owner": "ally-1-cacty",
+   "spec": {
+    "id": "legacy:cacty:0",
+    "name": "Cacty Strike",
+    "element": "EARTH",
+    "effect": "DAMAGE",
+    "value": 7,
+    "target": "ENEMY_SINGLE",
+    "cost": 1,
+    "desc": "Deal 5 damage to 1 enemy",
+    "status": "LEECH",
+    "statusChance": 25,
+    "durationRounds": 0
+   }
+  },
+  {
+   "iid": "ally-1-cacty-m1",
+   "owner": "ally-1-cacty",
+   "spec": {
+    "id": "legacy:cacty:0",
+    "name": "Cacty Strike",
+    "element": "EARTH",
+    "effect": "DAMAGE",
+    "value": 7,
+    "target": "ENEMY_SINGLE",
+    "cost": 1,
+    "desc": "Deal 5 damage to 1 enemy",
+    "status": "LEECH",
+    "statusChance": 25,
+    "durationRounds": 0
+   }
+  },
+  {
+   "iid": "knightcard",
+   "owner": "knight-squire-bob",
+   "spec": {
+    "id": "knight-squire-bob",
+    "name": "Squire Bob: Pep Talk",
+    "element": "NEUTRAL",
+    "effect": "HEAL",
+    "value": 4,
+    "target": "ALLY_SINGLE",
+    "cost": 2,
+    "desc": "Heal 1 ally for 2",
+    "status": null,
+    "statusChance": 0,
+    "durationRounds": 0
+   }
+  }
+ ],
+ "map": [
+  {
+   "id": 0,
+   "row": 0,
+   "col": 0,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": true,
+   "next": [
+    3,
+    4
+   ],
+   "revealed": true
+  },
+  {
+   "id": 1,
+   "row": 0,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    4,
+    5,
+    8
+   ],
+   "revealed": true
+  },
+  {
+   "id": 2,
+   "row": 0,
+   "col": 2,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    5,
+    6
+   ],
+   "revealed": true
+  },
+  {
+   "id": 3,
+   "row": 1,
+   "col": 0,
+   "type": "SMITH",
+   "label": "Iron Foundry",
+   "cleared": true,
+   "next": [
+    7,
+    4
+   ],
+   "revealed": true
+  },
+  {
+   "id": 4,
+   "row": 1,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    7,
+    8
+   ],
+   "revealed": false
+  },
+  {
+   "id": 5,
+   "row": 1,
+   "col": 2,
+   "type": "BROKER",
+   "label": "Broker",
+   "cleared": false,
+   "next": [
+    8,
+    9
+   ],
+   "revealed": false
+  },
+  {
+   "id": 6,
+   "row": 1,
+   "col": 3,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    9
+   ],
+   "revealed": false
+  },
+  {
+   "id": 7,
+   "row": 2,
+   "col": 0,
+   "type": "TREASURE",
+   "label": "Cache",
+   "cleared": true,
+   "next": [
+    10
+   ],
+   "revealed": true
+  },
+  {
+   "id": 8,
+   "row": 2,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    10,
+    11
+   ],
+   "revealed": true
+  },
+  {
+   "id": 9,
+   "row": 2,
+   "col": 2,
+   "type": "RIFT",
+   "label": "Rift",
+   "cleared": false,
+   "next": [
+    11,
+    8
+   ],
+   "revealed": false
+  },
+  {
+   "id": 10,
+   "row": 3,
+   "col": 0,
+   "type": "SMITH",
+   "label": "Iron Foundry",
+   "cleared": false,
+   "next": [
+    12,
+    13,
+    16
+   ],
+   "revealed": false
+  },
+  {
+   "id": 11,
+   "row": 3,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    13,
+    14
+   ],
+   "revealed": false
+  },
+  {
+   "id": 12,
+   "row": 4,
+   "col": 0,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    15,
+    16
+   ],
+   "revealed": false
+  },
+  {
+   "id": 13,
+   "row": 4,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Sealed",
+   "cleared": false,
+   "next": [
+    16,
+    17,
+    20
+   ],
+   "revealed": true,
+   "sealed": true,
+   "sealedOver": "Iron Foundry"
+  },
+  {
+   "id": 14,
+   "row": 4,
+   "col": 2,
+   "type": "ELITE",
+   "label": "Elite Siege",
+   "cleared": false,
+   "next": [
+    17,
+    18,
+    13
+   ],
+   "revealed": false
+  },
+  {
+   "id": 15,
+   "row": 5,
+   "col": 0,
+   "type": "ELITE",
+   "label": "Elite Siege",
+   "cleared": false,
+   "next": [
+    19
+   ],
+   "revealed": false
+  },
+  {
+   "id": 16,
+   "row": 5,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Sealed",
+   "cleared": false,
+   "next": [
+    19
+   ],
+   "revealed": true,
+   "sealed": true,
+   "sealedOver": "Caravan"
+  },
+  {
+   "id": 17,
+   "row": 5,
+   "col": 2,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    20
+   ],
+   "revealed": false
+  },
+  {
+   "id": 18,
+   "row": 5,
+   "col": 3,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    21
+   ],
+   "revealed": false
+  },
+  {
+   "id": 19,
+   "row": 6,
+   "col": 0,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    22
+   ],
+   "revealed": true
+  },
+  {
+   "id": 20,
+   "row": 6,
+   "col": 1,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    22
+   ],
+   "revealed": true
+  },
+  {
+   "id": 21,
+   "row": 6,
+   "col": 2,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    22
+   ],
+   "revealed": true
+  },
+  {
+   "id": 22,
+   "row": 7,
+   "col": 0,
+   "type": "BOSS",
+   "label": "Squire",
+   "cleared": false,
+   "next": [
+    23,
+    24
+   ],
+   "revealed": true
+  },
+  {
+   "id": 23,
+   "row": 8,
+   "col": 0,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    25,
+    26
+   ],
+   "revealed": true
+  },
+  {
+   "id": 24,
+   "row": 8,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    26,
+    27
+   ],
+   "revealed": true
+  },
+  {
+   "id": 25,
+   "row": 9,
+   "col": 0,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    28
+   ],
+   "revealed": false
+  },
+  {
+   "id": 26,
+   "row": 9,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    28,
+    29
+   ],
+   "revealed": false
+  },
+  {
+   "id": 27,
+   "row": 9,
+   "col": 2,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    29,
+    26
+   ],
+   "revealed": false
+  },
+  {
+   "id": 28,
+   "row": 10,
+   "col": 0,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    30,
+    31
+   ],
+   "revealed": false
+  },
+  {
+   "id": 29,
+   "row": 10,
+   "col": 1,
+   "type": "RIFT",
+   "label": "Rift",
+   "cleared": false,
+   "next": [
+    31,
+    32,
+    35
+   ],
+   "revealed": false
+  },
+  {
+   "id": 30,
+   "row": 11,
+   "col": 0,
+   "type": "SMITH",
+   "label": "Smith",
+   "cleared": false,
+   "next": [
+    33,
+    34,
+    37
+   ],
+   "revealed": false
+  },
+  {
+   "id": 31,
+   "row": 11,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    34,
+    35
+   ],
+   "revealed": false
+  },
+  {
+   "id": 32,
+   "row": 11,
+   "col": 2,
+   "type": "BROKER",
+   "label": "Broker",
+   "cleared": false,
+   "next": [
+    35,
+    36
+   ],
+   "revealed": false
+  },
+  {
+   "id": 33,
+   "row": 12,
+   "col": 0,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    37
+   ],
+   "revealed": false
+  },
+  {
+   "id": 34,
+   "row": 12,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    38,
+    40
+   ],
+   "revealed": false
+  },
+  {
+   "id": 35,
+   "row": 12,
+   "col": 2,
+   "type": "CARAVAN",
+   "label": "Caravan",
+   "cleared": false,
+   "next": [
+    38,
+    39,
+    41
+   ],
+   "revealed": true
+  },
+  {
+   "id": 36,
+   "row": 12,
+   "col": 3,
+   "type": "ELITE",
+   "label": "Elite Siege",
+   "cleared": false,
+   "next": [
+    39,
+    35
+   ],
+   "revealed": false
+  },
+  {
+   "id": 37,
+   "row": 13,
+   "col": 0,
+   "type": "BROKER",
+   "label": "Broker",
+   "cleared": false,
+   "next": [
+    40
+   ],
+   "revealed": true
+  },
+  {
+   "id": 38,
+   "row": 13,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    40
+   ],
+   "revealed": false
+  },
+  {
+   "id": 39,
+   "row": 13,
+   "col": 2,
+   "type": "TREASURE",
+   "label": "Cache",
+   "cleared": false,
+   "next": [
+    41
+   ],
+   "revealed": false
+  },
+  {
+   "id": 40,
+   "row": 14,
+   "col": 0,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    42
+   ],
+   "revealed": true
+  },
+  {
+   "id": 41,
+   "row": 14,
+   "col": 1,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    42
+   ],
+   "revealed": true
+  },
+  {
+   "id": 42,
+   "row": 15,
+   "col": 0,
+   "type": "BOSS",
+   "label": "SiegeKnight",
+   "cleared": false,
+   "next": [
+    43,
+    44,
+    45
+   ],
+   "revealed": true
+  },
+  {
+   "id": 43,
+   "row": 16,
+   "col": 0,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    46,
+    47
+   ],
+   "revealed": true
+  },
+  {
+   "id": 44,
+   "row": 16,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    47,
+    48
+   ],
+   "revealed": true
+  },
+  {
+   "id": 45,
+   "row": 16,
+   "col": 2,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    49,
+    52
+   ],
+   "revealed": true
+  },
+  {
+   "id": 46,
+   "row": 17,
+   "col": 0,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    50,
+    47
+   ],
+   "revealed": false
+  },
+  {
+   "id": 47,
+   "row": 17,
+   "col": 1,
+   "type": "BROKER",
+   "label": "Broker",
+   "cleared": false,
+   "next": [
+    50,
+    51
+   ],
+   "revealed": false
+  },
+  {
+   "id": 48,
+   "row": 17,
+   "col": 2,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    51,
+    52
+   ],
+   "revealed": false
+  },
+  {
+   "id": 49,
+   "row": 17,
+   "col": 3,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    52
+   ],
+   "revealed": false
+  },
+  {
+   "id": 50,
+   "row": 18,
+   "col": 0,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    53,
+    54
+   ],
+   "revealed": false
+  },
+  {
+   "id": 51,
+   "row": 18,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    54,
+    55
+   ],
+   "revealed": false
+  },
+  {
+   "id": 52,
+   "row": 18,
+   "col": 2,
+   "type": "TREASURE",
+   "label": "Cache",
+   "cleared": false,
+   "next": [
+    55,
+    51
+   ],
+   "revealed": true
+  },
+  {
+   "id": 53,
+   "row": 19,
+   "col": 0,
+   "type": "BROKER",
+   "label": "Broker",
+   "cleared": false,
+   "next": [
+    56,
+    57,
+    54
+   ],
+   "revealed": false
+  },
+  {
+   "id": 54,
+   "row": 19,
+   "col": 1,
+   "type": "BATTLE",
+   "label": "Skirmish",
+   "cleared": false,
+   "next": [
+    57,
+    58
+   ],
+   "revealed": false
+  },
+  {
+   "id": 55,
+   "row": 19,
+   "col": 2,
+   "type": "SMITH",
+   "label": "Smith",
+   "cleared": false,
+   "next": [
+    58,
+    59,
+    62
+   ],
+   "revealed": false
+  },
+  {
+   "id": 56,
+   "row": 20,
+   "col": 0,
+   "type": "ELITE",
+   "label": "Elite Siege",
+   "cleared": false,
+   "next": [
+    60,
+    57
+   ],
+   "revealed": false
+  },
+  {
+   "id": 57,
+   "row": 20,
+   "col": 1,
+   "type": "SMITH",
+   "label": "Smith",
+   "cleared": false,
+   "next": [
+    60,
+    61,
+    63
+   ],
+   "revealed": false
+  },
+  {
+   "id": 58,
+   "row": 20,
+   "col": 2,
+   "type": "ELITE",
+   "label": "Elite Siege",
+   "cleared": false,
+   "next": [
+    61,
+    62
+   ],
+   "revealed": false
+  },
+  {
+   "id": 59,
+   "row": 20,
+   "col": 3,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    62
+   ],
+   "revealed": false
+  },
+  {
+   "id": 60,
+   "row": 21,
+   "col": 0,
+   "type": "ELITE",
+   "label": "Elite Siege",
+   "cleared": false,
+   "next": [
+    63
+   ],
+   "revealed": false
+  },
+  {
+   "id": 61,
+   "row": 21,
+   "col": 1,
+   "type": "EVENT",
+   "label": "Event",
+   "cleared": false,
+   "next": [
+    64
+   ],
+   "revealed": false
+  },
+  {
+   "id": 62,
+   "row": 21,
+   "col": 2,
+   "type": "SMITH",
+   "label": "Smith",
+   "cleared": false,
+   "next": [
+    64
+   ],
+   "revealed": true
+  },
+  {
+   "id": 63,
+   "row": 22,
+   "col": 0,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    65
+   ],
+   "revealed": true
+  },
+  {
+   "id": 64,
+   "row": 22,
+   "col": 1,
+   "type": "REST",
+   "label": "Rest Camp",
+   "cleared": false,
+   "next": [
+    65
+   ],
+   "revealed": true
+  },
+  {
+   "id": 65,
+   "row": 23,
+   "col": 0,
+   "type": "BOSS",
+   "label": "Siegelord",
+   "cleared": false,
+   "next": [],
+   "revealed": true
+  }
+ ]
+}

@@ -1331,6 +1331,7 @@ public class SiegeContentService {
             SiegeWatch.Sign[] want = signsFor(here, fresh, rng);
             for (int i = 0; i < here.size(); i++) {
                 SiegeNode node = here.get(i);
+                if (node.getType() == NodeType.TABLE) continue;
                 NodeType type = want[i] == SiegeWatch.Sign.of(node.getType()) ? node.getType() : stopFor(want[i], row, rng);
                 // What waits at the end of a pass is on show; an Elite there would close it.
                 if (fresh && node.isRevealed() && type == NodeType.ELITE) type = NodeType.BATTLE;
@@ -1418,6 +1419,7 @@ public class SiegeContentService {
             case CARAVAN -> "Caravan";
             case EVENT -> "Event";
             case RIFT -> "Rift";
+            case TABLE -> SiegeTable.LABEL;
             case BOSS -> "Boss";
         };
     }
@@ -1762,7 +1764,9 @@ public class SiegeContentService {
             SiegeCard card = hand.get(i);
             if (!ownerId.equals(card.getOwnerId()) || card.getSpec().effect() == Effect.EVOLVE
                     || isSignature(card.getSpec())) continue;
-            AbilitySpec spec = toSpec(moves.get(rng.nextInt(moves.size())));
+            // A move won at the boss's table was promised for good, so it stays itself.
+            AbilitySpec spec = card.getSpec().name().contains(SiegeTable.MARK) ? card.getSpec()
+                    : toSpec(moves.get(rng.nextInt(moves.size())));
             hand.set(i, new SiegeCard(card.getInstanceId(), ownerId, spec));
             out.add(specToPreviewMap(spec));
         }
