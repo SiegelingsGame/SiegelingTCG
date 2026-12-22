@@ -506,6 +506,7 @@
   .spoils-head h1{font-size:19px;}
   /* It would sit under the Play Menu button, and the title says it. */
   #rewardSpoils .spoils-kicker{display:none;}
+  #rewardSpoils .spoils-head-text{padding-top:10px;}
   .spoils-head p:not(#ampSub){font-size:11px;}
   #ampSub{justify-content:center;}
   .amp-sub-ask{display:none;}
