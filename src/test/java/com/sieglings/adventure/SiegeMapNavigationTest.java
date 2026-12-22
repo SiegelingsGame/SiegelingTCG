@@ -114,7 +114,8 @@ class SiegeMapNavigationTest {
     @Test
     void theOnlyWayOnTurnsOverAsTheStopClosesAndIsNoStepInTheDark() throws Exception {
         SiegeRun run = run(start());
-        SiegeNode from = run.getMap().stream().filter(n -> SiegeWatch.rowInLand(n) >= 1 && SiegeWatch.rowInLand(n) <= 3).findFirst().orElseThrow();
+        SiegeNode from = run.getMap().stream().filter(n -> SiegeWatch.rowInLand(n) >= 1 && SiegeWatch.rowInLand(n) <= 3
+                && run.nodeById(n.getNext().get(0)).getType() != NodeType.TABLE).findFirst().orElseThrow(); // a table with nothing to want pays
         SiegeNode only = run.nodeById(from.getNext().get(0));
         from.getNext().subList(1, from.getNext().size()).clear();
         only.setRevealed(false);
@@ -189,7 +190,8 @@ class SiegeMapNavigationTest {
         run.setPathfinderUsed(true);
         int oil = run.getOil();
         List<SiegeNode> reach = SiegeWatch.lanternReach(run);
-        assertTrue(reach.stream().anyMatch(n -> SiegeWatch.rowInLand(n) == 2),
+        assertFalse(reach.isEmpty());
+        assertTrue(reach.stream().noneMatch(n -> SiegeWatch.rowInLand(n) == 0),
                 "from the start the openers are already showing, so the light looks past them");
 
         Map<String, Object> lit = service.lightLantern(run.getToken());
@@ -608,6 +610,43 @@ class SiegeMapNavigationTest {
         service.continueRun(run.getToken(), null);
         assertEquals(1, run.getBossKills());
         assertEquals(RunStatus.ACTIVE, run.getStatus());
+    }
+
+    /** A run in progress when the boss's table shipped: no table on its first map, one in every Land after it. */
+    @Test
+    void aSaveFromBeforeTheTableFinishesItsLandAndMeetsATableInTheNext() throws Exception {
+        try (var in = getClass().getResourceAsStream("/siege/round2-save.json")) {
+            SAVES.put("round2-save", new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        }
+        Map<String, Object> state = service.state("round2-save");
+        SiegeRun run = runs("round2-save");
+        assertNotNull(state.get("landRoads"));
+        assertTrue(run.getMap().stream().noneMatch(n -> n.getType() == NodeType.TABLE));
+        assertTrue(run.getMap().stream().anyMatch(SiegeNode::isCleared), "it kept its place on the road");
+        for (int land = 1; land <= 2; land++) {
+            while (true) {
+                SiegeNode to = run.nodeById(run.reachableNodeIds().get(0));
+                service.enterNode(run.getToken(), to.getId());
+                if (to.getType() == NodeType.BOSS) break;
+                if (run.getBattle() == null && run.nodeById(to.getId()).getType() == NodeType.TABLE) service.tableLeave(run.getToken());
+                else clearStop(run);
+                service.saveRun(run.getToken());
+                run = reload(run);
+            }
+            run.getBattle().setPhase(BattlePhase.WON);
+            service.continueRun(run.getToken(), null);
+            assertEquals(land, run.getBossKills());
+            int here = land;
+            assertEquals(1, run.getMap().stream().filter(n -> n.getType() == NodeType.TABLE && SiegeWatch.landOf(n) == here).count());
+            SiegeRoads.Lean roads = SiegeRoads.leanOf(run.getMap().stream().filter(n -> SiegeWatch.landOf(n) == here).toList());
+            assertTrue(run.getLand().roads() == null || run.getLand().roads() == roads, "the new Land fits the roads the old build drew");
+            run.setAwaitingBoonPick(false);
+            run.setPendingRecruit(null);
+            run.getLandBoonOffer().clear();
+            clearStop(run);
+            service.saveRun(run.getToken());
+            run = reload(run);
+        }
     }
 
     @Test
