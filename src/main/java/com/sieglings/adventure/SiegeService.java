@@ -916,6 +916,7 @@ public class SiegeService {
         run.setWatcherSeals(0);
         run.setDarkStreak(0);
         run.getDealt().clear();
+        SiegeTable.place(run, new Random(java.util.Objects.hash(runKey(run), run.getBossKills(), "table-v1")));
         if (run.getBossKills() > 0) run.setOil(run.getOil() + SiegeTuning.LANTERN_LAND_OIL);
     }
 
@@ -1640,6 +1641,15 @@ public class SiegeService {
         s.put("watcherSeals", run.getWatcherSeals());
         s.put("darkStreak", run.getDarkStreak());
         s.put("committedNodeId", run.getCommittedNodeId());
+        if (!run.getHeldCards().isEmpty()) s.put("heldCards", snapshotCards(run.getHeldCards()));
+        SiegeTable.Sitting table = run.getTable();
+        if (table != null) {
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("offers", table.offers.stream().map(o -> Map.of("owner", o.ownerId(), "spec", o.specId())).toList());
+            t.put("draw", table.draw);
+            if (table.result != null) t.put("result", table.result);
+            s.put("table", t);
+        }
         // Unlike a random broker shop, an event's promised recruit must survive a restart.
         if (run.isInBroker() && run.isBrokerEncounter()) {
             run.getBrokerOptions().stream().filter(o -> "BROKER".equals(o.kind)).findFirst().ifPresent(o -> {
@@ -2043,6 +2053,19 @@ public class SiegeService {
             run.setWatcherSeals(intVal(s.get("watcherSeals"), 0));
             run.setDarkStreak(intVal(s.get("darkStreak"), 0));
             run.setCommittedNodeId(intVal(s.get("committedNodeId"), -1));
+            if (s.get("heldCards") instanceof List<?> held) {
+                for (Object d : held) run.getHeldCards().add(cardFromMap((Map<String, Object>) d));
+            }
+            if (s.get("table") instanceof Map<?, ?> t) {
+                List<SiegeTable.Offer> offers = new ArrayList<>();
+                for (Object o : (List<?>) t.get("offers")) {
+                    Map<?, ?> offer = (Map<?, ?>) o;
+                    offers.add(new SiegeTable.Offer(str(offer.get("owner")), str(offer.get("spec"))));
+                }
+                SiegeTable.Sitting table = new SiegeTable.Sitting(offers, intVal(t.get("draw"), SiegeTuning.TABLE_TOKENS));
+                if (t.get("result") instanceof Map<?, ?> r) table.result = new LinkedHashMap<>((Map<String, Object>) r);
+                run.setTable(table);
+            }
             if (s.get("wandererOffer") instanceof String id) {
                 findRecruitCard(id).ifPresent(card -> {
                     openWandererEncounter(run, card);
@@ -2105,8 +2128,7 @@ public class SiegeService {
                 run.getParty().add(m);
             }
             for (Map<String, Object> d : (List<Map<String, Object>>) s.get("deck")) {
-                run.getDeckTemplates().add(new SiegeCard(String.valueOf(d.get("iid")),
-                        String.valueOf(d.get("owner")), specFromMap((Map<String, Object>) d.get("spec"))));
+                run.getDeckTemplates().add(cardFromMap(d));
             }
             for (Map<String, Object> n : (List<Map<String, Object>>) s.get("map")) {
                 SiegeNode node = new SiegeNode(intVal(n.get("id"), 0), intVal(n.get("row"), 0),
@@ -2150,6 +2172,12 @@ public class SiegeService {
         } catch (Exception ex) {
             return Optional.empty();
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private SiegeCard cardFromMap(Map<String, Object> d) {
+        return new SiegeCard(String.valueOf(d.get("iid")), String.valueOf(d.get("owner")),
+                specFromMap((Map<String, Object>) d.get("spec")));
     }
 
     private AbilitySpec specFromMap(Map<String, Object> s) {
@@ -2250,6 +2278,8 @@ public class SiegeService {
             openEvent(run);
         } else if (node.getType() == NodeType.RIFT) {
             openRift(run);
+        } else if (node.getType() == NodeType.TABLE) {
+            openTable(run);
         } else {
             node.setCleared(true);
             checkpoint(run);
@@ -2536,6 +2566,8 @@ public class SiegeService {
         if (leaving.getItemId() != null) run.getInventory().add(leaving.getItemId());
         run.getParty().remove(leaving);
         run.getDeckTemplates().removeIf(c -> c.getOwnerId().equals(leaving.getId()));
+        // A move the boss holds belongs to its Siegeling, and leaves the run with it.
+        run.getHeldCards().removeIf(c -> c.getOwnerId().equals(leaving.getId()));
         Combatant member = content.toPartyCombatant(s, run.getParty().size());
         member.setPosition(position >= 0 ? position : run.getParty().size());
         applyJoinBonus(run, member);
@@ -3335,6 +3367,9 @@ public class SiegeService {
             boolean darkSpoils = node != null && node.isDarkSpoils();
             boolean brokeSeal = node != null && node.isSealed();
             String fallenBoss = wasBoss ? watcherName(run) : null;
+            // Before the spoils are rolled and before a team is banked: both read the deck.
+            String givenBack = wasBoss ? SiegeTable.giveBack(run) : "";
+            if (!givenBack.isEmpty()) mercNote += " " + givenBack + " is back in your deck.";
 
             if (wasBoss) {
                 run.setBossKills(run.getBossKills() + 1);
@@ -3431,6 +3466,7 @@ public class SiegeService {
         } else if (battle.getPhase() == BattlePhase.LOST) {
             run.getScoreTally().syncWarband(run);
             run.getScoreTally().battleLost();
+            SiegeTable.giveBack(run);
             journalBattle(run, battle, "LOSS");
             run.setStatus(RunStatus.LOST);
             run.setBattle(null);
@@ -3639,6 +3675,7 @@ public class SiegeService {
             }
             double multiplier = Math.max(1, run.getLoop() + 1);
             boolean bankTeam = run.getBossKills() >= 1;
+            SiegeTable.giveBack(run);
             run.setStatus(RunStatus.WON);
             run.setMercenary(null);
             run.getMercCards().clear();
@@ -4172,6 +4209,144 @@ public class SiegeService {
         String name = run.getParty().stream().filter(m -> m.getId().equals(learnerId))
                 .map(Combatant::getName).findFirst().orElse("your Siegeling");
         return name + " learned " + pick.cardSpec.name() + ".";
+    }
+
+    // ---- The boss's table (stake a move) -----------------------------------
+
+    /**
+     * Sits down with this Land's boss. Saved at once, unlike the other stops: the moves on
+     * offer and the token that will come out are settled here, and a reload must meet both again.
+     */
+    private void openTable(SiegeRun run) {
+        // A seeded run draws the same token for everyone. Any other must not work it out from
+        // the token in the browser, so it rolls instead.
+        int land = run.getBossKills();
+        Random bag = run.getSeed() == null ? sharedRng
+                : new Random(java.util.Objects.hash(runKey(run), land, "table-draw-v1"));
+        SiegeTable.Sitting table = new SiegeTable.Sitting(SiegeTable.offers(run), 1 + bag.nextInt(SiegeTuning.TABLE_TOKENS));
+        run.setTable(table);
+        if (table.offers.isEmpty()) {
+            run.setLastReward(nothingWanted(run));
+            earnGold(run, SiegeTuning.TABLE_NOTHING_GOLD);
+            journalOutcome(run, "table");
+        }
+        checkpoint(run);
+    }
+
+    private String nothingWanted(SiegeRun run) {
+        return watcherName(run) + " wants none of your moves. +" + goldFor(run, SiegeTuning.TABLE_NOTHING_GOLD) + " gold for the visit.";
+    }
+
+    /**
+     * Plays for one move. The two extras are flags: what they cost and what they do to the
+     * odds is worked out here, never taken from the request.
+     */
+    Map<String, Object> tableStake(String token, String offerId, boolean safer, boolean richer) {
+        Session session = requireSession(token);
+        synchronized (session) {
+            SiegeRun run = session.run;
+            SiegeTable.Sitting table = run.getTable();
+            if (table == null || table.offers.isEmpty()) throw new IllegalArgumentException("There is no game to play here.");
+            if (table.result != null) return serialize(run); // a second tap on the same stake
+            SiegeTable.Offer offer = null;
+            for (int i = 0; i < table.offers.size(); i++) if (("t" + i).equals(offerId)) offer = table.offers.get(i);
+            List<SiegeCard> copies = offer == null ? List.of() : SiegeTable.stake(run, offer);
+            if (copies.isEmpty()) throw new IllegalArgumentException("Pick one of the moves on the table.");
+            boolean buySafer = safer && SiegeTable.canBuySafer(run);
+            int cost = SiegeTable.cost(buySafer, richer);
+            if (run.getGold() < cost) throw new IllegalArgumentException("Not enough gold.");
+            if (cost > 0) run.addGold(-cost);
+
+            String boss = watcherName(run), names = SiegeTable.heldNames(copies);
+            String gain = SiegeTable.gain(copies, richer);
+            boolean won = SiegeTable.wins(run, table, buySafer);
+            SiegeTable.settle(run, offer, won, richer);
+            String line = won ? names + " is stronger for good: " + gain + "."
+                    : boss + " holds " + names + ". Beat " + boss + " and " + (copies.size() > 1 ? "they come" : "it comes") + " back.";
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("won", won);
+            result.put("owner", offer.ownerId());
+            result.put("spec", offer.specId());
+            result.put("line", line);
+            table.result = result;
+            SiegeNode node = run.currentNode();
+            if (node != null) node.setCleared(true);
+            run.setLastReward(line);
+            journalOutcome(run, "table");
+            checkpoint(run);
+            return serialize(run);
+        }
+    }
+
+    /** Leaves the table, played or not. Sitting down taught the party something either way. */
+    Map<String, Object> tableLeave(String token) {
+        Session session = requireSession(token);
+        synchronized (session) {
+            SiegeRun run = session.run;
+            SiegeTable.Sitting table = run.getTable();
+            if (table == null) return serialize(run);
+            if (table.result == null && !table.offers.isEmpty()) {
+                run.setLastReward("You walk away from " + watcherName(run) + "'s table.");
+                journalOutcome(run, "table");
+            }
+            run.setTable(null);
+            run.setLastReward("");
+            SiegeNode node = run.currentNode();
+            if (node != null) node.setCleared(true);
+            awardPartyXp(run, SiegeTuning.XP_EVENT_GOOD);
+            checkpoint(run);
+            return serialize(run);
+        }
+    }
+
+    /** The table as the player may see it: the moves, the odds and the prices, never the draw. */
+    private Map<String, Object> serializeTable(SiegeRun run) {
+        SiegeTable.Sitting table = run.getTable();
+        if (table == null) return null;
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("boss", watcherName(run));
+        m.put("tokens", SiegeTuning.TABLE_TOKENS);
+        m.put("gold", SiegeTable.goldTokens(run));
+        if (SiegeTable.canBuySafer(run)) m.put("saferCost", SiegeTuning.TABLE_SAFER_COST);
+        m.put("richerCost", SiegeTuning.TABLE_RICHER_COST);
+        m.put("prizePct", SiegeTuning.TABLE_PRIZE_PCT - 100);
+        m.put("richerPct", SiegeTuning.TABLE_RICHER_PCT - 100);
+        m.put("xp", SiegeTuning.XP_EVENT_GOOD);
+        List<Map<String, Object>> offers = new ArrayList<>();
+        for (int i = 0; table.result == null && i < table.offers.size(); i++) {
+            List<SiegeCard> copies = SiegeTable.stake(run, table.offers.get(i));
+            if (copies.isEmpty()) continue;
+            SiegeCard best = copies.get(0);
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("id", "t" + i);
+            o.put("name", best.getSpec().name());
+            o.put("copies", copies.size());
+            if (copies.size() < SiegeTable.copies(run, table.offers.get(i)).size()) o.put("only", true);
+            o.put("gain", SiegeTable.gain(copies, false));
+            o.put("richerGain", SiegeTable.gain(copies, true));
+            o.put("face", partyCardFace(run, best));
+            offers.add(o);
+        }
+        m.put("offers", offers);
+        if (table.result != null) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("won", table.result.get("won"));
+            result.put("line", table.result.get("line"));
+            SiegeTable.Offer played = new SiegeTable.Offer(str(table.result.get("owner")), str(table.result.get("spec")));
+            boolean won = Boolean.TRUE.equals(table.result.get("won"));
+            (won ? run.getDeckTemplates() : run.getHeldCards()).stream().filter(played::covers)
+                    .filter(c -> !won || c.getSpec().name().contains(SiegeTable.MARK)).findFirst().ifPresent(c -> result.put("face", partyCardFace(run, c)));
+            m.put("result", result);
+        } else if (table.offers.isEmpty()) {
+            m.put("nothing", nothingWanted(run));
+        }
+        return m;
+    }
+
+    private Map<String, Object> partyCardFace(SiegeRun run, SiegeCard card) {
+        Combatant owner = run.getParty().stream()
+                .filter(c -> c.getId().equals(card.getOwnerId())).findFirst().orElse(null);
+        return cardFace(run, card, card.getSpec(), owner, false);
     }
 
     // ---- Merchant Caravan (items + goods for gold) ------------------------
@@ -5500,6 +5675,7 @@ public class SiegeService {
             m.put("event", null);
         }
         m.put("rift", run.isInRift() ? java.util.Map.of("open", true) : null);
+        m.put("table", serializeTable(run));
 
         // Cache/event puzzle mini-game (LINE / RPS / MATCH).
         m.put("minigame", run.isInMinigame() ? serializeMinigame(run) : null);
@@ -5618,6 +5794,10 @@ public class SiegeService {
         m.put("sealHealthPct", SiegeTuning.SEAL_BOSS_HP_PCT);
         m.put("sealAttack", SiegeTuning.SEAL_BOSS_ATTACK);
         m.put("sealsOnBoard", SiegeTuning.SEALS_ON_BOARD);
+        if (!run.getHeldCards().isEmpty()) {
+            m.put("holds", SiegeTable.heldNames(run.getHeldCards()));
+            m.put("holdsOwner", run.getHeldCards().get(0).getOwnerId());
+        }
         // An empty place in the warband shows in no average, and it hurts in every Land.
         m.put("warbandSize", run.getParty().size());
         m.put("fallen", (int) run.getParty().stream().filter(ally -> !ally.isAlive()).count());

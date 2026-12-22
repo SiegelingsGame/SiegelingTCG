@@ -103,7 +103,8 @@ public record SiegeLand(String id, String name, String kind, List<Element> eleme
         int featureCol = rng.nextBoolean() ? 0 : across - 1;
         for (int i = 0; i < run.getMap().size(); i++) {
             SiegeNode n = run.getMap().get(i);
-            if (n.getRow() / SiegeContentService.SEGMENT_ROWS != segment || n.isCleared() || n.isSealed()) continue;
+            if (n.getRow() / SiegeContentService.SEGMENT_ROWS != segment || n.isCleared() || n.isSealed()
+                    || n.getType() == NodeType.TABLE) continue;
             int row = n.getRow() % SiegeContentService.SEGMENT_ROWS;
             NodeType type = n.getType();
             if ((row == 1 && n.getCol() == featureCol) || (row > 1 && row < SiegeContentService.SEGMENT_ROWS - 2

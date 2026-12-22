@@ -188,6 +188,10 @@ class SiegeRun {
     /** What just happened on the board, for the client to play once; never saved. */
     private java.util.Map<String, Object> mapEvent;
 
+    /** The game in progress at the boss's table (null elsewhere), and the moves it has won from the party. */
+    private SiegeTable.Sitting table;
+    private final List<SiegeCard> heldCards = new ArrayList<>();
+
     /** Rare mid-run land portal — short-lived like cache/event (not checkpointed). */
     private boolean inRift;
 
@@ -419,7 +423,7 @@ class SiegeRun {
     List<Integer> reachableNodeIds() {
         List<Integer> out = new ArrayList<>();
         if (status != RunStatus.ACTIVE || battle != null || !pendingRewards.isEmpty()
-                || inCamp || inCache || inBroker || inSmith || inCaravan || inEvent || inRift || inMinigame
+                || inCamp || inCache || inBroker || inSmith || inCaravan || inEvent || inRift || inMinigame || table != null
                 || pendingRecruit != null || awaitingBoonPick || !landBoonOffer.isEmpty()) return out;
         SiegeNode current = currentNode();
         if (current == null) {
@@ -439,6 +443,10 @@ class SiegeRun {
         }
         return false;
     }
+
+    SiegeTable.Sitting getTable() { return table; }
+    void setTable(SiegeTable.Sitting table) { this.table = table; }
+    List<SiegeCard> getHeldCards() { return heldCards; }
 
     int getOil() { return oil; }
     void setOil(int oil) { this.oil = Math.max(0, Math.min(SiegeTuning.LANTERN_MAX_OIL, oil)); }

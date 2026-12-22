@@ -41,13 +41,15 @@ class SiegeMapSimulation {
         int[] restN = new int[4];
         long gold; long items;
         int[] fightsByLand = new int[4];
-        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign, unspent, bought, scouted;
+        int[][] offered = new int[3][5]; int[] deckAt = new int[3];
+        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign, unspent, bought, scouted, tables, tableWon, tableLost, tableSpent, sideSteps, lowInFirst;
 
         void add(Tally o) {
             for (var f : Tally.class.getDeclaredFields()) {
                 try {
                     Object a = f.get(this), b = f.get(o);
                     if (a instanceof int[] x) { int[] y = (int[]) b; for (int i = 0; i < x.length; i++) x[i] += y[i]; }
+                    else if (a instanceof int[][] x) { int[][] y = (int[][]) b; for (int i = 0; i < x.length; i++) for (int j = 0; j < x[i].length; j++) x[i][j] += y[i][j]; }
                     else if (a instanceof double[] x) { double[] y = (double[]) b; for (int i = 0; i < x.length; i++) x[i] += y[i]; }
                     else if (a instanceof Integer x) f.setInt(this, x + (Integer) b);
                     else if (a instanceof Long x) f.setLong(this, x + (Long) b);
@@ -61,6 +63,10 @@ class SiegeMapSimulation {
     /** Which roads a player takes: whatever is worth most, the shortest, the longest, or the shortest once hurt or strong. */
     enum Road { ANY, SHORT, LONG, SHORT_WHEN_HURT, SHORT_WHEN_STRONG }
     static final Road ROAD = Road.valueOf(System.getProperty("sim.road", "ANY"));
+
+    /** What a player does at the boss's table: never goes, goes and walks away, stakes for nothing, or pays for what it can. */
+    enum Table { AVOID, WALK, FREE, SAFER, PAY }
+    static final Table TABLE = Table.valueOf(System.getProperty("sim.table", "PAY"));
 
     @Test void policies() throws Exception {
         String only = System.getProperty("sim.policy", "");
@@ -93,6 +99,10 @@ class SiegeMapSimulation {
                 100.0 * t.oneExit / t.steps, t.mixed / lands(t), t.dark / lands(t), t.lit / lands(t), t.free / lands(t),
                 t.sealsAtBoss / (double) Math.max(1, t.bossTries[0] + t.bossTries[1] + t.bossTries[2]), t.broken / lands(t), t.trims / lands(t),
                 t.levels / (double) Math.max(1, t.members), t.floors / (double) t.runs, t.steps / lands(t), t.unspent / (double) t.runs, t.bought / (double) t.runs, t.scouted / lands(t));
+        System.out.println("SIMO tables,0,1,2,3 offers by Land " + java.util.Arrays.deepToString(t.offered) + " deck " + java.util.Arrays.toString(t.deckAt));
+        System.out.printf("SIMT %s table=%s played/run=%.2f won=%.2f lost=%.2f goldAtTable=%.0f sideSteps/Land=%.2f under60healthInFirstLand=%.0f%%%n",
+                name, TABLE, t.tables / (double) t.runs, t.tableWon / (double) t.runs, t.tableLost / (double) t.runs, t.tableSpent / (double) t.runs,
+                t.sideSteps / lands(t), 100.0 * t.lowInFirst / t.runs);
     }
     static double lands(Tally t) { return Math.max(1, t.landReached[0] + t.landReached[1] + t.landReached[2]); }
     static double pct(int a, int b) { return 100.0 * a / Math.max(1, b); }
@@ -112,12 +122,14 @@ class SiegeMapSimulation {
         t.runs++;
         t.landReached[0]++;
         int guard = 0;
+        double low = 1;
         while (run.getStatus() == RunStatus.ACTIVE && guard++ < 400) {
             settle(run, rnd, policy, t);
             if (run.getStatus() != RunStatus.ACTIVE) break;
             List<Integer> open = run.reachableNodeIds();
             if (open.isEmpty()) throw new IllegalStateException("stuck " + service.state(run.getToken()));
             int seg = Math.min(3, run.getBossKills());
+            if (seg == 0) low = Math.min(low, hp(run));
             t.steps++;
             if (open.size() == 1 && run.nodeById(open.get(0)).getType() != NodeType.BOSS) t.oneExit++;
             if (open.size() == 1 && !run.nodeById(open.get(0)).isRevealed()) throw new IllegalStateException("the only road is face-down " + service.state(run.getToken()));
@@ -135,6 +147,7 @@ class SiegeMapSimulation {
             int pick = route(run, open, rnd, policy);
             boolean dark = !run.nodeById(pick).isRevealed();
             if (dark) t.dark++;
+            if (run.currentNode() != null && run.currentNode().getRow() == run.nodeById(pick).getRow()) t.sideSteps++;
             SiegeNode node = run.nodeById(pick);
             if (node.getRow() % 8 == 6) { t.hpAtRest[seg] += hp(run); t.restN[seg]++; }
             if (node.getType() == NodeType.BOSS) { t.sealsAtBoss += run.getWatcherSeals(); t.bossTries[seg]++; t.hpAtBoss[seg] += hp(run); }
@@ -147,6 +160,7 @@ class SiegeMapSimulation {
             if (run.getBossKills() > kills) { t.bossWins[Math.min(3, kills)]++; if (run.getBossKills() < 3) t.landReached[run.getBossKills()]++; }
         }
         if (run.getStatus() == RunStatus.WON) t.won++;
+        if (low < .6) t.lowInFirst++;
         t.gold += run.getGoldEarnedTotal();
         t.floors += run.floorReached();
         t.unspent += run.getGold();
@@ -176,7 +190,7 @@ class SiegeMapSimulation {
             double s;
             if (n.isSealed()) s = hp > .7 ? 2.8 : hp > .5 ? .5 : -2;
             // The tray promises a shield in a fight the lantern showed, and a player leans on that.
-            else if (n.isRevealed()) s = worth(n.getType(), hp, run.getGold())
+            else if (n.isRevealed()) s = (n.getType() == NodeType.TABLE ? TABLE == Table.AVOID ? 0 : 6 : worth(n.getType(), hp, run.getGold()))
                     + (n.isLit() && n.isBattle() && SiegeTuning.LANTERN_FIGHT_SHIELD > 0 ? 1 : 0);
             else {
                 s = switch (SiegeWatch.Sign.of(n.getType())) {
@@ -260,6 +274,7 @@ class SiegeMapSimulation {
                 var opts = run.getEventOptions().stream().filter(o -> !String.valueOf(o.kind).contains("AMBUSH")).toList();
                 service.eventChoose(tk, (opts.isEmpty() ? run.getEventOptions() : opts).get(rnd.nextInt(Math.max(1, (opts.isEmpty() ? run.getEventOptions() : opts).size()))).id); continue;
             }
+            if (run.getTable() != null) { table(run, t); continue; }
             if (run.isInRift()) { service.riftPass(tk); continue; }
             if (run.isInMinigame()) { service.minigameGiveUp(tk); continue; }
             if (run.isInCache()) {
@@ -269,6 +284,21 @@ class SiegeMapSimulation {
             }
             return;
         }
+    }
+
+    /** Always plays the strongest move on offer. */
+    void table(SiegeRun run, Tally t) {
+        t.offered[Math.min(2, run.getBossKills())][0]++; t.offered[Math.min(2, run.getBossKills())][1 + run.getTable().offers.size()]++; t.deckAt[Math.min(2, run.getBossKills())] += run.getDeckTemplates().size();
+        if (TABLE.ordinal() >= Table.FREE.ordinal() && !run.getTable().offers.isEmpty()) {
+            int had = run.getGold();
+            boolean safer = TABLE != Table.FREE && SiegeTable.canBuySafer(run) && had >= SiegeTuning.TABLE_SAFER_COST;
+            boolean richer = TABLE == Table.PAY && had >= SiegeTable.cost(safer, true);
+            service.tableStake(run.getToken(), "t0", safer, richer);
+            t.tables++;
+            t.tableSpent += had - run.getGold();
+            if (run.getHeldCards().isEmpty()) t.tableWon++; else t.tableLost++;
+        }
+        service.tableLeave(run.getToken());
     }
 
     void reward(SiegeRun run, Random rnd) {

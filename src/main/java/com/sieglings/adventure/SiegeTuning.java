@@ -55,6 +55,21 @@ final class SiegeTuning {
     /** What each seal the boss still holds is worth to it when the fight starts. */
     static final int SEAL_BOSS_HP_PCT = 12;
     static final int SEAL_BOSS_ATTACK = 1;
+    // ---- The boss's table (SiegeTable) ----
+    /** Tokens in the bag, how many are gold unpaid, and the most that ever are: it stays a gamble. */
+    static final int TABLE_TOKENS = 5;
+    static final int TABLE_GOLD_TOKENS = 3;
+    static final int TABLE_FIRST_GOLD_TOKENS = 4;
+    static final int TABLE_MAX_GOLD_TOKENS = 4;
+    /** Gold to turn one black token, and gold to play for the bigger prize. */
+    static final int TABLE_SAFER_COST = 40;
+    static final int TABLE_RICHER_COST = 80;
+    /** What a won move is worth, as a percent of what it was. */
+    static final int TABLE_PRIZE_PCT = 150;
+    static final int TABLE_RICHER_PCT = 175;
+    /** For a deck with nothing the boss wants. */
+    static final int TABLE_NOTHING_GOLD = 15;
+
     /**
      * Extra health and damage on every foe past the opening fight. Two exits from every
      * stop let a warband pick its fights and its rests, which on its own made runs

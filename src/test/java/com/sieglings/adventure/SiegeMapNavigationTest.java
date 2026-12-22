@@ -221,7 +221,7 @@ class SiegeMapNavigationTest {
         assertTrue(run.isPathfinderUsed());
         step(run, 0);
         clearStop(run);
-        step(run, 1);
+        step(run, run.reachableNodeIds().size() - 1);
         assertThrows(IllegalArgumentException.class, () -> service.lightLantern(run.getToken()));
     }
 
@@ -663,6 +663,7 @@ class SiegeMapNavigationTest {
         run.setInCaravan(false);
         run.setInEvent(false);
         run.setInRift(false);
+        run.setTable(null);
         run.setInMinigame(false);
         run.getParty().forEach(c -> c.setHp(c.getMaxHp()));
         assertFalse(run.reachableNodeIds().isEmpty(), "the road must be open again");
