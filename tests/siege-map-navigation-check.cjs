@@ -9,6 +9,9 @@
 //   - stepping in the dark needs a tap on the card and then the red wing, pays gold once,
 //     gives the boss a seal, and a reload cannot take it back or collect it twice;
 //   - the lantern spends one oil, turns over exactly the cards it ringed, and is saved;
+//   - a shortcut and a side road say so in their tray, and the dock counts the stops to the boss;
+//   - a scout turns over one card it knows for free, once; a lit fight starts with the shield it promised;
+//   - every stop is left by the dock's right wing, with nothing under the dock;
 //   - every control is in the dock, 44px or more, and the page never scrolls;
 //   - the keyboard and reduced motion both get through a step.
 const assert = require('assert');
@@ -136,6 +139,7 @@ async function check(browser, size) {
     return !hit || !g.contains(hit);
   }).map(g => g.getAttribute('aria-label')));
   assert.deepEqual(covered, [], 'every open card can be tapped');
+  assert.match(await p.locator('#sfabMapHint').textContent(), /Boss in \d+( to \d+)? stops/, 'the dock says how far the boss is');
   // The first row is face-up, so nobody is asked to gamble before they have seen the table.
   const first = run.map.filter(n => n.reachable);
   assert.ok(first.every(n => n.type !== 'HIDDEN'));
@@ -147,8 +151,45 @@ async function check(browser, size) {
   assert.equal(s.status, 'ACTIVE', 'the opening fight is won');
   assertMasked(s);
 
-  // ---- a step in the dark
   await openMap();
+  // ---- roads of another length say so before they are taken
+  const at = s.map.find(n => n.current);
+  for (const n of s.map.filter(n => n.reachable && n.row - at.row !== 1)) {
+    await tap(n.id);
+    assert.match(await p.locator('#nodePreview').textContent(), n.row === at.row ? /Side road: 1 stop more/ : /Shortcut: skips 1 stop[^]*give up/);
+    await tidy('road tray');
+    await p.click('#nodeBackBtn');
+    await p.waitForTimeout(300);
+  }
+
+  // ---- a scout
+  const reader = s.lantern.readers[0];
+  if (reader) {
+    const oil = s.lantern.oil;
+    await tap(reader.nodeId);
+    await tidy('scout tray');
+    await p.click('#previewScoutBtn');
+    await p.waitForFunction(id => !document.querySelector('.map-node-g[data-node-id="' + id + '"]').classList.contains('face-down'), reader.nodeId, { timeout: 8000 });
+    await p.locator('#nodeTravelBtn').waitFor();
+    s = await state(p, token);
+    assertMasked(s);
+    assert.equal(s.lantern.oil, oil, 'a scout costs no oil');
+    assert.equal(s.watcher.seals, 0, 'and gives no seal');
+    assert.equal(s.lantern.readers.length, 0, 'once a Land');
+    const twice = await api(p, '/api/siege/lantern/scout', { token, nodeId: reader.nodeId });
+    assert.ok(twice.error || twice.message, 'the server refuses a second scout');
+    await p.click('#nodeBackBtn');
+    await p.waitForTimeout(300);
+    if (!s.map.some(n => n.reachable && n.type === 'HIDDEN')) { console.log('    (' + size.name + ': the scout read the only dark card, so no dark step)'); }
+  }
+
+  // ---- a step in the dark
+  // A scout may have turned over the only dark card beside the party: then walk on until there is another.
+  while (s.status === 'ACTIVE' && !s.map.some(n => n.reachable && n.type === 'HIDDEN')) {
+    await api(p, '/api/siege/node/enter', { token, nodeId: s.map.find(n => n.reachable).id });
+    s = await finishStop(p, token);
+    await openMap();
+  }
   const dark = s.map.find(n => n.reachable && n.type === 'HIDDEN');
   const label = await p.locator('.map-node-g[data-node-id="' + dark.id + '"]').getAttribute('aria-label');
   assert.match(label, /face-down/i);
@@ -166,9 +207,23 @@ async function check(browser, size) {
   await p.waitForFunction(() => document.body.dataset.screen !== 'mapScreen', null, { timeout: 15000 });
   s = await state(p, token);
   assert.equal(s.gold, goldBefore + pay, 'the bounty is paid at once');
-  assert.equal(s.watcher.seals, 1, 'the boss takes a seal');
+  assert.equal(s.watcher.seals, 1, 'the boss takes a seal: ' + s.watcher.seals);
   assert.equal(s.map.filter(n => n.sealed).length, 1, 'which seals a stop');
   assert.ok(SIGNS[dark.sign].includes(s.map.find(n => n.id === dark.id).type), 'the card kept its sign\'s promise');
+  // ---- the stop wears the map's dock, and its way on is not under anything
+  if (!s.battle) {
+    await p.waitForTimeout(700);
+    const dock = await p.evaluate(() => {
+      const wings = Array.from(document.querySelectorAll('#mapDock > .sn-flank')).filter(n => n.checkVisibility({ visibilityProperty: true }));
+      const hidden = wings.filter(n => { const b = n.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !h || !n.contains(h); });
+      return { wings: wings.length, hidden: hidden.map(n => n.id), gold: document.getElementById('sfabGold').textContent };
+    });
+    assert.equal(dock.wings, 2, 'a stop has two wings on ' + await p.evaluate(() => document.body.dataset.screen));
+    assert.deepEqual(dock.hidden, []);
+    assert.ok(dock.gold.includes(String(s.gold)), 'the rim counts the gold');
+    await tidy('at a stop');
+    await shot('stop');
+  }
   // Quitting now and coming back must find the same card, and no second bounty.
   await p.reload();
   const again = await state(p, token);
@@ -202,6 +257,15 @@ async function check(browser, size) {
     const kept = await state(p, token);
     assert.equal(kept.lantern.oil, after.lantern.oil, 'the spent oil is saved');
 
+    // ---- a fight the lantern showed
+    const shown = after.map.find(n => n.reachable && n.lit);
+    if (shown) {
+      await tap(shown.id);
+      assert.match(await p.locator('#nodePreview').textContent(), /Lit: your warband starts with \d+ shield/);
+      await p.click('#nodeBackBtn');
+      await p.waitForTimeout(300);
+    }
+
     // ---- the boss across the table
     await p.click('#mapWatcher');
     await p.waitForTimeout(400);
@@ -209,6 +273,11 @@ async function check(browser, size) {
     await tidy('watcher tray');
     await shot('watcher');
     await p.click('#detailCloseBtn');
+    if (shown) {
+      const fight = await api(p, '/api/siege/node/enter', { token, nodeId: shown.id });
+      const living = fight.battle.allies.filter(a => a.alive);
+      assert.ok(living.length && living.every(a => a.shield >= after.lantern.fightShield), 'everyone standing starts with the shield');
+    }
   }
   assert.deepEqual(errors, [], 'no page errors');
   await ctx.close();

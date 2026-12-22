@@ -175,7 +175,9 @@ class SiegeMapSimulation {
             SiegeNode n = run.nodeById(id);
             double s;
             if (n.isSealed()) s = hp > .7 ? 2.8 : hp > .5 ? .5 : -2;
-            else if (n.isRevealed()) s = worth(n.getType(), hp, run.getGold());
+            // The tray promises a shield in a fight the lantern showed, and a player leans on that.
+            else if (n.isRevealed()) s = worth(n.getType(), hp, run.getGold())
+                    + (n.isLit() && n.isBattle() && SiegeTuning.LANTERN_FIGHT_SHIELD > 0 ? 1 : 0);
             else {
                 s = switch (SiegeWatch.Sign.of(n.getType())) {
                     case BLADES -> hp > .75 ? 2.5 : hp > .55 ? .8 : -2;

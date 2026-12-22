@@ -1647,3 +1647,9 @@ body.siege-fab:not([data-screen="battleScreen"]) #mapDock { --sn-dock-fill: rgba
   body.siege-fab[data-screen="minigameScreen"] :is(.event-scene, #mgPrompt) { display: none; }
   body.siege-fab .location-copy p { -webkit-line-clamp: 1; }
 }
+
+/* The trader now sells five things, and all five have to be on one row above the dock:
+   the list hides its scrollbar, so a second row reads as cut off. */
+@media (min-width: 980px) and (min-height: 601px) {
+  body.siege-fab .camp-menu-open .location-overlay .location-choice-grid { grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); }
+}
