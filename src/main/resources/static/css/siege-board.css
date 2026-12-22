@@ -1,0 +1,392 @@
+/* The Siege map as a lit table (js/siege-board.js draws it): the Land on a
+   stitched mat, the stops as cards, the party's piece in its pool of light and
+   the Land's boss across the table. The controls are the FAB dock's own
+   (siege-fab.css); this file adds only the map's chip, health bars and the
+   dark-step tray to it, and fits that dock to landscape and desktop. */
+
+/* ---- The room ------------------------------------------------------------ */
+/* The Land stays edge to edge as it was, but in the dark: the bright copy of it
+   is the one painted on the mat. */
+body.siege-fab.map-has-land[data-screen="mapScreen"] {
+  background:
+    radial-gradient(120% 70% at 50% 62%, rgba(9, 8, 24, .62), rgba(5, 5, 16, .9) 78%),
+    var(--map-land-art, none) center / cover no-repeat,
+    var(--bg);
+}
+body.siege-fab[data-screen="mapScreen"] {
+  --map-title-h: 54px;
+  --map-watch-h: 54px;
+  --sfab-map-top: calc(var(--sn-sat, 0px) + var(--map-title-h) + var(--map-watch-h));
+}
+body.siege-fab[data-screen="mapScreen"] #mapScreen { display: flex; flex-direction: column; position: relative; }
+body.siege-fab[data-screen="mapScreen"] #mapScroll {
+  flex: 1 1 auto;
+  height: auto;
+  box-sizing: border-box;
+  padding: var(--sfab-map-top) max(6px, env(safe-area-inset-right, 0px)) calc(var(--sn-dock-h) + 8px) max(6px, env(safe-area-inset-left, 0px));
+  overflow-x: hidden;
+  /* --cut grows when rows run under the boss's strip, so they sink into the dark
+     instead of being sliced (siege-board.js, sinkTop). */
+  -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--sfab-map-top) - 10px), rgba(0, 0, 0, .16) calc(var(--sfab-map-top) + var(--cut, 0px) * .55), #000 calc(var(--sfab-map-top) + 4px + var(--cut, 0px)));
+  mask-image: linear-gradient(180deg, transparent calc(var(--sfab-map-top) - 10px), rgba(0, 0, 0, .16) calc(var(--sfab-map-top) + var(--cut, 0px) * .55), #000 calc(var(--sfab-map-top) + 4px + var(--cut, 0px)));
+}
+#mapSvg.siege-board { display: block; margin: 0 auto; min-width: 0; max-width: none; -webkit-user-select: none; user-select: none; transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
+
+/* ---- The mat ------------------------------------------------------------- */
+.siege-board .mat-base { fill: #14122e; }
+.siege-board .mat-art { opacity: .8; }
+.siege-board .mat-edge { fill: rgba(10, 9, 30, .22); stroke: #3a2716; stroke-width: 5; }
+.siege-board .mat-stitch { fill: none; stroke: #d9b45f; stroke-width: 1.6; stroke-dasharray: 7 6; stroke-linecap: round; opacity: .62; }
+.siege-board .board-glow { pointer-events: none; mix-blend-mode: screen; }
+.siege-board .board-flame { animation: board-flicker 3.6s ease-in-out infinite; transition: transform .6s cubic-bezier(.2, .8, .3, 1); }
+.siege-board.is-blind .board-flame { transform: scale(.8); }
+.siege-board .board-shade { pointer-events: none; }
+.siege-board.is-lit .board-flame { animation: board-flare .9s ease-out; }
+@keyframes board-flicker { 0%, 100% { opacity: .92; } 38% { opacity: 1; } 55% { opacity: .84; } 72% { opacity: .98; } }
+@keyframes board-flare { 0% { transform: scale(.7); opacity: .6; } 35% { transform: scale(1.7); opacity: 1; } 100% { transform: scale(1); opacity: .95; } }
+
+/* Roads are thread stitched into the mat. */
+.siege-board .map-edge { fill: none; stroke: #f0dfb4; stroke-width: 2.4; stroke-dasharray: 5 6; stroke-linecap: round; opacity: .58; filter: none; animation: none; }
+.siege-board .map-edge.off { opacity: .16; }
+.siege-board .map-edge.walked { stroke: #d9b45f; stroke-width: 3.4; stroke-dasharray: none; opacity: .85; }
+.siege-board .map-edge.open { stroke: #ffd98a; stroke-width: 3.6; opacity: 1; animation: edgeflow 1.2s linear infinite; }
+
+/* The two roads that change the count: a shortcut (up, past a row) in mint and a side
+   road (along the row) in blue. Solid, with arrowheads, so neither reads as thread. */
+.siege-board .map-casing { fill: none; stroke: #07071c; stroke-width: 7; stroke-linecap: round; opacity: .5; }
+.siege-board .map-edge.is-pass, .siege-board .map-edge.is-side { stroke-width: 3; stroke-dasharray: none; opacity: .88; animation: none; }
+.siege-board .map-edge.is-pass, .siege-board .map-arrow.is-pass { stroke: #9ef0c0; }
+.siege-board .map-edge.is-side, .siege-board .map-arrow.is-side { stroke: #a6dcff; }
+.siege-board .map-edge.is-pass.open, .siege-board .map-edge.is-side.open { stroke-width: 4; opacity: 1; }
+.siege-board .map-edge.is-pass.off, .siege-board .map-edge.is-side.off { opacity: .2; }
+.siege-board .map-edge.walked { stroke: #d9b45f; }
+.siege-board .map-arrow { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 1.5px #07071c) drop-shadow(0 0 1.5px #07071c); }
+.siege-board .map-arrow.off { opacity: .26; }
+.siege-board .map-arrow.walked { stroke: #ffe2a0; }
+
+/* ---- Cards --------------------------------------------------------------- */
+.siege-board .map-node-g { outline: none; }
+.siege-board .bc-shadow { fill: #04040f; opacity: .5; }
+.siege-board .bc-face { fill: url(#bcPaper); stroke: #5b3d1c; stroke-width: 1.6; }
+.siege-board .bc-inner { fill: color-mix(in srgb, var(--tint) 16%, transparent); stroke: var(--tint); stroke-width: 1.6; }
+.siege-board .bc-icon { image-rendering: pixelated; pointer-events: none; }
+.siege-board .bc-back { fill: #12143a; stroke: #d9b45f; stroke-width: 2; }
+.siege-board .bc-roundel { fill: rgba(12, 13, 42, .84); stroke: rgba(217, 180, 95, .6); stroke-width: 1; }
+.siege-board .bc-backplate { fill: rgba(9, 10, 32, .86); }
+.siege-board .bc-word { fill: #33200c; font: 800 10.5px/1 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; letter-spacing: 0; }
+.siege-board .bc-word.is-back { fill: #ffe2a0; font-size: 10px; }
+.siege-board .bc-spent { fill: #100e28; opacity: .62; }
+.siege-board .bc-lit { fill: #ffd58a; stroke: #5a3508; stroke-width: 1.6; stroke-linejoin: round; }
+.siege-board .bc-tick { fill: none; stroke: #9ef0c0; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.siege-board .bc-hit { fill: transparent; }
+.siege-board .bc-flip { transition: transform .15s ease-in; }
+.siege-board .bc-flip.is-edge { transform: scaleX(.04); }
+.siege-board .bc-shadow { transition: opacity .12s ease; }
+.siege-board .is-turning .bc-shadow { opacity: 0; }
+.siege-board .map-node-g.off { opacity: .34; }
+.siege-board .map-node-g.reachable { cursor: pointer; }
+.siege-board .map-halo { fill: rgba(255, 201, 90, .16); stroke: #ffd27a; stroke-width: 2.6; opacity: 1; animation: board-halo 1.8s ease-in-out infinite; }
+@keyframes board-halo { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
+.siege-board .bc-reach { fill: none; stroke: transparent; stroke-width: 3; }
+.siege-board .in-reach .bc-reach { stroke: #ffb454; stroke-dasharray: 9 6; animation: edgeflow 1.2s linear infinite; }
+.siege-board .in-reach .map-halo { opacity: 0; animation: none; }
+.siege-board .sfab-node-picked .map-halo { fill: rgba(255, 201, 90, .5); stroke: #fff1c4; stroke-width: 4; opacity: 1; animation: none; }
+.siege-board .map-node-g:focus-visible .map-halo { stroke: #a6dcff; stroke-width: 4; opacity: 1; animation: none; }
+.siege-board .type-BOSS .bc-face { stroke: #d9b45f; stroke-width: 2.4; }
+
+/* Wax: the boss's mark, in the colour of its Land. */
+.siege-board .bc-wax-blob { fill: color-mix(in srgb, var(--land-color, #ff6e6e) 14%, #b3161f); stroke: #4e0710; stroke-width: 1.6; }
+.siege-board .bc-wax-ring { fill: none; stroke: rgba(60, 4, 12, .6); stroke-width: 1.6; }
+.siege-board .bc-wax-eye { fill: #ffe9c2; }
+.siege-board .bc-wax-pupil { fill: #2a0508; }
+.siege-board .board-slam { animation: board-slam .24s cubic-bezier(.6, 0, .9, .5) both; }
+.siege-board .is-struck { animation: board-struck .34s ease-out; }
+@keyframes board-slam { from { transform: translateY(-70px) scale(2.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes board-struck { 0%, 100% { translate: 0 0; } 20% { translate: -3px 2px; } 50% { translate: 3px -1px; } 75% { translate: -1px 1px; } }
+.siege-board .board-coin { pointer-events: none; }
+.siege-board .board-coin-in { animation: board-coin 1.5s ease-out both; }
+.siege-board .board-coin rect { fill: #14163f; stroke: #ffc95a; stroke-width: 2; }
+.siege-board .board-coin-word { fill: #ffe2a0; font: 900 13px/1 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+@keyframes board-coin { 0% { transform: translateY(16px) scale(.6); opacity: 0; } 18% { transform: none; opacity: 1; } 80% { transform: translateY(-6px); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+
+/* Breaking a seal: the wax splits, falls apart and fades. */
+.siege-board .board-crack { pointer-events: none; }
+.siege-board .crack-half { transition: transform .5s cubic-bezier(.3, 0, .6, 1), opacity .5s ease .12s; }
+.siege-board .crack-line { fill: none; stroke: #2a0508; stroke-width: 1.8; stroke-linejoin: round; stroke-dasharray: 48; animation: board-crack .3s ease-in both; }
+.siege-board .is-open .crack-line { opacity: 0; }
+.siege-board .is-open .crack-half { opacity: 0; }
+.siege-board .is-open .is-l { transform: translate(-13px, 10px) rotate(-34deg); }
+.siege-board .is-open .is-r { transform: translate(13px, 12px) rotate(30deg); }
+@keyframes board-crack { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
+.mw-seal.is-gone { animation: mw-drop .5s cubic-bezier(.5, 0, .9, .6) both; }
+@keyframes mw-drop { to { transform: translateY(26px) rotate(50deg) scale(.7); opacity: 0; } }
+
+/* The chosen card on its way to being the next screen (SiegeBoard.dive). */
+.board-dive { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: color-mix(in srgb, var(--tint) 70%, #0a0a1e); pointer-events: none; will-change: transform; }
+.board-dive svg { display: block; width: 100%; height: 100%; }
+
+/* A Siegeling on its way to look at a card (SiegeBoard.scout). */
+.board-scout { position: fixed; z-index: 60; display: grid; place-items: center; width: 54px; height: 54px; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)); }
+.board-scout img { width: 100%; height: 100%; object-fit: contain; }
+.board-scout b { font-size: 34px; }
+
+/* ---- The boss in the fight ------------------------------------------------- */
+.sp-mask { display: block; width: 88px; height: 45px; margin: 0 auto 1px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+.sp-mask .mw-mask { display: block; width: 100%; height: 100%; }
+.sp-mask .mw-shape { fill: #26234a; stroke: #ff9a8a; stroke-width: 2.4; }
+.sp-mask .mw-eye { filter: none; fill: #ffe2a0; }
+.action-banner.is-boss {
+  width: max-content;
+  max-width: min(78vw, 340px);
+  padding: 7px 14px;
+  box-sizing: border-box;
+  border: 1.5px solid #e0a07a;
+  background: rgba(8, 8, 26, .95);
+  color: #fff3d2;
+  font: italic 700 15px/1.25 Georgia, serif;
+  letter-spacing: 0;
+}
+.action-banner.is-boss b { display: block; margin-bottom: 2px; color: #ffb9a8; font: 800 11px/1.2 system-ui, sans-serif; letter-spacing: .04em; }
+
+/* ---- The party's piece --------------------------------------------------- */
+/* The same ring as the FAB's emblem (.sn-emblem), so dock and board show one knight. */
+.siege-board .board-piece { pointer-events: none; }
+.siege-board .piece-shadow { fill: #03030c; opacity: .55; }
+.siege-board .piece-foot { fill: #8a6433; stroke: #3a2716; stroke-width: 1.4; }
+.siege-board .piece-rim-dark { fill: #72502c; }
+.siege-board .piece-rim { fill: #ebcd89; }
+
+/* ---- The boss across the table --------------------------------------------- */
+.map-watcher {
+  position: absolute;
+  z-index: 12;
+  top: calc(var(--sn-sat, 0px) + var(--map-title-h, 54px));
+  left: 50%;
+  width: min(100%, 420px);
+  height: var(--map-watch-h, 54px);
+  padding: 0 14px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr 104px 1fr;
+  align-items: end;
+  gap: 9px;
+  transform: translateX(-50%);
+  border: 0;
+  background: none;
+  color: #f4ecd6;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-watcher.hidden { display: none; }
+body:not(.siege-fab) .map-watcher { display: none; }
+.map-watcher:focus-visible { outline: 2px solid #a6dcff; outline-offset: -2px; border-radius: 12px; }
+.mw-helm { width: 104px; height: 52px; overflow: visible; display: block; }
+.mw-shape { fill: url(#mwSteel); stroke: color-mix(in srgb, var(--land-color, #ff6e6e) 60%, #1a1436); stroke-width: 1.6; }
+.mw-trim { fill: color-mix(in srgb, var(--land-color, #ff6e6e) 34%, #57431f); stroke: #0b0a1c; stroke-width: 1; }
+.mw-slot { fill: #03030a; }
+.mw-eye { fill: color-mix(in srgb, var(--land-color, #ff6e6e) 62%, #fff1c4); filter: drop-shadow(0 0 5px var(--land-color, #ff6e6e)); }
+.mw-pupil { fill: #0b0616; transform: translate(var(--look-x, 0), var(--look-y, 2px)); }
+.mw-lid { transition: transform .22s ease; animation: mw-blink 6.4s linear infinite; }
+.map-watcher.is-narrow .mw-lid { transform: scaleY(.42); animation: none; }
+.map-watcher.is-wide .mw-lid { transform: scale(1.18, 1.45); animation: none; }
+@keyframes mw-blink { 0%, 95.500%, 99%, 100% { transform: none; } 97% { transform: scaleY(.06); } }
+.mw-id { align-self: center; display: grid; justify-items: end; gap: 4px; min-width: 0; }
+.mw-name { color: #ffe2a0; font: 700 13px/1.1 Georgia, serif; text-align: right; text-shadow: 0 1px 4px #000; }
+.mw-seals { display: flex; align-items: center; gap: 3px; min-height: 17px; }
+.mw-seals:empty { display: none; }
+.mw-seals b { font: 900 12px/1 system-ui, sans-serif; color: #ffb9a8; }
+.mw-seal {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  box-sizing: border-box;
+  border: 2px solid #4e0710;
+  border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%;
+  background: radial-gradient(circle, #ffe9c2 0 2px, #7d0e16 2.5px 4px, transparent 4.500px), color-mix(in srgb, var(--land-color, #ff6e6e) 14%, #b3161f);
+  vertical-align: -3px;
+}
+.mw-seal.is-new { animation: mw-stamp .42s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes mw-stamp { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
+/* It speaks beside its own head, so a line never covers the road. */
+.mw-line {
+  position: relative;
+  align-self: center;
+  justify-self: start;
+  padding: 5px 9px;
+  box-sizing: border-box;
+  transform: translateX(-6px);
+  border: 1.5px solid color-mix(in srgb, var(--land-color, #ff6e6e) 60%, #d9b45f);
+  border-radius: 10px;
+  background: rgba(8, 8, 26, .94);
+  color: #fff3d2;
+  font: italic 700 12.5px/1.2 Georgia, serif;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, transform .2s ease, visibility 0s .2s;
+  pointer-events: none;
+}
+.mw-line::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -5.5px;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: solid color-mix(in srgb, var(--land-color, #ff6e6e) 60%, #d9b45f);
+  border-width: 0 0 1.5px 1.5px;
+  background: rgb(8, 8, 26);
+}
+.mw-line.is-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+
+@media (max-width: 359px) { .sn-flank.sfab-dare { padding-left: 34px; font-size: 13px; } }
+
+/* ---- What the map adds to the dock ----------------------------------------- */
+/* Everyone's health, under the Warband wing's own word. */
+.sfab-wing-stack { display: grid; justify-items: center; gap: 5px; }
+.sfab-hpbars { display: flex; gap: 3px; }
+.sfab-hpbars i { width: 14px; height: 5px; overflow: hidden; border-radius: 3px; background: #05061a; box-shadow: 0 0 0 1px rgba(217, 180, 95, .45); }
+.sfab-hpbars b { display: block; height: 100%; background: #4fd47a; }
+.sfab-hpbars .is-mid b { background: #ffc95a; }
+.sfab-hpbars .is-low b { background: #ff6a5c; }
+.sfab-hpbars .is-out { opacity: .4; }
+
+/* The lantern on the FAB's rim, where battle keeps the Ultimate's charge. */
+.sfab-rim.sfab-lantern-chip { height: 28px; gap: 5px; padding: 0 9px 0 6px; border-color: #ffc95a; color: #ffe2a0; bottom: calc(var(--sn-fab-bottom) + var(--sn-fab-size) - 14px); }
+.sfab-rim.sfab-lantern-chip.hidden { display: none; }
+/* A thumb gets 44px and more: the extra reach is upward, clear of the wing. */
+.sfab-lantern-chip::before { content: ''; position: absolute; inset: -20px -10px -3px -4px; }
+.sfab-lantern-chip svg, .sfab-sigil-line svg, .sfab-lightrow > svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-lantern-chip svg { width: 18px; height: 18px; }
+.sfab-flame { fill: #ffb454; stroke: #ffb454; }
+.sfab-lantern-chip.is-ready svg { filter: drop-shadow(0 0 4px #ffb454); }
+.sfab-lantern-chip.is-dry { border-color: rgba(217, 180, 95, .5); color: #a9a4b8; }
+.sfab-lantern-chip.is-dry .sfab-flame, .sfab-lightrow[aria-disabled="true"] .sfab-flame { fill: none; stroke: none; }
+.sfab-oils { display: inline-flex; gap: 3px; }
+.sfab-oil { width: 7px; height: 11px; box-sizing: border-box; border: 1.5px solid rgba(255, 201, 90, .55); border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; }
+.sfab-oil.lit { border-color: #ffe2a0; background: #ffb454; }
+.sfab-oil.is-free { border-color: #9ef0c0; background: #4fd47a; }
+.sfab-sigil-line svg { width: 24px; height: 24px; }
+.sfab-sigil-line { color: #ffd98a; }
+.sfab-riskbox .sfab-oils { display: inline-flex; gap: 4px; }
+
+/* A dare, not a danger: the right wing for a step in the dark. */
+.sn-flank.sfab-dare { --flank-rim: #ffb9a8; --flank-bg: linear-gradient(180deg, #d2553f 0%, #9c2a2a 50%, #6b1626 100%); --flank-ink: #fff3e2; }
+.sfab-deal { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sfab-deal > span { display: grid; align-content: start; gap: 3px; padding: 9px 10px; border: 1px solid; border-radius: 12px; background: rgba(8, 10, 34, .55); }
+.sfab-deal .is-gain { border-color: rgba(255, 201, 90, .6); }
+.sfab-deal .is-cost { border-color: rgba(255, 143, 122, .6); }
+.sfab-deal em { overflow: hidden; color: rgba(246, 231, 188, .82); font: 800 11px/1.2 system-ui, sans-serif; text-overflow: ellipsis; }
+.sfab-deal b { color: #ffe2a0; font: 900 16px/1.2 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+.sfab-deal .is-cost b { color: #ffb9a8; }
+.sfab-deal small { color: rgba(232, 236, 250, .86); font: 600 11.5px/1.3 system-ui, sans-serif; }
+.sfab-lightrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 1.5px solid #ffc95a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 180, 84, .26), rgba(255, 180, 84, .1));
+  color: #ffe2a0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sfab-lightrow > svg { flex: 0 0 auto; width: 26px; height: 26px; }
+.sfab-lightrow > span { flex: 1 1 auto; display: grid; gap: 2px; }
+.sfab-lightrow b { font: 800 14px/1.2 system-ui, sans-serif; }
+.sfab-lightrow small { color: rgba(246, 231, 188, .85); font: 600 11.5px/1.2 system-ui, sans-serif; }
+.sfab-lightrow em { white-space: nowrap; font: 900 13px/1 system-ui, sans-serif; }
+.sfab-lightrow.is-scout { border-color: rgba(158, 240, 192, .6); }
+.sfab-lightrow.is-scout > svg { color: #9ef0c0; }
+.sfab-lightrow[aria-disabled="true"] { border-color: rgba(217, 180, 95, .4); background: rgba(8, 10, 34, .5); color: #a9a4b8; cursor: default; }
+/* A second fact about the stop, on its own line of the ribbon in its road's colour. */
+#nodePreview .sfab-ribbon :is(.is-side, .is-lit) { flex-basis: 100%; color: #a6dcff; }
+#nodePreview .sfab-ribbon .is-lit { color: #ffd58a; }
+#nodePreview .sfab-ribbon > :is(.is-side, .is-lit)::before { content: none; }
+#nodePreview .sfab-move { flex-shrink: 0; }
+/* What the road to this stop does to the count: a line in the tray, in the road's own colour. */
+.sfab-road { flex: 0 0 auto; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--road, #f0dfb4) 55%, transparent); border-radius: 12px; background: rgba(8, 10, 34, .55); }
+.sfab-road.is-pass { --road: #9ef0c0; }
+.sfab-road.is-side { --road: #a6dcff; }
+.sfab-road.is-lit { --road: #ffd58a; }
+.sfab-road.is-warn { --road: #ffb9a8; }
+.sfab-road svg { flex: 0 0 auto; width: 24px; height: 24px; fill: none; stroke: var(--road); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.sfab-road > span { display: grid; gap: 2px; }
+.sfab-road b { color: var(--road); font: 800 14px/1.2 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+.sfab-road small { color: rgba(232, 236, 250, .9); font: 600 12px/1.3 system-ui, sans-serif; }
+.sfab-tip { margin: 0 4px; color: rgba(214, 216, 240, .9); font: 600 12px/1.4 system-ui, sans-serif; text-align: center; }
+.legend-mark.is-sign svg, .legend-mark.is-rule svg { width: 22px; height: 22px; fill: none; stroke: #ffd98a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.legend-mark.is-pass svg { stroke: #9ef0c0; }
+.legend-mark.is-side svg { stroke: #a6dcff; }
+
+/* ---- Small and short phones ----------------------------------------------- */
+@media (max-width: 360px) and (orientation: portrait) {
+  .mw-name { font-size: 12px; }
+  .mw-line { padding: 4px 7px; font-size: 11.5px; }
+  .map-watcher { grid-template-columns: 1fr 92px 1fr; padding: 0 8px; }
+  .mw-helm { width: 92px; }
+  .sfab-deal b { font-size: 15px; }
+  .sfab-wing-ico { font-size: 15px; }
+  .sfab-hpbars i { width: 11px; }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  /* The card being asked about has to stay in sight above its tray. */
+  .sfab-leads.is-dark { display: none; }
+  #nodePreview .sfab-road { padding: 6px 10px; }
+  #nodePreview .sfab-deal > span { padding: 7px 9px; }
+  body.siege-fab[data-screen="mapScreen"] { --map-title-h: 48px; --map-watch-h: 48px; }
+  .mw-helm { height: 46px; }
+  /* No room over the plate here, so the head sits under it, on the unit's shoulder. */
+  .sp-mask { position: absolute; z-index: 4; top: 76px; left: 0; width: 56px; height: 29px; margin: 0; }
+}
+
+/* ---- Landscape and desktop: the same dock, the road running across --------- */
+@media (orientation: landscape), (min-width: 980px) {
+  body.siege-fab[data-screen="mapScreen"] #mapScroll { overflow-x: auto; overflow-y: hidden; }
+}
+@media (min-width: 980px) and (min-height: 601px) {
+  body.siege-fab[data-screen="mapScreen"] {
+    --map-title-h: 26px;
+    --map-watch-h: 92px;
+    --sfab-flank-max: clamp(210px, 20vw, 380px);
+    --sfab-tray-w: min(560px, calc(2 * var(--sfab-flank-max) + 2 * var(--sn-flank-tuck, 22.6px) - 32px));
+  }
+  .map-watcher { width: 620px; grid-template-columns: 1fr 168px 1fr; gap: 14px; }
+  .mw-helm { width: 168px; height: 88px; }
+  .mw-name { font-size: 20px; }
+  .mw-seals .mw-seal { width: 24px; height: 24px; background-size: auto; }
+  .mw-line { padding: 9px 16px; font-size: 18px; }
+  /* Under the watcher, who leans on its far edge. */
+  #mapSvg.siege-board { margin: 0 auto auto; }
+  body.siege-fab[data-screen="mapScreen"] #mapScroll { display: flex; }
+  body.siege-fab[data-screen="mapScreen"] .siege-topbar { right: auto; max-width: 34vw; background: none; padding: 18px 24px; }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  body.siege-fab[data-screen="mapScreen"] { --map-title-h: 0px; --map-watch-h: 46px; }
+  body.siege-fab[data-screen="mapScreen"] .siege-topbar { right: auto; max-width: 34vw; padding-top: 5px; background: none; }
+  .siege-topbar #mapLand .land-summary { display: none; }
+  .map-watcher { width: 420px; grid-template-columns: 1fr 80px 1fr; padding: 0; }
+  .mw-helm { width: 80px; height: 42px; }
+  body.siege-fab[data-screen="mapScreen"] .sfab-tray { max-height: calc(100dvh - var(--sn-dock-h) - 8px); width: min(430px, calc(100vw - 24px)); }
+  body.siege-fab[data-screen="mapScreen"] #mapScroll { padding-bottom: calc(var(--sn-dock-h) + 2px); }
+  .sfab-leads.is-dark { display: none; }
+}
+
+/* Light and scout, one line each, wherever the screen is short. */
+@media (max-height: 620px) {
+  #nodePreview:has(.is-warn) .sfab-leads { display: none; }
+  #nodePreview .sfab-lightrow:has(+ .is-scout), #nodePreview .is-scout { min-height: 44px; padding: 4px 10px; }
+  #nodePreview .sfab-lightrow:has(+ .is-scout) small, #nodePreview .is-scout small { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siege-board *, .map-watcher *, .mw-line { animation: none !important; transition: none !important; }
+}

@@ -210,7 +210,7 @@ class Combatant {
      * {@link #applyLevel()} on every level-up, and the gained max HP is healed.
      *
      * <p>A level-up also pays {@link SiegeTuning#LEVELUP_BONUS_HP} of flat base
-     * max HP per level and restores the unit to full — the reward for surviving
+     * max HP per level and restores health ({@link SiegeTuning#LEVELUP_HEAL_PCT}) — the reward for surviving
      * the fight, and the reason a level-up is worth pushing one more node for.
      */
     int addXp(int amount) {
@@ -227,16 +227,10 @@ class Combatant {
             leveledRecently = true;
             // The HP itself came from applyLevel() above — SiegeTuning.scaledMaxHp
             // carries the flat per-level bonus so every route to a level agrees.
-            // What a live level-up adds is the full heal.
-            healToFull();
+            // What a live level-up adds is the heal. A fallen unit is not raised by XP.
+            if (hp > 0) hp += Math.round((maxHp - hp) * SiegeTuning.LEVELUP_HEAL_PCT / 100f);
         }
         return gained;
-    }
-
-    /** Restores this unit to its (possibly just-raised) max HP. */
-    void healToFull() {
-        if (hp <= 0) return; // a fallen unit is revived by its own effects, not by XP
-        hp = maxHp;
     }
 
     /**

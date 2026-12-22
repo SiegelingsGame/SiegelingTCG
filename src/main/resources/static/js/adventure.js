@@ -126,7 +126,11 @@
     npc.classList.toggle('has-px', !!html);
     glyph.innerHTML = html || esc(glyph.dataset.glyph);
   }
-  var NODE_TINT = { BATTLE: '#8fa3bf', ELITE: '#ff6e6e', REST: '#7ee787', TREASURE: '#ffd066', BROKER: '#c896ff', RIFT: '#5eead4', BOSS: '#ff9a3c' };
+  var NODE_TINT = { BATTLE: '#8fa3bf', ELITE: '#ff6e6e', REST: '#7ee787', TREASURE: '#ffd066', BROKER: '#c896ff', SMITH: '#e0935a', CARAVAN: '#ff9d6b', EVENT: '#ffc95a', RIFT: '#5eead4', BOSS: '#ff9a3c' };
+  // What the lantern's cards say before they turn over (js/siege-board.js draws the same signs).
+  var SIGN_TINT = { BLADES: '#ff8f7a', HEARTH: '#ffb454', STRANGE: '#c896ff', UNKNOWN: '#8fa3bf' };
+  // The ribbon under a stop's name, where the name alone already says "Skirmish" or "Rift".
+  var NODE_KIND = { BATTLE: 'Battle', ELITE: 'Hard battle', REST: 'Heal or shop', TREASURE: 'Loot', EVENT: 'A choice', RIFT: 'Portal', BROKER: 'Recruits', SMITH: 'Upgrades', CARAVAN: 'Shop', BOSS: 'Boss' };
   // One line per emblem, shown in the map key (🗝️ Key on the map HUD). Kept
   // beside NODE_ICON so a new node type is obvious when it has no entry here.
   var NODE_LEGEND = [
@@ -137,17 +141,30 @@
     ['EVENT', 'Event', 'An encounter with a choice; outcomes vary.'],
     ['RIFT', 'Rift', 'A rare portal. Step through for a random new Land, or travel past to stay.'],
     ['BROKER', 'Broker', 'Recruit or hire an extra Siegeling for the run.'],
-    ['SMITH', 'Smith', 'Forge and upgrade gear for the warband.'],
+    ['SMITH', 'Smith', 'Chisel a card into a stronger one, or scrap one.'],
     ['CARAVAN', 'Caravan', 'Trade goods and buy items with run gold.'],
     ['BOSS', 'Siegelord', 'The stage boss. Clearing it ends the stage.']
   ];
+  // The other two things a card can be on the map table: face-down, or sealed.
+  var SIGN_LEGEND = [
+    ['BLADES', 'Blades', 'Face-down. A battle or an Elite.'],
+    ['HEARTH', 'Hearth', 'Face-down. A rest camp, broker, smith or caravan.'],
+    ['STRANGE', 'Strange', 'Face-down. An event, a cache or a rift.']
+  ];
+  var MAP_RULE_LEGEND = [
+    ['pass', 'Shortcut', 'Skips a stop. You give up that stop\'s XP, gold and drops. It always leads to a card you can see.'],
+    ['side', 'Side road', 'One stop more before you move up: another chance at XP, gold and drops.'],
+    ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two steps. A fight it shows you starts with 4 shield on each Siegeling. Elites, caravans and camps have oil. Each new Land adds one.'],
+    ['foot', 'Step in the dark', 'Walking onto a face-down card pays gold at once, more for each one in a row. A fight you walk into blind also offers an item.'],
+    ['seal', 'Seal', 'Every step in the dark gives the boss a seal. It makes the boss tougher, and it turns a stop ahead into an ambush. Win that ambush to break the seal and take the item inside.']
+  ];
   var NODE_STATE_LEGEND = [
     ['current', 'Where you stand', 'Your warband is here now.'],
-    ['reachable', 'Open path', 'Pulsing ring — tap to travel there next.'],
+    ['reachable', 'Open path', 'Gold ring. Tap it to see the stop, then Travel.'],
     ['cleared', 'Cleared', 'Marked ✓ and dimmed; already resolved.'],
-    ['locked', 'Not connected', 'Dim, no ring — no route there from here.']
+    ['locked', 'Not connected', 'Faded. No route there from here.']
   ];
-  var CAMP_ICON = { REST: '🔥', SHOP_CARD: '🃏', SHOP_HEAL: '🍲', SHOP_UPGRADE: '⚒️', SHOP_MENU: '🛒', BROKER: '🐾', BROKER_SWAP: '⇄', MERC: '⚔️', BROKER_MENU: '♞' };
+  var CAMP_ICON = { REST: '🔥', TRIM_LAMP: '🪔', SHOP_OIL: '🪔', SHOP_CARD: '🃏', SHOP_HEAL: '🍲', SHOP_UPGRADE: '⚒️', SHOP_MENU: '🛒', BROKER: '🐾', BROKER_SWAP: '⇄', MERC: '⚔️', BROKER_MENU: '♞' };
   var PASSIVE_META = {
     SHIELD: { icon: '🛡', name: 'Bulwark' },
     ATTACK: { icon: '⚔', name: 'Warlord' },
@@ -417,6 +434,8 @@
     // Battle and map are static, full-viewport screens (no page scroll —
     // only their own internal regions, like the map canvas, scroll).
     document.body.dataset.screen = id;
+    // Before anything measures the map: which layout is on depends on the screen.
+    syncSiegeFab();
     applyLandLocation(id);
     // The stops' lit centrepiece, light pool and Land particles (siege-stage.js).
     if (window.SiegeStage) window.SiegeStage.show(id, state.run);
@@ -467,7 +486,7 @@
     var battle = run.battle || {};
     var screen = document.body.dataset.screen || 'loadingScreen';
     var visibleChoices = [];
-    var choiceRoots = ['campGrid', 'cacheOptions', 'brokerGrid', 'smithGrid', 'caravanGrid', 'eventChoices', 'rewardGrid'];
+    var choiceRoots = ['campGrid', 'campServices', 'cacheOptions', 'brokerGrid', 'smithGrid', 'caravanGrid', 'eventChoices', 'rewardGrid'];
     choiceRoots.forEach(function (id) {
       var root = $(id);
       if (!root || root.closest('.hidden')) return;
@@ -706,19 +725,18 @@
   }
 
   // ---- boot ----------------------------------------------------------
-  // A rotation while on the map strands the old axis's baked SVG geometry, so
-  // re-render when the landscape/portrait mode actually flips (debounced —
-  // resize fires in bursts during an orientation change).
+  // A rotation or resize strands the map's baked SVG geometry, so draw it again
+  // (debounced: resize fires in bursts during an orientation change).
   var mapOrientTimer = null;
   function onMapOrientationFlip() {
     if (mapOrientTimer) clearTimeout(mapOrientTimer);
     mapOrientTimer = setTimeout(function () {
       if (document.body.dataset.screen !== 'mapScreen') return;
-      if (useHorizontalMap() !== mapLayoutLand) { renderMap(); return; }
-      // Same axis, new viewport: the geometry still holds but the scroll extents
-      // do not, so re-centre on the current node instead of leaving the player
-      // parked past the end of the map.
-      if (mapFocusScroll) mapFocusScroll();
+      // The table is laid out to fit its box, so any new size deals it again. Not
+      // mid-step: the piece is walking and the next render is already on its way.
+      if (state.busy || !state.run) { if (mapFocusScroll) mapFocusScroll(); return; }
+      closeNodePreview(true);
+      renderMap();
     }, 150);
   }
 
@@ -3236,7 +3254,7 @@
       });
       renderRun();
       state.deferBattleHandRender = false;
-      playEvents(events, function () {
+      playEvents(withBossLine(events, run), function () {
         state.vitals = null;
         renderRun();
         afterRunApplied(run);
@@ -3259,18 +3277,7 @@
     }
   }
 
-  // ---- branching map (SVG DAG, boss at the top) ------------------------
-  // landPad / landLaneGap tighten the lane (cross) axis in phone landscape so a
-  // 3-4 lane map fits the short scroll height without vertical scrolling; the
-  // depth axis keeps rowGap and scrolls horizontally as intended.
-  // landLaneGap must clear a node's radius plus its label (drawn at r+18 and
-  // ~11px tall) before the next lane's halo begins, or landscape labels print
-  // over the circles below them. The full-bleed landscape map has the height.
-  // rowGapMax / laneGapMax bound the desktop stretch (see renderMap): far
-  // enough apart to use a wide monitor, close enough that the path still reads
-  // as one connected route rather than scattered dots.
-  var MAP = { colGap: 96, rowGap: 104, pad: 56, r: 24, landPad: 44, landLaneGap: 78, rowGapMax: 210, laneGapMax: 180 };
-
+  // ---- branching map (drawn by js/siege-board.js) ------------------------
   // Phone landscape is too short to stack the depth axis vertically, so there
   // the map is transposed to flow left→right (start left, boss right). This
   // guard mirrors the round-7 battle/map landscape breakpoint so map + battle
@@ -3335,7 +3342,7 @@
     if (!icons) icons = land.kind === 'BADLANDS' ? '🌋' : '💎';
     banner.innerHTML = '<span class="land-emblem" aria-hidden="true">' + icons + '</span>' +
       '<span class="land-copy"><span class="land-eyebrow">LAND ' + ((run.landSegment || 0) + 1) + ' · ' + esc(land.kind) + '</span>' +
-      '<strong>' + esc(land.name) + '</strong><span class="land-summary">' + esc(land.feature) + ' · ' + esc(land.terrain) + '</span></span>' +
+      '<strong>' + esc(land.name) + '</strong><span class="land-summary">' + esc(run.landRoads || land.feature) + ' · ' + esc(land.terrain) + '</span></span>' +
       '<span class="land-more">Details <span aria-hidden="true">↗</span></span>';
     banner.setAttribute('aria-label', land.name + ', ' + land.kind + ' land. View terrain and encounter effects.');
   }
@@ -3396,7 +3403,7 @@
     $('ltEmblem').textContent = icons;
     $('ltKind').textContent = 'Land ' + ((run.landSegment || 0) + 1) + ' · ' + land.kind;
     $('ltName').textContent = land.name;
-    $('ltSummary').textContent = [land.feature, land.terrain].filter(Boolean).join(' · ');
+    $('ltSummary').textContent = [run.landRoads, land.feature, land.terrain].filter(Boolean).join(' · ');
     $('ltRule').textContent = land.effect || '';
     $('ltRule').classList.toggle('hidden', !land.effect);
     // Restart the keyframes: a second crossing in one run reuses this node.
@@ -3422,6 +3429,7 @@
     if (!host || host.classList.contains('hidden')) return;
     clearTimeout(playLandTransition._h);
     state.landTransition = false;
+    if (document.body.dataset.screen === 'mapScreen') window.SiegeBoard.greet();
     if (reducedMotion()) { host.classList.add('hidden'); return; }
     host.classList.add('leaving');
     setTimeout(function () {
@@ -3492,211 +3500,139 @@
         return Object.assign({}, n, { row: n.row - startRow });
       });
     }
-    var rows = 1 + Math.max.apply(null, nodes.map(function (n) { return n.row; }));
-    var byId = {};
-    nodes.forEach(function (n) { byId[n.id] = n; });
-
-    // Center each row horizontally within the widest row.
-    var rowCounts = {};
-    nodes.forEach(function (n) { rowCounts[n.row] = (rowCounts[n.row] || 0) + 1; });
-    var maxCount = Math.max.apply(null, Object.keys(rowCounts).map(function (k) { return rowCounts[k]; }));
     var land = useHorizontalMap();
     mapLayoutLand = land;
-    // Portrait: depth is the vertical span, lanes the horizontal. Horizontal
-    // mode transposes them so depth runs across X and lanes stack down Y.
-    // Only PHONE landscape needs the tightened lane axis (a ~390px-tall
-    // viewport); a desktop window has the height for the full spacing, and
-    // squeezing it there would waste the screen the transposition just won.
-    var tight = land && isPhoneLandscape();
-    var pad = tight ? MAP.landPad : MAP.pad;
-    var laneGap = tight ? MAP.landLaneGap : MAP.colGap;
-    var rowGap = MAP.rowGap;
-    // Desktop: the canvas is now the whole window, and a map drawn at phone
-    // spacing would sit as an 840px island in the middle of it. Stretch the
-    // gaps so the run actually spans the screen edge to edge — spacing, not a
-    // zoom, so nodes/labels keep their size. Capped (and never shrunk below
-    // the base gaps) so a long or wide map still scrolls instead of squashing.
-    if (land && !tight) {
-      var box = $('mapScroll');
-      var availW = box ? box.clientWidth - pad * 2 - 40 : 0;
-      var availH = box ? box.clientHeight - pad * 2 - 40 : 0;
-      if (rows > 1 && availW > 0) rowGap = Math.min(MAP.rowGapMax, Math.max(rowGap, availW / (rows - 1)));
-      if (maxCount > 1 && availH > 0) laneGap = Math.min(MAP.laneGapMax, Math.max(laneGap, availH / (maxCount - 1)));
-    }
-    // Portrait FAB layout: the map runs edge to edge, so every encounter must
-    // fit the screen's width (a 4-lane map at phone spacing is 400px, wider
-    // than a 320-375px phone). Lanes close up to fit, or spread out on a tablet
-    // so the map is not a strip down the middle; depth also stretches to fill
-    // a tall screen. Depth still scrolls when it cannot fit.
-    // padX is the portrait map's side margin; elsewhere it is just pad.
-    var padX = pad;
-    if (!land && siegeFabActive()) {
-      var fabBox = $('mapScroll');
-      var fabCs = fabBox ? getComputedStyle(fabBox) : null;
-      var boxW = fabBox ? fabBox.clientWidth - (parseFloat(fabCs.paddingLeft) || 0) - (parseFloat(fabCs.paddingRight) || 0) : 0;
-      var boxH = fabBox ? fabBox.clientHeight - (parseFloat(fabCs.paddingTop) || 0) - (parseFloat(fabCs.paddingBottom) || 0) : 0;
-      if (boxW > 0) {
-        // Half a label's width ("Dream Oracle") keeps edge labels on screen;
-        // top and bottom keep the full pad, clear of the fade edges.
-        padX = Math.min(pad, 46);
-        if (maxCount > 1) laneGap = Math.min(MAP.laneGapMax, (boxW - padX * 2) / (maxCount - 1));
-        if (rows > 1 && boxH > 0) rowGap = Math.min(MAP.rowGapMax, Math.max(rowGap, (boxH - pad * 2) / (rows - 1)));
-      }
-    }
-    var width = (land ? pad * 2 + (rows - 1) * rowGap : padX * 2 + (maxCount - 1) * laneGap);
-    var height = pad * 2 + (land ? (maxCount - 1) * laneGap : (rows - 1) * rowGap);
-
-    function pos(n) {
-      var count = rowCounts[n.row];
-      var lane = (maxCount - count) / 2 + n.col; // centered lane index within the widest row
-      if (land) {
-        // depth → X (row 0 at the LEFT, boss at the far RIGHT); lanes spread down Y, centered.
-        return { x: pad + n.row * rowGap, y: pad + lane * laneGap };
-      }
-      // depth → Y (row 0 at the bottom, boss on top); lanes centered across X.
-      return { x: padX + lane * laneGap, y: height - pad - n.row * rowGap };
-    }
-
-    var svg = $('mapSvg');
-    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-    svg.setAttribute('width', width);
-    svg.setAttribute('height', height);
-    svg.innerHTML = '';
-    var NS = 'http://www.w3.org/2000/svg';
-
-    // edges first (under the nodes)
-    nodes.forEach(function (n) {
-      var from = pos(n);
-      (n.next || []).forEach(function (toId) {
-        if (!byId[toId]) return;
-        var to = pos(byId[toId]);
-        var path = document.createElementNS(NS, 'path');
-        if (land) {
-          // Landscape edges bend through the horizontal midpoint (depth axis).
-          var midX = (from.x + to.x) / 2;
-          path.setAttribute('d', 'M' + from.x + ' ' + from.y + ' C ' + midX + ' ' + from.y + ', ' + midX + ' ' + to.y + ', ' + to.x + ' ' + to.y);
-        } else {
-          var midY = (from.y + to.y) / 2;
-          path.setAttribute('d', 'M' + from.x + ' ' + from.y + ' C ' + from.x + ' ' + midY + ', ' + to.x + ' ' + midY + ', ' + to.x + ' ' + to.y);
-        }
-        var walked = n.cleared && (byId[toId].current || byId[toId].cleared);
-        var open = n.current && byId[toId].reachable;
-        path.setAttribute('class', 'map-edge' + (walked ? ' walked' : '') + (open ? ' open' : ''));
-        svg.appendChild(path);
-      });
+    var svg = $('mapSvg'), scroll = $('mapScroll'), cs = getComputedStyle(scroll);
+    var padL = parseFloat(cs.paddingLeft) || 0, padT = parseFloat(cs.paddingTop) || 0;
+    var drawn = window.SiegeBoard.render(run, nodes, {
+      svg: svg, wide: land, onPick: onMapNodeTap, sound: mapSound, watcherHost: $('mapWatcher'),
+      hushed: function () { return Boolean(state.landTransition); },
+      box: {
+        w: scroll.clientWidth - padL - (parseFloat(cs.paddingRight) || 0),
+        h: scroll.clientHeight - padT - (parseFloat(cs.paddingBottom) || 0)
+      },
+      landArt: run.land && /^\/img\/lands\/[a-z-]+\.webp$/.test(run.land.background || '') ? run.land.background : ''
     });
+    maybeBoardNews(run);
 
-    // nodes
-    nodes.forEach(function (n) {
-      var p = pos(n);
-      var g = document.createElementNS(NS, 'g');
-      g.setAttribute('class', 'map-node-g' +
-        (n.cleared ? ' cleared' : '') +
-        (n.current ? ' current' : '') +
-        (n.reachable ? ' reachable' : '') +
-        ' type-' + n.type);
-      g.setAttribute('transform', 'translate(' + p.x + ',' + p.y + ')');
-
-      if (n.reachable) {
-        var halo = document.createElementNS(NS, 'circle');
-        halo.setAttribute('r', MAP.r + 8);
-        halo.setAttribute('class', 'map-halo');
-        g.appendChild(halo);
-      }
-
-      var circle = document.createElementNS(NS, 'circle');
-      circle.setAttribute('r', n.type === 'BOSS' ? MAP.r + 6 : MAP.r);
-      circle.setAttribute('class', 'map-circle');
-      circle.setAttribute('style', '--node-tint:' + (NODE_TINT[n.type] || '#8fa3bf'));
-      g.appendChild(circle);
-
-      var pxSrc = window.SgPixelIcons && window.SgPixelIcons.src('node:' + n.type);
-      var glyph;
-      if (pxSrc) {
-        // 32px = the 16px sprite at exactly 2x in map units, so its pixels stay square.
-        var gs = n.type === 'BOSS' ? 40 : 32;
-        glyph = document.createElementNS(NS, 'image');
-        glyph.setAttribute('class', 'map-glyph map-glyph-px');
-        glyph.setAttribute('href', pxSrc);
-        glyph.setAttribute('x', -gs / 2);
-        glyph.setAttribute('y', -gs / 2);
-        glyph.setAttribute('width', gs);
-        glyph.setAttribute('height', gs);
-      } else {
-        glyph = document.createElementNS(NS, 'text');
-        glyph.setAttribute('class', 'map-glyph');
-        glyph.setAttribute('text-anchor', 'middle');
-        glyph.setAttribute('dominant-baseline', 'central');
-        glyph.setAttribute('y', '1');
-        glyph.textContent = NODE_ICON[n.type] || '•';
-      }
-      g.appendChild(glyph);
-
-      var label = document.createElementNS(NS, 'text');
-      label.setAttribute('class', 'map-label');
-      label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('y', MAP.r + 18);
-      label.textContent = n.label;
-      g.appendChild(label);
-
-      if (n.cleared) {
-        var check = document.createElementNS(NS, 'text');
-        check.setAttribute('class', 'map-check');
-        check.setAttribute('text-anchor', 'middle');
-        check.setAttribute('y', -MAP.r - 6);
-        check.textContent = '✓';
-        g.appendChild(check);
-      }
-
-      if (n.reachable) {
-        g.setAttribute('role', 'button');
-        g.setAttribute('tabindex', '0');
-        g.setAttribute('aria-label', 'Travel to ' + n.label);
-        g.setAttribute('data-node-id', n.id);
-        // A phone previews the stop first (Back | Travel); elsewhere a tap travels.
-        g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onMapNodeTap(n); } });
-        g.addEventListener('click', function () { onMapNodeTap(n); });
-      }
-      svg.appendChild(g);
-    });
-
-    // Keep the action in view: scroll to the current position (or the start).
-    // Remembered as a closure rather than run once, because a rotation that does
-    // not flip the axis still changes the scroll extents — leaving the old
-    // offset stranded (blank space below the map, the top out of reach).
-    var focus = nodes.find(function (n) { return n.current; });
-    var focusPt = focus ? pos(focus) : null;
+    // Keep the action in view: scroll to the party's piece. Remembered as a closure
+    // rather than run once, because a rotation that does not flip the axis still
+    // changes the scroll extents and would leave the old offset stranded.
     mapFocusScroll = function () {
-      var scroll = $('mapScroll');
-      if (!scroll) return;
+      var box = $('mapScroll');
+      if (!box) return;
       if (mapLayoutLand) {
-        // Horizontal scroll: lead ~60% into the viewport; no current node → far left (start).
-        scroll.scrollLeft = Math.max(0, (focusPt ? focusPt.x : 0) - scroll.clientWidth * 0.6);
-        scroll.scrollTop = 0;
+        box.scrollLeft = Math.max(0, padL + drawn.focus.x - box.clientWidth * 0.3);
+        box.scrollTop = 0;
       } else {
-        // Padding (the portrait map's title and dock clearance) offsets the svg.
-        var padTop = parseFloat(getComputedStyle(scroll).paddingTop) || 0;
-        scroll.scrollTop = Math.max(0, padTop + (focusPt ? focusPt.y : height) - scroll.clientHeight * 0.6);
-        scroll.scrollLeft = Math.max(0, (width - scroll.clientWidth) / 2);
+        // The piece rides low: what matters is the road above it.
+        box.scrollTop = Math.max(0, padT + drawn.focus.y - (box.clientHeight - (parseFloat(getComputedStyle(box).paddingBottom) || 0)) + 70);
+        box.scrollLeft = 0;
       }
     };
     setTimeout(mapFocusScroll, 30);
 
     // Preload the next fight's map composition (orientation currently in effect)
     // so entering battle doesn't flash the fallback gradient.
-    var nextFight = nodes.find(function (n) {
+    // The arena goes by the run's own rows, so this reads run.map and not the Land's copy.
+    var nextFight = (run.map || []).find(function (n) {
       return n.reachable && (n.type === 'BATTLE' || n.type === 'ELITE' || n.type === 'BOSS');
     });
     if (nextFight) preloadBattleMap(nextFight);
     renderSiegeFabMap(run);
   }
 
+  /**
+   * Sends the party to a stop. The piece sets off at once and the server answers
+   * while it walks, so the road never waits on the network. A step in the dark has
+   * more to show (the card, the coin, the seal) before the stop opens.
+   */
   function travelTo(nodeId) {
     if (state.busy) return; state.busy = true;
+    var board = window.SiegeBoard;
+    $('sfabMapHint').textContent = '';
+    if (board.roadTo(nodeId) === 'pass') board.say('pass');
+    var walked = board.walk(nodeId);
     api('/api/siege/node/enter', { method: 'POST', body: { token: token(), nodeId: nodeId } })
-      .then(function (run) { applyRun(run); })
+      .then(function (run) {
+        return walked.then(function () {
+          if (!run.mapEvent || run.mapEvent.kind !== 'DARK') return null;
+          // The bounty lands in the dock's purse as the coin shows on the card.
+          $('sfabGold').innerHTML = '<span aria-hidden="true">🪙</span>' + (run.gold || 0);
+          return board.dark(run, run.mapEvent);
+        }).then(function () {
+          return board.dive((run.map || []).find(function (n) { return n.id === nodeId; }));
+        }).then(function (lift) { applyRun(run); lift(); });
+      })
+      .catch(function (e) { board.comeBack(); toast(e.message); })
+      .then(function () { state.busy = false; });
+  }
+
+  /** Burns an oil (or the Pathfinder's free look) and turns the cards over where they lie. */
+  function lightLantern() {
+    var lamp = state.run && state.run.lantern;
+    if (state.busy || !lamp) return;
+    if (!lamp.canLight) { toast(lamp.reach.length ? 'The lantern is dry.' : 'Nothing left to light from here.'); return; }
+    state.busy = true;
+    closeSiegeFabPanels();
+    closeNodePreview(true);
+    renderSiegeFabMap(state.run);
+    api('/api/siege/lantern/light', { method: 'POST', body: { token: token() } })
+      .then(function (run) {
+        return window.SiegeBoard.light(run, run.mapEvent && run.mapEvent.nodeIds).then(function () {
+          state.busy = false;
+          applyRun(run);
+        });
+      })
       .catch(function (e) { toast(e.message); })
       .then(function () { state.busy = false; });
+  }
+
+  /** Sends the Siegeling that knows this card's sign ahead to turn it over: once a Land, and free. */
+  function scoutCard(n) {
+    var reader = readerOf(n, state.run);
+    if (state.busy || !reader) return;
+    state.busy = true;
+    closeSiegeFabPanels();
+    closeNodePreview(true);
+    renderSiegeFabMap(state.run);
+    var member = (state.run.party || []).find(function (p) { return p.id === reader.id; }) || {};
+    api('/api/siege/lantern/scout', { method: 'POST', body: { token: token(), nodeId: n.id } })
+      .then(function (run) {
+        var face = el('div', 'board-scout ' + elClass(member.element),
+          member.artUrl ? '<img ' + artImgAttrs(member.artUrl, 160) + ' alt="">' : '<b>' + icon(member.element) + '</b>');
+        return window.SiegeBoard.scout(run, n.id, face, document.querySelector('.sn-fab')).then(function () {
+          state.busy = false;
+          applyRun(run);
+          // The card is what the player asked about, so its tray opens again, now readable.
+          // A beat later: the map lays itself out again first, and the tray slides the table to suit.
+          setTimeout(function () {
+            var seen = (run.map || []).find(function (m) { return m.id === n.id; });
+            if (seen && state.run === run && !sfab.previewNodeId && document.body.dataset.screen === 'mapScreen') onMapNodeTap(seen);
+          }, 120);
+        });
+      })
+      .catch(function (e) { toast(e.message); })
+      .then(function () { state.busy = false; });
+  }
+  function readerOf(n, run) {
+    return ((run.lantern && run.lantern.readers) || []).find(function (r) { return r.nodeId === n.id; });
+  }
+
+  /** A seal the party has just broken gets its scene once, on the way back to the map. */
+  var boardNewsSeen = null;
+  function maybeBoardNews(run) {
+    var ev = run.mapEvent;
+    if (!ev || ev.kind !== 'BROKEN') return;
+    var key = run.token + ':' + ev.nodeId;
+    if (boardNewsSeen === key) return;
+    boardNewsSeen = key;
+    window.SiegeBoard.broken(run, ev);
+  }
+
+  /** Map sounds follow the music switch, the only sound control Siege shows. */
+  function mapSound(name) {
+    if (siegeMusicOn() && window.SieglingsSounds) window.SieglingsSounds.play(name);
   }
 
   /** Compact party chips (tap to inspect cards & abilities). */
@@ -3867,7 +3803,7 @@
       '<div class="camp-card-head"><span class="camp-service-badge">' + (isShop ? 'SHOP' : 'RECRUIT') + '</span><span class="camp-service-count">' + available + '/' + offers.length + ' available</span></div>' +
       '<div class="camp-glyph">' + (isShop ? CAMP_ICON.SHOP_MENU : CAMP_ICON.BROKER_MENU) + '</div>' +
       '<div class="camp-card-title">' + (isShop ? 'Wandering Trader' : 'Siegeling Broker') + '</div>' +
-      '<div class="camp-card-desc">' + (isShop ? 'Browse cards, a hot meal, and field upgrades.' : 'Browse companions available to join the warband.') + '</div>' +
+      '<div class="camp-card-desc">' + (isShop ? 'Browse cards, lamp oil and field upgrades.' : 'Browse companions available to join the warband.') + '</div>' +
       '<div class="camp-service-open">Open menu ▸</div>';
     c.addEventListener('click', function () {
       state.campMenu = kind;
@@ -3906,7 +3842,8 @@
       cart.setAttribute('aria-label', shopOptions.length ? 'Checkpoint healing cart: open the shop' : 'Checkpoint healing cart');
     }
 
-    var grid = $('campGrid'); grid.innerHTML = '';
+    var grid = $('campGrid'), services = $('campServices');
+    grid.innerHTML = ''; services.innerHTML = '';
     if (inShop || inBroker) {
       (inShop ? shopOptions : brokerOptions).forEach(function (opt) {
         renderCampOption(grid, opt, inShop ? 'Wandering Trader' : 'Siegeling Broker', inShop ? '🛒' : '🐾');
@@ -3916,8 +3853,11 @@
     options.filter(function (opt) { return campOptionGroup(opt) === 'CAMP'; }).forEach(function (opt) {
       renderCampOption(grid, opt, 'Rest Camp', '🏕️');
     });
-    if (shopOptions.length) renderCampService(grid, 'SHOP', shopOptions);
-    if (brokerOptions.length) renderCampService(grid, 'BROKER', brokerOptions);
+    // The trader and broker stand apart from the fire's own choices, so a long row of those never hides them.
+    if (shopOptions.length) renderCampService(services, 'SHOP', shopOptions);
+    if (brokerOptions.length) renderCampService(services, 'BROKER', brokerOptions);
+    // Side by side, the two groups share the width by how many cards each holds.
+    [grid, services].forEach(function (host) { host.style.setProperty('--cards', host.children.length); });
   }
 
   function campChoose(optionId, resultTitle, resultIcon, learnerId) {
@@ -4032,7 +3972,7 @@
       : b.partyFull
         ? 'Your warband is full. Swap a member for a recruit, or rent a temporary ally for the next battle.'
         : 'Hire a companion for the next battle or reshape your warband.';
-    $('brokerLeaveBtn').textContent = b.encounter && !taken ? 'Take Gift & Move On' : 'Move On';
+    $('brokerLeaveBtn').innerHTML = b.encounter && !taken ? '<span class="on-page">Take Gift &amp; Move On</span><span class="on-dock">Take the gift</span>' : 'Move On';
 
     var grid = $('brokerGrid'); grid.innerHTML = '';
     var wanderer = pendingWanderer(run);
@@ -4113,7 +4053,7 @@
     if (grid.id === 'brokerGrid') {
       $('brokerTitle').textContent = b.scene && b.scene.source === 'battle' ? b.scene.title : 'Swap a Siegeling';
       $('brokerNote').textContent = 'Choose who leaves the warband, then confirm the swap.';
-      $('brokerLeaveBtn').textContent = 'Keep Warband & Take Gift';
+      $('brokerLeaveBtn').innerHTML = '<span class="on-page">Keep Warband &amp; Take Gift</span><span class="on-dock">Take the gift</span>';
     }
     var picture = function (unit) {
       return unit.artUrl ? '<img ' + artImgAttrs(unit.artUrl, 240) + ' alt="">' : '<span>' + icon(unit.element) + '</span>';
@@ -4280,7 +4220,7 @@
     var grid = $('caravanGrid'); grid.innerHTML = '';
     (cv.options || []).forEach(function (o) {
       var icon = o.kind === 'SHOP_ITEM' ? (o.item ? pxIcon('item:' + o.item.id, o.item.icon) : pxIcon('misc:crate', '📦'))
-        : o.kind === 'SHOP_HEAL' ? pxIcon('misc:stew', '🍲') : pxIcon('misc:card', '🃏');
+        : o.kind === 'SHOP_OIL' ? '🪔' : o.kind === 'SHOP_HEAL' ? pxIcon('misc:stew', '🍲') : pxIcon('misc:card', '🃏');
       var card = el('div', 'camp-card' + (o.used ? ' used' : ''));
       card.innerHTML = '<div class="camp-glyph">' + icon + '</div>' +
         '<div class="camp-card-title">' + esc(o.title) + '</div>' +
@@ -4652,13 +4592,24 @@
   // ---- Inventory --------------------------------------------------------
   function openLegend() {
     var nodes = $('legendNodes');
-    nodes.innerHTML = NODE_LEGEND.map(function (row) {
+    var emblems = NODE_LEGEND.map(function (row) {
       return '<div class="legend-row">' +
         '<span class="legend-mark" style="--node-tint:' + (NODE_TINT[row[0]] || '#8fa3bf') + '">' +
           pxIcon('node:' + row[0], NODE_ICON[row[0]] || '•') + '</span>' +
         '<span class="legend-copy"><b>' + esc(row[1]) + '</b><i>' + esc(row[2]) + '</i></span>' +
       '</div>';
     }).join('');
+    // Most of the table is face-down, so its signs and rules come before the emblems.
+    if (state.run && state.run.watcher) {
+      emblems = SIGN_LEGEND.map(function (row) {
+        return '<div class="legend-row"><span class="legend-mark is-sign" style="--node-tint:' + SIGN_TINT[row[0]] + '">' + window.SiegeBoard.signSvg(row[0]) + '</span>' +
+          '<span class="legend-copy"><b>' + esc(row[1]) + '</b><i>' + esc(row[2]) + '</i></span></div>';
+      }).join('') + MAP_RULE_LEGEND.map(function (row) {
+        return '<div class="legend-row"><span class="legend-mark is-rule is-' + row[0] + '">' + (SFAB_ICON[row[0]] || '<i class="mw-seal"></i>') + '</span>' +
+          '<span class="legend-copy"><b>' + esc(row[1]) + '</b><i>' + esc(row[2]) + '</i></span></div>';
+      }).join('') + emblems;
+    }
+    nodes.innerHTML = emblems;
     $('legendStates').innerHTML = NODE_STATE_LEGEND.map(function (row) {
       return '<div class="legend-row">' +
         '<span class="legend-mark state-' + row[0] + '">' + (row[0] === 'cleared' ? '✓' : '●') + '</span>' +
@@ -4961,6 +4912,42 @@
     battleMapPreload.as = 'image';
     battleMapPreload.href = href;
     document.head.appendChild(battleMapPreload);
+  }
+
+  /**
+   * The boss's one line as its fight opens, as a beat of the playback: after the round banner
+   * and before the first blow, in the banner's own box, so the two can never share the screen.
+   * Coming back to a fight already under way, it has been said.
+   */
+  var bossSpoke = '';
+  function withBossLine(events, run) {
+    var b = run.battle, foe = b && b.nodeType === 'BOSS' && b.roundNumber <= 1 && (b.enemies || []).find(function (u) { return u.leader; });
+    var key = foe && run.token + ':' + run.currentNodeId;
+    var line = foe && bossSpoke !== key && window.SiegeBoard.fightLine(foe.name);
+    var at = events.findIndex(function (ev) { return ev && ev.type === 'round'; });
+    if (!line || at < 0) return events;
+    bossSpoke = key;
+    return events.slice(0, at + 1).concat({ type: 'bossLine', name: foe.name, text: line }, events.slice(at + 1));
+  }
+
+  function showBossLine(ev) {
+    var banner = $('actionBanner');
+    showBanner('', 'is-boss');
+    banner.innerHTML = '<b>' + esc(ev.name) + '</b>' + esc(ev.text);
+    clearTimeout(showBanner._h);
+    showBanner._h = setTimeout(hideBanner, BOSS_LINE_MS - 150);
+    // It is taller than a move's banner, so it looks for the nearest height clear of every plate.
+    var stage = $('battleStage').getBoundingClientRect(), w = banner.offsetWidth, h = banner.offsetHeight;
+    var taken = Array.prototype.map.call(document.querySelectorAll('#battleStage .sp-plate, #battleStage .sp-mask, #handRow .hand-card'), function (n) { return n.getBoundingClientRect(); })
+      .filter(function (r) { return r.right > stage.left + (stage.width - w) / 2 - 4 && r.left < stage.left + (stage.width + w) / 2 + 4; });
+    var want = stage.height * 0.42;
+    for (var off = 0; off < stage.height / 2; off += 4) {
+      var y = [want - off, want + off].find(function (mid) {
+        var top = stage.top + mid - h / 2 - 3, bottom = top + h + 6;
+        return top >= stage.top && !taken.some(function (r) { return r.bottom > top && r.top < bottom; });
+      });
+      if (y != null) { banner.style.top = y.toFixed(0) + 'px'; return; }
+    }
   }
 
   function renderBattle() {
@@ -5579,7 +5566,9 @@
       // ride in the tag row with HP instead. Sharing the name line with them is
       // what pushed "Glaciemperor" and "Applehead Sprout" into an ellipsis at
       // phone widths — the name is the one thing on the plate that must read.
-      sp.innerHTML =
+      var watcher = side === 'enemy' && u.leader && b.nodeType === 'BOSS' && state.run.watcher;
+      var face = watcher && window.SiegeBoard.isBoss(u.name) ? '<span class="sp-mask">' + window.SiegeBoard.mask(u.name, watcher.tier) + '</span>' : '';
+      sp.innerHTML = face +
         '<div class="sp-plate">' +
           '<div class="sp-name">' + plateName + '</div>' +
           '<div class="sp-hpbar"><div class="sp-hpfill" style="width:' + pct + '%"></div></div>' +
@@ -5746,11 +5735,12 @@
    * 340ms its projectile spends crossing the stage, so the following event —
    * and its HP change — landed while the orb was still in flight.
    */
+  var BOSS_LINE_MS = 1900;
   var EVENT_MIN_MS = {
     hit: 560, burn: 380, poison: 380, wither: 380,
     heal: 360, revive: 480, shield: 340, shieldExpired: 240, buffExpired: 240,
     status: 360, stunned: 360, knightHit: 360,
-    round: 620, card: 380, enemyAct: 440, ultimate: 560, whiff: 440, loot: 520,
+    round: 620, bossLine: BOSS_LINE_MS, card: 380, enemyAct: 440, ultimate: 560, whiff: 440, loot: 520,
     swapStart: 420, swap: 460, evolve: 760, cardUpdate: 560,
     reshuffle: 560, discardHand: 380, apCharge: 500, actionPoints: 380,
     buff: 380, gaugeReady: 380, signature: 620, cardTransform: 420, cursed: 380, rusted: 380, disoriented: 380, insightBlock: 340, shock: 380
@@ -5762,6 +5752,9 @@
         showBanner('Round ' + ev.round + ' — ⚡' + ev.playerSpeed + ' vs ' + ev.enemySpeed +
           ' — ' + (ev.playerFirst ? 'You act first' : 'Enemy acts first'), ev.playerFirst ? 'you' : 'them');
         return 950;
+      case 'bossLine':
+        showBossLine(ev);
+        return BOSS_LINE_MS;
       case 'card':
         showBanner(nameOf(ev.sourceId) + ' uses ' + ev.name, 'you', ev.element);
         return 550;
@@ -5998,6 +5991,7 @@
   function showBanner(text, side, element) {
     var banner = $('actionBanner');
     banner.textContent = text;
+    banner.style.top = '';
     banner.className = 'action-banner show ' + (side || '');
     banner.style.borderColor = element ? elColor(element) : '';
     clearTimeout(showBanner._h);
@@ -7974,13 +7968,69 @@
   var sfab = { menu: null, page: 'root', aimCardId: null, aimTargetId: null, previewNodeId: null, face: null,
     detail: null, detailReturn: null, mapView: 'root', suppressClose: false };
 
+  /**
+   * Portrait phones and tablets dock the fight on the FAB too. The map and its stops
+   * dock on it at every size, so the way on, the bag, gold and oil are one set of
+   * controls in one place whichever way the screen is held.
+   */
   function siegeFabActive() {
-    return Boolean(SIEGE_FAB_QUERY && SIEGE_FAB_QUERY.matches);
+    return onRoad() || Boolean(SIEGE_FAB_QUERY && SIEGE_FAB_QUERY.matches);
   }
 
   function siegeFabScreen() {
     var screen = document.body.dataset.screen;
-    return screen === 'battleScreen' || screen === 'mapScreen' ? screen : null;
+    return screen === 'battleScreen' || onRoad() ? screen : null;
+  }
+
+  /* Each stop's own buttons, by the wing they take. They are MOVED into the dock like
+     End Turn, so their handlers, labels and disabled states stay theirs. An event or a
+     rift has none: its choices are the content and stay on the page. */
+  var STOP_WINGS = {
+    campScreen: { right: 'campLeaveBtn', hint: 'Rest, shop or train' },
+    caravanScreen: { right: 'caravanLeaveBtn', hint: 'Buy what you need' },
+    brokerScreen: { right: 'brokerLeaveBtn', hint: 'Take on a companion' },
+    smithScreen: { right: 'smithLeaveBtn', hint: 'Choose a card to forge' },
+    cacheScreen: { left: 'cacheDigBtn', right: 'cacheTakeBtn', hint: 'Dig again, or bank it' },
+    rewardScreen: { left: 'rewardSkipBtn', right: 'rewardConfirmBtn', hint: 'Choose one reward' },
+    ampScreen: { left: 'ampSkipBtn', right: 'ampConfirmBtn', hint: 'Choose a card to strengthen' },
+    recruitScreen: { right: 'gachaClaimBtn', hint: 'A new companion' },
+    interactionResultScreen: { right: 'interactionResultBtn', hint: '' },
+    eventScreen: { hint: 'Make your choice' },
+    riftScreen: { hint: 'Step through, or travel past' },
+    minigameScreen: { hint: '' }
+  };
+  /** Classes that shape a button on its own page and would fight the wing's shape. */
+  var STOP_BTN_LOOK = ['siege-btn', 'primary', 'spoils-skip', 'spoils-confirm', 'gacha-claim', 'interaction-result-btn'];
+
+  /** On the map or at one of its stops, where the road's dock (#mapDock) is the one in use. */
+  function onRoad() {
+    var screen = document.body.dataset.screen;
+    return screen === 'mapScreen' || STOP_WINGS.hasOwnProperty(screen);
+  }
+
+  /** Puts the open stop's buttons on the dock's wings and every other stop's back on its page. */
+  function syncStopWings(on) {
+    var screen = document.body.dataset.screen, dock = $('mapDock');
+    Object.keys(STOP_WINGS).forEach(function (id) {
+      ['left', 'right'].forEach(function (side) {
+        var btn = STOP_WINGS[id][side] && $(STOP_WINGS[id][side]);
+        if (!btn) return;
+        var here = on && id === screen;
+        if (here && btn.parentNode !== dock) {
+          btn.sfabHome = document.createComment(btn.id);
+          btn.parentNode.replaceChild(btn.sfabHome, btn);
+          btn.sfabLook = STOP_BTN_LOOK.filter(function (c) { return btn.classList.contains(c); });
+          btn.sfabLook.forEach(function (c) { btn.classList.remove(c); });
+          dock.insertBefore(btn, $('sfabGold'));
+          btn.classList.add('sn-flank', 'sfab-wing', 'sfab-stop-wing', side === 'left' ? 'is-left' : 'is-right', side === 'left' ? 'sfab-back' : 'is-gold');
+        } else if (!here && btn.parentNode === dock) {
+          btn.classList.remove('sn-flank', 'sfab-wing', 'sfab-stop-wing', 'is-left', 'is-right', 'sfab-back', 'is-gold', 'sfab-gone');
+          btn.sfabLook.forEach(function (c) { btn.classList.add(c); });
+          btn.sfabHome.parentNode.replaceChild(btn, btn.sfabHome);
+        }
+      });
+    });
+    if (on && STOP_WINGS[screen] && state.run) renderDockRim(state.run);
   }
 
   /** Moves the HUD controls between the battle HUD and the dock to match the layout. */
@@ -8007,7 +8057,8 @@
     }
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
-    $('mapDock').classList.toggle('hidden', screen !== 'mapScreen');
+    $('mapDock').classList.toggle('hidden', !onRoad());
+    syncStopWings(on);
     placeMapLand(on);
     syncSiegeFabFace();
     syncSiegeDetailWings();
@@ -8173,7 +8224,7 @@
     if (!siegeNav || !siegeNav.setFabFace) return;
     var b = state.run && state.run.battle;
     var battle = siegeFabActive() && siegeFabScreen() === 'battleScreen';
-    var onMap = siegeFabActive() && siegeFabScreen() === 'mapScreen';
+    var onMap = onRoad();
     var k = battle ? (b && b.knight) : (onMap ? state.run && state.run.knight : null);
     var shieldOpen = Boolean(siegeNav && siegeNav.isShieldOpen && siegeNav.isShieldOpen());
     // The knight wears the button on the map and in battle until a menu opens;
@@ -8228,14 +8279,14 @@
     if (!siegeFabActive()) return false;
     var screen = siegeFabScreen();
     if (!screen) return false;
-    if (screen === 'mapScreen') {
+    if (onRoad()) {
       // Shield up: let it close, then the knight returns to the button.
       if (info && info.shieldOpen) { setTimeout(syncSiegeFabFace, 420); return false; }
     }
     // A detail tray (bag, key, land, Siegeling) sits on top of a menu. One tap
     // steps back to that menu; with nothing under it, the knight returns.
     if (sfab.detail) { closeSiegeDetail(true); return true; }
-    if (screen === 'mapScreen') {
+    if (onRoad()) {
       // Knight → Expedition tray (button turns to the S); S → the Siegelings menu.
       if (sfab.menu === 'map') {
         sfab.menu = null;
@@ -8274,6 +8325,7 @@
     ['knightMenu', 'mapMenu'].forEach(function (id) { var n = $(id); if (n) n.classList.add('hidden'); });
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('sfab-menu-open');
+    if (window.SiegeBoard) { window.SiegeBoard.showReach(null); window.SiegeBoard.clearOf(null); }
     if (wasBattleMenu) syncBattleMenuWings();
     syncSiegeDetailWings();
     syncSiegeFabFace();
@@ -8435,20 +8487,32 @@
   function syncMapDockWings() {
     var bag = $('sfabItemsBtn');
     if (!bag || !sfab) return;
-    var onMap = siegeFabScreen() === 'mapScreen';
+    var onMap = onRoad();
+    var stop = STOP_WINGS[siegeFabScreen()];
     var detail = Boolean(sfab.detail) && onMap;
     // An open Expedition menu or Warband tray takes the same Back | Close
     // wings a detail sheet does; Back steps a menu sub-page up to the menu.
-    var menu = !detail && onMap && (sfab.menu === 'map' || sfab.menu === 'warband');
+    var menu = !detail && onMap && Boolean(sfab.menu) && sfab.menu !== 'knight';
+    // The lantern's own tray keeps Back on the left and puts its action on the right.
+    var lamp = menu && sfab.menu === 'lantern' && state.run && state.run.lantern;
     var preview = sfab.previewNodeId != null && !detail && !menu;
     var back = $('detailBackBtn'), closeBtn = $('detailCloseBtn');
     if (back) back.classList.toggle('hidden', !detail && !menu);
-    if (closeBtn) closeBtn.classList.toggle('hidden', !detail && !menu);
+    if (closeBtn) closeBtn.classList.toggle('hidden', (!detail && !menu) || Boolean(lamp));
+    var lightBtn = $('lanternLightBtn');
+    lightBtn.classList.toggle('hidden', !lamp);
+    if (lamp) {
+      lightBtn.innerHTML = lamp.canLight ? 'Light' + (lamp.scout ? ' · Free' : ' · 1 oil') : (lamp.reach.length ? 'No oil' : 'All lit');
+      lightBtn.classList.toggle('is-gold', lamp.canLight);
+      lightBtn.setAttribute('aria-disabled', String(!lamp.canLight));
+    }
     if (detail && back) back.textContent = sfab.detail === 'music' ? '‹ Back' : sfab.detailReturn ? '‹ Menu' : 'Back';
     if (menu && back) back.textContent = mapMenuSubPage() ? '‹ Menu' : 'Back';
     var main = !detail && !preview && !menu;
-    bag.classList.toggle('hidden', !main);
-    $('sfabKeyBtn').classList.toggle('hidden', !main);
+    // A stop's own button may be hidden for its own reasons, so it steps aside with a class of its own.
+    [stop && stop.left, stop && stop.right].forEach(function (id) { if (id) $(id).classList.toggle('sfab-gone', !main); });
+    bag.classList.toggle('hidden', !main || Boolean(stop && stop.left && !$(stop.left).classList.contains('hidden')));
+    $('sfabKeyBtn').classList.toggle('hidden', !main || Boolean(stop && stop.right && !$(stop.right).classList.contains('hidden')));
     if (detail || main || menu) {
       $('nodeBackBtn').classList.add('hidden');
       $('nodeTravelBtn').classList.add('hidden');
@@ -8588,7 +8652,10 @@
       renderBattleMenu();
     } else {
       closeNodePreview(true);
-      if (which === 'warband') renderWarbandMenu(); else renderMapMenu();
+      if (which === 'warband') renderWarbandMenu();
+      else if (which === 'lantern') renderLanternMenu();
+      else if (which === 'watcher') renderWatcherMenu();
+      else renderMapMenu();
     }
     sfab.menu = which;
     $(which === 'knight' ? 'knightMenu' : 'mapMenu').classList.remove('hidden');
@@ -9044,17 +9111,21 @@
     if (!host || !run) return;
     sfab.mapView = 'root';
     syncMapDockWings();
-    var canExtract = !$('extractBtn').classList.contains('hidden');
+    // At a stop the wings are taken by the way on, so the menu carries what they usually hold.
+    var atStop = Boolean(STOP_WINGS[siegeFabScreen()]);
+    var canExtract = !atStop && !$('extractBtn').classList.contains('hidden');
     var musicOn = siegeMusicOn();
     host.innerHTML =
       '<div class="sfab-plate el-NEUTRAL"><span class="sfab-sigil">🧭</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">Expedition</b>' +
         // The mode badge left the portrait title bar, so the plate names the mode.
-        '<span class="sfab-ribbon"><span>' + esc(runSlotBadgeText(run)) + '</span><span>🪙 ' + (run.gold || 0) + '</span><span>🃏 ' + (run.deckSize || 0) + ' cards</span></span></span></div>' +
+        '<span class="sfab-ribbon"><span>' + esc(runSlotBadgeText(run)) + '</span><span>🪙 ' + (run.gold || 0) + '</span><span>🃏 ' + (run.deckSize || 0) + ' cards</span>' +
+        (run.mode === 'ENDLESS' ? '<span>Floor ' + endlessFloor(run) + '</span><span>★ ' + fmtNum(run.score || 0) + '</span>' : '') + '</span></span></div>' +
       '<div class="sfab-links">' +
         '<button type="button" class="sfab-link" data-act="key">Map key</button>' +
         '<button type="button" class="sfab-link" data-act="land">Land details</button>' +
         '<button type="button" class="sfab-link" data-act="deck">War Deck</button>' +
+        (atStop ? '<button type="button" class="sfab-link" data-act="bag">Bag</button><button type="button" class="sfab-link" data-act="warband">Warband</button>' : '') +
         (canExtract ? '<button type="button" class="sfab-link is-danger" data-act="extract">⚑ End run</button>' : '') +
       '</div>' +
       '<div class="sfab-tools">' +
@@ -9076,7 +9147,11 @@
     sfab.mapView = 'help';
     syncMapDockWings();
     var tips = [
-      ['The road', 'The map branches. A pulsing ring is a stop you can take: tap it, then Travel. A check on a dim emblem means that stop is already cleared.'],
+      ['The road', 'The map branches. A gold ring is a stop you can take: tap the card, then Travel. A check on a faded card means that stop is already cleared.'],
+      ['Long and short roads', 'Every Land has a road of 6 stops to its boss and one of 9 or 10. A green double arrow is a shortcut: it skips a stop, and you give up that stop\'s XP, gold and drops. A blue arrow is a side road: one stop more before you move up. Take a short one to get out while you are hurt, and a long one to arrive stronger.'],
+      ['Light and dark', 'Most cards lie face-down and show only a sign: Blades, Hearth or Strange. Light the lantern (on the knight button\'s rim) to turn over the cards on your paths in the next two steps. Or step in unlit: it pays gold at once, and the boss takes a seal.'],
+      ['Scouts', 'Every element knows one sign. Fire, Metal, Electric and Undead know Blades. Water, Earth, Light and Wind know Hearth. Ice, Poison, Psychic and Shadow know Strange. Once a Land, a living Siegeling can go ahead and turn over a card it knows, next to you. If one of yours comes from the Land you are in, you get a free light instead.'],
+      ['Seals', 'Each seal makes the boss tougher, and closes a stop ahead with an ambush. Win that ambush to break the seal and take the item inside. Tap the boss\'s eyes to see which stops it likes to seal.'],
       ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
       ['Stops', 'Battles and elite sieges pay gold, experience and a reward. Rest heals, upgrades a card or sells camp stock. A cache is dug for loot. The broker hires, the smith forges and the caravan trades. An event asks you to choose. A rift can drop you in another Land, or you can walk past it. The crowned stop is the boss.'],
       ['Your warband', 'You march with a SiegeKnight and your Siegelings. Bag holds items for the road. Warband opens anyone\'s cards. Gold and the deck size sit on this menu.'],
@@ -9106,6 +9181,8 @@
         if (act === 'land') { openLandDetails(); return; }
         if (act === 'key') { openLegend(); return; }
         if (act === 'music') { openSiegeMenuMusic(); return; }
+        if (act === 'bag') { openInventory(); return; }
+        if (act === 'warband') { closeSiegeFabPanels(); toggleSiegeFabMenu('warband'); return; }
         if (act === 'home') { location.href = SIEGE_EXIT_PATH; return; }
         closeSiegeFabPanels();
         if (act === 'nav' && siegeNav && siegeNav.openShield) siegeNav.openShield();
@@ -9120,7 +9197,13 @@
     helm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0v6l-3 3H8l-3-3z"/><path d="M8 13h8M12 4v4"/></svg>',
     bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
     deck: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>',
-    discard: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+    discard: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    pass: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V13M6 12l6-6 6 6M6 6.500l6-6 6 6"/></svg>',
+    side: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h18M13 5l7 7-7 7"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2.500 20h19zM12 10v4.500M12 17.300v.2"/></svg>',
+    scout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    lantern: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0M7 8h10M8 8l-1 10h10L16 8M6 21h12"/><path class="sfab-flame" d="M12 10.5c.6 1.600 1.900 2.100 1.900 3.700a1.900 1.900 0 0 1-3.800 0c0-1.300 1.300-1.900 1.900-3.700z"/></svg>',
+    foot: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h5v8l6 3a3 3 0 0 1 2 3v2H6z"/><path d="M6 16h13"/></svg>'
   };
 
   /** HP fills the FAB's left hemisphere, Ultimate charge its right; the crown chips carry the numbers. */
@@ -9309,23 +9392,169 @@
 
   function renderSiegeFabMap(run) {
     if (!siegeFabActive()) return;
-    $('sfabGold').innerHTML = '<span aria-hidden="true">🪙</span>' + (run.gold || 0);
-    $('sfabGold').setAttribute('aria-label', (run.gold || 0) + ' gold');
-    $('sfabDeck').innerHTML = '<span aria-hidden="true">🃏</span>' + (run.deckSize || 0);
-    $('sfabDeck').setAttribute('aria-label', (run.deckSize || 0) + ' cards in your deck');
+    renderDockRim(run);
     var node = sfab.previewNodeId != null ? (run.map || []).find(function (n) { return n.id === sfab.previewNodeId && n.reachable; }) : null;
     if (sfab.previewNodeId != null && !node) closeNodePreview(true);
     syncSiegeFabFace();
     syncMapDockWings();
-    $('sfabMapHint').textContent = node ? 'Travel to ' + node.label + '?' : ($('mapHint').textContent || 'Choose your path') + (run.checkpoint ? ' · saved' : '');
+    $('sfabMapHint').textContent = node ? (node.type === 'HIDDEN' ? 'Step in, or light it first?' : node.sealed ? 'Break the seal?'
+      : 'Travel to ' + (node.type === 'BOSS' && run.watcher ? run.watcher.name : node.label) + '?')
+      : ($('mapHint').textContent || 'Choose your path') + bossDistance(run);
   }
 
-  function onMapNodeTap(n) {
-    if (!siegeFabActive()) { travelTo(n.id); return; }
-    if (sfab.previewNodeId === n.id) { closeNodePreview(); return; }
+  /** Gold, oil and the warband's health: the same three counts on the map and at every stop. */
+  function renderDockRim(run) {
+    $('sfabGold').innerHTML = '<span aria-hidden="true">🪙</span>' + (run.gold || 0);
+    $('sfabGold').setAttribute('aria-label', (run.gold || 0) + ' gold');
+    renderLanternChip(run);
+    renderWarbandWing(run);
+    var stop = STOP_WINGS[document.body.dataset.screen];
+    // Chests and the wheel are caches with nothing to dig.
+    if (stop) $('sfabMapHint').textContent = run.cache && run.cache.game && run.cache.game !== 'DIG' ? 'Make your choice' : stop.hint;
+    // The lantern is lit from the map; at a stop the chip only counts.
+    $('sfabLantern').disabled = Boolean(stop);
+  }
+
+  /** " · Boss in 4 to 7 stops": how far every road still open runs, so the player can choose a length. */
+  function bossDistance(run) {
+    var left = run.watcher && window.SiegeBoard.stopsLeft();
+    return !left ? '' : left.max === 1 ? ' · Boss next' : ' · Boss in ' + span(left) + ' stops';
+  }
+  function span(left) { return left.min === left.max ? String(left.min) : left.min + ' to ' + left.max; }
+
+  /** What is wrong with the warband that stands before this boss: fallen, too low, or both. Empty when it is ready. */
+  function weakWarning(run, atBoss) {
+    var w = run.watcher || {}, low = w.levelAim && w.warbandLevel < w.levelAim, title, more;
+    if (w.fallen) {
+      title = w.fallen + ' of ' + w.warbandSize + ' Siegelings down';
+      more = low ? 'Those standing are level ' + w.warbandLevel + '. Aim for ' + w.levelAim + ' before this boss.'
+        : atBoss ? 'You would meet this boss short-handed.' : 'A camp can revive them for gold.';
+    } else if (low) {
+      title = 'Your warband is level ' + w.warbandLevel;
+      more = 'Aim for level ' + w.levelAim + ' before this boss.';
+    } else return '';
+    return '<div class="sfab-road is-warn">' + SFAB_ICON.warn + '<span><b>' + title + '</b><small>' + more + '</small></span></div>';
+  }
+
+  /** The lantern's gift in a fight it showed. */
+  function litHtml(n, run) {
+    // A sealed stop has the most to say of any, so there the ribbon says it.
+    return !n.lit || n.sealed || !run.lantern ? '' : '<div class="sfab-road is-lit">' + SFAB_ICON.lantern + '<span><b>Lit: your warband starts with ' + run.lantern.fightShield + ' shield</b></span></div>';
+  }
+
+  /** What the road to this stop does to the length, and what a short one gives up. */
+  function roadHtml(n, run) {
+    var kind = window.SiegeBoard.roadTo(n.id);
+    if (kind === 'pass') {
+      return '<div class="sfab-road is-pass">' + SFAB_ICON.pass + '<span><b>Shortcut: skips 1 stop</b>' +
+        '<small>You give up that stop\'s XP, gold and drops.</small></span></div>' + weakWarning(run);
+    }
+    // A face-down card's tray is full with the two prices and the lantern, so its ribbon says this.
+    return kind !== 'side' || n.type === 'HIDDEN' ? '' : '<div class="sfab-road is-side">' + SFAB_ICON.side + '<span><b>Side road: 1 stop more</b>' +
+      '<small>Another chance at XP, gold and drops before you move up.</small></span></div>';
+  }
+
+  /**
+   * The rim's right chip on the map: the lantern, with oil as pips, and a tap opens its
+   * tray, the way the battle's charge chip opens the Ultimate. It stays to the last boss,
+   * dark road left or not. Maps from before the lantern show the deck count instead.
+   */
+  function renderLanternChip(run) {
+    var lamp = run.lantern, chip = $('sfabLantern'), deck = $('sfabDeck');
+    chip.classList.toggle('hidden', !lamp);
+    deck.classList.toggle('hidden', Boolean(lamp));
+    if (!lamp) {
+      deck.innerHTML = '<span aria-hidden="true">🃏</span>' + (run.deckSize || 0);
+      deck.setAttribute('aria-label', (run.deckSize || 0) + ' cards in your deck');
+      return;
+    }
+    chip.innerHTML = SFAB_ICON.lantern + oilPips(lamp);
+    chip.classList.toggle('is-dry', !lamp.oil && !lamp.scout);
+    chip.classList.toggle('is-free', Boolean(lamp.scout));
+    chip.classList.toggle('is-ready', lamp.canLight);
+    chip.setAttribute('aria-label', 'Lantern: ' + lamp.oil + ' of ' + lamp.max + ' oil' + (lamp.scout ? ', and one free light from ' + lamp.scout.name : '') + '. Open the lantern.');
+  }
+
+  function oilPips(lamp) {
+    var pips = lamp.scout ? '<i class="sfab-oil is-free"></i>' : '';
+    for (var i = 0; i < lamp.max; i++) pips += '<i class="sfab-oil' + (i < lamp.oil ? ' lit' : '') + '"></i>';
+    return '<span class="sfab-oils">' + pips + '</span>';
+  }
+
+  /** The Warband wing carries everyone's health, so the road's main question is answered without opening it. */
+  function renderWarbandWing(run) {
+    var host = $('sfabWarbandHp');
+    var units = (run.knight && run.knight.hp != null ? [run.knight] : []).concat(displayParty(run));
+    var hp = 0, max = 0;
+    host.innerHTML = units.map(function (u) {
+      var pct = Math.max(0, Math.min(100, Math.round(100 * u.hp / Math.max(1, u.maxHp))));
+      hp += Math.max(0, u.hp); max += u.maxHp;
+      return '<i class="' + (pct <= 0 ? 'is-out' : pct <= 34 ? 'is-low' : pct <= 60 ? 'is-mid' : '') + '"><b style="width:' + pct + '%"></b></i>';
+    }).join('');
+    $('sfabKeyBtn').setAttribute('aria-label', 'Warband: ' + hp + ' of ' + max + ' health');
+  }
+
+  /** Which signs the warband can read: "Cacty and Applehead read Hearth cards". */
+  function nosesHtml(lamp) {
+    var by = {}, list = lamp.noses || [];
+    if (!list.length) return '';
+    list.forEach(function (c) { (by[c.sign] = by[c.sign] || []).push(c.name); });
+    return '<div class="sfab-move-adv">◆ ' + Object.keys(by).map(function (sign) {
+      var who = by[sign];
+      return esc(who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]) + (who.length > 1 ? ' know ' : ' knows ') + esc(window.SiegeBoard.signs[sign].name) + ' cards';
+    }).join('. ') + '. Once a Land, tap such a card next to you to send one ahead for free.</div>';
+  }
+
+  /** The lantern tray: what a light does here, what it costs, and where oil comes from. */
+  function renderLanternMenu() {
+    var run = state.run, lamp = run && run.lantern, host = $('mapMenu');
+    if (!host || !lamp) return;
+    sfab.mapView = 'lantern';
+    var n = lamp.reach.length;
+    host.innerHTML =
+      '<div class="sfab-plate el-FIRE"><span class="sfab-sigil sfab-sigil-line">' + SFAB_ICON.lantern + '</span>' +
+        '<span class="sfab-plate-text"><b class="sfab-name">Lantern</b>' +
+          '<span class="sfab-ribbon"><span>' + lamp.oil + ' of ' + lamp.max + ' oil</span>' + (lamp.scout ? '<span>1 free light</span>' : '') + '</span></span>' +
+        '<span class="sfab-riskbox"><em>Oil</em>' + oilPips(lamp) + '</span></div>' +
+      '<div class="sfab-move"><div class="sfab-move-eff">' + (n ? 'Turns over ' + n + (n === 1 ? ' card' : ' cards') : 'Nothing left to turn over from here') + '</div>' +
+        '<div class="sfab-move-desc">' + (n ? 'The glowing cards: everything on your paths in the next two steps.' : 'Every card the light would reach is already face-up.') + '</div>' +
+        '<div class="sfab-move-desc">A fight it shows you starts with ' + lamp.fightShield + ' shield on each of your Siegelings.</div>' +
+        (lamp.scout ? '<div class="sfab-move-adv">◆ ' + esc(lamp.scout.name) + ' comes from this Land and scouts once for free.</div>' : '') + nosesHtml(lamp) + '</div>' +
+      '<p class="sfab-tip">More oil: beat an Elite, buy it from a caravan or a camp\'s trader, trim the lamp at camp instead of resting, or reach the next Land.</p>';
+    window.SiegeBoard.showReach(lamp.reach);
+    host.classList.remove('hidden');
+    window.SiegeBoard.clearOf(host, lamp.reach);
+  }
+
+  /** The boss's tray, from a tap on its eyes: who it is, what it seals, and what its seals are worth. */
+  function renderWatcherMenu() {
+    var run = state.run, w = run && run.watcher, host = $('mapMenu');
+    if (!host || !w) return;
+    sfab.mapView = 'watcher';
+    var held = w.seals ? '+' + w.seals * w.sealHealthPct + '% health and +' + w.seals * w.sealAttack + ' attack when you meet' : 'No seals yet. It fights as it is.';
+    host.innerHTML =
+      '<div class="sfab-plate"><span class="sfab-sigil">' + pxIcon('node:BOSS', '👑') + '</span>' +
+        '<span class="sfab-plate-text"><b class="sfab-name">' + esc(w.name) + '</b>' +
+          '<span class="sfab-ribbon"><span>Boss of this Land</span><span>' + w.seals + (w.seals === 1 ? ' seal' : ' seals') + '</span></span></span></div>' +
+      '<div class="sfab-move"><div class="sfab-move-eff">' + esc(held) + '</div>' +
+        '<div class="sfab-move-desc">Every step onto a face-down card gives it one more seal: +' + w.sealHealthPct + '% health and +' + w.sealAttack + ' attack.</div></div>' +
+      '<div class="sfab-move"><div class="sfab-move-eff">' + esc(w.name + ' ' + w.habitText) + '.</div>' +
+        '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' + weakWarning(run);
+  }
+
+  function onMapNodeTap(n, byKeyboard) {
+    if (state.busy) return;
+    if (sfab.previewNodeId === n.id) {
+      // With a mouse, a second click on a card you can read is a yes. A face-down
+      // or sealed card always goes through its Travel button.
+      if (useHorizontalMap() && n.type !== 'HIDDEN' && !n.sealed) { closeNodePreview(true); travelTo(n.id); return; }
+      closeNodePreview();
+      return;
+    }
     closeSiegeFabPanels();
     sfab.previewNodeId = n.id;
     renderNodePreview(n);
+    if (byKeyboard) $('nodeTravelBtn').focus();
   }
 
   function closeNodePreview(silent) {
@@ -9333,35 +9562,94 @@
     sfab.previewNodeId = null;
     var panel = $('nodePreview'); if (panel) panel.classList.add('hidden');
     document.body.classList.remove('sfab-previewing');
+    if (window.SiegeBoard) { window.SiegeBoard.showReach(null); window.SiegeBoard.clearOf(null); }
     ['sfabItemsBtn', 'sfabKeyBtn'].forEach(function (id) { var n = $(id); if (n) n.classList.remove('hidden'); });
     ['nodeBackBtn', 'nodeTravelBtn'].forEach(function (id) { var n = $(id); if (n) n.classList.add('hidden'); });
     Array.prototype.forEach.call(document.querySelectorAll('#mapSvg .sfab-node-picked'), function (g) { g.classList.remove('sfab-node-picked'); });
     if (!silent && state.run) renderSiegeFabMap(state.run);
   }
 
+  /** A stop as the road ahead shows it: its name, or its sign while it lies face-down. */
+  function stopName(n) {
+    return n.type === 'HIDDEN' ? window.SiegeBoard.signs[n.sign].name + ' card' : n.sealed ? 'Sealed battle' : n.label;
+  }
+
+  /** The stops a road leads to, each name once: "2 Hearth cards · Skirmish". */
+  function stopNames(stops) {
+    var count = {};
+    stops.forEach(function (m) { var name = stopName(m); count[name] = (count[name] || 0) + 1; });
+    return Object.keys(count).map(function (name) { return esc(count[name] > 1 ? count[name] + ' ' + name + 's' : name); }).join(' · ');
+  }
+
+  /** A face-down card's tray: what it might be, the light instead, and the price of not looking. */
+  function darkPreviewHtml(n, run) {
+    var lamp = run.lantern || { reach: [], oil: 0 }, w = run.watcher || {}, sign = window.SiegeBoard.signs[n.sign];
+    var foe = w.name || 'The boss';
+    // The board holds two sealed stops at most; past that the boss only wears the seal.
+    var here = run.landSegment || 0, rows = run.landSegmentRows || 8;
+    var sealsUp = (run.map || []).filter(function (m) { return m.sealed && !m.cleared && Math.floor(m.row / rows) === here; }).length >= (w.sealsOnBoard || 2);
+    return '<div class="sfab-plate">' +
+        '<span class="sfab-sigil sfab-sigil-line">' + window.SiegeBoard.signSvg(n.sign) + '</span>' +
+        '<span class="sfab-plate-text"><b class="sfab-name">' + esc(sign.name) + ', face-down</b>' +
+          '<span class="sfab-ribbon"><span>' + esc(sign.odds) + '</span>' + (window.SiegeBoard.roadTo(n.id) === 'side' ? '<span class="is-side">Side road: 1 stop more</span>' : '') + '</span></span></div>' +
+      '<div class="sfab-deal">' +
+        '<span class="is-gain"><em>You gain</em><b>🪙 +' + lamp.darkGold + ' now</b>' + (n.sign === 'BLADES' ? '<small>and an extra item to pick from if you win</small>' : '<small>more for each dark step in a row</small>') + '</span>' +
+        '<span class="is-cost"><em>' + esc(foe) + ' gains</em><b><i class="mw-seal"></i> 1 seal</b><small>+' + w.sealHealthPct + '% health, +' + w.sealAttack + ' attack' + (sealsUp ? '' : ', and it may seal a stop ahead') + '</small></span>' +
+      '</div>' +
+      '<button type="button" class="sfab-lightrow" id="previewLightBtn"' + (lamp.canLight ? '' : ' aria-disabled="true"') + '>' + SFAB_ICON.lantern +
+        '<span><b>' + (lamp.canLight ? 'Light it first' : 'The lantern is dry') + '</b><small>' +
+          (lamp.canLight ? 'Turns over the ' + lamp.reach.length + (lamp.reach.length === 1 ? ' glowing card' : ' glowing cards') : 'Elites, caravans and camps have oil') + '</small></span>' +
+        '<em>' + (lamp.scout ? 'Free' : '1 oil') + '</em></button>' +
+      (readerOf(n, run) ? '<button type="button" class="sfab-lightrow is-scout" id="previewScoutBtn">' + SFAB_ICON.scout +
+        '<span><b>Send ' + esc(readerOf(n, run).name) + ' ahead</b><small>Turns over this card. Once a Land</small></span><em>Free</em></button>' : '');
+  }
+
+  function sameWord(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
+
   function renderNodePreview(n) {
     var run = state.run;
+    var hidden = n.type === 'HIDDEN';
     var legend = NODE_LEGEND.find(function (row) { return row[0] === n.type; }) || [n.type, n.label, ''];
     var risk = NODE_RISK[n.type] != null ? NODE_RISK[n.type] : 1;
+    if (n.sealed) risk = 2;
     var riskPips = '';
     for (var i = 0; i < 3; i++) riskPips += '<i class="sfab-risk' + (i < risk ? ' on' : '') + '"></i>';
-    var nextNames = (n.next || []).map(function (id) {
-      var m = (run.map || []).find(function (x) { return x.id === id; });
-      return m ? m.label : null;
+    var next = (n.next || []).map(function (id) {
+      return (run.map || []).find(function (x) { return x.id === id; });
     }).filter(Boolean);
+    var boss = n.type === 'BOSS' && run.watcher ? run.watcher : null;
     var panel = $('nodePreview');
-    panel.style.setProperty('--sfab-el', NODE_TINT[n.type] || '#8fa3bf');
-    panel.innerHTML =
+    panel.style.setProperty('--sfab-el', (hidden ? SIGN_TINT[n.sign] : n.sealed ? '#ff8f7a' : NODE_TINT[n.type]) || '#8fa3bf');
+    var left = n.type === 'BOSS' || !run.watcher ? null : window.SiegeBoard.stopsLeft(n.id);
+    panel.innerHTML = (hidden ? darkPreviewHtml(n, run) :
       '<div class="sfab-plate">' +
         '<span class="sfab-sigil">' + pxIcon('node:' + n.type, NODE_ICON[n.type] || '•') + '</span>' +
-        '<span class="sfab-plate-text"><b class="sfab-name">' + esc(n.label) + '</b>' +
-          '<span class="sfab-ribbon"><span>' + esc(legend[1]) + '</span>' + (n.cleared ? '<span>Cleared</span>' : '') + '</span></span>' +
+        '<span class="sfab-plate-text"><b class="sfab-name">' + esc(n.sealed ? 'Sealed stop' : boss ? boss.name : n.label) + '</b>' +
+          '<span class="sfab-ribbon"><span>' + esc(n.sealed ? 'Ambush' : sameWord(legend[1], n.label) ? NODE_KIND[n.type] || legend[1] : legend[1]) + '</span>' + (n.cleared ? '<span>Cleared</span>' : '') +
+            (n.sealed && n.lit && run.lantern ? '<span class="is-lit">Lit: you start with ' + run.lantern.fightShield + ' shield</span>' : '') + '</span></span>' +
         '<span class="sfab-riskbox" aria-label="Risk ' + risk + ' of 3"><em>Risk</em><span>' + riskPips + '</span></span>' +
       '</div>' +
-      '<div class="sfab-move"><div class="sfab-move-desc">' + esc(legend[2] || 'An unmarked stop.') + '</div></div>' +
-      (nextNames.length ? '<p class="sfab-leads">Leads to ' + esc(nextNames.slice(0, 3).join(' · ')) + '</p>' : '');
+      '<div class="sfab-move"><div class="sfab-move-desc">' + (n.sealed
+        ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal and take the item inside.'
+        : esc(legend[2] || 'An unmarked stop.') + (n.type === 'SMITH' && run.smithCost
+          ? ' <b>An upgrade costs ' + run.smithCost + ' gold' + ((run.gold || 0) < run.smithCost ? '. You have ' + (run.gold || 0) : '') + '.</b>' : '') + (boss && boss.seals
+          ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '')) + '</div></div>') +
+      litHtml(n, run) + roadHtml(n, run) + (boss ? weakWarning(run, true) : '') +
+      // Past the boss lies another Land, which nobody has seen yet.
+      (next.length && n.type !== 'BOSS' ? '<p class="sfab-leads' + (hidden ? ' is-dark' : '') + '">' + (left && left.max > 2 ? 'Boss ' + span({ min: left.min - 1, max: left.max - 1 }) + ' stops on. ' : '') + 'Leads to ' + stopNames(next) + '</p>' : '');
     panel.classList.remove('hidden');
     document.body.classList.add('sfab-previewing');
+    var travel = $('nodeTravelBtn');
+    travel.textContent = hidden ? 'Step in · +' + ((run.lantern && run.lantern.darkGold) || 0) + ' 🪙' : n.sealed ? 'Break it' : 'Travel';
+    travel.classList.toggle('is-gold', !hidden);
+    travel.classList.toggle('sfab-dare', hidden);
+    var lamp = $('previewLightBtn');
+    if (lamp) lamp.addEventListener('click', lightLantern);
+    var ahead = $('previewScoutBtn');
+    if (ahead) ahead.addEventListener('click', function () { scoutCard(n); });
+    var glow = hidden && run.lantern && run.lantern.canLight ? run.lantern.reach : null;
+    window.SiegeBoard.showReach(glow);
+    window.SiegeBoard.clearOf(panel, [n.id]);
     ['sfabItemsBtn', 'sfabKeyBtn'].forEach(function (id) { $(id).classList.add('hidden'); });
     ['nodeBackBtn', 'nodeTravelBtn'].forEach(function (id) { $(id).classList.remove('hidden'); });
     Array.prototype.forEach.call(document.querySelectorAll('#mapSvg [data-node-id]'), function (g) {
@@ -9430,6 +9718,9 @@
     });
     // The right wing is the Warband; the map Key moved into the FAB's Expedition tray.
     $('sfabKeyBtn').addEventListener('click', function (e) { e.stopPropagation(); toggleSiegeFabMenu('warband'); });
+    $('sfabLantern').addEventListener('click', function (e) { e.stopPropagation(); toggleSiegeFabMenu('lantern'); });
+    $('mapWatcher').addEventListener('click', function (e) { e.stopPropagation(); toggleSiegeFabMenu('watcher'); });
+    $('lanternLightBtn').addEventListener('click', lightLantern);
     $('nodeBackBtn').addEventListener('click', function () { closeNodePreview(); });
     $('nodeTravelBtn').addEventListener('click', function () {
       var id = sfab.previewNodeId;
@@ -9782,7 +10073,7 @@
       confirm.classList.toggle('is-ready', !!btn);
       confirm.innerHTML = btn
         ? esc(cfg.verb) + ' <b>' + esc(btn.dataset.title) + '</b>'
-        : esc(cfg.prompt);
+        : '<span class="on-page">' + esc(cfg.prompt) + '</span><span class="on-dock">Pick one</span>';
       pickedAt = Date.now();
       return btn;
     }

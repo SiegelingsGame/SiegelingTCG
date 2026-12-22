@@ -204,6 +204,24 @@ public class SiegeController {
         return siege.enterNode(str(body.get("token")), nodeId);
     }
 
+    /** Light the lantern: turn over the cards on the next two rows for one oil: body { token }. */
+    @PostMapping("/api/siege/lantern/light")
+    public Map<String, Object> lightLantern(@RequestBody Map<String, Object> body) {
+        return siege.lightLantern(str(body.get("token")));
+    }
+
+    /** Send a Siegeling ahead to turn over one card beside the party: body { token, nodeId }. */
+    @PostMapping("/api/siege/lantern/scout")
+    public Map<String, Object> scoutCard(@RequestBody Map<String, Object> body) {
+        int nodeId;
+        try {
+            nodeId = Integer.parseInt(String.valueOf(body.get("nodeId")));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("nodeId is required.");
+        }
+        return siege.scoutCard(str(body.get("token")), nodeId);
+    }
+
     /** Pick a post-battle reward: body { token, optionId } ("skip" to decline). */
     @PostMapping("/api/siege/reward/choose")
     public Map<String, Object> chooseReward(@RequestBody Map<String, Object> body) {
