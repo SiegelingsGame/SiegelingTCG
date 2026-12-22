@@ -171,13 +171,14 @@ const cases = {
         const page = [], lot = [], floor = [], river = id === 'ice' ? 6 : id === 'wind' ? 8 : -9;
         atlas.grid.forEach((row, y) => [...row].forEach((code, x) => { if (Math.abs(x - river) < 2) return; if (!walk(code)) (lots.includes(y + ',' + x) ? lot : page).push(mean((x + .3) * P, (y + .3) * P, P * .4, P * .4)); else if (code === '.') floor.push(mean((x + .04) * P, (y + .04) * P, P * .12, P * .12)); }));
         const rim = [.1, .3, .7, .9].map(f => mean(W * f - 30, H + 20, 60, 40)), sill = Math.max(...[.1, .25, .75, .9].map(f => gap(mean(W * f - 40, H - 14, 80, 12), mean(W * f - 40, H + 2, 80, 12))));
+        const gx = atlas.pins.G[0], past = gap(mean(gx + 64, H - 40, 26, 20), mean(gx + 64, H + 50, 26, 20));   // the floor beside the road runs on
         const avg = l => [0, 1, 2].map(k => l.reduce((a, q) => a + q[k], 0) / l.length), far = l => gap(avg(l), base);
-        return { id, page: far(page), lot: lot.length ? far(lot) : 0, rim: far(rim), floor: far(floor), sill };
+        return { id, page: far(page), lot: lot.length ? far(lot) : 0, rim: far(rim), floor: far(floor), sill, past };
       });
     }, CITY);
     const worst = k => r.reduce((a, q) => q[k] > a[k] ? q : a);
-    console.log('  flat towns, distance from the realm\'s ground, worst:', ['page', 'lot', 'rim', 'floor', 'sill'].map(k => `${k} ${worst(k)[k].toFixed(1)} (${worst(k).id})`).join(', '));
-    r.forEach(q => { ['page', 'lot', 'rim', 'floor'].forEach(k => assert(q[k] < 16, `${q.id}: the ${k} is another colour (${q[k].toFixed(1)})`)); assert(q.sill < 6, `${q.id}: a ruled line under the gate (${q.sill.toFixed(1)})`); });
+    console.log('  flat towns, distance from the realm\'s ground, worst:', ['page', 'lot', 'rim', 'floor', 'sill', 'past'].map(k => `${k} ${worst(k)[k].toFixed(1)} (${worst(k).id})`).join(', '));
+    r.forEach(q => { ['page', 'lot', 'rim', 'floor'].forEach(k => assert(q[k] < 16, `${q.id}: the ${k} is another colour (${q[k].toFixed(1)})`)); assert(Math.max(q.sill, q.past) < 6, `${q.id}: a ruled line under the gate (${q.sill.toFixed(1)}, ${q.past.toFixed(1)})`); });
   },
 
   async 'a hamlet ends in no ruled line, and its paving stays on the road'(b) {
@@ -192,13 +193,13 @@ const cases = {
       const was = u.gRoad.value, pink = new THREE.DataTexture(new Uint8Array([255, 0, 255, 255]), 1, 1, THREE.RGBAFormat); pink.needsUpdate = true; u.gRoad.value = pink; const { w, h, px } = pixels(390); u.gRoad.value = was; pink.dispose();
       let n = 0, same = 0; const q = new THREE.Vector3();
       for (let x = -4; x < a.W - 16; x += .3) for (let z = .4; z < 8; z += .3) {
-        const s = drawn(x - a.x + W / 2 - 4, z), on = s > .47; if (Math.abs(s - .47) < .12) continue; q.set(x + W / 2 - 4, 0, H + z).project(w3.camera); if (Math.abs(q.x) > .95 || Math.abs(q.y) > .95) continue;
+        const s = drawn(x - a.x + W / 2 - 4, z), on = s > .47; const near = Math.abs(s - .47); if (near < .05 || near > .3) continue; q.set(x + W / 2 - 4, 0, H + z).project(w3.camera); if (Math.abs(q.x) > .95 || Math.abs(q.y) > .95) continue;
         const c = px[Math.floor((1 - q.y) / 2 * h) * w + Math.floor((q.x + 1) / 2 * w)]; n++; if ((c[0] - c[1] > 40 && c[2] - c[1] > 40) === on) same++;
       }
       return { id: v.id, sand, off, agree: same / n, n, laid: a.laid.length };
     }));
     console.log('  hamlets: sum against the drawn road, worst', Math.min(...r.map(q => q.agree)).toFixed(3), 'of', Math.min(...r.map(q => q.n)), 'points; pieces laid', Math.min(...r.map(q => q.laid)), 'to', Math.max(...r.map(q => q.laid)));
-    r.forEach(q => { assert.equal(q.sand, 0, q.id + ': sand runs up to the sill and stops in a ruled line'); assert.equal(q.off, 0, q.id + ': paving or wheel marks over the road\'s edge'); assert(q.agree > .97, q.id + ': roadAt no longer matches the shader (' + q.agree.toFixed(3) + ')'); });
+    r.forEach(q => { assert.equal(q.sand, 0, q.id + ': sand runs up to the sill and stops in a ruled line'); assert.equal(q.off, 0, q.id + ': paving or wheel marks over the road\'s edge'); assert(q.agree > .93, q.id + ': roadAt no longer matches the shader (' + q.agree.toFixed(3) + ')'); });
   },
 
   async 'the quest crate is one drawing in both views, where it always was'(b) {

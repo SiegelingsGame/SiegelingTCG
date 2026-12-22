@@ -163,7 +163,7 @@ Before and after sheets: `shots/stage2-cities.webp`, `stage2-wildlands.webp`, `s
 ## Items 9, 11, the leak half of 13, and two things found on the way (landed)
 - 9: the bell nods twice (1.6 s), the hearth puffs one ring (1.2 s), the lanterns swell in turn and stay lit while he is near. Eight seconds' rest. Under reduced motion only the lanterns change, at once.
 - 11: `campaign-world-detail-check.cjs` compares each emblem's three main inks with the pixels of its notch file. Water and ice share blues, so 1.5 Lab units of slack are allowed. Swapping fire's and ice's inks fails it.
-- 13, is the growth a leak: yes, a small one, in two parts. Every person or Bob got a fresh clone of his sprite sheet per place and none was let go: the picture on the card was shared, so memory barely moved, but the objects piled up. And three's shadow pass re-uploaded the last place's leaf texture (48x48) once after it had been disposed. Clones are now lent from scene to scene and the leaf texture is kept. Five rounds of four places: 17 textures held after every round; with the old clone line 20, 25, 30, 35, 40.
+- 13, is the growth a leak: **corrected in round 3: this answer covered only what the graphics card holds. The page itself kept every place with trees, about 6 MB each, and that was not small (see Round 3, item 1).** On the card: a small one, in two parts. Every person or Bob got a fresh clone of his sprite sheet per place and none was let go: the picture on the card was shared, so memory barely moved, but the objects piled up. And three's shadow pass re-uploaded the last place's leaf texture (48x48) once after it had been disposed. Clones are now lent from scene to scene and the leaf texture is kept. Five rounds of four places: 17 textures held after every round; with the old clone line 20, 25, 30, 35, 40.
 - A way out's name covered Bob's face where he arrives in a city (all sizes). It now sits over his head.
 - On a 320 px phone the action button lost the end of "The Wildlands". It drops its arrow icon there.
 
@@ -192,3 +192,30 @@ Sheets: `shots/round2-gates.webp`, `round2-open-land.webp`, `round2-temples-gloa
 - Two new cases in `campaign-world-detail-check.cjs`. "An old place can be forgotten": three laps of seven places, one with a picture that never comes. Old places alive 6, 11, 16 before, 0, 0, 0 now; page memory 58, 101, 144 MB before, 9.5, 9.9, 10.2 now. "The real page forgets places too, and after a battle": `campaign.html` itself, 12 places, a real wild battle and return, 12 more. Before 3, 7, 11 places and 53, 89, 125 MB, the same again after the battle; now 0 and 40 MB throughout.
 - `_treeMeshes`, `_emblems` and the failed-picture callback, put back one at a time, each fail it.
 - `performance.memory` was rounded in this browser, so the test asks the debugger for script heap plus shape data.
+
+## Item 2: one flat sheet per town (landed)
+- `campaign-adventure-map.js`: a town's page colours come from `ATLAS_GROUND`; the pattern sheet is printed whole, before the roads; `paintAtlasFloor` lays one paler sheet with round corners where Bob can walk, its edge on the collision squares' edge, running off the page below the gate. The 3D view still asks `paintAtlasGround` for closed squares only. No collision code was touched.
+- Beyond A's list, seen while looking: the road also runs off the page below the gate (drawing only), bridges are drawn over the paving instead of under it, and no grass grows on the two rivers.
+- Looked at all twelve at three spots each, in colour and grey, and samples at 320x568, 844x390 and 1920x1080.
+- New case "a flat town is one sheet": page, building lots, page rim, floor and both sides of the gate line, in Lab distance. Before: rim 56, line under the gate 60 (Gloamwood), fails. Now at most 15 and 3. Fails when the floor stops at the gate.
+
+## Item 3: hamlet gates (landed)
+- `campaign-world3d.js`: the last two rows of a hamlet are lawn, never sand. `campaign-world-ground.js`: `roadAt` repeats the shader's bend and blur; `campaign-ground-cover.js` lays a paving chip or wheel mark only if every corner reads as road.
+- **Dewmoor's upright step** was a wheel mark lying over the road's cream edge, where the bent road is narrower than its tiles. The same rule removes it.
+- New case "a hamlet ends in no ruled line": no sand at the sill, nothing over the edge, and `roadAt` agrees with the drawn road (read from the picture near its edge) at 100% of 127 points or more. Fails with the lawn rule, the road rule or the bend changed.
+
+## Item 4: the quest crate (landed)
+- One `parcel` in `campaign-wayside.js` `DRAW`, 132 triangles, used by both views: crate, red ribbon, torn cream scrap, gold pennant used nowhere else. Position, circle (.36 tile) and the place Bob picks it up from are unchanged, and the same check reads them on the old code.
+- Seen in both views at the three crate spots and at a Dewmoor errand. New case "the quest crate is one drawing"; fails on the old code and when the circle grows.
+
+## Item 5: line lengths (landed)
+- `campaign-ground-cover.js` holds no line over 120 characters. The code before and after parses to the same syntax tree, so nothing it does has changed.
+
+## Round 3: checks on the final code
+- Before/after: `shots/round3-flat-gates-crate.webp`.
+- Cost, worst found by the checks (main / all draws, triangles, MB): cities 131 / 218, 46.6k, 24 (budget 170 / 340 / 50k / 50); Wildlands roads 72 / 131, 37.0k, 16.3 (80 / 170 / 50k / 33); hamlets 58 / 98, 31.0k, 7.4 (90 / 160 / 60k / 16). A Wildlands screen with the crate: 44 / 92 draws before, 42 / 89 now, 108 more triangles.
+- Painting a flat town, median of five in this machine's software browser: 613 to 953 ms before, 597 to 716 ms now.
+- Collision in all twelve flat towns, read every 10 map px: identical to the starting code.
+- Passed: world look (9 cases), world detail (14), saved spots (88 flat, 114 in 3D), caves, core, Outer and Elder walks (36 of 36), legendary pages, `Campaign*Test` and `GameJavaScriptRegressionTest` (137).
+- Paper map: 28 of 29 in the full run ("the shield dock drives the map" read the dock while Bob was still settling), then 29 of 29 three times running and that case alone twice. The dock code was not touched this round.
+- Failing the same way on the starting code: building cutaway (25 against 0) and challengers (8 against 20).

@@ -50,3 +50,12 @@ None that block the build.
 | Texture count | A growing count is a leak | New to A: the three.js manual says some textures stay after a clean-up and are reused, so only growth that never levels off counts ([manual](https://threejs.org/manual/en/cleanup)) | New: test for levelling off, not for zero |
 
 No contradiction with A this round. Limit of the evidence: these are practitioner articles and forum posts, not studies, apart from the W3C page.
+
+# Round 3: my own searches and checks
+
+| Concept | A says | What I found | Follow |
+| --- | --- | --- | --- |
+| What to count | Heap usage plus `backingStorageSize`, or `performance.memory`, which matched | The protocol describes `backingStorageSize` as the memory behind array buffers and external strings ([Selenium's protocol docs](https://www.selenium.dev/selenium/docs/api/dotnet/webdriver/OpenQA.Selenium.DevTools.V143.Runtime.GetHeapUsageCommandResponse.html)). `performance.memory` is rounded on purpose and refreshed only now and then ([Chromium source](https://chromium.googlesource.com/chromium/blink/+/HEAD/Source/core/timing/MemoryInfo.cpp)). Here it read 61.0 at every step | Contradicts A on `performance.memory`. The debugger's two figures are used |
+| Causes of the leak | `_treeMeshes` and four smaller ones | All five are real in the code. The failed-picture fix has two halves (drop the waiters, forget the picture); either alone lets the old places go, and with neither the check fails | Agrees |
+| Ground Bob can walk on | A paler sheet with a dark lip | A light floor against a darker surround is common practice ([My.Games](https://medium.com/my-games-company/top-down-shooter-level-design-how-map-design-supports-game-mechanics-6ae39fdd095d)); contrast everywhere defeats itself ([Game Developer](https://gamedeveloper.com/design/how-to-reduce-visual-confusion-in-your-game)) | Agrees: small step, Bob keeps the strongest contrast. Read from search extracts, practitioner articles only |
+| Dewmoor's upright step | Cause unknown | A wheel mark laid over the road's cream edge | New |
