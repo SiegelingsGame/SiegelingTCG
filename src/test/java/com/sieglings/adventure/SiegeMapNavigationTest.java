@@ -71,22 +71,28 @@ class SiegeMapNavigationTest {
     // ---- the shape of a Land -----------------------------------------------
 
     @Test
-    void everyEarlyStopForksAndEveryRowOffersAFightAndSomethingElse() {
-        for (int seed = 0; seed < 300; seed++) {
+    void neighboursDisagreeAndOnlyLandmarksAreDealtFaceUp() {
+        int calls = 0, forks = 0;
+        for (int seed = 0; seed < 200; seed++) {
             SiegeRun run = new SiegeRun("shape-" + seed);
             List<SiegeNode> map = run.getMap();
             map.addAll(content.generateMap(new Random(seed)));
             for (int land = 0; land < 3; land++) {
                 SiegeLand.roll(null, land, content.defaultPalette(), new Random(seed)).themeMap(run, land, new Random(seed + land));
             }
-            Map<Integer, SiegeNode> byId = new LinkedHashMap<>();
-            map.forEach(n -> byId.put(n.getId(), n));
-            Set<Integer> led = new HashSet<>();
+            Set<Integer> led = new HashSet<>(), landmarks = new HashSet<>();
             for (SiegeNode node : map) {
                 led.addAll(node.getNext());
+                node.getNext().stream().filter(id -> run.nodeById(id).getRow() == node.getRow() + 2).forEach(landmarks::add);
+            }
+            for (SiegeNode node : map) {
                 int row = SiegeWatch.rowInLand(node);
-                if (row <= 4) assertTrue(node.getNext().size() >= 2, "row " + row + " stop must fork (seed " + seed + ")");
-                assertEquals(row < 1 || row > 5, node.isRevealed(), "rows 1 to 5 are dealt face-down, the rest are not");
+                boolean landmark = landmarks.contains(node.getId());
+                assertEquals(row < 1 || row > 5 || landmark, node.isRevealed(), "only openers, camps, bosses and landmarks are face-up");
+                if (landmark) assertTrue(node.getType() != NodeType.ELITE, "a shortcut never ends on an Elite");
+                if (row > 4 || node.getNext().size() < 2) continue;
+                forks++;
+                if (node.getNext().stream().map(id -> SiegeWatch.Sign.of(run.nodeById(id).getType())).distinct().count() > 1) calls++;
             }
             for (int r = 0; r < 24; r++) {
                 int row = r, inLand = r % SiegeContentService.SEGMENT_ROWS;
@@ -95,8 +101,48 @@ class SiegeMapNavigationTest {
                 assertTrue(stops.stream().anyMatch(SiegeNode::isBattle), "row " + r + " has a fight (seed " + seed + ")");
                 assertTrue(stops.stream().anyMatch(n -> !n.isBattle()), "row " + r + " has somewhere else to go (seed " + seed + ")");
                 assertTrue(stops.stream().allMatch(n -> led.contains(n.getId())), "nothing on row " + r + " is cut off");
+                for (int i = 1; i < stops.size(); i++) {
+                    assertTrue(SiegeWatch.Sign.of(stops.get(i).getType()) != SiegeWatch.Sign.of(stops.get(i - 1).getType()),
+                            "neighbours on row " + r + " show the same sign (seed " + seed + ")");
+                }
             }
         }
+        // The rest are a lone way up beside a pass or a side road, which differ in length instead.
+        assertTrue(calls > forks * .9, calls + " of " + forks + " forks offer two different signs");
+    }
+
+    @Test
+    void theOnlyWayOnTurnsOverAsTheStopClosesAndIsNoStepInTheDark() throws Exception {
+        SiegeRun run = run(start());
+        SiegeNode from = run.getMap().stream().filter(n -> SiegeWatch.rowInLand(n) >= 1 && SiegeWatch.rowInLand(n) <= 3).findFirst().orElseThrow();
+        SiegeNode only = run.nodeById(from.getNext().get(0));
+        from.getNext().subList(1, from.getNext().size()).clear();
+        only.setRevealed(false);
+        run.setCurrentNodeId(from.getId());
+        run.setInSmith(true);
+        service.smithLeave(run.getToken());
+        assertTrue(only.isRevealed());
+        assertTrue(reload(run).nodeById(only.getId()).isRevealed(), "saved with the stop it follows");
+        int gold = run.getGold();
+        SiegeRun now = runs(run.getToken());
+        service.enterNode(now.getToken(), only.getId());
+        assertEquals(0, now.getWatcherSeals());
+        assertEquals(gold, now.getGold());
+    }
+
+    @Test
+    void theLightFollowsStepsAlongASideRoadAndOverAPass() throws Exception {
+        SiegeRun run = run(start());
+        SiegeNode at = run.getMap().stream().filter(n -> SiegeWatch.landOf(n) == 0 && n.getNext().stream()
+                .anyMatch(id -> run.nodeById(id).getRow() == n.getRow())).findFirst().orElseThrow();
+        run.getMap().stream().filter(n -> SiegeWatch.rowInLand(n) >= 1 && SiegeWatch.rowInLand(n) <= 5).forEach(n -> n.setRevealed(false));
+        at.setCleared(true);
+        run.setCurrentNodeId(at.getId());
+        Set<Integer> want = new HashSet<>(at.getNext());
+        at.getNext().forEach(id -> want.addAll(run.nodeById(id).getNext()));
+        want.removeIf(id -> run.nodeById(id).isRevealed());
+        assertEquals(want, new HashSet<>(SiegeWatch.lanternReach(run).stream().map(SiegeNode::getId).toList()));
+        assertTrue(SiegeWatch.landIsDark(run));
     }
 
     // ---- secrets -------------------------------------------------------------
@@ -143,7 +189,7 @@ class SiegeMapNavigationTest {
         run.setPathfinderUsed(true);
         int oil = run.getOil();
         List<SiegeNode> reach = SiegeWatch.lanternReach(run);
-        assertEquals(Set.of(1, 2), new HashSet<>(reach.stream().map(SiegeWatch::rowInLand).toList()),
+        assertTrue(reach.stream().anyMatch(n -> SiegeWatch.rowInLand(n) == 2),
                 "from the start the openers are already showing, so the light looks past them");
 
         Map<String, Object> lit = service.lightLantern(run.getToken());
@@ -381,6 +427,46 @@ class SiegeMapNavigationTest {
         assertEquals(gold, loaded.getGold());
         assertEquals(0, loaded.getWatcherSeals());
         assertThrows(IllegalArgumentException.class, () -> service.lightLantern(loaded.getToken()));
+    }
+
+    /** A save written by the first lantern-and-seals build: every road one row long, two sealed stops, one oil. */
+    @Test
+    void aSaveFromTheFirstLanternBuildKeepsItsRoadsOilAndSealsAndReachesTheBoss() throws Exception {
+        try (var in = getClass().getResourceAsStream("/siege/round1-save.json")) {
+            SAVES.put("round1-save", new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        }
+        Map<String, Object> state = service.state("round1-save");
+        SiegeRun run = runs("round1-save");
+        assertEquals(1, run.getOil());
+        assertEquals(2, run.getWatcherSeals());
+        assertEquals(2, SiegeWatch.sealsOnBoard(run, 0));
+        assertNull(state.get("landRoads"), "an old map has no shortcuts to name");
+        assertNotNull(state.get("lantern"));
+        Set<Integer> reach = new HashSet<>(SiegeWatch.lanternReach(run).stream().map(SiegeWatch::rowInLand).toList());
+        assertEquals(Set.of(3, 4), reach);
+        service.lightLantern(run.getToken());
+        assertEquals(0, run.getOil());
+        while (run.currentNode().getType() != NodeType.BOSS) {
+            SiegeNode to = run.nodeById(run.reachableNodeIds().get(0));
+            service.enterNode(run.getToken(), to.getId());
+            if (to.getType() != NodeType.BOSS) { clearStop(run); service.saveRun(run.getToken()); run = reload(run); }
+        }
+        run.getBattle().setPhase(BattlePhase.WON);
+        service.continueRun(run.getToken(), null);
+        assertEquals(1, run.getBossKills());
+        assertEquals(RunStatus.ACTIVE, run.getStatus());
+    }
+
+    @Test
+    void theMapSaysWhatLevelItsBossExpects() throws Exception {
+        Map<String, Object> state = start();
+        Map<?, ?> watcher = (Map<?, ?>) state.get("watcher");
+        assertEquals(SiegeTuning.bossLevel(0), watcher.get("levelAim"));
+        assertEquals(1, watcher.get("warbandLevel"));
+        assertNotNull(state.get("landRoads"));
+        SiegeRun run = run(state);
+        run.setBossKills(3);
+        assertNull(((Map<?, ?>) serialized(run).get("watcher")).get("levelAim"), "nobody measured a fourth Land");
     }
 
     // ---- helpers ------------------------------------------------------------------------

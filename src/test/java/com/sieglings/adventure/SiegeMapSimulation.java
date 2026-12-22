@@ -41,7 +41,7 @@ class SiegeMapSimulation {
         int[] restN = new int[4];
         long gold; long items;
         int[] fightsByLand = new int[4];
-        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign;
+        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign, unspent;
 
         void add(Tally o) {
             for (var f : Tally.class.getDeclaredFields()) {
@@ -58,6 +58,9 @@ class SiegeMapSimulation {
 
     /** How a player uses the lantern. Everything else about the bot is the same. */
     enum Policy { ALWAYS_LIGHT, NEVER_LIGHT, LIGHT_WHEN_HURT, GREEDY_DARK, MIXED }
+    /** Which roads a player takes: whatever is worth most, the shortest, the longest, or the shortest once hurt or strong. */
+    enum Road { ANY, SHORT, LONG, SHORT_WHEN_HURT, SHORT_WHEN_STRONG }
+    static final Road ROAD = Road.valueOf(System.getProperty("sim.road", "ANY"));
 
     @Test void policies() throws Exception {
         String only = System.getProperty("sim.policy", "");
@@ -81,7 +84,7 @@ class SiegeMapSimulation {
     }
 
     void report(String name, Tally t) {
-        System.out.printf("SIM %-14s runs=%d win=%.1f%% boss1=%.0f%% boss2=%.0f%% boss3=%.0f%% fights/L1=%.2f L2=%.2f L3=%.2f elites/run=%.2f gold/run=%.0f hpAtRest=%.2f/%.2f/%.2f hpAtBoss=%.2f/%.2f/%.2f oneExit=%.0f%% fightOrSafe/Land=%.2f | perLand dark=%.2f lit=%.2f(free %.2f) sealsAtBoss=%.2f broken=%.2f trims=%.2f level=%.2f floor=%.1f%n",
+        System.out.printf("SIM %-14s runs=%d win=%.1f%% boss1=%.0f%% boss2=%.0f%% boss3=%.0f%% fights/L1=%.2f L2=%.2f L3=%.2f elites/run=%.2f gold/run=%.0f hpAtRest=%.2f/%.2f/%.2f hpAtBoss=%.2f/%.2f/%.2f oneExit=%.0f%% fightOrSafe/Land=%.2f | perLand dark=%.2f lit=%.2f(free %.2f) sealsAtBoss=%.2f broken=%.2f trims=%.2f level=%.2f floor=%.1f stops/Land=%.2f unspent=%.0f%n",
                 name, t.runs, 100.0 * t.won / t.runs, pct(t.bossWins[0], t.bossTries[0]), pct(t.bossWins[1], t.bossTries[1]), pct(t.bossWins[2], t.bossTries[2]),
                 t.fightsByLand[0] / (double) t.runs, t.fightsByLand[1] / (double) Math.max(1, t.landReached[1]), t.fightsByLand[2] / (double) Math.max(1, t.landReached[2]),
                 t.elites / (double) t.runs, t.gold / (double) t.runs,
@@ -89,7 +92,7 @@ class SiegeMapSimulation {
                 t.hpAtBoss[0] / Math.max(1, t.bossTries[0]), t.hpAtBoss[1] / Math.max(1, t.bossTries[1]), t.hpAtBoss[2] / Math.max(1, t.bossTries[2]),
                 100.0 * t.oneExit / t.steps, t.mixed / lands(t), t.dark / lands(t), t.lit / lands(t), t.free / lands(t),
                 t.sealsAtBoss / (double) Math.max(1, t.bossTries[0] + t.bossTries[1] + t.bossTries[2]), t.broken / lands(t), t.trims / lands(t),
-                t.levels / (double) Math.max(1, t.members), t.floors / (double) t.runs);
+                t.levels / (double) Math.max(1, t.members), t.floors / (double) t.runs, t.steps / lands(t), t.unspent / (double) t.runs);
     }
     static double lands(Tally t) { return Math.max(1, t.landReached[0] + t.landReached[1] + t.landReached[2]); }
     static double pct(int a, int b) { return 100.0 * a / Math.max(1, b); }
@@ -117,6 +120,7 @@ class SiegeMapSimulation {
             int seg = Math.min(3, run.getBossKills());
             t.steps++;
             if (open.size() == 1 && run.nodeById(open.get(0)).getType() != NodeType.BOSS) t.oneExit++;
+            if (open.size() == 1 && !run.nodeById(open.get(0)).isRevealed()) throw new IllegalStateException("the only road is face-down " + service.state(run.getToken()));
             if (open.stream().anyMatch(i -> run.nodeById(i).isBattle()) && open.stream().anyMatch(i -> !run.nodeById(i).isBattle())) t.mixed++;
             if (wantsLight(run, open, policy)) {
                 if (!run.isPathfinderUsed() && SiegeWatch.pathfinder(run) != null) t.free++;
@@ -140,6 +144,7 @@ class SiegeMapSimulation {
         if (run.getStatus() == RunStatus.WON) t.won++;
         t.gold += run.getGoldEarnedTotal();
         t.floors += run.floorReached();
+        t.unspent += run.getGold();
         for (Combatant c : run.getParty()) { t.levels += c.getLevel(); t.members++; }
         service.abandonRun(run.getToken());
     }
@@ -173,10 +178,33 @@ class SiegeMapSimulation {
                     default -> 2.1;
                 } + (policy == Policy.GREEDY_DARK ? 1.5 : 0);
             }
-            s += rnd.nextDouble() * 0.5;
+            s += rnd.nextDouble() * 0.5 + lengthPull(run, id, open);
             if (s > top) { top = s; best = id; }
         }
         return best;
+    }
+    static int stops(SiegeRun run, int id, boolean most) {
+        SiegeNode n = run.nodeById(id);
+        if (n.getType() == NodeType.BOSS) return 1;
+        var all = n.getNext().stream().mapToInt(k -> stops(run, k, most));
+        return 1 + (most ? all.max() : all.min()).orElse(0);
+    }
+    static double lengthPull(SiegeRun run, int id, List<Integer> open) {
+        double level = run.getParty().stream().mapToInt(Combatant::getLevel).average().orElse(1);
+        boolean quick = switch (ROAD) {
+            case ANY -> false;
+            case SHORT -> true;
+            case LONG -> false;
+            case SHORT_WHEN_HURT -> hp0(run) < .6;
+            case SHORT_WHEN_STRONG -> level >= new double[] { 2, 3, 5, 5 }[Math.min(3, run.getBossKills())];
+        };
+        if (ROAD == Road.ANY) return 0;
+        return quick ? -20 * stops(run, id, false) : 20 * stops(run, id, true);
+    }
+    static double hp0(SiegeRun run) {
+        double cur = 0, max = 0;
+        for (Combatant c : run.getParty()) { cur += Math.max(0, c.getHp()); max += c.getMaxHp(); }
+        return max == 0 ? 0 : cur / max;
     }
     static double worth(NodeType type, double hp, int gold) {
         return switch (type) {

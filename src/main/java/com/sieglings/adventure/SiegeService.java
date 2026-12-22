@@ -1515,6 +1515,7 @@ public class SiegeService {
             run.setCheckpointSaved(false);
             return;
         }
+        SiegeWatch.showOnlyRoad(run);
         boolean battleOver = run.getBattle() != null && run.getBattle().isOver();
         boolean safe = !battleOver && !run.isInCamp() && !run.isInCache() && (!run.isInBroker() || run.isBrokerEncounter())
                 && !run.isInMinigame() && run.getPendingRewards().isEmpty();
@@ -3378,7 +3379,8 @@ public class SiegeService {
     private void appendEndlessSegment(SiegeRun run, SiegeNode bossNode) {
         int startRow = run.getMap().get(run.getMap().size() - 1).getRow() + 1;
         int startId = run.getMap().stream().mapToInt(SiegeNode::getId).max().orElse(0) + 1;
-        List<SiegeNode> extra = content.generateEndlessSegment(startRow, startId, run.getLoop(), rng(run));
+        List<SiegeNode> last = run.getMap().stream().filter(n -> SiegeWatch.landOf(n) == SiegeWatch.landOf(bossNode)).toList();
+        List<SiegeNode> extra = content.generateEndlessSegment(startRow, startId, last, rng(run));
         run.getMap().addAll(extra);
         for (SiegeNode n : extra) {
             if (n.getRow() == startRow) bossNode.getNext().add(n.getId());
@@ -5162,6 +5164,9 @@ public class SiegeService {
         m.put("land", run.getLand() == null ? null : run.getLand().toMap());
         m.put("landHistory", run.getLandHistory().stream().map(SiegeLand::byId).filter(java.util.Objects::nonNull).map(SiegeLand::toMap).toList());
         m.put("landSegment", run.getBossKills());
+        SiegeRoads.Lean lean = SiegeRoads.leanOf(run.getMap().stream()
+                .filter(n -> SiegeWatch.landOf(n) == run.getBossKills()).toList());
+        m.put("landRoads", lean == null ? null : lean.text);
         m.put("landSegmentRows", SiegeContentService.SEGMENT_ROWS);
         m.put("landBoons", run.getLandBoons().stream().map(SiegeLandBoon::byId).filter(java.util.Objects::nonNull).map(SiegeLandBoon::toMap).toList());
         if (!run.isAwaitingBoonPick() && !run.getLandBoonOffer().isEmpty()) {
@@ -5507,6 +5512,13 @@ public class SiegeService {
         m.put("seals", run.getWatcherSeals());
         m.put("sealHealthPct", SiegeTuning.SEAL_BOSS_HP_PCT);
         m.put("sealAttack", SiegeTuning.SEAL_BOSS_ATTACK);
+        // Battlegrounds squads arrive already levelled, and its foes scale to them.
+        int aim = run.isBattlegrounds() ? 0 : SiegeTuning.bossLevel(run.getBossKills());
+        if (aim > 0) {
+            m.put("levelAim", aim);
+            m.put("warbandLevel", (int) Math.round(run.getParty().stream().filter(Combatant::isAlive)
+                    .mapToInt(Combatant::getLevel).average().orElse(1)));
+        }
         return m;
     }
 

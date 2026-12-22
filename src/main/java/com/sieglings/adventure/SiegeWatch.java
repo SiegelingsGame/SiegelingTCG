@@ -64,6 +64,7 @@ final class SiegeWatch {
 
     static int rowInLand(SiegeNode node) { return node.getRow() % ROWS; }
     static int landOf(SiegeNode node) { return node.getRow() / ROWS; }
+    static int landStart(SiegeNode node) { return landOf(node) * ROWS; }
 
     /** Rows 1 to 5 of a Land are dealt face-down. */
     static boolean dealtFaceDown(int rowInLand) { return rowInLand >= 1 && rowInLand <= LAST_DARK_ROW; }
@@ -86,44 +87,63 @@ final class SiegeWatch {
     }
 
     /**
-     * The face-down cards one lantern would turn: everything on the party's paths in the
-     * next {@link SiegeTuning#LANTERN_REACH} rows. The openers are always face-up, so
-     * lighting before the first step (or on a felled boss) looks past them instead of
-     * wasting a row of light on cards already showing.
+     * The face-down cards one lantern would turn: everything within the party's next
+     * {@link SiegeTuning#LANTERN_REACH} <em>steps</em>, so the light runs along a side road
+     * and over a pass the way the party would. The openers are always face-up, so lighting
+     * before the first step (or on a felled boss) looks past them instead of wasting a
+     * step of light on cards already showing.
      */
     static List<SiegeNode> lanternReach(SiegeRun run) {
-        List<SiegeNode> open = new ArrayList<>();
-        for (int id : run.reachableNodeIds()) {
-            SiegeNode node = run.nodeById(id);
-            if (node != null) open.add(node);
-        }
+        Set<SiegeNode> frontier = nodes(run, run.reachableNodeIds());
         List<SiegeNode> out = new ArrayList<>();
-        if (open.isEmpty()) return out;
-        int firstDark = Math.max(1, rowInLand(open.get(0)));
-        int land = landOf(open.get(0));
-        Set<SiegeNode> frontier = new LinkedHashSet<>(open);
-        while (!frontier.isEmpty()) {
-            Set<SiegeNode> next = new LinkedHashSet<>();
+        if (frontier.isEmpty()) return out;
+        int land = landOf(frontier.iterator().next());
+        if (frontier.stream().allMatch(n -> rowInLand(n) == 0)) frontier = onward(run, frontier);
+        Set<SiegeNode> seen = new HashSet<>();
+        for (int step = 0; step < SiegeTuning.LANTERN_REACH; step++) {
             for (SiegeNode node : frontier) {
-                int row = rowInLand(node);
-                if (landOf(node) != land || row >= firstDark + SiegeTuning.LANTERN_REACH) continue;
-                if (!node.isRevealed()) out.add(node);
-                for (int id : node.getNext()) {
-                    SiegeNode to = run.nodeById(id);
-                    if (to != null) next.add(to);
-                }
+                if (seen.add(node) && landOf(node) == land && !node.isRevealed()) out.add(node);
             }
-            frontier = next;
+            frontier = onward(run, frontier);
         }
         return out;
     }
 
-    /** True while this Land still has a card to turn; an old save's map never does. */
+    /**
+     * Turns over a card that is the only way on. Walking into it would be no act of nerve,
+     * so it costs no seal and pays nothing. Done as a stop closes, with the same save, so
+     * closing the app cannot turn a glimpse into a second choice.
+     */
+    static void showOnlyRoad(SiegeRun run) {
+        List<Integer> open = run.reachableNodeIds();
+        SiegeNode only = open.size() == 1 ? run.nodeById(open.get(0)) : null;
+        if (only != null) only.setRevealed(true);
+    }
+
+    private static Set<SiegeNode> onward(SiegeRun run, Set<SiegeNode> from) {
+        Set<SiegeNode> out = new LinkedHashSet<>();
+        for (SiegeNode node : from) out.addAll(nodes(run, node.getNext()));
+        return out;
+    }
+
+    private static Set<SiegeNode> nodes(SiegeRun run, List<Integer> ids) {
+        Set<SiegeNode> out = new LinkedHashSet<>();
+        for (int id : ids) {
+            SiegeNode node = run.nodeById(id);
+            if (node != null) out.add(node);
+        }
+        return out;
+    }
+
+    /**
+     * True while this Land still has a card to turn; an old save's map never does. The
+     * party's own row counts, since a side road runs along it.
+     */
     static boolean landIsDark(SiegeRun run) {
         int land = run.getBossKills();
         SiegeNode here = run.currentNode();
         int row = here == null || landOf(here) != land ? -1 : here.getRow();
-        return run.getMap().stream().anyMatch(n -> landOf(n) == land && n.getRow() > row && !n.isRevealed());
+        return run.getMap().stream().anyMatch(n -> landOf(n) == land && n.getRow() >= row && !n.isRevealed());
     }
 
     /** True when any stop still ahead is face-down, in this Land or a later one. */
@@ -131,7 +151,7 @@ final class SiegeWatch {
         SiegeNode here = run.currentNode();
         int row = here == null ? -1 : here.getRow();
         return run.getMode() == RunMode.ENDLESS
-                || run.getMap().stream().anyMatch(n -> n.getRow() > row && !n.isRevealed());
+                || run.getMap().stream().anyMatch(n -> n.getRow() >= row && !n.isRevealed());
     }
 
     /** The living warband member at home in this Land: it lights the first lantern for free. */

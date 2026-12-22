@@ -41,7 +41,7 @@ final class SiegeTuning {
     static final int LANTERN_TRIM_OIL = 2;
     /** What a caravan charges for one oil. */
     static final int LANTERN_OIL_COST = 15;
-    /** Rows of face-down cards one lantern turns over. */
+    /** Steps ahead of the party one lantern turns cards over. */
     static final int LANTERN_REACH = 2;
     /** Gold for the first step into the dark, and how much each further one in a row adds. */
     static final int DARK_STEP_GOLD = 8;
@@ -62,6 +62,16 @@ final class SiegeTuning {
     static final double ROAD_FOE_SCALAR = 1.08;
     /** Percent chance a mid-Land fight is an Elite, by row within the Land. */
     private static final int[] ELITE_SHARE_BY_ROW = { 0, 0, 12, 22, 30, 25 };
+
+    /**
+     * The average warband level each Land's boss expects: the level at which the test bot
+     * beat it nine times in ten. One level short cost it 10 to 40 points, most of all at
+     * the last boss. Shown on a shortcut and in the boss's tray, never enforced.
+     */
+    private static final int[] BOSS_LEVEL = { 2, 3, 5 };
+
+    /** The level to aim for before this Land's boss, or 0 past the Lands that were measured. */
+    static int bossLevel(int land) { return land < BOSS_LEVEL.length ? BOSS_LEVEL[land] : 0; }
 
     static int eliteShare(int rowInLand) {
         return rowInLand < 0 || rowInLand >= ELITE_SHARE_BY_ROW.length ? 0 : ELITE_SHARE_BY_ROW[rowInLand];

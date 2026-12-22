@@ -16,6 +16,11 @@ body.siege-fab {
   --sfab-tray-w: calc(
     2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, 210px)
     + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+  /* The line under the FAB needs its own strip below the button's ring, or the ring
+     cuts its middle out. A home indicator already leaves that room. */
+  --sfab-hint-h: 15px;
+  --sn-fab-bottom: max(calc(var(--sfab-hint-h) + var(--sn-flank-r, 36px) + 3px - var(--sn-fab-size) / 2), calc(13px + env(safe-area-inset-bottom, 0px)));
+  --sn-dock-h: calc(var(--sn-fab-bottom) + var(--sn-fab-size) / 2 + var(--sn-flank-h) / 2 + 8px);
   --sfab-rim: #d9b45f;
   --sfab-surface: linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
 }
@@ -453,7 +458,7 @@ body.siege-fab.sfab-detail-open[data-screen="mapScreen"] .map-bottom { visibilit
 .sfab-riskbox > span { display: flex; gap: 3px; }
 .sfab-risk { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #ff8a52; border-radius: 50%; }
 .sfab-risk.on { background: #ff8a52; box-shadow: 0 0 5px rgba(255, 138, 82, .7); }
-.sfab-leads { margin: 0; color: #aeb3d8; font: 800 10px/1.3 system-ui, sans-serif; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
+.sfab-leads { margin: 0; color: #c3c7e6; font: 700 12px/1.35 system-ui, sans-serif; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {
   .sfab-tray { animation: none; }
@@ -1100,6 +1105,7 @@ body.siege-fab[data-screen="mapScreen"] .siege-topbar #runMenuBtn { display: non
 @media (min-width: 600px) and (orientation: portrait) {
   body.siege-fab {
     --sfab-k: 1.3;
+    --sfab-hint-h: 19px;
     --sn-fab-size: 80px;
     --sn-flank-h: 70px;
     --sn-flank-r: 45px;

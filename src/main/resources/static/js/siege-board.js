@@ -121,6 +121,8 @@
     } else {
       what = n.sealed ? 'Sealed battle, was ' + (n.sealedOver || 'a stop') : n.label;
     }
+    var kind = n.reachable && B.here ? roadKind(B.here, n) : '';
+    if (kind) what += kind === 'pass' ? ' Shortcut: skips a stop.' : ' Side road: one stop more.';
     if (n.current) return 'You are here: ' + what;
     if (n.cleared) return 'Cleared: ' + what;
     return (n.reachable ? 'Open path: ' : '') + what;
@@ -209,10 +211,14 @@
         if (!to) return;
         var walked = n.cleared && (to.current || to.cleared);
         var open = (n.current && to.reachable);
+        var kind = roadKind(n, to);
+        // A dark casing under the two odd roads keeps them clear of the Land's art.
+        if (kind) make('path', { d: road(lay.pos(n), lay.pos(to), lay.wide), 'class': 'map-casing' }, edgeLayer);
         B.edges[n.id + '>' + toId] = make('path', {
           d: road(lay.pos(n), lay.pos(to), lay.wide),
-          'class': 'map-edge' + (walked ? ' walked' : '') + (open ? ' open' : '') + (!walked && !open && !(ahead[n.id] && ahead[toId]) ? ' off' : '')
+          'class': 'map-edge' + (walked ? ' walked' : '') + (open ? ' open' : '') + (!walked && !open && !(ahead[n.id] && ahead[toId]) ? ' off' : '') + (kind ? ' is-' + kind : '')
         }, edgeLayer);
+        if (kind) arrows(edgeLayer, lay.pos(n), lay.pos(to), kind, lay.size, walked ? ' walked' : open ? ' open' : !(ahead[n.id] && ahead[toId]) ? ' off' : '');
       });
     });
     // Before the first step, thread the start to each opening stop.
@@ -246,6 +252,46 @@
     if (wide) { var mx = (a.x + b.x) / 2; return 'M' + a.x + ' ' + a.y + ' C ' + mx + ' ' + a.y + ', ' + mx + ' ' + b.y + ', ' + b.x + ' ' + b.y; }
     var my = (a.y + b.y) / 2;
     return 'M' + a.x + ' ' + a.y + ' C ' + a.x + ' ' + my + ', ' + b.x + ' ' + my + ', ' + b.x + ' ' + b.y;
+  }
+
+  /** '' for an ordinary road, 'pass' for one that skips a row, 'side' for one along its own row. */
+  function roadKind(from, to) {
+    return !from || !to ? '' : to.row === from.row + 2 ? 'pass' : to.row === from.row ? 'side' : '';
+  }
+
+  /** Two arrowheads halfway along: where the pass slips between two cards, or in the gap a side road crosses. */
+  function arrows(parent, a, b, kind, size, cls) {
+    var turn = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    make('path', {
+      d: kind === 'pass' ? 'M-6-5.500L0 0L-6 5.500M0-5.500L6 0L0 5.500' : 'M-3-5L3 0L-3 5',
+      transform: at((a.x + b.x) / 2, (a.y + b.y) / 2) + ' rotate(' + turn.toFixed(1) + ') scale(' + Math.min(1.35, Math.max(0.9, size)).toFixed(2) + ')',
+      'class': 'map-arrow is-' + kind + cls
+    }, parent);
+  }
+
+  /**
+   * Fewest and most stops from here to the boss, the boss counted: from a stop, the ones
+   * after it; from the party, the ones still to walk.
+   */
+  function stopsLeft(byId, ids) {
+    var known = {};
+    function from(id) {
+      if (known[id]) return known[id];
+      var n = byId[id], out = { min: 1, max: 1 };
+      var on = n && n.type !== 'BOSS' ? (n.next || []).filter(function (k) { return byId[k]; }).map(from) : [];
+      if (on.length) {
+        out = {
+          min: 1 + Math.min.apply(null, on.map(function (o) { return o.min; })),
+          max: 1 + Math.max.apply(null, on.map(function (o) { return o.max; }))
+        };
+      }
+      return (known[id] = out);
+    }
+    var all = (ids || []).filter(function (id) { return byId[id]; }).map(from);
+    return all.length ? {
+      min: Math.min.apply(null, all.map(function (o) { return o.min; })),
+      max: Math.max.apply(null, all.map(function (o) { return o.max; }))
+    } : null;
   }
 
   function drawDefs(svg, lay) {
@@ -544,15 +590,15 @@
     return HELM.filter(function (h) { return h.of === name; })[0] || HELM[tier * 3];
   }
   var LINES = {
-    'Squire Odo': { greet: 'Cozy fires out here. Shame about them.', dark: 'You did not even look!', seal: 'No bed for you.', keep: 'I will save this one.', wide: 'Hey. No fair, a lamp.', broken: 'I only had so many!', near: 'Um. You got here fast.' },
-    'Dame Cressida': { greet: 'Rest while you can, dear.', dark: 'Brave. Or tired?', seal: 'That camp is mine now.', keep: 'This seal I shall wear.', wide: 'Do mind the oil.', broken: 'Careless of me.', near: 'You look exhausted.' },
-    'The Hollow Warden': { greet: 'No hearth burns on my road.', dark: 'The dark walks with you.', seal: 'The fire goes out.', keep: 'I keep what you give.', wide: 'Light. How it itches.', broken: 'One less candle to snuff.', near: 'Come in from the cold.' },
-    'Squire Vex': { greet: 'Finders keepers, right?', dark: 'Ooh, risky!', seal: 'Dibs on that one!', keep: 'Shiny. Keeping it.', wide: 'Aw, you peeked.', broken: 'Give that back!', near: 'I spent it all already.' },
-    'The Fallen Knight': { greet: 'All that glitters here was mine.', dark: 'I fell the same way.', seal: 'You will not have it.', keep: 'Another scar to wear.', wide: 'Look closely, then.', broken: 'It was never worth much.', near: 'Show me how you hold a blade.' },
-    'Umbral Titan': { greet: 'I count every coin you miss.', dark: 'You step inside my shadow.', seal: 'Mine.', keep: 'I grow.', wide: 'Small light.', broken: 'You chip at a mountain.', near: 'Now I stand up.' },
-    'Squire Bram': { greet: 'I will just stand in the way.', dark: 'Oof. Mind your feet.', seal: 'Not that way either!', keep: 'I will hold on to this.', wide: 'Fine, look around.', broken: 'You walked right through it?', near: 'Last gate. It is me.' },
-    'Ser Malachar': { greet: 'Every road here ends at me.', dark: 'Blind. Good.', seal: 'That road is closed.', keep: 'A plate for my armor.', wide: 'See what waits, then.', broken: 'You prefer the hard way.', near: 'No more forks.' },
-    'Siegelord Vareth': { greet: 'I have watched longer marches fail.', dark: 'You trust the dark. So do I.', seal: 'Closed, by my hand.', keep: 'Your nerve, on my shoulders.', wide: 'Burn it all. It ends the same.', broken: 'Then I shall do it myself.', near: 'Kneel, or draw.' }
+    'Squire Odo': { greet: 'Cozy fires out here. Shame about them.', dark: 'You did not even look!', seal: 'No bed for you.', keep: 'I will save this one.', wide: 'Hey. No fair, a lamp.', broken: 'I only had so many!', pass: 'Skipping? I wanted to nap first.', near: 'Um. You got here fast.' },
+    'Dame Cressida': { greet: 'Rest while you can, dear.', dark: 'Brave. Or tired?', seal: 'That camp is mine now.', keep: 'This seal I shall wear.', wide: 'Do mind the oil.', broken: 'Careless of me.', pass: 'In such a hurry, dear?', near: 'You look exhausted.' },
+    'The Hollow Warden': { greet: 'No hearth burns on my road.', dark: 'The dark walks with you.', seal: 'The fire goes out.', keep: 'I keep what you give.', wide: 'Light. How it itches.', broken: 'One less candle to snuff.', pass: 'You run toward the cold.', near: 'Come in from the cold.' },
+    'Squire Vex': { greet: 'Finders keepers, right?', dark: 'Ooh, risky!', seal: 'Dibs on that one!', keep: 'Shiny. Keeping it.', wide: 'Aw, you peeked.', broken: 'Give that back!', pass: 'Ha! All that loot, left for me.', near: 'I spent it all already.' },
+    'The Fallen Knight': { greet: 'All that glitters here was mine.', dark: 'I fell the same way.', seal: 'You will not have it.', keep: 'Another scar to wear.', wide: 'Look closely, then.', broken: 'It was never worth much.', pass: 'I hurried once too.', near: 'Show me how you hold a blade.' },
+    'Umbral Titan': { greet: 'I count every coin you miss.', dark: 'You step inside my shadow.', seal: 'Mine.', keep: 'I grow.', wide: 'Small light.', broken: 'You chip at a mountain.', pass: 'Less of you to crush.', near: 'Now I stand up.' },
+    'Squire Bram': { greet: 'I will just stand in the way.', dark: 'Oof. Mind your feet.', seal: 'Not that way either!', keep: 'I will hold on to this.', wide: 'Fine, look around.', broken: 'You walked right through it?', pass: 'Hey, that is not the long way!', near: 'Last gate. It is me.' },
+    'Ser Malachar': { greet: 'Every road here ends at me.', dark: 'Blind. Good.', seal: 'That road is closed.', keep: 'A plate for my armor.', wide: 'See what waits, then.', broken: 'You prefer the hard way.', pass: 'Good. Come to me sooner.', near: 'No more forks.' },
+    'Siegelord Vareth': { greet: 'I have watched longer marches fail.', dark: 'You trust the dark. So do I.', seal: 'Closed, by my hand.', keep: 'Your nerve, on my shoulders.', wide: 'Burn it all. It ends the same.', broken: 'Then I shall do it myself.', pass: 'Haste. The last mistake of many.', near: 'Kneel, or draw.' }
   };
   var spoken = '';
 
@@ -626,6 +672,12 @@
 
   window.SiegeBoard = {
     render: render, walk: walk, comeBack: comeBack, light: light, dark: dark,
+    roadTo: function (id) { return B ? roadKind(B.here, B.byId[id]) : ''; },
+    /** Stops to the boss from where the party stands, or counted from one of the stops ahead. */
+    stopsLeft: function (id) {
+      if (!B) return null;
+      return stopsLeft(B.byId, id != null ? [id] : B.nodes.filter(function (n) { return n.reachable; }).map(function (n) { return n.id; }));
+    },
     showReach: showReach, clearOf: clearOf, say: say, lookAt: lookAt, signs: SIGNS, tint: TINT,
     /** Where a stop sits, for tests and for scrolling to it. */
     posOf: function (id) { var n = B && B.byId[id]; return n ? B.lay.pos(n) : null; },

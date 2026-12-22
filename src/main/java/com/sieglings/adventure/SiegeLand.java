@@ -97,18 +97,22 @@ public record SiegeLand(String id, String name, String kind, List<Element> eleme
 
     /** Only the newly entered segment is themed; preserve ids, edges and boss/rest anchors. */
     void themeMap(SiegeRun run, int segment, Random rng) {
+        int across = (int) run.getMap().stream()
+                .filter(n -> n.getRow() == segment * SiegeContentService.SEGMENT_ROWS + 1).count();
+        // At either end of the first dark row, so its place does not give the card away.
+        int featureCol = rng.nextBoolean() ? 0 : across - 1;
         for (int i = 0; i < run.getMap().size(); i++) {
             SiegeNode n = run.getMap().get(i);
             if (n.getRow() / SiegeContentService.SEGMENT_ROWS != segment || n.isCleared() || n.isSealed()) continue;
             int row = n.getRow() % SiegeContentService.SEGMENT_ROWS;
             NodeType type = n.getType();
-            if ((row == 1 && n.getCol() == 0) || (row > 1 && row < SiegeContentService.SEGMENT_ROWS - 2
+            if ((row == 1 && n.getCol() == featureCol) || (row > 1 && row < SiegeContentService.SEGMENT_ROWS - 2
                     && type == NodeType.BATTLE && rng.nextInt(100) < FEATURE_PCT)) type = feature;
             String label = type == feature ? featureName : n.getLabel();
             // A Rift re-themes a Land the party is already crossing: what is turned over or sealed stays so.
             run.getMap().set(i, n.retyped(type, label));
         }
-        SiegeContentService.balanceRows(run.getMap(), segment * SiegeContentService.SEGMENT_ROWS, rng);
+        SiegeContentService.partNeighbours(run.getMap(), segment * SiegeContentService.SEGMENT_ROWS, rng);
     }
 
     SiegeContentService.EventDef event() {

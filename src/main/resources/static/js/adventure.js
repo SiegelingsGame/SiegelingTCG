@@ -129,6 +129,8 @@
   var NODE_TINT = { BATTLE: '#8fa3bf', ELITE: '#ff6e6e', REST: '#7ee787', TREASURE: '#ffd066', BROKER: '#c896ff', SMITH: '#e0935a', CARAVAN: '#ff9d6b', EVENT: '#ffc95a', RIFT: '#5eead4', BOSS: '#ff9a3c' };
   // What the lantern's cards say before they turn over (js/siege-board.js draws the same signs).
   var SIGN_TINT = { BLADES: '#ff8f7a', HEARTH: '#ffb454', STRANGE: '#c896ff', UNKNOWN: '#8fa3bf' };
+  // The ribbon under a stop's name, where the name alone already says "Skirmish" or "Rift".
+  var NODE_KIND = { BATTLE: 'Battle', ELITE: 'Hard battle', REST: 'Heal or shop', TREASURE: 'Loot', EVENT: 'A choice', RIFT: 'Portal', BROKER: 'Recruits', SMITH: 'Upgrades', CARAVAN: 'Shop', BOSS: 'Boss' };
   // One line per emblem, shown in the map key (🗝️ Key on the map HUD). Kept
   // beside NODE_ICON so a new node type is obvious when it has no entry here.
   var NODE_LEGEND = [
@@ -150,8 +152,10 @@
     ['STRANGE', 'Strange', 'Face-down. An event, a cache or a rift.']
   ];
   var MAP_RULE_LEGEND = [
-    ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two rows. Elites, caravans and camps have oil. Each new Land adds one.'],
-    ['dark', 'Step in the dark', 'Walking onto a face-down card pays gold at once, more for each one in a row. A fight you walk into blind also offers an item.'],
+    ['pass', 'Shortcut', 'Skips a stop. You give up that stop\'s XP, gold and drops. It always leads to a card you can see.'],
+    ['side', 'Side road', 'One stop more before you move up: another chance at XP, gold and drops.'],
+    ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two steps. Elites, caravans and camps have oil. Each new Land adds one.'],
+    ['foot', 'Step in the dark', 'Walking onto a face-down card pays gold at once, more for each one in a row. A fight you walk into blind also offers an item.'],
     ['seal', 'Seal', 'Every step in the dark gives the boss a seal. It makes the boss tougher, and it turns a stop ahead into an ambush. Win that ambush to break the seal and take the item inside.']
   ];
   var NODE_STATE_LEGEND = [
@@ -3338,7 +3342,7 @@
     if (!icons) icons = land.kind === 'BADLANDS' ? '🌋' : '💎';
     banner.innerHTML = '<span class="land-emblem" aria-hidden="true">' + icons + '</span>' +
       '<span class="land-copy"><span class="land-eyebrow">LAND ' + ((run.landSegment || 0) + 1) + ' · ' + esc(land.kind) + '</span>' +
-      '<strong>' + esc(land.name) + '</strong><span class="land-summary">' + esc(land.feature) + ' · ' + esc(land.terrain) + '</span></span>' +
+      '<strong>' + esc(land.name) + '</strong><span class="land-summary">' + esc(run.landRoads || land.feature) + ' · ' + esc(land.terrain) + '</span></span>' +
       '<span class="land-more">Details <span aria-hidden="true">↗</span></span>';
     banner.setAttribute('aria-label', land.name + ', ' + land.kind + ' land. View terrain and encounter effects.');
   }
@@ -3399,7 +3403,7 @@
     $('ltEmblem').textContent = icons;
     $('ltKind').textContent = 'Land ' + ((run.landSegment || 0) + 1) + ' · ' + land.kind;
     $('ltName').textContent = land.name;
-    $('ltSummary').textContent = [land.feature, land.terrain].filter(Boolean).join(' · ');
+    $('ltSummary').textContent = [run.landRoads, land.feature, land.terrain].filter(Boolean).join(' · ');
     $('ltRule').textContent = land.effect || '';
     $('ltRule').classList.toggle('hidden', !land.effect);
     // Restart the keyframes: a second crossing in one run reuses this node.
@@ -3544,6 +3548,7 @@
     if (state.busy) return; state.busy = true;
     var board = window.SiegeBoard;
     $('sfabMapHint').textContent = '';
+    if (board.roadTo(nodeId) === 'pass') board.say('pass');
     var walked = board.walk(nodeId);
     api('/api/siege/node/enter', { method: 'POST', body: { token: token(), nodeId: nodeId } })
       .then(function (run) {
@@ -4560,7 +4565,7 @@
         return '<div class="legend-row"><span class="legend-mark is-sign" style="--node-tint:' + SIGN_TINT[row[0]] + '">' + window.SiegeBoard.signSvg(row[0]) + '</span>' +
           '<span class="legend-copy"><b>' + esc(row[1]) + '</b><i>' + esc(row[2]) + '</i></span></div>';
       }).join('') + MAP_RULE_LEGEND.map(function (row) {
-        return '<div class="legend-row"><span class="legend-mark is-rule">' + (row[0] === 'lantern' ? SFAB_ICON.lantern : row[0] === 'dark' ? SFAB_ICON.foot : '<i class="mw-seal"></i>') + '</span>' +
+        return '<div class="legend-row"><span class="legend-mark is-rule is-' + row[0] + '">' + (SFAB_ICON[row[0]] || '<i class="mw-seal"></i>') + '</span>' +
           '<span class="legend-copy"><b>' + esc(row[1]) + '</b><i>' + esc(row[2]) + '</i></span></div>';
       }).join('') + emblems;
     }
@@ -9002,7 +9007,8 @@
     syncMapDockWings();
     var tips = [
       ['The road', 'The map branches. A gold ring is a stop you can take: tap the card, then Travel. A check on a faded card means that stop is already cleared.'],
-      ['Light and dark', 'Most cards lie face-down and show only a sign: Blades, Hearth or Strange. Light the lantern (on the knight button\'s rim) to turn over the cards on your paths in the next two rows. Or step in unlit: it pays gold at once, and the boss takes a seal.'],
+      ['Long and short roads', 'Every Land has a road of 6 stops to its boss and one of 9 or 10. A green double arrow is a shortcut: it skips a stop, and you give up that stop\'s XP, gold and drops. A blue arrow is a side road: one stop more before you move up. Take a short one to get out while you are hurt, and a long one to arrive stronger.'],
+      ['Light and dark', 'Most cards lie face-down and show only a sign: Blades, Hearth or Strange. Light the lantern (on the knight button\'s rim) to turn over the cards on your paths in the next two steps. Or step in unlit: it pays gold at once, and the boss takes a seal.'],
       ['Seals', 'Each seal makes the boss tougher, and closes a stop ahead with an ambush. Win that ambush to break the seal and take the item inside. Tap the boss\'s eyes to see which stops it likes to seal.'],
       ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
       ['Stops', 'Battles and elite sieges pay gold, experience and a reward. Rest heals, upgrades a card or sells camp stock. A cache is dug for loot. The broker hires, the smith forges and the caravan trades. An event asks you to choose. A rift can drop you in another Land, or you can walk past it. The crowned stop is the boss.'],
@@ -9048,6 +9054,9 @@
     bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
     deck: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/></svg>',
     discard: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    pass: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V13M6 12l6-6 6 6M6 6.500l6-6 6 6"/></svg>',
+    side: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h18M13 5l7 7-7 7"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2.500 20h19zM12 10v4.500M12 17.300v.2"/></svg>',
     lantern: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0M7 8h10M8 8l-1 10h10L16 8M6 21h12"/><path class="sfab-flame" d="M12 10.5c.6 1.600 1.900 2.100 1.900 3.700a1.900 1.900 0 0 1-3.800 0c0-1.300 1.300-1.900 1.900-3.700z"/></svg>',
     foot: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h5v8l6 3a3 3 0 0 1 2 3v2H6z"/><path d="M6 16h13"/></svg>'
   };
@@ -9248,7 +9257,34 @@
     syncMapDockWings();
     $('sfabMapHint').textContent = node ? (node.type === 'HIDDEN' ? 'Step in, or light it first?' : node.sealed ? 'Break the seal?'
       : 'Travel to ' + (node.type === 'BOSS' && run.watcher ? run.watcher.name : node.label) + '?')
-      : ($('mapHint').textContent || 'Choose your path') + (run.checkpoint ? ' · saved' : '');
+      : ($('mapHint').textContent || 'Choose your path') + bossDistance(run);
+  }
+
+  /** " · Boss in 4 to 7 stops": how far every road still open runs, so the player can choose a length. */
+  function bossDistance(run) {
+    var left = run.watcher && window.SiegeBoard.stopsLeft();
+    return !left ? '' : left.max === 1 ? ' · Boss next' : ' · Boss in ' + span(left) + ' stops';
+  }
+  function span(left) { return left.min === left.max ? String(left.min) : left.min + ' to ' + left.max; }
+
+  /** The warning a short road owes the player; empty when the warband is up to this boss. */
+  function levelWarning(run) {
+    var w = run.watcher || {};
+    if (!w.levelAim || w.warbandLevel >= w.levelAim) return '';
+    return '<div class="sfab-road is-warn">' + SFAB_ICON.warn + '<span><b>Your warband is level ' + w.warbandLevel + '</b>' +
+      '<small>Aim for level ' + w.levelAim + ' before this boss.</small></span></div>';
+  }
+
+  /** What the road to this stop does to the length, and what a short one gives up. */
+  function roadHtml(n, run) {
+    var kind = window.SiegeBoard.roadTo(n.id);
+    if (kind === 'pass') {
+      return '<div class="sfab-road is-pass">' + SFAB_ICON.pass + '<span><b>Shortcut: skips 1 stop</b>' +
+        '<small>You give up that stop\'s XP, gold and drops.</small></span></div>' + levelWarning(run);
+    }
+    // A face-down card's tray already holds the two prices and the lantern, so there it is one line.
+    return kind !== 'side' ? '' : '<div class="sfab-road is-side">' + SFAB_ICON.side + '<span><b>Side road: 1 stop more</b>' +
+      (n.type === 'HIDDEN' ? '' : '<small>Another chance at XP, gold and drops before you move up.</small>') + '</span></div>';
   }
 
   /**
@@ -9303,7 +9339,7 @@
           '<span class="sfab-ribbon"><span>' + lamp.oil + ' of ' + lamp.max + ' oil</span>' + (lamp.scout ? '<span>1 free light</span>' : '') + '</span></span>' +
         '<span class="sfab-riskbox"><em>Oil</em>' + oilPips(lamp) + '</span></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + (n ? 'Turns over ' + n + (n === 1 ? ' card' : ' cards') : 'Nothing left to turn over from here') + '</div>' +
-        '<div class="sfab-move-desc">' + (n ? 'The glowing cards: everything on your paths in the next two rows.' : 'Every card the light would reach is already face-up.') + '</div>' +
+        '<div class="sfab-move-desc">' + (n ? 'The glowing cards: everything on your paths in the next two steps.' : 'Every card the light would reach is already face-up.') + '</div>' +
         (lamp.scout ? '<div class="sfab-move-adv">◆ ' + esc(lamp.scout.name) + ' comes from this Land and scouts once for free.</div>' : '') + '</div>' +
       '<p class="sfab-tip">More oil: beat an Elite, buy it from a caravan, trim the lamp at camp instead of resting, or reach the next Land.</p>';
     window.SiegeBoard.showReach(lamp.reach);
@@ -9313,7 +9349,7 @@
 
   /** The boss's tray, from a tap on its eyes: who it is, what it seals, and what its seals are worth. */
   function renderWatcherMenu() {
-    var w = state.run && state.run.watcher, host = $('mapMenu');
+    var run = state.run, w = run && run.watcher, host = $('mapMenu');
     if (!host || !w) return;
     sfab.mapView = 'watcher';
     var held = w.seals ? '+' + w.seals * w.sealHealthPct + '% health and +' + w.seals * w.sealAttack + ' attack when you meet' : 'No seals yet. It fights as it is.';
@@ -9324,7 +9360,7 @@
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(held) + '</div>' +
         '<div class="sfab-move-desc">Every step onto a face-down card gives it one more seal: +' + w.sealHealthPct + '% health and +' + w.sealAttack + ' attack.</div></div>' +
       '<div class="sfab-move"><div class="sfab-move-eff">' + esc(w.name + ' ' + w.habitText) + '.</div>' +
-        '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>';
+        '<div class="sfab-move-desc">A sealed stop becomes an ambush. Win it to break the seal and take the item inside. There is always another road.</div></div>' + levelWarning(run);
   }
 
   function onMapNodeTap(n, byKeyboard) {
@@ -9359,23 +9395,35 @@
     return n.type === 'HIDDEN' ? window.SiegeBoard.signs[n.sign].name + ' card' : n.sealed ? 'Sealed battle' : n.label;
   }
 
+  /** The stops a road leads to, each name once: "2 Hearth cards · Skirmish". */
+  function stopNames(stops) {
+    var count = {};
+    stops.forEach(function (m) { var name = stopName(m); count[name] = (count[name] || 0) + 1; });
+    return Object.keys(count).map(function (name) { return esc(count[name] > 1 ? count[name] + ' ' + name + 's' : name); }).join(' · ');
+  }
+
   /** A face-down card's tray: what it might be, the light instead, and the price of not looking. */
   function darkPreviewHtml(n, run) {
     var lamp = run.lantern || { reach: [], oil: 0 }, w = run.watcher || {}, sign = window.SiegeBoard.signs[n.sign];
     var foe = w.name || 'The boss';
+    // The board holds two sealed stops at most; past that the boss only wears the seal.
+    var here = run.landSegment || 0, rows = run.landSegmentRows || 8;
+    var sealsUp = (run.map || []).filter(function (m) { return m.sealed && !m.cleared && Math.floor(m.row / rows) === here; }).length >= (w.sealsOnBoard || 2);
     return '<div class="sfab-plate">' +
         '<span class="sfab-sigil sfab-sigil-line">' + window.SiegeBoard.signSvg(n.sign) + '</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(sign.name) + ', face-down</b>' +
           '<span class="sfab-ribbon"><span>' + esc(sign.odds) + '</span></span></span></div>' +
       '<div class="sfab-deal">' +
         '<span class="is-gain"><em>You gain</em><b>🪙 +' + lamp.darkGold + ' now</b>' + (n.sign === 'BLADES' ? '<small>and an extra item to pick from if you win</small>' : '<small>more for each dark step in a row</small>') + '</span>' +
-        '<span class="is-cost"><em>' + esc(foe) + ' gains</em><b><i class="mw-seal"></i> 1 seal</b><small>+' + w.sealHealthPct + '% health, +' + w.sealAttack + ' attack, and it seals a stop ahead</small></span>' +
+        '<span class="is-cost"><em>' + esc(foe) + ' gains</em><b><i class="mw-seal"></i> 1 seal</b><small>+' + w.sealHealthPct + '% health, +' + w.sealAttack + ' attack' + (sealsUp ? '' : ', and it may seal a stop ahead') + '</small></span>' +
       '</div>' +
       '<button type="button" class="sfab-lightrow" id="previewLightBtn"' + (lamp.canLight ? '' : ' aria-disabled="true"') + '>' + SFAB_ICON.lantern +
-        '<span><b>' + (lamp.canLight ? 'Light the lantern instead' : 'The lantern is dry') + '</b><small>' +
+        '<span><b>' + (lamp.canLight ? 'Light it first' : 'The lantern is dry') + '</b><small>' +
           (lamp.canLight ? 'Turns over the ' + lamp.reach.length + (lamp.reach.length === 1 ? ' glowing card' : ' glowing cards') : 'Elites, caravans and camps have oil') + '</small></span>' +
         '<em>' + (lamp.scout ? 'Free' : '1 oil') + '</em></button>';
   }
+
+  function sameWord(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
 
   function renderNodePreview(n) {
     var run = state.run;
@@ -9391,19 +9439,21 @@
     var boss = n.type === 'BOSS' && run.watcher ? run.watcher : null;
     var panel = $('nodePreview');
     panel.style.setProperty('--sfab-el', (hidden ? SIGN_TINT[n.sign] : n.sealed ? '#ff8f7a' : NODE_TINT[n.type]) || '#8fa3bf');
+    var left = n.type === 'BOSS' || !run.watcher ? null : window.SiegeBoard.stopsLeft(n.id);
     panel.innerHTML = (hidden ? darkPreviewHtml(n, run) :
       '<div class="sfab-plate">' +
         '<span class="sfab-sigil">' + pxIcon('node:' + n.type, NODE_ICON[n.type] || '•') + '</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(n.sealed ? 'Sealed stop' : boss ? boss.name : n.label) + '</b>' +
-          '<span class="sfab-ribbon"><span>' + esc(n.sealed ? 'Was ' + (n.sealedOver || 'open') : legend[1]) + '</span>' + (n.cleared ? '<span>Cleared</span>' : '') + '</span></span>' +
+          '<span class="sfab-ribbon"><span>' + esc(n.sealed ? 'Ambush' : sameWord(legend[1], n.label) ? NODE_KIND[n.type] || legend[1] : legend[1]) + '</span>' + (n.cleared ? '<span>Cleared</span>' : '') + '</span></span>' +
         '<span class="sfab-riskbox" aria-label="Risk ' + risk + ' of 3"><em>Risk</em><span>' + riskPips + '</span></span>' +
       '</div>' +
       '<div class="sfab-move"><div class="sfab-move-desc">' + (n.sealed
-        ? 'An ambush: the enemy strikes first. Win to break the seal. You take the item inside, and ' + esc((run.watcher && run.watcher.name) || 'the boss') + ' loses that seal’s strength.'
+        ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal. You take the item inside, and ' + esc((run.watcher && run.watcher.name) || 'the boss') + ' loses that seal’s strength.'
         : esc(legend[2] || 'An unmarked stop.') + (boss && boss.seals
           ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '')) + '</div></div>') +
+      roadHtml(n, run) +
       // Past the boss lies another Land, which nobody has seen yet.
-      (next.length && n.type !== 'BOSS' ? '<p class="sfab-leads">Leads to ' + next.slice(0, 3).map(function (m) { return esc(stopName(m)); }).join(' · ') + '</p>' : '');
+      (next.length && n.type !== 'BOSS' ? '<p class="sfab-leads' + (hidden ? ' is-dark' : '') + '">' + (left && left.max > 2 ? 'Boss ' + span({ min: left.min - 1, max: left.max - 1 }) + ' stops on. ' : '') + 'Leads to ' + stopNames(next) + '</p>' : '');
     panel.classList.remove('hidden');
     document.body.classList.add('sfab-previewing');
     var travel = $('nodeTravelBtn');
