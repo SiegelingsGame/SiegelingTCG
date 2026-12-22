@@ -605,8 +605,16 @@
     });
   }
 
+  /**
+   * Stops of a fresh server state, as the table knows them. The server counts rows from the
+   * start of the run and the table from the start of the Land, so each keeps the row it was
+   * drawn on; without that nothing past Land 1 has a place. A stop not on the table is left out.
+   */
   function pick(run, ids) {
-    return (ids || []).map(function (id) { return (run.map || []).filter(function (n) { return n.id === id; })[0]; }).filter(Boolean);
+    return (ids || []).map(function (id) {
+      var n = (run.map || []).filter(function (m) { return m.id === id; })[0], drawn = B && B.byId[id];
+      return n && drawn ? Object.assign({}, n, { row: drawn.row }) : null;
+    }).filter(Boolean);
   }
 
   /** On a short phone the board scrolls: bring a sealed stop up before the stamp lands. */

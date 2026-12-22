@@ -13,7 +13,13 @@
 //   - a scout turns over one card it knows for free, once; a lit fight starts with the shield it promised;
 //   - every stop is left by the dock's right wing, with nothing under the dock;
 //   - every control is in the dock, 44px or more, and the page never scrolls;
-//   - the keyboard and reduced motion both get through a step.
+//   - the keyboard and reduced motion both get through a step;
+//   - in Land 2, whose rows the server counts on from Land 1, a scout, a dark step's gold and its
+//     seal all land on their own cards;
+//   - on the way there, the camp shows its trader and the boss's line covers no other words.
+//
+//   SIEGE_SIZES=phone,desktop         only these sizes
+//   SIEGE_PART=land1 or land2         only that half
 const assert = require('assert');
 const path = require('path');
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
@@ -284,12 +290,175 @@ async function check(browser, size) {
   console.log('ok  ' + size.name + ' ' + size.width + 'x' + size.height);
 }
 
+/**
+ * Lets the API walk the run on, all inside the page so a Land takes seconds, until the open road
+ * holds a stop `want` accepts. Gives back that state, or null when the run was lost on the way.
+ */
+async function walkUntil(p, token, want) {
+  for (let i = 0; i < 40; i++) {
+    const s = await finishStop(p, token);
+    if (s.status !== 'ACTIVE') return null;
+    if (want(s)) return s;
+    // Healing first: a lost run only costs time.
+    const open = s.map.filter(n => n.reachable), hurt = s.party.some(a => !a.alive || a.hp < a.maxHp * 0.6);
+    const next = (hurt && open.find(n => n.type === 'REST' || n.sign === 'HEARTH')) || open.find(n => !n.sealed) || open[0];
+    await api(p, '/api/siege/node/enter', { token, nodeId: next.id });
+  }
+  return null;
+}
+
+/** Land 2: the same map, but the server's rows no longer start at 0. */
+async function checkSecondLand(browser, size) {
+  const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: !!size.touch, isMobile: !!size.touch });
+  const p = await ctx.newPage();
+  const errors = [], wrong = [];
+  // Getting here takes a whole Land, so every beat is tried before the check fails.
+  const expect = (ok, what) => { if (!ok) wrong.push(what); };
+  p.on('pageerror', e => errors.push(e.message));
+  const shot = n => SHOTS ? p.screenshot({ path: path.join(SHOTS, size.name + '-' + n + '.png') }) : null;
+  await p.goto(BASE + '/siege');
+  const roster = await api(p, '/api/siege/roster');
+  const seen = { camp: false, boss: false, scout: false, dark: false, seal: false };
+  const openPage = async (token, screen) => {
+    await p.evaluate(t => localStorage.setItem('siegeToken', t), token);
+    await p.goto(BASE + '/siege');
+    await p.click('#resumeContinueBtn');
+    await p.waitForFunction(k => document.body.dataset.screen === k, screen);
+    await p.waitForTimeout(700);
+  };
+  const tapCard = async id => {
+    await p.locator('.map-node-g[data-node-id="' + id + '"]').dispatchEvent('click');
+    await p.locator('#nodeTravelBtn').waitFor();
+    await p.waitForTimeout(400);
+  };
+  for (let run = 0; run < 6 && Object.values(seen).includes(false); run++) {
+    const token = (await api(p, '/api/siege/run/new', { knightId: 'squire-bob',
+      sieglingIds: roster.siegelings.filter(s => s.expeditionStarter).slice(0, 2).map(s => s.id) })).token;
+    const land = s => s.landSegment || 0;
+    let s = await walkUntil(p, token, s => land(s) === 1 || s.map.some(n => n.reachable && n.type === 'REST') || s.map.some(n => n.reachable && n.type === 'BOSS'));
+    // ---- a camp: whoever is trading there is in sight
+    if (s && !seen.camp && s.map.some(n => n.reachable && n.type === 'REST')) {
+      const camp = await api(p, '/api/siege/node/enter', { token, nodeId: s.map.find(n => n.reachable && n.type === 'REST').id });
+      if (camp.camp.options.some(o => /^SHOP_/.test(o.kind))) {
+        await openPage(token, 'campScreen');
+        await shot('camp');
+        const out = await p.evaluate(() => Array.from(document.querySelectorAll('.camp-service-card')).filter(n => {
+          const b = n.getBoundingClientRect();
+          return b.left < -1 || b.right > innerWidth + 1 || b.bottom > document.getElementById('sfabItemsBtn').getBoundingClientRect().top + 1;
+        }).map(n => n.getAttribute('aria-label')));
+        expect(!out.length, 'the camp shows its trader and broker without a swipe: ' + out);
+        seen.camp = true;
+      }
+    }
+    // ---- the boss opens its fight
+    s = s && await walkUntil(p, token, s => land(s) === 1 || s.map.some(n => n.reachable && n.type === 'BOSS'));
+    if (s && land(s) === 0 && !seen.boss) {
+      await openPage(token, 'mapScreen');
+      await tapCard(s.map.find(n => n.reachable && n.type === 'BOSS').id);
+      await p.evaluate(() => {
+        window.__hits = {}; window.__said = '';
+        const words = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+        const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        (function look() {
+          const line = document.querySelector('.boss-says'), banner = document.querySelector('.action-banner.show');
+          if (line) {
+            window.__said = line.textContent;
+            const box = line.getBoundingClientRect();
+            if (banner && banner !== line && over(box, banner.getBoundingClientRect())) window.__hits['battle text'] = 1;
+            document.querySelectorAll('.sp-name, .sp-hp').forEach(n => { if (over(box, words(n))) window.__hits[n.textContent] = 1; });
+          }
+          const mask = document.querySelector('.sp-mask .mw-mask');
+          if (mask && over(mask.getBoundingClientRect(), words(mask.closest('.sprite').querySelector('.sp-name')))) window.__hits['its own name'] = 1;
+          requestAnimationFrame(look);
+        })();
+      });
+      await p.click('#nodeTravelBtn');
+      await p.waitForFunction(() => window.__said, null, { timeout: 15000 });
+      await p.waitForTimeout(500);
+      await shot('boss-line');
+      await p.waitForTimeout(3500);
+      const hits = await p.evaluate(() => Object.keys(window.__hits));
+      expect(!hits.length, 'the boss\'s line and mask cover no other words: ' + hits);
+      seen.boss = true;
+    }
+    s = s && await walkUntil(p, token, s => land(s) === 1 && s.map.some(n => n.current && n.row >= 8));
+    // From here every step may be the scout, the dark step, or both.
+    for (let step = 0; s && land(s) === 1 && step < 6 && !(seen.scout && seen.dark && seen.seal); step++) {
+      const reader = !seen.scout && s.lantern && s.lantern.readers[0];
+      if (reader) {
+        await openPage(token, 'mapScreen');
+        await tapCard(reader.nodeId);
+        // The card starts to turn as the Siegeling lands: the two have to be in the same place.
+        await p.evaluate(id => {
+          const card = document.querySelector('.map-node-g[data-node-id="' + id + '"]');
+          new MutationObserver((list, me) => {
+            if (!card.classList.contains('is-turning')) return;
+            me.disconnect();
+            const a = document.querySelector('.board-scout').getBoundingClientRect(), z = card.querySelector('.bc-flip').getBoundingClientRect();
+            window.__scout = { x: a.left + a.width / 2 - z.left - z.width / 2, y: a.top + a.height / 2 - z.top - z.height / 2, w: z.width, h: z.height };
+          }).observe(card, { attributes: true, attributeFilter: ['class'] });
+        }, reader.nodeId);
+        await p.click('#previewScoutBtn');
+        await p.waitForFunction(() => window.__scout, null, { timeout: 8000 });
+        await shot('land2-scout');
+        const gap = await p.evaluate(() => window.__scout);
+        expect(Math.abs(gap.x) < gap.w / 2 && Math.abs(gap.y) < gap.h / 2, 'the scout lands on the card that turns over, not ' + gap.x.toFixed(0) + ',' + gap.y.toFixed(0) + ' from its middle');
+        seen.scout = true;
+        await p.waitForTimeout(1200);
+        s = await state(p, token);
+      }
+      const dark = s.map.find(n => n.reachable && n.type === 'HIDDEN');
+      if (dark && !(seen.dark && seen.seal)) {
+        await openPage(token, 'mapScreen');
+        await tapCard(dark.id);
+        await p.evaluate(() => {
+          window.__beats = [];
+          const svg = document.getElementById('mapSvg');
+          new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => {
+            const kind = n.classList && n.classList.contains('board-coin') ? 'gold' : n.querySelector && n.querySelector('.board-slam') ? 'seal' : null;
+            if (kind) window.__beats.push({ kind, at: (n.getAttribute('transform').match(/translate\(([^)]*)\)/) || [])[1] || '' });
+          }))).observe(svg, { childList: true, subtree: true });
+          window.__cards = {};
+          svg.querySelectorAll('.map-node-g').forEach(g => { window.__cards[g.dataset.id] = g.getAttribute('transform').slice(10, -1); });
+        });
+        const answer = p.waitForResponse(r => r.url().includes('/api/siege/node/enter'));
+        await p.click('#nodeTravelBtn');
+        const event = (await (await answer).json()).mapEvent;
+        await p.waitForFunction(k => window.__beats.length >= k, event.sealNodeId == null ? 1 : 2, { timeout: 8000 });
+        await shot(event.sealNodeId == null ? 'land2-dark' : 'land2-seal');
+        const [beats, cards] = await p.evaluate(() => [window.__beats, window.__cards]);
+        const near = (at, id, what) => {
+          const [x, y] = at.split(',').map(Number), [cx, cy] = cards[id].split(',').map(Number);
+          expect(Math.abs(x - cx) < 70 && Math.abs(y - cy) < 90, 'the ' + what + ' lands on its card: ' + at + ' for a card at ' + cards[id]);
+        };
+        near(beats.find(b => b.kind === 'gold').at, dark.id, 'gold');
+        seen.dark = true;
+        if (event.sealNodeId != null) { near(beats.find(b => b.kind === 'seal').at, event.sealNodeId, 'seal'); seen.seal = true; }
+        await p.waitForFunction(() => document.body.dataset.screen !== 'mapScreen', null, { timeout: 15000 });
+      } else await api(p, '/api/siege/node/enter', { token, nodeId: s.map.find(n => n.reachable).id });
+      s = await finishStop(p, token);
+      if (s.status !== 'ACTIVE') s = null;
+    }
+  }
+  assert.deepEqual(Object.keys(seen).filter(k => !seen[k]), [], 'every beat was met');
+  assert.deepEqual(wrong, [], 'Land 2');
+  assert.deepEqual(errors, [], 'no page errors');
+  await ctx.close();
+  console.log('ok  ' + size.name + ' Land 2');
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  const sizes = SIZES.filter(z => !process.env.SIEGE_SIZES || process.env.SIEGE_SIZES.split(',').includes(z.name));
+  const parts = { land1: check, land2: checkSecondLand };
   let failed = 0;
-  for (const size of SIZES) {
-    try { await check(browser, size); } catch (e) { failed++; console.error('FAIL ' + size.name + ': ' + e.message); }
-  }
+  // Each size plays its own run in its own browser context, so they can go side by side.
+  await Promise.all(sizes.map(async size => {
+    for (const part of Object.keys(parts)) {
+      if (process.env.SIEGE_PART && process.env.SIEGE_PART !== part) continue;
+      try { await parts[part](browser, size); } catch (e) { failed++; console.error('FAIL ' + size.name + ' ' + part + ': ' + e.message + (e.actual && e.actual.length ? '\n  ' + e.actual.join('\n  ') : '')); }
+    }
+  }));
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

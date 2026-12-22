@@ -3534,7 +3534,8 @@
 
     // Preload the next fight's map composition (orientation currently in effect)
     // so entering battle doesn't flash the fallback gradient.
-    var nextFight = nodes.find(function (n) {
+    // The arena goes by the run's own rows, so this reads run.map and not the Land's copy.
+    var nextFight = (run.map || []).find(function (n) {
       return n.reachable && (n.type === 'BATTLE' || n.type === 'ELITE' || n.type === 'BOSS');
     });
     if (nextFight) preloadBattleMap(nextFight);
