@@ -75,3 +75,64 @@ Leave the pins alone. The landmark shows 74-78% from the seal in Rootwild, Zephy
 11. **[B]** Compare each emblem's colours with its notch file in the test.
 12. **[B]** The city name is cut to "Ember…" at 320x568 with the mini-map open.
 13. **[B]** Trim the two temple approaches over 50k triangles and find the slow texture growth.
+
+## Round 2
+
+**Total: 95.0 / 100. Verdict: LOOP** (a pass needs more than 95). One required fix is left, and it is one line.
+
+| Area | Score | Why points came off |
+|---|---|---|
+| Faithful to notes and brief | 24.5 / 25 | -0.5: Gloamwood's new ground is not in the flat view, though B says the two share it (below). |
+| Correctness | 23 / 25 | -2: every place Bob leaves stays in memory, about 10 MB each. The fault is older than this work, but round 1 to round 2 nearly doubled it, and B reports the leak as closed (below). |
+| Wow | 19 / 20 | -0.5: five landmarks are still cut by the screen edge (accepted). -0.5: quest crates are bare boxes on open ground. |
+| Quality and polish | 14 / 15 | -0.5: straight ground seam and stray paving beside hamlet sills. -0.5: hard green blocks in flat Gloamwood. |
+| Research depth | 14.5 / 15 | -0.5: A proposed limits for memory but, like me in round 1, only counted textures and shapes, so the larger leak was missed. |
+
+### The five required fixes
+1. **Trapped saves: fixed.** The root arch save that trapped Bob now puts him on open ground at (3920, 3434) in both views. I also tried 450 random spots in 18 places in the flat view and a smaller set in 3D. None left him inside something. Eleven flat spots and one 3D spot lay in closed-off corners big enough to walk in, and he was left there; he cannot walk to them, so no real save comes from there.
+2. **Outside the gates: fixed.** I looked at all 24. Every one has a road out of frame, fences, plants and a torn edge. By `calm.py` the cities' lower third is 13-22% calm (target 30) and the biggest blank is 3.9% (target 6).
+3. **Open country: fixed.** I used 12 spots of my own. Ten are 36% calm or less, and the others are 38% and 41%. They no longer look empty.
+4. **Gloamwood: fixed in 3D.** Green dusk ground, pale paving and dark trees separate well in six side streets, in colour and in grey.
+5. **Paving: fixed.** No seam at 1920x1080 in four cities, Sanctuary and a hamlet. Each realm now has its own cut, which also answers "all cities share one street".
+
+### B's own gaps
+- **Two spots one point over 36%:** does not matter. They look planted.
+- **Gloamwood trees and lower limits:** does not matter. The ground changed, so the trees stand out by hue and lightness.
+- **B's calm limits of 42% and 4%:** fair. The in-page ruler reads higher, and bare ground still fails it.
+- **Open country and Gloamwood not seen in grey:** I checked Gloamwood; it reads.
+- **Flat view not looked at:** this one matters a little. See fix 2.
+- **Building-cutaway, 25 against 23:** noise. The pixels are a faint tint on Bob's shoes in both builds, 23 to 44 out of 765 now and 24 to 75 before. No tree is involved and a player cannot see it.
+
+### The leak
+`_treeMeshes` in `campaign-world3d.js` only ever grows (lines 3022 and 3077 add to it, nothing empties it on load). Each tree mesh points to its old scene, so the whole scene stays. Memory in use after a forced clean-up:
+
+| Build | Per six places | After 30 places |
+|---|---|---|
+| 83585ad1 | about 23 MB | 131 MB |
+| Round 1 | about 31 MB | 172 MB |
+| Now | about 54 MB | 287 MB |
+| Now, with the list emptied on load (my copy) | under 1 MB | 21 MB |
+
+The real `campaign.html` grows the same way: 65, 105, 147, 187 MB after 4, 8, 12 and 16 places. A battle reloads the page and clears it, so it needs a long walk without fighting. It could close the page on a phone. The new test "every place is put away when Bob leaves it" passes because it counts only what the graphics card holds. I missed this in round 1.
+
+### What I ran
+- World-detail 9 of 9, saved spots, world-look 9 of 9, caves 8 of 8, city walks 36 of 36, Legendary pages and paper map: all pass. Building-cutaway and challengers fail as before. `node --check` and `git diff --check` are clean. I did not rerun the Java tests.
+- **Breaks in a copy:** ignoring the clear circles (a wild Siegeling 28% hidden), putting Gloamwood's old ground back, and removing the 3D rescue each failed the right check.
+- **Cover hiding people or Siegelings:** 2.6% at worst, in B's check. None hidden in my pictures.
+- **Noticing Bob:** all three react and rest. Under reduced motion the bell and hearth stay still and the lanterns change once.
+- **Sprite clones:** textures level off at 28. I saw no wrong or frozen person.
+- **Load against round 1:** cities 123-211 ms against 256-416, Sanctuary 189-217 against 565-584, Wildlands 427-478 against 372-531. Triangles are lower everywhere; draws are 0-9 higher.
+- **Small phone:** "Emberfall" now shows in full at 320x568.
+- **Version numbers** match on every page that loads each file.
+- Round 1's strengths still hold: landmarks, emblems, interiors, caves, doors and temples.
+- Limits, not deductions: no real iPhone, no live server, software rendering only.
+
+### Fix list
+**Needed to pass**
+1. **[B]** Empty `_treeMeshes` when a place is loaded. Add a check on page memory, or that an old scene can be let go, and correct the leak sentence in `progress.md` and `b-build.md`.
+
+**Optional**
+2. **[B]** Flat view: Gloamwood's lawns are still violet, with two hard green blocks beside the gate. Change the flat ground colour to match `ATLAS_GROUND`.
+3. **[B]** Hamlets: at the sill the sand turns to grass along a straight line, and some paving pieces lie on the grass past the road's edge.
+4. **[B]** Give quest crates a little dressing, as the note stands got.
+5. **[B]** `campaign-ground-cover.js` has many lines over 200 characters; break them up for the next reader.
