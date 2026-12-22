@@ -1,4 +1,6 @@
-# Agent B build log: walkable world, stage 1
+# Agent B build log: walkable world
+
+Stage 1 (slices 0 to 3b) comes first; stage 2 (slices 4 to 6, the owner's names and the caves) starts at "Stage 2".
 
 Numbers are phone (390x844), software rendering, from `capture.cjs`. "Main" is the camera pass, "all" adds shadow and ink passes.
 
@@ -63,7 +65,7 @@ Load, same machine, alternating runs: Sanctuary 2.65 and 2.62 s before, 2.42 and
 - Building cutaway and challengers fail the same way on the starting commit (23 instead of 0; 8 instead of 20). Not touched.
 - Java: `GameJavaScriptRegressionTest` has the same 3 failures as before; the Campaign tests pass.
 
-## Known gaps
+## Known gaps at the end of stage 1 (see Stage 2)
 - Flat-view caves cannot be walked through; the starting commit has the same fault.
 - Flat-view rooms still sit on a black surround.
 - Slices 4 to 6 not started.
@@ -90,3 +92,40 @@ Load, same machine, alternating runs: Sanctuary 2.65 and 2.62 s before, 2.42 and
 - Short landscape: landmarks give up the room a name needs, and Stormspire moved slightly. Share of a landmark under a neighbour's name, worst case: 16% to 3%.
 - Places with nothing to win centre their words in the slip.
 - Sigil stamps are the notch emblems, from the same source as seals and gates, in a gold rim.
+
+## Late fixes
+- Names at the screen edge slide in and are read whole ("Realm SiegeKnight" used to be cut in Gloamwood and Dreamfold).
+- Profiling a load (scratch scripts `prof.cjs`, `prof2.cjs`) showed the Wildlands building 1.6 times slower than the starting commit. A quarter of a second went on painting paving textures that the Wildlands and unpaved hamlets never use. They are now painted only where there is paving, and load is level with the starting commit.
+
+## Stage 2 numbers (phone, starting commit to now, same cameras, `capture.cjs`)
+
+| Place | Main draws | All draws | Main triangles | Texture MB | Against the ceiling |
+|---|---|---|---|---|---|
+| Wildlands | 57-74 to 33-77 | 110-168 to 78-148 | 54-74k to 22-47k | 30.4 to 32.3 | 80 / 170 / 32 MB: textures 0.3 over |
+| Sanctuary | 188-189 to 188-192 | 467-470 to 467-473 | 39-48k to 35-44k | 50.2 to 40.1 | 430 all: over, as before |
+| Core and Outer cities | 105-171 to 60-122 | 208-335 to 132-210 | 22-53k to 19-49k | 67-71 to 22-24 | met, but Tideglass's arrival is 145k all-pass triangles (140k; was up to 150k) |
+| Elder cities | 265-271 to 75-113 | 455-460 to 145-200 | 27-46k to 29-41k | 21 to 22 | met |
+| Hamlets | 79-83 to 54-60 | 145-149 to 101-107 | 16-39k to 21-43k | 15 to 7 | met on draws and textures; 115k all-pass triangles in the fullest (110k) |
+| Cave (Hollow Gaze) | 55 to 14 | 80 to 21 | 6k to 11k | 5 to 8 | met |
+| Rooms | 125-192 to 34-35 | 194-294 to 46-47 | 1k to 4-6.1k | 8.3 to 11.6 | Emberfall's shop is 66 triangles over 6k; others in stage 1 reached 6.9k |
+
+Sanctuary's draws read higher than in the stage 1 table because captures no longer catch buildings half folded. Its plaza was not in scope and was not changed; six more all-pass draws are the only difference.
+
+Load (median of 4, alternating, build then first frame): Wildlands 1.11 to 1.07 s, Tideglass 2.07 to 2.04 s, Dawnhaven 1.69 to 1.82 s, Dewmoor 1.13 to 1.05 s, Hollow Gaze 0.49 to 0.50 s. Ceiling 1.25 times: met.
+
+Before and after sheets: `shots/stage2-cities.webp`, `stage2-wildlands.webp`, `stage2-hamlets-caves.webp`, `stage2-rooms.webp`.
+
+## Stage 2 checks (final code)
+- World look, 9 cases, pass. New: landmark at least 60% uncovered with its top on screen from every seal at 390x844 (worst 74%), emblem at least 90% uncovered (worst 92%, Frostveil, where Glacia's feet stand on the rim; scenery covers none), won sign only when won in both views, exact Elder names, longest empty stretch per road (0 to 7.5 tiles; Sanctuary to the crossroads has none), twelve different hamlets, long names at 320 and 390 wide.
+- Caves pass: collision the same in both views for all five; all five played through flat and two in 3D (enter, walk, loot, battle, return, leave).
+- Core walk 12 of 12, Outer 12 of 12, Elder 12 of 12, paper map 29 of 29, Legendary pages: pass.
+- Building cutaway (23, wants 0) and challengers (8, wants 20) fail the same way on the starting commit.
+- Java: Campaign tests pass; `GameJavaScriptRegressionTest` has the same 3 failures as the starting commit.
+- Deliberate breaks, each now stopped by an assertion: an Elder city without its palette, without its style, with a misspelt name; no won sign; camera too near; bare roads; cave rock that stops nobody. The last two got through at first, so the checks were tightened.
+- One paper map case (the fan at 844x390) failed once on a busy machine while buttons were still popping in; the check now finishes those animations first.
+
+## Known gaps
+- Ruins, standing stones and the Drifters' camp keep the older plain look, and ponds in the Wildlands still have stepped edges.
+- Rootwild, Zephyr Reach, Tideglass, Gloamwood and Dreamfold show about three quarters of their landmark from the seal; the rest is past the screen edge, because those arenas stand to one side and the arena pins were not moved.
+- Tideglass's landmark is 3.0k triangles (A's guide is 2.5k).
+- Not tested on a real phone or a live server.

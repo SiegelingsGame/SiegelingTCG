@@ -306,7 +306,7 @@ const checks = {
         await t.page.evaluate(() => 0);
         t.run = { ...t.run, akharUnlocked };
         if (akharUnlocked) { await t.page.reload(); await t.page.waitForFunction(() => window.__walk && window.__walk.active, null, { timeout: 60000 }); }
-        await t.fan(); await t.page.waitForTimeout(500);
+        await t.fan(); await t.page.evaluate(() => { document.querySelectorAll('.cm-fan-btn').forEach(e => e.getAnimations().forEach(q => { try { q.finish(); } catch (x) { /* endless ones */ } })); }); await t.page.waitForTimeout(500);   // a busy machine is still popping the buttons in
         const r = await t.page.evaluate(() => { const body = document.querySelector('#cmMenuBody'), all = [...document.querySelectorAll('.cm-fan-btn')].map(e => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; });
           const m = document.querySelector('.is-map').getBoundingClientRect(), last = all[all.length - 1], fan = document.querySelector('.cm-fan').getBoundingClientRect();
           return { over: all.some((a, i) => all.slice(i + 1).some(c => a[0] < c[2] - 1 && c[0] < a[2] - 1 && a[1] < c[3] - 1 && c[1] < a[3] - 1)), map: [m.width, m.height], ragged: Math.round(fan.right - last[2]), cut: [...document.querySelectorAll('.cm-fan-btn b')].filter(e => e.scrollWidth > e.clientWidth).length, hidden: body.scrollHeight - body.clientHeight, top: m.top - body.getBoundingClientRect().top, akhar: !!document.querySelector('.is-akhar') }; });
