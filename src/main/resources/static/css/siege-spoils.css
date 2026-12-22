@@ -701,3 +701,10 @@ body[data-screen="tableScreen"] .siege-screen{ flex:1 1 auto; min-height:0; widt
 .broker-member small{ display:block; margin-top:2px; font-weight:600; color:#ffccc9; }
 /* What gold buys here is the last line above the dock, so it keeps clear of the rim's chips. */
 body.siege-fab .spoils-screen.is-table{ padding-bottom:calc(var(--stop-foot) + 10px); }
+/* With the warning in place a phone on its side ran the last button under the dock. */
+@media (orientation:landscape) and (max-height:480px){
+  .wanderer-panel{ gap:.35rem; }
+  .wanderer-incoming{ padding:.3rem .7rem; }
+  .wanderer-incoming img, .wanderer-incoming > span{ width:2.6rem; height:2.6rem; }
+  .wanderer-slot img, .wanderer-slot > span{ max-width:2.1rem; }
+}

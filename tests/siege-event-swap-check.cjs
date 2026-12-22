@@ -7,6 +7,7 @@ const golork = unit('w0','Golork','METAL');
 const start = {token:'t',mode:'STANDARD',status:'ACTIVE',slot:'SIEGE',gold:16,party:[
   unit('p0','Breezee','WIND'), unit('p1','Fawny','ICE'), {...unit('p2','Sundile','FIRE'),alive:false}
 ], map:[{id:1,label:'The Foundry Keeper',type:'EVENT',row:0,col:0,next:[]}],currentNodeId:1,
+ watcher:{name:'Squire Vex',seals:0,holds:'Frost Nip',holdsOwner:'p1'},
  inventory:[], deckList:[], event:{title:'The Foundry Keeper',prompt:'A stranger steps forward.',options:[{id:'e0',title:'Offer a place',affordable:true}]}};
 const offer = {...start,event:null,lastReward:'Golork wants to travel with you, but the warband is full.',
  broker:{encounter:true,partyFull:true,offers:[{...golork,kind:'BROKER'},{...golork,id:'w1',kind:'MERC'}]}};
@@ -55,6 +56,8 @@ try {
   assert.equal(await stage.getAttribute('data-land-location'),theme.land+'-'+theme.art);
   await p.getByRole('button',{name:'Swap out Fawny',exact:true}).first().click();
   assert.equal(chosen,null,'selecting a portrait must not commit');
+  assert.equal(await p.locator('.wanderer-held').textContent(),'Squire Vex holds Frost Nip. It goes with Fawny.');
+  assert.ok(await p.locator('.wanderer-actions .primary').isVisible());
   if (process.env.SIEGE_SWAP_SHOTS) {
    await p.waitForFunction(() => [...document.querySelectorAll('.wanderer-panel img')].every(img => img.complete && img.naturalWidth));
    await p.screenshot({path:process.env.SIEGE_SWAP_SHOTS+'/'+width+'.png'});
