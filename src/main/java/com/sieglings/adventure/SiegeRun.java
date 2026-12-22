@@ -168,6 +168,24 @@ class SiegeRun {
     private String eventIcon = "";
     private final List<CampOption> eventOptions = new ArrayList<>();
 
+    // Map navigation (SiegeWatch): the lantern's oil and the boss who watches the road.
+    private int oil = SiegeTuning.LANTERN_START_OIL;
+    /** This Land's free lantern (a warband member at home here) has been used. */
+    private boolean pathfinderUsed;
+    /** The boss of this Land, named on arrival so the watcher and the fight agree. */
+    private String watcherName;
+    /** Seals the boss is holding: one per dark step this Land, less those broken. */
+    private int watcherSeals;
+    /** Dark steps in a row since the lantern last burned; the bounty grows with it. */
+    private int darkStreak;
+    /**
+     * A card turned over in the dark must be played. Saved before the stop opens and
+     * honoured on resume, so quitting on a bad card does not hand the step back.
+     */
+    private int committedNodeId = -1;
+    /** What just happened on the board, for the client to play once; never saved. */
+    private java.util.Map<String, Object> mapEvent;
+
     /** Rare mid-run land portal — short-lived like cache/event (not checkpointed). */
     private boolean inRift;
 
@@ -389,6 +407,12 @@ class SiegeRun {
         return null;
     }
 
+    void replaceNode(SiegeNode node) {
+        for (int i = 0; i < map.size(); i++) {
+            if (map.get(i).getId() == node.getId()) { map.set(i, node); return; }
+        }
+    }
+
     /** Node ids the party may travel to next (row-0 nodes before the first move). */
     List<Integer> reachableNodeIds() {
         List<Integer> out = new ArrayList<>();
@@ -403,6 +427,7 @@ class SiegeRun {
         } else {
             out.addAll(current.getNext());
         }
+        if (out.contains(committedNodeId)) return new ArrayList<>(List.of(committedNodeId));
         return out;
     }
 
@@ -412,6 +437,21 @@ class SiegeRun {
         }
         return false;
     }
+
+    int getOil() { return oil; }
+    void setOil(int oil) { this.oil = Math.max(0, Math.min(SiegeTuning.LANTERN_MAX_OIL, oil)); }
+    boolean isPathfinderUsed() { return pathfinderUsed; }
+    void setPathfinderUsed(boolean pathfinderUsed) { this.pathfinderUsed = pathfinderUsed; }
+    String getWatcherName() { return watcherName; }
+    void setWatcherName(String watcherName) { this.watcherName = watcherName; }
+    int getWatcherSeals() { return watcherSeals; }
+    void setWatcherSeals(int watcherSeals) { this.watcherSeals = Math.max(0, watcherSeals); }
+    int getDarkStreak() { return darkStreak; }
+    void setDarkStreak(int darkStreak) { this.darkStreak = Math.max(0, darkStreak); }
+    int getCommittedNodeId() { return committedNodeId; }
+    void setCommittedNodeId(int committedNodeId) { this.committedNodeId = committedNodeId; }
+    java.util.Map<String, Object> getMapEvent() { return mapEvent; }
+    void setMapEvent(java.util.Map<String, Object> mapEvent) { this.mapEvent = mapEvent; }
 
     Long getSeed() { return seed; }
     void setSeed(Long seed) { this.seed = seed; }

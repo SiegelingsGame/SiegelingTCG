@@ -204,6 +204,12 @@ public class SiegeController {
         return siege.enterNode(str(body.get("token")), nodeId);
     }
 
+    /** Light the lantern: turn over the cards on the next two rows for one oil: body { token }. */
+    @PostMapping("/api/siege/lantern/light")
+    public Map<String, Object> lightLantern(@RequestBody Map<String, Object> body) {
+        return siege.lightLantern(str(body.get("token")));
+    }
+
     /** Pick a post-battle reward: body { token, optionId } ("skip" to decline). */
     @PostMapping("/api/siege/reward/choose")
     public Map<String, Object> chooseReward(@RequestBody Map<String, Object> body) {

@@ -912,6 +912,25 @@ public class SiegeService {
         Random landRng = new Random(java.util.Objects.hash(runKey(run), run.getBossKills(), "lands-v1"));
         SiegeLand land = SiegeLand.roll(run.getLand(), run.getBossKills(), content.defaultPalette(), landRng);
         applyLandChange(run, land, landRng);
+        run.setWatcherName(rollWatcher(run));
+        run.setWatcherSeals(0);
+        run.setDarkStreak(0);
+        if (run.getBossKills() > 0) run.setOil(run.getOil() + SiegeTuning.LANTERN_LAND_OIL);
+    }
+
+    /**
+     * Names the boss of the Land the run is in. On its own derived seed, like the Land
+     * roll: never {@link #rng}, whose stream every later Weekly roll depends on, and so
+     * that a run saved before bosses were named gets the same one on every load.
+     */
+    private String rollWatcher(SiegeRun run) {
+        return content.bossName(run.getBossKills(),
+                new Random(java.util.Objects.hash(runKey(run), run.getBossKills(), "watcher-v1")));
+    }
+
+    private String watcherName(SiegeRun run) {
+        if (run.getWatcherName() == null) run.setWatcherName(rollWatcher(run));
+        return run.getWatcherName();
     }
 
     /**
@@ -920,6 +939,7 @@ public class SiegeService {
      */
     private void applyLandChange(SiegeRun run, SiegeLand land, Random landRng) {
         run.setLand(land);
+        run.setPathfinderUsed(false); // a new Land may be home to somebody else in the warband
         run.getLandHistory().add(land.id());
         land.themeMap(run, run.getBossKills(), landRng);
         if (land.badlands()) {
@@ -1287,6 +1307,14 @@ public class SiegeService {
 
     /** Credits gold, applying the knight's LOOT passive and the Battlegrounds ×2.5 bonus; returns the amount added. */
     private int earnGold(SiegeRun run, int base) {
+        int amount = goldFor(run, base);
+        run.addGold(amount);
+        run.setGoldEarnedTotal(run.getGoldEarnedTotal() + amount);
+        return amount;
+    }
+
+    /** What {@link #earnGold} would pay, so a price shown before the fact is the price paid. */
+    private int goldFor(SiegeRun run, int base) {
         int amount = base;
         if (run.getKnightPassive() == KnightPassive.LOOT) {
             amount = base + Math.round(base * run.getKnightPassiveValue() / 100f);
@@ -1296,8 +1324,6 @@ public class SiegeService {
             amount = SiegeTuning.bgGold(amount);
         }
         if (run.getLand() != null) amount = (int) Math.round(amount * run.getLand().goldMultiplier());
-        run.addGold(amount);
-        run.setGoldEarnedTotal(run.getGoldEarnedTotal() + amount);
         return amount;
     }
 
@@ -1605,6 +1631,12 @@ public class SiegeService {
         s.put("enemiesDefeated", run.getEnemiesDefeated());
         s.put("goldEarnedTotal", run.getGoldEarnedTotal());
         s.put("currentNodeId", run.getCurrentNodeId());
+        s.put("oil", run.getOil());
+        s.put("pathfinderUsed", run.isPathfinderUsed());
+        s.put("watcherName", run.getWatcherName());
+        s.put("watcherSeals", run.getWatcherSeals());
+        s.put("darkStreak", run.getDarkStreak());
+        s.put("committedNodeId", run.getCommittedNodeId());
         // Unlike a random broker shop, an event's promised recruit must survive a restart.
         if (run.isInBroker() && run.isBrokerEncounter()) {
             run.getBrokerOptions().stream().filter(o -> "BROKER".equals(o.kind)).findFirst().ifPresent(o -> {
@@ -1664,6 +1696,11 @@ public class SiegeService {
             n.put("label", node.getLabel());
             n.put("cleared", node.isCleared());
             n.put("next", new ArrayList<>(node.getNext()));
+            n.put("revealed", node.isRevealed());
+            // Rare flags are written only when set, to keep an Endless map's save small.
+            if (node.isSealed()) n.put("sealed", true);
+            if (node.getSealedOver() != null) n.put("sealedOver", node.getSealedOver());
+            if (node.isDarkSpoils()) n.put("darkSpoils", true);
             map.add(n);
         }
         s.put("map", map);
@@ -1995,6 +2032,12 @@ public class SiegeService {
             run.setEnemiesDefeated(intVal(s.get("enemiesDefeated"), 0));
             run.setGoldEarnedTotal(intVal(s.get("goldEarnedTotal"), 0));
             run.setCurrentNodeId(intVal(s.get("currentNodeId"), -1));
+            run.setOil(intVal(s.get("oil"), SiegeTuning.LANTERN_START_OIL));
+            run.setPathfinderUsed(Boolean.TRUE.equals(s.get("pathfinderUsed")));
+            run.setWatcherName(str(s.get("watcherName")));
+            run.setWatcherSeals(intVal(s.get("watcherSeals"), 0));
+            run.setDarkStreak(intVal(s.get("darkStreak"), 0));
+            run.setCommittedNodeId(intVal(s.get("committedNodeId"), -1));
             if (s.get("wandererOffer") instanceof String id) {
                 findRecruitCard(id).ifPresent(card -> {
                     openWandererEncounter(run, card);
@@ -2065,6 +2108,11 @@ public class SiegeService {
                         intVal(n.get("col"), 0), NodeType.valueOf(String.valueOf(n.get("type"))),
                         String.valueOf(n.get("label")));
                 node.setCleared(Boolean.TRUE.equals(n.get("cleared")));
+                // A map saved before cards could be face-down has no key: it was all on show, and stays so.
+                node.setRevealed(!Boolean.FALSE.equals(n.get("revealed")));
+                node.setSealed(Boolean.TRUE.equals(n.get("sealed")));
+                node.setSealedOver(str(n.get("sealedOver")));
+                node.setDarkSpoils(Boolean.TRUE.equals(n.get("darkSpoils")));
                 for (Object next : (List<Object>) n.get("next")) {
                     node.getNext().add(intVal(next, 0));
                 }
@@ -2148,7 +2196,14 @@ public class SiegeService {
 
     /** Travels to a reachable map node: starts a battle or resolves a rest/treasure stop. */
     Map<String, Object> enterNode(String token, int nodeId) {
-        SiegeRun run = require(token);
+        // One step at a time per run: a double tap must not collect a dark bounty twice.
+        Session session = requireSession(token);
+        synchronized (session) {
+            return enterNodeLocked(session.run, nodeId);
+        }
+    }
+
+    private Map<String, Object> enterNodeLocked(SiegeRun run, int nodeId) {
         if (run.getStatus() != RunStatus.ACTIVE) return serialize(run);
         if (run.getBattle() != null && !run.getBattle().isOver()) return serialize(run); // battle already live
         if (!run.getPendingRewards().isEmpty()) {
@@ -2158,14 +2213,23 @@ public class SiegeService {
             throw new IllegalArgumentException("That node is not on a path you can reach.");
         }
         SiegeNode node = run.nodeById(nodeId);
+        run.setMapEvent(null);
+        String darkNote = node.isRevealed() ? null : stepInTheDark(run, node);
         run.setCurrentNodeId(nodeId);
+        run.setCommittedNodeId(-1);
         run.getJournal().open(run, node);
+        if (darkNote != null) {
+            Map<String, Object> event = new LinkedHashMap<>();
+            event.put("k", "dark");
+            event.put("outcome", darkNote);
+            run.getJournal().event(event);
+        }
         run.getScoreTally().nodeEntered(node.getType());
         run.setLastReward("");
         run.setBossReveal(null); // the boss reveal is a one-shot; travelling dismisses it
 
         if (node.isBattle()) {
-            startNodeBattle(run, node, node.getType(), false);
+            startNodeBattle(run, node, node.getType(), node.isSealed());
         } else if (node.getType() == NodeType.REST) {
             openCamp(run);
         } else if (node.getType() == NodeType.TREASURE) {
@@ -2185,6 +2249,85 @@ public class SiegeService {
             checkpoint(run);
         }
         return serialize(run);
+    }
+
+    /**
+     * Walking onto a face-down card: it turns over, pays for the nerve, and the boss of
+     * this Land takes a seal for it. All of that is saved while the party still stands on
+     * the stop before, together with a promise to walk on: most stops are not saved while
+     * they are open, so without it a player could look at the card, close the app and
+     * come back to choose again.
+     */
+    private String stepInTheDark(SiegeRun run, SiegeNode node) {
+        node.setRevealed(true);
+        if (node.isBattle()) node.setDarkSpoils(true);
+        int gold = earnGold(run, SiegeTuning.darkStepGold(run.getDarkStreak()));
+        run.setDarkStreak(run.getDarkStreak() + 1);
+
+        String boss = watcherName(run);
+        run.setWatcherSeals(run.getWatcherSeals() + 1);
+        // Its own seed, not rng(run): a seal must not shift a Weekly run's shared rolls,
+        // and the same step in the same Weekly map must always draw the same answer.
+        Random sealRng = new Random(java.util.Objects.hash(runKey(run), node.getId(), "seal-v1"));
+        SiegeNode target = SiegeWatch.chooseSeal(run, node, sealRng);
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("kind", "DARK");
+        event.put("nodeId", node.getId());
+        event.put("gold", gold);
+        event.put("seals", run.getWatcherSeals());
+        String note = "Walked in the dark: +" + gold + " gold.";
+        if (target != null) {
+            SiegeNode sealed = target.retyped(NodeType.BATTLE, "Sealed");
+            sealed.setSealed(true);
+            sealed.setRevealed(true);
+            sealed.setSealedOver(target.getLabel());
+            run.replaceNode(sealed);
+            event.put("sealNodeId", sealed.getId());
+            event.put("sealedOver", target.getLabel());
+            note += " " + boss + " sealed the " + target.getLabel() + " ahead.";
+        } else {
+            note += " " + boss + " keeps the seal for the fight.";
+        }
+        run.setMapEvent(event);
+        run.setCommittedNodeId(node.getId());
+        run.setCheckpointSaved(saveCheckpoint(run));
+        return note;
+    }
+
+    /** Burns one oil to turn over the cards on the party's paths in the next two rows. */
+    Map<String, Object> lightLantern(String token) {
+        Session session = requireSession(token);
+        synchronized (session) {
+            SiegeRun run = session.run;
+            if (run.getStatus() != RunStatus.ACTIVE) {
+                throw new IllegalArgumentException("This expedition has already ended.");
+            }
+            if (run.getBattle() != null) {
+                throw new IllegalArgumentException("The lantern is for the road. Finish the fight first.");
+            }
+            if (run.reachableNodeIds().isEmpty()) {
+                throw new IllegalArgumentException("Finish this stop before lighting the lantern.");
+            }
+            List<SiegeNode> reach = SiegeWatch.lanternReach(run);
+            if (reach.isEmpty()) {
+                throw new IllegalArgumentException("Every card the light would reach is already face-up.");
+            }
+            Combatant scout = run.isPathfinderUsed() ? null : SiegeWatch.pathfinder(run);
+            if (scout == null && run.getOil() <= 0) {
+                throw new IllegalArgumentException("The lantern is dry. Elites, caravans and camps have oil.");
+            }
+            if (scout != null) run.setPathfinderUsed(true); else run.setOil(run.getOil() - 1);
+            for (SiegeNode node : reach) node.setRevealed(true);
+            run.setDarkStreak(0);
+            Map<String, Object> event = new LinkedHashMap<>();
+            event.put("kind", "LIGHT");
+            event.put("nodeIds", reach.stream().map(SiegeNode::getId).toList());
+            if (scout != null) event.put("scoutId", scout.getId());
+            run.setMapEvent(event);
+            run.setLastReward("");
+            checkpoint(run);
+            return serialize(run);
+        }
     }
 
     /** Generates and starts a battle at the current node, optionally as an ambush. */
@@ -2209,6 +2352,8 @@ public class SiegeService {
             bgDmg *= SiegeTuning.endlessEnemyDamageScalar(floor);
         }
         if (run.getLand() != null && run.getLand().badlands()) { bgHp *= 1.25; bgDmg *= 1.15; }
+        bgHp *= SiegeTuning.ROAD_FOE_SCALAR;
+        bgDmg *= SiegeTuning.ROAD_FOE_SCALAR;
         // The run's opening fight is a fixed yardstick — same foe for every warband,
         // so the difficulty curve starts from one known point instead of moving with
         // the starting party size. Everything after it scales as usual. Row 0 is
@@ -2221,7 +2366,8 @@ public class SiegeService {
         List<Combatant> enemies = openingFight
                 ? content.generateOpeningEnemies(rng(run), palette)
                 : content.generateEnemies(battleType, effFloor,
-                        Math.max(1, partySize), segment + run.getLoop(), rng(run), palette, bgHp, bgDmg);
+                        Math.max(1, partySize), segment + run.getLoop(), rng(run), palette, bgHp, bgDmg, 0,
+                        battleType == NodeType.BOSS ? watcherName(run) : null);
         if (ambush) {
             // Ambush: enemies get the drop on you — extra shield, bite, and haste.
             for (Combatant foe : enemies) {
@@ -2230,8 +2376,24 @@ public class SiegeService {
                 foe.setSpeed(foe.getSpeed() + 6);
             }
         }
+        int seals = battleType == NodeType.BOSS ? run.getWatcherSeals() : 0;
+        if (seals > 0) {
+            for (Combatant foe : enemies) {
+                if (!foe.isLeader()) continue;
+                int hp = foe.getMaxHp() + (int) Math.round(foe.getMaxHp() * seals * SiegeTuning.SEAL_BOSS_HP_PCT / 100.0);
+                foe.setBaseMaxHp(hp);
+                foe.setMaxHp(hp);
+                foe.setHp(hp);
+                foe.addAttackBuff(seals * SiegeTuning.SEAL_BOSS_ATTACK);
+            }
+        }
         engine.startBattle(run, battleType, enemies, rng(run));
         if (ambush && run.getBattle() != null) run.getBattle().log("Ambush! The enemy struck first.");
+        if (seals > 0) {
+            run.getBattle().log(watcherName(run) + " wears " + seals + (seals == 1 ? " seal" : " seals")
+                    + " from your steps in the dark: +" + seals * SiegeTuning.SEAL_BOSS_HP_PCT + "% health, +"
+                    + seals * SiegeTuning.SEAL_BOSS_ATTACK + " attack.");
+        }
     }
 
     // ---- Broker stall (recruit or swap Siegelings for gold) ----------------
@@ -2431,6 +2593,11 @@ public class SiegeService {
         run.getCampOptions().clear();
         int oid = 0;
         run.getCampOptions().add(CampOption.rest("c" + (oid++)));
+        // Sleep or see: the lamp and the bed want the same hour. Only where there is dark left to cross.
+        if (SiegeWatch.oilMatters(run) && run.getOil() < SiegeTuning.LANTERN_MAX_OIL) {
+            run.getCampOptions().add(CampOption.trimLamp("lamp",
+                    Math.min(SiegeTuning.LANTERN_TRIM_OIL, SiegeTuning.LANTERN_MAX_OIL - run.getOil())));
+        }
 
         // Fallen Siegelings can be revived here for gold: half strength or full.
         for (Combatant member : run.getParty()) {
@@ -2516,6 +2683,13 @@ public class SiegeService {
                     healed += run.getKnightUnit().getHp() - before;
                 }
                 run.setLastReward("The party rests: +" + healed + " HP.");
+                spendCampHour(run);
+            }
+            case "TRIM_LAMP" -> {
+                int before = run.getOil();
+                run.setOil(before + SiegeTuning.LANTERN_TRIM_OIL);
+                run.setLastReward("You sit up with the lamp: +" + (run.getOil() - before) + " oil. Nobody slept.");
+                spendCampHour(run);
             }
             case "SHOP_HEAL" -> {
                 run.addGold(-pick.cost);
@@ -2589,6 +2763,13 @@ public class SiegeService {
         }
         pick.used = true;
         return serialize(run);
+    }
+
+    /** Resting and trimming the lamp are one choice: taking either spends both. */
+    private static void spendCampHour(SiegeRun run) {
+        for (CampOption o : run.getCampOptions()) {
+            if ("REST".equals(o.kind) || "TRIM_LAMP".equals(o.kind)) o.used = true;
+        }
     }
 
     /** Breaks camp: the stop is spent and the map opens up again. */
@@ -3067,6 +3248,10 @@ public class SiegeService {
             boolean defiantSpoils = (wasElite || wasBoss) && run.hasLandBoon(SiegeLandBoon.DEFIANT_SPOILS);
             if (defiantSpoils && run.getLand() != null && run.getLand().badlands()) grantRandomItem(run);
 
+            boolean darkSpoils = node != null && node.isDarkSpoils();
+            boolean brokeSeal = node != null && node.isSealed();
+            String fallenBoss = wasBoss ? watcherName(run) : null;
+
             if (wasBoss) {
                 run.setBossKills(run.getBossKills() + 1);
                 if (run.isBattlegrounds()) {
@@ -3107,7 +3292,7 @@ public class SiegeService {
                     for (Combatant ally : run.getParty()) {
                         if (ally.isAlive()) ally.heal((int) Math.round(ally.getMaxHp() * 0.25));
                     }
-                    run.setLastReward("The " + node.getLabel() + " falls (+" + gold
+                    run.setLastReward(fallenBoss + " falls (+" + gold
                             + " gold)! The path to the next region opens." + mercNote);
                     generateRewards(run, true);
                 }
@@ -3115,6 +3300,22 @@ public class SiegeService {
                 int gold = earnGold(run, defiantSpoils ? (int) Math.round(base * 1.25) : base);
                 run.setLastReward("Victory! +" + gold + " gold. Choose your spoils." + mercNote);
                 generateRewards(run, wasElite);
+                if (darkSpoils) {
+                    node.setDarkSpoils(false);
+                    addDarkSpoil(run);
+                }
+                if (brokeSeal) {
+                    run.setWatcherSeals(run.getWatcherSeals() - 1);
+                    SiegeItem item = grantRandomItem(run);
+                    run.setLastReward("Seal broken! " + (item == null ? "" : "It held " + item.name() + ". ")
+                            + watcherName(run) + " is weaker for it. +" + gold + " gold." + mercNote);
+                    run.setMapEvent(new LinkedHashMap<>(Map.of("kind", "BROKEN", "nodeId", node.getId(),
+                            "seals", run.getWatcherSeals())));
+                }
+                if (wasElite && SiegeWatch.oilMatters(run) && run.getOil() < SiegeTuning.LANTERN_MAX_OIL) {
+                    run.setOil(run.getOil() + SiegeTuning.LANTERN_ELITE_OIL);
+                    run.setLastReward(run.getLastReward() + " You take the Elite's lamp oil.");
+                }
             }
 
             // After a battle the warband grows: a wild Siegeling may join
@@ -3904,6 +4105,9 @@ public class SiegeService {
             run.getCaravanOptions().add(CampOption.shopCard("v" + (oid++), spec, owner.getId(), owner.getName(), 30));
         }
         run.getCaravanOptions().add(CampOption.shopHeal("v" + (oid++), 20));
+        if (SiegeWatch.oilMatters(run) && run.getOil() < SiegeTuning.LANTERN_MAX_OIL) {
+            run.getCaravanOptions().add(CampOption.shopOil("oil", SiegeTuning.LANTERN_OIL_COST));
+        }
         run.setLastReward("");
     }
 
@@ -3930,6 +4134,10 @@ public class SiegeService {
             case "SHOP_HEAL" -> {
                 int healed = healParty(run, 0.3);
                 run.setLastReward("Supplies bought: the party recovers " + healed + " HP.");
+            }
+            case "SHOP_OIL" -> {
+                run.setOil(run.getOil() + 1);
+                run.setLastReward("Lamp oil bought: one more light for the road.");
             }
             default -> { }
         }
@@ -4337,7 +4545,9 @@ public class SiegeService {
             n.put("id", node.getId());
             n.put("row", node.getRow());
             n.put("col", node.getCol());
-            n.put("type", node.getType().name());
+            // The Weekly map can be played again the same week, so a finished run keeps
+            // the secrets it never uncovered.
+            n.put("type", node.isRevealed() ? node.getType().name() : "HIDDEN");
             n.put("next", new ArrayList<>(node.getNext()));
             map.add(n);
         }
@@ -4595,6 +4805,15 @@ public class SiegeService {
             }
         }
         addEvolutionSigilOffer(run, living, elite, optId);
+    }
+
+    /** A fight walked into blind offers one more spoil than usual: an item. */
+    private void addDarkSpoil(SiegeRun run) {
+        List<SiegeItem> items = content.randomItems(1, rng(run));
+        if (run.getPendingRewards().isEmpty() || items.isEmpty()) return;
+        SiegeItem item = items.get(0);
+        run.getPendingRewards().add(RewardOption.item("dark", item.icon() + " " + item.name(),
+                "Found in the dark · " + item.effectText(), item.id()));
     }
 
     /**
@@ -5196,8 +5415,21 @@ public class SiegeService {
             n.put("id", node.getId());
             n.put("row", node.getRow());
             n.put("col", node.getCol());
-            n.put("type", node.getType().name());
-            n.put("label", node.getLabel());
+            if (node.isRevealed()) {
+                n.put("type", node.getType().name());
+                n.put("label", node.getLabel());
+            } else {
+                // A face-down stop leaves the server as its card back and nothing else.
+                SiegeWatch.Sign sign = SiegeWatch.landOf(node) > run.getBossKills()
+                        ? SiegeWatch.Sign.UNKNOWN : SiegeWatch.Sign.of(node.getType());
+                n.put("type", "HIDDEN");
+                n.put("sign", sign.name());
+                n.put("label", sign.label);
+            }
+            if (node.isSealed()) {
+                n.put("sealed", true);
+                n.put("sealedOver", node.getSealedOver());
+            }
             n.put("cleared", node.isCleared());
             n.put("current", node.getId() == run.getCurrentNodeId());
             n.put("reachable", reachable.contains(node.getId()));
@@ -5205,6 +5437,9 @@ public class SiegeService {
             map.add(n);
         }
         m.put("map", map);
+        m.put("lantern", serializeLantern(run));
+        m.put("watcher", serializeWatcher(run));
+        m.put("mapEvent", run.getMapEvent());
 
         List<Map<String, Object>> rewards = new ArrayList<>();
         for (RewardOption option : run.getPendingRewards()) {
@@ -5241,6 +5476,37 @@ public class SiegeService {
 
         SiegeBattle battle = run.getBattle();
         m.put("battle", battle == null ? null : serializeBattle(run, battle));
+        return m;
+    }
+
+    /** The lantern and the price of not using it; null once this Land has nothing left to turn over. */
+    private Map<String, Object> serializeLantern(SiegeRun run) {
+        if (run.getStatus() != RunStatus.ACTIVE || !SiegeWatch.landIsDark(run)) return null;
+        Combatant scout = run.isPathfinderUsed() ? null : SiegeWatch.pathfinder(run);
+        List<SiegeNode> reach = SiegeWatch.lanternReach(run);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("oil", run.getOil());
+        m.put("max", SiegeTuning.LANTERN_MAX_OIL);
+        // Ids only: which cards the light would touch, never what they are.
+        m.put("reach", reach.stream().map(SiegeNode::getId).toList());
+        m.put("canLight", !reach.isEmpty() && (scout != null || run.getOil() > 0));
+        if (scout != null) m.put("scout", Map.of("id", scout.getId(), "name", scout.getName()));
+        m.put("darkGold", goldFor(run, SiegeTuning.darkStepGold(run.getDarkStreak())));
+        m.put("darkStreak", run.getDarkStreak());
+        return m;
+    }
+
+    private Map<String, Object> serializeWatcher(SiegeRun run) {
+        String name = watcherName(run);
+        SiegeWatch.Habit habit = SiegeWatch.Habit.of(name);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", name);
+        m.put("tier", Math.min(run.getBossKills(), SiegeContentService.SEGMENTS - 1));
+        m.put("habit", habit.name());
+        m.put("habitText", habit.text);
+        m.put("seals", run.getWatcherSeals());
+        m.put("sealHealthPct", SiegeTuning.SEAL_BOSS_HP_PCT);
+        m.put("sealAttack", SiegeTuning.SEAL_BOSS_ATTACK);
         return m;
     }
 

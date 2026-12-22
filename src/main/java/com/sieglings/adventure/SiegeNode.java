@@ -15,6 +15,18 @@ class SiegeNode {
     private final NodeType type;
     private final String label;
     private boolean cleared;
+    /**
+     * Face-up on the board. Defaults to true so a one-stop map (campaign fights) and
+     * every map saved before cards could be face-down keep showing their stops; only
+     * the generator turns cards over.
+     */
+    private boolean revealed = true;
+    /** The Land's boss has closed this stop: it is an ambush now, whatever it was. */
+    private boolean sealed;
+    /** What stood here before the seal, for the line that announces it. */
+    private String sealedOver;
+    /** Walked onto unlit and it was a fight: the extra spoil is owed on the win. */
+    private boolean darkSpoils;
     /** Ids of the nodes on the next row this node connects to. */
     private final List<Integer> next = new ArrayList<>();
 
@@ -34,6 +46,29 @@ class SiegeNode {
     boolean isCleared() { return cleared; }
     void setCleared(boolean cleared) { this.cleared = cleared; }
     List<Integer> getNext() { return next; }
+    boolean isRevealed() { return revealed; }
+    void setRevealed(boolean revealed) { this.revealed = revealed; }
+    boolean isSealed() { return sealed; }
+    void setSealed(boolean sealed) { this.sealed = sealed; }
+    String getSealedOver() { return sealedOver; }
+    void setSealedOver(String sealedOver) { this.sealedOver = sealedOver; }
+    boolean isDarkSpoils() { return darkSpoils; }
+    void setDarkSpoils(boolean darkSpoils) { this.darkSpoils = darkSpoils; }
+
+    /**
+     * This stop as another type. Type and label are final, so re-theming and sealing
+     * swap the node; everything else about it has to come along.
+     */
+    SiegeNode retyped(NodeType newType, String newLabel) {
+        SiegeNode copy = new SiegeNode(id, row, col, newType, newLabel);
+        copy.cleared = cleared;
+        copy.revealed = revealed;
+        copy.sealed = sealed;
+        copy.sealedOver = sealedOver;
+        copy.darkSpoils = darkSpoils;
+        copy.next.addAll(next);
+        return copy;
+    }
 
     boolean isBattle() {
         return type == NodeType.BATTLE || type == NodeType.ELITE || type == NodeType.BOSS;

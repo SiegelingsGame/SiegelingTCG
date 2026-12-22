@@ -26,15 +26,60 @@ final class SiegeTuning {
     /** Chance (percent) a badly hurt foe actually Mends; otherwise it keeps attacking. */
     static final int ENEMY_MEND_CHANCE = 60;
 
+    // ---- The road: lantern, dark steps and the watching boss (SiegeWatch) ----
+    // Tuned with SiegeMapSimulation; the numbers behind these are in
+    // docs/adventure-mode/map-navigation/03-tony-challenge-and-build.md.
+
+    /** Oil a new run carries, and the most it can hold. */
+    static final int LANTERN_START_OIL = 2;
+    static final int LANTERN_MAX_OIL = 3;
+    /** Oil found on entering each Land after the first. */
+    static final int LANTERN_LAND_OIL = 1;
+    /** Oil taken from a beaten Elite. */
+    static final int LANTERN_ELITE_OIL = 1;
+    /** Oil from trimming the lamp at a Rest Camp, instead of resting. */
+    static final int LANTERN_TRIM_OIL = 2;
+    /** What a caravan charges for one oil. */
+    static final int LANTERN_OIL_COST = 15;
+    /** Rows of face-down cards one lantern turns over. */
+    static final int LANTERN_REACH = 2;
+    /** Gold for the first step into the dark, and how much each further one in a row adds. */
+    static final int DARK_STEP_GOLD = 8;
+    static final int DARK_STEP_GOLD_GROWTH = 4;
+    /** Sealed stops on the board at once. Later dark steps still give the boss a seal to wear. */
+    static final int SEALS_ON_BOARD = 2;
+    /** How far ahead of the dark step a seal can land. */
+    static final int SEAL_REACH = 3;
+    /** What each seal the boss still holds is worth to it when the fight starts. */
+    static final int SEAL_BOSS_HP_PCT = 12;
+    static final int SEAL_BOSS_ATTACK = 1;
+    /**
+     * Extra health and damage on every foe past the opening fight. Two exits from every
+     * stop let a warband pick its fights and its rests, which on its own made runs
+     * easier (77% to 95% wins for the test bot); this and the smaller fight XP below
+     * put it back where it was.
+     */
+    static final double ROAD_FOE_SCALAR = 1.08;
+    /** Percent chance a mid-Land fight is an Elite, by row within the Land. */
+    private static final int[] ELITE_SHARE_BY_ROW = { 0, 0, 12, 22, 30, 25 };
+
+    static int eliteShare(int rowInLand) {
+        return rowInLand < 0 || rowInLand >= ELITE_SHARE_BY_ROW.length ? 0 : ELITE_SHARE_BY_ROW[rowInLand];
+    }
+
+    static int darkStepGold(int streak) {
+        return DARK_STEP_GOLD + DARK_STEP_GOLD_GROWTH * Math.max(0, streak);
+    }
+
     // ---- XP awards --------------------------------------------------------
     // Granted to every living party member (and the SiegeKnight) when the
     // matching event resolves. The killing-blow bonus goes only to the unit
     // that lands the kill.
 
-    /** XP for winning a normal battle. */
-    static final int XP_BATTLE_WON = 25;
+    /** XP for winning a normal battle. Lower than it was because a run now holds more of them. */
+    static final int XP_BATTLE_WON = 16;
     /** XP for winning an elite battle. */
-    static final int XP_ELITE_WON = 50;
+    static final int XP_ELITE_WON = 36;
     /** XP for winning a boss battle. */
     static final int XP_BOSS_WON = 100;
     /** Bonus XP to the specific unit that lands a kill. */

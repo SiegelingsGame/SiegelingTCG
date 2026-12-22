@@ -966,6 +966,13 @@ public class SiegeContentService {
      */
     List<Combatant> generateEnemies(NodeType type, int floor, int partySize, int segment, Random rng,
                                     List<Element> palette, double bgHpScalar, double bgDmgScalar, int squadSize) {
+        return generateEnemies(type, floor, partySize, segment, rng, palette, bgHpScalar, bgDmgScalar, squadSize, null);
+    }
+
+    /** @param namedBoss the boss who has been watching this Land, so the fight is with the same one; null rolls a name. */
+    List<Combatant> generateEnemies(NodeType type, int floor, int partySize, int segment, Random rng,
+                                    List<Element> palette, double bgHpScalar, double bgDmgScalar, int squadSize,
+                                    String namedBoss) {
         List<Combatant> enemies = new ArrayList<>();
         // Every encounter is a squad of 2–3. A lone foe telegraphs the same one or
         // two moves every round, so bosses and elites field an escort of minions
@@ -1049,7 +1056,9 @@ public class SiegeContentService {
             // Bosses keep their own title: they are named antagonists (a Squire, a
             // rogue SiegeKnight, the Siegelord), not corrupted Siegelings. Only the
             // boss itself — its escorts are ordinary shades.
-            String bossTitle = leader && type == NodeType.BOSS ? bossName(tier, rng) : null;
+            // The roll is always spent, so a named boss leaves the numbers below unchanged.
+            String rolledTitle = leader && type == NodeType.BOSS ? bossName(tier, rng) : null;
+            String bossTitle = rolledTitle != null && namedBoss != null ? namedBoss : rolledTitle;
             // Escorts run a shorter kit than the unit they guard, and at most one foe
             // per squad gets the party-wide Sweep: three sweepers would multiply
             // line damage by the squad size.
@@ -1241,9 +1250,9 @@ public class SiegeContentService {
 
     /**
      * Generates a Slay-the-Spire-style branching DAG: {@value #MAP_ROWS} rows,
-     * 2–4 nodes per middle row, non-crossing forward edges, a rest row before
-     * the final Siegelord node. Every node is reachable and every path reaches
-     * the boss.
+     * 2–4 nodes per middle row, a rest row before the final Siegelord node. Every
+     * node is reachable, every path reaches the boss, and every step before the
+     * camps offers at least two ways on. Rows 1–5 of each Land are dealt face-down.
      */
     List<SiegeNode> generateMap(Random rng) {
         return generateMap(rng, false);
@@ -1299,6 +1308,7 @@ public class SiegeContentService {
                         ? SEGMENT_BOSS_LABELS[Math.min(segmentOf(globalRow), SEGMENT_BOSS_LABELS.length - 1)]
                         : labelFor(type);
                 SiegeNode node = new SiegeNode(nextId, globalRow, c, type, label);
+                node.setRevealed(!SiegeWatch.dealtFaceDown(r % SEGMENT_ROWS));
                 rowIds[r][c] = nextId;
                 nodes.add(node);
                 nextId++;
@@ -1310,18 +1320,27 @@ public class SiegeContentService {
         for (int r = 0; r < totalRows - 1; r++) {
             int a = counts[r], b = counts[r + 1];
             boolean[] hasIncoming = new boolean[b];
+            // The two camps before the boss are the same stop, so a fork between them
+            // would be a choice about nothing. Everywhere else a step always has two exits.
+            boolean fork = b > 1 && r % SEGMENT_ROWS < SEGMENT_ROWS - 3;
             for (int i = 0; i < a; i++) {
                 SiegeNode from = nodes.get(rowIds[r][i] - idOffset);
-                int base = a == 1 ? (b - 1) / 2 : (int) Math.round(i * (double) (b - 1) / (a - 1));
-                from.getNext().add(rowIds[r + 1][base]);
-                hasIncoming[base] = true;
-                // Occasionally branch to a neighbor for route choice.
-                if (b > 1 && rng.nextInt(100) < 45) {
-                    int alt = base + (base == b - 1 ? -1 : (base == 0 ? 1 : (rng.nextBoolean() ? 1 : -1)));
-                    if (alt >= 0 && alt < b && !from.getNext().contains(rowIds[r + 1][alt])) {
-                        from.getNext().add(rowIds[r + 1][alt]);
-                        hasIncoming[alt] = true;
-                    }
+                if (!fork) {
+                    int base = a == 1 ? (b - 1) / 2 : (int) Math.round(i * (double) (b - 1) / (a - 1));
+                    from.getNext().add(rowIds[r + 1][base]);
+                    hasIncoming[base] = true;
+                    continue;
+                }
+                // A window of two neighbouring stops that slides across the next row as we
+                // move along this one, so roads only ever cross inside a shared window.
+                int lo = a == 1 ? 0 : (int) Math.round(i * (double) (b - 2) / (a - 1));
+                int hi = lo + 1;
+                if (b > 2 && rng.nextInt(100) < THIRD_EXIT_PCT) {
+                    if (hi < b - 1) hi++; else lo--;
+                }
+                for (int to = lo; to <= hi; to++) {
+                    from.getNext().add(rowIds[r + 1][to]);
+                    hasIncoming[to] = true;
                 }
             }
             // Guarantee every next-row node is reachable.
@@ -1335,7 +1354,41 @@ public class SiegeContentService {
                 }
             }
         }
+        for (int r = 0; r < totalRows; r += SEGMENT_ROWS) {
+            balanceRows(nodes, segmentStart(rowOffset + r), rng);
+        }
         return nodes;
+    }
+
+    /** Chance a mid-Land stop opens onto a third road as well as its usual two. */
+    private static final int THIRD_EXIT_PCT = 18;
+
+    private static int segmentStart(int row) { return row / SEGMENT_ROWS * SEGMENT_ROWS; }
+
+    /**
+     * Gives every mid-Land row at least one fight and one stop that is not a fight, so a
+     * fork has something to disagree about. Runs after generation and again after a Land
+     * themes the map, since theming turns fights into its own stops. Cards already dealt
+     * with (walked, turned over or sealed) are never changed under the player.
+     */
+    static void balanceRows(List<SiegeNode> map, int startRow, Random rng) {
+        for (int row = startRow + 1; row <= startRow + SiegeWatch.LAST_DARK_ROW; row++) {
+            int r = row;
+            List<SiegeNode> here = map.stream().filter(n -> n.getRow() == r).toList();
+            List<SiegeNode> free = here.stream().filter(n -> !n.isRevealed() && !n.isCleared()).toList();
+            if (free.isEmpty()) continue;
+            boolean fight = here.stream().anyMatch(SiegeNode::isBattle);
+            boolean calm = here.stream().anyMatch(n -> !n.isBattle());
+            if (fight && calm) continue;
+            // The first stop in a Land's opening row is its own feature; leave that one be.
+            List<SiegeNode> pool = free.size() > 1 && row == startRow + 1
+                    ? free.stream().filter(n -> n.getCol() > 0).toList() : free;
+            SiegeNode pick = pool.get(rng.nextInt(pool.size()));
+            NodeType type = fight ? (rng.nextBoolean() ? NodeType.TREASURE : NodeType.EVENT) : NodeType.BATTLE;
+            for (int i = 0; i < map.size(); i++) {
+                if (map.get(i).getId() == pick.getId()) map.set(i, pick.retyped(type, labelFor(type)));
+            }
+        }
     }
 
     /** {@code row} here is the row within its segment (0..SEGMENT_ROWS-1). */
@@ -1364,10 +1417,11 @@ public class SiegeContentService {
         if (row >= 1 && roll < 56) return NodeType.BROKER;
         if (row >= 2 && roll < 66) return NodeType.SMITH;
         if (row >= 2 && roll < 74) return NodeType.CARAVAN;
-        return NodeType.BATTLE;
+        // A face-down fight has to be able to be an Elite, or the blades sign tells all.
+        return rng.nextInt(100) < SiegeTuning.eliteShare(row) ? NodeType.ELITE : NodeType.BATTLE;
     }
 
-    private String labelFor(NodeType type) {
+    static String labelFor(NodeType type) {
         return switch (type) {
             case BATTLE -> "Skirmish";
             case ELITE -> "Elite Siege";

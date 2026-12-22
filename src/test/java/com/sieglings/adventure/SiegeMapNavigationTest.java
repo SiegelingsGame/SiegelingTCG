@@ -1,0 +1,474 @@
+package com.sieglings.adventure;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sieglings.service.AccountService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The map's rules: real forks, face-down cards nobody can read off the wire, the
+ * lantern's oil, the bounty for a step in the dark and the boss's seals, all of it
+ * surviving a save and a reload.
+ */
+@SpringBootTest
+class SiegeMapNavigationTest {
+
+    /** Keeps each save as JSON, the way it would leave the process. */
+    static final Map<String, String> SAVES = new ConcurrentHashMap<>();
+    static final ObjectMapper JSON = new ObjectMapper();
+
+    @TestConfiguration
+    static class Stores {
+        @Bean @Primary
+        SiegeCheckpointStore jsonStore() {
+            return new SiegeCheckpointStore() {
+                @Override boolean save(String token, Map<String, Object> snapshot) {
+                    try { SAVES.put(token, JSON.writeValueAsString(snapshot)); return true; }
+                    catch (Exception e) { throw new IllegalStateException(e); }
+                }
+                @Override boolean saveForUser(String userId, RunSlot slot, Map<String, Object> snapshot) { return true; }
+                @Override @SuppressWarnings("unchecked") Optional<Map<String, Object>> load(String token) {
+                    try {
+                        String saved = SAVES.get(token);
+                        return saved == null ? Optional.empty() : Optional.of(JSON.readValue(saved, Map.class));
+                    } catch (Exception e) { throw new IllegalStateException(e); }
+                }
+                @Override void delete(String token) { SAVES.remove(token); }
+            };
+        }
+    }
+
+    @Autowired private SiegeService service;
+    @Autowired private SiegeContentService content;
+    @MockBean private AccountService accounts;
+
+    @BeforeEach void clear() { SAVES.clear(); }
+
+    // ---- the shape of a Land -----------------------------------------------
+
+    @Test
+    void everyEarlyStopForksAndEveryRowOffersAFightAndSomethingElse() {
+        for (int seed = 0; seed < 300; seed++) {
+            SiegeRun run = new SiegeRun("shape-" + seed);
+            List<SiegeNode> map = run.getMap();
+            map.addAll(content.generateMap(new Random(seed)));
+            for (int land = 0; land < 3; land++) {
+                SiegeLand.roll(null, land, content.defaultPalette(), new Random(seed)).themeMap(run, land, new Random(seed + land));
+            }
+            Map<Integer, SiegeNode> byId = new LinkedHashMap<>();
+            map.forEach(n -> byId.put(n.getId(), n));
+            Set<Integer> led = new HashSet<>();
+            for (SiegeNode node : map) {
+                led.addAll(node.getNext());
+                int row = SiegeWatch.rowInLand(node);
+                if (row <= 4) assertTrue(node.getNext().size() >= 2, "row " + row + " stop must fork (seed " + seed + ")");
+                assertEquals(row < 1 || row > 5, node.isRevealed(), "rows 1 to 5 are dealt face-down, the rest are not");
+            }
+            for (int r = 0; r < 24; r++) {
+                int row = r, inLand = r % SiegeContentService.SEGMENT_ROWS;
+                if (inLand < 1 || inLand > 5) continue;
+                List<SiegeNode> stops = map.stream().filter(n -> n.getRow() == row).toList();
+                assertTrue(stops.stream().anyMatch(SiegeNode::isBattle), "row " + r + " has a fight (seed " + seed + ")");
+                assertTrue(stops.stream().anyMatch(n -> !n.isBattle()), "row " + r + " has somewhere else to go (seed " + seed + ")");
+                assertTrue(stops.stream().allMatch(n -> led.contains(n.getId())), "nothing on row " + r + " is cut off");
+            }
+        }
+    }
+
+    // ---- secrets -------------------------------------------------------------
+
+    @Test
+    void aFaceDownStopLeavesTheServerAsItsSignAndNothingElse() throws Exception {
+        for (int i = 0; i < 12; i++) {
+            Map<String, Object> response = start();
+            SiegeRun run = run(response);
+            assertHidden(run, response);
+            assertHidden(run, service.enterNode(run.getToken(), run.reachableNodeIds().get(0)));
+        }
+    }
+
+    /** Every face-down node carries only these keys, and no name of a hidden stop appears near the map. */
+    private void assertHidden(SiegeRun run, Map<String, Object> response) throws Exception {
+        int faceDown = 0;
+        for (Map<String, Object> n : maps(response.get("map"))) {
+            SiegeNode node = run.nodeById((Integer) n.get("id"));
+            if (node.isRevealed()) { assertEquals(node.getType().name(), n.get("type")); continue; }
+            faceDown++;
+            assertEquals(Set.of("id", "row", "col", "type", "sign", "label", "cleared", "current", "reachable", "next"), n.keySet());
+            assertEquals("HIDDEN", n.get("type"));
+            boolean here = SiegeWatch.landOf(node) == run.getBossKills();
+            SiegeWatch.Sign sign = here ? SiegeWatch.Sign.of(node.getType()) : SiegeWatch.Sign.UNKNOWN;
+            assertEquals(sign.name(), n.get("sign"), "a Land not yet reached does not even show its signs");
+            assertEquals(sign.label, n.get("label"));
+        }
+        assertTrue(faceDown > 0);
+        Map<String, Object> rest = new LinkedHashMap<>(response);
+        rest.keySet().removeAll(Set.of("map", "land", "landHistory"));
+        String wire = JSON.writeValueAsString(rest);
+        for (SiegeNode node : run.getMap()) {
+            if (node.isRevealed() || node.isBattle() || node.getType() == NodeType.REST) continue;
+            assertFalse(wire.contains("\"" + node.getLabel() + "\""), node.getLabel() + " leaked outside the map");
+        }
+    }
+
+    // ---- lantern ---------------------------------------------------------------
+
+    @Test
+    void aLightTurnsTwoRowsCostsOneOilAndIsSaved() throws Exception {
+        SiegeRun run = run(start());
+        run.setPathfinderUsed(true);
+        int oil = run.getOil();
+        List<SiegeNode> reach = SiegeWatch.lanternReach(run);
+        assertEquals(Set.of(1, 2), new HashSet<>(reach.stream().map(SiegeWatch::rowInLand).toList()),
+                "from the start the openers are already showing, so the light looks past them");
+
+        Map<String, Object> lit = service.lightLantern(run.getToken());
+
+        assertEquals(oil - 1, run.getOil());
+        assertTrue(reach.stream().allMatch(SiegeNode::isRevealed));
+        assertEquals("LIGHT", ((Map<?, ?>) lit.get("mapEvent")).get("kind"));
+        SiegeRun loaded = reload(run);
+        assertEquals(oil - 1, loaded.getOil());
+        assertTrue(reach.stream().allMatch(n -> loaded.nodeById(n.getId()).isRevealed()));
+        assertThrows(IllegalArgumentException.class, () -> service.lightLantern(run.getToken()), "nothing left in reach");
+        assertEquals(oil - 1, loaded.getOil(), "a refused light is free");
+    }
+
+    @Test
+    void thePathfinderLightsOncePerLandForFree() throws Exception {
+        SiegeRun run = run(start());
+        run.setPathfinderUsed(false);
+        var home = run.getParty().getFirst().getElement();
+        SiegeLand land = null;
+        for (int seed = 0; land == null; seed++) {
+            SiegeLand roll = SiegeLand.roll(null, 0, content.defaultPalette(), new Random(seed));
+            if (roll.favors(home)) land = roll;
+        }
+        run.setLand(land);
+        run.setOil(0);
+        service.lightLantern(run.getToken());
+        assertEquals(0, run.getOil());
+        assertTrue(run.isPathfinderUsed());
+        step(run, 0);
+        clearStop(run);
+        step(run, 1);
+        assertThrows(IllegalArgumentException.class, () -> service.lightLantern(run.getToken()));
+    }
+
+    @Test
+    void theLanternRefusesWhenDryAndDuringAFight() throws Exception {
+        SiegeRun run = run(start());
+        run.setPathfinderUsed(true);
+        run.setOil(0);
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> service.lightLantern(run.getToken()))
+                .getMessage().contains("dry"));
+        run.setOil(2);
+        service.enterNode(run.getToken(), run.reachableNodeIds().get(0));
+        assertNotNull(run.getBattle());
+        assertThrows(IllegalArgumentException.class, () -> service.lightLantern(run.getToken()));
+        assertEquals(2, run.getOil());
+    }
+
+    @Test
+    void oilNeverPassesTheCapAndTheLampAndTheBedAreOneChoice() throws Exception {
+        SiegeRun run = run(start());
+        run.setOil(99);
+        assertEquals(SiegeTuning.LANTERN_MAX_OIL, run.getOil());
+        run.setOil(1);
+        SiegeNode camp = standBefore(run, NodeType.REST);
+        service.enterNode(run.getToken(), camp.getId());
+        CampOption lamp = option(run, "TRIM_LAMP");
+        service.campChoose(run.getToken(), lamp.id);
+        assertEquals(Math.min(SiegeTuning.LANTERN_MAX_OIL, 1 + SiegeTuning.LANTERN_TRIM_OIL), run.getOil());
+        assertTrue(option(run, "REST").used, "nobody rests on a night spent on the lamp");
+        assertThrows(IllegalArgumentException.class, () -> service.campChoose(run.getToken(), option(run, "REST").id));
+    }
+
+    // ---- the step in the dark ----------------------------------------------------
+
+    @Test
+    void aStepInTheDarkPaysOnceAndGrowsUntilTheLanternIsLit() throws Exception {
+        SiegeRun run = run(start());
+        assertEquals(SiegeTuning.darkStepGold(0) + SiegeTuning.DARK_STEP_GOLD_GROWTH, SiegeTuning.darkStepGold(1));
+        clearOpener(run);
+        int gold = run.getGold();
+        int promised = (Integer) ((Map<?, ?>) serialized(run).get("lantern")).get("darkGold");
+        int id = darkStop(run);
+
+        Map<String, Object> response = service.enterNode(run.getToken(), id);
+
+        assertEquals(gold + promised, run.getGold(), "the tray's price is the price paid");
+        assertEquals("DARK", ((Map<?, ?>) response.get("mapEvent")).get("kind"));
+        assertEquals(1, run.getDarkStreak());
+        assertEquals(1, run.getWatcherSeals());
+        assertThrows(IllegalArgumentException.class, () -> service.enterNode(run.getToken(), id));
+        assertEquals(gold + promised, run.getGold());
+        clearStop(run);
+        run.setOil(1);
+        service.lightLantern(run.getToken());
+        assertEquals(0, run.getDarkStreak());
+    }
+
+    @Test
+    void quittingOnTheTurnedCardNeitherUndoesTheStepNorPaysItTwice() throws Exception {
+        SiegeRun run = run(start());
+        clearOpener(run);
+        int before = run.getCurrentNodeId();
+        int id = darkStop(run);
+        assertTrue(run.reachableNodeIds().size() >= 2);
+        int gold = run.getGold();
+        service.enterNode(run.getToken(), id);
+        int paid = run.getGold();
+        assertTrue(paid > gold);
+
+        SAVES.put(run.getToken(), SAVES.get(run.getToken())); // whatever was on disk when the app died
+        SiegeRun loaded = reload(run);
+        if (loaded.getCurrentNodeId() == before) {
+            assertEquals(List.of(id), loaded.reachableNodeIds(), "the only way on is the card that was turned");
+            assertEquals(paid, loaded.getGold());
+            assertEquals(1, loaded.getWatcherSeals());
+            service.enterNode(loaded.getToken(), id);
+        }
+        assertEquals(id, loaded.getCurrentNodeId());
+        assertEquals(paid, loaded.getGold(), "the bounty is paid once");
+        assertEquals(1, loaded.getWatcherSeals(), "and answered once");
+    }
+
+    // ---- seals ---------------------------------------------------------------------
+
+    @Test
+    void aSealNeverClosesTheLastOpenRoad() throws Exception {
+        for (int i = 0; i < 40; i++) {
+            SiegeRun run = run(start());
+            Random walk = new Random(i);
+            clearOpener(run);
+            for (int row = 1; row <= 5; row++) {
+                List<Integer> open = run.reachableNodeIds();
+                SiegeNode to = run.nodeById(open.get(walk.nextInt(open.size())));
+                to.setRevealed(false);
+                service.enterNode(run.getToken(), to.getId());
+                assertTrue(SiegeWatch.sealsOnBoard(run, 0) <= SiegeTuning.SEALS_ON_BOARD);
+                assertSomeRoadIsOpen(run, to);
+                clearStop(run);
+            }
+            assertEquals(5, run.getWatcherSeals(), "every dark step gives the boss a seal, on the board or not");
+        }
+    }
+
+    /** From here and from every stop still ahead there is an exit without a seal on it. */
+    private void assertSomeRoadIsOpen(SiegeRun run, SiegeNode from) {
+        List<SiegeNode> ahead = new ArrayList<>(List.of(from));
+        for (int i = 0; i < ahead.size(); i++) {
+            SiegeNode node = ahead.get(i);
+            if (SiegeWatch.rowInLand(node) >= 6) continue;
+            assertTrue(node.getNext().stream().anyMatch(id -> !run.nodeById(id).isSealed()), "walled in at row " + node.getRow());
+            node.getNext().stream().map(run::nodeById).filter(n -> !ahead.contains(n)).forEach(ahead::add);
+        }
+    }
+
+    @Test
+    void breakingASealPaysAnItemAndTheBossWearsWhatIsLeft() throws Exception {
+        SiegeRun run = run(start());
+        run.setWatcherSeals(2);
+        SiegeNode stop = standBefore(run, NodeType.BATTLE);
+        SiegeNode sealed = stop.retyped(NodeType.BATTLE, "Sealed");
+        sealed.setSealed(true);
+        sealed.setSealedOver("Buried Cache");
+        sealed.setRevealed(true);
+        run.replaceNode(sealed);
+        service.enterNode(run.getToken(), sealed.getId());
+        assertTrue(run.getBattle().getCombatants().stream().filter(c -> c.getSide() == Side.ENEMY).allMatch(c -> c.getShield() >= 6),
+                "a sealed stop is an ambush");
+        int items = run.getInventory().size() + run.getKnightBag().size();
+        run.getBattle().setPhase(BattlePhase.WON);
+        service.continueRun(run.getToken(), null);
+        assertEquals(1, run.getWatcherSeals());
+        assertEquals(items + 1, run.getInventory().size() + run.getKnightBag().size());
+
+        int plain = bossHealth(0), worn = bossHealth(2);
+        assertEquals(Math.round(plain * (1 + 2 * SiegeTuning.SEAL_BOSS_HP_PCT / 100.0)), worn, 1.0);
+    }
+
+    /** The leader's health for the same seeded boss fight, wearing this many seals. */
+    private int bossHealth(int seals) throws Exception {
+        SiegeRun run = run(start());
+        run.setSeed(4242L);
+        run.setLand(null);
+        run.getParty().subList(1, run.getParty().size()).clear();
+        SiegeNode boss = standBefore(run, NodeType.BOSS);
+        run.setEnemiesDefeated(1);
+        run.setWatcherSeals(seals);
+        setRngStep(run, 100);
+        Map<String, Object> state = service.enterNode(run.getToken(), boss.getId());
+        String named = (String) ((Map<?, ?>) state.get("watcher")).get("name");
+        Combatant leader = run.getBattle().getCombatants().stream().filter(Combatant::isLeader).findFirst().orElseThrow();
+        assertTrue(leader.getName().contains(named), "the boss in the fight is the one that watched");
+        return leader.getMaxHp();
+    }
+
+    // ---- weekly and old saves ---------------------------------------------------------
+
+    @Test
+    void aWeeklyMapIsTheSameForEveryoneSealsAndAll() throws Exception {
+        var player = new com.sieglings.persistence.entity.AccountUser();
+        player.setId("weekly-map");
+        org.mockito.Mockito.when(accounts.findUser("Bearer weekly-map")).thenReturn(player);
+        List<String> seen = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            SiegeRun run = run(service.newWeeklyRun("Bearer weekly-map"));
+            StringBuilder story = new StringBuilder(run.getWatcherName());
+            run.getMap().forEach(n -> story.append(n.getType()).append(n.getNext()));
+            clearOpener(run);
+            for (int row = 1; row <= 4; row++) {
+                // One player lights, the other does not: the seals must not care.
+                if (i == 1 && row == 3) run.nextRngStep();
+                SiegeNode to = run.nodeById(run.reachableNodeIds().get(0));
+                to.setRevealed(false);
+                service.enterNode(run.getToken(), to.getId());
+                run.getMap().stream().filter(SiegeNode::isSealed).forEach(n -> story.append('|').append(n.getId()).append(n.getSealedOver()));
+                clearStop(run);
+            }
+            seen.add(story.toString());
+        }
+        assertEquals(seen.get(0), seen.get(1));
+        assertTrue(seen.get(0).contains("|"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aSaveFromBeforeTheLanternLoadsFaceUpAndPlaysOn() throws Exception {
+        SiegeRun run = run(start());
+        clearOpener(run);
+        service.saveRun(run.getToken());
+        Map<String, Object> old = JSON.readValue(SAVES.get(run.getToken()), Map.class);
+        List.of("oil", "pathfinderUsed", "watcherName", "watcherSeals", "darkStreak", "committedNodeId").forEach(old::remove);
+        for (Map<String, Object> n : (List<Map<String, Object>>) old.get("map")) {
+            List.of("revealed", "sealed", "sealedOver", "darkSpoils").forEach(n::remove);
+        }
+        SAVES.put(run.getToken(), JSON.writeValueAsString(old));
+
+        SiegeRun loaded = reload(run);
+        assertTrue(loaded.getMap().stream().allMatch(SiegeNode::isRevealed));
+        Map<String, Object> state = serialized(loaded);
+        assertNull(state.get("lantern"), "nothing to turn over, so no lantern");
+        assertNotNull(((Map<?, ?>) state.get("watcher")).get("name"));
+        int gold = loaded.getGold();
+        service.enterNode(loaded.getToken(), loaded.reachableNodeIds().get(0));
+        assertEquals(gold, loaded.getGold());
+        assertEquals(0, loaded.getWatcherSeals());
+        assertThrows(IllegalArgumentException.class, () -> service.lightLantern(loaded.getToken()));
+    }
+
+    // ---- helpers ------------------------------------------------------------------------
+
+    private Map<String, Object> start() {
+        var bob = content.selectableKnights().stream().filter(k -> "squire-bob".equals(k.getId())).findFirst().orElseThrow();
+        return service.newRun(null, bob.getId(),
+                SiegeStarterTestSupport.starterIds(content, bob, SiegeStarterTestSupport.freeSelectable(content).getFirst()), "STANDARD");
+    }
+
+    private Map<String, Object> serialized(SiegeRun run) { return service.state(run.getToken()); }
+
+    private SiegeRun run(Map<String, Object> response) throws Exception { return runs((String) response.get("token")); }
+
+    private SiegeRun runs(String token) throws Exception {
+        Object session = sessions().get(token);
+        Field f = session.getClass().getDeclaredField("run");
+        f.setAccessible(true);
+        return (SiegeRun) f.get(session);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> sessions() throws Exception {
+        Field f = SiegeService.class.getDeclaredField("runs");
+        f.setAccessible(true);
+        return (Map<String, Object>) f.get(service);
+    }
+
+    /** The process restarts: whatever the last save held is all there is. */
+    private SiegeRun reload(SiegeRun run) throws Exception {
+        sessions().remove(run.getToken());
+        service.state(run.getToken());
+        return runs(run.getToken());
+    }
+
+    private void step(SiegeRun run, int index) { service.enterNode(run.getToken(), run.reachableNodeIds().get(index)); }
+
+    private void clearOpener(SiegeRun run) { step(run, 0); clearStop(run); }
+
+    /** Settles whatever stop is open without playing it. */
+    private void clearStop(SiegeRun run) {
+        run.setBattle(null);
+        run.currentNode().setCleared(true);
+        run.getCampOptions().clear();
+        run.getBrokerOptions().clear();
+        run.getSmithOptions().clear();
+        run.getCaravanOptions().clear();
+        run.getPendingRewards().clear();
+        run.setInCamp(false);
+        run.setInCache(false);
+        run.setInBroker(false);
+        run.setInSmith(false);
+        run.setInCaravan(false);
+        run.setInEvent(false);
+        run.setInRift(false);
+        run.setInMinigame(false);
+        run.getParty().forEach(c -> c.setHp(c.getMaxHp()));
+        assertFalse(run.reachableNodeIds().isEmpty(), "the road must be open again");
+    }
+
+    private int darkStop(SiegeRun run) {
+        return run.reachableNodeIds().stream().filter(id -> !run.nodeById(id).isRevealed()).findFirst().orElseThrow();
+    }
+
+    /** Puts the party on a cleared stop with a stop of this type next, and returns that stop. */
+    private SiegeNode standBefore(SiegeRun run, NodeType type) {
+        for (SiegeNode node : run.getMap()) {
+            if (node.getType() != type || node.getRow() == 0) continue;
+            SiegeNode from = run.getMap().stream().filter(n -> n.getNext().contains(node.getId())).findFirst().orElseThrow();
+            node.setRevealed(true);
+            from.setCleared(true);
+            run.setCurrentNodeId(from.getId());
+            run.setBossKills(SiegeWatch.landOf(node));
+            return node;
+        }
+        throw new IllegalStateException("no " + type + " on this map");
+    }
+
+    private static CampOption option(SiegeRun run, String kind) {
+        return run.getCampOptions().stream().filter(o -> kind.equals(o.kind)).findFirst().orElseThrow();
+    }
+
+    private static void setRngStep(SiegeRun run, int step) throws Exception {
+        Field f = SiegeRun.class.getDeclaredField("rngStep");
+        f.setAccessible(true);
+        if (f.getType() == long.class) f.setLong(run, step); else f.setInt(run, step);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> maps(Object list) { return (List<Map<String, Object>>) list; }
+}
