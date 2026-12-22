@@ -3254,7 +3254,7 @@
       });
       renderRun();
       state.deferBattleHandRender = false;
-      playEvents(events, function () {
+      playEvents(withBossLine(events, run), function () {
         state.vitals = null;
         renderRun();
         afterRunApplied(run);
@@ -4910,23 +4910,40 @@
     document.head.appendChild(battleMapPreload);
   }
 
-  /** The boss's one line as its fight opens. Coming back to a fight already under way, it has been said. */
+  /**
+   * The boss's one line as its fight opens, as a beat of the playback: after the round banner
+   * and before the first blow, in the banner's own box, so the two can never share the screen.
+   * Coming back to a fight already under way, it has been said.
+   */
   var bossSpoke = '';
-  function bossOpens(b) {
-    var foe = b.nodeType === 'BOSS' && (b.enemies || []).find(function (u) { return u.leader; });
-    var key = foe && state.run.token + ':' + state.run.currentNodeId;
-    if (!foe || bossSpoke === key) return;
+  function withBossLine(events, run) {
+    var b = run.battle, foe = b && b.nodeType === 'BOSS' && b.roundNumber <= 1 && (b.enemies || []).find(function (u) { return u.leader; });
+    var key = foe && run.token + ':' + run.currentNodeId;
+    var line = foe && bossSpoke !== key && window.SiegeBoard.fightLine(foe.name);
+    var at = events.findIndex(function (ev) { return ev && ev.type === 'round'; });
+    if (!line || at < 0) return events;
     bossSpoke = key;
-    var line = window.SiegeBoard.fightLine(foe.name);
-    if (!line || b.roundNumber > 1 || b.phase !== 'PLAYER_INPUT') return;
-    // The round banner opens in the same place, so the boss lets it finish.
-    setTimeout(function () {
-      if (document.body.dataset.screen !== 'battleScreen') return;
-      var box = el('div', 'boss-says', '<b>' + esc(foe.name) + '</b>' + esc(line));
-      box.setAttribute('role', 'status');
-      $('battleStage').appendChild(box);
-      setTimeout(function () { box.remove(); }, 3200);
-    }, 1500);
+    return events.slice(0, at + 1).concat({ type: 'bossLine', name: foe.name, text: line }, events.slice(at + 1));
+  }
+
+  function showBossLine(ev) {
+    var banner = $('actionBanner');
+    showBanner('', 'is-boss');
+    banner.innerHTML = '<b>' + esc(ev.name) + '</b>' + esc(ev.text);
+    clearTimeout(showBanner._h);
+    showBanner._h = setTimeout(hideBanner, BOSS_LINE_MS - 150);
+    // It is taller than a move's banner, so it looks for the nearest height clear of every plate.
+    var stage = $('battleStage').getBoundingClientRect(), w = banner.offsetWidth, h = banner.offsetHeight;
+    var taken = Array.prototype.map.call(document.querySelectorAll('#battleStage .sp-plate, #battleStage .sp-mask, #handRow .hand-card'), function (n) { return n.getBoundingClientRect(); })
+      .filter(function (r) { return r.right > stage.left + (stage.width - w) / 2 - 4 && r.left < stage.left + (stage.width + w) / 2 + 4; });
+    var want = stage.height * 0.42;
+    for (var off = 0; off < stage.height / 2; off += 4) {
+      var y = [want - off, want + off].find(function (mid) {
+        var top = stage.top + mid - h / 2 - 3, bottom = top + h + 6;
+        return top >= stage.top && !taken.some(function (r) { return r.bottom > top && r.top < bottom; });
+      });
+      if (y != null) { banner.style.top = y.toFixed(0) + 'px'; return; }
+    }
   }
 
   function renderBattle() {
@@ -4942,8 +4959,6 @@
     renderSpeedTrack(b);
     renderSpriteLine($('enemyRow'), b.enemies, 'enemy', b);
     renderSpriteLine($('allyRow'), b.allies, 'ally', b);
-
-    bossOpens(b);
 
     // log ticker (tap to expand the full turn ledger)
     var log = $('battleLog'); log.innerHTML = '';
@@ -5716,11 +5731,12 @@
    * 340ms its projectile spends crossing the stage, so the following event —
    * and its HP change — landed while the orb was still in flight.
    */
+  var BOSS_LINE_MS = 1900;
   var EVENT_MIN_MS = {
     hit: 560, burn: 380, poison: 380, wither: 380,
     heal: 360, revive: 480, shield: 340, shieldExpired: 240, buffExpired: 240,
     status: 360, stunned: 360, knightHit: 360,
-    round: 620, card: 380, enemyAct: 440, ultimate: 560, whiff: 440, loot: 520,
+    round: 620, bossLine: BOSS_LINE_MS, card: 380, enemyAct: 440, ultimate: 560, whiff: 440, loot: 520,
     swapStart: 420, swap: 460, evolve: 760, cardUpdate: 560,
     reshuffle: 560, discardHand: 380, apCharge: 500, actionPoints: 380,
     buff: 380, gaugeReady: 380, signature: 620, cardTransform: 420, cursed: 380, rusted: 380, disoriented: 380, insightBlock: 340, shock: 380
@@ -5732,6 +5748,9 @@
         showBanner('Round ' + ev.round + ' — ⚡' + ev.playerSpeed + ' vs ' + ev.enemySpeed +
           ' — ' + (ev.playerFirst ? 'You act first' : 'Enemy acts first'), ev.playerFirst ? 'you' : 'them');
         return 950;
+      case 'bossLine':
+        showBossLine(ev);
+        return BOSS_LINE_MS;
       case 'card':
         showBanner(nameOf(ev.sourceId) + ' uses ' + ev.name, 'you', ev.element);
         return 550;
@@ -5968,6 +5987,7 @@
   function showBanner(text, side, element) {
     var banner = $('actionBanner');
     banner.textContent = text;
+    banner.style.top = '';
     banner.className = 'action-banner show ' + (side || '');
     banner.style.borderColor = element ? elColor(element) : '';
     clearTimeout(showBanner._h);

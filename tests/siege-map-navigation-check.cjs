@@ -54,7 +54,7 @@ async function finishStop(p, token) {
       const foe = b.enemies.filter(e => e.alive).sort((x, y) => x.hp - y.hp)[0];
       const ally = b.allies.filter(e => e.alive).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
       const next = card && await post('battle/play', { cardId: card.instanceId,
-        targetId: card.target === 'ENEMY_SINGLE' ? foe.id : card.target === 'ALLY_SINGLE' ? ally.id : null });
+        targetId: card.target === 'ENEMY_SINGLE' ? foe?.id : card.target === 'ALLY_SINGLE' ? ally?.id : null });
       s = next && !next.error ? next : await post('battle/end-turn');
     } else if (b) s = await post('continue');
     else if (s.recruit) s = await post('recruit/ack');
@@ -361,7 +361,7 @@ async function checkSecondLand(browser, size) {
         const words = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
         const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
         (function look() {
-          const line = document.querySelector('.boss-says'), banner = document.querySelector('.action-banner.show');
+          const line = document.querySelector('.boss-says, .action-banner.is-boss.show'), banner = document.querySelector('.action-banner.show');
           if (line) {
             window.__said = line.textContent;
             const box = line.getBoundingClientRect();
