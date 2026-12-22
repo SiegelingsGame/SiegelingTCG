@@ -55,3 +55,16 @@ map and the same realm underfoot should plainly be the same place.
 
 ## Pass bar
 C scores above 95/100. Safety stop at 5 rounds.
+
+## Owner decisions (2026-12-22, during stage 1, verbatim)
+> 1 yes, 2 yes, 3 yes small sign, 4. make the city emblems emblematic of the element notches
+
+What each settles:
+1. **Landmarks:** each city's arena becomes the realm's landmark building from the paper map. It keeps its name and door.
+2. **Elder streets:** the four Elder cities get their own street layouts from draft PR 1412, in this loop (this replaces the "later" default).
+   This approves the layouts, not the draft's proposed place names: leave those unprinted until the owner approves them.
+3. **Winning a realm** leaves one small sign in its city.
+4. **City emblems** (floor seals, crests on walls, banners and gates, room rugs) are drawn from the element notches players know from the
+   cards: `src/main/resources/static/img/notches/notch-<element>.webp`. Same symbol, silhouette and colours, in the paper style, readable
+   at a glance. One emblem per element everywhere in the walkable world, and the paper map's Sigil stamps should agree with it.
+   Sanctuary keeps its own crest.

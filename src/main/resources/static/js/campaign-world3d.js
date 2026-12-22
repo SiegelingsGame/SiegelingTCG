@@ -122,8 +122,8 @@
    * Prop textures (walls, roofs, trunks, signs) are painted in the old pixel units but rasterised at up to 3x and
    * filtered smoothly, so their flat shapes read as clean printed card rather than pixel art.
    */
-  function canvasTex(w, h, paint) {
-    var k = Math.max(1, Math.min(3, Math.floor(2048 / Math.max(w, h)))), c = document.createElement('canvas');
+  function canvasTex(w, h, paint, scale) {
+    var k = scale || Math.max(1, Math.min(3, Math.floor(2048 / Math.max(w, h)))), c = document.createElement('canvas');
     c.width = w * k; c.height = h * k;
     var g = c.getContext('2d');
     g.scale(k, k);
@@ -263,14 +263,41 @@
       walkTint: '#aea585', banner: '#6c3c69', accent: '#7cc8a4', house: 'timber',
       roof: ['#6c3c69', '#572f55', '#8a5686'], crest: 10, outer: true,
       look: { grass: ['#7b8848', '#6f7c3e', '#889554', '#627036'], sand: ['#b0a67a', '#a49a6e', '#bcb286', '#968c62'],
-        sky: '#cdcaa6', fog: '#bec6a0', leaf: ['#5f7a34', '#6e8a3e', '#506a2c', '#7f9a4a'] } }
+        sky: '#cdcaa6', fog: '#bec6a0', leaf: ['#5f7a34', '#6e8a3e', '#506a2c', '#7f9a4a'] } },
+    // The Elder towns. Their stock is the paper map's: honey sunrise, violet dusk (never night), folded pink, kind mist.
+    light: { base: 'oasis', fountain: 'sunrise', stone: ['#ecdcb4', '#dfcb9c', '#f6ebcc', '#d2bb88'], mortar: '#a5834c',
+      walkTint: '#d8c594', banner: '#b9762a', accent: '#f6cf62', house: 'sandstone',
+      roof: ['#d2933a', '#b97a2c', '#e6b456'], crest: 12, outer: true,
+      look: { grass: ['#dcbf72', '#cfb163', '#e7cd86', '#c2a355'], sand: ['#ecd9a4', '#e0cb92', '#f4e4b8', '#d3bd82'], dirt: ['#c79a58', '#b98c4c', '#d4a968'],
+        sky: '#fbdca2', fog: '#f8dfae', sun: '#fff0cc', sunI: 0.78, hemiS: '#fff4da', hemiG: '#9c7c56', hemiI: 0.6, lampI: 0.25,
+        leaf: ['#dcb548', '#ebca6a', '#c79c3c', '#a9b35a'], trunk: '#8f6a3e', water: ['#8cc4da', '#a4d3e4', '#c0e2ec', '#74b2cc'], grade: [1.02, 1, 0.96], night: 0.15, edge: 'tree' } },
+    shadow: { base: 'abyss', fountain: 'lantern', stone: ['#8b7ba8', '#7a6a98', '#9d8db8', '#6b5c88'], mortar: '#43345e',
+      walkTint: '#76678f', banner: '#5a3488', accent: '#ffb24e', house: 'timber',
+      roof: ['#5d4688', '#4c3872', '#735a9e'], crest: 5, outer: true,
+      look: { grass: ['#8a78b0', '#6a5696', '#816cae', '#5f4c8a'], sand: ['#a693ca', '#846fac', '#9c88c4', '#7864a0'], dirt: ['#6a5688', '#5e4b7c', '#766294'],
+        sky: '#51427a', fog: '#62528c', sun: '#f2e4f4', sunI: 0.66, hemiS: '#cdbcf2', hemiG: '#5c4886', hemiI: 0.72, lampI: 1.1,
+        leaf: ['#6d549a', '#8468b2', '#5a4484', '#9c80c6'], trunk: '#46345e', water: ['#4a4a92', '#5a5aa6', '#7a78c2', '#3c3c7c'], grade: [1, 0.98, 1.03], night: 0.45, edge: 'tree' } },
+    psychic: { base: 'rift', fountain: 'folds', stone: ['#ead3e8', '#dac0dc', '#f5e4f2', '#cbafd0'], mortar: '#93719f',
+      walkTint: '#cdb3d4', banner: '#9a4fb0', accent: '#ffc9ea', house: 'stone',
+      roof: ['#b98ae0', '#e29ac8', '#9aa0e6'], crest: 4, outer: true,
+      look: { grass: ['#e0bcd8', '#ca97c1', '#e0b3d7', '#be8bb6'], sand: ['#f4dcec', '#e0bbd7', '#f4d8ec', '#d3adca'], dirt: ['#b98cc0', '#ac7fb4', '#c69bcb'],
+        sky: '#e6c8ee', fog: '#ecd2ec', sun: '#fff0f4', sunI: 0.72, hemiS: '#fbe8ff', hemiG: '#9a7cb6', hemiI: 0.56, lampI: 0.35,
+        leaf: ['#d583c4', '#b08fe0', '#8fa0e8', '#f0b0d8'], trunk: '#8a6a9c', water: ['#a4aef0', '#b6bef6', '#d0d4fb', '#8f9ae0'], grade: [1, 0.99, 1.02], night: 0.2, edge: 'tree' } },
+    undead: { base: 'abyss', fountain: 'bell', stone: ['#c6bfb4', '#b5aea4', '#d6cfc4', '#a59e96'], mortar: '#655f6c',
+      walkTint: '#aaa5a8', banner: '#3f6f6c', accent: '#d8c27a', house: 'timber',
+      roof: ['#5f6f78', '#4f5e68', '#7a8890'], crest: 6, outer: true,
+      look: { grass: ['#aea8b2', '#988ea4', '#b2a8bc', '#8b8298'], sand: ['#cec8d0', '#b9b0c0', '#d2cad8', '#aca3b4'], dirt: ['#8f8696', '#827a8a', '#9c93a2'],
+        sky: '#c3bfd0', fog: '#cdc9d8', sun: '#f6f0ff', sunI: 0.66, hemiS: '#ebe9f6', hemiG: '#706880', hemiI: 0.62, lampI: 0.6,
+        leaf: ['#8f9a88', '#a5ae9a', '#76826f', '#b5b3a6'], trunk: '#6b6470', water: ['#8fa4ac', '#a2b5bb', '#bccacd', '#7c929b'], grade: [1, 1, 1.02], night: 0.35, edge: 'tree' } }
   };
   Object.keys(CITY_PALETTES).forEach(function (element) {
     var C = CITY_PALETTES[element];
     LOOK[element + 'City'] = Object.assign({}, LOOK[C.base], {
-      stone: C.stone, mortar: C.mortar, walkTint: C.walkTint, fineSetts: true, paperHouses: true, cityStyle: C
+      stone: C.stone, mortar: C.mortar, walkTint: C.walkTint, fineSetts: true, paperHouses: true, cityStyle: C, cityId: element
     }, element === 'wind' ? { sky: '#c3e0df', fog: '#cfdfd3', sun: '#fff4d8' }
-      : element === 'fire' ? { sky: '#e5ab7d', fog: '#e5b48d', edge: 'tree' } : C.look || {});
+      : element === 'fire' ? { sky: '#e5ab7d', fog: '#e5b48d', edge: 'tree' }
+      // Frostveil sits in the Wildlands' bright snow, so its own must not be grey
+      : element === 'ice' ? { sunI: 0.72, hemiI: 0.58, sun: '#fff0dc', hemiG: '#7f92b4' } : C.look || {});
   });
 
   // Interiors: dusk-dim room, warm lamplight, no horizon. Shares the oasis palette for the shared builders.
@@ -1050,6 +1077,8 @@
   World3D.prototype._newScene = function (lookKey, mapW, mapH, seed) {
     this._atlasSeal = null;
     this._disposeScene();
+    this._room = this._roomArea = null;
+    this._soft = null; this._wild = null;   // campaign-world-ground.js: the soft ground's material, and the Wildlands' padding in tiles
     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
     this._chunked = false;   // frame() splits this scene's big instanced batches into culled grid cells once it is built
     var L = this.L = LOOK[lookKey] || LOOK.oasis;
@@ -1105,6 +1134,7 @@
     this.scene.traverse(function (o) {
       if (o.geometry) o.geometry.dispose();
       [].concat(o.material || [], o.customDepthMaterial || []).forEach(function (m) {
+        if (m.userData && m.userData.uniforms && root.CampaignWorldGround) root.CampaignWorldGround.free(m);
         ['map', 'emissiveMap'].forEach(function (k) {
           if (m[k] && !(m[k].userData && m[k].userData.shared)) m[k].dispose();
         });
@@ -1139,6 +1169,7 @@
   };
   /** True when a body of radius r centred at (x,z) would overlap scenery or leave the map. */
   World3D.prototype.isBlocked = function (x, z, r) {
+    if (this._roomArea) return root.CampaignRooms.blocked(this._roomArea, x * AREA_PX, z * AREA_PX);   // rooms share the flat view's rule
     r = r == null ? 0.26 : r;
     if (x - r < 0.6 || z - r < 0.6 || x + r > this.mapW - 0.6 || z + r > this.mapH - 0.6) return true;
     var pts = [[x - r, z - r], [x + r, z - r], [x - r, z + r], [x + r, z + r], [x, z]], i;
@@ -1203,9 +1234,15 @@
     var fine = L.fineSetts ? 34 : 12;   // the redesigned Sanctuary paves in small setts, not slabs
     groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(paperCobbleTex(L, 11 + i, fine)); }));
     groundSet(lists.walk, [0, 1].map(function (i) { return half(paperCobbleTex(L, 71 + i, 46, L.walkTint || '#b9a58a')); }));
-    groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
-    groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
-    groundSet(lists.grass, [0, 1, 2].map(function (i) { return half(feltTex(L.grass, 31 + i, i === 1 ? 3 : 1)); }));
+    // Everything unpaved is one soft sheet (campaign-world-ground.js); a phone that refuses its shader gets the tiles.
+    var card = ['#f6f6f6', '#ececec', '#fdfdfd', '#e2e2e2'];
+    this._soft = root.CampaignWorldGround ? root.CampaignWorldGround.build(this, { tiles: lists.road.concat(lists.sand, lists.grass), kinds: kinds, W: W, H: H,
+      look: L, wild: this._wild, felt: half(feltTex(card, 31)), kraft: half(kraftTex(card, 21)) }) : null;
+    if (!this._soft) {
+      groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
+      groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
+      groundSet(lists.grass, [0, 1, 2].map(function (i) { return half(feltTex(L.grass, 31 + i, i === 1 ? 3 : 1)); }));
+    }
 
     // Water: sunken pool bed + animated surface + bank walls where it meets land.
     if (lists.water.length) {
@@ -1675,6 +1712,7 @@
       y += step;
     }
     var style = L.cityStyle, crown = style ? style.accent : '#e8c060';
+    if (style && def.atlasTemple) this._emblemDisc(cx, 2.28, def.z + d + 0.12, 0.46, parts);
     var cap = new THREE.Mesh(new THREE.ConeGeometry(w / (tiers + 1) * 0.72, 0.9, style ? style.crest : 4), new THREE.MeshLambertMaterial({ color: col(crown), emissive: col(style ? style.banner : '#a87a20'), emissiveIntensity: 0.45 }));
     if (style) {
       // Crown fins sit entirely on the existing temple; no new solid or interaction geometry.
@@ -1724,6 +1762,21 @@
         else if (style.fountain === 'fen') {
           trim(new THREE.BoxGeometry(.26,2.5,.26),style.stone[2],x,2.25,cz,0);
           trim(new THREE.ConeGeometry(.52,.36,10),style.banner,x,3.62,cz,0);
+        } else if (style.fountain === 'sunrise') {   // Dawnhaven: a half sun rising off each pillar
+          trim(new THREE.BoxGeometry(.38,2.4,.4),style.stone[2],x,2.2,cz,0);
+          trim(new THREE.CylinderGeometry(.62,.62,.16,14,1,false,Math.PI/2,Math.PI),style.accent,x,3.4,cz,0);
+          var sun=parts[parts.length-1]; sun.rotation.set(Math.PI/2,0,0,'YXZ');
+        } else if (style.fountain === 'lantern') {   // Gloamwood: lantern posts under flat leaf crowns
+          trim(new THREE.CylinderGeometry(.09,.13,3.2,6),'#46345e',x,2.6,cz,0);
+          trim(new THREE.CylinderGeometry(.24,.24,.5,6),style.accent,x,3.5,cz,0);
+          trim(new THREE.CylinderGeometry(.85,.7,.14,8),style.roof[2],x,4.1,cz,0);
+        } else if (style.fountain === 'folds') {   // Dreamfold: a kite of card, one half each colour, that shouldn't balance
+          trim(new THREE.OctahedronGeometry(.6),sign<0?style.roof[0]:style.roof[1],x,2.9,cz,sign*.2);
+          trim(new THREE.OctahedronGeometry(.3),sign<0?style.roof[1]:style.roof[2],x+sign*.15,3.95,cz,-sign*.2);
+        } else if (style.fountain === 'bell') {   // Hollow March: a small bell under each gable
+          trim(new THREE.BoxGeometry(.16,2.5,.2),style.roof[1],x,2.2,cz,0);
+          trim(new THREE.ConeGeometry(.5,.55,4),style.roof[0],x,3.95,cz,0);
+          trim(new THREE.CylinderGeometry(.14,.32,.5,8),style.accent,x,3.45,cz,0);
         } else trim(new THREE.BoxGeometry(.38,2.52,.56),style.banner,x,2.22,cz,0);
       });
     }
@@ -1796,12 +1849,15 @@
     this._arenaAt.gate = { x: cx, z: gz, w: gw, h: H, door: adoor };
     var gbeam = this._paperPiece(new THREE.BoxGeometry(span + 0.7, 0.36, 0.56), L.stone[1]);
     gbeam.position.set(cx, H + 0.12, gz); S.add(gbeam); parts.push(gbeam);
+    if (L.cityStyle) this._emblemDisc(cx, H + 0.62, gz + 0.34, 0.6, parts);
+    else {
     var crestBack = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24), new THREE.MeshLambertMaterial({ color: col('#e8c060'), emissive: col('#a87a20'), emissiveIntensity: 0.3 }));
     crestBack.rotation.x = Math.PI / 2; crestBack.position.set(cx, H + 0.5, gz + 0.3); S.add(crestBack); parts.push(crestBack);
     var crestFace = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.07, 24), new THREE.MeshLambertMaterial({ color: col('#243a7a') }));
     crestFace.rotation.x = Math.PI / 2; crestFace.position.set(cx, H + 0.5, gz + 0.32); S.add(crestFace); parts.push(crestFace);
     var star = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 4), new THREE.MeshBasicMaterial({ color: col('#ffd56a') }));
     star.rotation.x = Math.PI / 2; star.position.set(cx, H + 0.5, gz + 0.34); S.add(star); parts.push(star);
+    }
     if (L.paperHouses) {
       // Redesign phase 3: Sanctuary's arena dresses up as the city's showpiece. Element-coloured pennants stand round
       // the rim, braziers burn either side of the gate and a red carpet with gold edging runs out of it.
@@ -1919,7 +1975,8 @@
   var WALL_PAPER = {
     city: ['#efe4c8', '#b0563c'], fire: ['#f0c79c', '#9c3b22'], ice: ['#e6eef6', '#4f6f9c'],
     earth: ['#dcc89e', '#5d7a3a'], wind: ['#e7f0d8', '#3f8a7a'],
-    water: ['#e4eee8', '#2f6f9a'], metal: ['#d6d8d2', '#46525c'], electric: ['#e2e1ec', '#33487f'], poison: ['#ebe3c8', '#6c3c69']
+    water: ['#e4eee8', '#2f6f9a'], metal: ['#d6d8d2', '#46525c'], electric: ['#e2e1ec', '#33487f'], poison: ['#ebe3c8', '#6c3c69'],
+    light: ['#f4e8c8', '#b9762a'], shadow: ['#a596c2', '#5d4688'], psychic: ['#f2e0ee', '#9a4fb0'], undead: ['#d2ccc2', '#5f6f78']
   };
   World3D.prototype._cityWalls = function (w, S, palette) {
     var self = this, look = WALL_PAPER[palette] || WALL_PAPER.city, T = 0.5, H = 2.1, M = 0.36, CHUNK = 6;
@@ -2083,7 +2140,7 @@
     var beam = this._paperPiece(new THREE.BoxGeometry(gw + 0.9, 0.55, 0.62), look[0], 'rampart');
     beam.material.emissive = col(look[0]).multiplyScalar(0.25);
     beam.position.set(gx, H + 0.27, z1); this.scene.add(beam); parts.push(beam);
-    var crest = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial({ color: col(cloth) }));
+    var crest = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), new THREE.MeshLambertMaterial(this.L.cityId ? { map: this._emblemTex(this.L.cityId) } : { color: col(cloth) }));
     crest.position.set(gx, H + 0.3, z1 + 0.32);
     var ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 20), new THREE.MeshBasicMaterial({ color: col(trimColor) }));
     crest.add(ring); this.scene.add(crest); parts.push(crest);
@@ -2258,7 +2315,7 @@
           g.beginPath(); g.arc(c, c, rr + w / 2 - 1, a0, a1); g.stroke();
         }
       }
-    }));
+    }, rTiles > 3 ? 1.5 : 1));   // sized to the biggest it is ever drawn on a phone; at 2x this one sheet cost 21 MB
   }
 
   /** Flat paper ground; collision remains in the atlas mask and is independent of its art. */
@@ -2270,14 +2327,20 @@
         if (code === '#' || code === 'K' || code === 'S') self._solidRect(c*pitch,r*pitch,(c+1)*pitch,(r+1)*pitch);
       });
     });
-    var paint = srgb(canvasTex(640,640,function (ctx) {
-      root.CampaignAdventureMap.paintAtlasGround(ctx,data,cloth,640);
-    }));
-    var ground = new THREE.Mesh(new THREE.PlaneGeometry(area.width/S,area.height/S),
-      new THREE.MeshLambertMaterial({map:paint,alphaTest:.4}));
-    ground.name='atlas-flat-ground'; ground.rotation.x=-Math.PI/2;
-    ground.position.set(area.width/S/2,.007,area.height/S/2);
-    ground.receiveShadow=true; this.scene.add(ground);
+    var sheet = document.createElement('canvas'); sheet.width = sheet.height = 1024;   // broad washes only: no need for the 1920 it used to be
+    root.CampaignAdventureMap.paintAtlasGround(sheet.getContext('2d'),data,cloth,1024);
+    var paint = new THREE.CanvasTexture(sheet);
+    if (this._soft) {
+      // The soft ground reads the sheet with the same bent grid as its other layers, so painted land has no ruled edge.
+      paint.flipY = false; paint.premultiplyAlpha = true;
+      root.CampaignWorldGround.sheet(this._soft, paint);
+    } else {
+      var ground = new THREE.Mesh(new THREE.PlaneGeometry(area.width/S,area.height/S),
+        new THREE.MeshLambertMaterial({map:srgb(paint),alphaTest:.4}));
+      ground.name='atlas-flat-ground'; ground.rotation.x=-Math.PI/2;
+      ground.position.set(area.width/S/2,.007,area.height/S/2);
+      ground.receiveShadow=true; this.scene.add(ground);
+    }
     data.bridges.forEach(function (p) {
       var r=p[0], c=p[1], x=(c+.5)*pitch,z=(r+.5)*pitch;
       var east=data.grid[r][c+1]&&!/[#KS]/.test(data.grid[r][c+1]);
@@ -2335,8 +2398,21 @@
     m.castShadow=m.receiveShadow=true; self.scene.add(m);
   };
 
+  /** A realm's emblem as a texture (campaign-emblems.js), shared by everything in the scene that carries it. */
+  World3D.prototype._emblemTex = function (id) {
+    var held = this._emblems && this._emblems.scene === this.scene ? this._emblems : (this._emblems = { scene: this.scene, tex: {} });
+    return held.tex[id] || (held.tex[id] = srgb(canvasTex(128, 128, function (g) { root.CampaignEmblems.paint(g, 64, 64, 63, id); })));
+  };
+
+  /** The realm's emblem standing up on a thick card disc: over the arena gate and the temple door. */
+  World3D.prototype._emblemDisc = function (x, y, z, r, parts) {
+    var rim = this._paperPiece(new THREE.CylinderGeometry(r * 1.1, r * 1.1, 0.12, 28), '#f3e6c8'), face = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshLambertMaterial({ map: this._emblemTex(this.L.cityId) }));
+    rim.rotation.x = Math.PI / 2; rim.position.set(x, y, z - 0.07); face.position.set(x, y, z);
+    rim.castShadow = true; face.name = 'emblem-disc'; this.scene.add(rim, face); parts.push(rim, face);
+  };
+
   World3D.prototype._atlasCrest = function (x, z, id) {
-    var tex=srgb(canvasTex(96,96,function(g) { root.CampaignAdventureMap.paintCityEmblem(g,48,48,47,id); }));
+    var tex=this._emblemTex(id);
     var m=new THREE.Mesh(new THREE.CircleGeometry(1.40,48),new THREE.MeshLambertMaterial({map:tex}));
     m.name='atlas-crest-'+id; m.rotation.x=-Math.PI/2; m.position.set(x,.039,z); m.receiveShadow=true;
     this.scene.add(m);
@@ -2861,6 +2937,40 @@
         piece(new THREE.ConeGeometry(m[3], m[3] * 0.62, 10), banner, m[0], m[2] + 0.05, m[1]);
         piece(new THREE.SphereGeometry(m[3] * 0.18, 6, 5), accent, m[0] + m[3] * 0.35, m[2] + 0.02, m[1] + m[3] * 0.2);
       });
+    } else if (style.fountain === 'sunrise') {
+      // Dawnhaven: a sun of folded card rising out of the basin.
+      var disc = piece(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 20), accent, 0, 1.12, 0); disc.rotation.x = Math.PI / 2;
+      var core = piece(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 20), '#fff3c8', 0, 1.12, 0); core.rotation.x = Math.PI / 2;
+      disc.material.emissive = col(accent); disc.material.emissiveIntensity = 0.55; core.material.emissive = col('#ffe9a8'); core.material.emissiveIntensity = 0.6;   // its face is turned from the sun
+      for (var ry = 0; ry < 9; ry++) {
+        var ra = ry / 8 * Math.PI, ray = piece(new THREE.ConeGeometry(0.13, ry % 2 ? 0.38 : 0.62, 4), ry % 2 ? '#e7a63c' : accent, Math.cos(ra) * 0.92, 1.12 + Math.sin(ra) * 0.92, 0);
+        ray.rotation.z = ra - Math.PI / 2;
+      }
+    } else if (style.fountain === 'lantern') {
+      // Gloamwood: a flat-crowned lantern tree, always lit.
+      piece(new THREE.CylinderGeometry(0.12, 0.26, 1.7, 7), '#46345e', 0, 1.3, 0);
+      piece(new THREE.CylinderGeometry(1.05, 0.9, 0.14, 9), style.roof[0], 0, 2.1, 0);
+      piece(new THREE.CylinderGeometry(0.72, 0.6, 0.14, 9), style.roof[2], 0.1, 2.36, 0);
+      [[-0.68, 0.3], [0.7, 0.2], [0.05, 0.75]].forEach(function (l) {
+        var lan = piece(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 6), accent, l[0], 1.62, l[1]);
+        lan.material.emissive = col(accent); lan.material.emissiveIntensity = 0.7;
+        piece(new THREE.BoxGeometry(0.02, 0.3, 0.02), '#46345e', l[0], 1.9, l[1]);
+      });
+    } else if (style.fountain === 'folds') {
+      // Dreamfold: three nested arches of card, each a quarter turn wrong.
+      [[0.9, style.roof[1], 0], [0.62, style.roof[0], 0.8], [0.36, style.roof[2], 1.6]].forEach(function (f) {
+        var arch = piece(new THREE.TorusGeometry(f[0], 0.12, 4, 4), f[1], 0, 1.42, 0); arch.rotation.y = f[2];
+      });
+      piece(new THREE.OctahedronGeometry(0.2), '#fff0c8', 0, 1.42, 0);
+    } else if (style.fountain === 'bell') {
+      // Hollow March: the watch bell in its frame, with candles kept lit round the rim.
+      [-0.62, 0.62].forEach(function (bx) { piece(new THREE.BoxGeometry(0.16, 1.7, 0.2), '#5f5866', bx, 1.32, 0); });
+      piece(new THREE.BoxGeometry(1.6, 0.16, 0.3), '#7b7380', 0, 2.2, 0); piece(new THREE.ConeGeometry(0.95, 0.5, 4), style.roof[0], 0, 2.52, 0).rotation.y = Math.PI / 4;
+      piece(new THREE.CylinderGeometry(0.17, 0.42, 0.72, 10), accent, 0, 1.68, 0); piece(new THREE.SphereGeometry(0.1, 6, 5), '#8b7842', 0, 1.28, 0);
+      for (var cn = 0; cn < 5; cn++) {
+        var ca = 0.45 + cn * 0.56, cnd = piece(new THREE.CylinderGeometry(0.055, 0.06, 0.26, 6), '#fff0cc', Math.cos(ca) * 0.86, 0.63, Math.sin(ca) * 0.86);
+        cnd.material.emissive = col('#ffd98a'); cnd.material.emissiveIntensity = 0.5;
+      }
     } else {
       // Zephyr Reach: a four-sail wind sculpture, static in reduced-motion mode as well.
       piece(new THREE.CylinderGeometry(0.12, 0.28, 1.18, 8), '#8f835f', 0, 1.07, 0);
@@ -3013,6 +3123,12 @@
     this._treeMeshes = (this._treeMeshes || []).concat([trunks, fronds, nuts]);
   };
 
+  /** Leaf colours at a spot: the scene's own, or in the Wildlands those of the region it stands in. */
+  World3D.prototype._leafAt = function (x, z) {
+    var o = this._wild, G = root.CampaignWorldGround;
+    return o && G ? G.leaves((x - o.x) * AREA_PX, (z - o.z) * AREA_PX, (hash(Math.round(x * 31) + ',' + Math.round(z * 17)) % 1000) / 1000) : this.L.leaf;
+  };
+
   /** Chunky leaf trees (AnimeVs addTrees) or stacked pines for frost. */
   World3D.prototype._leafTrees = function (spots, pine) {
     if (!spots.length) return;
@@ -3032,7 +3148,7 @@
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), bi = 0;
     spots.forEach(function (sp, i) {
       var x = sp[0], z = sp[1], s = 0.75 + ((sp[2] || 2) - 1) * 0.35 + rnd() * 0.25;
-      var tree = { x: x, z: z, size: s, scale: 1, inst: [] };
+      var tree = { x: x, z: z, size: s, scale: 1, inst: [] }, leaf = self._leafAt(x, z);
       q.identity();
       m4.compose(V3(x, 0, z), q, V3(s, s, s));
       trunks.setMatrixAt(i, m4);
@@ -3048,7 +3164,7 @@
           m4.compose(V3(x + Math.cos(a) * r, (1.55 + (k === 0 ? 0.45 : rnd() * 0.5)) * s, z + Math.sin(a) * r), bq, V3(bs, bs * 0.85, bs));
         }
         blobs.setMatrixAt(bi, m4);
-        blobs.setColorAt(bi, col(pick(rnd, L.leaf)));
+        blobs.setColorAt(bi, col(pick(rnd, leaf)));
         tree.inst.push({ mesh: blobs, i: bi, base: m4.clone() });
         bi++;
       }
@@ -3522,10 +3638,10 @@
 
   /** Instanced bushes, flower dots and rocks (cosmetic, no collision except rocks over 0.3). */
   World3D.prototype._clutter = function (bushes, flowers, rocks) {
-    var S = this.scene, L = this.L, rnd = this.rnd, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), i;
+    var S = this.scene, rnd = this.rnd, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), i, self = this;
     if (bushes.length) {
       var bm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes.length);   // folded paper bushes
-      bushes.forEach(function (b, k) { m4.compose(V3(b[0], b[2] * 0.55, b[1]), q, V3(b[2], b[2] * 0.7, b[2])); bm.setMatrixAt(k, m4); bm.setColorAt(k, col(pick(rnd, L.leaf))); });
+      bushes.forEach(function (b, k) { m4.compose(V3(b[0], b[2] * 0.55, b[1]), q, V3(b[2], b[2] * 0.7, b[2])); bm.setMatrixAt(k, m4); bm.setColorAt(k, col(pick(rnd, self._leafAt(b[0], b[1])))); });
       bm.castShadow = bm.receiveShadow = true; S.add(bm);
     }
     if (flowers.length) {
@@ -3751,7 +3867,7 @@
     var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
     ex.meadows = ex.meadows || [];
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
-    this._newScene(area.coreCity && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
+    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
     if (area.atlas) {
       var atlas = area.atlas;
@@ -3855,6 +3971,7 @@
       }
     }
     this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
+    this._wild = area.id === 'wildlands' ? this.origin : null;
     this._ground(function (x, z) {
       var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 73 + z * 151) % 17 - 8) * 1.4;
       // City streets are exact (no edge wobble): a wobbled tile on the street's half-width line left holes in the paving.
@@ -3919,6 +4036,7 @@
       var seal = area.atlas.pins.C;
       this._atlasCrest(seal[0] / S, seal[1] / S, area.id);
     } else if (circus) this._roundPlaza();
+    else if (area.walls && L.fineSetts && L.cityId) this._atlasCrest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2, L.cityId);
     else if (area.walls && L.fineSetts) this._crest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2);
     fillers.forEach(function (f, i) {
       var x0 = Math.round(f.rect[0] / S), z0 = Math.round(f.rect[1] / S);
@@ -4043,7 +4161,12 @@
       lamps.slice(0, 10).forEach(function (l) { self._lamp(l[0], l[1]); });
     }
     if (L.edge === 'palm' && !autumn) this._palms(trees.map(function (t) { return [t[0], t[1], 1.0]; }));
-    else this._leafTrees(trees, L.edge === 'pine');
+    else if (this._wild && root.CampaignWorldGround) {
+      // firs take over from leaf trees as the land turns to snow
+      var isFir = function (t) { var r = root.CampaignWorldGround, o = self._wild, px = (t[0] - o.x) * S, py = (t[1] - o.z) * S; return r.near(px, py).fir && r.weights(px, py)[0] > 0.35 + (hash(t[0] * 53) % 100) / 400; };
+      this._leafTrees(trees.filter(function (t) { return !isFir(t); }), false);
+      this._leafTrees(trees.filter(isFir), true);
+    } else this._leafTrees(trees, L.edge === 'pine');
     if (circus) this._cityProps(area.walls ? { gx: area.walls.gate[0] / S, z1: area.walls.y1 / S } : null, aactors.map(function (a) { return [a.x / S, a.y / S]; }));
     var villagers = [];
     (area.actors || []).forEach(function (a) {
@@ -4352,6 +4475,10 @@
     wall.lineTo(-3 + TW, WH); wall.lineTo(-3 + TW, TH); wall.lineTo(-3, TH); wall.closePath();
     var front = piece(this._paperPiece(new THREE.ExtrudeGeometry(wall, { depth: 0.16, bevelEnabled: false }), th.wall, 'rampart'));
     front.position.z = -0.08;
+    if (root.CampaignEmblems && root.CampaignEmblems.has(def.theme)) {   // the realm's emblem over its gate, as on its own floor
+      var badge = piece(new THREE.Mesh(new THREE.CircleGeometry(0.44, 28), new THREE.MeshLambertMaterial({ map: this._emblemTex(def.theme) })));
+      badge.position.set(0, WH + 0.42, 0.14);
+    }
     [-1, 1].forEach(function (sd) {
       var cap = piece(self._paperPiece(new THREE.ConeGeometry(0.55, 0.8, 4), th.roof));
       cap.rotation.y = Math.PI / 4; cap.position.set(sd * (3 - TW / 2), TH + 0.4, 0);
@@ -4428,173 +4555,17 @@
     this._newScene('room', W, H, hash(area.id));
     this.origin = { x: 0, z: 0 };   // room map px are tiles straight (knightLeave adds the origin)
     this.interiorKeeper = null;
-    var scene = this.scene, rnd = rng(hash(area.id) + 3);
-    var X0 = 2, X1 = 14, Z0 = 3, Z1 = 15, WALL = 2.8;
+    var X0 = 2, X1 = 14, Z0 = 3, Z1 = 15;
+    // solid rows are only for the exit, which stands in the first one south of its mark; Bob's own way is CampaignRooms.blocked
     this._solidRect(0, 0, W, Z0); this._solidRect(0, Z1, W, H); this._solidRect(0, 0, X0, H); this._solidRect(X1, 0, W, H);
-
-    // floor: planks with seams, a bordered rug in the middle
-    var PXT = 16, fw = (X1 - X0) * PXT, fh = (Z1 - Z0) * PXT;
-    var floorTex = srgb(canvasTex(fw, fh, function (g) {
-      g.fillStyle = T.floor || '#80533e'; g.fillRect(0, 0, fw, fh);
-      for (var y = 0, row = 0; y < fh; y += 6, row++) {
-        g.fillStyle = 'rgba(30,20,28,0.55)'; g.fillRect(0, y + 5, fw, 1);
-        for (var x = (row % 3) * 9; x < fw; x += 27) {
-          g.fillStyle = 'rgba(30,20,28,0.5)'; g.fillRect(x, y, 1, 5);
-          g.fillStyle = rnd() < 0.5 ? 'rgba(255,214,160,0.10)' : 'rgba(0,0,0,0.10)'; g.fillRect(x + 1, y, 26, 5);
-        }
-      }
-      var rx = Math.round((206 / S - X0) * PXT), rz = Math.round((368 / S - Z0) * PXT), rw = Math.round(228 / S * PXT), rh = Math.round(137 / S * PXT);
-      g.fillStyle = '#2c2329'; g.fillRect(rx - 3, rz - 3, rw + 6, rh + 6);
-      g.fillStyle = T.trim || '#a9bc79'; g.fillRect(rx - 1, rz - 1, rw + 2, rh + 2);
-      g.fillStyle = T.rug || '#426c57'; g.fillRect(rx + 2, rz + 2, rw - 4, rh - 4);
-      g.fillStyle = T.trim || '#a9bc79';
-      for (var d = rx + 6; d < rx + rw - 6; d += 8) { g.fillRect(d, rz + 4, 3, 2); g.fillRect(d, rz + rh - 6, 3, 2); }
-      if (T.crest) {
-        root.CampaignAdventureMap.paintCityEmblem(g, rx + rw / 2, rz + rh / 2, rh * 0.34, T.crest);
-        return;
-      }
-      g.beginPath(); g.moveTo(rx + rw / 2, rz + rh * 0.22); g.lineTo(rx + rw * 0.66, rz + rh / 2); g.lineTo(rx + rw / 2, rz + rh * 0.78); g.lineTo(rx + rw * 0.34, rz + rh / 2); g.closePath(); g.fill();
-      g.fillStyle = T.rug || '#426c57'; g.beginPath(); g.moveTo(rx + rw / 2, rz + rh * 0.32); g.lineTo(rx + rw * 0.58, rz + rh / 2); g.lineTo(rx + rw / 2, rz + rh * 0.68); g.lineTo(rx + rw * 0.42, rz + rh / 2); g.closePath(); g.fill();
-    }));
-    var floor = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), new THREE.MeshLambertMaterial({ map: floorTex }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set((X0 + X1) / 2, 0.001, (Z0 + Z1) / 2); floor.receiveShadow = true;
-    scene.add(floor);
-
-    // walls: panelled plaster with a dark wainscot; a window and lit trim on the back wall
-    var wallTexBack = srgb(canvasTex((X1 - X0) * PXT, WALL * PXT, function (g, w, h) {
-      g.fillStyle = T.wall || '#d1aa77'; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(255,240,190,0.25)'; g.fillRect(0, 0, w, 2);
-      g.fillStyle = 'rgba(71,45,51,0.55)'; g.fillRect(0, h - 14, w, 14);
-      g.fillStyle = 'rgba(90,58,67,0.35)';
-      for (var x = 8; x < w - 8; x += 40) g.fillRect(x, 14, 30, 2);
-      var mx = w / 2;
-      g.fillStyle = '#46353f'; g.fillRect(mx - 22, 10, 44, 34);
-      g.fillStyle = '#e3bb75'; g.fillRect(mx - 20, 12, 40, 30);
-      g.fillStyle = '#385067'; g.fillRect(mx - 17, 15, 34, 24);
-      g.fillStyle = '#79a8b1'; g.fillRect(mx - 16, 16, 32, 12);
-      g.fillStyle = '#e3bb75'; g.fillRect(mx - 1, 15, 2, 24); g.fillRect(mx - 17, 27, 34, 2);
-    }));
-    var matBack = new THREE.MeshLambertMaterial({ map: wallTexBack }), matPlain = new THREE.MeshLambertMaterial({ color: col(T.wall || '#d1aa77') });
-    var back = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0 + 0.7, WALL, 0.35), [matPlain, matPlain, matPlain, matPlain, matBack, matPlain]);
-    back.position.set((X0 + X1) / 2, WALL / 2, Z0 - 0.175); back.castShadow = back.receiveShadow = true; scene.add(back);
-    var rim = T.trim || '#a9bc79';
-    this._box(X0 - 0.35, Z1, 6.6, Z1 + 0.35, 0.55, '#3a2c37');
-    this._box(9.4, Z1, X1 + 0.35, Z1 + 0.35, 0.55, '#3a2c37');
-    this._box(X0 - 0.35, Z0 - 0.35, X0, Z1, WALL, '#76564b');
-    this._box(X1, Z0 - 0.35, X1 + 0.35, Z1, WALL, '#76564b');
-    this._box(X0 - 0.35, Z0 - 0.35, X1 + 0.35, Z0 - 0.3, 0.12, rim, WALL - 0.12);
-
-    // furniture from the same footprints the 2D room collides with
-    var goods = ['#c0392b', '#e0a030', '#4a8a4a', '#3a6aaa', '#9a5ab0', '#d8d0b0'];
-    (area.props || []).forEach(function (p) {
-      var x0 = (p.x - p.w / 2) / S, x1 = (p.x + p.w / 2) / S, z1 = p.y / S, z0 = (p.y - p.d) / S, art = p.art;
-      self._solidRect(x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1);
-      if (art === 'shelf') {
-        self._box(x0, z0, x1, z1, 2.1, '#6b4a2b');
-        [0.55, 1.15, 1.75].forEach(function (y) {
-          self._box(x0 + 0.05, z1 - 0.28, x1 - 0.05, z1 + 0.02, 0.05, '#a97a45', y);
-          for (var gx = x0 + 0.2; gx < x1 - 0.25; gx += 0.3 + rnd() * 0.18) {
-            var gh = 0.16 + rnd() * 0.16;
-            self._box(gx, z1 - 0.24, gx + 0.2, z1 - 0.05, gh, goods[Math.floor(rnd() * goods.length)], y + 0.05);
-          }
-        });
-      } else if (art === 'teaTable') {
-        self._box(x0, z0, x1, z1, 0.12, '#c58b52', 0.69);
-        [x0 + 0.3, x1 - 0.3].forEach(function (x) {
-          self._box(x - 0.1, z0 + 0.2, x + 0.1, z1 - 0.2, 0.69, '#79472e');
-          self._box(x - 0.13, z0 + 0.4, x + 0.13, z0 + 0.66, 0.23, '#fff2d1', 0.81);
-        });
-        self._box(x0 + 0.9, z0, x1 - 0.9, z1, 0.03, T.rug, 0.81);
-      } else if (art === 'bed') {
-        self._box(x0, z0, x1, z1, 0.42, '#79472e');
-        self._box(x0, z0, x1, z0 + 0.14, 1.05, '#79472e');
-        self._box(x0 + 0.06, z0 + 0.15, x1 - 0.06, z1, 0.2, '#ffe6c3', 0.42);
-        self._box(x0 + 0.3, z0 + 0.28, x1 - 0.3, z0 + 0.86, 0.17, '#fff5e8', 0.62);
-        self._box(x0, z0 + 1, x1, z1, 0.18, T.rug, 0.62);
-        self._box(x0, z0 + 1.15, x1, z0 + 1.31, 0.02, T.trim, 0.8);
-      } else if (art === 'counter' || art === 'mapTable') {
-        self._box(x0, z0, x1, z1, 0.95, '#8a5a35');
-        self._box(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, 0.08, '#c89a62', 0.95);
-        if (art === 'mapTable') self._box(x0 + 0.4, z0 + 0.15, x1 - 0.4, z1 - 0.15, 0.02, '#e8d8a8', 1.04);
-        else for (var k = 0; k < 4; k++) self._box(x0 + 0.5 + k * 1.4, z0 + 0.2, x0 + 0.78 + k * 1.4, z0 + 0.48, 0.25, goods[(k + 2) % goods.length], 1.03);
-      } else if (art === 'crate') {
-        self._box(x0, z0, x1, z1, 0.85, '#a8793f');
-        self._box(x0 - 0.03, z0 - 0.03, x1 + 0.03, z1 + 0.03, 0.08, '#7d5a30', 0.77);
-      } else if (art === 'hearth') {
-        self._box(x0, z0, x1, z1, 2.2, '#6a6460');
-        var mouth = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) * 0.5, 0.9), new THREE.MeshBasicMaterial({ color: col('#ff9a40') }));
-        mouth.position.set((x0 + x1) / 2, 0.55, z1 + 0.01); scene.add(mouth);
-        var fire = new THREE.PointLight(col('#ff8a3a'), 2.4, 9, 1.6);
-        fire.position.set((x0 + x1) / 2, 1.0, z1 + 0.6); scene.add(fire); self.lampLights.push(fire);
-      } else if (art === 'anvil') {
-        self._box(x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, 0.5, '#3b3a40');
-        self._box(x0, z0 + 0.1, x1, z1 - 0.1, 0.22, '#5a5a62', 0.5);
-      }
-    });
-    // wall lanterns warm the back corners
-    [X0 + 3.2, X1 - 3.2].forEach(function (lx) {
-      var lan = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), new THREE.MeshBasicMaterial({ color: col('#ffdc9a') }));
-      lan.position.set(lx, 2.0, Z0 + 0.2); scene.add(lan);
-      var pl = new THREE.PointLight(col('#ffc46a'), 1.5, 9, 1.7); pl.position.set(lx, 1.9, Z0 + 0.7); scene.add(pl); self.lampLights.push(pl);
-    });
-
-    // dressing: wall hangings, side windows with light on the floor, barrels, plants, a little table and sacks
-    (function () {
-      var trim = T.trim || '#a9bc79', kind = T.keeper;
-      function plane(w, h, tex, x, y, z, ry, add) {
-        var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: add ? 0.22 : 1 }));
-        m.position.set(x, y, z); m.rotation.y = ry || 0; scene.add(m); return m;
-      }
-      // pennants above the shelves
-      [5.0, 11.0].forEach(function (bx) {
-        var ban = srgb(canvasTex(24, 40, function (g) { g.fillStyle = trim; g.fillRect(0, 0, 24, 32); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, 24, 3); g.beginPath(); g.moveTo(0, 32); g.lineTo(12, 40); g.lineTo(24, 32); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(12, 16, 6, 0, 6.3); g.fill(); }));
-        plane(0.7, 1.15, ban, bx, 2.2, Z0 + 0.04, 0);
-      });
-      // a hanging that says what the room is for
-      var tex = srgb(canvasTex(64, 40, function (g) {
-        g.fillStyle = '#3b2a22'; g.fillRect(0, 0, 64, 40); g.fillStyle = '#e8d8a8'; g.fillRect(2, 2, 60, 36);
-        g.strokeStyle = '#6b4a2b'; g.lineWidth = 2; g.fillStyle = '#6b4a2b';
-        if (T.kind === 'home') {
-          g.fillRect(20, 18, 24, 15); g.beginPath(); g.moveTo(14,19); g.lineTo(32,5); g.lineTo(50,19); g.fill();
-          g.fillStyle = '#ffc55a'; g.fillRect(29,23,6,10);
-        } else if (T.kind === 'broker' || T.kind === 'trader') {
-          g.font = 'bold 30px Georgia'; g.textAlign = 'center'; g.fillText(T.kind === 'broker' ? '✦' : '⇄', 32, 30);
-        } else if (kind === 'Smith Rowan') { g.beginPath(); g.moveTo(32, 5); g.lineTo(38, 18); g.lineTo(32, 33); g.lineTo(26, 18); g.closePath(); g.fillStyle = '#8a8a96'; g.fill(); g.stroke(); g.fillStyle = '#6b4a2b'; g.fillRect(20, 22, 24, 4); }
-        else if (kind === 'Scout Iona') { g.beginPath(); g.moveTo(8, 30); g.lineTo(22, 10); g.lineTo(34, 24); g.lineTo(44, 8); g.lineTo(56, 30); g.stroke(); g.fillStyle = '#c0392b'; g.fillRect(42, 6, 5, 5); }
-        else { g.fillStyle = '#5e9a3c'; for (var i = 0; i < 5; i++) { g.beginPath(); g.arc(12 + i * 10, 14 + (i % 2) * 6, 6, 0, 6.3); g.fill(); } g.fillStyle = '#c0392b'; g.fillRect(28, 28, 8, 6); }
-      }));
-      plane(2.1, 1.3, tex, 8, 2.15, Z0 + 0.05, 0);
-      // side windows throw a warm patch of light onto the floor
-      var win = srgb(canvasTex(32, 40, function (g) { g.fillStyle = '#46353f'; g.fillRect(0, 0, 32, 40); g.fillStyle = '#e3bb75'; g.fillRect(2, 2, 28, 36); g.fillStyle = '#6f9fb5'; g.fillRect(4, 4, 24, 15); g.fillStyle = '#385067'; g.fillRect(4, 21, 24, 15); g.fillStyle = '#e3bb75'; g.fillRect(15, 4, 2, 32); }));
-      plane(1.3, 1.6, win, X0 + 0.04, 1.65, 8.6, Math.PI / 2);
-      plane(1.3, 1.6, win, X1 - 0.04, 1.65, 8.6, -Math.PI / 2);
-      var beam = canvasTex(32, 32, function (g) { var r = g.createLinearGradient(0, 0, 32, 0); r.addColorStop(0, 'rgba(255,240,190,.9)'); r.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
-      [[X0 + 1.9, 8.6, 0], [X1 - 1.9, 8.6, Math.PI]].forEach(function (b) {
-        var p2 = plane(3.4, 1.6, beam, b[0], 0.03, b[1], 0, true); p2.rotation.x = -Math.PI / 2; p2.rotation.z = b[2];
-      });
-      // loose furniture placed only where nothing already stands
-      function free(x, z, r) { return !self.isBlocked(x, z, r) && !(x > 6.2 && x < 9.8 && z > 10.6); }
-      function barrel(x, z) { var b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.8, 8), new THREE.MeshLambertMaterial({ color: col('#8a5a2b') })); b.position.set(x, 0.4, z); b.castShadow = b.receiveShadow = true; scene.add(b); self._solidRect(x - 0.32, z - 0.32, x + 0.32, z + 0.32); var band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.295, 0.06, 8), new THREE.MeshLambertMaterial({ color: col('#3a2a1c') })); band.position.set(x, 0.55, z); scene.add(band); }
-      function plant(x, z) { var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.4, 7), new THREE.MeshLambertMaterial({ color: col('#b8643a') })); pot.position.set(x, 0.2, z); pot.castShadow = true; scene.add(pot); var lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: col('#4f9a3a'), flatShading: true })); lf.position.set(x, 0.72, z); lf.scale.y = 1.2; lf.castShadow = true; scene.add(lf); self._solidRect(x - 0.28, z - 0.28, x + 0.28, z + 0.28); }
-      function sack(x, z) { var sk = new THREE.Mesh(new THREE.SphereGeometry(0.34, 7, 5), new THREE.MeshLambertMaterial({ color: col('#c9b283'), flatShading: true })); sk.position.set(x, 0.26, z); sk.scale.y = 0.85; sk.castShadow = true; scene.add(sk); self._solidRect(x - 0.34, z - 0.34, x + 0.34, z + 0.34); }
-      function table(x, z) { self._box(x - 0.45, z - 0.45, x + 0.45, z + 0.45, 0.06, '#c89a62', 0.72); self._box(x - 0.08, z - 0.08, x + 0.08, z + 0.08, 0.72, '#6b4a2b'); self._box(x - 0.9, z - 0.2, x - 0.6, z + 0.1, 0.42, '#7d5a30'); self._box(x + 0.6, z - 0.1, x + 0.9, z + 0.2, 0.42, '#7d5a30'); self._solidRect(x - 0.95, z - 0.5, x + 0.95, z + 0.5); }
-      var spots = [
-        [barrel, X0 + 0.5, 6.4], [barrel, X0 + 0.5, 7.1], [plant, X0 + 0.6, Z1 - 0.7], [plant, X1 - 0.6, Z1 - 0.7],
-        [sack, X1 - 0.6, 6.8], [sack, X1 - 1.2, 7.2], [barrel, X1 - 0.5, 10.4], [table, X0 + 1.6, 9.9], [table, X1 - 1.7, 10.2], [plant, X1 - 0.6, 4.2]
-      ];
-      spots.forEach(function (s2) { if (free(s2[1], s2[2], 0.4)) s2[0](s2[1], s2[2]); });
-    })();
+    this._roomArea = area;
+    root.CampaignRoomsKit.build(this, area, area.realm);
 
     // doors, the keeper and any hotspot from the area's actors
     (area.actors || []).forEach(function (a) {
       var x = a.x / S, z = a.y / S;
       var id = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
       if (a.act === 'leave-room') {
-        var mat = self._box(x - 0.9, Z1 - 1.05, x + 0.9, Z1 - 0.05, 0.03, '#bf9969');   // doormat just inside the door
-        mat.castShadow = false;
-        // the front wall's doorway gap closes up to the door frame on both sides
-        if (x - 0.6 > 6.6) self._box(6.6, Z1, x - 0.57, Z1 + 0.35, 0.55, '#3a2c37');
-        if (x + 0.6 < 9.4) self._box(x + 0.57, Z1, 9.4, Z1 + 0.35, 0.55, '#3a2c37');
         self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Exit', x: x, z: z - 0.1, out: true });
       } else if (a.act === 'room-keeper') {
         var kz = (a.actorY || a.y) / S - 0.45;
@@ -5018,7 +4989,9 @@
     // Offset HD-2D camera (AnimeVs 'offset' pose), eased.
     var tgt = V3(px, 0.62, pz + 0.55);
     var portrait = this.camera.aspect < 0.8;
-    var want = tgt.clone().add((portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5)).multiplyScalar(this.camZoom || 1)); // camZoom: dev overview only
+    // A room is framed, not followed: on a phone the camera stops before a side wall or the yard fills the screen.
+    if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(portrait ? 9.6 : 9.2, tgt.z)); }
+    var want = tgt.clone().add((portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5)).multiplyScalar((this.camZoom || 1) * (this._room && portrait ? 1.2 : 1))); // camZoom: dev overview only
     var first = !this.camPos;
     if (first) { this.camPos = want.clone(); this.camLook = tgt.clone(); }
     else {
@@ -5030,6 +5003,7 @@
     this.camera.lookAt(this.camLook);
     this.camera.updateMatrixWorld();
 
+    if (this._wild && root.CampaignWorldGround) root.CampaignWorldGround.light(this, this.camLook.x, this.camLook.z, this._wild, first ? 1 : Math.min(1, dt * 1.6));
     this.sun.position.copy(this.camLook).add(this.sunOff);
     this.sun.target.position.copy(this.camLook);
     this.sun.target.updateMatrixWorld();
@@ -5094,7 +5068,7 @@
       });
     });
     this.scene.traverse(function (o) {
-      if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+      if (!o.isMesh || o.isInstancedMesh || o.userData.noInk || !o.geometry || !o.geometry.attributes.position) return;
       var g = o.geometry, mats = [].concat(o.material);
       if (g.type === 'PlaneGeometry' || g.type === 'CircleGeometry' || g.type === 'RingGeometry' || g.type === 'ShapeGeometry') return;
       if (mats.some(function (m) { return !m || m.alphaTest > 0 || m.isMeshBasicMaterial || (m.transparent && !o.userData.building) || m.isPointsMaterial; })) return;
