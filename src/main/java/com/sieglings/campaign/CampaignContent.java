@@ -278,7 +278,12 @@ public final class CampaignContent {
             "ice", "Glacier Temple",
             "earth", "Rootheart Temple",
             "fire", "Cinder Temple",
-            "wind", "Skyspire Temple");
+            "wind", "Skyspire Temple",
+            // The owner's names for the Elder realms' temples (2026-12-22, from the region atlas draft, #1412).
+            "light", "Temple of the First Lantern",
+            "shadow", "The Unlit Archive",
+            "psychic", "The Folded Observatory",
+            "undead", "Crypt of the Last Watch");
 
     /** What the realm's knight tells you about the temple once you beat them. */
     public static final Map<String, String> TEMPLE_LORE_BY_LAND = Map.of(
@@ -290,6 +295,12 @@ public final class CampaignContent {
     public static String templeName(String landId, String landName) {
         String named = landId == null ? null : TEMPLE_NAME_BY_LAND.get(landId);
         return named != null ? named : (landName == null ? "Legendary Temple" : landName + " Temple");
+    }
+
+    /** The temple's name for use after "the" in a sentence: some names carry their own ("The Unlit Archive"). */
+    public static String templeNameAfterThe(String landId, String landName) {
+        String name = templeName(landId, landName);
+        return name.startsWith("The ") ? name.substring(4) : name;
     }
 
     /**

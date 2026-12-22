@@ -68,3 +68,10 @@ What each settles:
    cards: `src/main/resources/static/img/notches/notch-<element>.webp`. Same symbol, silhouette and colours, in the paper style, readable
    at a glance. One emblem per element everywhere in the walkable world, and the paper map's Sigil stamps should agree with it.
    Sanctuary keeps its own crest.
+
+## Owner decisions (2026-12-22, during stage 2, verbatim)
+> use the names from my draft PR, yes fix the caves
+
+- **Elder district names:** use the names in draft PR 1412 for the four Elder cities. This replaces "leave those unprinted".
+  Names already in the game, such as the realms and temples the server sends, still win where the two differ.
+- **Flat-view caves:** fix them in this loop so they can be walked in the 2D fallback.

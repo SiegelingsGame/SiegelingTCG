@@ -688,6 +688,25 @@ class CampaignServiceTest {
     }
 
     @Test
+    void elderTemplesUseTheirOwnNamesAndReadRightInSentences() {
+        Map<String, String> names = Map.of("light", "Temple of the First Lantern", "shadow", "The Unlit Archive",
+                "psychic", "The Folded Observatory", "undead", "Crypt of the Last Watch");
+        names.forEach((id, name) -> {
+            assertEquals(name, CampaignContent.templeName(id, "Somewhere"));
+            CampaignRun run = inLand(id);
+            String locked = assertThrows(IllegalArgumentException.class, () -> campaign.startTempleSiege(run.token)).getMessage();
+            assertFalse(locked.contains("the The"), locked);
+            run.pendingArenaKind = CampaignRun.ArenaKind.KNIGHT;
+            run.pendingArenaLandId = id;
+            run.pendingArenaArea = id;
+            finishBattle(run, true);
+            String opened = campaign.view(run.token).lastMessage;
+            assertTrue(opened.contains(name + " is open."), opened);
+            assertFalse(opened.contains("The The"), opened);
+        });
+    }
+
+    @Test
     void beatingAKnightOpensTheirTempleWithLore() {
         CampaignRun run = inLand("fire");
         run.pendingArenaKind = CampaignRun.ArenaKind.KNIGHT;
