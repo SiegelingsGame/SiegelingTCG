@@ -1927,7 +1927,10 @@
           stageSiegeMarkup(opts) +
           '<a class="sg-stage-mode is-arena" href="' + HREF.battle + '">' +
             '<span class="sg-stage-mode-kicker">Deck Battles</span><strong>Arena</strong></a>' +
-          '<a class="sg-stage-play" href="' + HREF.campaign + '">Adventure</a>' +
+          '<a class="sg-stage-play" href="' + HREF.campaign + '">' +
+            '<span class="sg-stage-play-label"><i class="sg-play-orn" aria-hidden="true"></i>' +
+            '<span class="sg-stage-play-word">Adventure</span>' +
+            '<i class="sg-play-orn is-end" aria-hidden="true"></i></span></a>' +
         '</div>' +
         '<div class="sg-stage-deck">' +
           // The title of the piece on the wall holds the far bottom-left corner.
