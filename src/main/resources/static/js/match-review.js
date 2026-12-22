@@ -28,7 +28,9 @@
     BOSS: ['#ff8a1e', '♛', 'Boss'], REST: ['#6ee07f', '⛺', 'Rest'],
     TREASURE: ['#ffd97a', '✦', 'Cache'], BROKER: ['#63d6d0', '⚖', 'Broker'],
     SMITH: ['#a0aab4', '⚒', 'Smith'], CARAVAN: ['#3296ff', '⇄', 'Caravan'],
-    EVENT: ['#f06ec0', '?', 'Event'], RIFT: ['#7c8cff', '◎', 'Rift']
+    EVENT: ['#f06ec0', '?', 'Event'], RIFT: ['#7c8cff', '◎', 'Rift'],
+    // A face-down card the run never turned over; the server keeps what it was.
+    HIDDEN: ['#8f8ab8', '·', 'Never seen']
   };
   // Lines worth a star in the move list: the swings a player scrubs back to.
   var KEY_LINE = /defeated|bounty|wins|win!|springs trap|fell in battle|forfeit|evolv|ultimate/i;

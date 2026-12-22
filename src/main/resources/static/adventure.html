@@ -21,13 +21,14 @@
 <link rel="stylesheet" href="/css/hub-music.css?v=11">
 <!-- Card finishes (Holo/HSP/Gold/Carat overlays), shared with the Arena and binder. -->
 <link rel="stylesheet" href="/css/holographic.css?v=11">
-<link rel="stylesheet" href="/css/adventure.css?v=145">
+<link rel="stylesheet" href="/css/adventure.css?v=146">
 <link rel="stylesheet" href="/css/adventure-battle-results.css?v=1">
   <!-- Art-first re-skin. After adventure.css on purpose: it restates the same
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=40">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=35">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=36">
+  <link rel="stylesheet" href="/css/siege-board.css?v=1">
   <!-- Victory spoils + level-up picker; last so it owns those two screens. -->
   <link rel="stylesheet" href="/css/siege-spoils.css?v=3">
 <!-- Music first: it starts while the page is still loading, so the song carries straight on from the last page. -->
@@ -211,6 +212,9 @@
   <!-- Map (the map fills the screen; team info + HUD live at the bottom) -->
   <section class="siege-screen hidden" id="mapScreen">
     <button class="map-land hidden" id="mapLand" type="button" aria-haspopup="dialog" aria-controls="landModal"></button>
+    <!-- The Land's boss, across the table. Its eyes follow the party's piece; a tap
+         opens its tray (js/siege-board.js draws it, renderWatcherMenu fills the tray). -->
+    <button class="map-watcher hidden" id="mapWatcher" type="button" aria-haspopup="dialog"></button>
     <div class="map-scroll" id="mapScroll">
       <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
@@ -229,12 +233,12 @@
       </div>
       <div class="party-strip" id="partyStrip"></div>
     </div>
-    <!-- Phone portrait (body.siege-fab, siege-fab.css): the map's bottom half
-         docks on the shield FAB — Items | FAB | Key, gold and deck on the FAB
-         rim, and a tapped node previews here before Back | Travel. -->
+    <!-- Every size (body.siege-fab, siege-fab.css): the map docks on the shield
+         FAB. Bag | knight | Warband, gold and the lantern's oil on the rim, and a
+         tapped card previews in the tray before Back | Travel. -->
     <div class="sn-dock sfab-dock hidden" id="mapDock">
       <button class="sn-flank is-left sfab-wing" id="sfabItemsBtn" type="button"><span class="sfab-wing-ico" aria-hidden="true">🎒</span>Bag</button>
-      <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button" aria-haspopup="dialog"><span class="sfab-wing-ico" aria-hidden="true">🛡️</span>Warband</button>
+      <button class="sn-flank is-right sfab-wing" id="sfabKeyBtn" type="button" aria-haspopup="dialog"><span class="sfab-wing-ico" aria-hidden="true">🛡️</span><span class="sfab-wing-stack">Warband<span class="sfab-hpbars" id="sfabWarbandHp" aria-hidden="true"></span></span></button>
       <button class="sn-flank is-left sfab-wing sfab-back hidden" id="nodeBackBtn" type="button">Back</button>
       <button class="sn-flank is-right is-gold sfab-wing hidden" id="nodeTravelBtn" type="button">Travel</button>
       <!-- Bag, map key, land details and a Siegeling sheet take the tray; these
@@ -242,7 +246,9 @@
       <button class="sn-flank is-left sfab-wing sfab-back hidden" id="detailBackBtn" type="button">Back</button>
       <button class="sn-flank is-right sfab-wing hidden" id="detailCloseBtn" type="button">Close</button>
       <span class="sfab-rim is-l" id="sfabGold" title="Gold"></span>
+      <button class="sn-flank is-right sfab-wing hidden" id="lanternLightBtn" type="button">Light</button>
       <span class="sfab-rim is-r" id="sfabDeck" title="Cards in your deck"></span>
+      <button class="sfab-rim is-r sfab-lantern-chip hidden" id="sfabLantern" type="button" aria-haspopup="dialog"></button>
       <p class="sfab-hint" id="sfabMapHint" aria-live="polite"></p>
     </div>
     <section class="sfab-tray hidden" id="nodePreview" aria-live="polite"></section>
@@ -583,9 +589,9 @@
     <div class="inv-panel legend-panel">
       <div class="inv-head"><span>🗝️ Map key</span><button class="unit-modal-close" id="legendClose" type="button">✕</button></div>
       <div class="inv-body">
-        <h3 class="inv-subhead">Node emblems</h3>
+        <h3 class="inv-subhead">Cards on the table</h3>
         <div class="legend-list" id="legendNodes"></div>
-        <h3 class="inv-subhead">Node state</h3>
+        <h3 class="inv-subhead">Card state</h3>
         <div class="legend-list" id="legendStates"></div>
       </div>
     </div>
@@ -873,13 +879,15 @@
 </script>
 <script src="/js/siege-maps.js?v=3"></script>
 <script src="/js/coach.js?v=14"></script>
-<script src="/js/siege-tutorial.js?v=32"></script>
+<script src="/js/siege-tutorial.js?v=34"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/shield-navigation.js?v=19"></script>
 <script src="/js/pixel-icons.js?v=5"></script>
 <script src="/js/siege-stage.js?v=4"></script>
 <script src="/js/campaign-story.js?v=8"></script>
 <script src="/js/adventure-battle-results.js?v=1"></script>
-<script src="/js/adventure.js?v=235"></script>
+<script src="/js/sounds.js?v=5"></script>
+<script src="/js/siege-board.js?v=1"></script>
+<script src="/js/adventure.js?v=236"></script>
 </body>
 </html>
