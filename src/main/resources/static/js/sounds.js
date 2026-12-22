@@ -174,13 +174,64 @@
                 freqs.forEach((f) => { s += Math.sin(2 * Math.PI * f * t) * env * 0.13; });
                 data[i] = s;
             }
+        },
+
+        // The Siege map's table (js/siege-board.js): kept soft and short, since a
+        // player hears them every few seconds.
+
+        /** Wooden tap — the party's piece set down */
+        step(data, sr) {
+            let lp = 0;
+            for (let i = 0; i < data.length; i++) {
+                const t = i / sr;
+                lp += 0.3 * ((Math.random() * 2 - 1) - lp);
+                data[i] = Math.sin(2 * Math.PI * (190 - 260 * t) * t) * Math.exp(-t * 48) * 0.5 +
+                          lp * Math.exp(-t * 130) * 0.5;
+            }
+        },
+
+        /** Snap of a card turned over */
+        flip(data, sr) {
+            let lp = 0;
+            for (let i = 0; i < data.length; i++) {
+                const t = i / sr;
+                lp += 0.35 * ((Math.random() * 2 - 1) - lp);
+                const swish = lp * Math.sin(Math.PI * Math.min(1, t / 0.09)) * 0.35;
+                const land = t > 0.08 ? (Math.random() * 2 - 1) * Math.exp(-(t - 0.08) * 160) * 0.3 +
+                    Math.sin(2 * Math.PI * 240 * t) * Math.exp(-(t - 0.08) * 60) * 0.22 : 0;
+                data[i] = (t < 0.09 ? swish : 0) + land;
+            }
+        },
+
+        /** Breath of flame with a warm tone under it — the lantern lit */
+        lantern(data, sr) {
+            let lp = 0;
+            for (let i = 0; i < data.length; i++) {
+                const t = i / sr;
+                lp += 0.08 * ((Math.random() * 2 - 1) - lp);
+                const swell = Math.min(1, t / 0.12) * Math.exp(-Math.max(0, t - 0.12) * 5);
+                data[i] = lp * swell * 1.1 +
+                          (Math.sin(2 * Math.PI * 392 * t) + Math.sin(2 * Math.PI * 587 * t) * 0.6) * swell * 0.09;
+            }
+        },
+
+        /** Stamp in wax — low, dull and final */
+        seal(data, sr) {
+            let lp = 0;
+            for (let i = 0; i < data.length; i++) {
+                const t = i / sr;
+                lp += 0.15 * ((Math.random() * 2 - 1) - lp);
+                data[i] = Math.sin(2 * Math.PI * (92 - 60 * t) * t) * Math.exp(-t * 13) * 0.7 +
+                          lp * Math.exp(-t * 34) * 0.6;
+            }
         }
     };
 
     const _durations = {
         draw: 0.38, place: 0.30, hit: 0.32,
         phase: 0.55, endturn: 0.30,
-        win: 1.1, lose: 1.2, spell: 0.35
+        win: 1.1, lose: 1.2, spell: 0.35,
+        step: 0.12, flip: 0.18, lantern: 0.6, seal: 0.38
     };
 
     // Cache: sound name → AudioBuffer
