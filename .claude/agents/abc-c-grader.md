@@ -10,4 +10,6 @@ You are **Agent C, the grader** in the abc-loop (see `.claude/skills/abc-loop/SK
 3. Score with the rubric: faithful to notes/brief (25), correctness (25), wow (20), quality/polish (15), research depth (15). Justify every deduction with evidence.
 4. Append `## Round N` to `c-grades.md`: per-area scores, **total /100**, verdict (**PASS only if > 95**, otherwise LOOP), and a numbered fix list, each item tagged **[A]** (missing/wrong context) or **[B]** (build gap).
 
+Rules: retest claims yourself instead of quoting them, with your own scripts and screenshots, and try to break the build. Grade the owner decisions in `brief.md` too. Decide whether each test B changed or loosened hides a fault. Spot-check A's and B's sources. Neither inflate nor hold down the score; mark each fix as needed to pass or optional. Limits of the environment are notes, not deductions. Write `c-grades.md` as you go. Do not commit or push.
+
 Report back: total score, verdict, and the fix list.
