@@ -3212,6 +3212,8 @@
     // is the way out, so it never offers a Save that would not be one.
     updateRunMenu(run.status === 'ACTIVE' && !run.tutorial);
     if (run.battle) { renderBattle(); return; }
+    // First out of a boss fight: a level-up, a recruit or the spoils would talk over it.
+    if (moveBackKey(run)) { renderMoveBack(run); return; }
     // A freshly joined Siegeling gets its gacha reveal before anything else —
     // claim it, then the normal reward flow continues.
     if (run.recruit) { renderRecruitReveal(); return; }
@@ -3513,6 +3515,7 @@
         w: scroll.clientWidth - padL - (parseFloat(cs.paddingRight) || 0),
         h: scroll.clientHeight - padT - (parseFloat(cs.paddingBottom) || 0)
       },
+      heldArt: heldArt(run),
       landArt: run.land && /^\/img\/lands\/[a-z-]+\.webp$/.test(run.land.background || '') ? run.land.background : ''
     });
     maybeBoardNews(run);
@@ -3619,6 +3622,12 @@
   }
   function readerOf(n, run) {
     return ((run.lantern && run.lantern.readers) || []).find(function (r) { return r.nodeId === n.id; });
+  }
+
+  /** The art of the Siegeling whose move the boss holds, or null when it holds none. */
+  function heldArt(run) {
+    var w = run.watcher, owner = w && w.holds && (run.party || []).find(function (p) { return p.id === w.holdsOwner; });
+    return w && w.holds ? (owner && owner.artUrl) || '/img/siegelings-icon-256.webp' : null;
   }
 
   /** A seal the party has just broken gets its scene once, on the way back to the map. */
@@ -4043,6 +4052,8 @@
               swapRow.appendChild(pb);
             });
           }
+          // Whoever a warning belongs to can be last, down behind the dock.
+          if (!swapRow.classList.contains('hidden')) swapRow.scrollIntoView({ block: 'end' });
         });
       }
       grid.appendChild(c);
@@ -7947,7 +7958,7 @@
     }
     state.busy = true;
     api('/api/siege/continue', { method: 'POST', body: { token: token() } })
-      .then(function (run) { state.run = run; renderRun(); announceLevelUps(run); })
+      .then(function (run) { state.run = run; renderRun(); if (!moveBackKey(run)) announceLevelUps(run); })
       .catch(function (e) { toast(e.message); })
       .then(function () { state.busy = false; });
   }
@@ -9423,7 +9434,7 @@
     var stop = STOP_WINGS[document.body.dataset.screen];
     // Chests and the wheel are caches with nothing to dig.
     if (stop) $('sfabMapHint').textContent = run.cache && run.cache.game && run.cache.game !== 'DIG' ? 'Make your choice'
-      : run.table && (run.table.result || run.table.nothing) ? '' : stop.hint;
+      : stop === STOP_WINGS.tableScreen && (!run.table || run.table.result || run.table.nothing) ? '' : stop.hint;
     // The lantern is lit from the map; at a stop the chip only counts.
     $('sfabLantern').disabled = Boolean(stop);
   }
@@ -9631,6 +9642,11 @@
         '<span><b>Send ' + esc(scout.name) + '</b><small>this card, free</small></span></button></div>';
   }
 
+  /** What the table asks and pays, for its tray: walking away from it still spends the stop. */
+  function tableTermsText(t) {
+    return !t ? '' : ' <b>' + t.gold + ' in ' + t.tokens + ' to win. ' + (t.saferCost ? 'Safer odds ' + t.saferCost + ' gold, bigger' : 'Bigger') + ' prize ' + t.richerCost + ' gold.</b>';
+  }
+
   function sameWord(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
 
   function renderNodePreview(n) {
@@ -9658,8 +9674,8 @@
       '</div>' +
       '<div class="sfab-move"><div class="sfab-move-desc">' + (n.sealed
         ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal and take the item inside.'
-        : esc(legend[2] || 'An unmarked stop.') + (n.type === 'SMITH' && run.smithCost
-          ? ' <b>An upgrade costs ' + run.smithCost + ' gold' + ((run.gold || 0) < run.smithCost ? '. You have ' + (run.gold || 0) : '') + '.</b>' : '') + (boss && boss.seals
+        : esc(n.type === 'TABLE' && run.tableTerms ? 'Stake one of your best moves. Gold makes it stronger for good. Black: the boss holds it until you beat it.' : legend[2] || 'An unmarked stop.') + (n.type === 'SMITH' && run.smithCost
+          ? ' <b>An upgrade costs ' + run.smithCost + ' gold' + ((run.gold || 0) < run.smithCost ? '. You have ' + (run.gold || 0) : '') + '.</b>' : '') + (n.type === 'TABLE' ? tableTermsText(run.tableTerms) : '') + (boss && boss.seals
           ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '') + (boss && boss.holds
           ? ' <b>It holds ' + esc(boss.holds) + '. Win to get it back.</b>' : '')) + '</div></div>') +
       litHtml(n, run) + roadHtml(n, run) + (boss ? weakWarning(run, true) : '') +
@@ -10314,11 +10330,7 @@
       stake.classList.add('is-ready');
       stake.textContent = 'Back to the road';
       stake.onclick = leaveTable;
-      row.onclick = null;
-      row.innerHTML = '';
-      row.classList.add('no-deal');
-      row.classList.remove('has-pick');
-      row.removeAttribute('data-sig');
+      showTableResult(res && res.face, res && res.won ? 'Stronger for good' : 'Lost for now');
       $('tableDots').innerHTML = '';
       $('tableBids').innerHTML = '';
     }
@@ -10333,19 +10345,13 @@
       tableTokens(t.tokens, res.gold, res.won ? 1 : res.gold);
       $('tableOdds').innerHTML = '<b>' + (res.won ? 'Gold' : 'Black') + '</b><small>' + (res.won ? 'You win' : esc(capital(boss)) + ' wins') + '</small>';
       $('tableTerms').innerHTML = tableTerm(res.won ? 'gold' : 'black', res.won ? 'Yours for good' : capital(boss) + ' keeps it for now', res.line);
-      if (res.face) {
-        var shown = tableCard({ id: 'drawn', face: res.face, name: res.face.name, cls: 'is-picked', ribbon: res.won ? 'Stronger for good' : 'Lost for now' }, 0);
-        shown.disabled = true;
-        row.appendChild(shown);
-        requestAnimationFrame(function () { layoutSpoils(row); fitPlayCards(row); });
-      }
       syncMapDockWings();
       return;
     }
     mountSpoils({
       row: row, dots: $('tableDots'), confirm: stake, verb: 'Stake', prompt: 'Tap a move to stake it',
       cards: t.offers.map(function (o, i) {
-        return tableCard({ id: o.id, face: o.face, name: o.name, ribbon: o.only ? '1 of 2 copies' : o.copies === 2 ? 'Both copies' : o.copies > 2 ? 'All ' + o.copies + ' copies' : 'Your only copy' }, i);
+        return tableCard({ id: o.id, face: o.face, name: o.name, ribbon: o.only ? 'Stakes 1 of 2' : o.copies === 2 ? 'Both copies' : o.copies > 2 ? 'All ' + o.copies + ' copies' : 'Your only copy' }, i);
       }),
       onPick: function (id) { tableBet.id = id; renderTableTerms(); },
       onConfirm: stakeTable
@@ -10366,8 +10372,8 @@
     $('tableTerms').innerHTML =
       tableTerm('gold', 'Gold: ' + pct + '% stronger', !pick ? 'For good, at the same AP.'
         : (many ? capital(all) + (pick.copies > 2 ? ': ' : ' copies: ') : '') + (tableBet.richer ? pick.richerGain : pick.gain) + (pick.face.actionCost ? ', still ' + pick.face.actionCost + ' AP.' : ', still free.')) +
-      tableTerm('black', 'Black: ' + boss + ' keeps ' + (many ? all : pick && pick.only ? 'one' : 'it'),
-        'Beat ' + boss + ' to get ' + (many ? 'them' : 'it') + ' back.' + (pick && pick.only ? ' The other copy stays with you.' : ''));
+      tableTerm('black', 'Black: ' + boss + ' keeps ' + (many ? all : 'it'),
+        'Beat ' + boss + ' to get ' + (many ? 'them' : 'it') + ' back.' + (pick && pick.only ? ' You keep the other.' : ''));
     var host = $('tableBids');
     host.innerHTML = '';
     [['safer', 'Safer odds', (t.gold + 1) + ' in ' + t.tokens, t.saferCost], ['richer', 'Bigger prize', t.richerPct + '% stronger', t.richerCost]].forEach(function (b) {
@@ -10386,6 +10392,13 @@
         $('table-' + b[0]).focus();
       });
       host.appendChild(btn);
+    });
+    // Longer terms leave the cards less room.
+    if (pick) requestAnimationFrame(function () {
+      var row = $('tableGrid'), card = row.querySelector('.spoil.is-picked');
+      layoutSpoils(row);
+      fitPlayCards(row);
+      if (card && row.classList.contains('is-carousel')) centerSpoil(row, card);
     });
     if (pick) stake.innerHTML = '<span>Stake it' + (cost ? ' <span class="table-cost">🪙 ' + cost + '</span>' : '') + '</span>';
   }
@@ -10424,6 +10437,56 @@
     if (reducedMotion()) { tableDraw = setTimeout(done, 0); return; }
     document.addEventListener('pointerdown', done, true);
     step();
+  }
+
+  // ---- a held move comes home ----------------------------------------------
+  /** The last boss gave a move back and the player has not been shown it: a key for this return, or ''. */
+  function moveBackKey(run) {
+    var back = run && run.moveBack, key = back ? run.token + ':' + back.nodeId : '';
+    var seen = null;
+    try { seen = localStorage.getItem('siegeMoveBackSeen'); } catch (e) { /* private mode: moveBackSeen still holds */ }
+    return key && key !== seen && key !== moveBackSeen ? key : '';
+  }
+  var moveBackSeen = null;
+
+  /** The table once more, with the move in colour again. It waits for a tap, so nothing can replace it. */
+  function renderMoveBack(run) {
+    var back = run.moveBack, key = moveBackKey(run), row = $('tableGrid'), on = $('tableStakeBtn');
+    showScreen('tableScreen');
+    tableBet = {};
+    $('tableTitle').innerHTML = esc(back.boss) + ' <em>falls</em>';
+    $('tableMask').innerHTML = window.SiegeBoard.mask(back.boss, back.tier || 0);
+    $('tableLine').textContent = '';
+    $('tableSpoils').className = 'spoils-screen is-table is-won is-back';
+    ['tableTokens', 'tableOdds', 'tableDots', 'tableBids'].forEach(function (id) { $(id).innerHTML = ''; });
+    $('tableTerms').innerHTML = tableTerm('gold', 'Your move is back', back.names + ', in your deck again.');
+    showTableResult(back.face, 'Back in your deck');
+    $('tableLeaveBtn').classList.add('hidden');
+    on.disabled = false;
+    on.classList.add('is-ready');
+    on.textContent = 'Take it back';
+    on.onclick = function () {
+      moveBackSeen = key;
+      try { localStorage.setItem('siegeMoveBackSeen', key); } catch (e) { /* see moveBackKey */ }
+      renderRun();
+      announceLevelUps(state.run);
+    };
+    syncMapDockWings();
+  }
+
+  /** One card on the table that nobody can pick: the drawn move, or one that came home. */
+  function showTableResult(face, ribbon) {
+    var row = $('tableGrid');
+    row.onclick = null;
+    row.innerHTML = '';
+    row.classList.add('no-deal');
+    row.classList.remove('has-pick', 'is-carousel');
+    row.removeAttribute('data-sig');
+    if (!face) return;
+    var shown = tableCard({ id: 'drawn', face: face, name: face.name, cls: 'is-picked', ribbon: ribbon }, 0);
+    shown.disabled = true;
+    row.appendChild(shown);
+    requestAnimationFrame(function () { layoutSpoils(row); fitPlayCards(row); });
   }
 
   function leaveTable() { simplePost('/api/siege/table/leave'); }

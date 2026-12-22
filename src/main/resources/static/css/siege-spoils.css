@@ -617,9 +617,13 @@ body[data-screen="tableScreen"] .siege-screen{ flex:1 1 auto; min-height:0; widt
 .is-table .spoil-title{ display:none; }
 /* The table's own words are under the cards, so nothing falls away behind them. */
 .is-table .spoil-ribbon{ letter-spacing:.07em; }
+/* The pick is marked in the badge's own line: a tick on the corner covered its last word. */
+.is-table .spoil-check{ display:none; }
+.is-table:not(.is-won, .is-lost) .spoil.is-picked .spoil-ribbon::before{ content:"✓ "; }
+/* A move come home has no draw above it. */
+.is-back .table-odds, .is-back .table-bids, .is-back .table-line{ display:none; }
 .is-lost .spoil .spoil-hero{ filter:grayscale(1) brightness(.62); }
 .is-lost .spoil{ --kind:#ff8f8f; }
-:is(.is-won, .is-lost) .spoil-check{ display:none; }
 .is-empty .spoils-pick{ flex:0 0 14px; }
 
 .table-terms, .table-bids{ flex:0 0 auto; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:8px; width:min(100%, 620px); margin:0 auto; }
@@ -665,7 +669,7 @@ body[data-screen="tableScreen"] .siege-screen{ flex:1 1 auto; min-height:0; widt
   .table-tokens i{ width:27px; height:27px; font-size:13px; }
   .is-table:is(.is-won, .is-lost) #tableLine{ display:inline-block; }
   .spoils-head p.table-line{ margin-top:3px; padding:3px 9px; font-size:12px; }
-  .is-table .spoils-row{ --spoil-text:28px; padding:23px 12px 2px; }
+  .is-table .spoils-row{ --spoil-text:28px; padding-top:23px; padding-bottom:2px; }
   .is-table .spoils-dots{ padding:1px 0; }
   .table-term{ padding:5px 8px 6px; }
   .table-term b{ font-size:12.5px; }
@@ -692,6 +696,8 @@ body[data-screen="tableScreen"] .siege-screen{ flex:1 1 auto; min-height:0; widt
   .table-term span{ font-size:12px; line-height:1.25; }
   .table-bid{ min-height:44px; padding:3px 9px; }
   .is-table .spoils-row{ --spoil-text:30px; padding:23px 6px 2px; }
+  /* One card is no reason for the row to shrink to it and cut its badge. */
+  .is-table .spoils-pick{ width:100%; }
 }
 @media (prefers-reduced-motion:reduce){ .table-tokens .is-drawn{ animation:none; } }
 
@@ -699,6 +705,8 @@ body[data-screen="tableScreen"] .siege-screen{ flex:1 1 auto; min-height:0; widt
 .wanderer-held{ flex:1 0 100%; margin:0; text-align:center; font-size:12.5px; color:#ffccc9; }
 .wanderer-held:empty{ display:none; }
 .broker-member small{ display:block; margin-top:2px; font-weight:600; color:#ffccc9; }
+/* On its side a phone scrolls the whole stall, and the dock lies over the end of it. */
+@media (orientation:landscape) and (max-height:600px){ .broker-swap-row{ scroll-margin-bottom:90px; } }
 /* What gold buys here is the last line above the dock, so it keeps clear of the rim's chips. */
 body.siege-fab .spoils-screen.is-table{ padding-bottom:calc(var(--stop-foot) + 10px); }
 /* With the warning in place a phone on its side ran the last button under the dock. */

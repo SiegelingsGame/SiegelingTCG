@@ -43,14 +43,21 @@ async function api(p, url, body) {
     return r.json();
   }, [url, body]);
 }
+/** Loads the Siege page on this run. From a page of its own: the last one may still be clearing a finished run's token. */
+async function openRun(p, token) {
+  await p.goto(BASE + '/css/siege-board.css');
+  await p.evaluate(t => localStorage.setItem('siegeToken', t), token);
+  await p.goto(BASE + '/siege');
+}
 const state = (p, token) => api(p, '/api/siege/state?token=' + token);
 
 /** Clears whatever stop or fight is open through the API, so the check can get back to the map. */
-async function finishStop(p, token) {
+async function finishStop(p, token, stopAtWin) {
   const post = (u, b) => api(p, '/api/siege/' + u, Object.assign({ token }, b));
   let s = await state(p, token);
   for (let i = 0; i < 500 && s.status === 'ACTIVE'; i++) {
     const b = s.battle;
+    if (stopAtWin && b && b.phase === 'WON') break;
     if (b && b.phase === 'PLAYER_INPUT') {
       const card = b.hand.filter(c => c.playable).sort((x, y) => y.value - x.value)[0];
       const foe = b.enemies.filter(e => e.alive).sort((x, y) => x.hp - y.hp)[0];
@@ -108,8 +115,7 @@ async function check(browser, size) {
   assert.ok(run.map.some(n => n.type === 'HIDDEN'));
 
   const openMap = async () => {
-    await p.evaluate(t => localStorage.setItem('siegeToken', t), token);
-    await p.goto(BASE + '/siege');
+    await openRun(p, token);
     await p.click('#resumeContinueBtn');
     await p.waitForFunction(() => document.body.dataset.screen === 'mapScreen');
     await p.waitForTimeout(700);
@@ -335,8 +341,7 @@ async function checkSecondLand(browser, size) {
   const roster = await api(p, '/api/siege/roster');
   const seen = { camp: false, boss: false, scout: false, dark: false, seal: false };
   const openPage = async (token, screen) => {
-    await p.evaluate(t => localStorage.setItem('siegeToken', t), token);
-    await p.goto(BASE + '/siege');
+    await openRun(p, token);
     await p.click('#resumeContinueBtn');
     await p.waitForFunction(k => document.body.dataset.screen === k, screen);
     await p.waitForTimeout(700);
@@ -479,6 +484,47 @@ async function sitDown(p, roster) {
   return null;
 }
 
+/**
+ * Beats the boss that holds a move and claims the win on screen. The move's return has to be
+ * told before a level-up, on a screen that waits for a tap. False when the run died on the
+ * way or nobody levelled up, which is the case worth seeing.
+ */
+async function comesBack(p, token, watcher, tidy, shot) {
+  const boss = s => s.map.find(n => n.reachable && n.type === 'BOSS');
+  let s = await walkUntil(p, token, s => boss(s));
+  if (!s || !boss(s) || s.watcher.name !== watcher.name) return false;
+  await api(p, '/api/siege/node/enter', { token, nodeId: boss(s).id });
+  s = await finishStop(p, token, true);
+  if (!s.battle || s.battle.phase !== 'WON') return false;
+  await p.goto(BASE + '/siege');
+  await p.click('#resumeContinueBtn');
+  await p.waitForFunction(() => document.body.dataset.screen === 'battleScreen');
+  await p.waitForTimeout(1500);
+  const answer = p.waitForResponse(r => r.url().includes('/api/siege/continue'));
+  await p.locator('#claimRewardsBtn:visible, #continueBtn:visible, #battleScreen button:visible:has-text("Claim Rewards")').first().click();
+  const run = await (await answer).json();
+  await p.waitForTimeout(900);
+  const first = await p.evaluate(() => document.body.dataset.screen + ': ' + document.querySelector('.siege-screen:not(.hidden)').innerText);
+  assert.ok(first.startsWith('tableScreen') && first.includes('Your move is back') && first.includes(watcher.holds), 'the move\'s return is told first' + (run.ampChoice ? ', before the level-up' : '') + ', not ' + first.slice(0, 80));
+  await tidy('returned move'); await shot('move-back');
+  // It waits: a level-up toast or a reload cannot take it away.
+  await p.goto(BASE + '/siege');
+  await p.click('#resumeContinueBtn');
+  await p.waitForFunction(() => /Your move is back/.test(document.getElementById('tableTerms').textContent), null, { timeout: 8000 });
+  await p.click('#tableStakeBtn');
+  await p.waitForFunction(() => document.body.dataset.screen !== 'tableScreen');
+  if (run.ampChoice && !run.recruit) assert.equal(await p.evaluate(() => document.body.dataset.screen), 'ampScreen', 'and then the level-up');
+  s = await finishStop(p, token);
+  if (s.status === 'ACTIVE') {
+    await p.goto(BASE + '/siege');
+    await p.click('#resumeContinueBtn');
+    await p.waitForFunction(() => document.body.dataset.screen === 'mapScreen');
+    await p.waitForTimeout(900);
+    assert.equal(await p.locator('.mw-held:not(.hidden)').count(), 0, 'the map drops the card with the boss');
+  }
+  return Boolean(run.ampChoice);
+}
+
 /** The boss's table: every way it can go, played through the dock. */
 async function checkTable(browser, size) {
   const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height },
@@ -488,7 +534,7 @@ async function checkTable(browser, size) {
   const shot = n => SHOTS ? p.screenshot({ path: path.join(SHOTS, size.name + '-' + n + '.png') }) : null;
   await p.goto(BASE + '/siege');
   const roster = await api(p, '/api/siege/roster');
-  const seen = { walk: false, won: false, lost: false, paid: false };
+  const seen = { walk: false, won: false, lost: false, paid: false, back: false };
   const tidy = async at => {
     const bad = await p.evaluate(() => {
       const out = [], box = n => n.getBoundingClientRect(), shown = sel => Array.from(document.querySelectorAll(sel)).filter(n => n.checkVisibility({ visibilityProperty: true }));
@@ -504,6 +550,13 @@ async function checkTable(browser, size) {
       }));
       shown('.table-bid, #tableLeaveBtn, #tableStakeBtn').forEach(n => { const b = box(n); if (b.width < 43.5 || b.height < 43.5) out.push(n.id + ' is ' + b.width.toFixed(0) + 'x' + b.height.toFixed(0)); });
       shown('#tableLeaveBtn, #tableStakeBtn').forEach(n => { const b = box(n), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); if (n.parentNode.id !== 'mapDock' || !h || !n.contains(h)) out.push(n.id + ' is not on the dock'); });
+      shown('.spoil-ribbon').forEach(n => {
+        const b = box(n), row = box(document.getElementById('tableGrid')), tick = shown('.spoil.is-picked .spoil-check').map(box)[0];
+        const cut = getComputedStyle(document.getElementById('tableGrid')).overflowX !== 'visible';
+        if (n.closest('.is-picked') && cut && (b.left < row.left - 1 || b.right > row.right + 1 || b.top < row.top - 1)) out.push('the badge is cut: ' + n.textContent);
+        if (n.closest('.is-picked') && tick && Math.min(b.right, tick.right) - Math.max(b.left, tick.left) > 2) out.push('the tick covers the badge: ' + n.textContent);
+      });
+      if (matchMedia('(orientation:landscape) and (max-height:600px)').matches && document.querySelector('.is-won, .is-lost') && box(document.querySelector('.spoil-hero')).width < 120) out.push('the drawn card is shrunk');
       shown('.spoil-face').forEach(n => { if (n.querySelector('.pcf-mods')) out.push('badges over a move\'s name'); });
       return out;
     });
@@ -514,11 +567,10 @@ async function checkTable(browser, size) {
     if (!s) continue;
     const table = s.table;
     // The first walk away and the loss can come from any table; a paid one needs the gold.
-    if (seen.won && seen.walk && !seen.paid && seen.lost && s.gold < table.richerCost) continue;
+    if (seen.won && seen.walk && !seen.paid && seen.lost && seen.back && s.gold < table.richerCost) continue;
     assert.deepEqual(Object.keys(table).filter(k => /draw|roll|result/i.test(k) && table[k]), [], 'the draw is not sent before the stake');
     assert.ok(!s.map.find(n => n.current).cleared, 'the stop is still open');
-    await p.evaluate(t => localStorage.setItem('siegeToken', t), s.token);
-    await p.goto(BASE + '/siege');
+    await openRun(p, s.token);
     await p.click('#resumeContinueBtn');
     await p.waitForFunction(() => document.body.dataset.screen === 'tableScreen');
     await p.waitForTimeout(size.reduced ? 700 : 2300);
@@ -570,14 +622,33 @@ async function checkTable(browser, size) {
     await p.waitForFunction(() => document.body.dataset.screen === 'mapScreen');
     await p.waitForTimeout(900);
     const map = await state(p, s.token);
-    if (won) assert.ok(!map.watcher.holds, 'the boss holds nothing');
-    else {
+    if (won) {
+      assert.ok(!map.watcher.holds, 'the boss holds nothing');
+      assert.equal(await p.locator('.mw-held:not(.hidden)').count(), 0, 'and its map shows no card');
+    } else {
+      const held = await p.evaluate(() => {
+        const card = document.querySelector('.mw-held:not(.hidden)');
+        if (!card || !card.checkVisibility()) return 'the map shows no held card';
+        const box = n => n.getBoundingClientRect(), a = box(card), seals = document.querySelector('.mw-seals'), was = seals.innerHTML;
+        // As full as it gets: five seals, and its longest kind of line.
+        seals.innerHTML = '<i class="mw-seal"></i>'.repeat(5) + '<b>9</b>';
+        const line = document.querySelector('.mw-line'), said = line.textContent;
+        line.textContent = 'I have watched longer marches fail.';
+        const words = document.createRange(); words.selectNodeContents(document.querySelector('.mw-name'));
+        const hit = [['seals', box(seals.lastChild)], ['name', words.getBoundingClientRect()], ['line', box(line)]].concat([...document.querySelectorAll('.mw-eye')].map(n => ['eyes', box(n)]))
+          .filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map(x => x[0]);
+        seals.innerHTML = was; line.textContent = said;
+        return a.top < 0 || a.left < 0 || a.right > innerWidth ? 'the held card leaves the screen' : hit.length ? 'the held card covers the ' + hit : '';
+      });
+      assert.equal(held, '');
+      if (!seen.back) await shot('map-held');
       assert.ok(map.watcher.holds.includes(offer.name), 'the boss holds the move');
       await p.click('#mapWatcher');
       await p.waitForTimeout(400);
       assert.ok((await p.locator('#mapMenu').textContent()).includes('It holds ' + map.watcher.holds), 'and its tray says so');
       await shot('watcher-holds');
       await p.click('#detailCloseBtn');
+      if (!seen.back) seen.back = await comesBack(p, s.token, map.watcher, tidy, shot);
     }
   }
   assert.deepEqual(Object.keys(seen).filter(k => !seen[k]), [], 'every way the table can go was met');
@@ -595,7 +666,7 @@ async function checkTable(browser, size) {
   await Promise.all(sizes.map(async size => {
     for (const part of Object.keys(parts)) {
       if (process.env.SIEGE_PART && process.env.SIEGE_PART !== part) continue;
-      try { await parts[part](browser, size); } catch (e) { failed++; console.error('FAIL ' + size.name + ' ' + part + ': ' + e.message + (e.actual && e.actual.length ? '\n  ' + e.actual.join('\n  ') : '')); }
+      try { await parts[part](browser, size); } catch (e) { failed++; console.error('FAIL ' + size.name + ' ' + part + ': ' + e.message + (Array.isArray(e.actual) && e.actual.length ? '\n  ' + e.actual.join('\n  ') : '')); }
     }
   }));
   await browser.close();

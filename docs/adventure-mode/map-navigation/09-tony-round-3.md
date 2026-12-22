@@ -123,3 +123,21 @@ Two halves, side by side, each at least 44px tall. When nobody can scout, the li
 - **No going back without care.** The old server cannot read a save that has a table in it.
 - **The Weekly's maps change** for runs started after the release. Runs in progress keep theirs.
 - **Many starters have one kind of move,** so the first table often offers a single copy of it.
+
+## 9. After Reed's round 3
+
+Reed gave this build 7.9 and listed seven small fixes (`10-reed-round-3.md`). All seven are in. No mechanic or balance number changed.
+
+| Reed's list | Now |
+|---|---|
+| 1. A returned move is never told | It comes first after the boss, on a screen of its own with the card in colour, and waits for a tap. A level-up or a reload cannot replace it. |
+| 2. The map hides what the boss holds | A small grey card sits by the boss's head until the move is back. It covers no seal, name, eye or speech bubble at any size. |
+| 3. The won card is cut off in landscape | Full size, badge whole. |
+| 4. The table's map tray has no odds or prices | Both are in its text. No block added. |
+| 5. The broker's swap warning sits behind the dock | The list scrolls the warning into view. |
+| 6. The tutorial does not name the table | One line, with side roads. |
+| 7. The tick covers "Your only copy" | The tick is part of the badge, which also says "Stakes 1 of 2" where one copy is at stake. |
+
+| Move returned | Held on the map | Landscape win |
+|---|---|---|
+| ![](img/round3/13-move-returned-before-after.jpg) | ![](img/round3/14-boss-holds-on-map-before-after.jpg) | ![](img/round3/15-landscape-win-before-after.jpg) |

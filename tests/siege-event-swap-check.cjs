@@ -75,6 +75,30 @@ try {
   }
   await p.close();
  }
+ // An ordinary broker, full warband: the warning clears the dock as soon as the swap list opens.
+ for (const [width,height] of [[390,844],[360,740],[320,568],[844,390]]) {
+  const p = await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
+  const party = [...start.party.filter(x=>x.id!=='p1'),unit('p3','Cacty','EARTH'),start.party.find(x=>x.id==='p1')];
+  const stall = {...start,event:null,party,gold:200,broker:{partyFull:true,hireCost:60,swapCost:45,offers:[{...golork,kind:'BROKER',cost:60},{...unit('w1','Sprig','EARTH'),kind:'BROKER',cost:60}]}};
+  await p.addInitScript(() => localStorage.setItem('siegeToken','t'));
+  await p.route('**/api/siege/**',route=>route.fulfill({json:route.request().url().endsWith('/run/active')?{runs:[stall]}:stall}));
+  await p.goto(base+'/adventure.html');
+  await p.locator('#resumeContinueBtn').first().click({timeout:15000});
+  for (const i of [0,1]) {
+   await p.locator('.broker-btn.swap').nth(i).click();
+   const warning = p.locator('.broker-swap-row').nth(i).locator('.broker-member small');
+   await warning.waitFor();
+   await p.waitForTimeout(500);
+   if (process.env.SIEGE_SWAP_SHOTS) await p.screenshot({path:process.env.SIEGE_SWAP_SHOTS+'/broker-'+width+'-'+i+'.png'});
+   const gap = await warning.evaluate(n => {
+    const dock = [...document.querySelectorAll('#mapDock *')].filter(d=>d.checkVisibility()&&d.getBoundingClientRect().height).map(d=>d.getBoundingClientRect()), b = n.getBoundingClientRect();
+    return Math.round(Math.min(...dock.map(d=>d.top)) - b.bottom);
+   });
+   assert.ok(gap >= 0, width+': the swap warning sits '+-gap+'px behind the dock');
+   await p.locator('.broker-btn.swap').nth(i).click();
+  }
+  await p.close();
+ }
 } finally {await browser.close();}
 console.log('PASS: Foundry offer, resume, selection, confirm and decline across phone layouts.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

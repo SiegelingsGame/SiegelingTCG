@@ -191,7 +191,24 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .map-watcher.is-narrow .mw-lid { transform: scaleY(.42); animation: none; }
 .map-watcher.is-wide .mw-lid { transform: scale(1.18, 1.45); animation: none; }
 @keyframes mw-blink { 0%, 95.500%, 99%, 100% { transform: none; } 97% { transform: scaleY(.06); } }
-.mw-id { align-self: center; display: grid; justify-items: end; gap: 4px; min-width: 0; }
+/* The move it won at its table: a grey card under its chin, on the side its words never reach. */
+.mw-head { position: relative; display: block; }
+.mw-held {
+  position: absolute;
+  bottom: -3px;
+  left: -5px;
+  width: 22px;
+  height: 30px;
+  box-sizing: border-box;
+  transform: rotate(-9deg);
+  border: 2px solid #d5d3dd;
+  border-radius: 4px;
+  background: #3a3946 center / cover no-repeat;
+  filter: grayscale(1);
+  box-shadow: 0 2px 6px #000;
+}
+.mw-held.hidden { display: none; }
+.mw-id { align-self: center; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 4px; min-width: 0; }
 .mw-name { color: #ffe2a0; font: 700 13px/1.1 Georgia, serif; text-align: right; text-shadow: 0 1px 4px #000; }
 .mw-seals { display: flex; align-items: center; gap: 3px; min-height: 17px; }
 .mw-seals:empty { display: none; }
@@ -341,6 +358,9 @@ body:not(.siege-fab) .map-watcher { display: none; }
   .mw-line { padding: 4px 7px; font-size: 11.5px; }
   .map-watcher { grid-template-columns: 1fr 92px 1fr; padding: 0 8px; }
   .mw-helm { width: 92px; }
+  .mw-seals { gap: 0; }
+  .mw-seal { width: 15px; height: 15px; }
+  .mw-held { left: -2px; width: 19px; height: 26px; }
   .sfab-deal b { font-size: 15px; }
   .sfab-wing-ico { font-size: 15px; }
   .sfab-hpbars i { width: 11px; }
@@ -370,6 +390,7 @@ body:not(.siege-fab) .map-watcher { display: none; }
   .map-watcher { width: 620px; grid-template-columns: 1fr 168px 1fr; gap: 14px; }
   .mw-helm { width: 168px; height: 88px; }
   .mw-name { font-size: 20px; }
+  .mw-held { width: 36px; height: 50px; border-width: 3px; border-radius: 6px; }
   .mw-seals .mw-seal { width: 24px; height: 24px; background-size: auto; }
   .mw-line { padding: 9px 16px; font-size: 18px; }
   /* Under the watcher, who leans on its far edge. */
@@ -383,6 +404,7 @@ body:not(.siege-fab) .map-watcher { display: none; }
   .siege-topbar #mapLand .land-summary { display: none; }
   .map-watcher { width: 420px; grid-template-columns: 1fr 80px 1fr; padding: 0; }
   .mw-helm { width: 80px; height: 42px; }
+  .mw-held { width: 18px; height: 25px; }
   body.siege-fab[data-screen="mapScreen"] .sfab-tray { max-height: calc(100dvh - var(--sn-dock-h) - 8px); width: min(430px, calc(100vw - 24px)); }
   body.siege-fab[data-screen="mapScreen"] #mapScroll { padding-bottom: calc(var(--sn-dock-h) + 2px); }
   .sfab-leads.is-dark { display: none; }

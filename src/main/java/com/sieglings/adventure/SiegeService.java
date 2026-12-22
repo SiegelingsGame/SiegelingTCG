@@ -1647,6 +1647,7 @@ public class SiegeService {
         s.put("darkStreak", run.getDarkStreak());
         s.put("committedNodeId", run.getCommittedNodeId());
         if (!run.getHeldCards().isEmpty()) s.put("heldCards", snapshotCards(run.getHeldCards()));
+        if (run.getMoveBack() != null) s.put("moveBack", run.getMoveBack());
         SiegeTable.Sitting table = run.getTable();
         if (table != null) {
             Map<String, Object> t = new LinkedHashMap<>();
@@ -2061,6 +2062,7 @@ public class SiegeService {
             if (s.get("heldCards") instanceof List<?> held) {
                 for (Object d : held) run.getHeldCards().add(cardFromMap((Map<String, Object>) d));
             }
+            if (s.get("moveBack") instanceof Map<?, ?> back) run.setMoveBack(new LinkedHashMap<>((Map<String, Object>) back));
             if (s.get("table") instanceof Map<?, ?> t) {
                 List<SiegeTable.Offer> offers = new ArrayList<>();
                 for (Object o : (List<?>) t.get("offers")) {
@@ -2253,6 +2255,7 @@ public class SiegeService {
         }
         SiegeNode node = run.nodeById(nodeId);
         run.setMapEvent(null);
+        run.setMoveBack(null);
         String darkNote = node.isRevealed() ? null : stepInTheDark(run, node);
         run.setCurrentNodeId(nodeId);
         run.setCommittedNodeId(-1);
@@ -3387,7 +3390,12 @@ public class SiegeService {
             boolean brokeSeal = node != null && node.isSealed();
             String fallenBoss = wasBoss ? watcherName(run) : null;
             // Before the spoils are rolled and before a team is banked: both read the deck.
+            SiegeCard kept = !wasBoss || run.getHeldCards().isEmpty() ? null : run.getHeldCards().get(0);
             String givenBack = wasBoss ? SiegeTable.giveBack(run) : "";
+            // Apart from the last reward line, which a level-up or a recruit writes over.
+            if (kept != null) run.setMoveBack(new LinkedHashMap<>(Map.of("boss", fallenBoss, "names", givenBack,
+                    "tier", Math.min(run.getBossKills(), SiegeContentService.SEGMENTS - 1),
+                    "nodeId", node.getId(), "owner", kept.getOwnerId(), "spec", kept.getSpec().id())));
             if (!givenBack.isEmpty()) mercNote += " " + givenBack + " is back in your deck.";
 
             if (wasBoss) {
@@ -4319,18 +4327,35 @@ public class SiegeService {
         }
     }
 
-    /** The table as the player may see it: the moves, the odds and the prices, never the draw. */
-    private Map<String, Object> serializeTable(SiegeRun run) {
-        SiegeTable.Sitting table = run.getTable();
-        if (table == null) return null;
+    /** This Land's odds and prices, known before the party sits down: going there costs a stop. */
+    private static Map<String, Object> tableTerms(SiegeRun run) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("boss", watcherName(run));
         m.put("tokens", SiegeTuning.TABLE_TOKENS);
         m.put("gold", SiegeTable.goldTokens(run));
         if (SiegeTable.canBuySafer(run)) m.put("saferCost", SiegeTuning.TABLE_SAFER_COST);
         m.put("richerCost", SiegeTuning.TABLE_RICHER_COST);
         m.put("prizePct", SiegeTuning.TABLE_PRIZE_PCT - 100);
         m.put("richerPct", SiegeTuning.TABLE_RICHER_PCT - 100);
+        return m;
+    }
+
+    /** The move a fallen boss gave back, with its card as the hand will draw it. */
+    private Map<String, Object> serializeMoveBack(SiegeRun run) {
+        Map<String, Object> back = run.getMoveBack();
+        if (back == null) return null;
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (String key : List.of("boss", "names", "tier", "nodeId")) m.put(key, back.get(key));
+        SiegeTable.Offer move = new SiegeTable.Offer(str(back.get("owner")), str(back.get("spec")));
+        run.getDeckTemplates().stream().filter(move::covers).findFirst().ifPresent(c -> m.put("face", partyCardFace(run, c)));
+        return m;
+    }
+
+    /** The table as the player may see it: the moves, the odds and the prices, never the draw. */
+    private Map<String, Object> serializeTable(SiegeRun run) {
+        SiegeTable.Sitting table = run.getTable();
+        if (table == null) return null;
+        Map<String, Object> m = tableTerms(run);
+        m.put("boss", watcherName(run));
         m.put("xp", SiegeTuning.XP_EVENT_GOOD);
         List<Map<String, Object>> offers = new ArrayList<>();
         for (int i = 0; table.result == null && i < table.offers.size(); i++) {
@@ -5696,6 +5721,8 @@ public class SiegeService {
         }
         m.put("rift", run.isInRift() ? java.util.Map.of("open", true) : null);
         m.put("table", serializeTable(run));
+        m.put("tableTerms", tableTerms(run));
+        m.put("moveBack", serializeMoveBack(run));
 
         // Cache/event puzzle mini-game (LINE / RPS / MATCH).
         m.put("minigame", run.isInMinigame() ? serializeMinigame(run) : null);

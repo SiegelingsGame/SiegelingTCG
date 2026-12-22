@@ -191,6 +191,8 @@ class SiegeRun {
     /** The game in progress at the boss's table (null elsewhere), and the moves it has won from the party. */
     private SiegeTable.Sitting table;
     private final List<SiegeCard> heldCards = new ArrayList<>();
+    /** The move the last boss gave back, for the client to show once; it lasts until the next step on the road. */
+    private java.util.Map<String, Object> moveBack;
 
     /** Rare mid-run land portal — short-lived like cache/event (not checkpointed). */
     private boolean inRift;
@@ -447,6 +449,8 @@ class SiegeRun {
     SiegeTable.Sitting getTable() { return table; }
     void setTable(SiegeTable.Sitting table) { this.table = table; }
     List<SiegeCard> getHeldCards() { return heldCards; }
+    java.util.Map<String, Object> getMoveBack() { return moveBack; }
+    void setMoveBack(java.util.Map<String, Object> moveBack) { this.moveBack = moveBack; }
 
     int getOil() { return oil; }
     void setOil(int oil) { this.oil = Math.max(0, Math.min(SiegeTuning.LANTERN_MAX_OIL, oil)); }

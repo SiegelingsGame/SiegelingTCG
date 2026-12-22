@@ -299,6 +299,33 @@ class SiegeTableTest {
         assertFalse(run.getPendingRewards().isEmpty(), "the spoils came after");
     }
 
+    /** A level-up writes over the last reward line, so the move's return is told on its own until the next step. */
+    @Test
+    void theReturnedMoveIsToldEvenWhenALevelUpComesFirst() throws Exception {
+        SiegeRun run = atTable(1);
+        lose(run);
+        String boss = run.getWatcherName();
+        service.tableLeave(run.getToken());
+        assertNull(service.state(run.getToken()).get("moveBack"), "the boss still has it");
+        beatBoss(run, 1);
+        run.setLastReward("Cacty reached Lv 2."); // what a level-up pick leaves behind
+        run.setPendingRecruit(null);
+        for (int look = 0; look < 2; look++) {
+            Map<?, ?> back = (Map<?, ?>) service.state(run.getToken()).get("moveBack");
+            assertEquals(boss, back.get("boss"));
+            assertTrue(String.valueOf(back.get("names")).contains("\u00D7"));
+            assertNotNull(back.get("face"), "with the card itself");
+        }
+        run.getPendingRewards().clear();
+        run.getLandBoonOffer().clear();
+        run.setAwaitingBoonPick(false);
+        service.saveRun(run.getToken());
+        run = reload(run);
+        assertNotNull(service.state(run.getToken()).get("moveBack"), "a restart keeps the news");
+        service.enterNode(run.getToken(), run.reachableNodeIds().get(0));
+        assertNull(service.state(run.getToken()).get("moveBack"), "and the next step ends it");
+    }
+
     @Test
     void aSwappedOutSiegelingTakesItsHeldMoveWithIt() throws Exception {
         SiegeRun run = atTable(1);

@@ -770,17 +770,21 @@
       host.setAttribute('data-boss', w.name);
       var helm = helmOf(w.name, tier);
       host.innerHTML = '<span class="mw-id"><span class="mw-name"></span><span class="mw-seals"></span></span>' +
-        '<svg class="mw-helm" viewBox="0 0 120 60" aria-hidden="true">' +
+        '<span class="mw-head"><svg class="mw-helm" viewBox="0 0 120 60" aria-hidden="true">' +
           '<defs><linearGradient id="mwSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d3a63"/><stop offset=".55" stop-color="#1b1938"/><stop offset="1" stop-color="#0b0a1c"/></linearGradient></defs>' +
           '<path class="mw-shape" d="' + helm.shape + '"/><path class="mw-slot" d="' + helm.slot + '"/><path class="mw-trim" d="' + helm.trim + '"/>' +
           helm.eyes.map(function (x, i) {
             return '<g transform="translate(' + x + ',' + helm.y + ') rotate(' + (tier ? (i ? -9 : 9) * tier * 0.8 : 0) + ')"><g class="mw-lid"><ellipse class="mw-eye" rx="6.200" ry="' + helm.ry[i] + '"/><circle class="mw-pupil" r="1.900"/></g></g>';
-          }).join('') + '</svg>' +
+          }).join('') + '</svg><i class="mw-held hidden"></i></span>' +
         '<span class="mw-line" aria-live="polite"></span>';
       host.querySelector('.mw-name').textContent = w.name;
     }
     setSeals(w.seals, false);
-    host.setAttribute('aria-label', w.name + ', boss of this Land. Holds ' + w.seals + (w.seals === 1 ? ' seal' : ' seals') + '. Read about seals.');
+    // The move it won at its table, tucked under its head until it falls.
+    var held = host.querySelector('.mw-held');
+    held.classList.toggle('hidden', !w.holds);
+    held.style.backgroundImage = w.holds && B.opts.heldArt ? 'url("' + B.opts.heldArt.replace(/"/g, '%22') + '")' : '';
+    host.setAttribute('aria-label', w.name + ', boss of this Land. Holds ' + w.seals + (w.seals === 1 ? ' seal' : ' seals') + (w.holds ? ' and your ' + w.holds : '') + '. Read about seals.');
     var last = B.here && B.nodes.some(function (n) { return n.reachable && n.type === 'BOSS'; });
     var key = run.token + ':' + w.name;
     // A new boss waits for the Land's title card to lift, or it greets an empty room.
