@@ -152,3 +152,24 @@ The short road costs about 13 points and a level, and saves about three and a ha
 ```
 
 A guest can play with no sign-in. Pictures are in `img/round2/`, all taken from a real server.
+
+## 12. After Reed's round 2
+
+Reed graded this build 7.4 and listed eight plain bugs ([07](07-reed-round-2.md), section 6). All eight are fixed. Nothing was added to the rules and no balance number moved.
+
+| Bug | Cause | Now |
+|---|---|---|
+| Gold and seal in the table's corner in Lands 2 and 3 | The board matched the server's run-wide rows against its own Land rows | The board's own row is used for every card moment: dark step, light and scout. The arena preload had the opposite mix-up and is fixed too |
+| Scout lands about two rows off on a phone | It aimed while the board was still sliding | It aims at where the card comes to rest, and the card turns when the scout lands |
+| Boss's line covers battle text and an ally's name | It was a second box over the banner | It takes the banner's place, clear of every name plate, before the first move. A boss fight opens about 1.9 seconds later, or on a tap. The mask sits above the name |
+| Weak-warband warning ignores the fallen | It read only the average level of those standing | "1 of 3 Siegelings down", with levels under it. It also shows on the boss's own card |
+| Fullest trays cut on short screens | Five or six blocks in one tray | A face-down card's side road and a lit sealed stop's shield move into the ribbon. On short screens, light and scout take one line each, and a tray with the warning drops "Leads to" |
+| Smith's price unsaid | Never sent | "An upgrade costs 30 gold", plus what you have when it is too little |
+| Trader and broker off the edge at camp | They came last in a row that scrolls sideways | They have their own row on an upright phone |
+| Victory header in three columns | The dock's header rule laid its parts side by side | They stack |
+
+Pictures: `img/round2/14-fix-seal-in-land-2.jpg`, `15-fix-boss-line.jpg`, `16-fix-camp-trader.jpg`, each before and after.
+
+The map check now also plays into Land 2. On the old code that part failed at all five sizes; it passes at all five now.
+
+Still open: at 320x568 the boss's own plate can slide under the speed track and lose the top of its name. It did so before this work. Reed's list for Peter waits for the owner.
