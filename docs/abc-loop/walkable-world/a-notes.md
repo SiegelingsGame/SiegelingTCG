@@ -22,7 +22,7 @@ Code paths are under `src/main/resources/static/js/`. "W3D" = `campaign-world3d.
    named place, though the walk takes only about 13 seconds.
 
 Pictures: `shots/a-prototype-ground-elder.webp` (soft ground, Elder colours) and `shots/a-prototype-interiors.webp`
-(rooms, then fire and ice roads with zone light). Code: `a-prototype.diff`. It is scratch code to learn from, not to merge.
+(rooms, then fire and ice roads with zone light). The scratch code file has been removed; B's shipped code replaces it.
 
 ## 1. Sources
 
@@ -267,7 +267,7 @@ way-out light. Lowest priority.
 - Rooms are too saturated and too bright; the yard and the band above the wall are plain; shelves are cropped at the
   sides; the window light lies across the rug crest; layouts are still identical.
 - Elder seals show the compass, lamps burn out to white, gate roofs still fill the bottom.
-- `a-prototype.diff` leaves old code behind `if (0)`. Rewrite cleanly in the new modules.
+- The round 1 scratch code (since removed) left old code behind `if (0)`; B rewrote it cleanly in the new modules.
 
 Not tested: a real iPhone, a real GPU, desktop, 320x568, landscape, long play, memory over many area changes.
 
@@ -456,7 +456,7 @@ Written after C's round 1 grade (91.5). Labels as before: **[Read]**, **[Code]**
 Measured on a private copy of commit 53cac5a4 at 390x844, software rendering.
 
 Pictures (before on top, prototype below): `shots/a-r2-gates.webp`, `shots/a-r2-open-land.webp`, `shots/a-r2-gloamwood.webp`.
-Scratch code: `a-r2-prototype.diff`. Picture ruler: `calm.py`.
+The scratch code file has been removed; B's shipped round 2 code replaces it. Picture ruler: `calm.py`.
 
 ## R2.0 The short version
 
@@ -749,3 +749,205 @@ at rest after 2 s; still under reduced motion.
 - Flat 2D view: my groups and aprons exist only in 3D. They are not solid, so the views still agree on collision.
 - Load times come from one shared computer; compare them only with each other.
 - Whether players feel the difference. No player test was run.
+
+# Round 3 additions
+
+Written after C's round 2 grade (95.0). Same labels. Everything [Measured] ran on a private copy of commit aa025b44 at
+390x844 in headless Chromium with software rendering, on the 3D view alone (`campaign-area-fixture.html`).
+Picture: `shots/a-r3-flat-sill-crate.webp` (flat Gloamwood before and after; crate in 3D twice and flat; Windrow and Dewmoor
+gates, before and after each).
+
+## R3.0 The short version
+
+- C is right about `_treeMeshes`. **Nothing ever reads it**, so delete it rather than empty it.
+- Four smaller faults of the same kind turned up. One can keep every old place alive: a picture that fails to load.
+- The page-memory check is cheap (about 48 s) and fails clearly on today's code: 17 old places alive, against 0.
+- The two green blocks are the square town sheet painted over a violet page. All twelve cities have the same fault.
+
+## R3.1 New sources, all fetched and read
+
+42. [three.js manual, how to dispose of objects](https://threejs.org/manual/pages/how-to-dispose-of-objects.html) [Read].
+    Card memory is freed only by calling `dispose()`; a level change is named as a good moment. `renderer.info` counts
+    textures, geometries and programs. It says nothing about JavaScript objects, which is why B's test passed.
+43. [Chrome DevTools, heap snapshots](https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots) and
+    [memory problems](https://developer.chrome.com/docs/devtools/memory-problems) [Read]. A snapshot starts with a clean-up
+    and holds only what is still reachable. "Retainers" names what holds an object. Start and end with a forced clean-up.
+44. [Nolan Lawson, fixing memory leaks](https://nolanlawson.com/2020/02/19/fixing-memory-leaks-in-web-applications/) and
+    [fuite](https://nolanlawson.com/2021/12/17/introducing-fuite-a-tool-for-finding-memory-leaks-in-web-apps/) [Read].
+    One warm-up run, then repeat a set number of times and look for things that grow by that number. One clean-up may not
+    be enough; he takes three.
+45. [Playwright, `page.requestGC()`](https://playwright.dev/docs/api/class-page) [Read]. Its own example is ours: hold a
+    `WeakRef` to the suspect, request a clean-up, expect it gone. It warns that collection is not guaranteed.
+46. [MDN, WeakRef](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakRef) [Read]. A target
+    just created or just read stays alive until the current job ends. So load, clean up and look in **separate** `evaluate` calls.
+
+Not readable: the threejs.org `/manual/en/` pages and their GitHub sources (404), and the DevTools protocol page (empty text).
+
+## R3.2 The leak, confirmed
+
+[Measured] Laps of nine places (four cities, Wildlands, a shop, a hamlet, a cave, Frostveil), clean-up forced after each lap.
+
+| After lap | Today: page memory | Today: old scenes alive | `_treeMeshes` gone | All R3.3 scene fixes |
+|---|---|---|---|---|
+| 1 | 71 MB | 7 of 8 | 17 MB | 10 MB |
+| 2 | 127 MB | 14 of 17 | 17 MB | 10 MB |
+| 4 | 238 MB | 28 of 35 | 17 MB, 1 old scene | 11 MB, none |
+
+About 56 MB a lap, 6 MB a place. Only 8 MB of each lap is plain objects; 47 MB is typed arrays (shape data).
+**`Runtime.getHeapUsage().usedSize` alone shows a seventh of the leak.** Add `backingStorageSize`, or read
+`performance.memory.usedJSHeapSize`, which matched the sum here. Buffers on the card also grew by about 304 a lap, and
+`renderer.info` did not show it. Places without trees were let go, which fits the cause.
+
+## R3.3 Audit of everything else
+
+**Fix these** (all in `campaign-world3d.js`)
+
+| What | Where | Harm | Evidence |
+|---|---|---|---|
+| `_treeMeshes` | 3022, 3077, 5037-5039 | every place with trees, for ever | [Measured] |
+| Waiters on a picture that fails | `_spriteTex` 1006, used by `_cutout` 2948 | `load` has no error callback, so each waiter keeps its mesh and **its whole old scene**. Live case: an Outer Knight's card art missing or offline (4156) | [Measured] 5 of 5 old scenes alive; 0 of 5 after the fix |
+| `_emblems.scene` | `_emblemTex` 2451 | one old scene, until another place draws an emblem. A room or cave draws none, so the town stays | [Measured] always 1, never grows |
+| Swapping the follower in one place | `setFollower` 3274 | old shape and strips stay on the card, one more shape per swap | [Measured] 107, 109, 111, 113 shapes; level after the fix |
+| Instanced meshes never get `dispose()` | `_disposeScene` 1151 | their position and colour buffers wait for the browser's own clean-up | [Code]; once scenes can go, the buffers do go |
+
+**Safe, leave alone** [Code unless marked]
+
+| What | Why it is safe |
+|---|---|
+| `_spareTex` (lent sprite windows) | [Measured] level at 14 from lap 2; holds textures, not actors |
+| `imgTex`, `atlasBags`, `knightTex`, `_paperTexes`, `_leafTex`, `haloTex`, `bubbleTex` | one entry per picture or name |
+| `trees, circles, npcs, popups, doors, paperSpin, crystals, lampSpots, actors, cityMoves, _loose, _meadow` | replaced in `_newScene`; `buildings` too |
+| `_pop`, `_stock`, `cover`, `apron` | replaced or cleared per place; hold at most one |
+| three's own shadow-material store (keyed by material, never emptied in this version) | [Measured] level. It grows only for a **shadow-casting** see-through card with no `customDepthMaterial`, so always give one |
+| `resize` listener, `ResizeObserver` | once per world, removed in `dispose()` |
+| HD bridge `seen`, `found`, `padCache` | one small entry per place id; `seen` is the map fog and is meant to stay |
+| Flat map `images`, `terrain`, `sayTimer`, window listeners | `images` cleared per place, one canvas, one timer; the map is built once per page |
+| City `grainMap`; cover `made`, `seenCol`; wayside `sketches`; caves `sheets` | one per colour, kind or cave |
+| Ground textures | freed through `CampaignWorldGround.free` |
+
+The rest of the ground, cover, city, wayside, rooms and caves code hangs what it builds on the scene, or on lists above.
+
+## R3.4 The memory check
+
+Extend `campaign-world-detail-check.cjs`; keep the old card-count case, which guards the other half.
+
+```js
+async 'an old place can be forgotten'(b) {
+  const p = await world(b);
+  await p.evaluate(() => { window.left = []; const make = w3._newScene;
+    w3._newScene = function () { if (this.scene) left.push(new WeakRef(this.scene)); return make.apply(this, arguments); }; });
+  const LAP = [['fire'], ['shadow'], ['wildlands'], ['fire', 'fire-shop'], ['wildlands', 'dewmoor'], ['wildlands', 'hollow-gaze']], out = [];
+  for (let i = 0; i < 3; i++) {
+    for (const [a, inside] of LAP) { await p.evaluate(([a, n]) => { show(makeRun(a, n)); }, [a, inside || null]); await p.waitForTimeout(20); }
+    for (let k = 0; k < 4; k++) { await p.requestGC(); await p.waitForTimeout(50); }
+    out.push(await p.evaluate(() => [left.filter(r => r.deref()).length, performance.memory.usedJSHeapSize / 1048576]));
+  }
+  assert.equal(out[2][0], 0, 'old places are still held');
+  assert(out[2][1] - out[0][1] < 5, 'page memory grows with every lap');
+}
+```
+
+[Measured], four laps, run twice on the fixed copy with the same result to 0.1 MB:
+
+| | Old places alive after laps 1-4 | Page memory, MB |
+|---|---|---|
+| Today | 5, 9, 13, 17 | 52, 89, 126, 162 |
+| Fixed | 0, 0, 0, 0 | 9.7, 10.2, 10.4, 10.6 |
+
+- **The alive count is the real test**: it is yes or no and names the fault. The 5 MB limit catches things other than scenes
+  (today grows 73 MB between laps 1 and 3, the fixed copy 0.7).
+- Lap 1 is the warm-up. Three laps are enough, about 36 s. Keep a town, a room and a cave in the lap: rooms and caves
+  expose `_emblems`.
+- The last place must not be counted: it is on screen. The wrapper above records a scene only when it is being left.
+- `show(...)` must sit in braces, so its result is not sent back. Do not call `deref()` in the call that loads a place.
+- Add the failed picture: load a town, call `w3._cutout('/img/not-there.webp', 3, 3, 1, 1)`, leave, expect the town gone.
+- Prove it: put one `_treeMeshes` line back and see the case fail.
+
+## R3.5 Flat Gloamwood, and the two green blocks
+
+**Cause** [Code + Measured]. The flat view paints the ground from two tables. `paintTerrain` fills the whole page with
+`PALETTES.shadow` (violet `#66508f`). Then `paintAtlasGround` paints `ATLAS_GROUND.shadow` (green `#577e69`), but clips it to the
+blocked `#` squares of the 11 by 11 plan. So the walkable squares and everything outside the plan stay violet. In the bottom row
+only the gate square is open, so the five `#` squares each side end as two green slabs with ruled edges.
+It is in the other three towns I drew too (Emberfall, Dawnhaven, Zephyr Reach), and the code is shared by all twelve.
+
+**Fix**, tried on four towns; no new colours needed:
+1. In `paintTerrain`, for a town with an `atlas`, take ground, light and dark from `ATLAS_GROUND` and only the road from `PALETTES`.
+2. Call `paintAtlasGround` **before** the roads are stroked, and drop its clip, so one sheet covers the page.
+3. Show where Bob can walk as one paler sheet with round corners: collect the open squares, inset 22 px and joined to open
+   neighbours, in one `Path2D`. Stroke it 50 px in the low colour, then stroke 42 px and fill with ground mixed 42% to light.
+   Use `lineJoin: 'round'`. Avoid `ctx.filter`; I have not confirmed it on iPhones.
+4. Run that sheet on below the gate square to the end of the page.
+
+Leave `ATLAS_GROUND` itself alone; the 3D lawns use it. How far flat is from the 3D ground as seen on screen (Lab; median of
+four spots; 3D Gloamwood `#57757b`, its paving `#b597cc`) [Measured]:
+
+| | Gloamwood | Wind | Earth | Fire | Ice | Water |
+|---|---|---|---|---|---|---|
+| Page colour today | 42 | 49 | 38 | 37 | 32 | 31 |
+| Same place with `ATLAS_GROUND` | 17 | 22 | 14 | 13 | 9 | 13 |
+
+Gloamwood's flat road is already 9 away. Stormspire goes the other way (1 to 17) and Dreamfold slightly (11 to 16): still one
+sheet, but look at both.
+
+## R3.6 Hamlet sills
+
+**Straight line** [Measured]. Windrow and Dewmoor have sand squares in their last two rows right up to the map's edge. The land
+outside is a second sheet that knows nothing of them, so it starts as lawn. The line is where the two sheets meet.
+**Fix**: in `loadArea`'s ground function, for a hamlet, return `'grass'` instead of `'sand'` in the last two rows
+(`z > mapH - 3`), after the road and path tests. The ground shader then rounds the sand off by itself. Sand and grass collide
+the same, so nothing else changes.
+
+**Paving on the grass** [Code]. The pieces are placed against the road's *squares*, but the shader bends the drawn edge by up to
+about half a tile. **Fix**: give `campaign-world-ground.js` a small `reads(kinds, W, H, 'road')` that repeats the shader's bend
+(`MAP`, first lines) and its blur, and keep a piece only if every corner reads above **.62** (the drawn edge is .47).
+Leave the random calls as they are, or every flower outside the gate moves. Put a note beside both copies of the bend.
+
+[Measured] Cost: draws unchanged (98, 99 and 96), triangles slightly fewer.
+
+## R3.7 The quest crate
+
+One drawing for both views, a new `parcel` in `campaign-wayside.js`'s `DRAW` (the card builder in 3D, its sketch in flat):
+- a torn cream scrap on the ground, about 1.3 tiles wide, so it never sits brown on brown;
+- the crate, 0.64 wide, warm card with a paler lid, dark end straps and one red ribbon over the top;
+- a gold pennant on a stick, tip at about 1.3 tiles. **Gold pennant = this is what you were sent for.** Use it nowhere else.
+
+[Measured] 116 triangles; the ink lines are a second draw, so it is two draws against today's two boxes. Clear in green and in
+orange land, and in flat. Registered height goes from 0.48 to 1.2 so the tag sits above the pennant. Circle and approach stay.
+
+What went wrong first: a cream label on the front read as a small house with a door, and the pennant looked olive until its
+`glow` was 1.7 (the sun is behind it).
+Not needed: motion. If B wants some, sway the pennant, and hold it still under reduced motion.
+
+## R3.8 Teach B, round 3 (in build order)
+
+1. **Write the R3.4 check first** and watch it fail.
+2. In `campaign-world3d.js`:
+   - delete all three uses of `_treeMeshes`;
+   - in `_newScene`, add `this._emblems = null`;
+   - in `_disposeScene`, `if (o.isInstancedMesh) o.dispose()`;
+   - in `_spriteTex`, pass an error callback that drops the waiters **and** the `imgTex` entry, so it is tried again next time;
+   - in `setFollower`, dispose the old mesh, shadow and strip textures. Do not dispose `own`; it is lent.
+3. Hamlet sills, two small edits. Then the flat towns. Then the parcel.
+4. Correct the leak sentence in `progress.md` and `b-build.md`: round 2 freed the graphics card, but the page kept every place with trees.
+5. If touching `campaign-ground-cover.js` anyway, break its 200-character lines.
+
+**Done when**
+- The new check passes, and fails with any one of `_treeMeshes`, `_emblems` or the error callback put back.
+- C's own measure is level: the real `campaign.html` after 4, 8, 12 and 16 places.
+- Flat: no violet page round a green square in Gloamwood, and no ruled edge by any of the twelve gates.
+- All twelve hamlet gates: no straight colour change at the sill, no paving on grass.
+- The parcel is found in both views at 390x844 in all three crate spots and at one hamlet errand.
+- Existing checks still pass. On my copy: world-look 9 of 9 and saved spots in both views, with every change in; world-detail
+  9 of 9 before I added the error callback and the follower clean-up.
+
+## R3.9 Not verified
+
+- The real `campaign.html`, a real phone, and memory across battles. My laps used the 3D view alone.
+- Flat towns: seen as whole sheets for Emberfall, Dawnhaven, Zephyr Reach and Gloamwood; seen as a phone screen only for
+  Gloamwood and Emberfall. The other eight are inferred from shared code. The flat picture shows my first try, with small nicks
+  along the pale sheet's edge; joining squares as in R3.5 step 3 removed them.
+- Hamlet gates: four looked at (Ashgrove, Windrow, Pinecrest, Dewmoor); city sills not changed or looked at this round.
+- Dewmoor's outside road has a small upright step in its cream edge, before and after my change. Cause not found.
+- The crate at a hamlet errand spot, and the seed sack, were not drawn.
+- `performance.memory` gave exact figures in this Chromium; other builds may round it. The alive count does not depend on it.
