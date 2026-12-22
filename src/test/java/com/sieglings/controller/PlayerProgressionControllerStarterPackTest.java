@@ -107,7 +107,8 @@ class PlayerProgressionControllerStarterPackTest {
         setField(progressionService, "store", new InMemoryProgressionStore());
         setField(progressionService, "packCatalogService", packs);
         setField(progressionService, "cardDefinitionService", cards);
-        setField(progressionService, "battlefieldSkinCatalog", new BattlefieldSkinCatalogService(new ObjectMapper()));
+        BattlefieldSkinCatalogService battlefieldSkins = new BattlefieldSkinCatalogService(new ObjectMapper());
+        setField(progressionService, "battlefieldSkinCatalog", battlefieldSkins);
 
         PlayerProgressionController controller = new PlayerProgressionController();
         setField(controller, "accountService", new AccountService() {
@@ -120,6 +121,7 @@ class PlayerProgressionControllerStarterPackTest {
         setField(controller, "packCatalogService", packs);
         setField(controller, "cardDefinitionService", cards);
         setField(controller, "profileSettingsService", profileSettings);
+        setField(controller, "battlefieldSkinCatalogService", battlefieldSkins);
         setField(controller, "playerTitleCatalogService", new PlayerTitleCatalogService() {
             @Override
             public List<Map<String, Object>> serializeCatalog() {

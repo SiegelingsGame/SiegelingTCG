@@ -167,8 +167,7 @@ class GameJavaScriptRegressionTest {
     void battleLoadoutHidesLockedPremadeDecks() throws IOException {
         String gameScript = readGameScript();
         String visibleDecks = extractFunction(gameScript, "function getVisibleLoadoutDecks()");
-        // renderLoadoutOptions() only keeps the strips' scroll; the Content function draws the tiles.
-        String renderLoadoutWrapper = extractFunction(gameScript, "function renderLoadoutOptions()");
+        // renderLoadoutOptions() keeps the strips' scroll around this function, which builds the tiles.
         String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptionsContent()");
         String renderSwaps = extractFunction(gameScript, "function renderLoadoutSwaps()");
         String lobbyWaiting = extractFunction(readHomeScript(), "function lobbyWaitingContext()");
@@ -178,11 +177,11 @@ class GameJavaScriptRegressionTest {
                 "Battle loadout must expose a helper that filters out locked premade decks."
         );
         assertTrue(
-                renderLoadoutWrapper.contains("renderLoadoutOptionsContent()"),
-                "The loadout entry point must draw its tiles through renderLoadoutOptionsContent()."
+                extractFunction(gameScript, "function renderLoadoutOptions()").contains("renderLoadoutOptionsContent()"),
+                "The loadout render entry point must build its tiles through renderLoadoutOptionsContent."
         );
         assertTrue(
-                renderLoadout.contains("getVisibleLoadoutDecks()")
+                renderLoadout.contains("deckEl.innerHTML = getVisibleLoadoutDecks()")
                         && !renderLoadout.contains("is-locked")
                         && !renderLoadout.contains("Unlock for"),
                 "Choose Your Deck must only render unlocked presets, with no locked-tile UI."
@@ -1181,23 +1180,25 @@ class GameJavaScriptRegressionTest {
     }
 
     @Test
-    void guestBinderUsesFullTrainerCatalogFromOptions() throws IOException {
+    void guestsOnlyOwnTheServersGuestKnightInHubAndArena() throws IOException {
         String homeScript = readHomeScript();
         String gameScript = readGameScript();
-        // The server rejects any other knight for a guest (GameController.validateStartOwnership),
-        // so both clients must offer exactly this one.
-        String guestKnights = "const GUEST_TRAINER_IDS = new Set(['" + AccountService.GUEST_KNIGHT_ID + "'])";
+        String isTrainerOwned = extractFunction(homeScript, "function isTrainerOwned(trainerId)");
+        String guestIds = "const GUEST_TRAINER_IDS = new Set(['" + AccountService.GUEST_KNIGHT_ID + "'])";
 
         assertTrue(
-                homeScript.contains(guestKnights)
-                        && extractFunction(homeScript, "function isTrainerOwned(trainerId)").contains("GUEST_TRAINER_IDS.has"),
-                "The hub must treat only the server's guest knight (Squire Bob) as owned before sign-in."
+                homeScript.contains(guestIds) && gameScript.contains(guestIds),
+                "The hub and the Arena picker must offer guests exactly the knight the server lets them field."
+        );
+        int guestCheck = isTrainerOwned.indexOf("return GUEST_TRAINER_IDS.has");
+        assertTrue(
+                guestCheck >= 0 && guestCheck < isTrainerOwned.indexOf("trainerOwnedLevel(trainerId)"),
+                "Guest ownership must be decided before any leftover progression levels are read."
         );
         assertTrue(
-                gameScript.contains(guestKnights)
-                        && extractFunction(gameScript, "function getVisibleLoadoutTrainers()")
-                                .contains("return gameOptions.trainers.filter(isGuestTrainer);"),
-                "The Battle Table loadout must offer guests only the server's guest knight (Squire Bob)."
+                extractFunction(homeScript, "function binderCatalog()")
+                        .contains("knights.filter((card) => GUEST_TRAINER_IDS.has("),
+                "The guest binder must show the guest knight only, not the whole SiegeKnight roster."
         );
     }
 
@@ -1367,8 +1368,7 @@ class GameJavaScriptRegressionTest {
         String renderLoadout = extractFunction(gameScript, "function renderLoadoutOptionsContent(");
         assertTrue(
                 selectTrainer.contains("updateTrainerSelectionUI()")
-                        && !selectTrainer.contains("renderLoadoutOptions()")
-                        && !selectTrainer.contains("renderLoadoutOptionsContent()")
+                        && !selectTrainer.contains("renderLoadoutOptions")
                         && updateTrainer.contains(".knight-card[data-trainer-id]")
                         && updateTrainer.contains("card.classList.toggle('selected', selected)")
                         && updateTrainer.contains("card.setAttribute('aria-pressed'")
