@@ -78,7 +78,7 @@ final class SiegeTuning {
      */
     static final double ROAD_FOE_SCALAR = 1.08;
     /** Damage only, for the first Land after the fixed opening fight: resting there was never a question. */
-    static final double FIRST_LAND_DAMAGE_SCALAR = 1.10;
+    static final double FIRST_LAND_DAMAGE_SCALAR = 1.20;
     /** Percent chance a mid-Land fight is an Elite, by row within the Land. */
     private static final int[] ELITE_SHARE_BY_ROW = { 0, 0, 12, 22, 30, 25 };
 

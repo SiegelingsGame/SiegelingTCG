@@ -312,6 +312,8 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .sfab-look { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sfab-look .sfab-lightrow { min-width: 0; gap: 8px; padding: 6px 10px; }
 .sfab-look b { font-size: 13.5px; overflow-wrap: anywhere; }
+/* On the narrowest phones a name like Rattlebones needs the icon's room. */
+@media (max-width: 339px) { .sfab-look .sfab-lightrow > svg { display: none; } }
 /* A second fact about the stop, on its own line of the ribbon in its road's colour. */
 #nodePreview .sfab-ribbon :is(.is-side, .is-lit) { flex-basis: 100%; color: #a6dcff; }
 #nodePreview .sfab-ribbon .is-lit { color: #ffd58a; }
