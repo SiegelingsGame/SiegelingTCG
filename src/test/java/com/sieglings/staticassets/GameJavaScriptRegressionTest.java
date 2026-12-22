@@ -1419,7 +1419,7 @@ class GameJavaScriptRegressionTest {
         String gameScript = readGameScript();
         String style = Files.readString(STYLE_CSS);
         String binderCard = extractFunction(homeScript, "function renderKnightBinderCard(");
-        String loadout = extractFunction(gameScript, "function renderLoadoutOptions(");
+        String loadout = extractFunction(gameScript, "function renderLoadoutOptionsContent(");
         String hudCard = extractFunction(gameScript, "function knightHudOverlayCardInnerHtml(");
 
         assertFalse(
