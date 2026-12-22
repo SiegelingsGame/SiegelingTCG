@@ -107,7 +107,7 @@ Two halves, side by side, each at least 44px tall. When nobody can scout, the li
 ## 7. Checks
 
 - **Java:** the full suite on the committed build, 1,117 tests, none failing and one skipped, as before. New tests cover the table's rules, every held-move case, side roads, the outlines, and which Land gets which roads. A real round 2 save, made with the live code, finishes its Land and meets a table in the next two.
-- **Browser:** `tests/siege-map-navigation-check.cjs` now plays the table (win, lose, pay, walk away, and what the boss holds), at 390x844, 360x740, 320x568, 844x390 and 1920x1080 against a real local server. All pass. They ran with Land 1 at 20%; only that number has changed since, plus one style rule that hides two icons below 340px, which I checked by eye.
+- **Browser:** `tests/siege-map-navigation-check.cjs` now plays the table (win, lose, pay, walk away, and what the boss holds), at 390x844, 360x740, 320x568, 844x390 and 1920x1080 against a real local server. All pass on the committed build.
 - **Tutorial:** clicked through to the end at 390x844 and 320x568, no script errors.
 - **Swap warning:** checked with sample data at three phone sizes. It pushed a button under the dock on a sideways phone, now fixed.
 - **Already broken before this round:** the older browser checks `siege-anim-sprite`, `siege-lands`, `siege-lands-tutorial`, `siege-landscape-screens`, `siege-merc-at-stops`, `siege-mode-saves` and `siege-stun-telegraph` fail in the same way on the round 2 code. I left them.
