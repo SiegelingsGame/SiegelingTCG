@@ -39,7 +39,7 @@ Raidlord Akhar threatens the Sanctuary Charter (Keep lore). You begin as Squire 
 
 ## Zone loop
 
-1. World map → enter Land (HD-2D realm walkabout).
+1. Walk to a realm through the Wildlands, or open the paper **world map** (shield FAB, then **World Map**; the `M` key; or the Caravan) from the Sanctuary, the Wildlands or any realm. The map shows all fourteen places. Sealed realms offer no travel, and a core realm must be walked to once before the map will take Bob there. It is closed inside rooms and caves. The walking dock drives it: left flank Close or Back, right flank the chosen place's action, and the shield puts it away. Code: `js/campaign-paper-map.js` (behaviour) and `js/campaign-paper-map-art.js` (drawing).
 2. Walking the open realm can trigger **random Siege encounters**; Wild Grove / Palm Woods remain opt-in gates. Captures grow the roster / Arena preset.
 3. Rival trainers (Arena, small N, reduced HP).
 4. Realm SiegeKnight (Arena, N=5, 50 HP) → **Rally** that Land. Approaching a knight/rival hotspot suppresses grass rolls so the Arena challenge stays available.
