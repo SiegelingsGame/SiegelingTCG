@@ -26,7 +26,7 @@
       leaf: ['#9fc25c', '#c2d878', '#e9a9b8'], plaza: ['#f5edd6', '#dfd7ac', '#3f8f8c', '#e0604a'], goods: ['#5da08d', '#f0e8cc', '#e2b45c', '#c9654c'] },
     water: { house: 'shell', wall: '#fbf1de', dado: '#e79a84', roof: ['#1f7f95', '#3098ac'], cloth: '#f0785c', wood: '#8a7358', glow: '#ffe0a0', stone: '#e8dcc0',
       leaf: ['#3f9a70', '#63b684', '#f0a0b0'], plaza: ['#fbf3e0', '#a9dad6', '#2f7fa0', '#f0785c'], goods: ['#e58a70', '#f6eddb', '#4e9db4', '#e9c777'] },
-    metal: { house: 'saw', wall: '#cdd2cb', dado: '#4e5a5e', roof: ['#4f8a78', '#63a08c'], cloth: '#d8803c', wood: '#4a5356', glow: '#ff9a44', stone: '#a9b2b2',
+    metal: { house: 'saw', wall: '#cdd2cb', dado: '#4e5a5e', roof: ['#3a6b72', '#4c7f86'], cloth: '#d8803c', wood: '#4a5356', glow: '#ff9a44', stone: '#a9b2b2',
       leaf: ['#5f8f5a', '#7aa868', '#d8a03c'], plaza: ['#c2c9c8', '#a3adae', '#3f4a50', '#d8803c'], goods: ['#c07f49', '#808b8c', '#dadccf', '#3f4a50'] },
     electric: { house: 'hip', wall: '#e6e3f2', dado: '#55609a', roof: ['#2f3f86', '#41549e'], cloth: '#f2c230', wood: '#454c78', glow: '#ffe760', stone: '#b9bbd8',
       leaf: ['#3f8f9a', '#55a8ac', '#a58fe0'], plaza: ['#dedcee', '#b0b6de', '#2f3a72', '#f2c230'], goods: ['#e6bf3c', '#dfe2f0', '#8a6fb8', '#5f9fc4'] },
@@ -35,7 +35,7 @@
     light: { house: 'barrel', wall: '#fffaea', dado: '#e8b34a', roof: ['#e08a2e', '#f0a445'], cloth: '#3f93c8', wood: '#a8743a', glow: '#ffe28a', stone: '#f0dfb4',
       leaf: ['#8fbf62', '#b5d070', '#fff3e0'], plaza: ['#fff7e2', '#f4dca2', '#d98f34', '#3f93c8'], goods: ['#e2a93c', '#9cc3da', '#d0744c', '#fbf3da'] },
     shadow: { house: 'hood', wall: '#bcaada', dado: '#4b3a78', roof: ['#3d2f70', '#54438c'], cloth: '#f0a53c', wood: '#43345e', glow: '#ffb648', stone: '#9488b8',
-      leaf: ['#3f7288', '#548c9c', '#8a6fc0'], plaza: ['#b4a9d4', '#8f83b8', '#3d2f70', '#f0a53c'], goods: ['#e0a045', '#b29ad0', '#7c4a8c', '#d8cfe4'] },
+      leaf: ['#3f7288', '#548c9c', '#8a6fc0', '#548c9c', '#3f7288', '#4a8092'], plaza: ['#b4a9d4', '#8f83b8', '#3d2f70', '#f0a53c'], goods: ['#e0a045', '#b29ad0', '#7c4a8c', '#d8cfe4'] },
     psychic: { house: 'fold', wall: '#fdf0f8', dado: '#b98ad0', roof: ['#7f8ee6', '#e07ebc'], cloth: '#2faea4', wood: '#8a68a4', glow: '#ffe08a', stone: '#e6cfe6',
       leaf: ['#e58fc8', '#8fa8ee', '#7fd0c4'], plaza: ['#fdf2fa', '#e2c9ee', '#9a5fc0', '#2faea4'], goods: ['#c77ac4', '#8fa2e4', '#f0c46c', '#a9d6dc'] },
     undead: { house: 'crooked', wall: '#e6dfcf', dado: '#6f7c84', roof: ['#3f5f68', '#527680'], cloth: '#e08a3c', wood: '#5a4e5e', glow: '#ffb85c', stone: '#b9b2b4',
@@ -255,16 +255,18 @@
       return { door: [0, 0.66, 0.86, 0.72, 0.98], leaf: '#e0a03c', moves: [{ at: [0, 2.15, -0.95], make: function (Q) { for (var k = 0; k < 13; k++) { var a = -1.75 + k * 3.5 / 12, L = k % 2 ? 2.45 : 3.05; Q.poly([[-0.2, 1.2], [0.2, 1.2], [0, L]], 0.1, k % 2 ? '#fff0b8' : '#f6b83c', 0, 0, k % 2 ? 0.02 : 0.08, [0, 0, -a], { glow: 1.08 }); } }, step: function (g, t) { g.rotation.z = Math.sin(t * 0.35) * 0.09; } }] };
     },
     shadow: function (P, S) {
-      P.can(2.4, 2.3, 0.2, 0, 0, 0, '#8d80bc', 10); P.can(1.5, 1.4, 0.16, 0, 0.2, 0.9, '#c9bfe6', 10); P.can(1.1, 1.0, 0.14, 0, 0.36, 0.95, '#f0e8fb', 10);
+      P.can(2.4, 2.3, 0.2, 0, 0, 0, '#8d80bc', 10); P.can(1.5, 1.4, 0.16, 0, 0.2, 0.9, '#c9bfe6', 10); P.can(1.1, 1.0, 0.14, 0, 0.36, 0.95, '#f0e8fb', 10); P.can(2.52, 2.52, 0.07, 0, 0, 0, '#ffd79a', 10, null, { glow: 1.05 });   // lamplight on the ground round the foot
       function hood(x, z, y, s, tones) {
         P.can(0.3 * s, 0.24 * s, y + 0.5, x, 0.1, z, '#3a2c56', 7);
-        P.add(lathe([[0.42, -0.12], [0.98, 0], [1.02, 0.5], [0.78, 1.35], [0.4, 2.15], [0.02, 2.95]], 7), '#fff', x, y, z, [0, x, x * -0.05], { scale: [s, s, s], tones: tones });
+        P.add(lathe([[0.42, -0.12], [0.98, 0], [1.02, 0.5], [0.78, 1.35], [0.4, 2.15], [0.02, 2.95]], 7), '#fff', x, y, z, [0, x, x * -0.05], { scale: [s, s, s], tones: tones, glow: z > -0.06 ? (x ? 1.05 : 1.2) : 0 });   // the front crowns stand clear of the dusk behind them
+        // lamplight caught along the fold that faces the square
+        if (z > -1) [[0.98, 0, 1.02, 0.5], [1.02, 0.5, 0.78, 1.35], [0.78, 1.35, 0.4, 2.15]].forEach(function (f) { var dz = f[2] - f[0], dy = f[3] - f[1]; P.add(new THREE.BoxGeometry(0.06 * s, Math.hypot(dz, dy) * s, 0.03), '#ffd79a', x, y + (f[1] + f[3]) / 2 * s, z + (f[0] + f[2]) / 2 * s + 0.02, [Math.atan2(dz, dy), 0, 0], { ink: false, glow: 0.95 }); });
       }
-      var A = ['#7a63b8', '#7a63b8', '#5d489a', '#5d489a', '#4a3a84'], B = ['#5a4694', '#5a4694', '#473680', '#473680', '#69549f'];
+      var A = ['#a48fdc', '#a48fdc', '#7b64b8', '#7b64b8', '#5d489a'], B = ['#7c67b6', '#7c67b6', '#5d4a98', '#5d4a98', '#8a75c0'];
       hood(-0.8, -1.15, 1.95, 0.98, B); hood(0.85, -1.2, 1.75, 0.98, B); hood(-1.6, 0, 1.25, 0.8, A); hood(1.6, 0, 1.25, 0.8, A);
-      P.can(0.95, 0.78, 1.85, 0, 0.3, -0.05, '#54427f', 8); hood(0, -0.05, 1.85, 1.02, ['#8b74cc', '#8b74cc', '#6d57ae', '#6d57ae', '#5a4694']);
+      P.can(0.95, 0.78, 1.85, 0, 0.3, -0.05, '#54427f', 8); hood(0, -0.05, 1.85, 1.02, ['#c4b2f0', '#c4b2f0', '#8f79cc', '#8f79cc', '#6d57ae']);
       doorway(P, 0, 0.42, 0.7, 0.76, 1.12, '#d9cdf2', '#ffb648'); [-1, 1].forEach(function (s) { win(P, s * 1.6, 0.62, 0.32, 0.22, 0.4, S.glow); P.box(0.08, 1.15, 0.08, s * 1.12, 0.1, 1.45, '#3a2c56'); P.can(0.16, 0.16, 0.32, s * 1.12, 1.2, 1.45, '#ffb648', 6, null, { glow: 1.25 }); P.can(0.24, 0.03, 0.16, s * 1.12, 1.52, 1.45, '#3a2c56', 6); });
-      P.slab(crescent(0.62), 0.12, '#ffd67a', 1.65, 4.3, -1.1, [0, 0, 0.3], { glow: 1.12 });
+      P.slab(crescent(0.62), 0.12, '#ffd67a', 1.65, 4.3, -1.1, [0, 0, 0.3], { glow: 2 });
       return { door: [0, 0.42, 0.88, 0.76, 1.08], leaf: '#3a2c60', crest: [0, 2.2, 1.06, 0.3], moves: [{ at: [0.72, 2.0, 0.95], make: function (Q) { Q.box(0.03, 0.4, 0.03, 0, -0.4, 0, '#e0a53c', null, { ink: false }); Q.box(0.3, 0.42, 0.3, 0, -0.82, 0, '#ffb23c', null, { glow: 1.3 }); Q.can(0.28, 0.05, 0.16, 0, -0.42, 0, '#d8963a', 4, [0, 0.785, 0]); }, step: function (g, t) { g.rotation.z = Math.sin(t * 1.2) * 0.18; } }] };
     },
     psychic: function (P, S) {

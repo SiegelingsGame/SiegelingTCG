@@ -34,6 +34,9 @@
       sun: '#fff0d0', fog: '#efd6ab', sky: '#f2d3a6', hemi: '#fff6e2' }
   ];
 
+  // The Wildlands' warm sun would push card green to lime and blow the pale roads out: print them a little cooler and darker.
+  var WILD_TONE = [0.87, 0.93, 0.98];
+
   function rgb(hex) { var c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
   function parse(o) {
     var out = {};
@@ -68,6 +71,15 @@
     for (i = 0; i < REGIONS.length; i++) { sum += w[i]; if (r < sum) return REGIONS[i].leaf; }
     return HOME.leaf;
   }
+
+  /** The region a spot belongs to, by chance where two meet (r 0..1), or 'home'. */
+  function region(px, py, r) {
+    var w = weights(px, py), sum = 0, i;
+    for (i = 0; i < REGIONS.length; i++) { sum += w[i]; if (r < sum) return REGIONS[i].id; }
+    return 'home';
+  }
+  /** The ground's colour at a spot as it is printed (THREE.Color), so scraps laid on it can be mixed toward it. */
+  function groundAt(px, py) { var c = blend(weights(px, py), 'ground'); return new THREE.Color(c[0] * WILD_TONE[0], c[1] * WILD_TONE[1], c[2] * WILD_TONE[2]); }
 
   var VERT = 'varying vec2 vGround;\n';
   var FRAG = [
@@ -184,8 +196,7 @@
     var uniforms = {
       gMask: { value: mask }, gGround: { value: tint('ground') }, gLight: { value: tint('light') }, gRoad: { value: tint('road') },
       gKraft: { value: o.kraft }, gSheet: { value: mask }, gSheetOn: { value: 0 }, gPatch: { value: wild ? 0 : 1 },
-      // The Wildlands' warm sun would push card green to lime and blow the pale roads out: print them a little cooler and darker.
-      gTone: { value: wild ? new THREE.Vector3(0.87, 0.93, 0.98) : new THREE.Vector3(0.93, 0.95, 1) },
+      gTone: { value: wild ? new THREE.Vector3().fromArray(WILD_TONE) : new THREE.Vector3(0.93, 0.95, 1) },
       gSize: { value: new THREE.Vector2(W, H) }
     };
     var mat = material(o.felt, uniforms);
@@ -232,5 +243,5 @@
     to(world.sun.color, 'sun'); to(world.hemi.color, 'hemi'); to(world.scene.fog.color, 'fog'); to(world.scene.background, 'sky');
   }
 
-  root.CampaignWorldGround = { REGIONS: REGIONS, HOME: HOME, weights: weights, near: near, leaves: leaves, build: build, free: free, sheet: sheet, light: light, forceTiles: false, breakShader: '' };
+  root.CampaignWorldGround = { REGIONS: REGIONS, HOME: HOME, weights: weights, near: near, leaves: leaves, region: region, groundAt: groundAt, build: build, free: free, sheet: sheet, light: light, forceTiles: false, breakShader: '' };
 })(window);

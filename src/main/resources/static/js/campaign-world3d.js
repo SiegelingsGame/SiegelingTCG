@@ -252,7 +252,7 @@
     metal: { base: 'verdant', fountain: 'gear', stone: ['#c6cac8', '#b3b9b8', '#d8dbd8', '#a2aaaa'], mortar: '#7a8486',
       walkTint: '#b4baba', banner: '#46525c', accent: '#c98a52', house: 'stone',
       roof: ['#5c7268', '#475a52', '#7d9488'], crest: 8, outer: true,
-      look: { grass: ['#8d9a7a', '#808d6e', '#9aa787', '#72805f'], sand: ['#aaa594', '#9e9988', '#b7b2a2', '#908b7a'],
+      look: { grass: ['#8d9a7a', '#808d6e', '#9aa787', '#72805f'], sand: ['#aaa594', '#9e9988', '#b7b2a2', '#908b7a'], dirt: ['#a08d74', '#94816a', '#ac9980'],
         sky: '#cfd0c4', fog: '#c9cbbf', sun: '#ffe6bf', edge: 'pine' } },
     electric: { base: 'frost', fountain: 'relay', stone: ['#dddcea', '#cac9dc', '#ecebf4', '#b9b9d0'], mortar: '#8a8fb8',
       walkTint: '#c6c7dc', banner: '#33487f', accent: '#e8c24c', house: 'stone',
@@ -271,10 +271,10 @@
       look: { grass: ['#c6cb86', '#b6bd74', '#d6d99c', '#a6ae66'], sand: ['#ecdcaa', '#e0cb92', '#f4e4b8', '#d3bd82'], dirt: ['#c79a58', '#b98c4c', '#d4a968'],
         sky: '#fbdca2', fog: '#f8dfae', sun: '#fff0cc', sunI: 0.78, hemiS: '#fff4da', hemiG: '#9c7c56', hemiI: 0.6, lampI: 0.25,
         leaf: ['#dcb548', '#ebca6a', '#c79c3c', '#a9b35a'], trunk: '#8f6a3e', water: ['#8cc4da', '#a4d3e4', '#c0e2ec', '#74b2cc'], grade: [1.02, 1, 0.96], night: 0.15, edge: 'tree' } },
-    shadow: { base: 'abyss', fountain: 'lantern', stone: ['#b9add6', '#a598c8', '#cfc5e6', '#9488b8'], mortar: '#6d5f94',
-      walkTint: '#a99dc8', banner: '#5a3488', accent: '#ffb24e', house: 'timber',
+    shadow: { base: 'abyss', fountain: 'lantern', stone: ['#d6cbe2', '#c6bad6', '#e6ddec', '#b7aaca'], mortar: '#7d6e98',
+      walkTint: '#cfc4da', banner: '#5a3488', accent: '#ffb24e', house: 'timber',
       roof: ['#5d4688', '#4c3872', '#735a9e'], crest: 5, outer: true,
-      look: { grass: ['#767eb2', '#6068a0', '#868ec0', '#525a90'], sand: ['#9c98cc', '#8a88be', '#aeaad8', '#7a78ae'], dirt: ['#6a5688', '#5e4b7c', '#766294'],
+      look: { grass: ['#5d836a', '#4b6f5c', '#7a9e80', '#426252'], sand: ['#92ac90', '#7f9a80', '#a6be9e', '#6f8a72'], dirt: ['#8a7898', '#7c6b8a', '#988aa6'],
         sky: '#51427a', fog: '#62528c', sun: '#f2e4f4', sunI: 0.66, hemiS: '#cdbcf2', hemiG: '#5c4886', hemiI: 0.72, lampI: 1.1,
         leaf: ['#6d549a', '#8468b2', '#5a4484', '#9c80c6'], trunk: '#46345e', water: ['#4a4a92', '#5a5aa6', '#7a78c2', '#3c3c7c'], grade: [1, 0.98, 1.03], night: 0.45, edge: 'tree' } },
     psychic: { base: 'rift', fountain: 'folds', stone: ['#f3e4f1', '#e6d2e8', '#fbf2f9', '#d6c0de'], mortar: '#ab8dba',
@@ -349,39 +349,54 @@
     }
     g.globalAlpha = 1;
   }
-  /** Cardstock flagstones: each voronoi cell is a cut piece with a pale cut edge and a soft drop shadow on the backing. */
-  /** Irregular sandstone setts. n stones per texture (the texture spans 2x2 tiles); tint shifts the palette for side walks. */
-  function paperCobbleTex(L, seed, n, tint) {
-    return paperTex(function (g, w, h) {
-      var r = rng(seed), pts = [], P = [], i, x, y, dx, dy;
-      for (i = 0; i < (n || 12); i++) {
-        var sc = col(pick(r, L.stone)).lerp(col('#ffffff'), (r() - 0.5) * 0.12);
-        pts.push([r() * w, r() * h, tint ? sc.lerp(col(tint), 0.28) : sc]);
+  /* How each realm cuts its paving, as stones across and down one 4x4-tile sheet. run: every other row steps half a stone
+     (so ny must be even). shake: how far stones stray from their row. cut: 'box' squares them off, 'kite' turns them on a point. */
+  var PAVING = {
+    cobble: { nx: 12, ny: 12, shake: 0.9 }, slab: { nx: 7, ny: 7, shake: 0.9 },
+    fire: { nx: 7, ny: 12, run: true, shake: 0.55 }, earth: { nx: 6, ny: 6, shake: 0.95 }, ice: { nx: 8, ny: 10, run: true, shake: 0.12 },
+    wind: { nx: 12, ny: 7, shake: 0.6 }, water: { nx: 11, ny: 14, run: true, shake: 0.3 }, metal: { nx: 5, ny: 8, run: true, shake: 0, cut: 'box' },
+    electric: { nx: 8, ny: 8, shake: 0, cut: 'box' }, poison: { nx: 3, ny: 16, run: true, shake: 0, cut: 'box' }, light: { nx: 7, ny: 12, run: true, shake: 0, cut: 'box' },
+    shadow: { nx: 11, ny: 11, shake: 0.9 }, psychic: { nx: 6, ny: 12, run: true, shake: 0, cut: 'kite' }, undead: { nx: 5, ny: 7, shake: 0.85 }
+  };
+  /**
+   * Cardstock setts: each stone is a cut piece with a pale cut edge on a shaded backing. One sheet covers 4x4 tiles and
+   * its stones wrap round every edge, so tiles laid by their place in the world never show a seam.
+   */
+  function pavingTex(L, seed, cut, tint) {
+    var N = PX * 4 * PAPER_RES, nx = cut.nx, ny = cut.ny, cw = N / nx, ch = N / ny, r = rng(seed), stones = [], i, j, x, y, k;
+    var c = document.createElement('canvas'); c.width = c.height = N;
+    var g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+    for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+      var sc = col(pick(r, L.stone)).lerp(col('#ffffff'), (r() - 0.5) * 0.12);
+      if (tint) sc.lerp(col(tint), 0.28);
+      stones.push([(i + (cut.run && j % 2 ? 1 : 0.5) + (r() - 0.5) * cut.shake) * cw, (j + 0.5 + (r() - 0.5) * cut.shake) * ch, sc, sc.clone().lerp(col('#fffaf0'), 0.55)]);
+    }
+    var back = col(L.mortar).lerp(col('#f4e6c8'), 0.25), shade = back.clone().multiplyScalar(0.78);
+    var gap = (cut.cut ? 2 : 2.6) * PAPER_RES, rim = gap + 1.6 * PAPER_RES;
+    for (var cy = 0; cy < ny; cy++) for (var cx = 0; cx < nx; cx++) {
+      var near = [];   // only the 25 stones round a cell can be the two closest to a dot inside it
+      for (j = cy - 2; j <= cy + 2; j++) for (i = cx - 2; i <= cx + 2; i++) {
+        var s = stones[(j + ny) % ny * nx + (i + nx) % nx];
+        near.push([s[0] + Math.floor(i / nx) * N, s[1] + Math.floor(j / ny) * N, s]);
       }
-      pts.forEach(function (p) {
-        [-w, 0, w].forEach(function (ox) { [-h, 0, h].forEach(function (oy) { P.push([p[0] + ox, p[1] + oy, p[2]]); }); });
-      });
-      var img = g.createImageData(w, h), d = img.data, back = col(L.mortar).lerp(col('#f4e6c8'), 0.25), shade = back.clone().multiplyScalar(0.78);
-      var gap = 2.6 * PAPER_RES, rim = gap + 1.6 * PAPER_RES;
-      for (y = 0; y < h; y++) {
-        for (x = 0; x < w; x++) {
-          var a = 1e9, b = 1e9, c = null;
-          for (i = 0; i < P.length; i++) {
-            dx = P[i][0] - x; dy = P[i][1] - y;
-            var dd = dx * dx + dy * dy;
-            if (dd < a) { b = a; a = dd; c = P[i][2]; } else if (dd < b) b = dd;
+      for (y = Math.ceil(cy * ch); y < (cy + 1) * ch; y++) for (x = Math.ceil(cx * cw); x < (cx + 1) * cw; x++) {
+        var a = 1e9, b = 1e9, top = null, span = 1;
+        for (k = 0; k < 25; k++) {
+          var dx = near[k][0] - x, dy = near[k][1] - y, dd, wide = 1;
+          if (!cut.cut) dd = dx * dx + dy * dy;
+          else {
+            dx = Math.abs(dx) / cw; dy = Math.abs(dy) / ch;
+            if (cut.cut === 'kite') { dd = dx + dy / 2; wide = cw * 0.7; } else { wide = dx > dy ? cw : ch; dd = dx > dy ? dx : dy; }
           }
-          var edge = Math.sqrt(b) - Math.sqrt(a), out;
-          if (edge < gap) out = edge < gap * 0.55 ? shade : back;   // the card backing, shaded in the seam
-          else if (edge < rim) out = c.clone().lerp(col('#fffaf0'), 0.55);   // pale cut edge
-          else out = c;
-          var o = (y * w + x) * 4;
-          d[o] = out.r * 255; d[o + 1] = out.g * 255; d[o + 2] = out.b * 255; d[o + 3] = 255;
+          if (dd < a) { b = a; a = dd; top = near[k][2]; span = wide; } else if (dd < b) b = dd;
         }
+        var edge = cut.cut ? (b - a) * span : Math.sqrt(b) - Math.sqrt(a), out = edge < gap * 0.55 ? shade : edge < gap ? back : edge < rim ? top[3] : top[2], o = (y * N + x) * 4;
+        d[o] = out.r * 255; d[o + 1] = out.g * 255; d[o + 2] = out.b * 255; d[o + 3] = 255;
       }
-      g.putImageData(img, 0, 0);
-      grain(g, w, h, r, w * h / 18, 0.08, 0.2);
-    });
+    }
+    g.putImageData(img, 0, 0);
+    grain(g, N, N, r, N * N / 18, 0.08, 0.2);
+    return new THREE.CanvasTexture(c);
   }
   /** Felt grass: a flat base, dense fibres in the palette's greens and a few stitched paper flowers. */
   function feltTex(pal, seed, flowers) {
@@ -1235,14 +1250,31 @@
         S.add(mesh);
       });
     }
-    // Painting setts is the slowest part of a load, so a place with no paving (the Wildlands) paints none.
-    var fine = L.fineSetts ? 34 : 12;   // the redesigned Sanctuary paves in small setts, not slabs
-    if (lists.plaza.length) groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(paperCobbleTex(L, 11 + i, fine)); }));
-    if (lists.walk.length) groundSet(lists.walk, [0, 1].map(function (i) { return half(paperCobbleTex(L, 71 + i, 46, L.walkTint || '#b9a58a')); }));
+    // Paving: rows of touching tiles share one quad, and the sheet is placed by where the tile is in the world.
+    function pave(list, tex) {
+      if (!list.length) return;   // painting setts takes time, and the Wildlands has none
+      tex = half(tex()); tex.repeat.set(0.25, 0.25);
+      var runs = [], pos = [], nor = [], uv = [];
+      list.slice().sort(function (a, b) { return a[1] - b[1] || a[0] - b[0]; }).forEach(function (p) {
+        var r = runs[runs.length - 1];
+        if (r && r[2] === p[1] && r[1] === p[0]) r[1]++; else runs.push([p[0], p[0] + 1, p[1]]);
+      });
+      runs.forEach(function (r) {
+        [[r[0], r[2]], [r[0], r[2] + 1], [r[1], r[2] + 1], [r[0], r[2]], [r[1], r[2] + 1], [r[1], r[2]]].forEach(function (v) { pos.push(v[0], 0, v[1]); nor.push(0, 1, 0); uv.push(v[0], -v[1]); });
+      });
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex }));
+      m.name = 'paving'; m.receiveShadow = true; m.userData.noInk = true; S.add(m);
+    }
+    var cut = PAVING[L.cityId] || (L.fineSetts ? PAVING.cobble : PAVING.slab);
+    pave(lists.plaza, function () { return pavingTex(L, 11, cut); });
+    pave(lists.walk, function () { return pavingTex(L, 71, cut === PAVING.slab ? PAVING.cobble : cut, L.walkTint || '#b9a58a'); });
     // Everything unpaved is one soft sheet (campaign-world-ground.js); a phone that refuses its shader gets the tiles.
     var card = ['#f6f6f6', '#ececec', '#fdfdfd', '#e2e2e2'];
+    var stock = this._stock = { felt: half(feltTex(card, 31)), kraft: half(kraftTex(card, 21)) };
     this._soft = root.CampaignWorldGround ? root.CampaignWorldGround.build(this, { tiles: lists.road.concat(lists.sand, lists.grass), kinds: kinds, W: W, H: H,
-      look: L, wild: this._wild, felt: half(feltTex(card, 31)), kraft: half(kraftTex(card, 21)) }) : null;
+      look: L, wild: this._wild, felt: stock.felt, kraft: stock.kraft }) : null;
     if (!this._soft) {
       groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
       groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
@@ -2999,7 +3031,7 @@
     });
     var trunkG = new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6);
     trunkG.translate(0, 0.7, 0);
-    var blobG = pine ? new THREE.ConeGeometry(1, 1.2, 6) : new THREE.DodecahedronGeometry(1, 0);
+    var blobG = pine ? new THREE.ConeGeometry(1, 1.2, 6, 1, true) : new THREE.DodecahedronGeometry(1, 0);
     var per = pine ? 3 : 4;
     var trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: col(L.trunk) }), spots.length);
     var blobs = new THREE.InstancedMesh(blobG, new THREE.MeshLambertMaterial({ map: leafTex, flatShading: true }), spots.length * per);
@@ -3036,12 +3068,12 @@
   };
 
   /** Dense trees beyond the map edge so the world never ends in a void. */
-  World3D.prototype._forestEdge = function (kind, southPathX) {
+  World3D.prototype._forestEdge = function (kind, southPathX, roadX) {   // roadX(z): the road outside a gate, z tiles past the map
     var rnd = this.rnd, W = this.mapW, H = this.mapH, x, z, spots = [];
     for (z = -6; z < H + 7; z++) {
       for (x = -7; x < W + 7; x++) {
         if (x >= 0 && x < W && z >= 0 && z < H) continue;
-        if (z >= H && Math.abs(x + 0.5 - southPathX) < 2.2) continue;
+        if (z >= H && Math.abs(x + 0.5 - (roadX ? roadX(z - H + 0.5) : southPathX)) < (roadX ? 3.1 : 2.2)) continue;
         if (rnd() < (kind === 'palm' ? 0.42 : 0.6)) spots.push([x + 0.5 + (rnd() - 0.5) * 0.5, z + 0.5 + (rnd() - 0.5) * 0.5, kind === 'palm' ? 0.9 + rnd() * 0.35 : 2 + rnd() * 0.6, false]);
       }
     }
@@ -3503,9 +3535,9 @@
       bm.castShadow = bm.receiveShadow = true; S.add(bm);
     }
     if (flowers.length) {
-      var fm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 5, 4), new THREE.MeshLambertMaterial({ color: col('#ffffff') }), flowers.length);
+      var cover = root.CampaignGroundCover, fm = new THREE.InstancedMesh(cover ? cover.flowerGeometry() : new THREE.SphereGeometry(0.07, 5, 4), new THREE.MeshLambertMaterial({ vertexColors: !!cover }), flowers.length);
       var fc = ['#ffffff', '#ffd84a', '#ff8fb8', '#b48cff', '#ff7a5a'];
-      flowers.forEach(function (f, k) { m4.makeTranslation(f[0], 0.08, f[1]); fm.setMatrixAt(k, m4); fm.setColorAt(k, col(fc[k % fc.length])); });
+      flowers.forEach(function (f, k) { m4.makeTranslation(f[0], cover ? 0 : 0.08, f[1]); fm.setMatrixAt(k, m4); fm.setColorAt(k, col(fc[k % fc.length])); });
       S.add(fm);
     }
     if (rocks.length) {
@@ -3558,7 +3590,8 @@
         if (i % 10 === 0) mb.push([fx, fz, 0.15 + rnd() * 0.15]); else mf.push([fx, fz]);
       }
     });
-    if (mb.length || mf.length) this._clutter(mb, mf, []);
+    this._meadow = mf;   // openLand prints them with the rest of the ground cover
+    if (mb.length || (mf.length && !this._wild)) this._clutter(mb, this._wild && this._soft && root.CampaignGroundCover ? [] : mf, []);
     ex.pois.forEach(function (o) {
       var x = o.x / S, z = o.y / S;
       if (o.kind === 'camp') self._camp(x, z);
@@ -3947,7 +3980,7 @@
       for (var k = 0, kn = Math.round(W * H / 22); k < kn; k++) {
         var x = 1 + dr() * (W - 2), z = 1 + dr() * (H - 2);
         if (!free(x, z)) continue;
-        if (dr() < 0.45) rocks.push([x, z, 0.18 + dr() * 0.22]); else if (dr() < 0.6) bushes.push([x, z, 0.35 + dr() * 0.3]); else for (var j = 0; j < 4; j++) flowers.push([x + (dr() - 0.5) * 0.9, z + (dr() - 0.5) * 0.9]);
+        if (dr() < 0.45) rocks.push([x, z, 0.18 + dr() * 0.22]); else if (dr() < 0.6) bushes.push([x, z, 0.35 + dr() * 0.3]); else if (!self._wild) for (var j = 0; j < 4; j++) flowers.push([x + (dr() - 0.5) * 0.9, z + (dr() - 0.5) * 0.9]);
       }
       self._clutter(bushes, flowers, rocks);
     })();
@@ -4163,8 +4196,23 @@
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
     this._outskirts(ex, S, area);
     var villageExit = area.village && aactors.find(function (a) { return a.act === 'leave-room'; });
-    this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf',
-      villageExit ? villageExit.x / S : area.atlas ? area.atlas.pins.G[0] / S : undefined);
+    var gateX = villageExit ? villageExit.x / S : area.atlas ? area.atlas.pins.G[0] / S : undefined, Cover = this._soft && root.CampaignGroundCover;
+    var ahead = Cover && gateX != null ? function (z) { return Cover.roadX(gateX, z, area.id); } : null;
+    this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf', gateX, ahead);
+    if (Cover) {
+      // what must stay easy to see, with how much clear ground it gets (tiles); a wild Siegeling keeps its whole round
+      var keep = aactors.map(function (a) { return [a.x / S, a.y / S, a.act === 'wild-foe' || a.act === 'wild-ambush' ? 3.9 : a.portal ? 3.4 : 2.8]; }).concat(aprops.map(function (p) { return [p.x / S, p.y / S - 0.3, 1.9 + (p.r || 0) / S]; }));
+      if (area.spawn) keep.push([area.spawn[0] / S, area.spawn[1] / S, 1.6]);
+      if (this._wild) {
+        var post = aactors.filter(function (a) { return a.act === 'realms'; })[0];
+        Cover.openLand(this, keep.concat(this.pois.map(function (o) { return [o.x, o.z, 4.4]; })), post ? [post.x / S, post.y / S] : null, this._meadow || []);
+      } else if (gateX != null) {
+        var realm = L.cityId || (root.CampaignWayside.HAMLETS[area.id] || {}).style, style = L.cityId ? root.CampaignCity.STYLE[L.cityId] : root.CampaignWayside.hamletStyle(area.id);
+        var lawn = area.atlas ? root.CampaignAdventureMap.ATLAS_GROUND[area.id][0] : L.grass[0];
+        if (area.atlas) Cover.lawns(this, area.id, style, L, lawn, keep);
+        Cover.apron(this, { id: area.id, realm: realm, style: style, look: L, ground: lawn, gate: gateX, felt: this._stock.felt, kraft: this._stock.kraft, paving: L.stone[0] });
+      }
+    }
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);

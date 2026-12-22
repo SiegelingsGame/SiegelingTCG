@@ -11,7 +11,8 @@ const KINDS = ['shop', 'broker', 'trader', 'home'];
 const ELDER_CENTRE = [560, 520];
 const shots = [
   ...[['spawn', 'spawn'], ['south', [2500, 3900]], ['cross', [2700, 2500]], ['ice-road', [2500, 700]], ['wind-road', [900, 2100]],
-    ['fire-road', [4200, 2100]], ['village', [2900, 3720]], ['cave', [600, 3450]]].map(([n, at]) => ['wildlands-' + n, { area: 'wildlands' }, at]),
+    ['fire-road', [4200, 2100]], ['village', [2900, 3720]], ['cave', [600, 3450]],
+    ...(only && only.includes('open') ? [['open-a', [1500, 3000]], ['open-b', [3600, 3000]], ['open-c', [1700, 1500]], ['open-d', [900, 3000]], ['open-e', [3500, 1300]], ['open-ice', [2000, 560]], ['open-wind', [700, 1700]], ['open-fire', [4300, 1700]], ['open-earth', [4500, 3000]], ['open-sanctuary', [2000, 3700]], ['open-caravan', [3700, 1000]]] : [])].map(([n, at]) => ['wildlands-' + n, { area: 'wildlands' }, at]),
   ['sanctuary-spawn', { area: 'sanctuary' }, 'spawn'], ['sanctuary-plaza', { area: 'sanctuary' }, 'centre'],
   ...REALMS.flatMap(r => [[r + '-spawn', { area: r }, 'spawn'], [r + '-city', { area: r }, 'city']]),
   // every room type in every realm, on request only (names start 'room-')
@@ -19,7 +20,7 @@ const shots = [
   ...['provisions', 'forge', 'lodge'].map(id => ['in-' + id, { area: 'sanctuary', interior: id }, 'spawn']),
   ...KINDS.map((k, i) => ['in-' + k + '-' + REALMS[i], { area: REALMS[i], interior: REALMS[i] + '-' + k }, 'spawn']),
   ...KINDS.map((k, i) => ['in-' + k + '-' + REALMS[i + 4], { area: REALMS[i + 4], interior: REALMS[i + 4] + '-' + k }, 'spawn']),
-  ...['dewmoor', 'windrow', 'pinecrest', 'ashgrove'].map(id => ['hamlet-' + id, { area: 'wildlands', interior: id }, 'spawn']),
+  ...(only && only.includes('hamlet-') ? ['dewmoor', 'fernhollow', 'crossgate', 'windrow', 'pinecrest', 'ashgrove', 'tinker', 'harrow', 'mossbank', 'galemoor', 'cinderrest', 'frostpine'] : ['dewmoor', 'windrow', 'pinecrest', 'ashgrove']).map(id => ['hamlet-' + id, { area: 'wildlands', interior: id }, 'spawn']),
   ['cave-hollow-gaze', { area: 'wildlands', interior: 'hollow-gaze' }, 'spawn']
 ].filter(([n]) => !fs.existsSync(path.join(out, n + '.png')))   // resumable: delete a picture to retake it
   .filter(([n]) => !only || only.split(',').some(o => n.includes(o)));

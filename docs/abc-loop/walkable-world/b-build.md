@@ -129,3 +129,10 @@ Before and after sheets: `shots/stage2-cities.webp`, `stage2-wildlands.webp`, `s
 - Rootwild, Zephyr Reach, Tideglass, Gloamwood and Dreamfold show about three quarters of their landmark from the seal; the rest is past the screen edge, because those arenas stand to one side and the arena pins were not moved.
 - Tideglass's landmark is 3.0k triangles (A's guide is 2.5k).
 - Not tested on a real phone or a live server.
+
+# Round 2 (answering C's round 1 grade of 91.5)
+
+## Item 1: trapped saves and paving seams (landed)
+- `CampaignAdventureMap.freeBob`, shared by both views. On arriving at a saved spot that is blocked, or in a pocket under 60 steps, it walks outward from the area's own entrance and takes the nearest spot reached. So he cannot land past a closed gate or over water. The 3D view asks after its scene is built, because its collision comes from the scene. Rooms still use the entrance.
+- `tests/campaign-saved-spots-check.cjs`: 88 spots flat, 114 in 3D, the first through the real page as a battle return. On round 1's build it fails (69 of 70 flat, 126 of 127 in 3D "still inside something").
+- Paving is one sheet per kind, 4x4 tiles, wrapped, placed by world position (`pavingTex`, `pave`). The untrue line in `progress.md` is corrected.

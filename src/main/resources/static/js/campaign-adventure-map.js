@@ -80,23 +80,24 @@
   const atlasWalk = code => code && code !== '#' && code !== 'K' && code !== 'S';
   const atlasCode = (grid, x, y) => grid[Math.floor(y / ATLAS_PITCH)]?.[Math.floor(x / ATLAS_PITCH)];
   // A shared, seam-free paper wash for the background. The grid is a mask, not a set of visible tiles.
+  const ATLAS_GROUND = {
+    // Each realm's open land is its own colour, away from its paving and its roofs, so the three read apart.
+    fire: ['#b98a5c','#96593f','#dcb380'],
+    ice: ['#e3edf5','#b3cbdf','#ffffff'],
+    earth: ['#86a553','#5f8440','#b9bf6c'],
+    wind: ['#abc473','#7fa665','#dcd694'],
+    water: ['#7cc3b8','#3f8fa6','#ecdcae'],
+    metal: ['#8f9d80','#667560','#b7a883'],
+    electric: ['#8088b8','#5a659c','#b5b2dc'],
+    poison: ['#8a9a50','#5f7238','#93bd86'],
+    light: ['#c3c987','#a3ae66','#ecdfa0'],
+    shadow: ['#577e69','#44655a','#86a884'],
+    psychic: ['#e6bcd8','#b9b6e8','#fadfee'],
+    undead: ['#9fab9c','#7f8d86','#cbcbbd']
+  };
+
   function paintAtlasGround(ctx, atlas, id, size) {
-    const palettes = {
-      // Each realm's open land is its own colour, away from its paving and its roofs, so the three read apart.
-      fire: ['#b98a5c','#96593f','#dcb380'],
-      ice: ['#e3edf5','#b3cbdf','#ffffff'],
-      earth: ['#86a553','#5f8440','#b9bf6c'],
-      wind: ['#abc473','#7fa665','#dcd694'],
-      water: ['#7cc3b8','#3f8fa6','#ecdcae'],
-      metal: ['#8f9d80','#667560','#b7a883'],
-      electric: ['#8088b8','#5a659c','#b5b2dc'],
-      poison: ['#8a9a50','#5f7238','#93bd86'],
-      light: ['#c3c987','#a3ae66','#ecdfa0'],
-      shadow: ['#7078ac','#545c92','#9290c4'],
-      psychic: ['#e6bcd8','#b9b6e8','#fadfee'],
-      undead: ['#9fab9c','#7f8d86','#cbcbbd']
-    };
-    const [base, low, high] = palettes[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
+    const [base, low, high] = ATLAS_GROUND[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
     ctx.save();
     ctx.beginPath();
     atlas.grid.forEach((row,r)=>[...row].forEach((code,c)=>{
@@ -603,8 +604,6 @@
           const b = this.walkBounds(next);
           this.player.x = clamp(arrival.x, b.x0, b.x1);
           this.player.y = clamp(arrival.y, b.y0, b.y1);
-          // a place saved before a room was refurnished may be under a crate now
-          if (next.indoor && this.blocked.call({ area: next }, this.player.x, this.player.y)) [this.player.x, this.player.y] = next.spawn;
         }
         this.companion = { x: this.player.x - 38, y: this.player.y + 22 };
         this.clock = 0;
@@ -617,6 +616,7 @@
         this.terrainDirty = true;
       }
       this.area = next;
+      if (changedArea && arrival && !this.skipTerrain) this.freeBob();   // the 3D map asks once its own scene stands
       this.root.classList.toggle('is-indoors', !!next.indoor);
       this.token = run.token;
       this.follower = follower;
@@ -628,6 +628,34 @@
       this.root.querySelector('.cm-road-hud span').textContent = '◎ ' + run.gold + '  ·  ⚑ ' + run.ralliedLandIds.length;
       this.setBanner(run.lastMessage);
       this.invalidate();
+    }
+
+    /**
+     * A place saved before the scenery changed may lie inside something solid now, or in a pocket with no way out. Bob
+     * goes to the nearest spot he could have walked to from this area's own entrance, so he never lands past a closed
+     * gate or across water. Both views run this; each asks its own blocked().
+     */
+    freeBob() {
+      const STEP = 20, p = this.player, b = this.walkBounds(this.area), flood = (x0, y0, limit) => {
+        const seen = new Set([x0 + ',' + y0]), open = [[x0, y0]];
+        for (let i = 0; i < open.length && open.length < limit; i++) for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+          const x = open[i][0] + dx, y = open[i][1] + dy, key = x + ',' + y;
+          if (seen.has(key) || x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+          seen.add(key);
+          if (!this.blocked(x, y)) open.push([x, y]);
+        }
+        return open;
+      };
+      const stuck = this.blocked(p.x, p.y);
+      if (!stuck && flood(p.x, p.y, 60).length >= 60) return false;   // room for some 60 steps is not a pocket
+      let [sx, sy] = this.area.spawn;
+      if (this.area.indoor) { p.x = sx; p.y = sy; return true; }
+      for (let r = STEP, a = 0; this.blocked(sx, sy) && r < 400; a += .8, r += 2) { sx = this.area.spawn[0] + Math.cos(a) * r; sy = this.area.spawn[1] + Math.sin(a) * r; }
+      let best = [sx, sy], least = Infinity;
+      flood(sx, sy, Infinity).forEach(q => { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < least) { least = d; best = q; } });
+      [p.x, p.y] = best;
+      this.companion = { x: p.x - 38, y: p.y + 22 };
+      return true;
     }
 
     /** Bob's lines rise out of the FAB as a speech bubble (tab pointing down at it) rather than sitting in the top card.
@@ -1430,6 +1458,7 @@
   AdventureMap.cityDoors = cityDoors;
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;
+  AdventureMap.ATLAS_GROUND = ATLAS_GROUND;
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
   window.CampaignAdventureMap = AdventureMap;
 })();

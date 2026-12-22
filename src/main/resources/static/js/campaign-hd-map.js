@@ -68,6 +68,7 @@
         this.followerId = follower && follower.id;
         if (!prev || prev.id !== this.area.id || prevToken !== run.token || arrival) this.cameraReset = true;
       }
+      if (arrival) this.freeBob();
     }
 
     blocked(x, y) {
