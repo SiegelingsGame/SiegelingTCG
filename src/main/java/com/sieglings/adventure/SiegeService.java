@@ -2670,7 +2670,8 @@ public class SiegeService {
                     run.getCampOptions().add(CampOption.shopCard("c" + (oid++), spec, owner.getId(), owner.getName(), 25));
                 }
             }
-            run.getCampOptions().add(CampOption.shopHeal("c" + (oid++), 15));
+            // No meal here: the camp has its own rest, and with a sure trader before every boss
+            // a second heal made the mode too easy. The caravan still sells one.
             if (SiegeWatch.oilMatters(run) && run.getOil() < SiegeTuning.LANTERN_MAX_OIL) {
                 run.getCampOptions().add(CampOption.shopOil("oil", SiegeTuning.LANTERN_OIL_COST));
             }
@@ -2750,6 +2751,7 @@ public class SiegeService {
                 run.setOil(run.getOil() + 1);
                 run.setLastReward("Lamp oil bought: one more light for the road.");
             }
+            // Not sold at camps any more; a run saved at one may still hold it.
             case "SHOP_HEAL" -> {
                 run.addGold(-pick.cost);
                 int healed = 0;

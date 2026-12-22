@@ -291,6 +291,7 @@ class SiegeMapNavigationTest {
             run.addGold(100);
             service.enterNode(run.getToken(), camp.getId());
             int gold = run.getGold();
+            assertTrue(run.getCampOptions().stream().noneMatch(o -> "SHOP_HEAL".equals(o.kind)), "a camp heals by resting only");
             service.campChoose(run.getToken(), option(run, "SHOP_OIL").id);
             assertEquals(3, run.getOil());
             assertEquals(gold - SiegeTuning.LANTERN_OIL_COST, run.getGold());

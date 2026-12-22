@@ -154,7 +154,7 @@
   var MAP_RULE_LEGEND = [
     ['pass', 'Shortcut', 'Skips a stop. You give up that stop\'s XP, gold and drops. It always leads to a card you can see.'],
     ['side', 'Side road', 'One stop more before you move up: another chance at XP, gold and drops.'],
-    ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two steps. A fight it shows you starts with 6 shield on each Siegeling. Elites, caravans and camps have oil. Each new Land adds one.'],
+    ['lantern', 'Lantern', 'One oil turns over the cards on your paths in the next two steps. A fight it shows you starts with 4 shield on each Siegeling. Elites, caravans and camps have oil. Each new Land adds one.'],
     ['foot', 'Step in the dark', 'Walking onto a face-down card pays gold at once, more for each one in a row. A fight you walk into blind also offers an item.'],
     ['seal', 'Seal', 'Every step in the dark gives the boss a seal. It makes the boss tougher, and it turns a stop ahead into an ambush. Win that ambush to break the seal and take the item inside.']
   ];
@@ -3802,7 +3802,7 @@
       '<div class="camp-card-head"><span class="camp-service-badge">' + (isShop ? 'SHOP' : 'RECRUIT') + '</span><span class="camp-service-count">' + available + '/' + offers.length + ' available</span></div>' +
       '<div class="camp-glyph">' + (isShop ? CAMP_ICON.SHOP_MENU : CAMP_ICON.BROKER_MENU) + '</div>' +
       '<div class="camp-card-title">' + (isShop ? 'Wandering Trader' : 'Siegeling Broker') + '</div>' +
-      '<div class="camp-card-desc">' + (isShop ? 'Browse cards, a hot meal, lamp oil and field upgrades.' : 'Browse companions available to join the warband.') + '</div>' +
+      '<div class="camp-card-desc">' + (isShop ? 'Browse cards, lamp oil and field upgrades.' : 'Browse companions available to join the warband.') + '</div>' +
       '<div class="camp-service-open">Open menu ▸</div>';
     c.addEventListener('click', function () {
       state.campMenu = kind;

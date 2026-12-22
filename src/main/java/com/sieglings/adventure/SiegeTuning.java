@@ -44,7 +44,7 @@ final class SiegeTuning {
     /** Steps ahead of the party one lantern turns cards over. */
     static final int LANTERN_REACH = 2;
     /** Shield each living Siegeling starts a fight with when the lantern turned that card over. */
-    static final int LANTERN_FIGHT_SHIELD = 6;
+    static final int LANTERN_FIGHT_SHIELD = 4;
     /** Gold for the first step into the dark, and how much each further one in a row adds. */
     static final int DARK_STEP_GOLD = 8;
     static final int DARK_STEP_GOLD_GROWTH = 4;
