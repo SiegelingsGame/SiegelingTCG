@@ -184,5 +184,5 @@ I ran the case once in the full suite, four times with six busy processes beside
 
 **Optional**
 1. **[B]** Have the dock check wait until the label stops changing, and print both labels if it fails, so the next failure explains itself.
-2. **[B]** Flat view: draw a stream under each bridge, or leave the bridge out where there is no water.
+2. **[B]** Flat view: draw a stream under each bridge, or leave the bridge out where there is no water. **Done after the grade: drawn as boardwalks, as in 3D.**
 3. **[B]** Try a real iPhone before release, mainly for memory and frame rate.

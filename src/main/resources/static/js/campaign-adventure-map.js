@@ -1121,12 +1121,18 @@
       }
       // after the paving and the tufts, so nothing is laid over a bridge or the emblem
       if (this.area.atlas) {
-        const {bridges}=this.area.atlas;
-        bridges.forEach(([r,c])=>{
-          const [x,y]=atlasCenter(r,c);
-          ctx.fillStyle='#648da0'; ctx.fillRect(x-55,y-28,110,56);
-          ctx.fillStyle='#a98257'; ctx.fillRect(x-43,y-28,86,56);
-          ctx.fillStyle='#e4c296'; for(let k=-24;k<26;k+=8) ctx.fillRect(x-43,y+k,86,2);
+        // A boardwalk, as in the 3D view: boards across the way Bob walks, a rail on each side. The water is the town sheet's own.
+        const { bridges, grid } = this.area.atlas, wood = this.area.id === 'ice' ? '#a28365' : '#bc985d';
+        bridges.forEach(([r, c]) => {
+          ctx.save();
+          ctx.translate(...atlasCenter(r, c));
+          if (!(atlasWalk(grid[r][c - 1]) && atlasWalk(grid[r][c + 1]))) ctx.rotate(Math.PI / 2);
+          ctx.fillStyle = '#3a2c2140'; ctx.fillRect(-47, -48, 94, 102);
+          for (let k = -5; k <= 5; k++) {
+            ctx.fillStyle = k % 3 ? wood : '#d5b487'; ctx.fillRect(k * 8.4 - 3.7, -47, 7.4, 94);
+          }
+          ctx.fillStyle = '#6d4b33'; ctx.fillRect(-48, -51, 96, 7); ctx.fillRect(-48, 44, 96, 7);
+          ctx.restore();
         });
         paintCityEmblem(ctx, ...this.area.atlas.pins.C, 56, this.area.id);
       }

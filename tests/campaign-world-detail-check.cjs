@@ -160,6 +160,23 @@ const cases = {
     }
   },
 
+  async 'a flat bridge is a boardwalk along its road'(b) {
+    const p = await world(b);
+    const r = await p.evaluate(ids => {
+      const host = document.createElement('div'); host.style.cssText = 'width:390px;height:844px'; document.body.append(host); const m = new CampaignAdventureMap(() => {}, () => {});
+      return ids.flatMap(id => {
+        m.load(host, makeRun(id), null); m.paintTerrain(); const { atlas, width: W } = m.area, M = (m.terrain.width - W) / 2, P = W / 11, walk = q => !!q && !'#KS'.includes(q);
+        return atlas.bridges.map(([y, x]) => {
+          const east = walk(atlas.grid[y][x - 1]) && walk(atlas.grid[y][x + 1]), at = (along, over) => { const [dx, dy] = east ? [along, over] : [over, along];
+            return [...m.terrainCtx.getImageData(Math.round((x + .5) * P + M + dx), Math.round((y + .5) * P + M + dy), 1, 1).data].slice(0, 3); };
+          // a dark rail on each side of the road, and wood, not water, where Bob steps on and off
+          return { at: `${id} ${y},${x}`, rails: [-47, 47].every(o => [-30, 0, 30].every(a => at(a, o)[0] < 125)), ends: [-42, 42].every(a => { const c = at(a, 0); return c[0] > c[2] + 30; }) };
+        });
+      });
+    }, CITY);
+    assert(r.length >= 20, 'every town has a bridge'); r.forEach(q => { assert(q.rails, q.at + ': no rail along the road'); assert(q.ends, q.at + ': water at the end of the boards'); });
+  },
+
   async 'a flat town is one sheet, in its realm\'s colour'(b) {
     const p = await world(b); await tools(p);
     const r = await p.evaluate(ids => {
