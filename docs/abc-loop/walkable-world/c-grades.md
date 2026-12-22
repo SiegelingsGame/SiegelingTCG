@@ -136,3 +136,53 @@ The real `campaign.html` grows the same way: 65, 105, 147, 187 MB after 4, 8, 12
 3. **[B]** Hamlets: at the sill the sand turns to grass along a straight line, and some paving pieces lie on the grass past the road's edge.
 4. **[B]** Give quest crates a little dressing, as the note stands got.
 5. **[B]** `campaign-ground-cover.js` has many lines over 200 characters; break them up for the next reader.
+
+## Round 3
+
+**Total: 98 / 100. Verdict: PASS** (a pass needs more than 95). Nothing below is needed to pass.
+
+| Area | Score | Why points came off |
+|---|---|---|
+| Faithful to notes and brief | 25 / 25 | The two gaps I named in rounds 1 and 2 are closed. |
+| Correctness | 24.5 / 25 | -0.5: one dock check failed once for B, and neither of us has shown why (below). |
+| Wow | 19.5 / 20 | -0.5: five landmarks are still cut by the screen edge from the seal (accepted in round 1). |
+| Quality and polish | 14.5 / 15 | -0.5: in the flat view, bridges are planks with two blue stubs across dry land, for example in Mirefen's city, Dawnhaven and Dreamfold. |
+| Research depth | 14.5 / 15 | -0.5: B's two sources on light floors were read only as search extracts, as it says. |
+
+### The required fix: memory
+My own script walks the real `campaign.html` through eight kinds of place (towns, a shop, a hamlet, a cave, the Wildlands, Sanctuary), forces a clean-up, and counts old places still alive.
+
+| | Round 2 | Round 3 |
+|---|---|---|
+| Old places alive after 8, 16, 24, 32 places | 6, 12, 18, 24 | 0, 0, 0, 0 |
+| Page memory, MB | 71, 121, 171, 220 | 22, 22, 23, 23 |
+| Shapes on the card as the follower changes | 108 up to 118 | 108 (106 with no follower) |
+| After a picture that never loads | 26 alive | 0 alive |
+
+- **Nothing is thrown away too early.** I photographed all eight places on the first and fourth lap. Seven match to within 614 of 329,160 pixels. Gloamwood differs only because the first visit began at another spot. Trees, emblems, people and palms are all there, and so is the last follower after seven changes.
+- **Coming back after leaving the page**, as a battle does, puts Bob at his saved spot with the scene whole. I did not fight the battle; B's check does.
+- **B's tests really catch it.** On round 2's code both memory cases fail (6, 11, 16 and 3, 7, 11 places alive). The three new look cases fail there too.
+
+### The optional items
+- **Flat towns:** I looked at all twelve, two spots each. Each is one sheet in its realm's colour, the road runs off the page below the gate, and Gloamwood's green blocks are gone. A room, a cave, a hamlet, Sanctuary and the Wildlands look right.
+- **Collision:** the same in both views as in round 2 for all 26 outdoor places, read every 12 px.
+- **Hamlet gates:** I looked at all twelve. There is no ruled line and no paving on the grass. Dewmoor's step is gone.
+- **Quest crate:** easy to see in both views at all three spots. In the real page Bob picks it up from the same place, one request goes out, and it is gone afterwards in both views. It does not appear when its quest is not active.
+- **Code:** `campaign-ground-cover.js` has no line over 140 characters, version numbers match on every page, and the untrue leak sentences are corrected in both files.
+
+### The shield dock check that failed once
+I ran the case once in the full suite, four times with six busy processes beside it, and four more times with the page slowed by up to 12 times. It passed every time, and the dock's labels never changed while Bob arrived. Two runs at 20 and 30 times slower were stopped by my time limit. This round's changes do not touch the dock. I see no dock fault, but B's reason ("Bob was still settling") is a guess that I could not reproduce.
+
+### What I ran
+- World-detail 14 of 14, saved spots, world-look 9 of 9, caves 8 of 8, city walks 36 of 36, Legendary pages and paper map all pass. `Campaign*Test` and `GameJavaScriptRegressionTest` pass. `node --check` and `git diff --check` are clean.
+- I did not rerun building-cutaway and challengers, which failed before this work began.
+- Budgets hold: cities 131 main draws and 46.6k triangles, Wildlands 72 and 37.0k, hamlets 58 and 31.0k.
+- Limits, not deductions: no real iPhone, no live server, software rendering only.
+
+### Fix list
+**Needed to pass:** none.
+
+**Optional**
+1. **[B]** Have the dock check wait until the label stops changing, and print both labels if it fails, so the next failure explains itself.
+2. **[B]** Flat view: draw a stream under each bridge, or leave the bridge out where there is no water.
+3. **[B]** Try a real iPhone before release, mainly for memory and frame rate.
