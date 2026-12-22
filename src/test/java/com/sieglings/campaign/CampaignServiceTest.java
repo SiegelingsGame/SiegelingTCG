@@ -688,8 +688,10 @@ class CampaignServiceTest {
     }
 
     @Test
-    void elderTemplesUseTheirOwnNamesAndReadRightInSentences() {
-        Map<String, String> names = Map.of("light", "Temple of the First Lantern", "shadow", "The Unlit Archive",
+    void outerAndElderTemplesUseTheirOwnNamesAndReadRightInSentences() {
+        Map<String, String> names = Map.of("water", "Conch Vault", "metal", "Iron Foundry Depths",
+                "electric", "Thunder Relay Tower", "poison", "Glassroot Conservatory",
+                "light", "Temple of the First Lantern", "shadow", "The Unlit Archive",
                 "psychic", "The Folded Observatory", "undead", "Crypt of the Last Watch");
         names.forEach((id, name) -> {
             assertEquals(name, CampaignContent.templeName(id, "Somewhere"));
