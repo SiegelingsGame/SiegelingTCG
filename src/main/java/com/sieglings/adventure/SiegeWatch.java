@@ -1,5 +1,7 @@
 package com.sieglings.adventure;
 
+import com.sieglings.model.enums.Element;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -169,6 +171,31 @@ final class SiegeWatch {
         return run.getParty().stream()
                 .filter(c -> c.isAlive() && c.getElement() != null && land.favors(c.getElement()))
                 .findFirst().orElse(null);
+    }
+
+    /** The one kind of trouble each element can smell through a card back; null for an element that knows none. */
+    static Sign knows(Element element) {
+        return switch (element == null ? Element.NEUTRAL : element) {
+            case FIRE, METAL, ELECTRIC, UNDEAD -> Sign.BLADES;
+            case WATER, EARTH, LIGHT, WIND -> Sign.HEARTH;
+            case ICE, POISON, PSYCHIC, SHADOW -> Sign.STRANGE;
+            default -> null;
+        };
+    }
+
+    /**
+     * Who could go and look at one of the cards beside the party, by card. Once per Land and
+     * shared with the Pathfinder's free light: a warband with somebody at home here has that instead.
+     */
+    static Map<SiegeNode, Combatant> scouts(SiegeRun run) {
+        Map<SiegeNode, Combatant> out = new LinkedHashMap<>();
+        if (run.isPathfinderUsed() || pathfinder(run) != null) return out;
+        for (SiegeNode node : nodes(run, run.reachableNodeIds())) {
+            if (node.isRevealed()) continue;
+            run.getParty().stream().filter(c -> c.isAlive() && knows(c.getElement()) == Sign.of(node.getType()))
+                    .findFirst().ifPresent(c -> out.put(node, c));
+        }
+        return out;
     }
 
     static int sealsOnBoard(SiegeRun run, int land) {

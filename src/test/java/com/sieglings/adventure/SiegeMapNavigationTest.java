@@ -301,6 +301,80 @@ class SiegeMapNavigationTest {
         }
     }
 
+    // ---- scouts and repeats ----------------------------------------------------------
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aSiegelingScoutsOneCardItsElementKnowsOncePerLand() throws Exception {
+        SiegeRun run = atAForkNobodyIsHomeIn();
+        var scouts = SiegeWatch.scouts(run);
+        SiegeNode card = scouts.keySet().iterator().next();
+        Map<String, Object> lantern = (Map<String, Object>) serialized(run).get("lantern");
+        assertEquals(scouts.size(), ((List<?>) lantern.get("readers")).size());
+        int oil = run.getOil();
+
+        Map<String, Object> after = service.scoutCard(run.getToken(), card.getId());
+
+        assertTrue(card.isRevealed());
+        assertFalse(card.isLit(), "a look is not a light, so no shield");
+        assertEquals(oil, run.getOil());
+        assertEquals(0, run.getWatcherSeals());
+        assertEquals("SCOUT", ((Map<?, ?>) after.get("mapEvent")).get("kind"));
+        SiegeRun loaded = reload(run);
+        assertTrue(loaded.nodeById(card.getId()).isRevealed(), "saved, so closing the app gives no second look");
+        assertTrue(loaded.isPathfinderUsed());
+        assertTrue(SiegeWatch.scouts(loaded).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> service.scoutCard(loaded.getToken(), card.getId()));
+    }
+
+    @Test
+    void onlyTheLivingScoutAndOnlyACardBesideThePartyTheyKnow() throws Exception {
+        SiegeRun run = atAForkNobodyIsHomeIn();
+        SiegeNode card = SiegeWatch.scouts(run).keySet().iterator().next();
+        int far = run.getMap().stream().filter(n -> !run.reachableNodeIds().contains(n.getId()) && !n.isRevealed()).findFirst().orElseThrow().getId();
+        assertThrows(IllegalArgumentException.class, () -> service.scoutCard(run.getToken(), far));
+        run.getParty().forEach(c -> c.setHp(0));
+        assertThrows(IllegalArgumentException.class, () -> service.scoutCard(run.getToken(), card.getId()));
+        assertFalse(card.isRevealed());
+        assertFalse(run.isPathfinderUsed());
+    }
+
+    @Test
+    void aLandDealsNoMinigameAndNoEventTwice() throws Exception {
+        for (int i = 0; i < 40; i++) {
+            SiegeRun run = run(start());
+            List<String> seen = new ArrayList<>();
+            // More strange stops than any road through a Land can hold.
+            for (int stop = 0; stop < 6; stop++) {
+                SiegeNode at = run.getMap().get(stop);
+                SiegeNode next = run.getMap().get(stop + 1).retyped(stop % 2 == 0 ? NodeType.TREASURE : NodeType.EVENT, "stop");
+                run.replaceNode(next);
+                next.setRevealed(true);
+                at.setCleared(true);
+                at.getNext().add(next.getId());
+                run.setCurrentNodeId(at.getId());
+                service.enterNode(run.getToken(), next.getId());
+                seen.add(run.isInMinigame() ? run.getMinigameType() : run.isInCache() ? run.getCacheGame() : run.getEventTitle());
+                run.setInMinigame(false);
+                run.setInEvent(false);
+                clearStop(run);
+                service.saveRun(run.getToken());
+                run = reload(run);
+            }
+            assertEquals(seen.size(), new HashSet<>(seen).size(), "dealt twice: " + seen);
+        }
+    }
+
+    /** Past the opener, at a fork with a card somebody knows, in a Land that is home to none of them. */
+    private SiegeRun atAForkNobodyIsHomeIn() throws Exception {
+        for (int i = 0; i < 60; i++) {
+            SiegeRun run = run(start());
+            clearOpener(run);
+            if (SiegeWatch.pathfinder(run) == null && !SiegeWatch.scouts(run).isEmpty()) return run;
+        }
+        throw new IllegalStateException("no such start in 60");
+    }
+
     // ---- the step in the dark ----------------------------------------------------
 
     @Test
@@ -318,7 +392,9 @@ class SiegeMapNavigationTest {
         assertEquals("DARK", ((Map<?, ?>) response.get("mapEvent")).get("kind"));
         assertEquals(1, run.getDarkStreak());
         assertEquals(1, run.getWatcherSeals());
-        assertThrows(IllegalArgumentException.class, () -> service.enterNode(run.getToken(), id));
+        // A second tap: a fight hands back the fight, any other stop refuses. Neither pays.
+        if (run.getBattle() != null) service.enterNode(run.getToken(), id);
+        else assertThrows(IllegalArgumentException.class, () -> service.enterNode(run.getToken(), id));
         assertEquals(gold + promised, run.getGold());
         clearStop(run);
         run.setOil(1);

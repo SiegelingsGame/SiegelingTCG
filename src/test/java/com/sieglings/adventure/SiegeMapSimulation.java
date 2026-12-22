@@ -41,7 +41,7 @@ class SiegeMapSimulation {
         int[] restN = new int[4];
         long gold; long items;
         int[] fightsByLand = new int[4];
-        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign, unspent, bought;
+        int levels, members, floors, dark, lit, free, sealsAtBoss, broken, trims, sameSign, unspent, bought, scouted;
 
         void add(Tally o) {
             for (var f : Tally.class.getDeclaredFields()) {
@@ -84,7 +84,7 @@ class SiegeMapSimulation {
     }
 
     void report(String name, Tally t) {
-        System.out.printf("SIM %-14s runs=%d win=%.1f%% boss1=%.0f%% boss2=%.0f%% boss3=%.0f%% fights/L1=%.2f L2=%.2f L3=%.2f elites/run=%.2f gold/run=%.0f hpAtRest=%.2f/%.2f/%.2f hpAtBoss=%.2f/%.2f/%.2f oneExit=%.0f%% fightOrSafe/Land=%.2f | perLand dark=%.2f lit=%.2f(free %.2f) sealsAtBoss=%.2f broken=%.2f trims=%.2f level=%.2f floor=%.1f stops/Land=%.2f unspent=%.0f bought/run=%.2f%n",
+        System.out.printf("SIM %-14s runs=%d win=%.1f%% boss1=%.0f%% boss2=%.0f%% boss3=%.0f%% fights/L1=%.2f L2=%.2f L3=%.2f elites/run=%.2f gold/run=%.0f hpAtRest=%.2f/%.2f/%.2f hpAtBoss=%.2f/%.2f/%.2f oneExit=%.0f%% fightOrSafe/Land=%.2f | perLand dark=%.2f lit=%.2f(free %.2f) sealsAtBoss=%.2f broken=%.2f trims=%.2f level=%.2f floor=%.1f stops/Land=%.2f unspent=%.0f bought/run=%.2f scouted/Land=%.2f%n",
                 name, t.runs, 100.0 * t.won / t.runs, pct(t.bossWins[0], t.bossTries[0]), pct(t.bossWins[1], t.bossTries[1]), pct(t.bossWins[2], t.bossTries[2]),
                 t.fightsByLand[0] / (double) t.runs, t.fightsByLand[1] / (double) Math.max(1, t.landReached[1]), t.fightsByLand[2] / (double) Math.max(1, t.landReached[2]),
                 t.elites / (double) t.runs, t.gold / (double) t.runs,
@@ -92,7 +92,7 @@ class SiegeMapSimulation {
                 t.hpAtBoss[0] / Math.max(1, t.bossTries[0]), t.hpAtBoss[1] / Math.max(1, t.bossTries[1]), t.hpAtBoss[2] / Math.max(1, t.bossTries[2]),
                 100.0 * t.oneExit / t.steps, t.mixed / lands(t), t.dark / lands(t), t.lit / lands(t), t.free / lands(t),
                 t.sealsAtBoss / (double) Math.max(1, t.bossTries[0] + t.bossTries[1] + t.bossTries[2]), t.broken / lands(t), t.trims / lands(t),
-                t.levels / (double) Math.max(1, t.members), t.floors / (double) t.runs, t.steps / lands(t), t.unspent / (double) t.runs, t.bought / (double) t.runs);
+                t.levels / (double) Math.max(1, t.members), t.floors / (double) t.runs, t.steps / lands(t), t.unspent / (double) t.runs, t.bought / (double) t.runs, t.scouted / lands(t));
     }
     static double lands(Tally t) { return Math.max(1, t.landReached[0] + t.landReached[1] + t.landReached[2]); }
     static double pct(int a, int b) { return 100.0 * a / Math.max(1, b); }
@@ -122,6 +122,11 @@ class SiegeMapSimulation {
             if (open.size() == 1 && run.nodeById(open.get(0)).getType() != NodeType.BOSS) t.oneExit++;
             if (open.size() == 1 && !run.nodeById(open.get(0)).isRevealed()) throw new IllegalStateException("the only road is face-down " + service.state(run.getToken()));
             if (open.stream().anyMatch(i -> run.nodeById(i).isBattle()) && open.stream().anyMatch(i -> !run.nodeById(i).isBattle())) t.mixed++;
+            // Looking costs nothing, so everyone who uses a light at all sends a scout when somebody can go.
+            if (policy != Policy.NEVER_LIGHT && policy != Policy.GREEDY_DARK) {
+                var scouts = SiegeWatch.scouts(run);
+                if (!scouts.isEmpty()) { service.scoutCard(run.getToken(), scouts.keySet().iterator().next().getId()); t.scouted++; }
+            }
             if (wantsLight(run, open, policy)) {
                 if (!run.isPathfinderUsed() && SiegeWatch.pathfinder(run) != null) t.free++;
                 service.lightLantern(run.getToken());

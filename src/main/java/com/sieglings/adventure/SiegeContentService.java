@@ -1656,8 +1656,11 @@ public class SiegeContentService {
         return def;
     }
 
-    EventDef randomEvent(Random rng) {
-        return events.get(rng.nextInt(events.size()));
+    /** Any event but the ones already met, while there is still one left. */
+    EventDef randomEvent(Random rng, java.util.Set<String> met) {
+        List<EventDef> fresh = events.stream().filter(e -> !met.contains(e.id())).toList();
+        List<EventDef> from = fresh.isEmpty() ? events : fresh;
+        return from.get(rng.nextInt(from.size()));
     }
 
     private List<EventDef> buildEvents() {

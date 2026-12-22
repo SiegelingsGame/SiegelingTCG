@@ -137,6 +137,14 @@ final class SiegeTuning {
      */
     static final int LEVELUP_BONUS_HP = 5;
 
+    /**
+     * How much of a Siegeling's missing health a level-up restores, in percent, on top of
+     * the health the level itself adds. 100 heals to full; 0 leaves the damage. The owner
+     * has not chosen yet (docs/adventure-mode/map-navigation/05-peter-round-2.md); if it
+     * drops, keep Battlegrounds at 100, which nobody has measured without it.
+     */
+    static final int LEVELUP_HEAL_PCT = 100;
+
     /** Extra magnitude an amplified move gains (damage, heal, shield, buff). */
     static final int AMP_VALUE_BONUS = 4;
     /** AP an amplified move costs less; never below 0. */

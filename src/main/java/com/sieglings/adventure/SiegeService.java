@@ -915,6 +915,7 @@ public class SiegeService {
         run.setWatcherName(rollWatcher(run));
         run.setWatcherSeals(0);
         run.setDarkStreak(0);
+        run.getDealt().clear();
         if (run.getBossKills() > 0) run.setOil(run.getOil() + SiegeTuning.LANTERN_LAND_OIL);
     }
 
@@ -1634,6 +1635,7 @@ public class SiegeService {
         s.put("currentNodeId", run.getCurrentNodeId());
         s.put("oil", run.getOil());
         s.put("pathfinderUsed", run.isPathfinderUsed());
+        s.put("dealt", new ArrayList<>(run.getDealt()));
         s.put("watcherName", run.getWatcherName());
         s.put("watcherSeals", run.getWatcherSeals());
         s.put("darkStreak", run.getDarkStreak());
@@ -2036,6 +2038,7 @@ public class SiegeService {
             run.setCurrentNodeId(intVal(s.get("currentNodeId"), -1));
             run.setOil(intVal(s.get("oil"), SiegeTuning.LANTERN_START_OIL));
             run.setPathfinderUsed(Boolean.TRUE.equals(s.get("pathfinderUsed")));
+            if (s.get("dealt") instanceof List<?> dealt) dealt.forEach(d -> run.getDealt().add(String.valueOf(d)));
             run.setWatcherName(str(s.get("watcherName")));
             run.setWatcherSeals(intVal(s.get("watcherSeals"), 0));
             run.setDarkStreak(intVal(s.get("darkStreak"), 0));
@@ -2297,20 +2300,48 @@ public class SiegeService {
         return note;
     }
 
+    private static void requireOnTheRoad(SiegeRun run) {
+        if (run.getStatus() != RunStatus.ACTIVE) {
+            throw new IllegalArgumentException("This expedition has already ended.");
+        }
+        if (run.getBattle() != null) {
+            throw new IllegalArgumentException("The lantern is for the road. Finish the fight first.");
+        }
+        if (run.reachableNodeIds().isEmpty()) {
+            throw new IllegalArgumentException("Finish this stop before lighting the lantern.");
+        }
+    }
+
+    /**
+     * A Siegeling whose element knows the sign goes ahead and turns that one card. It is a
+     * look, not a light: no shield in the fight, and a run of dark steps is not broken by it.
+     */
+    Map<String, Object> scoutCard(String token, int nodeId) {
+        Session session = requireSession(token);
+        synchronized (session) {
+            SiegeRun run = session.run;
+            requireOnTheRoad(run);
+            if (run.isPathfinderUsed()) {
+                throw new IllegalArgumentException("Your warband has already scouted this Land.");
+            }
+            Map.Entry<SiegeNode, Combatant> scout = SiegeWatch.scouts(run).entrySet().stream()
+                    .filter(e -> e.getKey().getId() == nodeId).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Nobody in the warband can read that card."));
+            run.setPathfinderUsed(true);
+            scout.getKey().setRevealed(true);
+            run.setMapEvent(new LinkedHashMap<>(Map.of("kind", "SCOUT", "nodeId", nodeId, "scoutId", scout.getValue().getId())));
+            run.setLastReward("");
+            checkpoint(run);
+            return serialize(run);
+        }
+    }
+
     /** Burns one oil to turn over the cards on the party's paths in the next two rows. */
     Map<String, Object> lightLantern(String token) {
         Session session = requireSession(token);
         synchronized (session) {
             SiegeRun run = session.run;
-            if (run.getStatus() != RunStatus.ACTIVE) {
-                throw new IllegalArgumentException("This expedition has already ended.");
-            }
-            if (run.getBattle() != null) {
-                throw new IllegalArgumentException("The lantern is for the road. Finish the fight first.");
-            }
-            if (run.reachableNodeIds().isEmpty()) {
-                throw new IllegalArgumentException("Finish this stop before lighting the lantern.");
-            }
+            requireOnTheRoad(run);
             List<SiegeNode> reach = SiegeWatch.lanternReach(run);
             if (reach.isEmpty()) {
                 throw new IllegalArgumentException("Every card the light would reach is already face-up.");
@@ -2832,27 +2863,46 @@ public class SiegeService {
         run.setLastReward("");
         run.getCacheOptions().clear();
         // Six cache flavours: three press-your-luck games and three puzzles.
-        int roll = rng(run).nextInt(100);
-        if (roll < 24) {
+        String game = rollCacheGame(run);
+        run.getDealt().add(game);
+        if ("DIG".equals(game)) {
             run.setCacheGame("DIG");
-        } else if (roll < 45) {
+        } else if ("CHESTS".equals(game)) {
             run.setCacheGame("CHESTS");
             for (int i = 0; i < 3; i++) {
                 run.getCacheOptions().add(CampOption.cache("ch" + i, "CHEST",
                         "Battered chest #" + (i + 1), "Something rattles inside… pick one chest.", 0));
             }
-        } else if (roll < 66) {
+        } else if ("WHEEL".equals(game)) {
             run.setCacheGame("WHEEL");
             run.getCacheOptions().add(CampOption.cache("spin", "WHEEL_SPIN",
                     "Spin the Wheel of Spoils", "Stake 15 gold: it returns x0, x1, x2 or x3.", 15));
             run.getCacheOptions().add(CampOption.cache("walk", "WHEEL_LEAVE",
                     "Pocket the loose coins", "Take a safe 10 gold and move on.", 0));
         } else {
-            // The remaining third rolls one of the three puzzle mini-games instead.
+            // The rest are the three puzzle mini-games instead.
             run.setInCache(false);
-            openPuzzleMinigame(run, rollPuzzleType(run), "Buried Cache", "💎",
+            openPuzzleMinigame(run, game, "Buried Cache", "💎",
                     "The cache is sealed by an old warden's puzzle — solve it for the loot.");
         }
+    }
+
+    private static final List<String> PUZZLES = List.of("LINE", "RPS", "MATCH");
+
+    /** One draw over the caches this Land has not dealt yet; over all of them once it has dealt every one. */
+    private String rollCacheGame(SiegeRun run) {
+        Map<String, Integer> odds = new LinkedHashMap<>();
+        odds.put("DIG", 24);
+        odds.put("CHESTS", 21);
+        odds.put("WHEEL", 21);
+        for (String puzzle : PUZZLES) odds.put(puzzle, 11);
+        if (!run.getDealt().containsAll(odds.keySet())) odds.keySet().removeAll(run.getDealt());
+        int roll = rng(run).nextInt(odds.values().stream().mapToInt(Integer::intValue).sum());
+        for (Map.Entry<String, Integer> game : odds.entrySet()) {
+            roll -= game.getValue();
+            if (roll < 0) return game.getKey();
+        }
+        throw new IllegalStateException("The odds cover every roll.");
     }
 
     /** Resolves a CHESTS / WHEEL cache pick; the cache closes afterwards. */
@@ -2988,11 +3038,6 @@ public class SiegeService {
     // never trusted. Reachable from caches (openCache) and events (openEvent);
     // both frame the puzzle with their own title/prompt/icon. Rewards run through
     // earnGold so the knight's LOOT passive applies, exactly like other caches.
-
-    private String rollPuzzleType(SiegeRun run) {
-        int r = rng(run).nextInt(3);
-        return r == 0 ? "LINE" : r == 1 ? "RPS" : "MATCH";
-    }
 
     /** Enters a puzzle mini-game with the given framing and freshly generated hidden state. */
     private void openPuzzleMinigame(SiegeRun run, String type, String title, String icon, String prompt) {
@@ -4201,9 +4246,12 @@ public class SiegeService {
 
     private void openEvent(SiegeRun run) {
         // Roughly a third of events are actually a warden's puzzle in disguise,
-        // framed with a matching event title/prompt instead of a choice list.
-        if (rng(run).nextInt(100) < (run.getLand() == null ? 35 : 15)) {
-            String type = rollPuzzleType(run);
+        // framed with a matching event title/prompt instead of a choice list. Never one
+        // this Land has already dealt.
+        List<String> fresh = PUZZLES.stream().filter(p -> !run.getDealt().contains(p)).toList();
+        if (rng(run).nextInt(100) < (run.getLand() == null ? 35 : 15) && !fresh.isEmpty()) {
+            String type = fresh.get(rng(run).nextInt(fresh.size()));
+            run.getDealt().add(type);
             String title;
             String prompt;
             String icon;
@@ -4227,8 +4275,10 @@ public class SiegeService {
             openPuzzleMinigame(run, type, title, icon, prompt);
             return;
         }
-        SiegeContentService.EventDef def = run.getLand() != null && rng(run).nextInt(100) < 75
-                ? run.getLand().event() : content.randomEvent(rng(run));
+        SiegeContentService.EventDef own = run.getLand() == null ? null : run.getLand().event();
+        SiegeContentService.EventDef def = own != null && !run.getDealt().contains(own.id()) && rng(run).nextInt(100) < 75
+                ? own : content.randomEvent(rng(run), run.getDealt());
+        run.getDealt().add(def.id());
         run.setInEvent(true);
         run.setEventTitle(def.title());
         run.getJournal().retitle(def.title());
@@ -5537,6 +5587,15 @@ public class SiegeService {
         m.put("reach", reach.stream().map(SiegeNode::getId).toList());
         m.put("canLight", !reach.isEmpty() && (scout != null || run.getOil() > 0));
         if (scout != null) m.put("scout", Map.of("id", scout.getId(), "name", scout.getName()));
+        // Who can read which card beside the party. The signs are on the card backs already.
+        List<Map<String, Object>> readers = new ArrayList<>();
+        SiegeWatch.scouts(run).forEach((node, c) -> readers.add(
+                Map.of("nodeId", node.getId(), "id", c.getId(), "name", c.getName())));
+        m.put("readers", readers);
+        if (scout == null && !run.isPathfinderUsed()) {
+            m.put("noses", run.getParty().stream().filter(c -> c.isAlive() && SiegeWatch.knows(c.getElement()) != null)
+                    .map(c -> Map.of("name", c.getName(), "sign", SiegeWatch.knows(c.getElement()).name())).toList());
+        }
         m.put("darkGold", goldFor(run, SiegeTuning.darkStepGold(run.getDarkStreak())));
         m.put("darkStreak", run.getDarkStreak());
         m.put("fightShield", SiegeTuning.LANTERN_FIGHT_SHIELD);

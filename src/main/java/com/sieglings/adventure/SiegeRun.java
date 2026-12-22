@@ -172,6 +172,8 @@ class SiegeRun {
     private int oil = SiegeTuning.LANTERN_START_OIL;
     /** This Land's free lantern (a warband member at home here) has been used. */
     private boolean pathfinderUsed;
+    /** Minigames and events already dealt in this Land, so none comes round twice. */
+    private final java.util.Set<String> dealt = new java.util.LinkedHashSet<>();
     /** The boss of this Land, named on arrival so the watcher and the fight agree. */
     private String watcherName;
     /** Seals the boss is holding: one per dark step this Land, less those broken. */
@@ -442,6 +444,7 @@ class SiegeRun {
     void setOil(int oil) { this.oil = Math.max(0, Math.min(SiegeTuning.LANTERN_MAX_OIL, oil)); }
     boolean isPathfinderUsed() { return pathfinderUsed; }
     void setPathfinderUsed(boolean pathfinderUsed) { this.pathfinderUsed = pathfinderUsed; }
+    java.util.Set<String> getDealt() { return dealt; }
     String getWatcherName() { return watcherName; }
     void setWatcherName(String watcherName) { this.watcherName = watcherName; }
     int getWatcherSeals() { return watcherSeals; }

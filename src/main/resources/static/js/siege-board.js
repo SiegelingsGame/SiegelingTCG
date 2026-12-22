@@ -465,6 +465,35 @@
     return wait(160 + nodes.length * 70 + FLIP_MS + 120);
   }
 
+  /** A Siegeling leaves the dock's button, hops to the card, and the card turns over where it lands. */
+  function scout(run, id, face, from) {
+    var node = pick(run, [id])[0], c = node && B.cards[id];
+    if (!c) return Promise.resolve();
+    keepInView(B.lay.pos(node));
+    var a = from.getBoundingClientRect(), z = c.flip.getBoundingClientRect();
+    if (reduced() || !document.body.animate || !a.width) { sound('flip'); turnOver(node); return wait(BEAT_MS); }
+    face.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(face);
+    var x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, dx = z.left + z.width / 2 - x0, dy = z.top + z.height * 0.35 - y0;
+    face.style.left = x0 + 'px';
+    face.style.top = y0 + 'px';
+    var hops = 3, frames = [];
+    for (var i = 0; i <= hops * 2; i++) {
+      var t = i / (hops * 2);
+      frames.push({ transform: 'translate(-50%,-50%) translate(' + (dx * t).toFixed(1) + 'px,' + (dy * t - (i % 2 ? 26 : 0)).toFixed(1) + 'px)', easing: i % 2 ? 'ease-in' : 'ease-out' });
+    }
+    face.animate(frames, { duration: 600, fill: 'both' });
+    sound('step');
+    setTimeout(function () { sound('step'); }, 200);
+    return wait(620).then(function () {
+      sound('flip');
+      turnOver(node);
+      face.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 220, fill: 'both' });
+      setTimeout(function () { face.remove(); }, 520);
+      return wait(FLIP_MS + 200);
+    });
+  }
+
   /** A small plaque that rises off a card: the coin a dark step pays, the item a seal held. */
   function chip(p, text) {
     var g = make('g', { 'class': 'board-coin', transform: at(p.x, p.y - 46 * p.s) }, B.svg);
@@ -775,7 +804,7 @@
   document.addEventListener('pointerdown', function () { if (skipBeat) skipBeat(); }, true);
 
   window.SiegeBoard = {
-    render: render, walk: walk, comeBack: comeBack, light: light, dark: dark, broken: broken, dive: dive, greet: greet,
+    render: render, walk: walk, comeBack: comeBack, light: light, scout: scout, dark: dark, broken: broken, dive: dive, greet: greet,
     mask: mask, isBoss: function (name) { return LINES.hasOwnProperty(name); }, fightLine: function (name) { return (LINES[name] || {}).fight || ''; },
     roadTo: function (id) { return B ? roadKind(B.here, B.byId[id]) : ''; },
     /** Stops to the boss from where the party stands, or counted from one of the stops ahead. */

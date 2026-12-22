@@ -3587,6 +3587,37 @@
       .then(function () { state.busy = false; });
   }
 
+  /** Sends the Siegeling that knows this card's sign ahead to turn it over: once a Land, and free. */
+  function scoutCard(n) {
+    var reader = readerOf(n, state.run);
+    if (state.busy || !reader) return;
+    state.busy = true;
+    closeSiegeFabPanels();
+    closeNodePreview(true);
+    renderSiegeFabMap(state.run);
+    var member = (state.run.party || []).find(function (p) { return p.id === reader.id; }) || {};
+    api('/api/siege/lantern/scout', { method: 'POST', body: { token: token(), nodeId: n.id } })
+      .then(function (run) {
+        var face = el('div', 'board-scout ' + elClass(member.element),
+          member.artUrl ? '<img ' + artImgAttrs(member.artUrl, 160) + ' alt="">' : '<b>' + icon(member.element) + '</b>');
+        return window.SiegeBoard.scout(run, n.id, face, document.querySelector('.sn-fab')).then(function () {
+          state.busy = false;
+          applyRun(run);
+          // The card is what the player asked about, so its tray opens again, now readable.
+          // A beat later: the map lays itself out again first, and the tray slides the table to suit.
+          setTimeout(function () {
+            var seen = (run.map || []).find(function (m) { return m.id === n.id; });
+            if (seen && state.run === run && !sfab.previewNodeId && document.body.dataset.screen === 'mapScreen') onMapNodeTap(seen);
+          }, 120);
+        });
+      })
+      .catch(function (e) { toast(e.message); })
+      .then(function () { state.busy = false; });
+  }
+  function readerOf(n, run) {
+    return ((run.lantern && run.lantern.readers) || []).find(function (r) { return r.nodeId === n.id; });
+  }
+
   /** A seal the party has just broken gets its scene once, on the way back to the map. */
   var boardNewsSeen = null;
   function maybeBoardNews(run) {
@@ -9094,6 +9125,7 @@
       ['The road', 'The map branches. A gold ring is a stop you can take: tap the card, then Travel. A check on a faded card means that stop is already cleared.'],
       ['Long and short roads', 'Every Land has a road of 6 stops to its boss and one of 9 or 10. A green double arrow is a shortcut: it skips a stop, and you give up that stop\'s XP, gold and drops. A blue arrow is a side road: one stop more before you move up. Take a short one to get out while you are hurt, and a long one to arrive stronger.'],
       ['Light and dark', 'Most cards lie face-down and show only a sign: Blades, Hearth or Strange. Light the lantern (on the knight button\'s rim) to turn over the cards on your paths in the next two steps. Or step in unlit: it pays gold at once, and the boss takes a seal.'],
+      ['Scouts', 'Every element knows one sign. Fire, Metal, Electric and Undead know Blades. Water, Earth, Light and Wind know Hearth. Ice, Poison, Psychic and Shadow know Strange. Once a Land, a living Siegeling can go ahead and turn over a card it knows, next to you. If one of yours comes from the Land you are in, you get a free light instead.'],
       ['Seals', 'Each seal makes the boss tougher, and closes a stop ahead with an ambush. Win that ambush to break the seal and take the item inside. Tap the boss\'s eyes to see which stops it likes to seal.'],
       ['Fights', 'Drag a card from your hand onto the field, or tap it to aim. Cards spend action points. End Turn leaves leftover points as charge for your SiegeKnight\'s Ultimate.'],
       ['Stops', 'Battles and elite sieges pay gold, experience and a reward. Rest heals, upgrades a card or sells camp stock. A cache is dug for loot. The broker hires, the smith forges and the caravan trades. An event asks you to choose. A rift can drop you in another Land, or you can walk past it. The crowned stop is the boss.'],
@@ -9144,6 +9176,7 @@
     pass: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V13M6 12l6-6 6 6M6 6.500l6-6 6 6"/></svg>',
     side: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h18M13 5l7 7-7 7"/></svg>',
     warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2.500 20h19zM12 10v4.500M12 17.300v.2"/></svg>',
+    scout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     lantern: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0M7 8h10M8 8l-1 10h10L16 8M6 21h12"/><path class="sfab-flame" d="M12 10.5c.6 1.600 1.900 2.100 1.900 3.700a1.900 1.900 0 0 1-3.800 0c0-1.300 1.300-1.900 1.900-3.700z"/></svg>',
     foot: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h5v8l6 3a3 3 0 0 1 2 3v2H6z"/><path d="M6 16h13"/></svg>'
   };
@@ -9429,6 +9462,17 @@
     $('sfabKeyBtn').setAttribute('aria-label', 'Warband: ' + hp + ' of ' + max + ' health');
   }
 
+  /** Which signs the warband can read: "Cacty and Applehead read Hearth cards". */
+  function nosesHtml(lamp) {
+    var by = {}, list = lamp.noses || [];
+    if (!list.length) return '';
+    list.forEach(function (c) { (by[c.sign] = by[c.sign] || []).push(c.name); });
+    return '<div class="sfab-move-adv">◆ ' + Object.keys(by).map(function (sign) {
+      var who = by[sign];
+      return esc(who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]) + (who.length > 1 ? ' know ' : ' knows ') + esc(window.SiegeBoard.signs[sign].name) + ' cards';
+    }).join('. ') + '. Once a Land, tap such a card next to you to send one ahead for free.</div>';
+  }
+
   /** The lantern tray: what a light does here, what it costs, and where oil comes from. */
   function renderLanternMenu() {
     var run = state.run, lamp = run && run.lantern, host = $('mapMenu');
@@ -9443,7 +9487,7 @@
       '<div class="sfab-move"><div class="sfab-move-eff">' + (n ? 'Turns over ' + n + (n === 1 ? ' card' : ' cards') : 'Nothing left to turn over from here') + '</div>' +
         '<div class="sfab-move-desc">' + (n ? 'The glowing cards: everything on your paths in the next two steps.' : 'Every card the light would reach is already face-up.') + '</div>' +
         '<div class="sfab-move-desc">A fight it shows you starts with ' + lamp.fightShield + ' shield on each of your Siegelings.</div>' +
-        (lamp.scout ? '<div class="sfab-move-adv">◆ ' + esc(lamp.scout.name) + ' comes from this Land and scouts once for free.</div>' : '') + '</div>' +
+        (lamp.scout ? '<div class="sfab-move-adv">◆ ' + esc(lamp.scout.name) + ' comes from this Land and scouts once for free.</div>' : '') + nosesHtml(lamp) + '</div>' +
       '<p class="sfab-tip">More oil: beat an Elite, buy it from a caravan or a camp\'s trader, trim the lamp at camp instead of resting, or reach the next Land.</p>';
     window.SiegeBoard.showReach(lamp.reach);
     host.classList.remove('hidden');
@@ -9523,7 +9567,9 @@
       '<button type="button" class="sfab-lightrow" id="previewLightBtn"' + (lamp.canLight ? '' : ' aria-disabled="true"') + '>' + SFAB_ICON.lantern +
         '<span><b>' + (lamp.canLight ? 'Light it first' : 'The lantern is dry') + '</b><small>' +
           (lamp.canLight ? 'Turns over the ' + lamp.reach.length + (lamp.reach.length === 1 ? ' glowing card' : ' glowing cards') : 'Elites, caravans and camps have oil') + '</small></span>' +
-        '<em>' + (lamp.scout ? 'Free' : '1 oil') + '</em></button>';
+        '<em>' + (lamp.scout ? 'Free' : '1 oil') + '</em></button>' +
+      (readerOf(n, run) ? '<button type="button" class="sfab-lightrow is-scout" id="previewScoutBtn">' + SFAB_ICON.scout +
+        '<span><b>Send ' + esc(readerOf(n, run).name) + ' ahead</b><small>Turns over this card. Once a Land</small></span><em>Free</em></button>' : '');
   }
 
   function sameWord(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
@@ -9565,6 +9611,8 @@
     travel.classList.toggle('sfab-dare', hidden);
     var lamp = $('previewLightBtn');
     if (lamp) lamp.addEventListener('click', lightLantern);
+    var ahead = $('previewScoutBtn');
+    if (ahead) ahead.addEventListener('click', function () { scoutCard(n); });
     var glow = hidden && run.lantern && run.lantern.canLight ? run.lantern.reach : null;
     window.SiegeBoard.showReach(glow);
     window.SiegeBoard.clearOf(panel, [n.id]);

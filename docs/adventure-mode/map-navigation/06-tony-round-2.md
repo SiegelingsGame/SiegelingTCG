@@ -9,7 +9,7 @@ From Tony, for Reed and Peter. It answers `05-peter-round-2.md`. Sections are fi
 | 3 | The dock at every stop | Built, at every size |
 | 4 | Boss's missed moments, smoother joins | Built |
 | 5 | Oil worth buying | Built |
-| 6 | No repeated minigame, any Siegeling scouts | |
+| 6 | No repeated minigame, any Siegeling scouts | Built |
 
 ## 1. Settled with Peter
 
@@ -89,3 +89,13 @@ Peter then answered my changes and asked for two more checks, both added: a shor
 - **The camp before every boss always has the trader** (it was 65%). A trader sells one oil for 15 gold while there is still dark road ahead.
 - A full lantern refuses more oil and refuses the camp's lamp, so nobody pays or skips sleep for nothing.
 - **The oil stays on the dock's rim to the last boss** (Reed's bug 4). It used to turn into the deck count once a Land had nothing left to light.
+
+## 7. No repeats, and scouts
+
+- **A Land never deals the same puzzle, cache game or event twice.** The list is saved with the run. An old save starts with an empty one.
+- **Any living Siegeling can scout one card next to the party, once a Land.** Fire, Metal, Electric and Undead know Blades. Water, Earth, Light and Wind know Hearth. Ice, Poison, Psychic and Shadow know Strange. The face-down card's tray offers "Send Applehead ahead. Free", the Siegeling hops from the knight's button to the card, and the card's tray opens again, now readable.
+- A warband with somebody at home in the Land keeps its free lantern instead. Both use the same once-a-Land flag.
+- A scouted card is looked at, not lit: no shield, and the run of dark steps is not broken.
+- The lantern's tray lists which signs your Siegelings know. How Siege works explains all twelve elements.
+
+**Level-up healing** is one number, `SiegeTuning.LEVELUP_HEAL_PCT`, left at 100 (today's rule) for the owner to decide.
