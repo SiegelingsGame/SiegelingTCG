@@ -114,7 +114,7 @@
   var MAINS = { stump: ['#8f6540', '#e6c48e'], rocks: ['#9d978c', '#b9b3a6'], mushrooms: ['#d2553a', '#f6e8cc'], shards: ['#bfe0f4', '#90c0e4'], hay: ['#dcb04a', '#f0d078'], crate: ['#a9774a', '#cf9d64'], ribbons: ['#94683e', '#94683e'] };
   var TOWN_ANCHORS = { fire: ['rocks', 'stump'], earth: ['mushrooms', 'stump'], ice: ['shards', 'rocks'], wind: ['ribbons', 'rocks'], water: ['rocks', 'ribbons'], metal: ['crate', 'rocks'], electric: ['shards', 'crate'], poison: ['mushrooms', 'stump'],
     light: ['hay', 'ribbons'], shadow: ['mushrooms', 'rocks'], psychic: ['shards', 'rocks'], undead: ['stump', 'rocks'] };
-  var TOWN_MAIN = { fire: ['#6a4440', '#c06a3a'], ice: ['#b4d6ee', '#eef7ff'], electric: ['#6d7ac4', '#e8c84a'], poison: ['#8d3f8a', '#f0e6c4'], shadow: ['#7d5fc0', '#e9ddf6'], psychic: ['#e58fc8', '#8fa8ee'], undead: ['#7a6c80', '#d6cddc'], metal: ['#7a6450', '#d8803c'] };
+  var TOWN_MAIN = { fire: ['#6a4440', '#c06a3a'], ice: ['#b4d6ee', '#eef7ff'], electric: ['#6d7ac4', '#e8c84a'], poison: ['#8d3f8a', '#f0e6c4'], shadow: ['#7d5fc0', '#e9ddf6'], psychic: ['#e58fc8', '#8fa8ee'], undead: ['#7a6c80', '#d6cddc'], metal: ['#7a6450', '#b58a62'] };
   /** The plants of a realm city or hamlet: its own cloth and goods as flowers, its own lawn as grass. */
   function townSet(id, style, look) {
     var g = look.grass, s = { blooms: [style.cloth, style.goods[1], style.goods[0]], dot: style.glow, grass: [g[1], g[3]], patch: g[1], kinds: ['drift', 'clover', 'ribbon', 'tall', 'drift'], anchors: TOWN_ANCHORS[id] || ['stump', 'rocks'], main: {} };
@@ -126,20 +126,22 @@
   function Bag() { this.cells = {}; this.groups = []; }
   /** Copy one group in. g: { kind, x, z, set, name, bloom (index), ground (THREE.Color), r (rng) } */
   Bag.prototype.add = function (g) {
-    var sh = shapes()[g.kind][g.r() < 0.5 ? 0 : 1], yaw = ANCHOR[g.kind] ? (g.r() - 0.5) * 0.6 : g.r() * 6.2832, k = (ANCHOR[g.kind] ? 0.95 : 1.05) + g.r() * 0.3, c = Math.cos(yaw), s = Math.sin(yaw), set = g.set;
+    var sh = shapes()[g.kind][g.r() < 0.5 ? 0 : 1], yaw = ANCHOR[g.kind] ? (g.r() - 0.5) * 0.6 : g.r() * 6.2832, k = g.small ? 0.8 + g.r() * 0.12 : (ANCHOR[g.kind] ? 0.95 : 1.05) + g.r() * 0.3, c = Math.cos(yaw), s = Math.sin(yaw), set = g.set;
     var key = Math.floor(g.x / CELL) + ',' + Math.floor(g.z / CELL), out = this.cells[key] || (this.cells[key] = { p: [], n: [], c: [] }), main = (set.main && set.main[g.kind]) || MAINS[g.kind] || MAINS.rocks;
     var paint = [mix(g.ground, col(set.patch), 0.36), mix(col(set.grass[g.r() < 0.5 ? 0 : 1]), g.ground, 0.12), col(set.blooms[g.bloom]), col(set.dot), col(main[0]), col(main[1]), mix(g.ground, col('#2a2430'), 0.32)];
-    for (var i = 0; i < sh.r.length; i += 3) {
-      var q = [], j, o = i * 3;
-      for (j = 0; j < 3; j++) { var px = sh.p[o + j * 3] * k, py = sh.p[o + j * 3 + 1] * k, pz = sh.p[o + j * 3 + 2] * k; q.push([g.x + px * c + pz * s, py, g.z - px * s + pz * c]); }
-      // Card lit like the ground must face the camera after the turn: a back face would be drawn with its normal upside down.
-      var flat = sh.n[o + 1] === 1 && sh.n[o] === 0, a = q[0], b = q[1], d = q[2], swap = false;
-      if (flat) { var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; swap = (uz * vx - ux * vz) * EYE[1] + (ux * vy - uy * vx) * EYE[2] < 0; }
-      for (j = 0; j < 3; j++) {
-        var w = swap ? (3 - j) % 3 : j, v = q[w], nx = sh.n[o + w * 3], nz = sh.n[o + w * 3 + 2], tone = paint[sh.r[i + w]], f = sh.s[i + w];
-        out.p.push(v[0], v[1], v[2]); out.n.push(nx * c + nz * s, sh.n[o + w * 3 + 1], -nx * s + nz * c); out.c.push(tone.r * f, tone.g * f, tone.b * f);
-      }
+    var P = sh.p, M = sh.n, n = sh.r.length, at = new Float32Array(n * 3), nor = new Float32Array(n * 3), ink = new Float32Array(n * 3), i, o, w;
+    for (i = 0; i < n; i++) {
+      o = i * 3; var px = P[o] * k, pz = P[o + 2] * k, tone = paint[sh.r[i]], f = sh.s[i];
+      at[o] = g.x + px * c + pz * s; at[o + 1] = P[o + 1] * k; at[o + 2] = g.z - px * s + pz * c;
+      nor[o] = M[o] * c + M[o + 2] * s; nor[o + 1] = M[o + 1]; nor[o + 2] = -M[o] * s + M[o + 2] * c;
+      ink[o] = tone.r * f; ink[o + 1] = tone.g * f; ink[o + 2] = tone.b * f;
     }
+    // Card lit like the ground must face the camera after the turn: a back face would be drawn with its normal upside down.
+    for (o = 0; o < n * 3; o += 9) if (M[o + 1] === 1) {
+      var ux = at[o + 3] - at[o], uy = at[o + 4] - at[o + 1], uz = at[o + 5] - at[o + 2], vx = at[o + 6] - at[o], vy = at[o + 7] - at[o + 1], vz = at[o + 8] - at[o + 2];
+      if ((uz * vx - ux * vz) * EYE[1] + (ux * vy - uy * vx) * EYE[2] < 0) for (w = 3; w < 6; w++) { var h = at[o + w]; at[o + w] = at[o + w + 3]; at[o + w + 3] = h; h = ink[o + w]; ink[o + w] = ink[o + w + 3]; ink[o + w + 3] = h; }
+    }
+    (out.parts = out.parts || []).push([at, nor, ink]);
     this.groups.push({ x: g.x, z: g.z, kind: g.kind, anchor: !!ANCHOR[g.kind], set: g.name, colour: set.blooms[g.bloom] });
   };
   Bag.prototype.flower = function (x, z, color) {
@@ -158,23 +160,56 @@
     var cells = this.cells, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     Object.keys(cells).forEach(function (k) {
       var g = new THREE.BufferGeometry(), c = cells[k];
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(c.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(c.n), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(c.c), 3));
+      var parts = (c.parts || []).concat([[c.p, c.n, c.c]]), size = parts.reduce(function (a, q) { return a + q[0].length; }, 0);
+      ['position', 'normal', 'color'].forEach(function (name, i) { var all = new Float32Array(size), off = 0; parts.forEach(function (q) { all.set(q[i], off); off += q[i].length; }); g.setAttribute(name, new THREE.BufferAttribute(all, 3)); });
       var m = new THREE.Mesh(g, mat); m.name = 'ground-cover'; m.receiveShadow = true; m.userData.noInk = true; parent.add(m);
     });
   };
 
+  /** Every loose stone gets a dark foot, so no pale line shows under it. tone(x, z): the ground there. */
+  function feet(bag, world, tone) {
+    (world._loose || []).forEach(function (q) { var pts = [], rx = q[2] * 1.5, rz = q[2] * 1.2; for (var i = 0; i < 8; i++) pts.push([q[0] + Math.cos(i * 0.7854) * rx, q[1] + 0.03 + Math.sin(i * 0.7854) * rz]); bag.scrap(pts, 0.018, mix(tone(q[0], q[1]), col('#241f2c'), 0.42)); });
+  }
+  /**
+   * A pond is whole tiles for collision, so its edge was a staircase. A bent ring of sand and a paler ring of shallows lie
+   * over that edge, with reeds in a few places. ponds: [[x, z, r]...] in tiles; tone(x, z): the sand's colour.
+   */
+  function shores(bag, ponds, tone, reed) {
+    var r = rng(611), N = 40;
+    ponds.forEach(function (p, n) {
+      function at(i, d) { var a = i / N * 6.2832, k = p[2] + d + Math.sin(a * 3 + n) * 0.16 + Math.sin(a * 5 + n * 2) * 0.1; return [p[0] + Math.cos(a) * k, p[1] + Math.sin(a) * k]; }
+      function under(q) { return ponds.some(function (o, m) { return m !== n && Math.hypot(o[0] - q[0], o[1] - q[1]) < o[2] - 0.2; }); }   // where two ponds join there is no shore
+      for (var i = 0; i < N; i++) {
+        var sand = tone(at(i, 0.4)[0], at(i, 0.4)[1]); if (under(at(i + 0.5, 0))) continue;
+        [[1.05, 0.88, mix(sand, col('#4a3f34'), 0.22), 0.034], [0.9, 0.0, sand, 0.036], [0.02, -0.09, col('#fff6e2'), 0.038], [-0.09, -0.95, mix(col('#6fbccb'), sand, 0.16), 0.036]].forEach(function (b) { bag.scrap([at(i, b[0]), at(i + 1.02, b[0]), at(i + 1.02, b[1]), at(i, b[1])], b[3], b[2]); });
+      }
+      for (i = 0; i < 5; i++) { var a = (i + r() * 0.6) / 5 * N, q = at(a, 0.42); if (!under(q)) bag.reeds(q[0], q[1], r, reed); }
+    });
+  }
+  Bag.prototype.reeds = function (x, z, r, tones) {
+    for (var i = 0; i < 9; i++) { var bx = x + (r() - 0.5) * 0.8, h = 0.45 + r() * 0.35, tip = [bx + (r() - 0.5) * 0.25, h, z + (r() - 0.5) * 0.1]; this.leaf([bx - 0.045, 0.03, z], [bx + 0.045, 0.03, z], tip, col(tones[i % 2])); if (i % 3 === 0) this.leaf([tip[0] - 0.05, h * 0.86, tip[2] + 0.02], [tip[0] + 0.05, h * 0.86, tip[2] + 0.02], [tip[0], h * 1.18, tip[2]], col(tones[2])); }
+  };
+  /** One standing scrap, lit like the ground; corners go anticlockwise as the camera sees them. */
+  Bag.prototype.leaf = function (a, b, c, color) {
+    var key = Math.floor(a[0] / CELL) + ',' + Math.floor(a[2] / CELL), out = this.cells[key] || (this.cells[key] = { p: [], n: [], c: [] });
+    [a, b, c].forEach(function (v, i) { var k = i === 2 ? 1.12 : 0.82; out.p.push(v[0], v[1], v[2]); out.n.push(0, 1, 0); out.c.push(color.r * k, color.g * k, color.b * k); });
+  };
+  /** Sanctuary keeps its own planting; it only wants its stones and ponds finished. */
+  function edges(world, look, ponds) { var bag = new Bag(); feet(bag, world, function () { return col(look.grass[0]); }); shores(bag, ponds, function () { return col(look.sand[0]); }, ['#6f9a45', '#8db653', '#8a5a34']); bag.build(world.scene); }
+
   // ------------------------------------------------------------------ the open Wildlands
   /** A slow wave over the map, 0..1: groups near each other get the same kind and colour. */
   function broad(x, z, k) { return (Math.sin(x * 0.17 + k * 1.7 + 1.3 * Math.sin(z * 0.11 + k)) + Math.sin(z * 0.15 - k * 0.9 + 1.1 * Math.sin(x * 0.09 + k * 2.1)) + 2) / 4; }
-  function choose(bag, set, name, x, z, r, n, ground) {
+  function choose(bag, set, name, x, z, r, n, ground, small) {   // small: a tight spot, so nothing long and a size down
     var kind = n % 3 === 1 ? set.anchors[Math.floor(broad(x, z, 5) * 2.999) % 2] : set.kinds[Math.min(set.kinds.length - 1, Math.floor(broad(x, z, 2) * set.kinds.length * 0.999 + (r() - 0.5) * 1.2 + 0.0001 < 0 ? 0 : broad(x, z, 2) * set.kinds.length * 0.999 + (r() - 0.5) * 1.2))];
-    bag.add({ kind: kind || set.kinds[0], x: x, z: z, set: set, name: name, bloom: Math.floor(broad(x + 40, z, 8) * 2.999), ground: ground, r: r });
+    if (small && kind === 'ribbon') kind = 'clover';
+    bag.add({ small: small, kind: kind || set.kinds[0], x: x, z: z, set: set, name: name, bloom: Math.floor(broad(x + 40, z, 8) * 2.999), ground: ground, r: r });
   }
   /** The colour of a wild meadow's flower: patches of one colour, from its region's own three. */
   function flowerAt(world, x, z) { var o = world._wild, G = root.CampaignWorldGround; return SETS[G.region((x - o.x) * PX, (z - o.z) * PX, 0.5)].blooms[Math.floor(broad(x * 3, z * 3, 4) * 2.999)]; }
   /** keep: [[x, z, clear]...] in tiles. caravan: [x, z] or null. */
-  function openLand(world, keep, caravan, meadow) {   // meadow: [[x, z]...] loose flowers
-    var G = root.CampaignWorldGround, o = world._wild, W = world.mapW, H = world.mapH, r = rng(808), bag = new Bag(), STEP = 3.3, n = 0;
+  function openLand(world, keep, caravan, meadow, ponds) {   // meadow: [[x, z]...] loose flowers
+    var G = root.CampaignWorldGround, o = world._wild, W = world.mapW, H = world.mapH, r = rng(11), bag = new Bag(), STEP = 3.45, n = 0;
     function wrong(x, z) {
       var i, a, k;
       if (x < 2 || z < 2 || x > W - 2 || z > H - 2 || world.isBlocked(x, z, 0.75)) return true;
@@ -192,6 +227,8 @@
       }
     }
     meadow.forEach(function (f) { bag.flower(f[0], f[1], col(flowerAt(world, f[0], f[1]))); });
+    function tone(key) { return function (x, z) { return G.groundAt((x - o.x) * PX, (z - o.z) * PX, key); }; }
+    feet(bag, world, tone('ground')); shores(bag, ponds, tone('light'), ['#6f9a45', '#8db653', '#8a5a34']);
     bag.build(world.scene); world.cover = bag.groups;
     return bag.groups;
   }
@@ -201,17 +238,18 @@
   function lawns(world, id, style, look, ground, keep) {
     var W = world.mapW, H = world.mapH, r = rng(hash(id) + 5), bag = new Bag(), set = townSet(id, style, look), base = col(ground), n = 0, STEP = 3.1;
     var stood = world.buildings.concat(world._popOnly || []), used = world._cityUsed || [];
-    function wrong(x, z) {
+    function wrong(x, z, rx, rz) {
       if (x < 1.5 || z < 1.5 || x > W - 1.5 || z > H - 1.2) return true;
-      for (var dx = -1.3; dx <= 1.31; dx += 0.65) for (var dz = -0.95; dz <= 0.96; dz += 0.63) { var k = world.kinds[Math.floor(z + dz) * W + Math.floor(x + dx)]; if (k !== 'grass' && k !== 'sand') return true; }
+      for (var dx = -rx; dx <= rx + 0.01; dx += rx / 2) for (var dz = -rz; dz <= rz + 0.01; dz += rz / 2) { var k = world.kinds[Math.floor(z + dz) * W + Math.floor(x + dx)]; if (k !== 'grass' && k !== 'sand') return true; }
       return stood.some(function (b) { return x > b.x0 - 1.1 && x < b.x1 + 1.1 && z > b.z0 - 0.9 && z < b.z1 + 1; }) || used.some(function (u) { return Math.abs(u[0] - x) < u[2] + 1 && Math.abs(u[1] - z) < u[2] + 0.8; }) ||
         world.circles.some(function (c) { return Math.hypot(c.x - x, c.z - z) < c.r + 0.6; }) || keep.some(function (q) { return Math.hypot(q[0] - x, q[1] - z) < q[2]; });
     }
-    for (var gz = 0; gz * STEP < H; gz++) for (var gx = 0; gx * STEP < W; gx++) for (var t = 0; t < 6; t++) {
-      var x = (gx + r()) * STEP, z = (gz + r()) * STEP;
-      if (wrong(x, z) || bag.groups.some(function (g) { return Math.hypot(g.x - x, g.z - z) < 2.5; })) continue;
-      choose(bag, set, id, x, z, r, n++, base); break;
+    for (var gz = 0; gz * STEP < H; gz++) for (var gx = 0; gx * STEP < W; gx++) for (var t = 0; t < 9; t++) {
+      var x = (gx + r()) * STEP, z = (gz + r()) * STEP, tight = t > 4;   // a wide lawn gets a full group, a verge a small one
+      if (wrong(x, z, tight ? 1.15 : 2, tight ? 1.05 : 1.9) || bag.groups.some(function (g) { return Math.hypot(g.x - x, g.z - z) < 2.5; })) continue;
+      choose(bag, set, id, x, z, r, n++, base, tight); break;
     }
+    feet(bag, world, function () { return base; });
     bag.build(world.scene); world.cover = bag.groups;
   }
 
@@ -244,9 +282,10 @@
     for (i = 0; i < 30; i++) { var u = r(); u = u * u * 3.4 + 0.25; chip(at(u, (r() - 0.5) * 2), H + u, 0.23 - u * 0.035 + r() * 0.04, 0.016 + i * 0.0002, mix(stone, col(dirt), 0.12 + u * 0.13 + r() * 0.12)); }
     for (i = 0; i < 26; i++) { z = 2.4 + r() * (AHEAD - 3); chip(at(z, (r() - 0.5) * 2), H + z, 0.05 + r() * 0.07, 0.016, r() < 0.6 ? pale : rut); }
     // groups, left and right in turn
-    for (i = 0, z = 1.3; z < AHEAD - 1.5; z += 0.95, i++) [0, 1].forEach(function (far) {
-      var side = (i % 2 ? 1 : -1) * (far ? -1 : 1), gx = at(z, side * (2.2 + r() * 0.5 + far * 2.1)), gz = H + z + far * 0.4;
-      if (gz - H < 1.2 || world.trees.some(function (t) { return Math.hypot(t.x - gx, t.z - gz) < 0.7; })) return;
+    for (i = 0, z = 1.3; z < AHEAD - 1.5; z += z < 4 ? 0.8 : 1.05, i++) [0, 1].forEach(function (far) {
+      var side = (i % 2 ? 1 : -1) * (far ? -1 : 1), gx = at(z, side * (2.2 + r() * 0.5 + far * 2.1)), gz = H + z + far * 0.4, stem = function (t) { return Math.hypot(t.x - gx, t.z - gz) < 0.7; };
+      if (world.trees.some(stem)) gx += side * 1.3;   // step round a tree
+      if (gz - H < 1.2 || world.trees.some(stem)) return;
       choose(bag, set, o.id, gx, gz, r, i + far, z < 2.4 ? col(o.ground) : out);
     });
     bag.build(world.scene); world.apron = bag.groups;
@@ -273,5 +312,5 @@
     return g;
   }
 
-  root.CampaignGroundCover = { SETS: SETS, shapes: shapes, openLand: openLand, lawns: lawns, apron: apron, roadX: roadX, flowerGeometry: flowerGeometry };
+  root.CampaignGroundCover = { SETS: SETS, shapes: shapes, openLand: openLand, edges: edges, lawns: lawns, apron: apron, roadX: roadX, flowerGeometry: flowerGeometry };
 })(window);

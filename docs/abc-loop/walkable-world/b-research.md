@@ -37,3 +37,16 @@ I did not repeat A's reading on the five games: the paper-map round covered them
 
 ## Open contradictions with A
 None that block the build.
+
+# Round 2 research (B's own searches)
+
+| Concept | A's position | What I found | Verdict |
+|---|---|---|---|
+| Group ground detail, leave rests | Three to eleven groups a screen, never even sprinkling | Environment artists say the same: clumps guide the eye, the empty part between them matters ([80.lv](https://80.lv/articles/environment-art-tips-from-anthony-vaccaro/), [scatter notes](https://decnet-games.github.io/AI-Level-Scatter-Doc/docs/features/ai-storytelling-feel.html)) | Agrees |
+| Layers by lightness, checked in grey | Lab distance targets plus a grey look | Most readability failures are failures of value; check without colour ([Game Developer](https://gamedeveloper.com/design/how-to-reduce-visual-confusion-in-your-game), [Bugnet](https://bugnet.io/blog/readable-game-art-why-clarity-beats-detail)) | Agrees |
+| Marks under things | Dark foot under rocks | Decals at the base of objects and at joins are the cheap place to spend detail ([pipeline notes](https://www.strayspark.studio/blog/environment-art-pipeline-megascans-nanite)) | Agrees |
+| Reduced motion | Only Gloamwood's glow may change, at once | WCAG 2.3.3 covers movement set off by the user; an instant change of state is an accepted stand-in ([W3C](https://w3.org/WAI/WCAG21/Understanding/animation-from-interactions)) | Agrees |
+| Fading what hides the player | Fade the tree | Usual form is a line or capsule between camera and player with an inner and outer radius ([Godot Shaders](https://godotshaders.com/shader/camera-occlusion-dither/), [Unreal forum](https://forums.unrealengine.com/t/3d-capsule-cone-mask-in-material-solution-for-seeing-through-obstacles/90335)) | Agrees; ours is the same shape with one fade a tree |
+| Texture count | A growing count is a leak | New to A: the three.js manual says some textures stay after a clean-up and are reused, so only growth that never levels off counts ([manual](https://threejs.org/manual/en/cleanup)) | New: test for levelling off, not for zero |
+
+No contradiction with A this round. Limit of the evidence: these are practitioner articles and forum posts, not studies, apart from the W3C page.

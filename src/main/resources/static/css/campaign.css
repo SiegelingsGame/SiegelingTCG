@@ -1702,6 +1702,13 @@ html.cm-no-minimap .cm-road-map { --hud-mini-w: 0px; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cm-hud-top .cm-road-hud p[hidden] { display: none; }
+/* Smallest phones: the minimap leaves the bar too narrow for a place name beside the gold, so the gold goes under it. */
+@media (max-width: 350px) {
+  .cm-hud-top .cm-road-hud { grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
+  .cm-hud-top .cm-road-hud strong { white-space: normal; overflow: visible; }
+  .cm-hud-top .cm-road-hud span { grid-column: 1; justify-self: start; }
+  .sn-flank.cm-dock-flank.is-gold .cm-flank-ico { display: none; }   /* with it, "The Wildlands" lost its end */
+}
 .cm-hud-top .cm-hud-party { position: static; }
 .cm-hud-top .cm-hud-party[hidden] { display: none; }
 .cm-hud-top .cm-hud-card {

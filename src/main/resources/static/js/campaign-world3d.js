@@ -1131,6 +1131,7 @@
     this.crystals = [];
     this.popups = [];
     this.doors = [];
+    this._loose = []; this._meadow = [];
     this._arenaAt = null;
     this._circus = null; this._circTile = {};   // only loadArea's walled city sets a round plaza   // paper doors that swing open as Bob comes near (_stepDoors)
     this.paperSpin = [];
@@ -1149,6 +1150,7 @@
 
   World3D.prototype._disposeScene = function () {
     if (!this.scene) return;
+    var spare = this._spareTex = this._spareTex || {};
     this.scene.traverse(function (o) {
       if (o.geometry) o.geometry.dispose();
       [].concat(o.material || [], o.customDepthMaterial || []).forEach(function (m) {
@@ -1156,6 +1158,7 @@
         ['map', 'emissiveMap'].forEach(function (k) {
           if (m[k] && !(m[k].userData && m[k].userData.shared)) m[k].dispose();
         });
+        if (m.map && m.map.userData.lent) { var k = m.map.userData.atlas, q = spare[k] = spare[k] || []; if (q.indexOf(m.map) < 0) q.push(m.map); }
         m.dispose();
       });
     });
@@ -1303,7 +1306,7 @@
           banks.push([p[0] + 0.5 + n[0] * 0.46, p[1] + 0.5 + n[1] * 0.46, n[2]]);
         });
       });
-      if (banks.length) {
+      if (banks.length && !(this._soft && root.CampaignGroundCover)) {   // otherwise the ground cover lays a shore over the steps
         var bm = new THREE.InstancedMesh(bankG, bankM, banks.length), q = new THREE.Quaternion();
         banks.forEach(function (b, i) {
           q.setFromAxisAngle(V3(0, 1, 0), b[2] ? Math.PI / 2 : 0);
@@ -2412,6 +2415,12 @@
       }
       return;
     }
+    var C=root.CampaignCity, id=this.L.cityId;
+    if (C && token!=='K' && token!=='S') {
+      var P=new C.Card();
+      if (token==='B') { C.burrow(P,id,x+1.63,z-1.4); this._solidRect(x+1.0,z-2,x+2.5,z-.89); } else C.waypoint(P,id,x+1.45,z-1.30);
+      P.mesh(this.scene).name='town-stop'; return;
+    }
     var kit=new KitMesh();
     if (token==='K'||token==='S') {
       [-1,1].forEach(function (side) {
@@ -2960,11 +2969,11 @@
     if (!spots.length) return;
     var S = this.scene, L = this.L, rnd = this.rnd, self = this;
     var SEG = 6;
-    var segG = new THREE.CylinderGeometry(0.09, 0.12, 0.42, 6);
+    var segG = new THREE.CylinderGeometry(0.09, 0.12, 0.42, 6, 1, true);
     var trunks = new THREE.InstancedMesh(segG, new THREE.MeshLambertMaterial({ map: this.trunkTexture }), spots.length * SEG);
     var fronds = new THREE.InstancedMesh(frondGeo(), new THREE.MeshLambertMaterial({ map: this.frondTexture, alphaTest: 0.5, side: THREE.DoubleSide }), spots.length * 8);
     fronds.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.frondTexture, alphaTest: 0.5 });
-    var nuts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshLambertMaterial({ color: col('#6a4a2a') }), spots.length * 3);
+    var nuts = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshLambertMaterial({ color: col('#6a4a2a'), flatShading: true }), spots.length * 3);
     var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0);
     var ti = 0, fi = 0, ni = 0;
     spots.forEach(function (s) {
@@ -3020,18 +3029,19 @@
   };
 
   /** Chunky leaf trees (AnimeVs addTrees) or stacked pines for frost. */
-  World3D.prototype._leafTrees = function (spots, pine) {
+  World3D.prototype._leafTrees = function (spots, pine, far) {   // far: the wood past the map's edge, cut with fewer folds
     if (!spots.length) return;
     var S = this.scene, L = this.L, rnd = this.rnd, self = this;
     // Folded-paper canopies: a felt-grey texture (tinted per tree) on 12-faced balls, flat-shaded so every fold shows.
-    var leafTex = canvasTex(16, 16, function (g, w, h) {
+    var leafTex = this._leafTex || (this._leafTex = canvasTex(16, 16, function (g, w, h) {
       var r = rng(5);
       g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, h);
       fibres(g, w, h, r, ['#f2f2f2', '#d8d8d8', '#ffffff', '#cccccc'], 40, 2.2, 0.6);
-    });
-    var trunkG = new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6);
+    }));
+    leafTex.userData.shared = true;   // the same felt in every place; disposed with a scene, the shadow pass uploaded it once more and nothing freed it
+    var trunkG = new THREE.CylinderGeometry(0.14, 0.22, 1.4, 6, 1, true);   // open ends: both are hidden, and a forest has hundreds
     trunkG.translate(0, 0.7, 0);
-    var blobG = pine ? new THREE.ConeGeometry(1, 1.2, 6, 1, true) : new THREE.DodecahedronGeometry(1, 0);
+    var blobG = pine ? new THREE.ConeGeometry(1, 1.2, 6, 1, true) : far ? new THREE.IcosahedronGeometry(1.06, 0) : new THREE.DodecahedronGeometry(1, 0);
     var per = pine ? 3 : 4;
     var trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: col(L.trunk) }), spots.length);
     var blobs = new THREE.InstancedMesh(blobG, new THREE.MeshLambertMaterial({ map: leafTex, flatShading: true }), spots.length * per);
@@ -3081,7 +3091,7 @@
       this._palms(spots.filter(function (s, i) { return i % 3 !== 0; }));
       this._leafTrees(spots.filter(function (s, i) { return i % 3 === 0; }).map(function (s) { return [s[0], s[1], 2.2, false]; }), false);
     } else {
-      this._leafTrees(spots, kind === 'pine');
+      this._leafTrees(spots, kind === 'pine', true);
     }
   };
 
@@ -3153,9 +3163,12 @@
       // Atlas frame: one texture per actor, only its UV window changes (no material rebuild, no extra GPU upload).
       var own = a.own;
       if (!own || own.userData.atlas !== tex.userData.atlas) {
-        own = a.own = tex.clone();
+        // Windows are lent from one scene to the next: a new clone per actor per load was never let go.
+        var spare = (this._spareTex = this._spareTex || {})[tex.userData.atlas];
+        own = a.own = (spare && spare.pop()) || tex.clone();
+        own.userData.lent = true;
         own.userData.shared = true;
-        own.needsUpdate = true;
+        if (!own.version) own.needsUpdate = true;
         a.mesh.material.map = own;
         if ('emissiveMap' in a.mesh.material) a.mesh.material.emissiveMap = own;
         a.mesh.material.needsUpdate = true;
@@ -3545,11 +3558,11 @@
       var self = this;
       rocks.forEach(function (r, k) {
         var rq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3));
-        m4.compose(V3(r[0], r[2] * 0.5, r[1]), rq, V3(r[2] * 1.2, r[2] * 0.8, r[2]));
+        m4.compose(V3(r[0], r[2] * 0.42, r[1]), rq, V3(r[2] * 1.2, r[2] * 0.8, r[2]));
         rm.setMatrixAt(k, m4); rm.setColorAt(k, col(pick(rnd, ['#9a948a', '#8a847a', '#aaa498'])));
         if (r[2] > 0.3) self.circles.push({ x: r[0], z: r[1], r: r[2] });
       });
-      rm.castShadow = rm.receiveShadow = true; S.add(rm);
+      rm.castShadow = rm.receiveShadow = true; S.add(rm); this._loose = rocks;   // the ground cover lays a dark foot under each
     }
   };
 
@@ -4205,13 +4218,13 @@
       if (area.spawn) keep.push([area.spawn[0] / S, area.spawn[1] / S, 1.6]);
       if (this._wild) {
         var post = aactors.filter(function (a) { return a.act === 'realms'; })[0];
-        Cover.openLand(this, keep.concat(this.pois.map(function (o) { return [o.x, o.z, 4.4]; })), post ? [post.x / S, post.y / S] : null, this._meadow || []);
+        Cover.openLand(this, keep.concat(this.pois.map(function (o) { return [o.x, o.z, 4.4]; })), post ? [post.x / S, post.y / S] : null, this._meadow, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
       } else if (gateX != null) {
         var realm = L.cityId || (root.CampaignWayside.HAMLETS[area.id] || {}).style, style = L.cityId ? root.CampaignCity.STYLE[L.cityId] : root.CampaignWayside.hamletStyle(area.id);
         var lawn = area.atlas ? root.CampaignAdventureMap.ATLAS_GROUND[area.id][0] : L.grass[0];
         if (area.atlas) Cover.lawns(this, area.id, style, L, lawn, keep);
         Cover.apron(this, { id: area.id, realm: realm, style: style, look: L, ground: lawn, gate: gateX, felt: this._stock.felt, kraft: this._stock.kraft, paving: L.stone[0] });
-      }
+      } else Cover.edges(this, L, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
     }
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
@@ -4639,8 +4652,9 @@
       var gap = td.z - target.z, along = gap / (offset.z || 1);
       var across = Math.abs(td.x - target.x - offset.x * along);
       var height = target.y + offset.y * along;
-      var cut = smooth(gap, 0, 0.65) * (1 - smooth(along, 0.85, 1)) *
-        (1 - smooth(across, 0.6 * td.size, 1.5 * td.size)) * (1 - smooth(height, 1.3 * td.size, 2.9 * td.size));
+      // whole wherever any of the crown can stand over him (it reaches 1.3 sizes out and 3 up); target is half a tile in front of him, so gap starts below 0
+      var cut = smooth(gap, -0.45, -0.1) * (1 - smooth(along, 0.85, 1)) *
+        (1 - smooth(across, 1.05 * td.size, 1.6 * td.size)) * (1 - smooth(height, 2.5 * td.size, 3.3 * td.size));
       var want = 0.68 * cut;
       td.fade = td.fade || 0;
       if (td.fade === want || (!td.ghost && want < 0.01)) return;
@@ -4675,7 +4689,8 @@
   };
 
   World3D.prototype._labels = function (px, pz, nearId) {
-    var w = this._w, h = this._h, cam = this.camera, v = V3(0, 0, 0);
+    var w = this._w, h = this._h, cam = this.camera, v = V3(px, 0, pz).project(cam), feet = (1 - v.y) * h / 2, bobX = (v.x + 1) * w / 2;
+    var head = (1 - v.set(px, 2.15, pz).project(cam).y) * h / 2;
     this.buildings.forEach(function (b) {
       if (!b.el) return;
       var dx = b.cx - px, dz = b.cz - pz, dist = Math.sqrt(dx * dx + dz * dz);
@@ -4688,7 +4703,10 @@
       // A name whose place is on screen is read whole: it slides in from the edge rather than losing its end.
       var lx = (v.x + 1) * w / 2, half = (b.elW || (b.elW = b.el.offsetWidth)) / 2 + 4;
       if (lx > 0 && lx < w && half * 2 < w) lx = Math.max(half, Math.min(w - half, lx));
-      b.el.style.transform = 'translate(' + lx.toFixed(1) + 'px,' + ((1 - v.y) * h / 2).toFixed(1) + 'px) translate(-50%,-100%)';
+      // A way out's name hangs low, right where Bob arrives: it goes over his head instead of over his face.
+      var ly = (1 - v.y) * h / 2;
+      if (Math.abs(lx - bobX) < half + 8 && ly > head && ly - (b.elH || (b.elH = b.el.offsetHeight)) < feet) ly = head;
+      b.el.style.transform = 'translate(' + lx.toFixed(1) + 'px,' + ly.toFixed(1) + 'px) translate(-50%,-100%)';
     });
   };
 
@@ -4899,7 +4917,7 @@
     });
 
     this._paperUpdate(px, pz, now);
-    if (this.cityMoves.length && !this._pop && !this._still) root.CampaignCity.step(this, now);
+    if (this.cityMoves.length && !this._pop) root.CampaignCity.step(this, now);
     this._stepAmbush(now);
     this._stepDoors(px, pz, dt);
     this._labels(px, pz, state.nearId);

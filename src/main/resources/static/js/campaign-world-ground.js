@@ -79,7 +79,7 @@
     return 'home';
   }
   /** The ground's colour at a spot as it is printed (THREE.Color), so scraps laid on it can be mixed toward it. */
-  function groundAt(px, py) { var c = blend(weights(px, py), 'ground'); return new THREE.Color(c[0] * WILD_TONE[0], c[1] * WILD_TONE[1], c[2] * WILD_TONE[2]); }
+  function groundAt(px, py, key) { var c = blend(weights(px, py), key || 'ground'); return new THREE.Color(c[0] * WILD_TONE[0], c[1] * WILD_TONE[1], c[2] * WILD_TONE[2]); }
 
   var VERT = 'varying vec2 vGround;\n';
   var FRAG = [

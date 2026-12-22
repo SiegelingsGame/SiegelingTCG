@@ -21,6 +21,8 @@ const shots = [
   ...KINDS.map((k, i) => ['in-' + k + '-' + REALMS[i], { area: REALMS[i], interior: REALMS[i] + '-' + k }, 'spawn']),
   ...KINDS.map((k, i) => ['in-' + k + '-' + REALMS[i + 4], { area: REALMS[i + 4], interior: REALMS[i + 4] + '-' + k }, 'spawn']),
   ...(only && only.includes('hamlet-') ? ['dewmoor', 'fernhollow', 'crossgate', 'windrow', 'pinecrest', 'ashgrove', 'tinker', 'harrow', 'mossbank', 'galemoor', 'cinderrest', 'frostpine'] : ['dewmoor', 'windrow', 'pinecrest', 'ashgrove']).map(id => ['hamlet-' + id, { area: 'wildlands', interior: id }, 'spawn']),
+  // EXTRA=shadow:900:1500,fire:700:1200 stands Bob anywhere (area, then map pixels)
+  ...(process.env.EXTRA || '').split(',').filter(Boolean).map(e => e.split(':')).map(([a, x, y]) => ['at-' + [a, x, y].filter(Boolean).join('-'), { area: a }, y ? [+x, +y] : x]),   // or a pin's letter, fire:D for the temple
   ['cave-hollow-gaze', { area: 'wildlands', interior: 'hollow-gaze' }, 'spawn']
 ].filter(([n]) => !fs.existsSync(path.join(out, n + '.png')))   // resumable: delete a picture to retake it
   .filter(([n]) => !only || only.split(',').some(o => n.includes(o)));
@@ -55,7 +57,7 @@ const shots = [
         const load = Math.round(performance.now() - t0);
         const pins = area.atlas && area.atlas.pins;
         const S = 40, origin = w3.origin || { x: 0, z: 0 };   // AREA_PX in campaign-world3d.js
-        let p = at === 'city' ? (pins && (pins.C || pins.city)) || ELDER_CENTRE : at === 'centre' ? [area.width / 2, area.height * .55] : at === 'spawn' ? null : at;
+        let p = at === 'city' ? (pins && (pins.C || pins.city)) || ELDER_CENTRE : at === 'centre' ? [area.width / 2, area.height * .55] : at === 'spawn' ? null : pins && pins[at] ? [pins[at][0], pins[at][1] + 40] : at;
         if (p && at === 'city' && !Array.isArray(p)) p = [p.x, p.y];
         const pos = p ? { x: p[0] / S + origin.x, z: p[1] / S + origin.z } : { x: w3.spawn.x, z: w3.spawn.z };
         const info = w3.renderer && w3.renderer.info;

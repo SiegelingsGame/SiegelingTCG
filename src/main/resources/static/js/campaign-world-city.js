@@ -158,7 +158,8 @@
       P.add(new THREE.CylinderGeometry(0.5, 1.75, 0.7, 4, 1, false, Math.PI / 4), '#a8332a', 0, 2.94, 0.8, null, { scale: [1, 1, 0.72] }); P.box(2.62, 0.1, 1.9, 0, 2.55, 0.8, CREAM); P.box(0.9, 0.16, 0.5, 0, 3.26, 0.8, '#c8452f');
       doorway(P, 0, 1.44, 1.24, 0.66, 0.98, CREAM, '#ffc66a');
       return { door: [0, 1.44, 1.42, 0.66, 0.94], leaf: '#8f3a2a', crest: [0, 0.62, 2.5, 0.01], moves: [{ at: [0, y + 0.5, -0.35], make: function (Q) { [[0, 0, 0, 0.42], [0.42, 0.28, 0.05, 0.34], [-0.34, 0.32, 0, 0.32], [0.12, 0.55, 0, 0.36]].forEach(function (b) { Q.ball(b[3], b[0], b[1], b[2], '#f6e8dc', null, { fine: 1 }); }); },
-        step: function (g, t) { g.position.y = Math.sin(t * 0.9) * 0.08; g.rotation.y = Math.sin(t * 0.4) * 0.3; } }] };
+        step: function (g, t) { g.position.y = Math.sin(t * 0.9) * 0.08; g.rotation.y = Math.sin(t * 0.4) * 0.3; } }, { at: [0, 4.6, 0.3], notice: 1.2, make: function (Q) { Q.add(new THREE.TorusGeometry(0.55, 0.17, 6, 12), '#fff3e0', 0, 0, 0, [1.25, 0, 0], { glow: 1 }); },
+        step: function (g, t, k) { g.visible = k >= 0; if (k < 0) return; var u = 1 - (1 - k) * (1 - k); g.position.y = u * 1.7; g.scale.setScalar(Math.max(0.01, k < 0.75 ? 0.35 + u * 0.95 : (1 - k) * 4 * 1.25)); } }] };
     },
     earth: function (P, S) {
       var bark = '#7d5738', dark = '#5f4029';
@@ -267,7 +268,10 @@
       P.can(0.95, 0.78, 1.85, 0, 0.3, -0.05, '#54427f', 8); hood(0, -0.05, 1.85, 1.02, ['#c4b2f0', '#c4b2f0', '#8f79cc', '#8f79cc', '#6d57ae']);
       doorway(P, 0, 0.42, 0.7, 0.76, 1.12, '#d9cdf2', '#ffb648'); [-1, 1].forEach(function (s) { win(P, s * 1.6, 0.62, 0.32, 0.22, 0.4, S.glow); P.box(0.08, 1.15, 0.08, s * 1.12, 0.1, 1.45, '#3a2c56'); P.can(0.16, 0.16, 0.32, s * 1.12, 1.2, 1.45, '#ffb648', 6, null, { glow: 1.25 }); P.can(0.24, 0.03, 0.16, s * 1.12, 1.52, 1.45, '#3a2c56', 6); });
       P.slab(crescent(0.62), 0.12, '#ffd67a', 1.65, 4.3, -1.1, [0, 0, 0.3], { glow: 2 });
-      return { door: [0, 0.42, 0.88, 0.76, 1.08], leaf: '#3a2c60', crest: [0, 2.2, 1.06, 0.3], moves: [{ at: [0.72, 2.0, 0.95], make: function (Q) { Q.box(0.03, 0.4, 0.03, 0, -0.4, 0, '#e0a53c', null, { ink: false }); Q.box(0.3, 0.42, 0.3, 0, -0.82, 0, '#ffb23c', null, { glow: 1.3 }); Q.can(0.28, 0.05, 0.16, 0, -0.42, 0, '#d8963a', 4, [0, 0.785, 0]); }, step: function (g, t) { g.rotation.z = Math.sin(t * 1.2) * 0.18; } }] };
+      return { door: [0, 0.42, 0.88, 0.76, 1.08], leaf: '#3a2c60', crest: [0, 2.2, 1.06, 0.3], moves: [{ at: [0.72, 2.0, 0.95], make: function (Q) { Q.box(0.03, 0.4, 0.03, 0, -0.4, 0, '#e0a53c', null, { ink: false }); Q.box(0.3, 0.42, 0.3, 0, -0.82, 0, '#ffb23c', null, { glow: 1.3 }); Q.can(0.28, 0.05, 0.16, 0, -0.42, 0, '#d8963a', 4, [0, 0.785, 0]); }, step: function (g, t) { g.rotation.z = Math.sin(t * 1.2) * 0.18; } }].concat([[-1.12, 1.36, 1.45], [1.12, 1.36, 1.45], [0.72, 1.42, 0.95]].map(function (at, i) {   // the lanterns swell in turn and stay lit while he is there
+        return { at: at, glow: true, make: function (Q) { Q.ball(0.27, 0, 0, 0, '#ffd070', null, { fine: 1, glow: 1.5 }); Q.ball(0.4, 0, 0, -0.1, '#ff9f3a', null, { fine: 1, glow: 1 }); }, step: function (g, t, k, near, still) {
+          var m = g.userData; if (near && m.since == null) m.since = t; if (!near) m.since = null; var u = !near ? 0 : still ? 1 : Math.max(0, Math.min(1, (t - m.since - i * 0.25) / 0.5)); g.visible = u > 0; g.scale.setScalar(0.4 + 0.6 * u * (2 - u) + (still ? 0 : Math.sin(u * 3.1416) * 0.3)); } };
+      })) };
     },
     psychic: function (P, S) {
       P.can(2.3, 2.25, 0.2, 0, 0, 0, '#f6e6f6', 12); P.can(2.05, 2.0, 0.72, 0, 0.2, -0.05, '#c69ade', 12); P.can(2.12, 2.12, 0.12, 0, 0.9, -0.05, '#fff2fa', 12);
@@ -287,7 +291,7 @@
       [[-1.85, 1.35, 0.42, 0.75], [-1.4, 1.75, 0.34, 0.55], [1.5, 1.7, 0.36, 0.6], [1.95, 1.2, 0.44, 0.8], [2.1, 0.5, 0.36, 0.6], [2.0, -0.5, 0.4, 0.7]].forEach(function (s, i) { P.slab(arch(s[2], s[3]), 0.18, i % 2 ? '#e2dae6' : '#c9bfd0', s[0], 0.12, s[1], [0, i * 0.4 - 0.8, i % 2 ? 0.08 : -0.06]); P.can(0.07, 0.1, 0.06, s[0] + 0.05, 0.12, s[1] + 0.32, '#e08a3c', 6, null, { glow: 1.2, ink: false }); });
       P.can(0.26, 0.14, 2.3, -1.95, 0.1, -0.4, '#7a6c80', 6, [0, 0, 0.05]); [[-0.6, 0.3, 1.0, 1.95], [0.55, -0.25, 0.9, 2.1], [-0.25, 0.1, 1.0, 2.3], [-0.9, 0.35, 0.6, 1.6]].forEach(function (b) { P.can(0.09, 0.03, b[2], -1.95 - b[1], b[3], -0.4, '#7a6c80', 5, [0, 0, -b[0] * 1.15]); });
       [[-1.55, 3.0], [-2.35, 2.95], [-1.9, 3.35]].forEach(function (l) { P.ball(0.2, l[0], l[1], -0.35, '#e0a05a'); });
-      return { door: [0, 0.36, 1.48, 0.72, 0.98], leaf: '#4d5f68', crest: [0, 1.62, 1.44, 0.26], moves: [{ at: [0, 3.05, 0.45], make: function (Q) { Q.box(0.1, 0.25, 0.1, 0, -0.25, 0, '#54465f'); Q.add(lathe([[0.02, 0.98], [0.34, 0.94], [0.44, 0.7], [0.5, 0.35], [0.74, 0]], 12), '#e6b648', 0, -1.2, 0, null, { tones: ['#f0c65c', '#f0c65c', '#d8a03c', '#d8a03c'] }); Q.can(0.78, 0.78, 0.09, 0, -1.26, 0, '#f6d880', 12); Q.ball(0.15, 0, -1.34, 0, '#8a5a2c'); }, step: function (g, t) { g.rotation.z = Math.sin(t * 1.0) * 0.13; } }] };
+      return { door: [0, 0.36, 1.48, 0.72, 0.98], leaf: '#4d5f68', crest: [0, 1.62, 1.44, 0.26], moves: [{ at: [0, 3.05, 0.45], make: function (Q) { Q.box(0.1, 0.25, 0.1, 0, -0.25, 0, '#54465f'); Q.add(lathe([[0.02, 0.98], [0.34, 0.94], [0.44, 0.7], [0.5, 0.35], [0.74, 0]], 12), '#e6b648', 0, -1.2, 0, null, { tones: ['#f0c65c', '#f0c65c', '#d8a03c', '#d8a03c'] }); Q.can(0.78, 0.78, 0.09, 0, -1.26, 0, '#f6d880', 12); Q.ball(0.15, 0, -1.34, 0, '#8a5a2c'); }, notice: 1.6, shown: true, step: function (g, t, k) { g.rotation.z = Math.sin(t * 1.0) * 0.13 + (k < 0 ? 0 : Math.sin(k * 12.566) * 0.42 * (1 - k)); } }] };
     }
   };
 
@@ -316,7 +320,8 @@
     (made.moves || []).forEach(function (mv) {
       var home = new THREE.Group(), Q = new Card(); home.position.set(mv.at[0], mv.at[1], mv.at[2]); g.add(home);
       mv.make(Q); var m = Q.mesh(home); m.name = 'landmark-move'; parts.push(m);
-      world.cityMoves.push({ g: home, home: home.position.clone(), step: mv.step });
+      if (mv.notice || mv.glow) home.visible = !!mv.shown;
+      world.cityMoves.push({ g: home, home: home.position.clone(), step: mv.step, notice: mv.notice, glow: mv.glow, door: { x: at.x, z: at.z + 0.6 } });
     });
     world.circles.push({ x: x, z: z, r: 2.4 });
     var e = world._register({ id: defId }, parts, [x - 2.4, z - 2.3, x + 2.4, z + 2.3, 5.1], [x, z + 3.1]);
@@ -324,10 +329,22 @@
     return e;
   }
 
-  /** Small movements, one per landmark; still under reduced motion (campaign-world3d.js does not call this then). */
+  var NEAR = 3, REST = 8;   // tiles from a landmark's doorstep at which it notices Bob, and the seconds before it does so again
+  /**
+   * Small movements, one per landmark. Three also notice Bob (`notice`: how many seconds it lasts) when he steps up to the
+   * door: step gets k, 0 to 1 through that moment, or -1. Under reduced motion only a `glow` piece may change, at once.
+   */
   function step(world, now) {
+    var t = now / 1000, still = world._still, bob = world.actors.player && world.actors.player.mesh.position;
     (world.cityMoves || []).forEach(function (m) {
-      var p = m.g.position; p.set(0, 0, 0); m.step(m.g, now / 1000); p.add(m.home);
+      if (still && !m.glow) return;
+      var k = -1, near = !!bob && !!m.door && Math.hypot(bob.x - m.door.x, bob.z - m.door.z) < NEAR;
+      if (m.notice) {
+        if (near && !m.near && (m.at == null || t - m.at > REST)) m.at = t;
+        if (m.at != null && t - m.at < m.notice) k = (t - m.at) / m.notice;
+      }
+      m.near = near;
+      var p = m.g.position; p.set(0, 0, 0); m.step(m.g, t, k, near, still); p.add(m.home);
     });
   }
 
@@ -585,6 +602,36 @@
   }
 
   /** The Legendary temple: the same steps, door and footprint as before, in the realm's stone, under the realm's own roof. */
+  /* One thing of the realm's own over each temple door, from the same family as its landmark. (P, S, y, z): the foot of the piece. */
+  function fan(P, n, spread, fn) { for (var i = 0; i < n; i++) { var u = n > 1 ? i / (n - 1) - 0.5 : 0; fn(u * spread, i, u); } }
+  var OVER_DOOR = {
+    fire: function (P, S, y, z) { [[-0.55, 0.75, 0.16], [0.55, 0.75, -0.16], [0, 1.25, 0]].forEach(function (f, i) { P.poly([[-0.3, 0], [0.3, 0], [0.34, 0.35 * f[1]], [0.05, f[1]], [-0.3, 0.45 * f[1]]], 0.1, i < 2 ? '#ff7a26' : '#ffa53a', f[0], y, z, [0, 0, f[2]], { glow: 0.9 }); }); P.poly([[-0.16, 0], [0.16, 0], [0, 0.6]], 0.06, '#ffe08a', 0, y, z + 0.1, null, { glow: 1, ink: false }); },
+    earth: function (P, S, y, z) { fan(P, 7, 2.5, function (a, i) { P.poly([[-0.05, 0], [0.05, 0], [0.2, 0.7], [0, 1.2], [-0.2, 0.7]], 0.05, i % 2 ? '#6fa044' : '#8fbf56', 0, y - 0.05, z + i * 0.012, [0, 0, -a]); }); P.ball(0.2, 0, y + 0.1, z + 0.12, '#d8452f', null, { fine: 1 }); },
+    ice: function (P, S, y, z) { fan(P, 7, 2.1, function (x, i, u) { var h = 1.25 - Math.abs(u) * 1.5; P.can(0.17, 0.01, h, x, y - 0.02, z, i % 2 ? '#bfe4f8' : '#e9f7ff', 4, [0, 0.785, -x * 0.14]); }); fan(P, 9, 2.3, function (x, i) { P.can(0.005, 0.05, 0.22 + (i % 3) * 0.09, x, 1.92 - (i % 3) * 0.09, z + 0.42, '#d9f0fb', 4, null, { ink: false }); }); },
+    wind: function (P, S, y, z) { P.box(0.08, 1.55, 0.08, 0.1, y - 0.1, z, S.wood); P.poly([[0, 0], [0, 1.35], [-1.15, 0.12]], 0.05, S.cloth, 0.05, y + 0.08, z); P.poly([[0, 0], [0.75, 0.1], [0, 1.05]], 0.05, CREAM, 0.18, y + 0.08, z); },
+    water: function (P, S, y, z) { fan(P, 7, 2.3, function (a, i) { P.poly([[-0.07, 0], [0.07, 0], [0.24, 0.95], [0.12, 1.12], [-0.12, 1.12], [-0.24, 0.95]], 0.09, i % 2 ? '#fdeadb' : '#f28d72', 0, y - 0.05, z - Math.abs(a) * 0.05, [0, 0, -a]); }); P.ball(0.17, 0, y + 0.06, z + 0.16, '#ffffff', null, { fine: 1 }); },
+    metal: function (P, S, y, z) { P.slab(arch(1.7, 0.95), 0.14, '#c4cccb', 0, y - 0.1, z); P.slab(arch(1.05, 0.62), 0.06, '#d8803c', 0, y - 0.1, z + 0.13); fan(P, 7, 2.9, function (a) { P.add(new THREE.BoxGeometry(0.24, 0.26, 0.14), '#aab4b4', Math.sin(a) * 0.98, y - 0.05 + Math.cos(a) * 0.98, z + 0.07, [0, 0, -a]); }); },
+    electric: function (P, S, y, z) { P.can(0.12, 0.09, 1.15, 0, y - 0.05, z, '#e6e3f2', 6); [0.22, 0.52, 0.8].forEach(function (h, i) { P.add(new THREE.TorusGeometry(0.46 - i * 0.1, 0.07, 5, 12), '#f2c230', 0, y + h, z, [1.35, 0, 0], { ink: false, glow: 0.7 }); }); P.ball(0.17, 0, y + 1.22, z, '#fff08a', null, { fine: 1, glow: 1.2 }); },
+    poison: function (P, S, y, z) { P.can(0.62, 0.62, 0.12, 0, y - 0.04, z, '#8a5a36', 10); P.add(lathe([[0.55, 0], [0.56, 0.4], [0.42, 0.8], [0.03, 1.02]], 10), '#c4ecb8', 0, y + 0.06, z, null, { tones: ['#bfeab4', '#bfeab4', '#dcf7d1', '#dcf7d1'] }); P.ball(0.11, 0, y + 1.12, z, '#c06ab4', null, { fine: 1 }); },
+    light: function (P, S, y, z) { fan(P, 9, 2.9, function (a, i) { var L = i % 2 ? 0.95 : 1.25; P.poly([[-0.13, 0.5], [0.13, 0.5], [0, L]], 0.06, i % 2 ? '#fff0b8' : '#f6b83c', 0, y - 0.08, z, [0, 0, -a], { glow: 0.9 }); }); P.slab(arch(1.05, 0.55), 0.12, '#ffd84a', 0, y - 0.08, z, null, { glow: 0.95 }); },
+    shadow: function (P, S, y, z) { P.slab(crescent(0.62), 0.12, '#ffd67a', 0, y + 0.62, z, [0, 0, 0.5], { glow: 1.5 }); [-1, 1].forEach(function (s) { P.box(0.03, 0.3, 0.03, s * 0.9, y - 0.2, z + 0.35, S.wood); P.box(0.22, 0.3, 0.2, s * 0.9, y - 0.48, z + 0.35, '#ffb23c', null, { glow: 1.1 }); }); },
+    psychic: function (P, S, y, z) { P.add(new THREE.OctahedronGeometry(0.52), '#fff', 0, y + 0.72, z, [0, 0.4, 0], { scale: [0.8, 1.35, 0.6], tones: ['#2faea4', '#8fe0d6', '#d6f6f0', '#59c4ba'] }); [-1, 1].forEach(function (s) { P.add(new THREE.OctahedronGeometry(0.26), '#fff', s * 0.78, y + 0.36, z, [0, s, 0], { scale: [0.8, 1.3, 0.7], tones: ['#f3a6d6', '#c69af0', '#fbd3ec', '#a9a2f4'] }); }); },
+    undead: function (P, S, y, z) { [-1, 1].forEach(function (s) { P.box(0.13, 1.1, 0.13, s * 0.55, y - 0.15, z, '#54465f'); }); P.poly([[-0.85, 0], [0.85, 0], [0, 0.4]], 0.3, S.roof[0], 0, y + 0.92, z - 0.15); P.add(lathe([[0.02, 0.62], [0.2, 0.58], [0.27, 0.34], [0.4, 0]], 9), '#f0c65c', 0, y + 0.2, z, null, { glow: 0.65 }); P.ball(0.08, 0, y + 0.16, z, '#54465f'); }
+  };
+
+  /** The small quest and training stops of a town: a roofed stand with a note on it, in the town's own card. */
+  function waypoint(P, id, x, z) {
+    var S = STYLE[id]; P.can(0.36, 0.3, 0.14, x, 0, z, S.stone, 8); P.box(0.1, 0.95, 0.1, x, 0.1, z - 0.05, S.wood); P.box(0.52, 0.42, 0.07, x, 0.62, z, CREAM); P.box(0.36, 0.05, 0.02, x, 0.88, z + 0.05, S.dado, null, { ink: false }); P.box(0.36, 0.05, 0.02, x, 0.78, z + 0.05, S.dado, null, { ink: false });
+    P.poly([[-0.42, 0], [0.42, 0], [0, 0.3]], 0.34, S.roof[1], x, 1.06, z - 0.17); P.ball(0.07, x, 1.4, z, '#ffd56a', null, { glow: 0.8 }); P.poly([[0, 0], [0.34, -0.1], [0, -0.22]], 0.02, S.cloth, x + 0.27, 1.0, z + 0.04);
+  }
+  /** A small mine or cave mouth beside the trail: stones in the realm's own rock round a timbered way in. */
+  function burrow(P, id, x, z) {
+    var S = STYLE[id], a = S.stone, b = mix(S.stone, '#3a2f3a', 0.3);
+    [[-0.62, 0.42, -0.1, 0.5], [0.62, 0.42, -0.1, 0.5], [0, 1.0, -0.2, 0.68], [-0.42, 0.95, -0.35, 0.46], [0.48, 0.92, -0.3, 0.46]].forEach(function (r, i) { P.add(new THREE.DodecahedronGeometry(r[3], 0), i % 2 ? a : b, x + r[0], r[1], z + r[2], [i, i * 0.7, 0], { scale: [1, 0.95, 0.85] }); });
+    P.slab(arch(0.94, 1.16), 0.2, S.wood, x, 0, z + 0.36); P.slab(arch(0.72, 1.0), 0.03, '#2a1f30', x, 0, z + 0.56, null, { ink: false }); P.slab(arch(0.42, 0.5), 0.02, S.glow, x, 0, z + 0.585, null, { ink: false, glow: 0.55 });
+    P.poly([[-0.62, 0], [0.62, 0], [0, 0.24]], 0.3, S.roof[0], x, 1.14, z + 0.34); P.box(0.14, 0.2, 0.14, x + 0.66, 0.62, z + 0.6, S.glow, null, { glow: 0.9 }); P.box(0.04, 0.62, 0.04, x + 0.66, 0, z + 0.6, S.wood);
+  }
+
   function temple(world, def) {
     var id = world.L.cityId, S = STYLE[id], P = new Card(), w = def.w, d = def.d, cx = def.x + w / 2, cz = def.z + d / 2, f = d / 2, g = new THREE.Group(), i, y = 0, tw = Math.min(1.99, w * 0.36);
     g.position.set(cx, 0, cz); world.scene.add(g);
@@ -593,6 +640,7 @@
     P.box(2.0, 2.05, 0.5, 0, 0, f - 0.12, S.wall); P.poly([[-1.25, 0], [1.25, 0], [0, 0.75]], 0.6, S.roof[0], 0, 2.05, f - 0.35); P.poly([[-0.85, 0], [0.85, 0], [0, 0.5]], 0.05, CREAM, 0, 2.1, f + 0.25);
     P.slab(arch(1.3, 1.72), 0.1, S.dado, 0, 0, f + 0.1); P.slab(arch(1.06, 1.52), 0.04, '#241a26', 0, 0, f + 0.2, null, { ink: false });
     [-1, 1].forEach(function (s) { P.can(0.2, 0.17, 2.1, s * 0.98, 0, f + 0.16, CREAM, 8); P.box(0.46, 0.14, 0.46, s * 0.98, 2.02, f + 0.16, S.cloth); torch(P, s * 1.45, 0, f + 0.05, S.glow, 0.95); });
+    OVER_DOOR[id](P, S, 2.62, f - 0.1);
     var m = P.mesh(g), face = badge(world, id, 0.36); face.position.set(0, 1.98, f + 0.44); face.name = 'emblem-disc'; g.add(face); m.name = 'city-temple';
     var glow = new THREE.PointLight(col(S.glow), 0.9, 4.5, 1.8); glow.position.set(cx, 0.9, def.z + d + 0.5); world.scene.add(glow); world.lampLights.push(glow);   // the old temple had this light too
     world._solidRect(def.x, def.z, def.x + w, def.z + d);
@@ -624,6 +672,6 @@
   /** Whether a tree or lamp at (dx, dz) tiles from the seal would hide the seal, its people or the way to the landmark. */
   function coversSquare(dx, dz) { return Math.hypot(dx, dz) < 4.2 || (Math.abs(dx) < 5.6 && dz > 0 && dz < 9) || (Math.abs(dx) < 5 && dz < 0 && dz > -9); }
 
-  root.CampaignCity = { STYLE: STYLE, Card: Card, LANDMARKS: LANDMARKS, PLAZA_R: PLAZA_R, landmark: landmark, step: step, house: house, square: square, knight: knight, temple: temple, gate: gate, wonSign: wonSign, coversSquare: coversSquare, ROOF: ROOF, THINGS: THINGS, badge: badge,
+  root.CampaignCity = { STYLE: STYLE, Card: Card, LANDMARKS: LANDMARKS, PLAZA_R: PLAZA_R, landmark: landmark, step: step, house: house, square: square, knight: knight, temple: temple, OVER_DOOR: OVER_DOOR, waypoint: waypoint, burrow: burrow, gate: gate, wonSign: wonSign, coversSquare: coversSquare, ROOF: ROOF, THINGS: THINGS, badge: badge,
     kit: { pitched: pitched, mix: mix, rng: rng, arch: arch, crescent: crescent, win: win, doorway: doorway, stairs: stairs, mushroom: mushroom, fir: fir, torch: torch, flag: flag, lathe: lathe, shapeOf: shapeOf, col: col } };
 })(window);

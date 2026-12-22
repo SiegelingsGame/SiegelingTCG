@@ -136,3 +136,51 @@ Before and after sheets: `shots/stage2-cities.webp`, `stage2-wildlands.webp`, `s
 - `CampaignAdventureMap.freeBob`, shared by both views. On arriving at a saved spot that is blocked, or in a pocket under 60 steps, it walks outward from the area's own entrance and takes the nearest spot reached. So he cannot land past a closed gate or over water. The 3D view asks after its scene is built, because its collision comes from the scene. Rooms still use the entrance.
 - `tests/campaign-saved-spots-check.cjs`: 88 spots flat, 114 in 3D, the first through the real page as a battle return. On round 1's build it fails (69 of 70 flat, 126 of 127 in 3D "still inside something").
 - Paving is one sheet per kind, 4x4 tiles, wrapped, placed by world position (`pavingTex`, `pave`). The untrue line in `progress.md` is corrected.
+
+## Item 2: Gloamwood's layers, and paving cut per realm (landed)
+- Ground is dusk green-grey (flat and 3D share it), paving is pale lilac, crowns are lit cards with a lamp-coloured fold strip, the moon glows, and one tree in six is violet. Lab distance to the ground at the seal: landmark 64, trees 40, paving about 30 and 17 L lighter.
+- Every realm now cuts its paving its own way (`PAVING`): hexes in Frostveil, long plates in Ironhold, square tiles in Stormspire, boards in Mirefen's city, bricks in Dawnhaven, kites in Dreamfold, broken slabs in Hollow March and so on. This answers "cities look alike away from the seal".
+- Ironhold's house roofs are slate teal, off the olive ground.
+
+## Item 3: outside the gate (landed)
+- `CampaignGroundCover.apron`, one function for 12 cities and 12 hamlets: torn town ground, bending road with wheel marks, paving breaking up into it, sill and two fences, groups left and right. Lower third at 390x844: cities calm 14-23%, biggest rectangle 1.1-4.0%; hamlets 4-22% and 0.6-4.7%.
+- Hamlets with a dirt road inside carry the same road on; paved ones end at a plank with stones.
+
+## Item 4: open country and city lawns (landed)
+- `CampaignGroundCover.openLand`: about 800 groups, 11 shapes built once and copied, 134 triangles a group, about 50 ms. Seven regional sets. Loose beads are gone. Groups on a phone screen 5 / 8 / 11 (poorest, middle, richest), kinds 2 / 4.
+- C's five spots by `calm.py`: 37, 37, 29, 30, 21% (round 1: 54, 57, 44, 49, 37), biggest calm rectangle 1.9%. Two sit one point over A's 36%.
+- `kinds`, `solid` and `circles` are the same with and without it. With six wild Siegelings and twelve people present, the most hidden is 3%.
+- City and Gloamwood lawns get the same groups in the town's own set.
+
+## Optional items 6, 7, 8, 10, 12 and the triangle half of 13 (landed)
+- 6: loose flowers are five-petalled blooms everywhere; in the Wildlands only the meadows keep loose ones, in patches of one colour.
+- 7: every loose stone has a dark foot and sits lower; ponds have a bent sand shore, a shallow ring and reeds over the stepped tiles (tiles and collision unchanged).
+- 8: `OVER_DOOR` puts one thing of the realm's own over each temple door; the yellow-lidded boxes are now roofed note stands and the black doorways small timbered burrows.
+- 10: a tree fades as soon as any of its crown can stand over Bob (it used to start half a tile too late).
+- 12: at 350 px and under, the gold chip goes under the place name.
+- 13: palms, trunks and the wood past the map's edge use fewer triangles: Hollow March temple 57.7k to 42k, Tideglass approach 57k to 45k.
+
+## Items 9, 11, the leak half of 13, and two things found on the way (landed)
+- 9: the bell nods twice (1.6 s), the hearth puffs one ring (1.2 s), the lanterns swell in turn and stay lit while he is near. Eight seconds' rest. Under reduced motion only the lanterns change, at once.
+- 11: `campaign-world-detail-check.cjs` compares each emblem's three main inks with the pixels of its notch file. Water and ice share blues, so 1.5 Lab units of slack are allowed. Swapping fire's and ice's inks fails it.
+- 13, is the growth a leak: yes, a small one, in two parts. Every person or Bob got a fresh clone of his sprite sheet per place and none was let go: the picture on the card was shared, so memory barely moved, but the objects piled up. And three's shadow pass re-uploaded the last place's leaf texture (48x48) once after it had been disposed. Clones are now lent from scene to scene and the leaf texture is kept. Five rounds of four places: 17 textures held after every round; with the old clone line 20, 25, 30, 35, 40.
+- A way out's name covered Bob's face where he arrives in a city (all sizes). It now sits over his head.
+- On a 320 px phone the action button lost the end of "The Wildlands". It drops its arrow icon there.
+
+## Tests this round
+- New: `tests/campaign-world-detail-check.cjs` (9 cases), `tests/campaign-saved-spots-check.cjs`. The name check in `campaign-world-look-check.cjs` now also reads the place name at 320 px with the minimap open.
+- Deliberate breaks, each failed its case: paving not wrapped, tree fade starting late, ground cover not drawn, `keep` circles ignored, no land outside gates, clones not reused, noticing under reduced motion, fire and ice inks swapped, the small-phone rule off. Round 1's build fails the Gloamwood and saved-spot cases.
+- Limits set by measurement, not by A: the calm limits in the open-country case are 42% and 4%, because the in-page measure reads three to five points above `calm.py`; without the cover it reads 40 to 65%. Gloamwood's limits use mean colours of whole surfaces (landmark 35, trees 20, paving 28), lower than A's hand-picked patches (50, 40, 30). By that mean the trees did not change from round 1; the landmark went from 24 to 42.
+- `capture.cjs` takes a pin's letter in `EXTRA`, for example `fire:D` for the temple.
+
+## Final measurements (390x844, worst place; round 1 / now)
+| | Main draws | All draws | Main triangles | Texture MB | Load, middle value |
+|---|---|---|---|---|---|
+| Cities (gate and seal) | 122 / 129 | 210 / 217 | 49.0k / 46.0k | 23.7 / 24.0 | 516 / 209 ms |
+| Sanctuary | 192 / 192 | 473 / 473 | 34.6k / 28.6k | 40.1 / 40.5 | 667 / 278 ms |
+| Wildlands | 77 / 78 | 148 / 149 | 46.9k / 41.0k | 32.3 / 32.3 | 413 / 435 ms (seven alternating loads each) |
+| Hamlets | 61 / 60 | 109 / 100 | 46.2k / 31.0k | 7.4 / 7.4 | 138 / 84 ms |
+
+The first Wildlands load looked slow (1.4 s) only when it ran second, while the machine was still drawing the other page. Run first, it takes 494 and 574 ms against 434 to 553.
+
+Sheets: `shots/round2-gates.webp`, `round2-open-land.webp`, `round2-temples-gloamwood.webp`. The gates were also looked at in grey.

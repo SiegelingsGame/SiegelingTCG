@@ -194,6 +194,9 @@ const cases = {
         }
         const act = [...document.querySelectorAll('[data-act-btn]')].find(e => e.offsetWidth), words = [...act.querySelectorAll('*')].filter(e => !e.children.length && e.textContent.length > 3);
         words.forEach(e => { if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) bad.push('the button cuts "' + e.textContent + '"'); }); if (!/Enter temple/.test(act.textContent)) bad.push('button: ' + act.textContent);
+        // the place's own name, with the minimap open, and the gold beside or under it
+        const place = document.querySelector('.cm-hud-top .cm-road-hud strong'), gold = document.querySelector('.cm-hud-top .cm-road-hud span'), was = place.textContent;
+        for (const n of ['Emberfall', 'Dawnhaven', 'Hollow March', 'The Wildlands']) { place.textContent = n; const A = place.getBoundingClientRect(), B = gold.getBoundingClientRect(); if (place.scrollWidth > place.clientWidth || A.right > innerWidth || (A.right > B.left + 1 && A.bottom > B.top + 2 && B.width) || document.documentElement.classList.contains('cm-no-minimap')) bad.push('place name cut: ' + n + ' ' + [A.right, B.left, A.bottom, B.top].map(Math.round)); } place.textContent = was;
         // walking past, every shown name is whole
         for (const [x, y] of [[560, 639], [420, 560], [700, 560], [560, 520], [300, 700]]) { if (m.blocked(x, y)) continue; m.player.x = x; m.player.y = y; for (let i = 0; i < 8; i++) await rest();
           document.querySelectorAll('.cm-w3-tag').forEach(e => { const q = e.getBoundingClientRect(), mid = (q.left + q.right) / 2; if (+e.style.opacity > .3 && mid > 0 && mid < innerWidth && q.bottom > 0 && q.top < innerHeight && (q.left < 0 || q.right > innerWidth)) bad.push('cut at the edge: ' + e.textContent); }); }
@@ -270,7 +273,8 @@ const cases = {
   },
 };
 
-(async () => {
+module.exports = { world, origin };
+if (require.main === module) (async () => {
   const only = process.argv[2], names = Object.keys(cases).filter(n => !only || n.includes(only));
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   let failed = 0;
