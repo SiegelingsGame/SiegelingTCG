@@ -1,0 +1,347 @@
+--- /tmp/claude-0/s/698171045563/scratchpad/ww/orig.js	2026-12-22 02:52:08.279437014 +0000
++++ /tmp/claude-0/s/698171045563/scratchpad/ww/p2.js	2026-12-22 02:58:15.715280783 +0000
+@@ -265,6 +265,16 @@
+       look: { grass: ['#7b8848', '#6f7c3e', '#889554', '#627036'], sand: ['#b0a67a', '#a49a6e', '#bcb286', '#968c62'],
+         sky: '#cdcaa6', fog: '#bec6a0', leaf: ['#5f7a34', '#6e8a3e', '#506a2c', '#7f9a4a'] } }
+   };
++  Object.assign(CITY_PALETTES, {
++    light: { base:'oasis', fountain:'sail', stone:['#f3e6c4','#e6d3a4','#fbf3dc','#dcc48e'], mortar:'#a98a55', walkTint:'#cdbd97', banner:'#c98a2c', accent:'#ffe59a', house:'sandstone', roof:['#d99a35','#c0822a','#efb958'], crest:12,
++      look:{ grass:['#c9d79a','#bccb8b','#d6e2a9','#aebd7c'], sand:['#f0dca8','#e5cf98','#f7e8c0','#d6bd84'], sky:'#cfe3f2', fog:'#e9e6d2', sun:'#fff1c8', sunI:.95, edge:'tree', leaf:['#e3c65a','#f0d878','#c9ae4a','#a9b85c'] } },
++    shadow: { base:'abyss', fountain:'forge', stone:['#8d7fae','#7b6d9d','#a193c0','#6d608e'], mortar:'#3a2f56', walkTint:'#8478a4', banner:'#4a2f78', accent:'#ffb84a', house:'timber', roof:['#54407c','#443266','#6a5594'], crest:5,
++      look:{ grass:['#54507e','#4b4773','#5f5b8b','#423e67'], sand:['#74658f','#695b84','#80719b','#5d5077'], sky:'#5d4a86', fog:'#6a5793', sun:'#d9c6ff', sunI:.62, hemiS:'#b9a4e6', hemiG:'#33284e', hemiI:.72, lampI:1.6, night:.6, leaf:['#6b4e9c','#7d5fb0','#573d84','#8d72bd'] } },
++    psychic: { base:'rift', fountain:'crystal', stone:['#ecd6ea','#dcc2de','#f8e8f4','#ccb0d2'], mortar:'#8d6fa6', walkTint:'#cdb5d6', banner:'#8c5fc4', accent:'#ffd98a', house:'stone', roof:['#c98ad0','#b373be','#dda6df'], crest:8,
++      look:{ grass:['#b7a6dc','#a997d0','#c5b5e6','#9a88c2'], sand:['#e3c3df','#d7b4d4','#eed3ea','#c8a3c6'], sky:'#d9c4ee', fog:'#dccaf0', sun:'#fff0f8', sunI:.8, hemiS:'#f4e6ff', hemiG:'#6d5a90', hemiI:.62, lampI:.6, night:.25, leaf:['#e08fc6','#c98fe0','#f0a8d0','#a88fe0'] } },
++    undead: { base:'abyss', fountain:'grove', stone:['#c9c3b4','#b8b2a3','#d8d2c4','#a8a294'], mortar:'#5a5666', walkTint:'#aaa69d', banner:'#4f5f63', accent:'#d8c27a', house:'timber', roof:['#5f6b74','#4e5962','#76828a'], crest:6,
++      look:{ grass:['#8e9b86','#828f7a','#9ba892','#74806d'], sand:['#b5ab98','#a99f8c','#c1b7a4','#9a907e'], sky:'#b9bccb', fog:'#bfc0cb', sun:'#f2ecff', sunI:.6, hemiS:'#dcdcec', hemiG:'#4d4a5c', hemiI:.62, lampI:.9, night:.35, leaf:['#7f8a78','#939c88','#6b7566','#a39a86'] } }
++  });
+   Object.keys(CITY_PALETTES).forEach(function (element) {
+     var C = CITY_PALETTES[element];
+     LOOK[element + 'City'] = Object.assign({}, LOOK[C.base], {
+@@ -1048,7 +1058,7 @@
+ 
+   // ------------------------------------------------------------------ scene lifecycle
+   World3D.prototype._newScene = function (lookKey, mapW, mapH, seed) {
+-    this._atlasSeal = null;
++    this._atlasSeal = null; this._room = null; this._wildBiome = null;
+     this._disposeScene();
+     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
+     this._chunked = false;   // frame() splits this scene's big instanced batches into culled grid cells once it is built
+@@ -1155,6 +1165,54 @@
+ 
+   // ------------------------------------------------------------------ ground
+   /** Tiles: kindAt(x,z) → 'plaza' | 'road' | 'sand' | 'grass' | 'water'. */
++  var BIOMES = [ // map px, reach, grass, earth, leaves
++    [2500, 320, 1500, '#dfe9f2', '#b4c3dc', ['#dfeaf4','#b9cfe2','#8fb0c4']], [330, 2100, 1500, '#c6d98f', '#e0c188', ['#b7cf72','#d6dd8c','#8fb56a']],
++    [4670, 2100, 1500, '#dd9a5a', '#a4604a', ['#d9742a','#e8923a','#b9482a']], [4200, 3520, 1250, '#6f9d49', '#8f6a45', ['#4f7d31','#5e8f3a','#82a04f']],
++    [2500, 4126, 900, '#a9c561', '#ecd6a2', ['#7fae4b','#9cc05a','#6fa043']]];
++  function mixHex(list) { var r=0,g=0,b=0,t=0; list.forEach(function(e){var c=col(e[0]);r+=c.r*e[1];g+=c.g*e[1];b+=c.b*e[1];t+=e[1];}); return [r/t,g/t,b/t]; }
++  function biomeW(px, py) { return BIOMES.map(function (b) { var d = Math.hypot(px - b[0], py - b[1]) / b[2], w = Math.max(0, 1 - d); return w * w * (3 - 2 * w); }); }
++  World3D.prototype._softGround = function (lists, W, H, kinds, half) {
++    var self = this, L = this.L, wild = this._wildBiome, tiles = lists.road.concat(lists.sand, lists.grass), i, x, z;
++    if (!tiles.length) return;
++    var mask = new Uint8Array(W * H * 4), gc = new Uint8Array(W * H * 4), ec = new Uint8Array(W * H * 4);
++    for (z = 0; z < H; z++) for (x = 0; x < W; x++) {
++      i = (z * W + x) * 4; var k = kinds[z * W + x];
++      mask[i] = k === 'road' ? 255 : 0; mask[i + 1] = k === 'sand' || k === 'water' ? 255 : 0; mask[i + 3] = 255;
++      var g = [[L.grass[0], 1]], e = [[L.sand[0], 1]];
++      if (wild) { var w = biomeW((x + .5) * 40 - wild.x * 40, (z + .5) * 40 - wild.z * 40), left = 0.35; g = [['#8fbf55', left]]; e = [['#d9b886', left]]; w.forEach(function (v, b) { g.push([BIOMES[b][3], v]); e.push([BIOMES[b][4], v]); }); }
++      var a = mixHex(g), b2 = mixHex(e);
++      for (var c = 0; c < 3; c++) { gc[i + c] = a[c] * 255; ec[i + c] = b2[c] * 255; } gc[i + 3] = ec[i + 3] = 255;
++    }
++    function dt(arr) { var t = new THREE.DataTexture(arr, W, H, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
++    var grey = ['#f4f4f4', '#e6e6e6', '#fbfbfb', '#dadada'];
++    var felt = half(feltTex(grey, 31, 1)), kraft = half(kraftTex(grey, 21));
++    var u = { gMask: { value: dt(mask) }, gGrass: { value: dt(gc) }, gEarth: { value: dt(ec) }, gKraft: { value: kraft }, gSize: { value: new THREE.Vector2(W, H) } };
++    var mat = new THREE.MeshLambertMaterial({ map: felt });
++    mat.onBeforeCompile = function (sh) {
++      Object.assign(sh.uniforms, u);
++      sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position;');
++      sh.fragmentShader = 'varying vec3 vW; uniform sampler2D gMask, gGrass, gEarth, gKraft; uniform vec2 gSize;\n' +
++        'float gn(vec2 p){ return sin(p.x*1.7+sin(p.y*2.3))*.5 + sin(p.y*1.9+sin(p.x*2.9)*1.1)*.5; }\n' +
++        sh.fragmentShader.replace('#include <map_fragment>', [
++        'vec2 gp = vW.xz / gSize; float n = gn(vW.xz) * .10 + gn(vW.zx * 3.7) * .035;',
++        'vec4 m = texture2D(gMask, gp); vec2 tuv = vW.xz * .5;',
++        'vec3 grass = texture2D(gGrass, gp).rgb * texture2D(map, tuv).rgb * (1.0 + gn(vW.xz*.23)*.05);',
++        'vec3 fib = texture2D(gKraft, tuv).rgb; vec3 earth = texture2D(gEarth, gp).rgb;',
++        'float s = m.g + n, r = m.r + n, aa = max(fwidth(s), .012), ab = max(fwidth(r), .012);',
++        'vec3 c = mix(grass * mix(1.0, .80, smoothstep(.34, .47, s)), earth * 1.06 * fib, smoothstep(.5-aa, .5+aa, s));',
++        'c = mix(c * mix(1.0, .74, smoothstep(.30, .46, r)), earth * .93 * fib, smoothstep(.46-ab, .46+ab, r));',
++        'float lip = smoothstep(.46-ab, .46+ab, r) * (1.0 - smoothstep(.53-ab, .53+ab, r)); c = mix(c, vec3(.97,.93,.83), lip * .85);',
++        'diffuseColor.rgb *= c;'].join('\n'));
++    };
++    mat.customProgramCacheKey = function () { return 'soft-ground'; };
++    var cells = {}; tiles.forEach(function (p) { var k = Math.floor(p[0] / 12) + ',' + Math.floor(p[1] / 12); (cells[k] = cells[k] || []).push(p); });
++    Object.keys(cells).forEach(function (k) {
++      var P = [], N = [], U = [];
++      cells[k].forEach(function (p) { var a = p[0], b = p[1]; [[a, b], [a, b + 1], [a + 1, b + 1], [a, b], [a + 1, b + 1], [a + 1, b]].forEach(function (v) { P.push(v[0], 0, v[1]); N.push(0, 1, 0); U.push(v[0], v[1]); }); });
++      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
++      var mm = new THREE.Mesh(g, mat); mm.receiveShadow = true; mm.raycast = function () {}; mm.userData.ground = true; self.scene.add(mm);
++    });
++  };
+   World3D.prototype._ground = function (kindAt) {
+     var S = this.scene, L = this.L;
+     var W = this.mapW, H = this.mapH, x, z, k;
+@@ -1203,9 +1261,10 @@
+     var fine = L.fineSetts ? 34 : 12;   // the redesigned Sanctuary paves in small setts, not slabs
+     groundSet(lists.plaza, [0, 1, 2, 3].map(function (i) { return half(paperCobbleTex(L, 11 + i, fine)); }));
+     groundSet(lists.walk, [0, 1].map(function (i) { return half(paperCobbleTex(L, 71 + i, 46, L.walkTint || '#b9a58a')); }));
+-    groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
+-    groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
+-    groundSet(lists.grass, [0, 1, 2].map(function (i) { return half(feltTex(L.grass, 31 + i, i === 1 ? 3 : 1)); }));
++    this._softGround(lists, W, H, kinds, half);
++    if (0) groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
++    if (0) groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
++    if (0) groundSet(lists.grass, [0, 1, 2].map(function (i) { return half(feltTex(L.grass, 31 + i, i === 1 ? 3 : 1)); }));
+ 
+     // Water: sunken pool bed + animated surface + bank walls where it meets land.
+     if (lists.water.length) {
+@@ -1919,7 +1978,7 @@
+   var WALL_PAPER = {
+     city: ['#efe4c8', '#b0563c'], fire: ['#f0c79c', '#9c3b22'], ice: ['#e6eef6', '#4f6f9c'],
+     earth: ['#dcc89e', '#5d7a3a'], wind: ['#e7f0d8', '#3f8a7a'],
+-    water: ['#e4eee8', '#2f6f9a'], metal: ['#d6d8d2', '#46525c'], electric: ['#e2e1ec', '#33487f'], poison: ['#ebe3c8', '#6c3c69']
++    water: ['#e4eee8', '#2f6f9a'], metal: ['#d6d8d2', '#46525c'], electric: ['#e2e1ec', '#33487f'], poison: ['#ebe3c8', '#6c3c69'], light: ['#f7ecd0', '#d99a35'], shadow: ['#a99ac8', '#54407c'], psychic: ['#f3e0f0', '#b373be'], undead: ['#d3cec2', '#5f6b74']
+   };
+   World3D.prototype._cityWalls = function (w, S, palette) {
+     var self = this, look = WALL_PAPER[palette] || WALL_PAPER.city, T = 0.5, H = 2.1, M = 0.36, CHUNK = 6;
+@@ -3014,6 +3073,11 @@
+   };
+ 
+   /** Chunky leaf trees (AnimeVs addTrees) or stacked pines for frost. */
++  World3D.prototype._leafAt = function (x, z) {
++    if (!this._wildBiome) return this.L.leaf;
++    var w = biomeW((x - this._wildBiome.x) * 40, (z - this._wildBiome.z) * 40), bi = 0; w.forEach(function (v, i) { if (v > w[bi]) bi = i; });
++    return this.rnd() < Math.min(1, w[bi] * 2.6) ? BIOMES[bi][5] : this.L.leaf;
++  };
+   World3D.prototype._leafTrees = function (spots, pine) {
+     if (!spots.length) return;
+     var S = this.scene, L = this.L, rnd = this.rnd, self = this;
+@@ -3048,7 +3112,7 @@
+           m4.compose(V3(x + Math.cos(a) * r, (1.55 + (k === 0 ? 0.45 : rnd() * 0.5)) * s, z + Math.sin(a) * r), bq, V3(bs, bs * 0.85, bs));
+         }
+         blobs.setMatrixAt(bi, m4);
+-        blobs.setColorAt(bi, col(pick(rnd, L.leaf)));
++        blobs.setColorAt(bi, col(pick(rnd, self._leafAt(x, z))));
+         tree.inst.push({ mesh: blobs, i: bi, base: m4.clone() });
+         bi++;
+       }
+@@ -3523,9 +3587,10 @@
+   /** Instanced bushes, flower dots and rocks (cosmetic, no collision except rocks over 0.3). */
+   World3D.prototype._clutter = function (bushes, flowers, rocks) {
+     var S = this.scene, L = this.L, rnd = this.rnd, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), i;
++    var me = this; function leafHere(x, z) { return me._leafAt(x, z); }
+     if (bushes.length) {
+       var bm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), bushes.length);   // folded paper bushes
+-      bushes.forEach(function (b, k) { m4.compose(V3(b[0], b[2] * 0.55, b[1]), q, V3(b[2], b[2] * 0.7, b[2])); bm.setMatrixAt(k, m4); bm.setColorAt(k, col(pick(rnd, L.leaf))); });
++      bushes.forEach(function (b, k) { m4.compose(V3(b[0], b[2] * 0.55, b[1]), q, V3(b[2], b[2] * 0.7, b[2])); bm.setMatrixAt(k, m4); bm.setColorAt(k, col(pick(rnd, leafHere(b[0], b[1])))); });
+       bm.castShadow = bm.receiveShadow = true; S.add(bm);
+     }
+     if (flowers.length) {
+@@ -3751,7 +3816,7 @@
+     var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
+     ex.meadows = ex.meadows || [];
+     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
+-    this._newScene(area.coreCity && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
++    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
+     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
+     if (area.atlas) {
+       var atlas = area.atlas;
+@@ -3855,6 +3920,7 @@
+       }
+     }
+     this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
++    this._wildBiome = area.id === 'wildlands' ? this.origin : null;
+     this._ground(function (x, z) {
+       var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 73 + z * 151) % 17 - 8) * 1.4;
+       // City streets are exact (no edge wobble): a wobbled tile on the street's half-width line left holes in the paving.
+@@ -4420,10 +4486,22 @@
+    * furniture from the same prop footprints the 2D room collides with, a hearth that lights the room, the keeper
+    * behind the counter and an exit mat. Map pixels become tiles at AREA_PX px per tile.
+    */
++  var ROOMS = {
++    fire: ['#5b3a34','#e0a878','#7a3f2c','#ffb060','#a9603f','#ffcf90'], ice: ['#7f96ad','#dbe8f2','#4f6f92','#bfe4ff','#dfeaf4','#e6f4ff'],
++    earth: ['#8a6440','#d9c48c','#5d4a2c','#e8ffb0','#7fa055','#fff0b8'], wind: ['#b08a5a','#f0ead0','#4f8a7e','#eafff0','#b9cf7a','#fff8dc'],
++    water: ['#b39a78','#f3ded0','#3f7f96','#b8f0ff','#8fd0c8','#dffbff'], metal: ['#5a5f60','#b9beb6','#8a5a3a','#ffd9a8','#7d8a78','#ffe2b8'],
++    electric: ['#565a86','#c9cbe6','#3a4a86','#fff08a','#7f88b4','#fff6b8'], poison: ['#5c5a3a','#c9c69a','#6c3c69','#b8ffb0','#7c8a4a','#d8ffb8'],
++    light: ['#c79a58','#fbf0d2','#c98a2c','#fff3b8','#d9cf8a','#fff6cc'], shadow: ['#4a3d66','#7d6ba6','#2f2450','#ffb84a','#5a5488','#cdb8ff'],
++    psychic: ['#a583bd','#f2dcf0','#8c5fc4','#ffd0f4','#bfa8e0','#ffe0fa'], undead: ['#6b6670','#cfc8b6','#4f5f63','#d8f0dc','#8e9b86','#e6eee6']
++  };
+   World3D.prototype.loadInterior = function (area, cfg) {
+     if (!this.ready) return;
+     cfg = cfg || {};
++    var RM = ROOMS[area.theme && area.theme.crest] || ROOMS[(/-(\w+)$/, String(area.id).split('-')[0])] || ['#80533e','#e2c08c','#8a5a35','#fff0c0','#a9b86a','#fff0c8'], furn = new KitMesh();
++    area.theme = Object.assign({}, area.theme, { floor: RM[0], wall: RM[1] });
+     var S = AREA_PX, self = this, T = area.theme || {};
++    function fbox(x0, z0, x1, z1, h, c, y0) { furn.box(x1 - x0, h, z1 - z0, (x0 + x1) / 2, (y0 || 0) + h / 2, (z0 + z1) / 2, WOOD[c] || c); return {}; }
++    var WOOD = {'#6b4a2b': RM[2], '#8a5a35': RM[2], '#76564b': RM[1], '#3a2c37': RM[2]};
+     var W = Math.ceil(area.width / S), H = Math.ceil(area.height / S);
+     this._newScene('room', W, H, hash(area.id));
+     this.origin = { x: 0, z: 0 };   // room map px are tiles straight (knightLeave adds the origin)
+@@ -4478,11 +4556,11 @@
+     var back = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0 + 0.7, WALL, 0.35), [matPlain, matPlain, matPlain, matPlain, matBack, matPlain]);
+     back.position.set((X0 + X1) / 2, WALL / 2, Z0 - 0.175); back.castShadow = back.receiveShadow = true; scene.add(back);
+     var rim = T.trim || '#a9bc79';
+-    this._box(X0 - 0.35, Z1, 6.6, Z1 + 0.35, 0.55, '#3a2c37');
+-    this._box(9.4, Z1, X1 + 0.35, Z1 + 0.35, 0.55, '#3a2c37');
+-    this._box(X0 - 0.35, Z0 - 0.35, X0, Z1, WALL, '#76564b');
+-    this._box(X1, Z0 - 0.35, X1 + 0.35, Z1, WALL, '#76564b');
+-    this._box(X0 - 0.35, Z0 - 0.35, X1 + 0.35, Z0 - 0.3, 0.12, rim, WALL - 0.12);
++    fbox(X0 - 0.35, Z1, 6.6, Z1 + 0.35, 0.55, '#3a2c37');
++    fbox(9.4, Z1, X1 + 0.35, Z1 + 0.35, 0.55, '#3a2c37');
++    fbox(X0 - 0.35, Z0 - 0.35, X0, Z1, WALL, '#76564b');
++    fbox(X1, Z0 - 0.35, X1 + 0.35, Z1, WALL, '#76564b');
++    fbox(X0 - 0.35, Z0 - 0.35, X1 + 0.35, Z0 - 0.3, 0.12, rim, WALL - 0.12);
+ 
+     // furniture from the same footprints the 2D room collides with
+     var goods = ['#c0392b', '#e0a030', '#4a8a4a', '#3a6aaa', '#9a5ab0', '#d8d0b0'];
+@@ -4490,45 +4568,45 @@
+       var x0 = (p.x - p.w / 2) / S, x1 = (p.x + p.w / 2) / S, z1 = p.y / S, z0 = (p.y - p.d) / S, art = p.art;
+       self._solidRect(x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1);
+       if (art === 'shelf') {
+-        self._box(x0, z0, x1, z1, 2.1, '#6b4a2b');
++        fbox(x0, z0, x1, z0 + 0.3, 2.1, '#6b4a2b'); fbox(x0, z0, x0 + 0.1, z1, 2.1, '#6b4a2b'); fbox(x1 - 0.1, z0, x1, z1, 2.1, '#6b4a2b'); fbox(x0 - 0.05, z0, x1 + 0.05, z1 + 0.05, 0.1, '#c89a62', 2.1);
+         [0.55, 1.15, 1.75].forEach(function (y) {
+-          self._box(x0 + 0.05, z1 - 0.28, x1 - 0.05, z1 + 0.02, 0.05, '#a97a45', y);
++          fbox(x0 + 0.05, z0 + 0.3, x1 - 0.05, z1 + 0.02, 0.06, '#c89a62', y);
+           for (var gx = x0 + 0.2; gx < x1 - 0.25; gx += 0.3 + rnd() * 0.18) {
+-            var gh = 0.16 + rnd() * 0.16;
+-            self._box(gx, z1 - 0.24, gx + 0.2, z1 - 0.05, gh, goods[Math.floor(rnd() * goods.length)], y + 0.05);
++            var gh = 0.2 + rnd() * 0.24;
++            fbox(gx, z1 - 0.34, gx + 0.24, z1 - 0.06, gh, goods[Math.floor(rnd() * goods.length)], y + 0.05);
+           }
+         });
+       } else if (art === 'teaTable') {
+-        self._box(x0, z0, x1, z1, 0.12, '#c58b52', 0.69);
++        fbox(x0, z0, x1, z1, 0.12, '#c58b52', 0.69);
+         [x0 + 0.3, x1 - 0.3].forEach(function (x) {
+-          self._box(x - 0.1, z0 + 0.2, x + 0.1, z1 - 0.2, 0.69, '#79472e');
+-          self._box(x - 0.13, z0 + 0.4, x + 0.13, z0 + 0.66, 0.23, '#fff2d1', 0.81);
++          fbox(x - 0.1, z0 + 0.2, x + 0.1, z1 - 0.2, 0.69, '#79472e');
++          fbox(x - 0.13, z0 + 0.4, x + 0.13, z0 + 0.66, 0.23, '#fff2d1', 0.81);
+         });
+-        self._box(x0 + 0.9, z0, x1 - 0.9, z1, 0.03, T.rug, 0.81);
++        fbox(x0 + 0.9, z0, x1 - 0.9, z1, 0.03, T.rug, 0.81);
+       } else if (art === 'bed') {
+-        self._box(x0, z0, x1, z1, 0.42, '#79472e');
+-        self._box(x0, z0, x1, z0 + 0.14, 1.05, '#79472e');
+-        self._box(x0 + 0.06, z0 + 0.15, x1 - 0.06, z1, 0.2, '#ffe6c3', 0.42);
+-        self._box(x0 + 0.3, z0 + 0.28, x1 - 0.3, z0 + 0.86, 0.17, '#fff5e8', 0.62);
+-        self._box(x0, z0 + 1, x1, z1, 0.18, T.rug, 0.62);
+-        self._box(x0, z0 + 1.15, x1, z0 + 1.31, 0.02, T.trim, 0.8);
++        fbox(x0, z0, x1, z1, 0.42, '#79472e');
++        fbox(x0, z0, x1, z0 + 0.14, 1.05, '#79472e');
++        fbox(x0 + 0.06, z0 + 0.15, x1 - 0.06, z1, 0.2, '#ffe6c3', 0.42);
++        fbox(x0 + 0.3, z0 + 0.28, x1 - 0.3, z0 + 0.86, 0.17, '#fff5e8', 0.62);
++        fbox(x0, z0 + 1, x1, z1, 0.18, T.rug, 0.62);
++        fbox(x0, z0 + 1.15, x1, z0 + 1.31, 0.02, T.trim, 0.8);
+       } else if (art === 'counter' || art === 'mapTable') {
+-        self._box(x0, z0, x1, z1, 0.95, '#8a5a35');
+-        self._box(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, 0.08, '#c89a62', 0.95);
+-        if (art === 'mapTable') self._box(x0 + 0.4, z0 + 0.15, x1 - 0.4, z1 - 0.15, 0.02, '#e8d8a8', 1.04);
+-        else for (var k = 0; k < 4; k++) self._box(x0 + 0.5 + k * 1.4, z0 + 0.2, x0 + 0.78 + k * 1.4, z0 + 0.48, 0.25, goods[(k + 2) % goods.length], 1.03);
++        fbox(x0, z0, x1, z1, 0.95, '#8a5a35');
++        fbox(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, 0.08, '#c89a62', 0.95);
++        if (art === 'mapTable') fbox(x0 + 0.4, z0 + 0.15, x1 - 0.4, z1 - 0.15, 0.02, '#e8d8a8', 1.04);
++        else for (var k = 0; k < 4; k++) fbox(x0 + 0.5 + k * 1.4, z0 + 0.2, x0 + 0.78 + k * 1.4, z0 + 0.48, 0.25, goods[(k + 2) % goods.length], 1.03);
+       } else if (art === 'crate') {
+-        self._box(x0, z0, x1, z1, 0.85, '#a8793f');
+-        self._box(x0 - 0.03, z0 - 0.03, x1 + 0.03, z1 + 0.03, 0.08, '#7d5a30', 0.77);
++        fbox(x0, z0, x1, z1, 0.85, '#a8793f');
++        fbox(x0 - 0.03, z0 - 0.03, x1 + 0.03, z1 + 0.03, 0.08, '#7d5a30', 0.77);
+       } else if (art === 'hearth') {
+-        self._box(x0, z0, x1, z1, 2.2, '#6a6460');
++        fbox(x0, z0, x1, z1, 2.2, '#6a6460');
+         var mouth = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) * 0.5, 0.9), new THREE.MeshBasicMaterial({ color: col('#ff9a40') }));
+         mouth.position.set((x0 + x1) / 2, 0.55, z1 + 0.01); scene.add(mouth);
+         var fire = new THREE.PointLight(col('#ff8a3a'), 2.4, 9, 1.6);
+         fire.position.set((x0 + x1) / 2, 1.0, z1 + 0.6); scene.add(fire); self.lampLights.push(fire);
+       } else if (art === 'anvil') {
+-        self._box(x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, 0.5, '#3b3a40');
+-        self._box(x0, z0 + 0.1, x1, z1 - 0.1, 0.22, '#5a5a62', 0.5);
++        fbox(x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, 0.5, '#3b3a40');
++        fbox(x0, z0 + 0.1, x1, z1 - 0.1, 0.22, '#5a5a62', 0.5);
+       }
+     });
+     // wall lanterns warm the back corners
+@@ -4577,7 +4655,7 @@
+       function barrel(x, z) { var b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.8, 8), new THREE.MeshLambertMaterial({ color: col('#8a5a2b') })); b.position.set(x, 0.4, z); b.castShadow = b.receiveShadow = true; scene.add(b); self._solidRect(x - 0.32, z - 0.32, x + 0.32, z + 0.32); var band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.295, 0.06, 8), new THREE.MeshLambertMaterial({ color: col('#3a2a1c') })); band.position.set(x, 0.55, z); scene.add(band); }
+       function plant(x, z) { var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.4, 7), new THREE.MeshLambertMaterial({ color: col('#b8643a') })); pot.position.set(x, 0.2, z); pot.castShadow = true; scene.add(pot); var lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), new THREE.MeshLambertMaterial({ color: col('#4f9a3a'), flatShading: true })); lf.position.set(x, 0.72, z); lf.scale.y = 1.2; lf.castShadow = true; scene.add(lf); self._solidRect(x - 0.28, z - 0.28, x + 0.28, z + 0.28); }
+       function sack(x, z) { var sk = new THREE.Mesh(new THREE.SphereGeometry(0.34, 7, 5), new THREE.MeshLambertMaterial({ color: col('#c9b283'), flatShading: true })); sk.position.set(x, 0.26, z); sk.scale.y = 0.85; sk.castShadow = true; scene.add(sk); self._solidRect(x - 0.34, z - 0.34, x + 0.34, z + 0.34); }
+-      function table(x, z) { self._box(x - 0.45, z - 0.45, x + 0.45, z + 0.45, 0.06, '#c89a62', 0.72); self._box(x - 0.08, z - 0.08, x + 0.08, z + 0.08, 0.72, '#6b4a2b'); self._box(x - 0.9, z - 0.2, x - 0.6, z + 0.1, 0.42, '#7d5a30'); self._box(x + 0.6, z - 0.1, x + 0.9, z + 0.2, 0.42, '#7d5a30'); self._solidRect(x - 0.95, z - 0.5, x + 0.95, z + 0.5); }
++      function table(x, z) { fbox(x - 0.45, z - 0.45, x + 0.45, z + 0.45, 0.06, '#c89a62', 0.72); fbox(x - 0.08, z - 0.08, x + 0.08, z + 0.08, 0.72, '#6b4a2b'); fbox(x - 0.9, z - 0.2, x - 0.6, z + 0.1, 0.42, '#7d5a30'); fbox(x + 0.6, z - 0.1, x + 0.9, z + 0.2, 0.42, '#7d5a30'); self._solidRect(x - 0.95, z - 0.5, x + 0.95, z + 0.5); }
+       var spots = [
+         [barrel, X0 + 0.5, 6.4], [barrel, X0 + 0.5, 7.1], [plant, X0 + 0.6, Z1 - 0.7], [plant, X1 - 0.6, Z1 - 0.7],
+         [sack, X1 - 0.6, 6.8], [sack, X1 - 1.2, 7.2], [barrel, X1 - 0.5, 10.4], [table, X0 + 1.6, 9.9], [table, X1 - 1.7, 10.2], [plant, X1 - 0.6, 4.2]
+@@ -4585,16 +4663,31 @@
+       spots.forEach(function (s2) { if (free(s2[1], s2[2], 0.4)) s2[0](s2[1], s2[2]); });
+     })();
+ 
++    var pane = canvasTex(64, 64, function (g) { g.clearRect(0,0,64,64); g.fillStyle = 'rgba(255,255,255,.95)'; [[4,4],[34,4],[4,34],[34,34]].forEach(function (p) { g.fillRect(p[0], p[1], 26, 26); }); });
++    [[5.2, 6.7], [10.9, 6.7], [5.2, 12.0], [10.9, 12.0]].forEach(function (p) {
++      var g = new THREE.PlaneGeometry(1.7, 2.1), a = g.attributes.position, i; g.rotateX(-Math.PI / 2); for (i = 0; i < 4; i++) a.setX(i, a.getX(i) + a.getZ(i) * -0.35);
++      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: pane, color: col(RM[3]), transparent: true, opacity: .34, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p[0], 0.05, p[1]); scene.add(m);
++    });
++    var yard = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ map: (function () { var t = feltTex(['#f4f4f4','#e2e2e2','#fbfbfb','#d2d2d2'], 31, 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 30); return t; })(), color: col(RM[4]) }));
++    yard.rotation.x = -Math.PI / 2; yard.position.set(8, -0.42, 12); yard.receiveShadow = true; scene.add(yard);
++    fbox(X0 - 0.5, Z0 - 0.5, X1 + 0.5, Z1 + 0.5, 0.4, '#f3e6c8', -0.42);
++    fbox(7.0, Z1 + 0.5, 9.0, Z1 + 1.1, 0.2, '#e9d8b4', -0.42);
++    for (var ps = 0; ps < 4; ps++) fbox(7.2 + (ps % 2) * .25, Z1 + 1.5 + ps * 0.95, 8.6 + (ps % 2) * .25, Z1 + 2.15 + ps * 0.95, 0.06, '#e9d8b4', -0.42);
++    this._room = { x0: X0, x1: X1, z0: Z0, z1: Z1 };
++    this.scene.background = col(RM[4]); this.scene.fog.color = col(RM[4]);
++    this.hemi.color = col(RM[5]); this.hemi.intensity = 0.95; this.sun.color = col(RM[5]); this.sun.intensity = 0.45;
++    this.post.uniforms.night.value = 0.1; this.post.uniforms.grade.value.set(1, 1, 1);
++
+     // doors, the keeper and any hotspot from the area's actors
+     (area.actors || []).forEach(function (a) {
+       var x = a.x / S, z = a.y / S;
+       var id = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
+       if (a.act === 'leave-room') {
+-        var mat = self._box(x - 0.9, Z1 - 1.05, x + 0.9, Z1 - 0.05, 0.03, '#bf9969');   // doormat just inside the door
++        var mat = fbox(x - 0.9, Z1 - 1.05, x + 0.9, Z1 - 0.05, 0.03, '#bf9969');   // doormat just inside the door
+         mat.castShadow = false;
+         // the front wall's doorway gap closes up to the door frame on both sides
+-        if (x - 0.6 > 6.6) self._box(6.6, Z1, x - 0.57, Z1 + 0.35, 0.55, '#3a2c37');
+-        if (x + 0.6 < 9.4) self._box(x + 0.57, Z1, 9.4, Z1 + 0.35, 0.55, '#3a2c37');
++        if (x - 0.6 > 6.6) fbox(6.6, Z1, x - 0.57, Z1 + 0.35, 0.55, '#3a2c37');
++        if (x + 0.6 < 9.4) fbox(x + 0.57, Z1, 9.4, Z1 + 0.35, 0.55, '#3a2c37');
+         self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Exit', x: x, z: z - 0.1, out: true });
+       } else if (a.act === 'room-keeper') {
+         var kz = (a.actorY || a.y) / S - 0.45;
+@@ -4612,6 +4705,8 @@
+         self._doorMark({ id: id, act: a.act, label: a.label, sub: a.sub, x: x, z: z });
+       }
+     });
++    var fg = furn.geometry(), fm = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ vertexColors: true })); fm.castShadow = fm.receiveShadow = true; scene.add(fm);
++    fm.add(new THREE.LineSegments(new THREE.EdgesGeometry(fg, 30), INK));
+     this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
+     this.setFollower(cfg.followerId, cfg.follower);
+   };
+@@ -5017,6 +5112,7 @@
+ 
+     // Offset HD-2D camera (AnimeVs 'offset' pose), eased.
+     var tgt = V3(px, 0.62, pz + 0.55);
++    if (this._room && this.camera.aspect < 0.8) { tgt.z = clamp(tgt.z, 9.6, 10.6); tgt.x = clamp(tgt.x, 6.2, 9.8); }
+     var portrait = this.camera.aspect < 0.8;
+     var want = tgt.clone().add((portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5)).multiplyScalar(this.camZoom || 1)); // camZoom: dev overview only
+     var first = !this.camPos;
+@@ -5030,6 +5126,11 @@
+     this.camera.lookAt(this.camLook);
+     this.camera.updateMatrixWorld();
+ 
++    if (this._wildBiome) {
++      var zw = biomeW((this.camLook.x - this._wildBiome.x) * 40, (this.camLook.z - this._wildBiome.z) * 40), ZL = [['#eaf1ff','#cfe0f4','#dcecff'], ['#fff6da','#dfe9d2','#f2f8dc'], ['#ffd0a0','#f0b088','#ffe0c0'], ['#ffe6ae','#e2c792','#eef4cc'], ['#fff0d0','#f0cba8','#fff0dc']];
++      var bs = [['#ffeccc', .3]], bf = [['#e8c79c', .3]], bh = [['#fff0d4', .3]]; zw.forEach(function (v, i) { bs.push([ZL[i][0], v]); bf.push([ZL[i][1], v]); bh.push([ZL[i][2], v]); });
++      var a1 = mixHex(bs), a2 = mixHex(bf), a3 = mixHex(bh); this.sun.color.setRGB(a1[0], a1[1], a1[2]); this.hemi.color.setRGB(a3[0], a3[1], a3[2]); this.scene.fog.color.setRGB(a2[0], a2[1], a2[2]); this.scene.background.setRGB(a2[0], a2[1], a2[2]);
++    }
+     this.sun.position.copy(this.camLook).add(this.sunOff);
+     this.sun.target.position.copy(this.camLook);
+     this.sun.target.updateMatrixWorld();
+@@ -5094,7 +5195,7 @@
+       });
+     });
+     this.scene.traverse(function (o) {
+-      if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
++      if (!o.isMesh || o.userData.ground || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+       var g = o.geometry, mats = [].concat(o.material);
+       if (g.type === 'PlaneGeometry' || g.type === 'CircleGeometry' || g.type === 'RingGeometry' || g.type === 'ShapeGeometry') return;
+       if (mats.some(function (m) { return !m || m.alphaTest > 0 || m.isMeshBasicMaterial || (m.transparent && !o.userData.building) || m.isPointsMaterial; })) return;
