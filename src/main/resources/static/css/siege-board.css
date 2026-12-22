@@ -306,6 +306,11 @@ body:not(.siege-fab) .map-watcher { display: none; }
 .sfab-lightrow.is-scout { border-color: rgba(158, 240, 192, .6); }
 .sfab-lightrow.is-scout > svg { color: #9ef0c0; }
 .sfab-lightrow[aria-disabled="true"] { border-color: rgba(217, 180, 95, .4); background: rgba(8, 10, 34, .5); color: #a9a4b8; cursor: default; }
+/* A second fact about the stop, on its own line of the ribbon in its road's colour. */
+#nodePreview .sfab-ribbon :is(.is-side, .is-lit) { flex-basis: 100%; color: #a6dcff; }
+#nodePreview .sfab-ribbon .is-lit { color: #ffd58a; }
+#nodePreview .sfab-ribbon > :is(.is-side, .is-lit)::before { content: none; }
+#nodePreview .sfab-move { flex-shrink: 0; }
 /* What the road to this stop does to the count: a line in the tray, in the road's own colour. */
 .sfab-road { flex: 0 0 auto; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--road, #f0dfb4) 55%, transparent); border-radius: 12px; background: rgba(8, 10, 34, .55); }
 .sfab-road.is-pass { --road: #9ef0c0; }
@@ -336,9 +341,6 @@ body:not(.siege-fab) .map-watcher { display: none; }
   /* The card being asked about has to stay in sight above its tray. */
   .sfab-leads.is-dark { display: none; }
   #nodePreview .sfab-road { padding: 6px 10px; }
-  /* Light and scout, one line each. */
-  #nodePreview .sfab-lightrow:has(+ .is-scout), #nodePreview .is-scout { min-height: 44px; padding: 4px 10px; }
-  #nodePreview .sfab-lightrow:has(+ .is-scout) small, #nodePreview .is-scout small { display: none; }
   #nodePreview .sfab-deal > span { padding: 7px 9px; }
   body.siege-fab[data-screen="mapScreen"] { --map-title-h: 48px; --map-watch-h: 48px; }
   .mw-helm { height: 46px; }
@@ -376,6 +378,13 @@ body:not(.siege-fab) .map-watcher { display: none; }
   body.siege-fab[data-screen="mapScreen"] .sfab-tray { max-height: calc(100dvh - var(--sn-dock-h) - 8px); width: min(430px, calc(100vw - 24px)); }
   body.siege-fab[data-screen="mapScreen"] #mapScroll { padding-bottom: calc(var(--sn-dock-h) + 2px); }
   .sfab-leads.is-dark { display: none; }
+}
+
+/* Light and scout, one line each, wherever the screen is short. */
+@media (max-height: 620px) {
+  #nodePreview:has(.is-warn) .sfab-leads { display: none; }
+  #nodePreview .sfab-lightrow:has(+ .is-scout), #nodePreview .is-scout { min-height: 44px; padding: 4px 10px; }
+  #nodePreview .sfab-lightrow:has(+ .is-scout) small, #nodePreview .is-scout small { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

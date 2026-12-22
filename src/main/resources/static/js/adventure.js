@@ -9422,7 +9422,7 @@
   function weakWarning(run, atBoss) {
     var w = run.watcher || {}, low = w.levelAim && w.warbandLevel < w.levelAim, title, more;
     if (w.fallen) {
-      title = w.fallen + ' of ' + w.warbandSize + ' Siegelings ' + (w.fallen === 1 ? 'has' : 'have') + ' fallen';
+      title = w.fallen + ' of ' + w.warbandSize + ' Siegelings down';
       more = low ? 'Those standing are level ' + w.warbandLevel + '. Aim for ' + w.levelAim + ' before this boss.'
         : atBoss ? 'You would meet this boss short-handed.' : 'A camp can revive them for gold.';
     } else if (low) {
@@ -9434,7 +9434,8 @@
 
   /** The lantern's gift in a fight it showed. */
   function litHtml(n, run) {
-    return !n.lit || !run.lantern ? '' : '<div class="sfab-road is-lit">' + SFAB_ICON.lantern + '<span><b>Lit: your warband starts with ' + run.lantern.fightShield + ' shield</b></span></div>';
+    // A sealed stop has the most to say of any, so there the ribbon says it.
+    return !n.lit || n.sealed || !run.lantern ? '' : '<div class="sfab-road is-lit">' + SFAB_ICON.lantern + '<span><b>Lit: your warband starts with ' + run.lantern.fightShield + ' shield</b></span></div>';
   }
 
   /** What the road to this stop does to the length, and what a short one gives up. */
@@ -9444,9 +9445,9 @@
       return '<div class="sfab-road is-pass">' + SFAB_ICON.pass + '<span><b>Shortcut: skips 1 stop</b>' +
         '<small>You give up that stop\'s XP, gold and drops.</small></span></div>' + weakWarning(run);
     }
-    // A face-down card's tray already holds the two prices and the lantern, so there it is one line.
-    return kind !== 'side' ? '' : '<div class="sfab-road is-side">' + SFAB_ICON.side + '<span><b>Side road: 1 stop more</b>' +
-      (n.type === 'HIDDEN' ? '' : '<small>Another chance at XP, gold and drops before you move up.</small>') + '</span></div>';
+    // A face-down card's tray is full with the two prices and the lantern, so its ribbon says this.
+    return kind !== 'side' || n.type === 'HIDDEN' ? '' : '<div class="sfab-road is-side">' + SFAB_ICON.side + '<span><b>Side road: 1 stop more</b>' +
+      '<small>Another chance at XP, gold and drops before you move up.</small></span></div>';
   }
 
   /**
@@ -9586,7 +9587,7 @@
     return '<div class="sfab-plate">' +
         '<span class="sfab-sigil sfab-sigil-line">' + window.SiegeBoard.signSvg(n.sign) + '</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(sign.name) + ', face-down</b>' +
-          '<span class="sfab-ribbon"><span>' + esc(sign.odds) + '</span></span></span></div>' +
+          '<span class="sfab-ribbon"><span>' + esc(sign.odds) + '</span>' + (window.SiegeBoard.roadTo(n.id) === 'side' ? '<span class="is-side">Side road: 1 stop more</span>' : '') + '</span></span></div>' +
       '<div class="sfab-deal">' +
         '<span class="is-gain"><em>You gain</em><b>🪙 +' + lamp.darkGold + ' now</b>' + (n.sign === 'BLADES' ? '<small>and an extra item to pick from if you win</small>' : '<small>more for each dark step in a row</small>') + '</span>' +
         '<span class="is-cost"><em>' + esc(foe) + ' gains</em><b><i class="mw-seal"></i> 1 seal</b><small>+' + w.sealHealthPct + '% health, +' + w.sealAttack + ' attack' + (sealsUp ? '' : ', and it may seal a stop ahead') + '</small></span>' +
@@ -9620,12 +9621,14 @@
       '<div class="sfab-plate">' +
         '<span class="sfab-sigil">' + pxIcon('node:' + n.type, NODE_ICON[n.type] || '•') + '</span>' +
         '<span class="sfab-plate-text"><b class="sfab-name">' + esc(n.sealed ? 'Sealed stop' : boss ? boss.name : n.label) + '</b>' +
-          '<span class="sfab-ribbon"><span>' + esc(n.sealed ? 'Ambush' : sameWord(legend[1], n.label) ? NODE_KIND[n.type] || legend[1] : legend[1]) + '</span>' + (n.cleared ? '<span>Cleared</span>' : '') + '</span></span>' +
+          '<span class="sfab-ribbon"><span>' + esc(n.sealed ? 'Ambush' : sameWord(legend[1], n.label) ? NODE_KIND[n.type] || legend[1] : legend[1]) + '</span>' + (n.cleared ? '<span>Cleared</span>' : '') +
+            (n.sealed && n.lit && run.lantern ? '<span class="is-lit">Lit: you start with ' + run.lantern.fightShield + ' shield</span>' : '') + '</span></span>' +
         '<span class="sfab-riskbox" aria-label="Risk ' + risk + ' of 3"><em>Risk</em><span>' + riskPips + '</span></span>' +
       '</div>' +
       '<div class="sfab-move"><div class="sfab-move-desc">' + (n.sealed
-        ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal. You take the item inside, and ' + esc((run.watcher && run.watcher.name) || 'the boss') + ' loses that seal’s strength.'
-        : esc(legend[2] || 'An unmarked stop.') + (boss && boss.seals
+        ? esc((run.watcher && run.watcher.name) || 'The boss') + ' closed the ' + esc(n.sealedOver || 'stop') + ' here. The enemy strikes first. Win to break the seal and take the item inside.'
+        : esc(legend[2] || 'An unmarked stop.') + (n.type === 'SMITH' && run.smithCost
+          ? ' <b>An upgrade costs ' + run.smithCost + ' gold' + ((run.gold || 0) < run.smithCost ? '. You have ' + (run.gold || 0) : '') + '.</b>' : '') + (boss && boss.seals
           ? ' <b>It wears ' + boss.seals + (boss.seals === 1 ? ' seal' : ' seals') + ': +' + boss.seals * boss.sealHealthPct + '% health and +' + boss.seals * boss.sealAttack + ' attack.</b>' : '')) + '</div></div>') +
       litHtml(n, run) + roadHtml(n, run) + (boss ? weakWarning(run, true) : '') +
       // Past the boss lies another Land, which nobody has seen yet.

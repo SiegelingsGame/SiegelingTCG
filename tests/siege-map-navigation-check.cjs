@@ -267,7 +267,7 @@ async function check(browser, size) {
     const shown = after.map.find(n => n.reachable && n.lit);
     if (shown) {
       await tap(shown.id);
-      assert.match(await p.locator('#nodePreview').textContent(), /Lit: your warband starts with \d+ shield/);
+      assert.match(await p.locator('#nodePreview').textContent(), /Lit: you[^]* start(s)? with \d+ shield/);
       await p.click('#nodeBackBtn');
       await p.waitForTimeout(300);
     }
@@ -357,7 +357,7 @@ async function checkSecondLand(browser, size) {
       await openPage(token, 'mapScreen');
       await tapCard(s.map.find(n => n.reachable && n.type === 'BOSS').id);
       const down = s.party.filter(a => !a.alive).length, tray = await p.locator('#nodePreview').textContent();
-      expect(new RegExp(down + ' of ' + s.party.length + ' Siegelings ha(s|ve) fallen').test(tray) === down > 0, 'the boss\'s tray counts the fallen (' + down + '): ' + tray);
+      expect(new RegExp(down + ' of ' + s.party.length + ' Siegelings down').test(tray) === down > 0, 'the boss\'s tray counts the fallen (' + down + '): ' + tray);
       await p.evaluate(() => {
         window.__hits = {}; window.__said = '';
         const words = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
