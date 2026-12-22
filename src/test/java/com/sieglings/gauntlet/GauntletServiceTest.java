@@ -9,14 +9,18 @@ import com.sieglings.model.GameState;
 import com.sieglings.model.SieglingCard;
 import com.sieglings.model.SpellCard;
 import com.sieglings.model.TrapCard;
+import com.sieglings.persistence.entity.AccountUser;
 import com.sieglings.service.GameService;
+import com.sieglings.service.PlayerProgressionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,6 +42,93 @@ class GauntletServiceTest {
 
     private GauntletRun newRun() {
         return gauntlet.start(null, "Tester", "deck_fire_earth", "squire-bob");
+    }
+
+    /** Knights the start screen offers unlocked, with the account's collection holding {@code owned}. */
+    private Set<String> unlockedKnights(AccountUser user, Set<String> owned) {
+        return withCollection(owned, () -> ((List<?>) gauntlet.options(user).get("knights")).stream()
+                .map(row -> (Map<?, ?>) row)
+                .filter(row -> Boolean.FALSE.equals(row.get("locked")))
+                .map(row -> (String) row.get("id"))
+                .collect(Collectors.toSet()));
+    }
+
+    private GauntletRun start(AccountUser user, Set<String> owned, String knightId) {
+        return withCollection(owned, () -> gauntlet.start(user, "Tester", "deck_fire_earth", knightId));
+    }
+
+    /**
+     * Collections live in Firestore, and an unreachable one unlocks every knight, so the
+     * ownership rule is only visible against a stand-in collection.
+     */
+    private <T> T withCollection(Set<String> owned, Supplier<T> action) {
+        Object real = ReflectionTestUtils.getField(gauntlet, "progressionService");
+        ReflectionTestUtils.setField(gauntlet, "progressionService", new PlayerProgressionService() {
+            @Override
+            public boolean ownsTrainer(AccountUser user, String trainerId) {
+                return owned.contains(trainerId);
+            }
+
+            @Override
+            public boolean isPremadeDeckUnlockedForUser(AccountUser user, String deckId) {
+                return true;
+            }
+        });
+        try {
+            return action.get();
+        } finally {
+            ReflectionTestUtils.setField(gauntlet, "progressionService", real);
+        }
+    }
+
+    private static AccountUser account(String starterKnightId) {
+        AccountUser user = new AccountUser();
+        user.setId("tester");
+        user.setDisplayName("Tester");
+        user.setStarterKnightId(starterKnightId);
+        return user;
+    }
+
+    @Test
+    void guestsLeadWithSquireBobOnly() {
+        assertEquals(Set.of("squire-bob"), unlockedKnights(null, Set.of()));
+        assertEquals("squire-bob", start(null, Set.of(), "squire-bob").knightId);
+        for (String knight : List.of("pyla", "ser-airek")) {
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                    () -> start(null, Set.of(), knight));
+            assertEquals("Guests play as Squire Bob. Sign in to use other SiegeKnights.", refused.getMessage());
+        }
+    }
+
+    @Test
+    void newAccountsLeadWithBobTheirStarterAndKnightsTheyOwn() {
+        AccountUser user = account("tweeg");
+        assertEquals(Set.of("squire-bob", "tweeg"), unlockedKnights(user, Set.of()));
+        assertEquals("tweeg", start(user, Set.of(), "tweeg").knightId);
+        for (String knight : List.of("pyla", "ser-airek")) {
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                    () -> start(user, Set.of(), knight));
+            assertEquals("You haven't unlocked that SiegeKnight yet.", refused.getMessage());
+        }
+        assertEquals("pyla", start(user, Set.of("pyla"), "pyla").knightId);
+    }
+
+    @Test
+    void legacyAccountsKeepTheFreeTrio() {
+        AccountUser user = account(null);
+        assertEquals(Set.of("squire-bob", "pyla", "ser-airek"), unlockedKnights(user, Set.of()));
+        assertEquals("pyla", start(user, Set.of(), "pyla").knightId);
+        assertEquals("ser-airek", start(user, Set.of(), "ser-airek").knightId);
+        assertThrows(IllegalArgumentException.class, () -> start(user, Set.of(), "tweeg"));
+    }
+
+    @Test
+    void runsSavedWithAKnightNoLongerFreeStillPlay() {
+        GauntletRun run = newRun();
+        run.knightId = "pyla";
+        gauntlet.begin(run.token);
+        GameState state = gameService.getSoloGame(gauntlet.startBattle(run.token));
+        assertEquals("pyla", state.getPlayer().getActiveTrainer().getId());
     }
 
     @Test

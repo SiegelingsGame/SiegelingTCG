@@ -46,7 +46,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.IntStream;
 
 /**
@@ -58,7 +57,6 @@ public class GameController {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GameController.class);
 
     private static final String GUEST_TRAINER_ID = AccountService.GUEST_KNIGHT_ID;
-    private static final Set<String> LEGACY_FREE_TRAINER_IDS = Set.of(GUEST_TRAINER_ID, "pyla", "ser-airek");
 
     @Autowired
     private GameService gameService;
@@ -1995,7 +1993,7 @@ public class GameController {
             throw new IllegalArgumentException("Guests play as Squire Bob. Sign in to use other SiegeKnights.");
         }
         if (user != null && !GUEST_TRAINER_ID.equals(id)
-                && !(user.getStarterKnightId() == null && LEGACY_FREE_TRAINER_IDS.contains(id))
+                && !(user.getStarterKnightId() == null && AccountService.LEGACY_FREE_TRAINER_IDS.contains(id))
                 && !id.equals(user.getStarterKnightId())
                 && !playerProgressionService.ownsTrainer(user, id)) {
             throw new IllegalArgumentException("You haven't unlocked that SiegeKnight yet. Pull it from a pack first.");

@@ -77,6 +77,9 @@ public class AccountService {
     }
 
     public static final String GUEST_KNIGHT_ID = "squire-bob";
+    /** Free to accounts made before signup offered a knight choice (null starterKnightId). */
+    public static final java.util.Set<String> LEGACY_FREE_TRAINER_IDS =
+            java.util.Set.of(GUEST_KNIGHT_ID, "pyla", "ser-airek");
     public static final java.util.Set<String> STARTER_KNIGHT_IDS = java.util.Set.copyOf(SignupRosterService.DEFAULT_IDS);
 
     public SessionView register(String email, String password, String displayName, String starterKnightId) {
