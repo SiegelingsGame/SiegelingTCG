@@ -36,7 +36,7 @@
     { id: 'fire', ring: 'core', tall: [84.5, 59], wide: [73, 58] },
     { id: 'earth', ring: 'core', tall: [82, 81], wide: [73, 84] },
     { id: 'water', ring: 'outer', tall: [14.1, 34], wide: [9.3, 40.7] },
-    { id: 'electric', ring: 'outer', tall: [38.1, 28], wide: [29.1, 34.6] },
+    { id: 'electric', ring: 'outer', tall: [38.1, 28], wide: [28.6, 36.6] },
     { id: 'metal', ring: 'outer', tall: [63.1, 28.9], wide: [71.1, 35.2] },
     { id: 'poison', ring: 'outer', tall: [88.2, 35.8], wide: [90.5, 43] },
     { id: 'light', ring: 'elder', tall: [12.4, 15.8], wide: [10.9, 16.7] },
@@ -82,6 +82,8 @@
       at[p.id] = { x: book.x + book.w * p[key][0] / 100, y: book.y + book.h * p[key][1] / 100 };
     });
     var size = (wide ? Math.min(book.w / 8.4, book.h / 4.6) : Math.min(book.w / 4.7, book.h / 6.6));
+    // Names never go below 11px, so on a short page the landmarks give up the room a name needs between two rows.
+    if (wide) size = Math.min(size, Math.max(book.h / 6.4, (book.h * .213 - 18) / .79));
     return { w: w, h: h, u: u, wide: wide, book: book, at: at, size: size };
   }
   function sizeOf(id, L) { return L.size * (id === 'sanctuary' ? 1.16 : BY_ID[id].ring === 'core' ? 1.06 : BY_ID[id].ring === 'elder' ? .96 : 1); }
@@ -949,15 +951,14 @@
       g.save(); g.translate(0, r * .05); glyph(g, id, r * .42, 'rgba(255,176,160,.55)'); g.restore(); glyph(g, id, r * .42, '#6b0f1c');
       g.restore();
     },
-    /** Gold foil stamp for an earned Sigil. */
+    /** Gold foil stamp for an earned Sigil, round the same emblem the realm's seal, gate and flags wear (campaign-emblems.js). */
     foil: function (g, x, y, r, id) {
       g.save(); g.translate(x, y); g.rotate(-.14);
       g.beginPath(); for (var i = 0; i < 32; i++) { var a = i / 32 * TAU, rr = i % 2 ? r * .86 : r * 1.08; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath();
       g.save(); g.shadowColor = 'rgba(60,30,0,.5)'; g.shadowBlur = r * .4; g.shadowOffsetY = r * .2; g.fillStyle = '#d99a22'; g.fill(); g.restore();
       var gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, '#fff6c0'); gr.addColorStop(.35, '#f1bd3e'); gr.addColorStop(.52, '#fff2ac'); gr.addColorStop(.7, '#d18f1c'); gr.addColorStop(1, '#ffe28a'); g.fillStyle = gr; g.fill();
       g.strokeStyle = INK; g.lineWidth = Math.max(.7, r * .07); g.stroke();
-      g.beginPath(); g.arc(0, 0, r * .66, 0, TAU); g.fillStyle = '#fff8e0'; g.fill(); g.strokeStyle = '#b97812'; g.lineWidth = r * .09; g.stroke();
-      glyph(g, id, r * .42, '#8a4b06');
+      if (!window.CampaignEmblems || !window.CampaignEmblems.paint(g, 0, 0, r * .84, id)) glyph(g, id, r * .42, '#8a4b06');
       g.restore();
     },
     /** Small pennant for a beaten rival, its foot at (x, y). */

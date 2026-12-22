@@ -1524,6 +1524,10 @@
           if (near.kind && near.act === 'leave-room') label = 'Go outside';
           if (near.kind && near.act === 'enter-room') label = { shop: 'Enter shop', trader: 'Visit trader',
             broker: 'Visit broker', home: 'Enter home' }[near.kind] || label;
+          // The name stands over the door; the button is two short lines on a phone and would only show half of it.
+          var hole = near.act === 'enter-room' && CampaignRooms.doors[near.roomId];
+          if (near.act === 'temple') label = 'Enter temple';
+          else if (hole && hole.cave) label = 'Enter cave';
           setFlank(right, ACT_ICONS[near.act] || '\u25C8', label,
             { gold: !near.disabled, live: true, aria: state.actText });
         } else {
@@ -2213,8 +2217,11 @@
   // ---- Rally menu (opened from the shield FAB) ------------------------------
 
   // The SiegelinQ fan: one docked tray of buttons, each opening its own tray.
+  // A folded map with a route on it: the ring it replaced also means gold in the HUD.
+  var MAP_ICON = '<svg viewBox="0 0 24 24" width="1.2em" height="1em" preserveAspectRatio="xMidYMid slice" overflow="visible"><path d="M2.5 5.6 8.8 3l6.4 2.6L21.5 3v15.4L15.2 21l-6.4-2.6L2.5 21z" fill="#fff4d6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M8.8 3v15.4M15.2 5.6V21" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 15.5q2-3.5 5.4-2.6t5.4-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 1.7"/><circle cx="18.2" cy="8.8" r="1.7" fill="currentColor"/></svg>';
   var FAN_ITEMS = [
-    { id: 'map', title: 'World Map', icon: '\u25CE' },
+    { id: 'map', title: 'World Map', icon: MAP_ICON },
     { id: 'follower', title: 'Follower', icon: '\u2767' },
     { id: 'formation', title: 'ArenaTeam', icon: '\u25A6' },
     { id: 'squad', title: 'SiegeSquad', icon: '\u2694' },

@@ -39,7 +39,7 @@ const shots = [
     for (let shot; (shot = queue.shift());) {
       const [name, where, at] = shot;
       errors.length = 0;
-      report[name] = await page.evaluate(async ({ where, at, KINDS, ELDER_CENTRE }) => {
+      report[name] = await page.evaluate(async ({ where, at, KINDS, ELDER_CENTRE, ZOOM }) => {
         const run = { token: 'capture', gold: 120, ralliedLandIds: [], clearedRivalLandIds: [], placeQuests: [], cityKnights: [], roster: [], rosterCards: [], story: {}, unlockedLandIds: [], lands: [], currentLand: { name: where.area },
           wilds: { wildlands: [] }, rooms: KINDS.filter(k => k !== 'shop' || where.area !== 'sanctuary').map(k => ({ id: where.area + '-' + k, area: where.area, kind: k, name: k, keeper: 'Keeper' }))
             .concat(where.area === 'sanctuary' ? ['provisions', 'forge', 'lodge'].map(id => ({ id, area: 'sanctuary', name: id })) : []), ...where };
@@ -48,7 +48,8 @@ const shots = [
         area.width = area.width || 1120; area.height = area.height || 820;
         const t0 = performance.now();
         // The same choice campaign-hd-map.js makes.
-        w3[area.cave ? 'loadCave' : area.indoor ? 'loadInterior' : 'loadArea'](area, {});
+        w3[area.cave ? 'loadCave' : area.indoor ? 'loadInterior' : 'loadArea'](area, { noPopUp: true });   // without this the stills catch buildings half folded
+        if (ZOOM) w3.camZoom = ZOOM;
         w3.inkScene();   // the fold lines players see; the game draws them after every load
         const load = Math.round(performance.now() - t0);
         const pins = area.atlas && area.atlas.pins;
@@ -80,7 +81,7 @@ const shots = [
         w3.frame({ ...pos, dir: 'up', walking: false, frame: 0, nearId: null });
         return { load, mainDraws: main.calls, mainTris: main.triangles, allDraws: all.calls, allTris: all.triangles, texMB: +(bytes / 1048576).toFixed(1), points,
           textures: info && info.memory.textures, geometries: info && info.memory.geometries };
-      }, { where, at, KINDS, ELDER_CENTRE }).catch(e => ({ error: e.message.split('\n').slice(0, 4).join(' ') }));
+      }, { where, at, KINDS, ELDER_CENTRE, ZOOM: +process.env.ZOOM || 0 }).catch(e => ({ error: e.message.split('\n').slice(0, 4).join(' ') }));
       if (errors.length) report[name].pageErrors = errors.slice();
       await page.screenshot({ path: path.join(out, name + '.png') });
     }

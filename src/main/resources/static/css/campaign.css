@@ -1508,6 +1508,7 @@ body.cm-menu-open { overflow: hidden; }
 .cm-fan-btn.is-akhar + .cm-fan-btn.is-map { grid-column: span 3; }
 .cm-fan-btn.is-map b { color: #2b203a; font-size: 12.5px; }
 .cm-fan-btn.is-map .cm-fan-ico { color: #b3322b; text-shadow: none; }
+.cm-fan-ico svg { display: block; margin: 0 auto; }
 @media (max-width: 350px) { .cm-fan:has(.is-map) .cm-fan-btn:not(.is-map) { min-height: 59px; } }
 /* A phone on its side has height for three rows, not four. */
 @media (orientation: landscape) and (max-height: 480px) {

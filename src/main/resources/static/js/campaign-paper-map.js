@@ -325,17 +325,24 @@
     dom.next.hidden = !b || view.places[id].here;
     if (dom.next.hidden) return;
     b.appendChild(dom.next);
-    var w = dom.next.offsetWidth, h = dom.next.offsetHeight, bw = b.offsetWidth, tag = b.querySelector('.cpm-tag'), name = b.offsetHeight - tag.offsetHeight, taken = [];
+    var w = dom.next.offsetWidth, h = dom.next.offsetHeight, bw = b.offsetWidth, tag = b.querySelector('.cpm-tag'), name = b.offsetHeight - tag.offsetHeight, taken = [], names = [];
     Art.PLACES.forEach(function (p) {
       var s = view.places[p.id], o = dom.buttons[p.id], t = o.querySelector('.cpm-tag'), z = Art.sizeOf(p.id, L), x = L.at[p.id].x, y = L.at[p.id].y + z * .12;
-      if (p.id !== id) taken.push([o.offsetLeft + (o.offsetWidth - t.offsetWidth) / 2, o.offsetTop + o.offsetHeight - t.offsetHeight, t.offsetWidth, t.offsetHeight]);
+      if (p.id !== id) names.push([o.offsetLeft + (o.offsetWidth - t.offsetWidth) / 2, o.offsetTop + o.offsetHeight - t.offsetHeight, t.offsetWidth, t.offsetHeight]);
       if (s.kind === 'sealed') taken.push([x - z * .14, y - z * .34, z * .28, z * .28]);
       if (s.rallied) taken.push([x - z * .6, y - z * .54, z * .37, z * .46]); else if (s.kind === 'knight') taken.push([x - z * .5, y - z * .47, z * .3, z * .42]);
       if (s.sigil) taken.push([x + z * .25, y - z * .31, z * .3, z * .3]);
     });
+    taken = taken.concat(names);
     function hidden(at) {
       var l = b.offsetLeft + at[0], t = b.offsetTop + at[1], area = l < 2 || l + w > L.w - 2 || t + h > L.h ? 1e4 : 0;
       taken.forEach(function (q) { area += Math.max(0, Math.min(l + w, q[0] + q[2]) - Math.max(l, q[0])) * Math.max(0, Math.min(t + h, q[1] + q[3]) - Math.max(t, q[1])); });
+      // Hanging closer to a neighbour's name than to its own, the flag would seem to be the neighbour's.
+      var own = Math.max(0, name + 1 - at[1] - h, at[1] - b.offsetHeight) + Math.max(0, (bw - tag.offsetWidth) / 2 - at[0] - w, at[0] - (bw + tag.offsetWidth) / 2);
+      names.forEach(function (q) {
+        var far = Math.max(0, q[0] - l - w, l - q[0] - q[2]) + Math.max(0, q[1] - t - h, t - q[1] - q[3]);
+        if (far < own + 6) area += (own + 6 - far) * 12;
+      });
       return area;
     }
     var mid = (bw - w) / 2, side = Math.max(0, (tag.offsetWidth - w) / 2), foot = b.offsetHeight - 1, best = null, least = Infinity;
@@ -404,7 +411,7 @@
     if (s.rallied) Art.pieces.banner(g, x - w * .42, y - w * .5, w * .26, color(s.element), 1 - Math.pow(1 - clamp01(since('rallied') * 1.5), 3));
     else if (s.kind === 'knight') Art.pieces.pennant(g, x - w * .48, y - w * .08, w / 66 * Math.max(.05, spring(since('knight'))), color(s.element));
     var press = s.sigil ? since('sigil') : 0;
-    if (press > .25) { g.save(); g.globalAlpha = clamp01((press - .25) * 4); Art.pieces.foil(g, x + w * .4, y - w * .16, w * .14 * (1 + (1 - clamp01((press - .25) / .45)) * 1.6), s.id); g.restore(); }
+    if (press > .25) { g.save(); g.globalAlpha = clamp01((press - .25) * 4); Art.pieces.foil(g, x + w * .4, y - w * .16, w * .165 * (1 + (1 - clamp01((press - .25) / .45)) * 1.6), s.id); g.restore(); }
   }
   /** The sheet a light may fall on. It stops at the page, where the canvas would otherwise cut it. */
   function pageBox(L) { var b = L.book, m = 6 * L.u; return { l: b.x + m, t: b.y + m, r: b.x + b.w - m, b: b.y + b.h - m }; }
@@ -498,6 +505,7 @@
     var s = view.places[id];
     dom.slip.style.setProperty('--cpm-el', s.hub ? '#e6b84e' : 'var(--' + s.element + ')');
     dom.slip.dataset.kind = s.kind;
+    dom.slip.classList.toggle('is-plain', s.hub);
     dom.slip.classList.remove('is-error');
     dom.q('.cpm-words h3').textContent = s.name;
     dom.q('.cpm-kind').innerHTML = s.hub ? (id === 'sanctuary' ? 'The heart of the realms' : 'The land between') :
@@ -528,7 +536,7 @@
     if (s.kind === 'sealed') Art.pieces.seal(g, w * .5, h * .6, fit * .17, s.id);
     if (s.rallied) Art.pieces.banner(g, w / 2 - fit * .42, h * .9 - fit * .52, fit * .24, color(s.element), 1);
     else if (s.kind === 'knight') Art.pieces.pennant(g, w / 2 - fit * .48, h * .9 - fit * .06, fit / 66, color(s.element));
-    if (s.sigil) Art.pieces.foil(g, w / 2 + fit * .4, h * .9 - fit * .16, fit * .14, s.id);
+    if (s.sigil) Art.pieces.foil(g, w / 2 + fit * .4, h * .9 - fit * .16, fit * .17, s.id);
   }
   function say(text, bad) { dom.q('.cpm-status').textContent = text; dom.slip.classList.toggle('is-error', !!bad); }
 
@@ -547,7 +555,7 @@
       : s.go === 'travel' ? { icon: '\u21E2', label: 'Travel', gold: true, aria: 'Travel to ' + s.name }
       : s.go === 'road' ? { icon: '\u21E2', label: 'Show road', gold: true, aria: 'Show the road to ' + s.name }
       : s.go === 'none' ? { icon: '\u25C6', label: 'Sealed', idle: true, off: true, aria: s.name + ' is sealed' }
-      : { icon: '\u25CE', label: 'Pick a place', idle: true, off: true, aria: 'Pick a place on the map' };
+      : { icon: '\u2026', label: 'Pick a place', idle: true, off: true, aria: 'Pick a place on the map' };
     return { left: left, right: right };
   }
 

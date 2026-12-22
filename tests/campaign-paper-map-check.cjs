@@ -5,13 +5,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.env.CAMPAIGN_TEST_URL || 'http://127.0.0.1:8789';
 const names = { fire: 'Emberfall', ice: 'Frostveil', wind: 'Zephyr Reach', earth: 'Rootwild', water: 'Tideglass', electric: 'Stormspire',
   metal: 'Ironhold', poison: 'Venomfen', light: 'Dawnhaven', shadow: 'Gloamwood', psychic: 'Dreamfold', undead: 'Hollow March' };
+const TEMPLES = { fire: 'Cinder Temple', ice: 'Glacier Temple', wind: 'Skyspire Temple', earth: 'Rootheart Temple', water: 'Conch Vault', electric: 'Thunder Relay Tower',
+  metal: 'Iron Foundry Depths', poison: 'Glassroot Conservatory', light: 'Temple of the First Lantern', shadow: 'The Unlit Archive', psychic: 'The Folded Observatory', undead: 'Crypt of the Last Watch' };
 const ids = Object.keys(names), core = ['fire', 'ice', 'wind', 'earth'];
 
 function makeRun({ unlocked = core, rallied = [], rival = [], sigils = [], story = {}, ...rest } = {}) {
   return { token: 'paper-map', phase: 'WORLD', area: 'wildlands', interior: null, playerName: 'Squire', gold: 10, level: 1, rooms: [], starterId: 'sundile',
     roster: [], rosterCards: [], wilds: {}, unlockedLandIds: unlocked, ralliedLandIds: rallied, clearedRivalLandIds: rival, akharUnlocked: false,
     lands: ids.map(id => ({ id, name: names[id], elements: [id.toUpperCase()], unlocked: unlocked.includes(id), rallied: rallied.includes(id), rivalCleared: rival.includes(id) })),
-    sigils: ids.map(id => ({ element: id.toUpperCase(), landId: id, landName: names[id], earned: sigils.includes(id), templeName: names[id] + ' Temple' })),
+    sigils: ids.map(id => ({ element: id.toUpperCase(), landId: id, landName: names[id], earned: sigils.includes(id), templeName: TEMPLES[id] })),
     opening: { knight: 'Ser Airek', landId: 'wind', landName: 'Zephyr Reach', element: 'WIND', rallyTarget: 2 },
     story: { sparDone: true, homeLandId: 'wind', knightingsSeen: [], ...story }, ...rest };
 }
@@ -97,7 +99,7 @@ const checks = {
   async 'objectives light one place, or none'(b) {
     const t = await walk(b, makeRun({ rallied: ['wind', 'fire'], sigils: ['wind'] }));
     const cases = [
-      [{ rallied: ['wind', 'fire'], sigils: ['wind'] }, 'fire', /Emberfall Temple/],
+      [{ rallied: ['wind', 'fire'], sigils: ['wind'] }, 'fire', /Cinder Temple/],
       [{ rallied: ['wind'], sigils: ['wind'] }, null, /1\/4.*Choose your next realm/],
       [{ rallied: ['wind', 'fire', 'ice'], sigils: ['wind'] }, null, /1\/4/],
       [{ rallied: ['wind', 'fire'], sigils: ['wind', 'fire'] }, 'fire', /Show Lady Pyla your Sigil/],
@@ -309,6 +311,7 @@ const checks = {
           const m = document.querySelector('.is-map').getBoundingClientRect(), last = all[all.length - 1], fan = document.querySelector('.cm-fan').getBoundingClientRect();
           return { over: all.some((a, i) => all.slice(i + 1).some(c => a[0] < c[2] - 1 && c[0] < a[2] - 1 && a[1] < c[3] - 1 && c[1] < a[3] - 1)), map: [m.width, m.height], ragged: Math.round(fan.right - last[2]), cut: [...document.querySelectorAll('.cm-fan-btn b')].filter(e => e.scrollWidth > e.clientWidth).length, hidden: body.scrollHeight - body.clientHeight, top: m.top - body.getBoundingClientRect().top, akhar: !!document.querySelector('.is-akhar') }; });
         assert.equal(r.akhar, akharUnlocked);
+        assert.ok(await t.page.$('.is-map .cm-fan-ico svg'), 'the World Map button shows a map, not the ring that means gold');
         assert.ok(!r.over && r.map[0] > 120 && r.map[1] >= 44 && r.ragged === 0 && r.top >= 0, w + 'x' + h + ' ' + JSON.stringify(r));
         if (w > 360) assert.equal(r.cut, 0, w + 'x' + h + ' names whole');   // at 320 three were already shortened
         assert.ok(r.hidden <= 0, w + 'x' + h + ' no scrolling needed ' + JSON.stringify(r));
@@ -400,10 +403,29 @@ for (const [w, h] of [[390, 844], [390, 664], [360, 640], [375, 553], [320, 568]
       const names = [...document.querySelectorAll('.cpm-place')].filter(p => p.dataset.place !== id && hit(p.querySelector('.cpm-tag').getBoundingClientRect())).map(p => id + ' flag over ' + p.dataset.place);
       const own = document.querySelector(`[data-place=${id}] .cpm-tag`).getBoundingClientRect();
       if (f.left < own.right && own.left < f.right && Math.min(f.bottom, own.bottom) - Math.max(f.top, own.top) > 4) names.push(id + ' flag over its own name');
+      // It hangs by its own name, not a neighbour's.
+      const gap = c => Math.max(0, c.left - f.right, f.left - c.right) + Math.max(0, c.top - f.bottom, f.top - c.bottom);
+      document.querySelectorAll('.cpm-place').forEach(p => { if (p.dataset.place !== id && gap(p.querySelector('.cpm-tag').getBoundingClientRect()) <= gap(own)) names.push(id + ' flag closer to ' + p.dataset.place); });
       return names.concat(__map.marks().filter(k => hit({ left: k.l, right: k.r, top: k.t, bottom: k.b })).map(k => id + ' flag over a ' + k.k));
     }), [{ ...saves.done, area: 'water' }, [...core, 'sanctuary', 'wildlands']]); // the story only ever points at the core realms and hubs
     assert.deepEqual(covered, []);
     assert.equal(heights.size, 1, 'choosing a place never resizes the page: ' + [...heights]);
+    // Every temple's goal, by the names the server sends, is read whole; a place with nothing to win keeps its words centred.
+    const goals = await t.page.evaluate(([run, temples, names]) => {
+      const bad = [];
+      Object.keys(temples).forEach(id => {
+        __map.show(run, id, 'Take on ' + temples[id] + ' in ' + names[id] + '.');
+        const q = document.querySelector('.cpm-quest'), s = q.querySelector('span'), d = document.querySelector('#cpmDialog');
+        if (s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().bottom > q.getBoundingClientRect().bottom || d.scrollHeight > d.clientHeight) bad.push(temples[id]);
+      });
+      document.querySelector('[data-place=sanctuary]').click();
+      const slip = document.querySelector('.cpm-slip').getBoundingClientRect(), shot = document.querySelector('.cpm-shot').getBoundingClientRect(), words = document.querySelector('.cpm-words').getBoundingClientRect();
+      if (words.height < 30) bad.push('the slip lost its words');
+      if (words.left > shot.right - 2 && Math.abs((words.top + words.bottom) - (slip.top + slip.bottom)) > 8) bad.push('the slip is lopsided');
+      return bad;
+    }, [saves.mixed, TEMPLES, names]);
+    assert.deepEqual(goals, []);
+    await t.page.evaluate(([run, goal]) => __map.show(run, 'ice', goal), [saves.mixed, LONG_GOAL]); await t.page.click('[data-place=undead]');
     // The longest goal with the longest news, in the slip as a failure shows it.
     for (const text of LONG_STATUS) {
       const r = await t.page.evaluate(text => {
@@ -416,6 +438,28 @@ for (const [w, h] of [[390, 844], [390, 664], [360, 640], [375, 553], [320, 568]
     await t.done();
   };
 }
+
+checks['short pages, and one emblem everywhere'] = async b => {
+  // How much of each landmark (its middle, where the building is) lies under some other place's name. It was up to 23% before landmarks gave way.
+  for (const [w, h] of [[844, 390], [667, 375]]) {
+    const t = await stage(b, w, h);
+    const r = await t.page.evaluate(run => {
+      __map.show(run);
+      const o = document.querySelector('.cpm-stage').getBoundingClientRect(), A = CampaignPaperMapArt, L = A.layout(o.width, o.height);
+      const tags = [...document.querySelectorAll('.cpm-place')].map(p => ({ id: p.dataset.place, q: p.querySelector('.cpm-tag').getBoundingClientRect() })), out = {};
+      A.PLACES.forEach(p => { const s = A.sizeOf(p.id, L), x = o.left + L.at[p.id].x, y = o.top + L.at[p.id].y, l = x - s * .3, r = x + s * .3, t = y - s * .56, b = y + s * .1; let under = 0;
+        tags.forEach(k => { if (k.id !== p.id) under += Math.max(0, Math.min(r, k.q.right) - Math.max(l, k.q.left)) * Math.max(0, Math.min(b, k.q.bottom) - Math.max(t, k.q.top)); }); out[p.id] = Math.round(under / ((r - l) * (b - t)) * 100); });
+      return out;
+    }, saves.done);
+    console.log('  under a neighbour\'s name at ' + w + 'x' + h + ', percent: ' + JSON.stringify(r));
+    assert.ok(Object.values(r).every(v => v <= 12), JSON.stringify(r)); await t.done();
+  }
+  const t = await stage(b, 390, 844), ids12 = await t.page.evaluate(run => {
+    const E = CampaignEmblems, was = E.paint, got = new Set(); E.paint = function (g, x, y, r, id) { got.add(id); return was.apply(this, arguments); };
+    __map.show(run); __map.marks(); E.paint = was; return [...got].sort();
+  }, saves.done);
+  assert.deepEqual(ids12, [...ids].sort(), 'each Sigil stamp is the notch emblem its city wears'); await t.done();
+};
 
 checks['nothing is sliced at the page edge'] = async b => {
   await Promise.all([[390, 844], [320, 568], [844, 390], [1366, 768]].map(async ([w, h]) => {

@@ -46,7 +46,7 @@
         { x: 590, y: 255, w: 160, h: 155, art: 'house', solid: true },
         { x: 405, y: 183, w: 150, h: 150, art: 'house', solid: true },
         { x: 208, y: 438, w: 64, h: 55, art: 'campfire', solid: true }
-      ],
+      ].concat(window.CampaignWayside.hamletProps(id)),
       actors: [
         { x: 400, y: 581, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
         { x: 185, y: 298, label: keeper, act: 'villager', person, sprite, roomId: id },
@@ -143,7 +143,8 @@
     cave.chests.forEach(chest => { chest.opened = looted.includes(chest.id); });
     return {
       id, name: door.name, palette: 'city', indoor: true, cave, theme, width: cave.width, height: cave.height,
-      spawn: [cave.exit[0], cave.exit[1] - 70], roads: [], props: [],
+      spawn: [cave.exit[0], cave.exit[1] - 70], roads: [],
+      props: window.CampaignCaves.props({ id, cave, width: cave.width, height: cave.height }),   // drawn by the flat view; the 3D cave builds the same things
       // A trainer may leap out when the player first reaches the middle chamber, until that cave's raider is beaten
       ambush: (run.ambushCleared || []).includes(id) ? null : { x: cave.chambers[1][0], y: cave.chambers[1][1], r: 95 },
       actors: [{ x: cave.exit[0], y: cave.exit[1], label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true }]

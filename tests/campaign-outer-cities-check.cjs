@@ -11,10 +11,10 @@ const outerRealms = {
   poison: ['Venomfen', 'Glassroot Conservatory', 'squire-bob', [8,5], [1,3]]
 };
 const elderRealms = {
-  light: ['Dawnhaven', 'Test Temple', 'squire-bob', [6,3], [3,3]],
-  shadow: ['Gloamwood', 'Test Temple', 'squire-bob', [9,5], [3,7]],
-  psychic: ['Dreamfold', 'Test Temple', 'squire-bob', [8,5], [3,3]],
-  undead: ['Hollow March', 'Test Temple', 'squire-bob', [8,5], [1,1]]
+  light: ['Dawnhaven', 'Temple of the First Lantern', 'squire-bob', [6,3], [3,3]],
+  shadow: ['Gloamwood', 'The Unlit Archive', 'squire-bob', [9,5], [3,7]],
+  psychic: ['Dreamfold', 'The Folded Observatory', 'squire-bob', [8,5], [3,3]],
+  undead: ['Hollow March', 'Crypt of the Last Watch', 'squire-bob', [8,5], [1,1]]
 };
 const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
 

@@ -67,3 +67,26 @@ Load, same machine, alternating runs: Sanctuary 2.65 and 2.62 s before, 2.42 and
 - Flat-view caves cannot be walked through; the starting commit has the same fault.
 - Flat-view rooms still sit on a black surround.
 - Slices 4 to 6 not started.
+
+# Stage 2
+
+## Slice 4: cities
+- `campaign-world-city.js` (new) builds all twelve town centres from cut-card pieces: realm paving with its own outline round the seal, a centrepiece, stalls, planting, lamps, bunting, shopfronts and people-scale things, each town composed differently. Every palette gained one contrasting accent, and the ground, walls and roofs no longer share one hue.
+- The arena is now the realm's landmark (forge, great tree, ice palace, windmill, shell hall, gear foundry, storm tower, glasshouse, sunrise gate, moon-topped wood, folded dome, bell tower). Name, door, pin and interaction are the same.
+- Seals are painted last and kept clear of planting, gates and roofs. On a phone the camera eases sideways and back (17%) near the seal, so seal and landmark fit together; elsewhere it is as before.
+- One small sign goes up beside the seal when the run says the realm is rallied. It uses `ralliedLandIds`, which the run view already sends.
+- Elder districts print the names from draft PR 1412. None clashes with a name the game or story already uses. No draft puzzle, skill or reward was taken.
+- The button that enters a temple or cave now says "Enter temple" or "Enter cave"; the full name stands over the door. The button has two short lines, and "Enter Temple of the First Lantern · Trial 1/4 · Siege" was cut to half.
+
+## Slice 5: Wildlands, hamlets and caves
+- `campaign-wayside.js` (new): about 35 small things to walk to, a gate per realm with its landmark behind it, five cave mouths, the Caravan's camp and twelve hamlets, each with its own trade and roofs, outside and in. One drawing description feeds both views, and both ask the same function what is solid.
+- `campaign-caves.js` (new): one measure of how deep a point is in the rock paints the floor and stops Bob, in 3D and in the flat view. The flat view had no way through a cave before; all five can now be entered, walked, looted, fought in and left.
+- Fault found on the way: on the starting commit one chest in Hollow Gaze and one in Frozen Gullet could not be reached even in 3D. Both now have a side passage.
+- Flat rooms and caves stand on a dark realm tone, not black.
+
+## Slice 6: paper map
+- "Next" now loses points for hanging nearer a neighbour's name than its own, so at 320x568 Sanctuary's tag stays by Sanctuary.
+- The World Map button shows a folded map. "Pick a place" lost the gold ring as well.
+- Short landscape: landmarks give up the room a name needs, and Stormspire moved slightly. Share of a landmark under a neighbour's name, worst case: 16% to 3%.
+- Places with nothing to win centre their words in the slip.
+- Sigil stamps are the notch emblems, from the same source as seals and gates, in a gold rim.

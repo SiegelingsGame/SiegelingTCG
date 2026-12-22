@@ -63,15 +63,13 @@
     { id: 'electric', city: 'Stormspire', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true },
     { id: 'poison', city: 'Venomfen', knight: 'Realm SiegeKnight', sprite: 'squire-bob', outer: true }
   ];
-  // The four Elder towns, from the same draft's Elder grids (ELDER_REGION_PAPER_POPOUT.md). The owner approved the streets
-  // but not the draft's place names, so every pin has a plain label until the real ones are chosen.
-  const ELDER_NAMES = { G: 'The road out', C: 'Town centre', T: 'Lower houses', U: 'Upper houses', D: 'Legendary Temple', X: 'Beyond the closed gate', B: 'Old yard',
-    M: 'Game table', Q: 'Notice post', R: 'Practice ground', P: 'Practice post' };
+  // The four Elder towns, from the same draft's Elder grids (ELDER_REGION_PAPER_POPOUT.md). The owner approved its streets and
+  // its names; its puzzles, skills and rewards are still only proposals, so nothing here refers to those.
   const ELDER_ATLAS = {
-    light: {"grid":["###########","#####..B###","#.###.#####","#XKDV....M#","#.###.###.#","#.###.###.#","#.SC..R..Q#","#.#..P#####","#####TN.U##","#####.#####","#####G#####"],"names":ELDER_NAMES,"lots":[[5,3],[5,2],[5,4],[7,2]],"bridges":[[4,5],[4,9]]},
-    shadow: {"grid":["###########","#######B###","#######.#.#","#M....VDKX#","#.###.###.#","#.###.###.#","#Q.....US.#","###R#P..#.#","#####N#####","##T..C#####","#####G#####"],"names":ELDER_NAMES,"lots":[[8,4],[8,6],[8,3],[9,6]],"bridges":[[4,1],[7,9]],"templeShift":50,"slimTemple":true},
-    psychic: {"grid":["###########","###########","#.###...B##","#XKDV.##.##","#.###...M##","#.###.#####","#.ST..#####","#.#..P.R.##","#####CN..U#","#####.##Q##","#####G#####"],"names":ELDER_NAMES,"lots":[[6,6],[8,4],[9,6],[9,4]],"bridges":[[5,5],[4,7]],"knightAt":[62,-50]},
-    undead: {"grid":["###########","#D....#####","#.###.###.#","#.#Q#.VUKX#","#.#.#.###.#","#.#.#.###.#","#M.R...TS.#","#####P#.#.#","##B.NC..###","#####.#####","#####G#####"],"names":ELDER_NAMES,"lots":[[7,6],[7,4],[9,6],[9,4]],"bridges":[[4,1],[5,3]],"knightAt":[62,-50]}
+    light: {"grid":["###########","#####..B###","#.###.#####","#XKDV....M#","#.###.###.#","#.###.###.#","#.SC..R..Q#","#.#..P#####","#####TN.U##","#####.#####","#####G#####"],"names":{"G":"Road or regional gate","C":"Dawnhaven","T":"Sunstep","U":"Bell Terrace","B":"Gleam Quarry","D":"Temple of the First Lantern","M":"Prism Mosaics","Q":"A Light Through the Window","R":"First Light Circuit","X":"Moonless Cloister"},"lots":[[5,3],[5,2],[5,4],[7,2]],"bridges":[[4,5],[4,9]]},
+    shadow: {"grid":["###########","#######B###","#######.#.#","#M....VDKX#","#.###.###.#","#.###.###.#","#Q.....US.#","###R#P..#.#","#####N#####","##T..C#####","#####G#####"],"names":{"G":"Road or regional gate","C":"Gloamwood","T":"Wickshade","U":"Nightmarket","B":"Veilbreak Woods","D":"The Unlit Archive","M":"Lantern Hide and Seek","Q":"Three Familiar Shadows","R":"Moving Cover","X":"Sunshaft Archives"},"lots":[[8,4],[8,6],[8,3],[9,6]],"bridges":[[4,1],[7,9]],"templeShift":50,"slimTemple":true},
+    psychic: {"grid":["###########","###########","#.###...B##","#XKDV.##.##","#.###...M##","#.###.#####","#.ST..#####","#.#..P.R.##","#####CN..U#","#####.##Q##","#####G#####"],"names":{"G":"Road or regional gate","C":"Dreamfold","T":"Glasswake","U":"Pillowcross","B":"Fractured Gallery","D":"The Folded Observatory","M":"Dream Tile Match","Q":"The Letter With No Address","R":"False Paths","X":"Locked Memory Annex"},"lots":[[8,4],[6,6],[9,6],[9,4]],"bridges":[[5,5],[4,7]],"knightAt":[62,-50]},
+    undead: {"grid":["###########","#D....#####","#.###.###.#","#.#Q#.VUKX#","#.#.#.###.#","#.#.#.###.#","#M.R...TS.#","#####P#.#.#","##B.NC..###","#####.#####","#####G#####"],"names":{"G":"Road or regional gate","C":"Hollow March","T":"Bellrest","U":"Lantern Barrow","B":"March of Mounds","D":"Crypt of the Last Watch","M":"Grave Bell Ensemble","Q":"The Watch That Never Ended","R":"Chimes of the Watch","X":"Names Beneath the Bell"},"lots":[[7,6],[7,4],[9,6],[9,4]],"bridges":[[4,1],[5,3]],"knightAt":[62,-50]}
   };
   const ELDER_REALMS = [
     { id: 'light', city: 'Dawnhaven' }, { id: 'shadow', city: 'Gloamwood' }, { id: 'psychic', city: 'Dreamfold' }, { id: 'undead', city: 'Hollow March' }
@@ -84,18 +82,19 @@
   // A shared, seam-free paper wash for the background. The grid is a mask, not a set of visible tiles.
   function paintAtlasGround(ctx, atlas, id, size) {
     const palettes = {
-      fire: ['#b47847','#81473c','#e1a76b'],
-      ice: ['#c4d5e4','#8fa9c5','#eef5fb'],
-      earth: ['#8f9a61','#627744','#b5ad6e'],
-      wind: ['#a6ae78','#7f9477','#d8ca94'],
-      water: ['#6fb0b0','#3d7d9a','#dff2ea'],
-      metal: ['#8a9481','#5c655c','#c08d5f'],
-      electric: ['#7d85b2','#4a5588','#cbc4e8'],
-      poison: ['#6f7c43','#4d5a30','#6fb294'],
-      light: ['#d8b768','#c09a4e','#f3dea2'],
-      shadow: ['#8674ac','#6e5d96','#a693ca'],
-      psychic: ['#deb8d6','#c2abdf','#f5dcec'],
-      undead: ['#aaa4ae','#928c98','#cec8d0']
+      // Each realm's open land is its own colour, away from its paving and its roofs, so the three read apart.
+      fire: ['#b98a5c','#96593f','#dcb380'],
+      ice: ['#e3edf5','#b3cbdf','#ffffff'],
+      earth: ['#86a553','#5f8440','#b9bf6c'],
+      wind: ['#abc473','#7fa665','#dcd694'],
+      water: ['#7cc3b8','#3f8fa6','#ecdcae'],
+      metal: ['#8f9d80','#667560','#b7a883'],
+      electric: ['#8088b8','#5a659c','#b5b2dc'],
+      poison: ['#8a9a50','#5f7238','#93bd86'],
+      light: ['#c3c987','#a3ae66','#ecdfa0'],
+      shadow: ['#7078ac','#545c92','#9290c4'],
+      psychic: ['#e6bcd8','#b9b6e8','#fadfee'],
+      undead: ['#9fab9c','#7f8d86','#cbcbbd']
     };
     const [base, low, high] = palettes[id], span = size / 11, lots = new Set(atlas.lotCells.map(p => p.join(',')));
     ctx.save();
@@ -220,18 +219,25 @@
     lots.forEach(([r,c],i)=>{
       const [x,y]=atlasCenter(r,c);
       const service = services[cityLots[id].findIndex(([row,col]) => row === r && col === c)];
-      props.push(i===0 ? prop(x,y+67,'arena',232,201,true) :
+      props.push(i===0 ? {...prop(x,y+67,'arena',232,201,true), realm:id} :
         i===3 ? prop(x,y+42,'fountain',90,69,true) : {...prop(x,y+(service?98:63),'house',166,146,true),
           market:service === 'shop', service});
     });
+    // One small sign in the square once the realm's Knight is won over, on ground the plan already blocks.
+    if (rallied) {
+      const beside = ['ice','metal','light','fire','electric'].includes(id);   // towns whose blocked ground comes level with the seal
+      const west = ['ice','metal','light','earth','shadow','psychic'].includes(id);   // the side a phone looks toward
+      props.push(prop(cx+(west?-113:113), cy+(beside?66:113), 'won-sign', 34, 40));
+    }
     for (const k of ['T','U','M','Q','R','P','B','X','K','S']) {
       const [x,y]=pins[k];
       props.push({ ...prop(x,y,'atlas-setpiece',110,86), token:k, name:names[k] });
     }
     return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true, outerCity:!!road.outer,
       atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads,
-      // In the Elder towns nothing stands between the camera and the temple door; the older towns keep every tree they had.
-      trees: ELDER_ATLAS[id] ? trees.filter(t => !(Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230)) : trees };
+      // Nothing tall stands over the seal, between it and the landmark, or in front of an Elder temple's door.
+      trees: trees.filter(t => !(window.CampaignCity && window.CampaignCity.coversSquare((t[0]-cx)/40, (t[1]-cy)/40)) &&
+        !(ELDER_ATLAS[id] && Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230)) };
   }
 
   // The Wildlands are a long route: cities sit far apart, with caves, meadows and hamlets between them.
@@ -539,7 +545,8 @@
           ...CampaignRooms.villages.flatMap(village => [
             { ...prop(village.x - 49, village.y + 26, 'house', 84, 80, true), flatOnly: true },
             { ...prop(village.x + 50, village.y + 10, 'house', 80, 82, true), flatOnly: true }
-          ])
+          ]),
+          ...window.CampaignWayside.wildProps(CampaignRooms.villages, ROADS, CampaignRooms.doors)
         ]
       };
     }
@@ -597,7 +604,7 @@
           this.player.x = clamp(arrival.x, b.x0, b.x1);
           this.player.y = clamp(arrival.y, b.y0, b.y1);
           // a place saved before a room was refurnished may be under a crate now
-          if (next.indoor && !next.cave && CampaignRooms.blocked(next, this.player.x, this.player.y)) [this.player.x, this.player.y] = next.spawn;
+          if (next.indoor && this.blocked.call({ area: next }, this.player.x, this.player.y)) [this.player.x, this.player.y] = next.spawn;
         }
         this.companion = { x: this.player.x - 38, y: this.player.y + 22 };
         this.clock = 0;
@@ -852,10 +859,12 @@
 
     blocked(x, y) {
       if (this.area.atlas && [-15,15].some(dx => [-15,15].some(dy => !atlasWalk(atlasCode(this.area.atlas.grid,x+dx,y+dy))))) return true;
+      if (this.area.cave) return window.CampaignCaves.blocked(this.area, x, y);
       if (this.area.indoor) {
         return CampaignRooms.blocked(this.area, x, y);
       }
       return this.area.props.some(p => {
+        if (p.r || p.rect) return window.CampaignWayside.blocks(p, x, y);   // the same footprint as in 3D
         const distance = Math.abs(x - p.x);
         if (p.passage) return distance > p.passage && distance < p.w / 2 && Math.abs(y - p.y) < 17;
         return p.solid && distance < p.w * .36 && y > p.y - p.h * .46 && y < p.y - 7;
@@ -920,11 +929,11 @@
       const wild = this.area.id === 'wildlands';
       const { width, height } = this.area;
       if (this.area.indoor) {
-        ctx.fillStyle = '#181821';
+        ctx.fillStyle = this.backdrop();
         ctx.fillRect(0, 0, this.terrain.width, this.terrain.height);
         ctx.save();
         ctx.translate(TERRAIN_MARGIN, TERRAIN_MARGIN);
-        CampaignRooms.ground(ctx, this.area.theme);
+        if (this.area.cave) window.CampaignCaves.ground(ctx, this.area); else CampaignRooms.ground(ctx, this.area.theme);
         ctx.restore();
         this.groves = [];
         this.terrainDirty = false;
@@ -976,7 +985,7 @@
         });
 
       if (this.area.atlas) {
-        const {pins,bridges}=this.area.atlas;
+        const {bridges}=this.area.atlas;
         paintAtlasGround(ctx,this.area.atlas,this.area.id,width);
         bridges.forEach(([r,c])=>{
           const [x,y]=atlasCenter(r,c);
@@ -984,7 +993,6 @@
           ctx.fillStyle='#a98257'; ctx.fillRect(x-43,y-28,86,56);
           ctx.fillStyle='#e4c296'; for(let k=-24;k<26;k+=8) ctx.fillRect(x-43,y+k,86,2);
         });
-        paintCityEmblem(ctx,pins.C[0],pins.C[1],56,this.area.id);
       }
       if (this.area.lanes) {
         const lanes = new Path2D();
@@ -1048,6 +1056,8 @@
           ctx.fill();
         }
       }
+      // after the paving and the tufts, so nothing is laid over the emblem
+      if (this.area.atlas) paintCityEmblem(ctx, ...this.area.atlas.pins.C, 56, this.area.id);
       ctx.restore();
 
       const groves = this.area.trees?.slice() || [[55, 85], [241, 112], [411, 101], [695, 111], [896, 126], [1053, 89],
@@ -1082,10 +1092,18 @@
       ctx.restore();
     }
 
+    /** What a room stands on: a cave's top sheet of rock, or a table in the realm's own dark wood. */
+    backdrop() {
+      if (this.area.cave) return window.CampaignCaves.LOOK[this.area.id].sheets[3];
+      const wall = parseInt((this.area.theme?.wall || '#8a6a58').slice(1), 16), dark = n => Math.round(((wall >> n) & 255) * .4 + [40, 26, 30][2 - n / 8]);
+      return 'rgb(' + dark(16) + ',' + dark(8) + ',' + dark(0) + ')';
+    }
+
     paintSprite(ctx, image, x, y, maxW, maxH) {
-      const scale = Math.min(maxW / image.naturalWidth, maxH / image.naturalHeight);
-      const w = image.naturalWidth * scale;
-      const h = image.naturalHeight * scale;
+      const iw = image.naturalWidth || image.width, ih = image.naturalHeight || image.height;   // a drawing or a picture
+      const scale = Math.min(maxW / iw, maxH / ih);
+      const w = iw * scale;
+      const h = ih * scale;
       ctx.drawImage(image, x - w / 2, y - h, w, h);
     }
 
@@ -1103,12 +1121,31 @@
       ctx.restore();
     }
 
+    landmark(id) {
+      const held = this.landmarks || (this.landmarks = {});
+      return held[id] || (held[id] = window.CampaignPaperMapArt.landmark(id, 420, 'open').canvas);
+    }
+
+    /** A won realm's one small sign (campaign-world-city.js wonSign is the same thing in 3D). */
+    paintWonSign(ctx, x, y) {
+      ctx.save();
+      ctx.lineJoin = 'round'; ctx.lineWidth = 1.5; ctx.strokeStyle = '#2b2233';
+      ctx.fillStyle = '#6a4a2e'; ctx.fillRect(x - 13, y - 40, 4, 40); ctx.fillRect(x + 9, y - 40, 4, 40);
+      ctx.fillStyle = '#f3e6c8'; ctx.fillRect(x - 17, y - 40, 34, 27); ctx.strokeRect(x - 17, y - 40, 34, 27);
+      ctx.fillStyle = '#c9482f'; ctx.beginPath(); ctx.moveTo(x - 21, y - 40); ctx.lineTo(x, y - 52); ctx.lineTo(x + 21, y - 40); ctx.closePath(); ctx.fill(); ctx.stroke();
+      paintCityEmblem(ctx, x, y - 27, 11, this.area.id);
+      ctx.restore();
+    }
+
     paintProp(ctx, p, x, y) {
       if (p.art === 'campfire') {
         CampaignRooms.prop(ctx, p, x, y, null, this.clock);
         return;
       }
-      const image = this.image(SCENERY + p.art + '.webp');
+      if (p.art === 'wayside' || p.art === 'cave-front') return window.CampaignWayside.flat(ctx, p, x, y);
+      if (p.art === 'won-sign') return this.paintWonSign(ctx, x, y);
+      // A realm's arena is its landmark here too, in the drawing the paper map uses.
+      const image = p.realm && window.CampaignPaperMapArt ? this.landmark(p.realm) : this.image(SCENERY + p.art + '.webp');
       if (!image) return;
       ctx.save();
       const aboveFoot = (p.y - this.player.y) * PITCH;
@@ -1147,12 +1184,12 @@
         : clamp(px - viewW / 2, left, right - viewW);
       const depth = projectY(this.area.height);
       const spare = Math.max(74, (viewH - depth) / 2 + 20);
-      const y = this.area.indoor ? (depth - 75 - viewH) / 2
+      const y = this.area.indoor && !this.area.cave ? (depth - 75 - viewH) / 2
         : clamp(py - viewH * .56, -spare, depth + spare - viewH);
       if (this.terrainDirty) this.paintTerrain();
       const ctx = this.ctx;
       ctx.setTransform(pixels, 0, 0, pixels, 0, 0);
-      ctx.fillStyle = this.area.indoor ? '#181821' : (PALETTES[this.area.palette] || PALETTES.city)[3];
+      ctx.fillStyle = this.area.indoor ? this.backdrop() : (PALETTES[this.area.palette] || PALETTES.city)[3];
       ctx.fillRect(0, 0, width, height);
       ctx.save();
       ctx.scale(scale, scale);
@@ -1162,7 +1199,7 @@
       ctx.transform(1, 0, SKEW, PITCH, -HEIGHT * SKEW / 2, 0);
       ctx.drawImage(this.terrain, -TERRAIN_MARGIN, -TERRAIN_MARGIN);
       ctx.restore();
-      if (this.area.indoor) {
+      if (this.area.indoor && !this.area.cave) {
         CampaignRooms.shell(ctx, this.area.theme, projectX, projectY);
         CampaignRooms.accents(ctx, this.clock, projectX, projectY);
       }
@@ -1207,7 +1244,8 @@
           this.paintProp(ctx, {...actor, art:tile}, x-30, y-48);
           return;
         }
-        if (this.area.indoor) CampaignRooms.prop(ctx, actor, x, y, this.area.theme, this.clock);
+        if (this.area.cave) window.CampaignCaves.prop(ctx, actor, x, y, this.area);
+        else if (this.area.indoor) CampaignRooms.prop(ctx, actor, x, y, this.area.theme, this.clock);
         else this.paintProp(ctx, actor, x, y);
         return;
       }

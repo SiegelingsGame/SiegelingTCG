@@ -91,6 +91,7 @@ body.cpm-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255, 201, 90, .6)); }
 .cpm-shot { grid-area: shot; width: 88px; height: 98px; border: 2px solid var(--cpm-ink); border-radius: 6px 8px 5px 7px; rotate: -1.4deg; background: radial-gradient(circle at 50% 30%, #fff, color-mix(in srgb, var(--cpm-el) 34%, #f4e6c4)); }
 .cpm-slip[data-kind="sealed"] .cpm-shot { background: #d8c6a0; }
 .cpm-words { grid-area: words; min-width: 0; align-self: center; }
+.cpm-slip.is-plain .cpm-words { grid-row: 1 / span 2; }   /* nothing to win here, so no marks: the words take their row and stay centred */
 .cpm-words h3 { margin: 0; font: 700 20px/1.1 var(--cm-serif, Georgia, serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cpm-kind { margin: 2px 0 3px; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; line-height: 18px; color: #6a4a2c; }
 .cpm-kind img { width: 18px; height: 18px; flex: 0 0 auto; }
@@ -117,6 +118,7 @@ body.cpm-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255, 201, 90, .6)); }
 @media (min-aspect-ratio: 21/20) {
   .cpm { grid-template: "sheet head" auto "sheet slip" minmax(0, 1fr) / minmax(0, 1fr) clamp(236px, 23vw, 400px); gap: 8px 10px; padding-right: calc(10px + env(safe-area-inset-right)); }
   .cpm-head { padding: 4px 0 0; }
+  .cpm-slip.is-plain .cpm-words { grid-row: words; }
   .cpm-slip { align-self: start; margin: 8px 0 0; grid-template: "shot" auto "words" auto "track" auto / minmax(0, 1fr); gap: 10px; padding: 14px; }
   .cpm-shot { width: 100%; height: clamp(74px, calc(100dvh - 330px), 300px); rotate: -.6deg; }
 }
