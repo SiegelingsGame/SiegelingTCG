@@ -513,7 +513,9 @@
       land: run.land || null,
       landBoons: run.landBoons || [],
       reachableNodes: (run.map || []).filter(function (n) { return n.reachable; }).map(function (n) { return { id: n.id, type: n.type, label: n.label }; }),
-      party: (run.party || []).map(function (p) {
+      buildForm: !$('unitModal').classList.contains('hidden') && $('unitModalBody').querySelector('.um-form[aria-pressed="true"]')
+        ? $('unitModalBody').querySelector('.um-form[aria-pressed="true"]').textContent : null,
+      party: menuParty(run).map(function (p) {
         return { id: p.id, name: p.name, element: p.element, hp: p.hp, maxHp: p.maxHp, alive: !!p.alive };
       }),
       advantage: battle.advantageHolderId ? {
@@ -3045,9 +3047,19 @@
     var art = u.artUrl
       ? '<div class="um-art' + (headFinish !== 'NONE' ? ' fx-' + headFinish.toLowerCase() : '') + '" ' + bgArtAttrs(u.artUrl, 480) + '></div>'
       : '<div class="um-art um-art-fallback">' + icon(u.element) + '</div>';
+    var tabs = '';
+    if (u.build && u.build.forms.length > 1) {
+      tabs = '<div class="um-forms" role="group" aria-label="Evolution preview">' +
+        u.build.forms.map(function (form, i) {
+          var active = i === u.formIndex, sigil = i > 0 && i === sigilIndex(u.build);
+          return '<button type="button" aria-pressed="' + active + '" class="um-form' +
+            (sigil ? ' is-sigil-tab' : '') + '" aria-label="' + esc(form.name) + (sigil ? ' (sigil)' : '') +
+            '">' + (sigil ? '✦ ' : '') + esc(form.name) + '</button>';
+        }).join('') + '</div>';
+    }
     var cards = (u.cards || []).map(function (spec) {
       var status = detailStatus(spec.status, spec.statusChance) + detailStatus(spec.infuse, spec.infuseChance);
-      var upgrade = moveUpgradeTag(spec);
+      var upgrade = spec.signature ? 'Ultimate' : spec.effect === 'EVOLVE' ? 'Evolve' : moveUpgradeTag(spec);
       var target = u.currentMoves && CARD_TARGET_META[spec.target];
       return '<div class="um-card ' + elClass(spec.element) + '">' +
         '<span class="um-cost">' + spec.actionCost + '</span>' +
@@ -3056,7 +3068,7 @@
         '<div class="um-card-eff">' + specSummary(spec) + (target ? ' · ' + esc(target.label) : '') + ' ' + status + '</div>' +
         detailMoveUpgrades(spec) +
         (advantageRiderText(spec) ? '<div class="um-card-advantage"><b>◆ Advantage</b> ' + esc(advantageRiderText(spec)) + '</div>' : '') +
-        (!u.currentMoves && spec.description ? '<div class="um-card-desc">' + esc(spec.description) + '</div>' : '') +
+        ((!u.currentMoves || spec.signature || spec.effect === 'EVOLVE') && spec.description ? '<div class="um-card-desc">' + esc(spec.description) + '</div>' : '') +
         '</div></div>';
     }).join('');
     var effects = (u.effects || []).map(function (effect) {
@@ -3076,8 +3088,8 @@
         '<div class="um-xp-text">' + esc(u.xpBar.text) + '</div>'
       : '';
     body.className = headFinish !== 'NONE' && headFinish !== 'SP' ? 'finish-text-' + headFinish.toLowerCase() : '';
-    body.innerHTML =
-      '<div class="um-head ' + elClass(u.element) + '">' + art +
+    body.innerHTML = tabs +
+      '<div class="um-head ' + elClass(u.element) + sigilClass(u) + '">' + art +
       '<div><div class="um-name">' + icon(u.element) + ' ' + esc(u.name) + '</div>' +
       (u.subtitle ? '<div class="um-sub">' + esc(u.subtitle) + '</div>' : '') + '</div></div>' +
       (stats || bar
@@ -3090,6 +3102,13 @@
       '<div class="um-cards-title">' + (u.currentMoves ? 'Moves · ' + (u.cards || []).length :
         (u.cards && u.cards.length ? 'Cards & abilities' : 'No cards')) + '</div>' +
       '<div class="um-cards">' + cards + '</div>';
+    Array.prototype.forEach.call(body.querySelectorAll('.um-form'), function (btn, i) {
+      btn.addEventListener('click', function () {
+        if (i === u.formIndex) return;
+        showWarbandMember(buildMember(u.build, i), false);
+        body.querySelectorAll('.um-form')[i].focus({ preventScroll: true });
+      });
+    });
     $('unitModalCard').scrollTop = 0;
     if (siegeDetailSurface()) {
       $('unitModalCard').style.setProperty('--sfab-el', EL_COLOR[u.element] || EL_COLOR.NEUTRAL);
@@ -3601,7 +3620,7 @@
     closeSiegeFabPanels();
     closeNodePreview(true);
     renderSiegeFabMap(state.run);
-    var member = (state.run.party || []).find(function (p) { return p.id === reader.id; }) || {};
+    var member = menuParty(state.run).find(function (p) { return p.id === reader.id; }) || {};
     api('/api/siege/lantern/scout', { method: 'POST', body: { token: token(), nodeId: n.id } })
       .then(function (run) {
         var face = el('div', 'board-scout ' + elClass(member.element),
@@ -3626,7 +3645,7 @@
 
   /** The art of the Siegeling whose move the boss holds, or null when it holds none. */
   function heldArt(run) {
-    var w = run.watcher, owner = w && w.holds && (run.party || []).find(function (p) { return p.id === w.holdsOwner; });
+    var w = run.watcher, owner = w && w.holds && menuParty(run).find(function (p) { return p.id === w.holdsOwner; });
     return w && w.holds ? (owner && owner.artUrl) || '/img/siegelings-icon-256.webp' : null;
   }
 
@@ -3660,6 +3679,33 @@
     return '<div class="pxpbar" title="' + title + '"><div class="pxpfill" style="width:' + pct + '%"></div></div>';
   }
 
+  function sigilIndex(p) {
+    if (!p.forms || p.forms.length < 2 || !p.item) return 0;
+    return p.item.kind === 'EVOLUTION2' ? p.forms.length - 1 : p.item.kind === 'EVOLUTION' ? 1 : 0;
+  }
+
+  // Keep permanent HP and equipment eligibility for inventory actions. A tab
+  // only changes the local preview, never the party or the saved deck.
+  function buildMember(p, index) {
+    if (!p.forms || !p.forms.length) return p;
+    var start = sigilIndex(p);
+    if (index == null) index = start;
+    var form = p.forms[index], cards = (p.cards || []).slice();
+    for (var i = 0; i < index; i++) cards = (p.forms[i].learnNext || []).concat(cards);
+    if (form.special) cards.unshift(form.special);
+    return Object.assign({}, p, {
+      name: form.name, element: form.element, artUrl: form.artUrl, speed: form.speed,
+      displayCardId: form.displayCardId, cards: cards, buildBase: p, formIndex: index,
+      sigilForm: start > 0 && index === start
+    });
+  }
+
+  function menuParty(run) {
+    return (run && run.party || []).map(function (p) { return buildMember(p); });
+  }
+
+  function sigilClass(p) { return p.sigilForm ? ' is-sigil-form' : ''; }
+
   /**
    * The warband as it should be *seen*: the party plus any mercenary currently
    * under contract. A rental travels with the team and fights the next battle,
@@ -3667,7 +3713,7 @@
    * stays merc-free — it drives equip/evolve/scrap, which a merc can't use.
    */
   function displayParty(run) {
-    var list = (run && run.party ? run.party : []).slice();
+    var list = menuParty(run);
     if (run && run.mercenary) list.push(run.mercenary);
     return list;
   }
@@ -3698,7 +3744,7 @@
       host.appendChild(kchip);
     }
     party.forEach(function (p) {
-      var chip = el('div', 'party-chip ' + elClass(p.element) + (p.alive ? '' : ' dead') + (p.merc ? ' merc' : ''));
+      var chip = el('div', 'party-chip ' + elClass(p.element) + sigilClass(p) + (p.alive ? '' : ' dead') + (p.merc ? ' merc' : ''));
       var pct = Math.max(0, Math.round(100 * p.hp / Math.max(1, p.maxHp)));
       var thumb = p.artUrl
         ? '<div class="pthumb" ' + bgArtAttrs(p.artUrl, 160) + '></div>'
@@ -3730,7 +3776,7 @@
     if (!host) return;
     host.innerHTML = '';
     (party || []).filter(function (p) { return p.alive; }).forEach(function (p, i) {
-      var fig = el('button', 'location-siegling ' + elClass(p.element) + (p.merc ? ' merc' : ''));
+      var fig = el('button', 'location-siegling ' + elClass(p.element) + sigilClass(p) + (p.merc ? ' merc' : ''));
       fig.type = 'button';
       fig.style.setProperty('--fig-i', i);
       var label = partyDisplayName(p) || 'Siegeling';
@@ -3771,7 +3817,7 @@
     } else if (canUse && opt.chooseLeaver) {
       // The server reads learnerId as the member who leaves; fallen members can go too.
       attachLearnerPicker(c, opt, function (leaverId) { campChoose(opt.id, resultTitle, resultIcon, leaverId); },
-        'Send away:', (state.run.party || []));
+        'Send away:', menuParty(state.run));
     } else if (canUse) {
       c.addEventListener('click', function () { campChoose(opt.id, resultTitle, resultIcon); });
     }
@@ -3787,8 +3833,8 @@
     var row = el('div', 'learner-row hidden');
     row.appendChild(el('div', 'learner-prompt', prompt || ('Teach ' + esc(opt.title) + ' to:')));
     var choices = el('div', 'learner-choices');
-    (members || (state.run.party || []).filter(function (p) { return p.alive; })).forEach(function (p) {
-      var b = el('button', 'siege-btn learner-btn ' + elClass(p.element),
+    (members || menuParty(state.run).filter(function (p) { return p.alive; })).forEach(function (p) {
+      var b = el('button', 'siege-btn learner-btn ' + elClass(p.element) + sigilClass(p),
         (p.artUrl ? '<img ' + artImgAttrs(p.artUrl, 160) + ' alt="">' : '<b>' + icon(p.element) + '</b>') +
         '<span>' + esc(partyDisplayName(p) || p.name) + '</span>');
       b.type = 'button';
@@ -4046,7 +4092,7 @@
           // Pick which party member is released in the trade.
           swapRow.classList.toggle('hidden');
           if (!swapRow.childNodes.length) {
-            (run.party || []).forEach(function (p) {
+            menuParty(run).forEach(function (p) {
               var pb = el('button', 'siege-btn broker-member ' + elClass(p.element), '⇄ ' + esc(p.name) + (heldWarning(p) ? '<small>' + esc(heldWarning(p)) + '</small>' : ''));
               pb.addEventListener('click', function () { brokerHire(offer.id, p.id); });
               swapRow.appendChild(pb);
@@ -4084,9 +4130,9 @@
     confirm.disabled = true;
     var selected = null;
     var buttons = [];
-    (run.party || []).forEach(function (member) {
+    menuParty(run).forEach(function (member) {
       var name = partyDisplayName(member) || 'Siegeling';
-      var button = el('button', 'wanderer-slot ' + elClass(member.element), picture(member) +
+      var button = el('button', 'wanderer-slot ' + elClass(member.element) + sigilClass(member), picture(member) +
         '<strong>' + esc(name) + '</strong><small>' + (member.alive === false ? 'Fallen' : esc(member.element || '')) + '</small>');
       button.type = 'button';
       button.setAttribute('aria-pressed', 'false');
@@ -4216,13 +4262,11 @@
     smithScrapMode = !smithScrapMode;
     if (!smithScrapMode) { renderSmith(); return; }
     var grid = $('smithGrid'); grid.innerHTML = '<div class="smith-scrap-note">Pick a card to scrap (removed for good):</div>';
-    (state.run.party || []).forEach(function (pm) {
-      (pm.cards || []).forEach(function () {});
-    });
     // Scrap by deck index: show each deck card via party cards list is complex; use a compact prompt.
-    var deck = collectDeck();
+    var deck = collectDeck(), party = menuParty(state.run);
     deck.forEach(function (d) {
-      var card = el('div', 'camp-card clickable', '<div class="camp-glyph">🗑</div><div class="camp-card-title">' + esc(d.name) + '</div><div class="camp-card-desc">Owner: ' + esc(d.owner) + '</div>');
+      var owner = party.find(function (p) { return p.id === d.ownerId; });
+      var card = el('div', 'camp-card clickable', '<div class="camp-glyph">🗑</div><div class="camp-card-title">' + esc(d.name) + '</div><div class="camp-card-desc">Owner: ' + esc(owner ? owner.name : d.owner) + '</div>');
       card.addEventListener('click', function () { simplePost('/api/siege/smith/choose', { scrapIndex: d.index }, { source: 'smith', title: 'Smith', icon: '🔨' }); });
       grid.appendChild(card);
     });
@@ -4703,7 +4747,7 @@
     var art = isKnight && /(?:^|\/)squire-bob(?:-full-card)?\.(?:png|webp)$/i.test(unit.artUrl || '')
       ? '/img/sprites/squire-bob/portrait.webp' : unit.artUrl;
     var portrait = art ? '<img ' + artImgAttrs(art, 160) + ' alt="">' : icon(unit.element);
-    var row = el('div', 'inv-pack-member ' + elClass(unit.element) + (unit.alive === false ? ' is-fallen' : '') +
+    var row = el('div', 'inv-pack-member ' + elClass(unit.element) + sigilClass(unit) + (unit.alive === false ? ' is-fallen' : '') +
       (action ? ' is-ready' : (supply || gear ? ' is-unavailable' : '')),
       '<div class="inv-pack-unit"><span class="inv-pack-portrait" aria-hidden="true">' + portrait + '</span>' +
         '<span class="inv-pack-unit-copy"><strong>' + esc(name) + '</strong>' +
@@ -4753,7 +4797,7 @@
     if (!items.length) backpack.appendChild(el('p', 'inv-pack-empty', 'No gear packed. Look for loot at caches and caravans.'));
     $('invCount').textContent = items.length;
     if (run.knight && run.knight.hp != null) party.appendChild(inventoryMember(run.knight, true, supply, gear));
-    (run.party || []).forEach(function (unit) { party.appendChild(inventoryMember(unit, false, supply, gear)); });
+    menuParty(run).forEach(function (unit) { party.appendChild(inventoryMember(unit, false, supply, gear)); });
     $('invPrompt').classList.toggle('hidden', !selected);
     if (selected) {
       var hint = party.querySelector('.inv-target-action')
@@ -4802,6 +4846,9 @@
       .then(function (run) {
         state.run = run;
         invSelectedItem = null;
+        if (document.body.dataset.screen === 'mapScreen') {
+          renderPartyStrip($('partyStrip'), displayParty(run), run.knight);
+        }
         if (!$('invOverlay').classList.contains('hidden')) renderInventory();
       })
       .catch(function (e) { toast(e.message); })
@@ -6626,7 +6673,7 @@
   function previewOwnerUnit(card) {
     var run = state.run || {};
     if (card.knightCard) return run.knight || null;
-    var party = run.party || [];
+    var party = menuParty(run);
     for (var i = 0; i < party.length; i++) { if (party[i].id === card.ownerId) return party[i]; }
     return null;
   }
@@ -7967,7 +8014,7 @@
   function announceLevelUps(run) {
     if (!run) return;
     var leveled = [];
-    (run.party || []).forEach(function (p) {
+    menuParty(run).forEach(function (p) {
       if (p.leveledThisBattle) leveled.push(p.name + ' → Lv' + p.level);
     });
     if (run.knight && run.knight.leveledThisBattle) {
@@ -8993,7 +9040,9 @@
     }
     showUnitModal({
       name: partyDisplayName(p), element: p.element, artUrl: p.artUrl,
-      subtitle: (p.merc ? 'Mercenary — leaves after the next battle · ' : '') +
+      build: p.buildBase, formIndex: p.formIndex, sigilForm: p.sigilForm,
+      subtitle: p.formIndex ? (p.sigilForm ? '✦ Sigil' : 'Preview') +
+        ' · Max HP ' + p.forms[p.formIndex].maxHp + ' · ⚡ ' + p.speed : (p.merc ? 'Mercenary — leaves after the next battle · ' : '') +
         'HP ' + p.hp + '/' + p.maxHp + ' · ⚡ ' + p.speed,
       currentMoves: true, showGear: !p.merc, item: p.item,
       cards: p.cards || []
@@ -9009,7 +9058,7 @@
     syncMapDockWings();
     var rows = [];
     if (run.knight && run.knight.hp != null) rows.push({ u: run.knight, knight: true });
-    (run.party || []).forEach(function (p) { rows.push({ u: p }); });
+    menuParty(run).forEach(function (p) { rows.push({ u: p }); });
     if (run.mercenary) rows.push({ u: run.mercenary });
     var row = function (r, i) {
       var u = r.u;
@@ -9018,7 +9067,7 @@
         : u.merc ? '<span class="sfab-qtag adv">Mercenary</span>' : '';
       var art = u.artUrl ? '<span class="sfab-sigil sfab-sigil-art" ' + bgArtAttrs(u.artUrl, 120) + '></span>'
         : '<span class="sfab-sigil">' + (r.knight ? SFAB_ICON.helm : icon(u.element)) + '</span>';
-      return '<button type="button" class="sfab-wrow ' + elClass(u.element) + (u.alive === false ? ' is-off' : '') + '" data-i="' + i + '"' +
+      return '<button type="button" class="sfab-wrow ' + elClass(u.element) + sigilClass(u) + (u.alive === false ? ' is-off' : '') + '" data-i="' + i + '"' +
         ' style="--sfab-el:' + (EL_COLOR[u.element] || EL_COLOR.NEUTRAL) + '">' + art +
         '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(r.knight ? u.name : partyDisplayName(u)) + '</b>' + tag + '</span>' +
           '<span class="sfab-qline"><span class="sfab-qowner">' + (u.level && !u.merc ? 'Lv' + u.level + ' · ' : '') + esc(String(u.element || 'Neutral').charAt(0) + String(u.element || 'neutral').slice(1).toLowerCase()) + '</span>' +
@@ -9063,7 +9112,7 @@
         passive: k.passiveName || k.passive ? { name: k.passiveName || 'Passive', text: k.passive || '' } : null,
         cards: k.activeSpec ? [k.activeSpec] : [] });
     }
-    (run.party || []).forEach(function (p) { groups.push({ id: p.id, name: p.name, element: p.element, item: p.item, artUrl: p.artUrl, cards: p.cards || [] }); });
+    menuParty(run).forEach(function (p) { groups.push(p); });
     if (run.mercenary) {
       var m = run.mercenary;
       groups.push({ id: m.id, name: partyDisplayName(m), element: m.element, item: m.item, artUrl: m.artUrl, tag: 'Mercenary', cards: m.cards || [] });
@@ -9087,7 +9136,7 @@
     };
     host.innerHTML = '<div class="sfab-menu-title">War Deck</div>' + groups.map(function (g) {
       var cards = g.cards.slice().sort(function (a, b) { return (a.actionCost || 0) - (b.actionCost || 0); });
-      var classAttr = ' class="sfab-deck-group' + (g.knight ? ' is-knight' : '') + '" style="--sfab-el:' +
+      var classAttr = ' class="sfab-deck-group' + sigilClass(g) + (g.knight ? ' is-knight' : '') + '" style="--sfab-el:' +
         (EL_COLOR[g.element] || EL_COLOR.NEUTRAL) + '"';
       var summaryTag = g.knight ? 'div' : 'summary';
       var head = '<' + summaryTag + ' class="sfab-deck-head">' +
@@ -9522,7 +9571,11 @@
   function nosesHtml(lamp) {
     var by = {}, list = lamp.noses || [];
     if (!list.length) return '';
-    list.forEach(function (c) { (by[c.sign] = by[c.sign] || []).push(c.name); });
+    var party = menuParty(state.run);
+    list.forEach(function (c) {
+      var reader = party.find(function (p) { return p.id === c.id; });
+      (by[c.sign] = by[c.sign] || []).push(reader ? reader.name : c.name);
+    });
     return '<div class="sfab-move-adv">◆ ' + Object.keys(by).map(function (sign) {
       var who = by[sign];
       return esc(who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]) + (who.length > 1 ? ' know ' : ' knows ') + esc(window.SiegeBoard.signs[sign].name) + ' cards';
@@ -9854,14 +9907,6 @@
     return !!u.leveledUp || (u.levelBefore != null && level > u.levelBefore);
   }
 
-  function xpUnitArt(u) {
-    var run = state.run || {};
-    var member = (run.party || []).find(function (p) { return p.id === u.id; });
-    if (member) return member.artUrl || '';
-    if (u.kind === 'KNIGHT' && run.knight) return run.knight.artUrl || '';
-    return '';
-  }
-
   function renderXpRecapRow(u, i) {
     var level = u.levelAfter || u.level || 1;
     var leveled = xpUnitLeveled(u);
@@ -9877,7 +9922,9 @@
     var fromPct = span > 0 ? clampPct(leveled ? 100 - 100 * Math.max(0, (u.xpGained || 0) - inLevel) / span
                                               : 100 * (inLevel - (u.xpGained || 0)) / span)
                            : (leveled ? 40 : 100);
-    var art = xpUnitArt(u);
+    var member = menuParty(state.run).find(function (p) { return p.id === u.id; });
+    if (member && member.sigilForm) u = Object.assign({}, u, { name: member.name, element: member.element });
+    var art = member ? member.artUrl : u.kind === 'KNIGHT' && state.run.knight && state.run.knight.artUrl;
     var face = art
       ? '<span class="xp-tile-face" ' + bgArtAttrs(art, 160) + '></span>'
       : '<span class="xp-tile-face is-glyph">' + icon(u.element) + '</span>';
@@ -9885,7 +9932,7 @@
     var levelText = leveled
       ? 'Lv ' + esc(before) + ' → <b>' + esc(level) + '</b>'
       : 'Lv ' + esc(level) + (progress ? ' <i>· ' + esc(progress) + '</i>' : '');
-    return '<button type="button" class="xp-tile ' + elClass(u.element) + (leveled ? ' leveled' : '') +
+    return '<button type="button" class="xp-tile ' + elClass(u.element) + (member ? sigilClass(member) : '') + (leveled ? ' leveled' : '') +
       '" data-xp-unit="' + esc(u.id || '') + '" style="--from:' + fromPct + '%;--to:' + toPct + '%;--i:' + (i || 0) +
       '" aria-label="' + esc(u.name) + ' — view XP and cards">' +
       face +
@@ -9914,7 +9961,7 @@
     if (!u) return;
     var run = state.run || {};
     var isKnight = u.kind === 'KNIGHT';
-    var member = (run.party || []).find(function (p) { return p.id === unitId; });
+    var member = menuParty(run).find(function (p) { return p.id === unitId; });
     var knight = run.knight || {};
     var cards = member ? (member.cards || [])
       : (isKnight && knight.activeSpec ? [knight.activeSpec] : []);
@@ -9938,8 +9985,9 @@
     else if (isKnight && knight.maxHp) subtitle += ' · HP ' + (knight.hp != null ? knight.hp : knight.maxHp) + '/' + knight.maxHp;
 
     showUnitModal({
-      name: u.name,
-      element: u.element,
+      name: member ? member.name : u.name,
+      element: member ? member.element : u.element,
+      sigilForm: member && member.sigilForm,
       artUrl: member ? member.artUrl : knight.artUrl,
       subtitle: subtitle,
       statsTitle: 'XP breakdown',
@@ -10502,6 +10550,10 @@
   function renderAmpChoice() {
     showScreen('ampScreen');
     var offer = state.run.ampChoice || {};
+    var holder = menuParty(state.run).find(function (p) { return p.id === offer.unitId; });
+    if (holder && holder.sigilForm) offer = Object.assign({}, offer, {
+      unitName: holder.name, element: holder.element, artUrl: holder.artUrl
+    });
     var opts = offer.options || [];
     $('ampTitle').innerHTML = esc(offer.unitName || 'Siegeling') + ' reached <em>Lv ' + esc(offer.level || 2) + '</em>';
     $('ampSub').innerHTML =
@@ -10515,7 +10567,7 @@
     var sig = (offer.unitId || offer.unitName || '') + ':' + (offer.level || 0);
     var fresh = unit.getAttribute('data-sig') !== sig;
     unit.setAttribute('data-sig', sig);
-    unit.className = 'amp-hero ' + elClass(offer.element) + (fresh ? ' is-fresh' : '');
+    unit.className = 'amp-hero ' + elClass(offer.element) + (holder ? sigilClass(holder) : '') + (fresh ? ' is-fresh' : '');
     unit.innerHTML =
       '<span class="amp-hero-rays" aria-hidden="true"></span>' +
       (offer.artUrl

@@ -293,6 +293,13 @@ public class SiegeContentService {
         return e;
     }
 
+    AbilitySpec specialCardFor(Combatant ally) {
+        return evolutionOf(ally.getSourceCardId())
+                .map(next -> evolveCardSpec(ally.getName(), next, stageOf(next)))
+                .orElseGet(() -> findAnySiegling(ally.getSourceCardId())
+                        .map(this::signatureCardSpec).orElse(null));
+    }
+
     /** Adds the new stage's moves (ones the owner doesn't already know) to the deck. */
     int addNewStageCards(SieglingCard evo, String ownerId, List<SiegeCard> deck) {
         int added = 0;
