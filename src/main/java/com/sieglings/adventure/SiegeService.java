@@ -5436,6 +5436,43 @@ public class SiegeService {
         }
     }
 
+    // Simulate the opening deck on copies. Never grant a discovery, heal the
+    // real member or add a preview card to the Smith's permanent deck.
+    private List<Map<String, Object>> buildForms(Combatant member, List<SiegeCard> templates) {
+        List<Map<String, Object>> forms = new ArrayList<>();
+        List<SiegeCard> deck = new ArrayList<>();
+        for (SiegeCard card : templates) {
+            if (member.getId().equals(card.getOwnerId())) deck.add(card);
+        }
+        Combatant form = member;
+        for (int step = 0; step < 6; step++) {
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("name", form.getName());
+            view.put("element", form.getElement() == null ? null : form.getElement().name());
+            view.put("artUrl", artUrlOf(form));
+            view.put("speed", form.getSpeed());
+            view.put("maxHp", form.getMaxHp());
+            view.put("displayCardId", form.getDisplayCardId());
+            // Only send the moves learned at this step. The client already
+            // has the member's permanent cards, including duplicates and mods.
+            AbilitySpec special = content.specialCardFor(form);
+            if (special != null) {
+                Map<String, Object> card = serializeSpec(special);
+                if (SiegeContentService.isSignature(special)) card.put("signature", true);
+                view.put("special", card);
+            }
+            forms.add(view);
+            SieglingCard next = content.evolutionOf(form.getSourceCardId()).orElse(null);
+            if (next == null) break;
+            form = content.evolve(form, next);
+            int start = deck.size();
+            content.addNewStageCards(next, member.getId(), deck);
+            view.put("learnNext", serializeSpecs(deck.subList(start, deck.size()).stream()
+                    .map(SiegeCard::getSpec).toList()));
+        }
+        return forms;
+    }
+
     Map<String, Object> serialize(SiegeRun run) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("token", run.getToken());
@@ -5666,6 +5703,9 @@ public class SiegeService {
                 if (card.getOwnerId().equals(c.getId())) cards.add(card.getSpec());
             }
             pm.put("cards", serializeSpecs(cards));
+            if (run.getBattle() == null || run.getBattle().isOver()) {
+                pm.put("forms", buildForms(c, run.getDeckTemplates()));
+            }
             pm.put("evolvesTo", content.evolutionOf(c.getSourceCardId())
                     .map(SieglingCard::getName).orElse(null));
             party.add(pm);
@@ -5698,6 +5738,7 @@ public class SiegeService {
                     .filter(c -> c.getId().equals(tpl.getOwnerId())).findFirst().orElse(null);
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("index", i);
+            d.put("ownerId", tpl.getOwnerId());
             d.put("name", spec.name());
             d.put("element", spec.element() == null ? null : spec.element().name());
             d.put("owner", owner == null ? (tpl.getOwnerId().startsWith("knight-") ? run.getKnightName() : "—") : owner.getName());
@@ -5834,7 +5875,7 @@ public class SiegeService {
         m.put("readers", readers);
         if (scout == null && !run.isPathfinderUsed()) {
             m.put("noses", run.getParty().stream().filter(c -> c.isAlive() && SiegeWatch.knows(c.getElement()) != null)
-                    .map(c -> Map.of("name", c.getName(), "sign", SiegeWatch.knows(c.getElement()).name())).toList());
+                    .map(c -> Map.of("id", c.getId(), "name", c.getName(), "sign", SiegeWatch.knows(c.getElement()).name())).toList());
         }
         m.put("darkGold", goldFor(run, SiegeTuning.darkStepGold(run.getDarkStreak())));
         m.put("darkStreak", run.getDarkStreak());

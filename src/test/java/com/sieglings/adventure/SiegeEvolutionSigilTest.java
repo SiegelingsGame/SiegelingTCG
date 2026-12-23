@@ -49,6 +49,33 @@ class SiegeEvolutionSigilTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void buildFormsPreviewBattleCardsWithoutChangingTheRun() {
+        SiegeRun run = siegeService.lookup(token).orElseThrow();
+        Combatant base = run.getParty().getFirst();
+        int hp = base.getHp(), count = run.getDeckTemplates().size();
+        var discovered = java.util.Set.copyOf(run.getDiscoveredSieglingIds());
+        var party = (List<Map<String, Object>>) siegeService.serialize(run).get("party");
+        var forms = (List<Map<String, Object>>) party.getFirst().get("forms");
+        assertEquals(base.getName(), forms.getFirst().get("name"));
+        assertEquals("EVOLVE", ((Map<?, ?>) forms.getFirst().get("special")).get("effect"));
+        var deck = new java.util.ArrayList<>(run.getDeckTemplates());
+        Combatant current = base;
+        for (int i = 1; i < forms.size(); i++) {
+            var next = content.evolutionOf(current.getSourceCardId()).orElseThrow();
+            current = content.evolve(current, next);
+            assertEquals(next.getName(), forms.get(i).get("name"));
+            assertEquals(current.getMaxHp(), forms.get(i).get("maxHp"));
+            assertEquals(content.addNewStageCards(next, memberId, deck),
+                    ((List<?>) forms.get(i - 1).get("learnNext")).size());
+        }
+        assertTrue(content.evolutionOf(current.getSourceCardId()).isEmpty());
+        assertEquals(hp, base.getHp());
+        assertEquals(count, run.getDeckTemplates().size());
+        assertEquals(discovered, run.getDiscoveredSieglingIds());
+    }
+
+    @Test
     void evolutionSigilRequiresEvolutionPath() {
         Optional<SieglingCard> noEvo = SiegeStarterTestSupport.freeSelectable(content).stream()
                 .filter(s -> content.evolutionOf(s.getId()).isEmpty())

@@ -46,6 +46,18 @@ run.party[1].cards = [
   {...embers,name:'Cinder Wake',value:8,actionCost:1}
 ];
 run.party[0].cards = [embers];
+run.party[1].forms = [
+  {name:'Sundile',element:'FIRE',artUrl:'/swarm/art/sundile.webp',maxHp:26,speed:8,
+   learnNext:[{...embers,name:'Solar Flare'}]},
+  {name:'Suncrest',element:'FIRE',artUrl:'/swarm/art/blastro.webp',maxHp:36,speed:9,
+   learnNext:[{...embers,name:'Solar Storm'}]},
+  {name:'Solgator',element:'FIRE',artUrl:'/swarm/art/solgator.webp',maxHp:52,speed:10,
+   special:{...embers,name:'Solar Crown',signature:true}}
+];
+run.party[0].forms = [
+  {...run.party[0],learnNext:[{...embers,name:'Fire Spiral'}]},
+  {name:'Dracoil',element:'FIRE',artUrl:'/swarm/art/dracoil.webp',maxHp:42,speed:9}
+];
 run.knight.activeSpec = {name:'Squire Bob: Pep Talk',element:'NEUTRAL',effect:'HEAL',target:'ALLY_SINGLE',value:4,actionCost:2};
 run.knight.passiveName = 'Marshal';
 run.knight.passive = 'Mustering your warband.';
@@ -90,7 +102,7 @@ async function check() {
       // The map is docked at every size, so every size walks the same trays.
       {
         await p.locator('#sfabKeyBtn').click();
-        const row = p.locator('.sfab-wrow').filter({hasText:'Sundile'});
+        const row = p.locator('.sfab-wrow').filter({hasText:'Solgator'});
         assert.match(await row.locator('.siege-equipped').textContent(), /Equipped Evolution 2 Sigil/);
         assert.equal(await p.locator('.sfab-wrow').filter({hasText:'Draco'}).locator('.siege-equipped').count(),0);
         if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/warband-'+width+'.png'});
@@ -98,13 +110,34 @@ async function check() {
       }
       await moves.waitFor();
       assert.match(await moves.locator('.siege-equipped').textContent(), /Allows a third-stage evolution/);
+      const tabs = moves.locator('.um-form');
+      assert.equal(await tabs.count(),3);
+      assert.match(await moves.locator('.um-head.is-sigil-form').textContent(),/Solgator.*52/);
+      assert.match(await moves.locator('.um-art').getAttribute('style'),/solgator/);
+      assert.equal(await moves.locator('.um-card').count(),7);
+      assert.match(await moves.textContent(),/Solar Crown.*Ultimate.*Solar Storm.*Solar Flare/s);
+      await tabs.first().click();
       assert.equal(await moves.locator('.um-card').count(),4);
+      assert.match(await moves.locator('.um-head').textContent(),/Sundile/);
+      assert.equal(await moves.locator('.um-head.is-sigil-form').count(),0);
+      await tabs.nth(1).click();
+      assert.equal(await moves.locator('.um-card').count(),5);
+      assert.match(await moves.locator('.um-head').textContent(),/Suncrest/);
+      await tabs.last().click();
+      assert.equal(requests.length,0);
       assert.match(await moves.getByText('Cinder Wake',{exact:false}).textContent(), /Cinder Wake/);
       assert.match(await moves.locator('.um-card').filter({hasText:'Embers'}).textContent(), /5 dmg.*20% Burn.*30% Rust.*Infuse/s);
       assert.match(await moves.locator('.um-card').filter({hasText:'Fire Burst'}).textContent(), /Upgraded.*11 dmg · 2 AP/s);
       assert.match(await moves.locator('.um-card').filter({hasText:'Move Link'}).textContent(), /Both allies heal 3 HP/);
       assert.doesNotMatch(await moves.textContent(), /Deal 3 Fire Damage/);
       if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/moves-'+width+'.png'});
+      await closeDetail.click();
+      await p.locator('#sfabKeyBtn').click();
+      await p.locator('.sfab-wrow').filter({hasText:'Draco'}).click();
+      assert.equal(await tabs.count(),2);
+      assert.equal(await tabs.first().getAttribute('aria-pressed'),'true');
+      await tabs.last().click();
+      assert.match(await moves.textContent(),/Dracoil.*Fire Spiral/s);
       await closeDetail.click();
       {
         await p.locator('.sn-fab').click();
@@ -182,19 +215,34 @@ async function check() {
       assert.deepEqual(await tray.locator('.inv-target-action').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label'))), ['Revive Spookweed']);
       await tray.getByRole('button',{name:'Cancel'}).click();
       assert.equal(requests.length,1,'Cancel must not consume an item');
-      await tray.getByRole('button',{name:'Return Evolution 2 Sigil from Sundile to backpack'}).click();
+      await tray.getByRole('button',{name:'Return Evolution 2 Sigil from Solgator to backpack'}).click();
       const equip = tray.getByRole('button',{name:'Equip Evolution 2 Sigil',exact:true});
       await equip.click();
+      assert.match(await p.locator('#partyStrip').textContent(),/Sundile/);
       assert.deepEqual(await tray.locator('.inv-target-action').evaluateAll(xs => xs.map(x => x.getAttribute('aria-label'))), ['Equip Sundile']);
       if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/equip-'+width+'.png'});
       await tray.getByRole('button',{name:'Equip Sundile'}).click();
-      await tray.getByRole('button',{name:'Return Evolution 2 Sigil from Sundile to backpack'}).waitFor();
+      await tray.getByRole('button',{name:'Return Evolution 2 Sigil from Solgator to backpack'}).waitFor();
       assert.equal(requests.at(-1).body.memberId,'s');
+      assert.match(await p.locator('#partyStrip').textContent(),/Solgator/);
       await tray.getByRole('button',{name:'Use Revive Card'}).click();
       await tray.getByRole('button',{name:'Revive Spookweed'}).click();
       await tray.getByText('12 / 24 HP').waitFor();
       await p.locator('#detailCloseBtn').click();
       await tray.waitFor({state:'hidden'});
+      const tierOne = structuredClone(result);
+      tierOne.party[1].item = {...sigil,kind:'EVOLUTION',name:'Evolution Sigil',id:'evolution-sigil'};
+      await p.evaluate(run => window.SiegeClient.applyRun(run), tierOne);
+      await p.locator('#sfabKeyBtn').click();
+      await p.locator('.sfab-wrow.is-sigil-form').filter({hasText:'Suncrest'}).click();
+      assert.equal(await tabs.nth(1).getAttribute('aria-pressed'),'true');
+      assert.match(await p.evaluate(() => JSON.parse(window.render_game_to_text()).buildForm),/Suncrest/);
+      await tabs.last().click();
+      await closeDetail.click();
+      await p.locator('#sfabKeyBtn').click();
+      await p.locator('.sfab-wrow.is-sigil-form').click();
+      assert.equal(await tabs.nth(1).getAttribute('aria-pressed'),'true');
+      await closeDetail.click();
       result = {...result,ampChoice};
       await p.reload();
       await p.locator('#resumeContinueBtn').first().click();
