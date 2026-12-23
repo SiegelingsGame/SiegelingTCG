@@ -1735,15 +1735,31 @@ public class SiegeContentService {
         return toSpec(pool.get(rng.nextInt(pool.size())));
     }
 
-    /** Up to {@code count} distinct reward specs for the given element. */
-    List<AbilitySpec> randomCardRewardsFor(Element element, int count, Random rng) {
-        List<AbilitySpec> out = new ArrayList<>();
-        while (out.size() < count) {
-            AbilitySpec spec = randomCardRewardFor(element, rng);
-            boolean dup = out.stream().anyMatch(s -> s.id().equals(spec.id()) && s.name().equals(spec.name()));
-            if (!dup) out.add(spec);
+    /** Fresh offers have no mods or riders. Equal stats also count as a redundant choice. */
+    static boolean coversReward(AbilitySpec better, AbilitySpec other) {
+        if (better.effect() != other.effect() || better.actionCost() > other.actionCost()
+                || better.value() < other.value() || better.durationRounds() < other.durationRounds()) return false;
+        boolean coversTarget = better.target() == other.target()
+                || (better.target() == TargetKind.ALL_ENEMIES && other.target() == TargetKind.ENEMY_SINGLE)
+                || (better.target() == TargetKind.ALLY_ALL
+                    && (other.target() == TargetKind.SELF || other.target() == TargetKind.ALLY_SINGLE));
+        return coversTarget && (other.status() == null || other.statusChance() == 0
+                || (better.status() == other.status() && better.statusChance() >= other.statusChance()));
+    }
+
+    /** Keep the stronger card in its slot and reroll only the redundant offer. */
+    List<AbilitySpec> balanceRewards(Element element, AbilitySpec first, AbilitySpec second, Random rng) {
+        for (int attempt = 0; attempt <= 8; attempt++) {
+            boolean replaceFirst = coversReward(second, first);
+            if (!replaceFirst && !coversReward(first, second)) break;
+            AbilitySpec kept = replaceFirst ? second : first;
+            // If the pool keeps repeating, guarantee a different role (heal or attack).
+            AbilitySpec replacement = attempt < 8 ? randomCardRewardFor(element, rng)
+                    : toSpec(generateNeutralMove(rng, kept.effect() == Effect.HEAL ? 0 : 40));
+            if (replaceFirst) first = replacement;
+            else second = replacement;
         }
-        return out;
+        return List.of(first, second);
     }
 
     /**
@@ -1784,7 +1800,10 @@ public class SiegeContentService {
 
     /** Procedural neutral move — equippable by any Siegeling element. */
     Move generateNeutralMove(Random rng) {
-        int roll = rng.nextInt(100);
+        return generateNeutralMove(rng, rng.nextInt(100));
+    }
+
+    private Move generateNeutralMove(Random rng, int roll) {
         String effectType;
         TargetType target;
         int value;
@@ -1793,7 +1812,8 @@ public class SiegeContentService {
             effectType = "damage";
             target = rng.nextBoolean() ? TargetType.SINGLE_ENEMY : TargetType.ALL_ENEMIES;
             value = 3 + rng.nextInt(4);
-            energy = target == TargetType.ALL_ENEMIES ? 3 : (1 + rng.nextInt(2));
+            // The lightest sweep trades power and elemental status for a cheaper turn.
+            energy = target == TargetType.ALL_ENEMIES ? (value == 3 ? 1 : 3) : (1 + rng.nextInt(2));
         } else if (roll < 65) {
             effectType = "heal";
             target = rng.nextBoolean() ? TargetType.SELF : TargetType.SINGLE_ALLY;

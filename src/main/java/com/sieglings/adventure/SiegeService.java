@@ -5061,13 +5061,26 @@ public class SiegeService {
         // Two new-card offers, each bound to a random living Siegeling.
         List<Combatant> living = run.getParty().stream().filter(Combatant::isAlive).toList();
         if (living.isEmpty()) return;
-        for (int i = 0; i < 2; i++) {
-            Combatant owner = living.get(rng(run).nextInt(living.size()));
-            AbilitySpec spec = content.randomCardRewardFor(owner.getElement(), rng(run));
+        Combatant first = living.get(rng(run).nextInt(living.size()));
+        AbilitySpec firstCard = content.randomCardRewardFor(first.getElement(), rng(run));
+        Combatant second = living.get(rng(run).nextInt(living.size()));
+        Random cardRoll = rng(run);
+        AbilitySpec secondCard = content.randomCardRewardFor(second.getElement(), cardRoll);
+        // Different learners already give the player a choice about where to invest.
+        List<AbilitySpec> offers = first == second
+                ? content.balanceRewards(first.getElement(), firstCard, secondCard, cardRoll)
+                : List.of(firstCard, secondCard);
+        for (int i = 0; i < offers.size(); i++) {
+            Combatant owner = i == 0 ? first : second;
+            AbilitySpec spec = offers.get(i);
+            String description = spec.effect() == Effect.DAMAGE
+                    ? "Deal " + spec.value() + " damage to "
+                        + (spec.target() == TargetKind.ALL_ENEMIES ? "all enemies" : "one enemy")
+                    : spec.description();
             run.getPendingRewards().add(RewardOption.card(
                     "r" + (optId++),
                     spec.name(),
-                    spec.description() + " · learned by " + owner.getName(),
+                    description + " · learned by " + owner.getName(),
                     spec.element(), spec, owner.getId()));
         }
 
