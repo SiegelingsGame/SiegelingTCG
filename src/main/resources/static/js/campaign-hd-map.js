@@ -51,10 +51,10 @@
       this.root.classList.toggle('is-hd', hd);
     }
 
-    load(host, run, follower, arrival) {
+    load(host, run, follower, arrival, options) {
       var prev = this.area, prevToken = this.token;
       this.skipTerrain = this.ensureWorld();
-      super.load(host, run, follower, arrival);
+      super.load(host, run, follower, arrival, options);
       var hd = this.skipTerrain;
       this.setMode(hd);
       if (!hd) return;

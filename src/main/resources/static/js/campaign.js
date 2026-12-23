@@ -11,9 +11,10 @@
   function toast(msg) {
     var el = $('cmToast');
     if (!el) return;
-    el.hidden = false;
-    el.textContent = msg || '';
     clearTimeout(toast._t);
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    if (!msg) return;
     toast._t = setTimeout(function () { el.hidden = true; }, 2800);
   }
   function store(key, value) {
@@ -99,7 +100,7 @@
     if (state.overworld) state.overworld.enable(!!on && !state.chapterPage && !mapOpen());
   }
 
-  function applyRun(run) {
+  function applyRun(run, options) {
     state.run = run;
     if (PaperMap) PaperMap.sync(run);
     if (run) endIntroFab();
@@ -131,7 +132,7 @@
       show('arenaResume');
       return;
     }
-    renderWalking(run);
+    renderWalking(run, options);
     maybePlayChapter(run);
   }
 
@@ -780,8 +781,11 @@
   function updatePlace(path, payload, panel) {
     busy(function () {
       return api(path, { method: 'POST', body: payload }).then(function (run) {
-        applyRun(run);
-        if (panel && menuOpen() && state.menuPanel === panel) {
+        // One surface owns each receipt: the map bubble, an inline room result, or a menu toast.
+        var inMenu = !!(panel && menuOpen() && state.menuPanel === panel);
+        toast(null);
+        applyRun(run, { showBanner: !inMenu, repeatBanner: !inMenu });
+        if (inMenu) {
           menuPanel(panel);
           if (panel.indexOf('room:') === 0 && run.lastMessage) {
             var receipt = document.createElement('p');
@@ -792,7 +796,7 @@
             return;
           }
         }
-        toast(run.lastMessage);
+        if (inMenu) toast(run.lastMessage);
       });
     });
   }
@@ -1582,13 +1586,13 @@
     else ow.setBanner('Walk up to a door, sign, or character, then tap the action button.');
   }
 
-  function renderWalking(run) {
+  function renderWalking(run, options) {
     var city = run.area && run.area !== 'wildlands' && run.area !== 'sanctuary';
     show(city ? 'land' : 'world');
     releaseTitleSong();
     if (!state.overworld) state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
     var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
-    state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run));
+    state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run), options);
     state.arrival = null;
     renderHudParty(run);
     setOverworldActive(!menuOpen());
@@ -2210,8 +2214,8 @@
     openPresetFrom(battle, foeName);
   }
 
-  function returnFromPreset(run) {
-    renderWalking(run || state.run);
+  function returnFromPreset(run, options) {
+    renderWalking(run || state.run, options);
   }
 
   // ---- Rally menu (opened from the shield FAB) ------------------------------
@@ -2266,6 +2270,8 @@
     var m = $('cmMenu');
     m.hidden = false;
     document.body.classList.add('cm-menu-open');
+    if (state.overworld) state.overworld.hideSay();
+    toast(null);
     setOverworldActive(false);
     menuPanel(panel || 'home');
     return true;
@@ -3091,10 +3097,11 @@
             state.run = run;
             // The battle's placement rules may move a unit to the nearest linked square.
             var moved = ids.filter(function (id) { return run.presetCells && run.presetCells[id] !== cells[id]; });
-            toast(moved.length ? 'Saved. ' + moved.map(function (id) { var c = rosterCard(id); return c ? c.name : id; }).join(', ') +
-              ' moved to a square it can link from.' : (state.preBattle ? 'To battle!' : 'ArenaTeam saved.'));
-            if (state.preBattle) return startArena(state.preBattle);
-            returnFromPreset(run);
+            var receipt = moved.length ? 'Saved. ' + moved.map(function (id) { var c = rosterCard(id); return c ? c.name : id; }).join(', ') +
+              ' moved to a square it can link from.' : (state.preBattle ? 'To battle!' : 'ArenaTeam saved.');
+            if (state.preBattle) { toast(receipt); return startArena(state.preBattle); }
+            returnFromPreset(run, { showBanner: false });
+            toast(receipt);
           });
       });
     });

@@ -623,7 +623,7 @@
       return { x0: 26, y0: 26, x1: area.width - 26, y1: area.height - 26 };
     }
 
-    load(host, run, follower, arrival) {
+    load(host, run, follower, arrival, options) {
       if (this.root.parentNode !== host) host.appendChild(this.root);
       const next = describeArea(run);
       next.width ??= WIDTH;
@@ -658,7 +658,13 @@
       this.heading.textContent = next.name;
       this.trail = null;
       this.root.querySelector('.cm-road-hud span').textContent = '◎ ' + run.gold + '  ·  ⚑ ' + run.ralliedLandIds.length;
-      this.setBanner(run.lastMessage);
+      // lastMessage persists on the server; re-rendering or crossing into another area
+      // must not replay a receipt already shown. Explicit actions may repeat a receipt.
+      const bannerKey = JSON.stringify([run.token, run.lastMessage || '']);
+      if (options?.showBanner === false) this.setBanner(null);
+      else if (options?.repeatBanner || this.lastRunBanner !== bannerKey) this.setBanner(run.lastMessage);
+      else if (changedArea) this.setBanner(null);
+      this.lastRunBanner = bannerKey;
       this.invalidate();
     }
 
