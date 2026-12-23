@@ -837,6 +837,13 @@
       bootCampaignBattle();
       return;
     }
+    // The landing tutorial is simulated and must never resume, replace or abandon a real run.
+    if (new URLSearchParams(location.search).get('tutorial') === '1') {
+      state.tutorialFromLanding = true;
+      if (history.replaceState) history.replaceState(null, '', location.pathname);
+      loadRoster();
+      return;
+    }
     // Prefer the account checkpoint over this device's old token so phone and
     // desktop always resume the same signed-in expedition. Guests retain the
     // local token fallback, and a transient account lookup failure does not
@@ -1221,6 +1228,11 @@
       state.pendingRunMode = null;
       try {
         renderSetup();
+        if (state.tutorialFromLanding) {
+          pickMode('TUTORIAL');
+          confirmModePick();
+          return;
+        }
         // A resume card's New run names its mode: skip the picker into it.
         if (pending && COMING_SOON[pending]) {
           comingSoon(pending);
@@ -10881,7 +10893,10 @@
       state.interactionResult = null;
       state.campMenu = null;
       updateRunMenu(false);
-      renderSetup();
+      if (state.tutorialFromLanding) {
+        state.tutorialFromLanding = false;
+        resumeOrRoster();
+      } else renderSetup();
     },
     /**
      * The one-time Siege tutorial purse. This goes straight to fetch rather than

@@ -27,7 +27,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="/css/shield-navigation.css?v=39">
-    <link rel="stylesheet" href="/css/landing.css?v=80">
+    <link rel="stylesheet" href="/css/landing.css?v=81">
     <link rel="stylesheet" href="/css/hub-music.css?v=11">
     <link rel="stylesheet" href="/css/card-face.css?v=11">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
@@ -90,7 +90,7 @@
         <p class="hero-tagline">Collect. Command. Conquer.</p>
 
         <div class="hero-ctas">
-            <a class="cta cta-primary" href="/play" id="ctaPlay">
+            <a class="cta cta-primary" href="/play" id="ctaPlay" aria-haspopup="dialog" aria-controls="landingPlayTray" aria-expanded="false">
                 <span class="cta-glow" aria-hidden="true"></span>
                 <span class="cta-label">Play Now</span>
             </a>
@@ -410,6 +410,8 @@
     <!-- The login tray's actions, unfurled in place of the wings while it is open. -->
     <button class="sn-flank is-left is-cancel landing-login-flank" type="button" id="loginTrayCancel" inert>Close</button>
     <button class="sn-flank is-right is-gold landing-login-flank" type="button" id="loginTraySubmit" inert><span id="loginTraySubmitLabel">Log In</span><small id="loginTraySubmitSub">Welcome back</small></button>
+    <button class="sn-flank is-left is-blue landing-play-flank" type="button" id="landingPlayBack" inert>Menu</button>
+    <button class="sn-flank is-right is-gold landing-play-flank" type="button" id="landingPlayClose" inert>Close</button>
     <!-- Right wing, mirroring Music: steps one chapter down (Top at the end).
          Swiping the page still scrolls normally; this is only a shortcut. -->
     <button class="sn-flank is-right landing-dock-side landing-scroll-wing landing-scroll-cue" type="button" id="landingScrollCue" aria-label="Scroll to the next chapter">
@@ -441,6 +443,38 @@
     <div class="login-card" id="loginCardBody"><!-- rendered by landing.js --></div>
 </section>
 
+<!-- Play uses the same shield-cut top tray as Login; only playable modes are here. -->
+<section class="login-tray landing-play-tray" id="landingPlayTray" role="dialog" aria-modal="true" aria-labelledby="landingPlayTitle" hidden>
+    <header class="login-tray-head">
+        <span class="login-eyebrow">Choose your path</span>
+        <h2 class="login-tray-title" id="landingPlayTitle">Play</h2>
+    </header>
+    <div class="landing-play-list" id="landingPlayList">
+        <div class="landing-play-card is-adventure">
+            <a class="landing-play-mode" href="/campaign"><strong>Adventure <i aria-hidden="true">›</i></strong><small>Explore the realms</small></a>
+            <button type="button" class="landing-play-tutorial" id="landingAdventureTutorial" aria-label="Adventure tutorial">Tutorial</button>
+        </div>
+        <div class="landing-play-card is-arena">
+            <a class="landing-play-mode" href="/play" id="landingArenaPlay"><strong>Arena <i aria-hidden="true">›</i></strong><small>Battle 1v1</small></a>
+            <a class="landing-play-tutorial" id="landingArenaTutorial" href="/play" aria-label="Arena tutorial">Tutorial</a>
+        </div>
+        <div class="landing-play-card is-siege">
+            <a class="landing-play-mode" href="/siege"><strong>Siege <i aria-hidden="true">›</i></strong><small>Lead a warband</small></a>
+            <a class="landing-play-tutorial" href="/siege?tutorial=1" aria-label="Siege tutorial">Tutorial</a>
+        </div>
+    </div>
+    <div class="landing-adventure-guide" id="landingAdventureGuide" hidden>
+        <p>Take your first steps on the Old South Road.</p>
+        <ol>
+            <li>Follow the knights and rescue a starter Siegeling.</li>
+            <li>Use the movement stick to explore; approach an object or character to interact with the action flank.</li>
+            <li>Open Quests to track your journey and save at waystones.</li>
+            <li>Meet your rival outside Sanctuary for the guided first battle.</li>
+        </ol>
+        <a class="landing-guide-start" href="/campaign">Begin / continue Adventure <span aria-hidden="true">›</span></a>
+    </div>
+</section>
+
 <!-- ── Trailer modal (placeholder) ──────────────────────────────────────── -->
 <div class="trailer-modal hidden" id="trailerModal" role="dialog" aria-modal="true" aria-labelledby="trailerModalTitle">
     <div class="trailer-modal-backdrop" data-close-trailer></div>
@@ -458,7 +492,7 @@
 <script src="/js/shield-navigation.js?v=19"></script>
 <script src="/js/catalog-sync.js?v=2"></script>
 <script src="/js/starter-knight-picker.js?v=2"></script>
-<script src="/js/landing.js?v=80"></script>
+<script src="/js/landing.js?v=81"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/landing-modes.js?v=2"></script>
 <script src="/js/sw-register.js?v=1"></script>
