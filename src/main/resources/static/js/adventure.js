@@ -1369,6 +1369,10 @@
     $('battleLog').addEventListener('click', function () { toggleLedger(true); });
     $('ledgerClose').addEventListener('click', function () { toggleLedger(false); });
     $('unitModalClose').addEventListener('click', closeUnitModal);
+    $('launchDetailCloseBtn').addEventListener('click', closeUnitModal);
+    $('launchDetailFullBtn').addEventListener('click', function () {
+      setLaunchDetailView($('unitModalCard').getAttribute('data-view') === 'full' ? 'simple' : 'full');
+    });
     $('unitModal').addEventListener('click', function (e) { if (e.target === $('unitModal')) closeUnitModal(); });
     // Look picker in an ally's sheet: save the finish, repaint the chips and the
     // head art in place, and redraw the battle line so the sprite wears it now.
@@ -2794,6 +2798,8 @@
       showUnitModal({
         name: s.name, element: s.element, artUrl: s.artUrl,
         subtitle: '❤ ' + s.hp + ' · ⚡ ' + s.speed + (s.evolves ? ' · Evolution card in battle deck (2 AP)' : '') + (locked ? ' · ' + sieglingLockMessage(s) : ''),
+        brief: { sub: elementTitle(s.element), stats: [['Health', s.hp], ['Speed', s.speed]],
+          note: locked ? sieglingLockMessage(s) : s.evolves ? 'Its Evolution card joins your battle deck.' : '' },
         cards: s.moves || []
       });
     });
@@ -3052,6 +3058,11 @@
       '</span></span>';
   }
 
+  function elementTitle(e) {
+    e = String(e || 'NEUTRAL');
+    return e.charAt(0) + e.slice(1).toLowerCase();
+  }
+
   // ---- unit detail modal (cards + abilities) ---------------------------
   function showUnitModal(u) {
     var body = $('unitModalBody');
@@ -3100,10 +3111,20 @@
         '<div class="um-xp-text">' + esc(u.xpBar.text) + '</div>'
       : '';
     body.className = headFinish !== 'NONE' && headFinish !== 'SP' ? 'finish-text-' + headFinish.toLowerCase() : '';
+    // The launch tray opens on this short version; the rest waits for Full details.
+    var brief = u.brief
+      ? '<div class="um-brief"><div class="um-brief-stats">' + u.brief.stats.map(function (row) {
+          return '<div><span>' + esc(row[0]) + '</span><b>' + esc(row[1] == null ? '—' : row[1]) + '</b></div>';
+        }).join('') + '</div>' + (u.brief.note ? '<p>' + esc(u.brief.note) + '</p>' : '') + '</div>'
+      : '';
+    // Stepping along the evolution tabs redraws the sheet; it stays on the view it was on.
+    if ($('unitModal').classList.contains('hidden') || !u.brief) setLaunchDetailView(u.brief ? 'simple' : 'full');
+    $('launchDetailFullBtn').classList.toggle('hidden', !u.brief);
     body.innerHTML = tabs +
       '<div class="um-head ' + elClass(u.element) + sigilClass(u) + '">' + art +
       '<div><div class="um-name">' + icon(u.element) + ' ' + esc(u.name) + '</div>' +
-      (u.subtitle ? '<div class="um-sub">' + esc(u.subtitle) + '</div>' : '') + '</div></div>' +
+      (u.brief ? '<div class="um-sub um-sub-brief">' + esc(u.brief.sub) + '</div>' : '') +
+      (u.subtitle ? '<div class="um-sub um-sub-full">' + esc(u.subtitle) + '</div>' : '') + '</div></div>' + brief +
       (stats || bar
         ? '<div class="um-cards-title">' + esc(u.statsTitle || 'Details') + '</div>' +
           (stats ? '<div class="um-stats">' + stats + '</div>' : '') + bar
@@ -3127,6 +3148,15 @@
     }
     $('unitModal').classList.remove('hidden');
     if (siegeDetailSurface()) presentSiegeDetail('unit');
+  }
+  /** Launch tray only: the short view, or everything (its left wing steps between them). */
+  function setLaunchDetailView(view) {
+    $('unitModalCard').setAttribute('data-view', view);
+    $('unitModalCard').scrollTop = 0;
+    var btn = $('launchDetailFullBtn'), full = view === 'full';
+    btn.textContent = full ? '‹ Back' : 'Full details';
+    btn.classList.toggle('is-gold', !full);
+    btn.classList.toggle('sfab-back', full);
   }
   function closeUnitModal() {
     $('unitModal').classList.add('hidden');
@@ -8133,9 +8163,12 @@
       if (ap.parentNode !== hud) hud.insertBefore(ap, hud.firstChild);
       if (ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
       if (endBtn.parentNode !== hud) hud.appendChild(endBtn);
-      // Leave an open sheet up as the centred modal this layout uses.
-      stripDetailTrayChrome();
-      closeSiegeFabPanels();
+      // Leave an open sheet up as the centred modal this layout uses. A launch
+      // page's sheet stays docked: its wings are there whichever way it is held.
+      if (!launchDetailScreen() || !sfab.detail) {
+        stripDetailTrayChrome();
+        closeSiegeFabPanels();
+      }
     }
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
@@ -8317,7 +8350,7 @@
     // button turns back into the S, which opens the shield.
     var setupStep = setupTrayStep();
     var warband = Boolean(setupStep);
-    if (warband && !wbTray.open && !shieldOpen) face = 'search';
+    if (warband && !wbTray.open && !shieldOpen && !sfab.detail) face = 'search';
     var apply = function () {
       if (face === 'search') {
         siegeNav.setFabFace({ mode: 'icon', src: '/img/fab-search.webp', alt: '',
@@ -8326,7 +8359,7 @@
         siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
       } else {
         siegeNav.setFabFace({ mode: 'siegelings', label: battle && engaged ? 'Close menu' : (onMap && engaged ? 'Siegelings menu'
-          : (warbandTrayActive() ? (wbTray.open ? 'Summon navigation' : 'Filter Siegelings') : 'Summon navigation')) });
+          : (warbandTrayActive() ? (wbTray.open || sfab.detail ? 'Summon navigation' : 'Filter Siegelings') : 'Summon navigation')) });
       }
     };
     var fab = siegeNav.fab;
@@ -8346,6 +8379,8 @@
 
   /** FAB taps on the map and in battle open this page's own menu; elsewhere the shield. */
   function onSiegeFabPrimary(info) {
+    // As in the hub: the sheet steps aside and the S opens its own menu.
+    if (sfab.detail && launchDetailScreen()) { closeSiegeDetail(false); return false; }
     if (setupTrayStep()) {
       if (info && info.shieldOpen) return false;
       // Same rhythm as the map: first tap opens the filters, the next the shield.
@@ -8402,7 +8437,7 @@
     markDetailTray(null);
     sfab.detail = null;
     sfab.detailReturn = null;
-    document.body.classList.remove('sfab-detail-open');
+    document.body.classList.remove('sfab-detail-open', 'sfab-launch-detail');
     sfab.menu = null;
     ['knightMenu', 'mapMenu'].forEach(function (id) { var n = $(id); if (n) n.classList.add('hidden'); });
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'false');
@@ -8413,9 +8448,16 @@
     syncSiegeFabFace();
   }
 
-  /** Portrait phone, and only while the map or battle dock is the one on screen. */
+  /** The launch pages (saved runs, setup) keep their dock at every size, so a Siegeling's
+      sheet docks there too, on wings of its own (#launchDetailDock). */
+  function launchDetailScreen() {
+    var screen = document.body.dataset.screen;
+    return screen === 'resumeScreen' || screen === 'setupScreen';
+  }
+
+  /** A launch page, or a portrait phone while the map or battle dock is the one on screen. */
   function siegeDetailSurface() {
-    return siegeFabActive() && Boolean(siegeFabScreen());
+    return launchDetailScreen() || (siegeFabActive() && Boolean(siegeFabScreen()));
   }
 
   function hideSiegeDetailOverlays(except) {
@@ -8495,6 +8537,10 @@
       var n = $(id); if (n) n.classList.add('hidden');
     });
     document.body.classList.add('sfab-detail-open', 'sfab-menu-open');
+    if (launchDetailScreen()) {
+      document.body.classList.add('sfab-launch-detail');
+      if (wbTray.open) setWarbandTray(false);
+    }
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'true');
     syncSiegeDetailWings();
     syncSiegeFabFace();
@@ -8507,7 +8553,7 @@
     markDetailTray(null);
     sfab.detail = null;
     sfab.detailReturn = null;
-    document.body.classList.remove('sfab-detail-open');
+    document.body.classList.remove('sfab-detail-open', 'sfab-launch-detail');
   }
 
   /** A sheet left open across a rotation back to the phone docks onto the FAB again. */
@@ -8533,7 +8579,7 @@
     markDetailTray(null);
     sfab.detail = null;
     sfab.detailReturn = null;
-    document.body.classList.remove('sfab-detail-open');
+    document.body.classList.remove('sfab-detail-open', 'sfab-launch-detail');
     if (ret && ret.menu && siegeDetailSurface()) {
       sfab.menu = ret.menu;
       sfab.page = ret.page || sfab.page;
@@ -9046,6 +9092,8 @@
       showUnitModal({
         name: p.name, element: p.element, artUrl: p.artUrl,
         subtitle: 'SiegeKnight · HP ' + p.hp + '/' + p.maxHp + ' · ' + (p.passive || ''),
+        brief: { sub: 'SiegeKnight', note: p.passive || '',
+          stats: [['Health', p.hp + '/' + p.maxHp]].concat(p.level ? [['Level', p.level]] : []) },
         cards: p.activeSpec ? [p.activeSpec] : []
       });
       return;
@@ -9056,6 +9104,9 @@
       subtitle: p.formIndex ? (p.sigilForm ? '✦ Sigil' : 'Preview') +
         ' · Max HP ' + p.forms[p.formIndex].maxHp + ' · ⚡ ' + p.speed : (p.merc ? 'Mercenary — leaves after the next battle · ' : '') +
         'HP ' + p.hp + '/' + p.maxHp + ' · ⚡ ' + p.speed,
+      brief: { sub: elementTitle(p.element) + (p.level ? ' · Lv ' + p.level : ''),
+        stats: [['Health', p.formIndex ? p.forms[p.formIndex].maxHp : p.hp + '/' + p.maxHp], ['Speed', p.speed]],
+        note: p.evolvesTo && !p.formIndex ? 'Evolves into ' + p.evolvesTo + '.' : '' },
       currentMoves: true, showGear: !p.merc, item: p.item,
       cards: p.cards || []
     });
@@ -9845,13 +9896,13 @@
       if (!document.contains(t)) return;
       if (sfab.detail === 'music' && t.closest && t.closest('[data-music-panel]')) return;
       if (t.closest && (t.closest('.sfab-menu') || t.closest('.is-detail-tray') || t.closest('.sn-fab')
-          || t.closest('#battleDock') || t.closest('#mapDock')
+          || t.closest('#battleDock') || t.closest('#mapDock') || t.closest('#launchDetailDock')
           || t.closest('#invOverlay') || t.closest('#legendOverlay') || t.closest('#landModal') || t.closest('#unitModal'))) return;
       if (sfab.detail) closeSiegeDetail(false);
       else closeSiegeFabPanels();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || !siegeFabActive()) return;
+      if (e.key !== 'Escape' || !(siegeFabActive() || sfab.detail)) return;
       if (sfab.detail) closeSiegeDetail(false);
       else if (sfab.menu) closeSiegeFabPanels();
       else if (sfab.aimCardId) cancelSiegeAim();

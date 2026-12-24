@@ -27,7 +27,7 @@
        tokens and expects to win. -->
   <link rel="stylesheet" href="/css/siege-next.css?v=40">
   <!-- Phone portrait FAB dock for the map and battle; after siege-next on purpose. -->
-  <link rel="stylesheet" href="/css/siege-fab.css?v=41">
+  <link rel="stylesheet" href="/css/siege-fab.css?v=42">
   <link rel="stylesheet" href="/css/siege-board.css?v=9">
   <!-- Victory spoils + level-up picker; last so it owns those two screens. -->
   <link rel="stylesheet" href="/css/siege-spoils.css?v=6">
@@ -573,6 +573,11 @@
     <button class="siege-btn primary" id="resultBtn" type="button">Continue</button>
   </section>
 
+  <!-- Wings for that sheet on the saved-runs and setup pages, over the page's own. -->
+  <div class="sn-dock" id="launchDetailDock">
+    <button class="sn-flank is-left is-gold" id="launchDetailFullBtn" type="button">Full details</button>
+    <button class="sn-flank is-right" id="launchDetailCloseBtn" type="button">Close</button>
+  </div>
   <!-- Unit detail modal (cards + abilities) -->
   <div class="unit-modal hidden" id="unitModal">
     <div class="unit-modal-card" id="unitModalCard">
@@ -915,6 +920,6 @@
 <script src="/js/adventure-battle-results.js?v=1"></script>
 <script src="/js/sounds.js?v=5"></script>
 <script src="/js/siege-board.js?v=9"></script>
-<script src="/js/adventure.js?v=250"></script>
+<script src="/js/adventure.js?v=251"></script>
 </body>
 </html>

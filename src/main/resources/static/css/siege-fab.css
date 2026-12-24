@@ -29,7 +29,7 @@ body.siege-fab .siege-toast { bottom: calc(var(--sn-dock-h) + 12px); }
 /* ---- Dock ---------------------------------------------------------------- */
 .sfab-dock { --sn-dock-fill: rgba(9, 9, 28, .94); }
 body:not(.siege-fab) .sfab-dock,
-body:not(.siege-fab) .sfab-tray { display: none !important; }
+body:not(.siege-fab):not(.sfab-launch-detail) .sfab-tray { display: none !important; }
 .sfab-wing { font-size: 15px; gap: 8px; }
 .sfab-wing.sn-flank { flex-direction: row; }
 .sfab-wing-ico { font-size: 17px; line-height: 1; }
@@ -691,7 +691,7 @@ body.siege-fab[data-screen="mapScreen"] .map-bottom .party-chip .plvl { display:
    wear the tray frame and sit under the wings, so the FAB stays in reach.
    The overlay itself is only a hit-test hole: taps on the map pass through
    and close the sheet, taps on the panel do not. */
-body.siege-fab.sfab-detail-open :is(#invOverlay, #legendOverlay, #landModal, #unitModal):not(.hidden) {
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open :is(#invOverlay, #legendOverlay, #landModal, #unitModal):not(.hidden) {
   z-index: calc(var(--sn-z, 58) - 2);
   align-items: flex-end;
   justify-content: center;
@@ -700,7 +700,7 @@ body.siege-fab.sfab-detail-open :is(#invOverlay, #legendOverlay, #landModal, #un
   backdrop-filter: none;
   pointer-events: none;
 }
-body.siege-fab.sfab-detail-open .sfab-tray.is-detail-tray {
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .sfab-tray.is-detail-tray {
   pointer-events: auto;
   width: var(--sfab-tray-w);
   max-width: var(--sfab-tray-w);
@@ -709,7 +709,7 @@ body.siege-fab.sfab-detail-open .sfab-tray.is-detail-tray {
   border-radius: 20px 20px 0 0;
   color: #f4ecd6;
 }
-body.siege-fab.sfab-detail-open .is-detail-tray .unit-modal-close,
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .unit-modal-close,
 body.siege-fab.sfab-detail-open .is-detail-tray #landClose { display: none; }
 body.siege-fab.sfab-detail-open .is-detail-tray .inv-head {
   justify-content: center;
@@ -791,22 +791,51 @@ body.siege-fab.sfab-detail-open .is-detail-tray .land-rule {
 body.siege-fab.sfab-detail-open .is-detail-tray .land-rule b { color: #fff3d2; }
 body.siege-fab.sfab-detail-open .is-detail-tray .land-rule p,
 body.siege-fab.sfab-detail-open .is-detail-tray .land-footnote { color: rgba(232, 236, 250, .88); }
-body.siege-fab.sfab-detail-open .is-detail-tray .um-head { gap: 10px; padding-bottom: 8px; border-bottom-color: rgba(217, 180, 95, .28); }
-body.siege-fab.sfab-detail-open .is-detail-tray .um-art { width: 64px; height: 64px; flex-basis: 64px; }
-body.siege-fab.sfab-detail-open .is-detail-tray .um-name { color: #fff6d8; font-size: 16px; }
-body.siege-fab.sfab-detail-open .is-detail-tray .um-sub,
-body.siege-fab.sfab-detail-open .is-detail-tray .um-card-desc { color: rgba(214, 216, 240, .8); }
-body.siege-fab.sfab-detail-open .is-detail-tray .um-cards-title {
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-head { gap: 10px; padding-bottom: 8px; border-bottom-color: rgba(217, 180, 95, .28); }
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-art { width: 64px; height: 64px; flex-basis: 64px; }
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-name { color: #fff6d8; font-size: 16px; }
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-sub,
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-card-desc { color: rgba(214, 216, 240, .8); }
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-cards-title {
   color: var(--sfab-rim);
   letter-spacing: .14em;
 }
-body.siege-fab.sfab-detail-open .is-detail-tray .um-card {
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-card {
   border: 1px solid rgba(217, 180, 95, .32);
   border-left: 3px solid var(--el, var(--sfab-el));
   border-radius: 10px;
   background: rgba(8, 12, 32, .45);
 }
-body.siege-fab.sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; }
+body:is(.siege-fab, .sfab-launch-detail).sfab-detail-open .is-detail-tray .um-card-name { color: #fff3d2; }
+
+/* The same sheet on the saved-runs and setup pages, at every size. It opens on a
+   short view; Full details on the left wing shows the item, looks and moves. */
+#launchDetailDock { display: none; --sn-dock-fill: rgba(9, 9, 28, .94); }
+body.sfab-launch-detail #launchDetailDock { display: grid; }
+body.sfab-launch-detail .sn-dock:not(#launchDetailDock) { visibility: hidden; }
+body.sfab-launch-detail:not(.siege-fab) {
+  --sfab-flank: 210px;
+  --sfab-tray-w: calc(
+    2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--sfab-flank))
+    + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+  --sfab-rim: #d9b45f;
+  --sfab-surface: linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
+}
+@media (min-width: 1024px) and (min-height: 601px) { body.sfab-launch-detail:not(.siege-fab) { --sfab-flank: clamp(210px, 20vw, 380px); } }
+/* Nothing behind it needs a tap, so the page dims and a tap there closes the sheet. */
+body.sfab-launch-detail.sfab-detail-open #unitModal:not(.hidden) { background: rgba(5, 6, 20, .55); pointer-events: auto; }
+.um-brief, .um-sub-brief { display: none; }
+body.sfab-launch-detail [data-view="simple"] :is(.um-brief, .um-sub-brief) { display: block; }
+body.sfab-launch-detail [data-view="simple"] #unitModalBody > :not(.um-head, .um-brief, .um-forms, .siege-equipped),
+body.sfab-launch-detail [data-view="simple"] .um-sub-full { display: none; }
+body.sfab-launch-detail.sfab-detail-open [data-view="simple"].is-detail-tray .um-head { padding-bottom: 0; border-bottom: 0; }
+body.sfab-launch-detail.sfab-detail-open [data-view="simple"].is-detail-tray .um-art { width: 84px; height: 84px; flex-basis: 84px; }
+body.sfab-launch-detail.sfab-detail-open [data-view="simple"].is-detail-tray .um-name { font: 700 22px/1.1 Georgia, serif; }
+.um-brief-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.um-brief-stats > div { padding: 7px 8px; border: 1px solid rgba(180, 200, 255, .28); border-radius: 14px; background: rgba(8, 12, 32, .45); text-align: center; }
+.um-brief-stats span { display: block; color: rgba(214, 216, 240, .8); font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+.um-brief-stats b { color: #fff3d2; font: 700 20px/1.15 Georgia, serif; }
+.um-brief p { margin: 10px 2px 2px; color: #e4e2f6; font-size: 13.5px; line-height: 1.4; }
 
 /* ---- Battle menu: ledger corner, All Cards tabs, ledger rows ------------- */
 .sfab-mini.is-left { left: 0; right: auto; }
