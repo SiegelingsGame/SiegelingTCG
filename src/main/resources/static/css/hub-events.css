@@ -53,7 +53,16 @@
    ========================================================================== */
 .sg-app[data-screen="events"] .sg-scroll,
 .sg-app[data-screen="tournaments"] .sg-scroll { padding-top:calc(58px + var(--sg-sat, 0px)); }
-.sg-events { padding-bottom:110px; }
+/* Main Menu | Lobbies & Tourneys ride the FAB's wings at every size; the page
+   scrolls clear of them. */
+.sg-app[data-screen="events"] .sg-evdock { display:grid !important; --sn-dock-fill:rgba(8,9,30,.9); }
+.sg-app[data-screen="events"] > .sg-events { padding-bottom:calc(var(--sn-dock-h, 88px) + 16px); }
+.sg-app .sg-evdock .sn-flank { text-decoration:none; color:var(--flank-ink); }
+.sg-evdock-two { font:inherit; }
+/* One line runs under the FAB on a phone, so the longer label takes two there. */
+.sg-app .sg-evdock .sn-flank.is-right { line-height:1.12; text-align:center; white-space:normal; }
+@media (max-width:480px) { .sg-app .sg-evdock .sn-flank.is-right span { display:block; } }
+@media (min-width:1024px) and (min-height:601px) { .sg-app .sg-evdock { --sn-dock-fill:rgba(8,9,30,.45); } }
 .sg-events-head { padding:6px 18px 12px; }
 .sg-events-head span { font-size:10px; font-weight:800; letter-spacing:.24em; text-transform:uppercase; color:var(--gold-bright); }
 .sg-events-head h2 { margin:2px 0 0; font-family:var(--serif); font-size:28px; font-weight:600; color:#fff; }
