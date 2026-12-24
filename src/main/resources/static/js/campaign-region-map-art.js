@@ -171,12 +171,28 @@
       shroomAt(p, -35, 3, .5, ['#d0693f', '#fbeccb']);
     }
   };
-  /** One leaf-frame of the tunnel, growing in from a page edge. Nearer frames are bigger and darker. */
-  function spray(p, tier, seed) {
-    var c = [['#8db765', '#a6c97a'], ['#74a350', '#92bd64'], ['#548544', '#6f9f52'], ['#2f5a3a', '#467a47']][tier], i, n = 7;
-    for (i = 0; i < n; i++) { var a = -1.32 + i * .36 + (hash(seed + i) - .5) * .16, len = 40 + hash(seed * 9 + i) * 24; leaf(p, -9, 0, len, 9.6, a, c[(i + seed) % 2]); }
-    for (i = 0; i < 4; i++) leaf(p, -10, 1, 30 + hash(seed + i) * 8, 7.6, -.95 + i * .55, mix(c[1], '#ffffff', .12));
-    if (tier > 1) { shroomAt(p, 9, 26, .72, ['#d0693f', '#fbeccb'], 1); shroomAt(p, 20, 30, .46, ['#d99a3c', '#fbeccb']); }
+  function curl(p, x, y, tipX, tipY, r, c, d) {
+    var g = p.g, i;
+    function run() { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (tipX - x) * .1, y + (tipY - y) * .7, tipX - d * r, tipY); for (i = 0; i <= 44; i++) { var t = i / 44, a = Math.PI + t * TAU * 1.45, q = r * (1 - t * .8); g.lineTo(tipX + d * Math.cos(a) * q, tipY + Math.sin(a) * q); } }
+    g.save(); g.lineCap = g.lineJoin = 'round';
+    g.save(); g.shadowColor = 'rgba(38,20,48,.42)'; g.shadowBlur = 5; g.shadowOffsetX = 1.6; g.shadowOffsetY = 3; run(); g.strokeStyle = CARD; g.lineWidth = r * .62 + 2; g.stroke(); g.restore();
+    run(); g.strokeStyle = c; g.lineWidth = r * .62; g.stroke(); run(); g.strokeStyle = mix(c, '#ffffff', .3); g.lineWidth = r * .16; g.stroke(); g.restore();
+  }
+  function heart(p, x, y, r, turn, c) {
+    p.g.save(); p.g.translate(x, y); p.g.rotate(turn);
+    p.path(function (g) { g.moveTo(0, r * 1.15); g.bezierCurveTo(-r * 1.25, r * .5, -r * 1.2, -r * .95, -r * .34, -r * .8); g.quadraticCurveTo(0, -r * .72, 0, -r * .5); g.quadraticCurveTo(0, -r * .72, r * .34, -r * .8); g.bezierCurveTo(r * 1.2, -r * .95, r * 1.25, r * .5, 0, r * 1.15); }, c, [-r, -r, r, r], { edge: 1.1 });
+    [-.62, -.3, 0, .3, .62].forEach(function (q) { p.g.beginPath(); p.g.moveTo(0, -r * .5); p.g.quadraticCurveTo(r * q * 1.5, -r * .1, r * q * .5, r * .72); p.g.strokeStyle = mix(c, '#ffffff', .32); p.g.lineWidth = .9; p.g.stroke(); });
+    p.g.restore();
+  }
+  /** One frame of the woodland tunnel, growing in from a page edge: a mossy root with curled ferns, broad leaves or toadstools. */
+  function bank(p, tier, seed) {
+    var c = [['#8db765', '#a9cd7d'], ['#74a350', '#97c469'], ['#548544', '#78a857'], ['#35653f', '#528650']][tier], d = seed % 3, i;
+    p.path(function (g) { g.moveTo(-12, -14); g.bezierCurveTo(4, -12, 10, 6, 24, 14); g.quadraticCurveTo(34, 19, 46, 20); g.quadraticCurveTo(36, 27, 20, 25); g.lineTo(-12, 26); g.closePath(); }, mix(BARK, '#d9b88a', .32 - tier * .1), [-12, -14, 46, 27], { edge: 1.2 }).line([-4, -4, 8, 11, 24, 19], '#b98d5e', 1.2);
+    if (d === 0) { curl(p, 4, 12, 18, -30, 9, c[1], 1); curl(p, 14, 18, 33, -7, 6, c[0], 1); }
+    else if (d === 1) { heart(p, 8, -16, 14, -.5, c[0]); heart(p, 22, -1, 11.5, -.75, c[1]); curl(p, 2, -8, 7, -42, 6.4, c[1], 1); }
+    else { curl(p, 2, 8, 9, -36, 8, c[1], 1); shroomAt(p, 22, 17, 1, ['#d0693f', '#fbeccb'], 1); shroomAt(p, 34, 20, .62, ['#d99a3c', '#fbeccb']); }
+    clump(p, [[-8, 22, 11], [4, 24, 9], [14, 26, 7], [27, 27, 5.4]], c[0], 1.3); clump(p, [[-6, 17, 5], [5, 20, 4], [15, 23, 3]], c[1], 0);
+    if (d === 0) shroomAt(p, 25, 26, .5, ['#d0693f', '#fbeccb']);
   }
   /** The far end of the tunnel: boughs that meet over the temple glade. */
   function boughs(p) {
@@ -447,9 +463,9 @@
     });
     (M.hamlets || []).forEach(function (p) { var at = warp(M)(p.x, p.y), z = 14 * k; if (clear(M, at[0], at[1], 26 * k, z, boxes(M))) add(p.key, 'village', at[0], at[1], [-20, -28, 20, 8], KIT.village, { spot: null, lit: true }); });
     if (!M.hero) M.hero = { x: b.x + b.w / 2, y: b.y + b.h * .5, w: 90 * k };
-    if (id === 'earth') {   // the tunnel: four frames of leaves, each nearer than the last
+    if (id === 'earth') {   // the tunnel: four frames of roots and ferns, each nearer than the last
       list.push({ key: 'boughs', x: M.at.temple.x, y: M.at.temple.y - 16 * k, box: [-108, -96, 108, 14], size: [0, 0], draw: boughs, wait: .1, slide: 0 });
-      [[-1, .115, .8, 0], [1, .15, .86, 0], [-1, .40, .92, 1], [1, .335, .84, 1], [-1, .665, 1.05, 2], [1, .745, 1.02, 2], [-1, .93, 1.5, 3], [1, .945, 1.42, 3]].forEach(function (t, n) { var d = t[0]; list.push({ key: 'leaf' + n, x: d < 0 ? b.x + 2 * M.u : b.x + b.w - 2 * M.u, y: b.y + b.h * t[1], box: [0, -62, 62, 34], size: [0, 0], scale: t[2], flip: d > 0, draw: function (q) { spray(q, t[3], n); }, wait: (3 - t[3]) * .16 - .3, slide: d, order: t[3] === 3 ? 1e5 : 0 }); });
+      [[-1, .10, .56, 0], [1, .14, .6, 0], [-1, .40, .62, 1], [1, .325, .6, 1], [-1, .665, .7, 2], [1, .74, .72, 2], [-1, .945, .98, 3], [1, .955, .94, 3]].forEach(function (t, n) { var d = t[0]; list.push({ key: 'leaf' + n, x: d < 0 ? b.x + 2 * M.u : b.x + b.w - 2 * M.u, y: b.y + b.h * t[1], box: [0, -56, 52, 34], size: [0, 0], scale: t[2], flip: d > 0, draw: function (q) { bank(q, t[3], n); }, wait: (3 - t[3]) * .16 - .3, slide: d, order: t[3] === 3 ? 1e5 : 0 }); });
     }
     if (id === 'sanctuary') {
       var R = ring(M), towers = [222, 252, 288, 318, 180, 0, 42, 138];
