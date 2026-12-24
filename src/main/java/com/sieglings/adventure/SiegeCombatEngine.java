@@ -327,10 +327,7 @@ public class SiegeCombatEngine {
     void refreshSpecialCard(SiegeBattle battle, Combatant ally, String excludeInstanceId) {
         if (ally == null || ally.isKnight() || ally.getSide() != Side.PLAYER) return;
         String ownerId = ally.getId();
-        AbilitySpec desired = content.evolutionOf(ally.getSourceCardId())
-                .map(next -> content.evolveCardSpec(ally.getName(), next, content.stageOf(next)))
-                .orElseGet(() -> content.findAnySiegling(ally.getSourceCardId())
-                        .map(content::signatureCardSpec).orElse(null));
+        AbilitySpec desired = content.specialCardFor(ally);
 
         List<List<SiegeCard>> piles = List.of(battle.getHand(), battle.getDeck(), battle.getDiscard());
         boolean placed = false;

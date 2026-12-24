@@ -1098,7 +1098,7 @@ public class CampaignService {
             run.sigils.add(el);
             String legend = legendaryIdFor(el).map(this::cardName).orElse("The Legendary");
             run.lastMessage = legend + " yields. You earned the " + (land != null ? land.name() : el) + " Sigil!";
-            journal(run, "sigil", "Defeated " + legend + " in the " + CampaignContent.templeName(landId, land == null ? null : land.name())
+            journal(run, "sigil", "Defeated " + legend + " in the " + CampaignContent.templeNameAfterThe(landId, land == null ? null : land.name())
                     + " and earned the " + titleCase(el) + " Sigil.");
             run.phase = Phase.LAND;
             String knightName = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(landId, "the SiegeKnight");
@@ -1147,7 +1147,7 @@ public class CampaignService {
                     + run.ralliedLandIds.size() + "/" + CampaignContent.RALLIES_TO_UNLOCK_AKHAR + ").");
             run.phase = Phase.RALLY;
             // The knight points the way to their Land's Legendary Temple.
-            String temple = CampaignContent.templeName(landId, land == null ? null : land.name());
+            String temple = CampaignContent.templeNameAfterThe(landId, land == null ? null : land.name());
             String lore = CampaignContent.TEMPLE_LORE_BY_LAND.get(landId);
             run.lastMessage += " The " + temple + " is open.";
             journal(run, "story", lore != null ? lore : "The way into the " + temple + " is open.");
@@ -1213,7 +1213,7 @@ public class CampaignService {
         SiegeLand land = SiegeLand.byId(run.currentLandId);
         if (land == null || !land.id().equals(run.area)) throw new IllegalArgumentException("Enter a Land first.");
         String next = templeNext(run, land);
-        String temple = CampaignContent.templeName(land.id(), land.name());
+        String temple = CampaignContent.templeNameAfterThe(land.id(), land.name());
         if ("LOCKED".equals(next)) throw new IllegalArgumentException("Beat " + land.name() + "'s SiegeKnight to learn the way into the " + temple + ".");
         if ("DONE".equals(next)) throw new IllegalArgumentException("You already hold the " + land.name() + " Sigil.");
         if (!expectedNext.equals(next)) {
@@ -2883,7 +2883,7 @@ public class CampaignService {
                 .orElse(null);
         int size = Math.min(CampaignRun.ARENA_PARTY_MAX, Math.max(3, n + CampaignContent.TEMPLE_WARDEN_EXTRA));
         List<String> ids = elementPack(land.elements().get(0), size);
-        String label = "Temple Warden of the " + CampaignContent.templeName(landId, land.name());
+        String label = "Temple Warden of the " + CampaignContent.templeNameAfterThe(landId, land.name());
         return new EncounterSpec(label, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(size),
                 placements(ids, CampaignContent.ENEMY_SLOTS));
     }

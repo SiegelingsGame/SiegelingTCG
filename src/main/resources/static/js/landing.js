@@ -1602,6 +1602,9 @@
     // destinations (decks, shop, profile…) mean little before sign-in, so the
     // FAB here opens a landing menu instead: two wings (Log In / Explore)
     // and a shelf of the page's chapters above it.
+    let landingDockMenu = null;
+    let playTray = null;
+
     function bindLandingDock() {
         const dock = document.getElementById('landingDock');
         const shelf = document.getElementById('landingShelf');
@@ -1626,6 +1629,7 @@
             }
         }
 
+        landingDockMenu = { open: () => setOpen(true), close: () => setOpen(false) };
         const shieldNav = window.SiegelingsShieldNavigation;
         if (shieldNav) {
             const nav = shieldNav.mountLinks();
@@ -1636,6 +1640,7 @@
             nav.setPrimaryClickHandler(() => {
                 // With the login tray up, the FAB folds it away like any FAB tray.
                 if (loginTray && loginTray.isOpen()) { loginTray.close(); return true; }
+                if (playTray && playTray.isOpen()) { playTray.close(); return true; }
                 setOpen(!isOpen);
                 return true;
             });
@@ -1975,6 +1980,8 @@
 
         function open() {
             if (isOpen) return;
+            if (playTray && playTray.isOpen()) playTray.close();
+            landingDockMenu?.close();
             isOpen = true;
             restoreFocus = document.activeElement;
             step = 'credentials';
@@ -2261,11 +2268,12 @@
     // themselves, from the hrefs the picker carries.
     const PENDING_LOADOUT_KEY = 'sieglingsPendingLoadout';
 
-    function queueArenaLoadout() {
+    function queueArenaLoadout(tutorial = false) {
         try {
             localStorage.setItem(PENDING_LOADOUT_KEY, JSON.stringify({
                 createdAt: Date.now(),
-                mode: 'solo',
+                mode: tutorial ? 'tutorial' : 'solo',
+                tutorial: tutorial,
                 directLoadout: true,
                 startStep: 'setup'
             }));
@@ -2277,24 +2285,89 @@
 
     function bindPlayNow() {
         const trigger = document.getElementById('ctaPlay');
-        if (!trigger) return;
-        trigger.addEventListener('click', (event) => {
-            const picker = window.SieglingsPlayModePicker;
-            // No picker (script blocked or failed to load): keep the old direct
-            // route rather than stranding the player on a button that does
-            // nothing. The anchor's href="/play" performs the navigation.
-            if (!picker) {
-                queueArenaLoadout();
-                return;
+        const tray = document.getElementById('landingPlayTray');
+        if (!trigger || !tray) return;
+        const back = document.getElementById('landingPlayBack');
+        const closeButton = document.getElementById('landingPlayClose');
+        const list = document.getElementById('landingPlayList');
+        const guide = document.getElementById('landingAdventureGuide');
+        const title = document.getElementById('landingPlayTitle');
+        const eyebrow = tray.querySelector('.login-eyebrow');
+        const scrim = document.getElementById('landingMenuScrim');
+        const scroller = document.getElementById('landingScroll');
+        const sides = [...document.querySelectorAll('#landingDock .landing-dock-side')];
+        const flanks = [back, closeButton];
+        const fab = document.querySelector('.sn-fab');
+        let isOpen = false;
+        let isGuide = false;
+        let hideTimer = 0;
+        let restoreFocus = null;
+
+        function showGuide(next, focus = true) {
+            isGuide = next;
+            list.hidden = next;
+            guide.hidden = !next;
+            eyebrow.textContent = next ? 'First steps' : 'Choose your path';
+            title.textContent = next ? 'Adventure tutorial' : 'Play';
+            back.textContent = next ? 'Back' : 'Menu';
+            tray.scrollTop = 0;
+            if (focus) (next ? guide : list).querySelector('a, button')?.focus({ preventScroll: true });
+        }
+        function open() {
+            if (isOpen) return;
+            if (loginTray && loginTray.isOpen()) loginTray.close();
+            landingDockMenu?.close();
+            restoreFocus = document.activeElement;
+            isOpen = true;
+            window.clearTimeout(hideTimer);
+            showGuide(false, false);
+            tray.hidden = false;
+            void tray.offsetHeight;
+            document.body.classList.add('landing-play-open');
+            trigger.setAttribute('aria-expanded', 'true');
+            fab?.setAttribute('aria-controls','landingPlayTray');
+            fab?.setAttribute('aria-expanded','true');
+            fab?.setAttribute('aria-label','Close Play');
+            flanks.forEach(flank => { flank.inert = false; });
+            sides.forEach(side => { side.inert = true; });
+            if (scroller) { scroller.style.overflow = 'hidden'; scroller.inert = true; }
+            list.querySelector('a')?.focus({ preventScroll: true });
+        }
+        function close(restore = true) {
+            if (!isOpen) return;
+            isOpen = false;
+            document.body.classList.remove('landing-play-open');
+            trigger.setAttribute('aria-expanded', 'false');
+            fab?.setAttribute('aria-controls','landingShelf');
+            fab?.setAttribute('aria-expanded','false');
+            fab?.setAttribute('aria-label','Open menu');
+            flanks.forEach(flank => { flank.inert = true; });
+            sides.forEach(side => { side.inert = false; });
+            if (scroller) { scroller.style.overflow = ''; scroller.inert = false; }
+            hideTimer = window.setTimeout(() => { if (!isOpen) tray.hidden = true; }, 320);
+            if (restore && restoreFocus?.isConnected) restoreFocus.focus({ preventScroll: true });
+        }
+        playTray = { open, close, isOpen: () => isOpen };
+        trigger.addEventListener('click', event => { event.preventDefault(); open(); });
+        closeButton.addEventListener('click', () => close());
+        back.addEventListener('click', () => {
+            if (isGuide) showGuide(false);
+            else { close(false); landingDockMenu?.open(); document.getElementById('landingWingLogin')?.focus({preventScroll:true}); }
+        });
+        scrim?.addEventListener('click', () => close());
+        document.getElementById('landingAdventureTutorial').addEventListener('click', () => showGuide(true));
+        document.getElementById('landingArenaPlay').addEventListener('click', () => queueArenaLoadout(false));
+        document.getElementById('landingArenaTutorial').addEventListener('click', () => queueArenaLoadout(true));
+        document.addEventListener('keydown', event => {
+            if (!isOpen) return;
+            if (event.key === 'Escape') { event.preventDefault(); isGuide ? showGuide(false) : close(); }
+            if (event.key !== 'Tab') return;
+            const controls = [...tray.querySelectorAll('a[href], button'), ...flanks].filter(el => !el.closest('[hidden]') && !el.inert);
+            if (controls.length && ((!event.shiftKey && document.activeElement === controls.at(-1)) ||
+                (event.shiftKey && document.activeElement === controls[0]))) {
+                event.preventDefault();
+                (event.shiftKey ? controls.at(-1) : controls[0]).focus();
             }
-            // The anchor would navigate out from under the picker otherwise.
-            event.preventDefault();
-            picker.open({
-                onArena: () => {
-                    queueArenaLoadout();
-                    window.location.href = '/play';
-                }
-            });
         });
     }
 

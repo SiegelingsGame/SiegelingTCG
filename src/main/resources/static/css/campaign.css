@@ -160,28 +160,6 @@ body[data-screen="loading"] .cm-home { background: #100f1ecc; color: #ffe9c1; mi
   border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.cm-world {
-  flex: 1 1 auto; min-height: 0; overflow: auto;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px;
-  align-content: start;
-}
-.cm-land {
-  position: relative; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
-  min-height: 110px; color: #fff; text-align: left; padding: 0;
-  background: #152038 center/cover no-repeat; isolation: isolate;
-}
-.cm-land::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(180deg, transparent 20%, rgba(5,10,22,.88));
-  z-index: 0;
-}
-.cm-land > * { position: relative; z-index: 1; }
-.cm-land-body { padding: 54px 10px 10px; display: flex; flex-direction: column; gap: 4px; }
-.cm-land.is-locked { filter: grayscale(.7) brightness(.55); cursor: not-allowed; }
-.cm-land.is-rallied { outline: 2px solid rgba(95,208,139,.7); outline-offset: -2px; }
-.cm-land strong { font-family: var(--cm-serif); font-size: 15px; }
-.cm-land span { font-size: 11px; opacity: .85; }
-
 .cm-stage {
   flex: 1 1 auto; min-height: 0; position: relative; border-radius: 16px; overflow: hidden;
   border: 1px solid rgba(230,205,140,.2);
@@ -269,6 +247,13 @@ body[data-screen="loading"] .cm-home { background: #100f1ecc; color: #ffe9c1; mi
   transform: translateX(-50%); z-index: 40; max-width: min(90vw, 360px);
   padding: 8px 14px; border-radius: 999px; background: rgba(12,18,36,.94);
   border: 1px solid rgba(230,205,140,.35); font-size: 13px;
+  pointer-events: none; overflow-wrap: anywhere;
+}
+/* Walking receipts use the same reserved space as the map bubble. Menu receipts
+   keep their normal tray position; neither can intercept movement. */
+body:is([data-screen="world"], [data-screen="land"]):not(.cm-menu-open) .cm-toast {
+  bottom: calc(var(--sn-dock-h, 88px) + var(--cm-walk-stick-size, 110px) + 32px + env(safe-area-inset-bottom));
+  text-align: center;
 }
 body[data-screen="land"] .cm-screen { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 
@@ -662,38 +647,6 @@ body[data-screen="land"] .cm-screen { padding-bottom: calc(72px + env(safe-area-
   .cm-ow-pad:hover, .cm-ow-pad:focus-within { opacity: 1; }
 }
 
-/* World map as popup realm tiles */
-.cm-world {
-  perspective: 820px;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(126,200,255,.2), transparent 55%),
-    linear-gradient(180deg, rgba(20,40,70,.4), transparent);
-  border-radius: 14px; padding: 8px;
-}
-.cm-land {
-  transform: rotateX(12deg);
-  transform-origin: 50% 100%;
-  box-shadow: 0 14px 20px rgba(0,0,0,.35);
-  transition: transform .2s ease, outline .2s;
-}
-.cm-land::before {
-  content: ""; position: absolute; left: 10%; right: 10%; top: -10px; height: 18px;
-  background: linear-gradient(180deg, #f0d79a, #b8954a);
-  clip-path: polygon(0 100%, 50% 0, 100% 100%);
-  z-index: 2;
-}
-.cm-land:hover:not(:disabled), .cm-land:focus-visible:not(:disabled) {
-  transform: rotateX(8deg) translateY(-4px) scale(1.02);
-}
-.cm-world-bob {
-  display: flex; align-items: center; gap: 10px; margin: 0 0 10px;
-  padding: 8px 10px; border-radius: 12px;
-  background: rgba(12,18,36,.72); border: 1px solid rgba(230,205,140,.25);
-}
-.cm-world-bob img { width: 44px; height: 56px; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0,0,0,.4)); }
-.cm-world-bob span { font-size: 13px; color: var(--cm-muted); }
-.cm-world-bob b { color: var(--cm-ink); font-family: var(--cm-serif); }
-
 /* ---- Sanctuary town (Anime Vs + Map style) ---- */
 body[data-screen="world"] .cm-screen { padding: 0 0 calc(72px + env(safe-area-inset-bottom)); }
 body[data-screen="world"] #cmSanctuaryStage { display: block; }
@@ -834,20 +787,6 @@ body[data-screen="world"] #cmSanctuaryStage { display: block; }
   touch-action: manipulation;
 }
 .cm-ow-pad { display: none; } /* replaced by stick + A */
-
-.cm-world-overlay {
-  position: absolute; inset: 0; z-index: 20;
-  display: flex; flex-direction: column;
-  padding: 12px 14px calc(88px + env(safe-area-inset-bottom));
-  background: rgba(8,12,24,.92); backdrop-filter: blur(6px);
-}
-.cm-world-overlay[hidden] { display: none !important; }
-.cm-world-close {
-  appearance: none; margin-top: 10px; align-self: center;
-  border: 0; border-radius: 999px; cursor: pointer;
-  padding: 8px 16px; font-weight: 600;
-  background: var(--cm-gold); color: #1a1206;
-}
 
 @media (min-width: 900px) {
   .cm-ow-stick { opacity: .45; }
@@ -1427,14 +1366,15 @@ button.cm-item { cursor: pointer; }
 .cm-road-hud strong { display: block; font: 700 clamp(19px, 4vw, 26px) var(--cm-serif); color: #ffdda2; }
 .cm-road-hud span { font-size: 12px; color: #f2d39e; }
 .cm-road-hud p { font-size: 12px; color: #f1ecdb; margin: 4px 0 0; }
+:root { --cm-walk-stick-size: 110px; }
 .cm-road-stick {
   position: absolute;
   left: max(14px, env(safe-area-inset-left));
   bottom: calc(var(--sn-dock-h, 88px) + 15px);
   display: grid;
   place-items: center;
-  width: 110px;
-  height: 110px;
+  width: var(--cm-walk-stick-size);
+  height: var(--cm-walk-stick-size);
   border: 2px solid #f8deb55e;
   border-radius: 50%;
   background: #18242a92;
@@ -1455,7 +1395,7 @@ html[data-cm-filter="dusk"] .cm-road-view { filter: brightness(.78) hue-rotate(-
 html[data-cm-filter="sepia"] .cm-road-view { filter: sepia(.75); }
 html[data-cm-filter="noir"] .cm-road-view { filter: grayscale(1) contrast(1.18); }
 @media (max-height: 540px) {
-  .cm-road-stick { width: 84px; height: 84px; }
+  :root { --cm-walk-stick-size: 84px; }
 }
 
 /* ---- Walking dock flanks: Quests | FAB | action ----
@@ -1571,6 +1511,50 @@ body.cm-menu-open { overflow: hidden; }
 @media (hover: hover) { .cm-fan-btn:hover { border-color: #ffe6a3; color: #fff5dc; } }
 .cm-fan-btn.is-akhar { border-color: rgba(255,120,120,.6); background: linear-gradient(180deg, rgba(255,110,110,.22), rgba(60,8,20,.6)); }
 .cm-fan-btn.is-site .cm-fan-ico { color: #b9cbff; }
+/* The world map leads the fan on a row of its own, or beside Akhar once he can be challenged, so no row is left ragged. */
+.cm-fan-btn.is-map { grid-column: 1 / -1; min-height: 50px; flex-direction: row; gap: 10px; color: #2b203a; border: 2px solid #ffe6a3; background: linear-gradient(180deg, #fffaf0, #f1dfb4); }
+.cm-fan-btn.is-akhar + .cm-fan-btn.is-map { grid-column: span 3; }
+.cm-fan-btn.is-map b { color: #2b203a; font-size: 12.5px; }
+.cm-fan-btn.is-map .cm-fan-ico { color: #b3322b; text-shadow: none; }
+.cm-fan-ico svg { display: block; margin: 0 auto; }
+@media (max-width: 389px) { .cm-fan-btn b { letter-spacing: -.02em; } }
+@media (max-width: 350px) { .cm-fan-btn b { text-transform: none; font-size: 9px; letter-spacing: -.05em; } }
+@media (max-width: 350px) { .cm-fan:has(.is-map) .cm-fan-btn:not(.is-map) { min-height: 59px; } }
+/* A phone on its side: the map's row and two of four. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .cm-fan:has(.is-map) { gap: 5px; }
+  .cm-fan:has(.is-map) .cm-fan-btn { min-height: 50px; gap: 3px; padding: 6px 1px 4px; }
+  .cm-fan .cm-fan-btn.is-map { min-height: 44px; padding: 2px; }
+}
+
+/* SiegelinQ: both tabs, and the step that picks who gets an item, keep one height so the tray never jumps. */
+.cm-tray:is([data-tray-panel="siegelinq"], [data-tray-panel="items"], [data-tray-panel="give"]) { height: clamp(390px, 58dvh, 620px); }
+.cm-linq-hint { margin: 0 0 8px; text-align: center; font-size: 12px; line-height: 1.35; color: var(--cm-muted); }
+.cm-linq-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; }
+.cm-linq-mon { position: relative; min-width: 0; }
+.cm-linq-open { width: 100%; height: 100%; display: grid; justify-items: center; gap: 2px; padding: 12px 4px 6px; border-radius: 12px; font-family: inherit; color: var(--cm-ink); cursor: pointer;
+  border: 1px solid var(--cm-line); background: linear-gradient(180deg, color-mix(in srgb, var(--cm-el-c, #888) 26%, transparent), rgba(11,12,47,.5)); }
+.cm-linq-mon:has(.cm-linq-star.is-on) .cm-linq-open { border-color: #ffc95a; }
+.cm-linq-mon .cm-fig { width: 62px; height: 52px; margin: 0; }
+.cm-linq-mon b { max-width: 100%; font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-linq-mon i { min-height: 13px; font: 700 11px/13px system-ui, sans-serif; color: #ffc95a; }
+.cm-linq-el { position: absolute; top: 6px; left: 6px; width: 15px; height: 15px; }
+/* A thumb-sized target around a small star in the corner. */
+.cm-linq-star { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 4px 6px; display: flex; justify-content: flex-end; align-items: flex-start;
+  border: 0; border-radius: 12px; background: none; color: rgba(255,230,163,.75); font: 400 20px/1 system-ui, sans-serif; cursor: pointer; }
+.cm-linq-star.is-on { color: #ffc95a; text-shadow: 0 0 8px rgba(255,201,90,.7); }
+.cm-linq-open:focus-visible, .cm-linq-star:focus-visible { outline: 2px solid #ffc95a; outline-offset: -2px; }
+.cm-tray button.cm-item { width: 100%; min-height: 52px; font-family: inherit; color: var(--cm-ink); text-align: left; }
+.cm-tray .cm-item em { flex: none; padding-left: 8px; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 480px) {
+  .cm-tray:is([data-tray-panel="siegelinq"], [data-tray-panel="items"], [data-tray-panel="give"]) { height: auto; }
+  .cm-tray:is([data-tray-panel="siegelinq"], [data-tray-panel="items"]) .cm-eyebrow, .cm-tray[data-tray-panel="siegelinq"] .cm-linq-hint { display: none; }
+  .cm-linq-mon .cm-fig { width: 48px; height: 38px; }
+  .cm-linq-open { padding: 9px 4px 4px; }
+}
+
+/* Three tabs have to fit the narrowest tray. */
+.cm-tab { min-width: min(84px, 21vw); padding-inline: clamp(6px, 2.6vw, 14px); }
 
 /* Panels inside the narrower tray. */
 .cm-tray .cm-mon-grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
@@ -1755,6 +1739,13 @@ html.cm-no-minimap .cm-road-map { --hud-mini-w: 0px; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cm-hud-top .cm-road-hud p[hidden] { display: none; }
+/* Smallest phones: the minimap leaves the bar too narrow for a place name beside the gold, so the gold goes under it. */
+@media (max-width: 350px) {
+  .cm-hud-top .cm-road-hud { grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
+  .cm-hud-top .cm-road-hud strong { white-space: normal; overflow: visible; }
+  .cm-hud-top .cm-road-hud span { grid-column: 1; justify-self: start; }
+  .sn-flank.cm-dock-flank.is-gold .cm-flank-ico { display: none; }   /* with it, "The Wildlands" lost its end */
+}
 .cm-hud-top .cm-hud-party { position: static; }
 .cm-hud-top .cm-hud-party[hidden] { display: none; }
 .cm-hud-top .cm-hud-card {
@@ -1787,14 +1778,14 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
   top: auto; right: auto; left: 50%; translate: -50% 0;
   bottom: calc(var(--sn-dock-h, 88px) + 4px); z-index: 6;
 }
-/* Squire Bob's bubble rises out of the FAB above the music chip: a paper card whose tab points down at the FAB. */
+/* Squire Bob's bubble sits ABOVE the walking stick, with room for its tail. */
 .cm-bob-say {
-  position: absolute; z-index: 7; left: 50%; bottom: calc(var(--sn-dock-h, 88px) + 44px);
+  position: absolute; z-index: 7; left: 50%; bottom: calc(var(--sn-dock-h, 88px) + var(--cm-walk-stick-size) + 34px);
   width: min(460px, calc(100% - 28px)); box-sizing: border-box; translate: -50% 0;
   padding: 16px 14px 10px; text-align: left; cursor: pointer; pointer-events: none;
   background: #fff8e6; color: #2b2233; border: 3px solid #2b2233; border-radius: 14px; box-shadow: 0 5px 0 #2b2233;
   font: 700 14px/1.4 ui-rounded, system-ui, -apple-system, sans-serif;
-  transform-origin: 50% calc(100% + 40px); transform: translateY(40px) scale(.2); opacity: 0;
+  transform-origin: 50% 100%; transform: scale(.94); opacity: 0;
   transition: transform .38s cubic-bezier(.3, 1.5, .5, 1), opacity .2s ease;
 }
 .cm-bob-say[hidden] { display: none; }
@@ -1808,7 +1799,23 @@ html.cm-no-minimap .cm-hud-music { top: var(--hud-top); }
   background: #ff6f9f; color: #fff; border: 2.5px solid #2b2233; box-shadow: 0 3px 0 #2b2233;
   font: 400 18px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: .05em; text-shadow: 1px 1px 0 #2b2233;
 }
-.cm-bob-say-line { display: block; }
+.cm-bob-say-line { display: block; overflow-wrap: anywhere; max-height: max(42px, calc(100dvh - var(--sn-dock-h, 88px) - var(--cm-walk-stick-size) - 210px)); overflow-y: auto; }
+/* Short landscape screens have room alongside, not above, the joystick. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .cm-bob-say {
+    left: max(calc(30px + var(--cm-walk-stick-size)), calc(env(safe-area-inset-left) + var(--cm-walk-stick-size) + 16px));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(var(--sn-dock-h, 88px) + 44px);
+    width: auto; max-width: 460px; translate: 0 0;
+  }
+  .cm-bob-say-line { max-height: max(42px, calc(100dvh - var(--sn-dock-h, 88px) - 130px)); }
+  body:is([data-screen="world"], [data-screen="land"]):not(.cm-menu-open) .cm-toast {
+    left: max(calc(30px + var(--cm-walk-stick-size)), calc(env(safe-area-inset-left) + var(--cm-walk-stick-size) + 16px));
+    bottom: calc(var(--sn-dock-h, 88px) + 44px + env(safe-area-inset-bottom));
+    max-width: min(360px, calc(100% - var(--cm-walk-stick-size) - 64px));
+    transform: none;
+  }
+}
 body.cm-menu-open .cm-bob-say, body.cm-menu-open .cm-road-map .cm-hud-music { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .cm-bob-say { transition: opacity .2s ease; transform: none; } }
 .cm-hud-music[data-el="FIRE"] { --mel: #ff8a4a; } .cm-hud-music[data-el="WATER"] { --mel: #5ab8ff; }

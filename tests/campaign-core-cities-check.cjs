@@ -111,9 +111,10 @@ const realms = {
           Object.assign(m.player, {x:pins.C[0],y:pins.C[1]+32,facing:'up'});
           m.cameraReset = true; m.paint();
           const world = m.world3d;
-          const ground = world?.scene.getObjectByName('atlas-flat-ground');
-          const flatGround = !!ground && ground.geometry.type==='PlaneGeometry' && ground.position.y<.01 &&
-            Math.abs(ground.rotation.x+Math.PI/2)<.001 && !ground.castShadow;
+          // The painted land is part of the soft ground: flush sheets that cast nothing (tiles and one plane if the shader fails).
+          const sheets = []; world?.scene.traverse(o => o.name === 'soft-ground' && sheets.push(o));
+          const flatGround = sheets.length > 0 && sheets[0].material.userData.uniforms.gSheetOn.value === 1 &&
+            sheets.every(o => !o.castShadow && o.position.y < .01 && Array.from(o.geometry.attributes.position.array).every((v, i) => i % 3 !== 1 || v < .01));
           const bridges = !!world?.scene.getObjectByName('atlas-bridge-props');
           return { heading: layout.name, active: !!m.hd, roads: JSON.stringify(layout.roads), trees: layout.trees?.length,
             color: world?.L.cityStyle?.banner, kit: !!world?.L.paperHouses, setts: !!world?.L.fineSetts,

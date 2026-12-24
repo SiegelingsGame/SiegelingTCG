@@ -1,0 +1,138 @@
+/* The Adventure world map (js/campaign-paper-map.js): a pop-up atlas open on Bob's table.
+   One fixed screen, never scrolled: header, page (takes the slack), slip. In landscape the slip stands beside the page.
+   Shares the SiegelinQ trays' layer (70), so the walking dock (74) and the shield FAB (75) stay on top and drive it;
+   --sn-dock-h keeps the page clear of them. */
+.cpm {
+  --cpm-ink: #2b203a; --cpm-card: #fff8e6; --cpm-kraft: #f1e3c0; --cpm-el: #e6b84e;
+  position: fixed; inset: 0; z-index: 70; height: 100dvh; box-sizing: border-box; overflow: hidden;
+  display: grid; grid-template: "head" auto "sheet" minmax(0, 1fr) "slip" auto / minmax(0, 1fr); gap: 2px;
+  padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(var(--sn-dock-h, 88px) + 4px) calc(6px + env(safe-area-inset-left));
+  color: var(--cpm-ink); font-family: ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  background:
+    radial-gradient(120% 80% at 24% 8%, rgba(255, 214, 140, .38), transparent 60%),
+    radial-gradient(130% 110% at 50% 45%, transparent 45%, rgba(26, 12, 26, .6)),
+    repeating-linear-gradient(92deg, rgba(40, 18, 14, .16) 0 2px, transparent 2px 7px, rgba(255, 220, 170, .05) 7px 9px, transparent 9px 23px),
+    linear-gradient(180deg, #855a3f, #6a4231);
+}
+.cpm[hidden] { display: none; }
+.cpm *, .cpm *::before, .cpm *::after { box-sizing: border-box; }
+:where(.cpm) button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cpm button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--cpm-ink); }
+.cpm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The table shows through round the dock; nothing scrolls under it, so it needs no fade. */
+body.cpm-open .cm-walk-dock { --sn-dock-fill: transparent; }
+body.cpm-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255, 201, 90, .6)); }
+
+/* Header: the title and the next goal, on a strip of card. */
+.cpm-head { grid-area: head; padding: 0 4px 0 6px; }
+.cpm-head h2 {
+  margin: 0; font: 700 24px/1.1 var(--cm-serif, Georgia, serif); color: #fff3d0; text-shadow: 0 2px 0 var(--cpm-ink), 0 3px 8px rgba(0, 0, 0, .45);
+}
+.cpm-quest {
+  width: 100%; min-height: 44px; margin-top: 5px; display: flex; align-items: center; gap: 9px; padding: 4px 14px 4px 5px; text-align: left;
+  border: 0; background: var(--cpm-card); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%, 5px 50%);
+  font-size: 13px; font-weight: 700; line-height: 1.25;
+}
+.cpm-quest[hidden] { display: none; }
+.cpm-quest:disabled { cursor: default; }
+.cpm-quest b { flex: 0 0 auto; margin-left: 8px; padding: 4px 9px 2px; background: #ffd45e; border: 2px solid var(--cpm-ink); font-size: 13px; font-weight: 900; line-height: 1.1; transform: rotate(-3deg); }
+.cpm-quest span { min-width: 0; }   /* never clamped: the strip grows to hold the goal */
+.cpm .cpm-quest:focus-visible { outline-offset: -4px; outline-color: #d0342c; box-shadow: none; }
+
+/* The page. */
+.cpm-sheet { grid-area: sheet; position: relative; min-width: 0; min-height: 0; overflow: hidden; perspective: 1100px; }
+.cpm-ground, .cpm-stage { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+.cpm-places { position: absolute; inset: 0; }
+.cpm-place { position: absolute; display: block; padding: 0; margin: 0; border: 0; border-radius: 12px; background: none; }
+.cpm-tag {
+  position: absolute; left: 50%; bottom: 0; translate: -50% 0; padding: .28em .62em .3em; white-space: nowrap;
+  background: var(--cpm-card); border: 1.5px solid var(--cpm-ink); border-bottom-width: 2.5px; border-radius: 4px 7px 5px 6px;
+  font-size: var(--cpm-tag, 11px); font-weight: 800; line-height: 1; letter-spacing: -.01em; box-shadow: 0 2px 5px rgba(30, 14, 44, .38);
+}
+.cpm-tag::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .34em; border-radius: 50%; background: var(--cpm-el); border: 1.2px solid var(--cpm-ink); vertical-align: -.02em; }
+.cpm-place:nth-child(3n+1) .cpm-tag { rotate: -1.6deg; } .cpm-place:nth-child(3n+2) .cpm-tag { rotate: 1.1deg; }
+.cpm-place[data-kind="sealed"] .cpm-tag { background: #e3d4b3; font-weight: 700; }
+.cpm-place[data-kind="sealed"] .cpm-tag::before { background: #a8242c; border-radius: 2px; rotate: 45deg; scale: .84; }
+.cpm-place.is-here .cpm-tag { background: var(--cpm-ink); color: #fff8e6; }
+.cpm-place[aria-pressed="true"] .cpm-tag { background: #ffd45e; color: var(--cpm-ink); box-shadow: 0 0 0 2.5px #fff8e6, 0 3px 8px rgba(30, 14, 44, .55); z-index: 1; }
+.cpm .cpm-place:focus-visible { outline: 3px solid #fff8e6; outline-offset: 0; box-shadow: 0 0 0 6px var(--cpm-ink); z-index: 2; }
+@media (hover: hover) { .cpm-place:hover .cpm-tag { background: #fff; color: var(--cpm-ink); } .cpm-place[aria-pressed="true"]:hover .cpm-tag { background: #ffd45e; } }
+/* The next goal wears a flag as well as the light behind it. nextFlag() hangs it where it covers no name and no mark. */
+.cpm-next {
+  position: absolute; left: var(--nx, 50%); top: var(--ny, 100%); padding: .16em .5em .2em; font-style: normal; background: #ffd45e; border: 2px solid var(--cpm-ink); border-radius: 3px 3px 6px 6px;
+  font-size: max(11px, calc(var(--cpm-tag, 11px) * .92)); font-weight: 900; line-height: 1.1; box-shadow: 0 2px 0 var(--cpm-ink); pointer-events: none; animation: cpm-nod 1.5s ease-in-out infinite;
+}
+.cpm-next[hidden] { display: none; }
+@keyframes cpm-nod { 50% { transform: translateY(-4px); } }
+
+/* The covers, shown once: the first time the atlas is opened. */
+.cpm-doors { position: absolute; z-index: 5; perspective: 1300px; pointer-events: none; }
+.cpm-doors[hidden] { display: none; }
+.cpm-door {
+  position: absolute; top: 0; bottom: 0; width: 50.2%; animation: cpm-door-left .72s cubic-bezier(.45, .05, .3, 1) .06s both; backface-visibility: hidden;
+  background: radial-gradient(circle at var(--cx, 100%) 50%, #ffd45e 0 9%, #7e2f2c 9.4% 10.6%, #e8b04a 11% 12%, transparent 12.4%), linear-gradient(180deg, #9a3a34, #6b2426);
+  border: 3px solid var(--cpm-ink); box-shadow: inset 0 0 0 7px #8b332f, inset 0 0 0 9px #e8b04a, inset 0 0 0 14px #8b332f, inset 0 0 0 15px rgba(232, 176, 74, .7), 0 12px 24px rgba(20, 8, 20, .5);
+}
+.cpm-door.is-left { left: 0; transform-origin: 0 50%; border-radius: 8px 0 0 8px; }
+.cpm-door.is-right { right: 0; --cx: 0%; transform-origin: 100% 50%; border-radius: 0 8px 8px 0; animation-name: cpm-door-right; }
+@keyframes cpm-door-left { 80% { opacity: 1; } to { transform: rotateY(-118deg); opacity: 0; } }
+@keyframes cpm-door-right { 80% { opacity: 1; } to { transform: rotateY(118deg); opacity: 0; } }
+.cpm.is-in .cpm-sheet { animation: cpm-in .22s ease-out; }
+@keyframes cpm-in { from { transform: translateY(14px) scale(.985); opacity: .2; } }
+
+/* The slip: what the chosen place is, how far it has come, and the one thing to do. */
+/* The words row already holds the longest ordinary status, so choosing a place never resizes the page above. */
+.cpm-slip {
+  grid-area: slip; position: relative; display: grid; grid-template: "shot words" minmax(80px, auto) "shot track" 21px / 88px minmax(0, 1fr); gap: 5px 12px; margin: 0 4px; padding: 9px 10px 9px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 40%), var(--cpm-card); border: 2.5px solid var(--cpm-ink); border-radius: 9px 13px 10px 12px; box-shadow: 0 4px 0 var(--cpm-ink), 0 10px 22px rgba(0, 0, 0, .35);
+}
+.cpm-slip::before { content: ''; position: absolute; left: 50%; top: -9px; width: 74px; height: 17px; translate: -50% 0; rotate: -2deg; background: rgba(255, 219, 130, .86); box-shadow: 0 1px 3px rgba(43, 25, 58, .3); clip-path: polygon(0 0, 3% 18%, 0 34%, 3% 52%, 0 70%, 3% 100%, 100% 100%, 97% 80%, 100% 62%, 97% 40%, 100% 22%, 97% 0); }
+.cpm-shot { grid-area: shot; width: 88px; height: 98px; border: 2px solid var(--cpm-ink); border-radius: 6px 8px 5px 7px; rotate: -1.4deg; background: radial-gradient(circle at 50% 30%, #fff, color-mix(in srgb, var(--cpm-el) 34%, #f4e6c4)); }
+.cpm-slip[data-kind="sealed"] .cpm-shot { background: #d8c6a0; }
+.cpm-words { grid-area: words; min-width: 0; align-self: center; }
+.cpm-slip.is-plain .cpm-words { grid-row: 1 / span 2; }   /* nothing to win here, so no marks: the words take their row and stay centred */
+.cpm-words h3 { margin: 0; font: 700 20px/1.1 var(--cm-serif, Georgia, serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpm-kind { margin: 2px 0 3px; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; line-height: 18px; color: #6a4a2c; }
+.cpm-kind img { width: 18px; height: 18px; flex: 0 0 auto; }
+.cpm-status { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.cpm-slip.is-error .cpm-status { color: #9c1c22; font-weight: 800; }
+.cpm-track { grid-area: track; justify-self: start; align-self: center; margin: 0; padding: 0; display: flex; gap: 9px; list-style: none; font-size: 11.5px; font-weight: 800; }
+.cpm-track[hidden] { display: none; }
+.cpm-track li { position: relative; display: flex; align-items: center; gap: 4px; }
+.cpm-track svg { width: 21px; height: 21px; flex: 0 0 auto; overflow: visible; }   /* the same pennant, banner and stamp as on the page */
+.cpm-track path { fill: none; stroke: #8b7657; stroke-width: 2; stroke-dasharray: 3 2.6; stroke-linejoin: round; }
+.cpm-track .is-done path { fill: color-mix(in srgb, var(--cpm-el) 82%, #fff); stroke: var(--cpm-ink); stroke-dasharray: none; }
+.cpm-track .is-done:last-child path { fill: #ffc93c; }
+/* Small pages: the name keeps its size and gives up its dot, its tilt and some padding instead. */
+@media (max-width: 360px), (max-height: 700px) { .cpm-tag { padding: .26em .38em .28em; } .cpm-tag::before { display: none; } .cpm .cpm-place .cpm-tag { rotate: 0deg; } }
+@media (max-width: 350px) { .cpm-track { gap: 6px; font-size: 11px; } .cpm-track li { gap: 3px; } .cpm-track svg { width: 17px; height: 17px; } }
+@media (max-width: 350px), (orientation: portrait) and (max-height: 620px) {
+  .cpm-head h2 { font-size: 20px; }
+  .cpm-slip { grid-template: "shot words" minmax(68px, auto) "shot track" 18px / 70px minmax(0, 1fr); gap: 3px 10px; padding: 7px 8px; }
+  .cpm-shot { width: 70px; height: 84px; } .cpm-words h3 { font-size: 17px; } .cpm-status { font-size: 12px; line-height: 1.22; } .cpm-kind { font-size: 11px; line-height: 16px; margin: 0 0 1px; }
+  .cpm-quest { font-size: 12px; margin-top: 1px; }
+}
+
+/* Landscape and desktop: the page takes the height, the slip stands beside it. */
+@media (min-aspect-ratio: 21/20) {
+  .cpm { grid-template: "sheet head" auto "sheet slip" minmax(0, 1fr) / minmax(0, 1fr) clamp(236px, 23vw, 400px); gap: 8px 10px; padding-right: calc(10px + env(safe-area-inset-right)); }
+  .cpm-head { padding: 4px 0 0; }
+  .cpm-slip.is-plain .cpm-words { grid-row: words; }
+  .cpm-slip { align-self: start; margin: 8px 0 0; grid-template: "shot" auto "words" auto "track" auto / minmax(0, 1fr); gap: 10px; padding: 14px; }
+  .cpm-shot { width: 100%; height: clamp(74px, calc(100dvh - 330px), 300px); rotate: -.6deg; }
+}
+@media (min-aspect-ratio: 21/20) and (max-height: 480px) {
+  .cpm-head h2 { font-size: 22px; } .cpm-quest { font-size: 12px; }
+  .cpm-slip { gap: 6px; padding: 10px; margin-top: 4px; } .cpm-words h3 { font-size: 17px; } .cpm-kind { margin: 1px 0; } .cpm-status { font-size: 12px; line-height: 1.25; } .cpm-track { gap: 6px; font-size: 11px; } .cpm-track svg { width: 17px; height: 17px; }
+  .cpm-shot { height: clamp(48px, calc(100dvh - 318px), 90px); }
+}
+@media (min-aspect-ratio: 21/20) and (min-height: 760px) and (min-width: 1200px) {
+  .cpm { padding: 16px 28px calc(var(--sn-dock-h, 88px) + 6px) 18px; column-gap: 24px; }
+  .cpm-head h2 { font-size: 46px; } .cpm-quest { font-size: 16px; min-height: 58px; padding: 8px 22px 8px 8px; margin-top: 10px; } .cpm-quest b { font-size: 20px; }
+  .cpm-slip { padding: 22px; gap: 16px; margin-top: 18px; } .cpm-words h3 { font-size: 32px; } .cpm-kind { font-size: 15px; margin: 6px 0 8px; } .cpm-kind img { width: 24px; height: 24px; }
+  .cpm-status { font-size: 17px; line-height: 1.4; } .cpm-track { font-size: 15px; gap: 16px; } .cpm-track svg { width: 27px; height: 27px; }
+  .cpm-shot { height: clamp(150px, calc(100dvh - 600px), 340px); }
+}
+
+@media (prefers-reduced-motion: reduce) { .cpm-next, .cpm.is-in .cpm-sheet, .cpm-door { animation: none; } }

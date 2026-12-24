@@ -645,7 +645,7 @@
     } };
   }
   TREES['city-shop'] = counter('Come in, squire. I’ve laid out a few things for the road.', 'Browse supplies.',
-    'How do I use them?', 'Open your Bag and give an item to a Siegeling. It can hold one at a time for Arena battles.');
+    'How do I use them?', 'Open SiegelinQ and tap Items. Pick one, then tap the Siegeling who gets it. Each can hold one at a time for Arena battles.');
   TREES['city-broker'] = counter('Looking for a new traveling companion? These Siegelings are ready to set out.', 'Meet the Siegelings.',
     'What does the gold cover?', 'Food and lodging while they wait here. A new friend joins your roster and fills any open place on each team.');
   TREES['city-trader'] = counter('The caravan needs supplies. Got anything to spare? I know a few Siegelings looking for a team.', 'See the trades.',

@@ -46,7 +46,7 @@
         { x: 590, y: 255, w: 160, h: 155, art: 'house', solid: true },
         { x: 405, y: 183, w: 150, h: 150, art: 'house', solid: true },
         { x: 208, y: 438, w: 64, h: 55, art: 'campfire', solid: true }
-      ],
+      ].concat(window.CampaignWayside.hamletProps(id)),
       actors: [
         { x: 400, y: 581, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
         { x: 185, y: 298, label: keeper, act: 'villager', person, sprite, roomId: id },
@@ -87,45 +87,41 @@
       exit: [440, 884]
     };
   }
+  // Furniture: x is the middle, y the front edge, w and d the footprint, in map px. Both views draw these and both walk
+  // round them (blocked, below), so a piece belongs here even when it is only dressing. The keeper's place (320, 253),
+  // the talking spot in front of the counter, the rug and the way to the door stay clear in every plan.
+  const spot = (x, y, w, d, art) => ({ x, y, w, d, art });
+  const sign = spot(478, 334, 52, 48, 'signature');   // the thing you would only find in this realm (campaign-rooms-kit.js)
   const stock = [
-    { x: 188, y: 173, w: 155, d: 54, art: 'shelf' },
-    { x: 453, y: 173, w: 132, d: 54, art: 'shelf' },
-    { x: 320, y: 315, w: 248, d: 46, art: 'counter' },
-    { x: 134, y: 459, w: 66, d: 38, art: 'crate' },
-    { x: 514, y: 479, w: 64, d: 55, art: 'crate' }
+    spot(196, 173, 140, 54, 'shelf'), spot(444, 173, 140, 54, 'shelf'), spot(320, 315, 248, 46, 'counter'), sign,
+    spot(156, 446, 84, 50, 'bin'), spot(492, 446, 84, 50, 'bin'), spot(136, 316, 56, 46, 'sack'), spot(536, 238, 34, 34, 'barrel'),
+    spot(106, 572, 34, 34, 'plant'), spot(534, 572, 34, 34, 'plant')
   ];
   const plans = {
-    provisions: { keeper: 'Mira', rug: '#426c57', trim: '#a9bc79', floor: '#80533e', wall: '#d1aa77',
-      props: stock },
+    provisions: { keeper: 'Mira', rug: '#426c57', trim: '#a9bc79', floor: '#80533e', wall: '#d1aa77', props: stock },
     forge: { keeper: 'Smith Rowan', rug: '#884938', trim: '#e2a761', floor: '#5c5054', wall: '#927970',
-      props: [
-        { x: 177, y: 187, w: 145, d: 78, art: 'hearth' },
-        { x: 475, y: 175, w: 134, d: 44, art: 'shelf' },
-        { x: 320, y: 315, w: 248, d: 46, art: 'counter' },
-        { x: 152, y: 441, w: 88, d: 52, art: 'anvil' },
-        { x: 511, y: 483, w: 58, d: 50, art: 'crate' }
-      ] },
+      props: [spot(177, 187, 145, 78, 'hearth'), spot(456, 172, 134, 44, 'tools'), spot(320, 315, 248, 46, 'counter'), spot(152, 441, 88, 52, 'anvil'),
+        spot(114, 336, 40, 40, 'barrel'), sign, spot(511, 470, 58, 50, 'crate'), spot(106, 572, 34, 34, 'barrel')] },
     lodge: { keeper: 'Scout Iona', rug: '#365e71', trim: '#a0c1cc', floor: '#785542', wall: '#c8af91',
-      props: [
-        { x: 176, y: 173, w: 143, d: 52, art: 'shelf' },
-        { x: 468, y: 173, w: 133, d: 58, art: 'hearth' },
-        { x: 320, y: 315, w: 224, d: 50, art: 'mapTable' },
-        { x: 133, y: 423, w: 76, d: 53, art: 'crate' },
-        { x: 511, y: 469, w: 66, d: 52, art: 'crate' }
-      ] }
+      props: [spot(192, 168, 130, 42, 'chest'), spot(456, 180, 133, 64, 'hearth'), spot(320, 315, 224, 50, 'mapTable'), spot(140, 423, 60, 50, 'pack'),
+        sign, spot(511, 469, 66, 52, 'crate'), spot(116, 312, 48, 50, 'chair'), spot(534, 572, 34, 34, 'plant'), spot(106, 572, 34, 34, 'plant')] }
   };
 
   const cityPlans = {
+    // a full shop: goods on both walls, the counter in the middle, tilted bins you walk between
     shop: { ...plans.provisions, sprite: 'orchard-keeper' },
+    // an office: an L of a desk, pigeonholes, the great map over a map chest, a globe and a chair to wait in
     broker: { ...plans.lodge, rug: '#484271', trim: '#efc975', sprite: 'veteran-duelist',
-      props: [stock[0], stock[1], plans.lodge.props[2], { x: 156, y: 445, w: 104, d: 56, art: 'hearth' }] },
+      props: [spot(190, 166, 150, 42, 'pigeon'), spot(444, 168, 128, 42, 'chest'), spot(310, 315, 220, 46, 'desk'), spot(222, 365, 44, 50, 'deskLeg'),
+        spot(150, 316, 50, 46, 'globe'), sign, spot(152, 470, 50, 50, 'chair'), spot(488, 470, 50, 50, 'chair'), spot(534, 572, 34, 34, 'plant')] },
+    // a loading bay: the counter runs to the left wall, crates climb the right one, and a hand cart waits by the door
     trader: { ...plans.provisions, rug: '#823e35', trim: '#f6b66e', sprite: 'ferry-captain',
-      props: [stock[0], stock[2], stock[3], stock[4], { x: 479, y: 186, w: 74, d: 60, art: 'crate' },
-        { x: 405, y: 207, w: 64, d: 52, art: 'crate' }] },
+      props: [spot(180, 173, 150, 54, 'shelf'), spot(488, 216, 134, 84, 'stack'), spot(245, 315, 310, 46, 'counter'), spot(492, 455, 112, 60, 'cart'),
+        { ...sign, y: 322 }, spot(150, 452, 76, 50, 'stack'), spot(112, 560, 34, 34, 'barrel'), spot(152, 572, 34, 34, 'barrel'), spot(530, 570, 48, 40, 'sack')] },
+    // somebody's home: hearth, table laid for two, a made bed
     home: { ...plans.lodge, rug: '#864b44', trim: '#efb873', sprite: 'hill-shepherd',
-      props: [plans.forge.props[0], stock[1], { x: 320, y: 314, w: 104, d: 48, art: 'teaTable' },
-        { x: 491, y: 414, w: 88, d: 142, art: 'bed' },
-        { x: 154, y: 430, w: 92, d: 54, art: 'crate' }] }
+      props: [spot(177, 187, 145, 78, 'hearth'), spot(444, 170, 120, 46, 'dresser'), spot(320, 315, 92, 50, 'teaTable'), spot(248, 306, 26, 26, 'stool'), spot(392, 306, 26, 26, 'stool'),
+        spot(490, 424, 88, 142, 'bed'), spot(152, 340, 52, 48, 'signature'), spot(152, 470, 54, 50, 'chair'), spot(106, 572, 34, 34, 'plant'), spot(534, 572, 34, 34, 'plant')] }
   };
   const residents = { sanctuary:'lantern-squire', fire:'forge-squire', ice:'retired-ferryman', earth:'orchard-keeper',
     wind:'gale-squire', water:'ferry-captain', metal:'forge-squire', electric:'road-courier', poison:'trail-scout',
@@ -147,7 +143,8 @@
     cave.chests.forEach(chest => { chest.opened = looted.includes(chest.id); });
     return {
       id, name: door.name, palette: 'city', indoor: true, cave, theme, width: cave.width, height: cave.height,
-      spawn: [cave.exit[0], cave.exit[1] - 70], roads: [], props: [],
+      spawn: [cave.exit[0], cave.exit[1] - 70], roads: [],
+      props: window.CampaignCaves.props({ id, cave, width: cave.width, height: cave.height }),   // drawn by the flat view; the 3D cave builds the same things
       // A trainer may leap out when the player first reaches the middle chamber, until that cave's raider is beaten
       ambush: (run.ambushCleared || []).includes(id) ? null : { x: cave.chambers[1][0], y: cave.chambers[1][1], r: 95 },
       actors: [{ x: cave.exit[0], y: cave.exit[1], label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true }]
@@ -171,8 +168,11 @@
     const home = local?.kind === 'home';
     const theme = local ? { ...cityPlans[local.kind], keeper: local.keeper, kind: local.kind } : plans[id];
     if (!theme) return null;
+    // Material colours come from the realm's kit, so the flat room is made of the same stuff as the 3D one.
+    const realm = local?.area || 'sanctuary', kit = window.CampaignRoomsKit?.KITS[realm];
+    if (kit && realm !== 'sanctuary') Object.assign(theme, { floor: kit.floor[1], wall: kit.wall[1], rug: kit.cloth, trim: kit.trim });
     return {
-      id, name: local?.name || doors[id].name, palette: 'city', indoor: true, theme, width: 640, height: 620,
+      id, realm, name: local?.name || doors[id].name, palette: 'city', indoor: true, theme, width: 640, height: 620,
       spawn: [320, 500], roads: [], props: theme.props,
       actors: [
         { x: 320, y: 558, label: 'Leave ' + (local?.name || doors[id].name), act: 'leave-room', portal: true, entrance: true, kind: local?.kind },
@@ -183,6 +183,12 @@
         ? [{ x: knightSpot[0], y: knightSpot[1], label: roomKnights[id].name, act: 'city-knight', person: roomKnights[id].id }]
         : [])
     };
+  }
+
+  /** Whether Bob may not stand at a spot in a room (map px). The one rule for the flat view and the 3D one. */
+  function blocked(area, x, y) {
+    if (x < 90 || x > 550 || y < 136 || y > 572) return true;
+    return area.props.some(p => Math.abs(x - p.x) < p.w / 2 + 8 && y > p.y - p.d && y < p.y + 9);
   }
 
   function fill(ctx, color, x, y, w, h) {
@@ -325,6 +331,42 @@
       fill(ctx, theme.trim, left + 5, y - 61, w - 10, 5);
       return;
     }
+    // The newer pieces: plain cards in the realm's colours, one clear silhouette each.
+    const cloth = theme?.rug || '#884938', trim = theme?.trim || shine;
+    const disc = (color, cx, cy, rx, ry = rx) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.fill(); };
+    if (obj.art === 'signature') {
+      fill(ctx, dark, left, y - 14, w, 16); fill(ctx, shine, left + 2, y - 13, w - 4, 11);
+      if (theme.crest) window.CampaignEmblems.paint(ctx, x, y - 40, 25, theme.crest);
+      else { fill(ctx, wood, x - 2, y - 84, 4, 72); polygon(ctx, theme.trim, [[x + 2, y - 82], [x + 30, y - 72], [x + 2, y - 60]]); }
+      return;
+    }
+    if (obj.art === 'barrel') { fill(ctx, dark, left, y - 40, w, 42); fill(ctx, wood, left + 2, y - 37, w - 4, 36); disc(shine, x, y - 37, w / 2, 7); disc(wood, x, y - 37, w / 2 - 4, 4); fill(ctx, trim, left + 2, y - 22, w - 4, 4); return; }
+    if (obj.art === 'plant') { fill(ctx, dark, x - 11, y - 18, 22, 20); fill(ctx, cloth, x - 9, y - 16, 18, 16); [['#4c7a3c', -9, -30, 13], ['#6a9a4a', 8, -32, 13], ['#7fae58', 0, -43, 13]].forEach(l => disc(l[0], x + l[1], y + l[2], l[3])); return; }
+    if (obj.art === 'sack') { disc(dark, x - 11, y - 13, 18, 16); disc('#cdb688', x - 11, y - 14, 16, 14); disc(dark, x + 13, y - 10, 14, 13); disc('#dcc79a', x + 13, y - 11, 12, 11); fill(ctx, trim, x - 15, y - 31, 8, 5); return; }
+    if (obj.art === 'stool') { fill(ctx, dark, x - 9, y - 16, 18, 18); fill(ctx, wood, x - 7, y - 14, 14, 14); disc(cloth, x, y - 17, 14, 7); return; }
+    if (obj.art === 'chair') { fill(ctx, dark, left, y - 52, w, 54); fill(ctx, cloth, left + 3, y - 49, w - 6, 34); fill(ctx, trim, left + 9, y - 27, w - 18, 14); fill(ctx, cloth, left + 3, y - 14, w - 6, 13); return; }
+    if (obj.art === 'globe') { fill(ctx, dark, x - 12, y - 14, 24, 16); fill(ctx, wood, x - 10, y - 12, 20, 12); disc(dark, x, y - 34, 23); disc('#7fb0c4', x, y - 34, 20); disc('#8fae5a', x - 6, y - 39, 9, 6); disc('#8fae5a', x + 7, y - 27, 7, 8); return; }
+    if (obj.art === 'cart') { fill(ctx, dark, left, y - 44, w - 18, 34); fill(ctx, shine, left + 3, y - 41, w - 24, 28); fill(ctx, cloth, x - 8, y - 60, 30, 28); disc('#cdb688', left + 26, y - 48, 16, 14); fill(ctx, wood, left + w - 26, y - 30, 26, 5); disc(dark, left + 28, y - 9, 13); disc(wood, left + 28, y - 9, 9); return; }
+    if (obj.art === 'stack') {
+      [[left, y - 36, w * .52, 36], [left + w * .55, y - 30, w * .45, 30], [left + w * .14, y - 64, w * .48, 28]].forEach(c => { fill(ctx, dark, ...c); fill(ctx, '#a8784c', c[0] + 2, c[1] + 2, c[2] - 4, c[3] - 4); fill(ctx, shine, c[0] + 2, c[1] + 2, c[2] - 4, 4); fill(ctx, trim, c[0] + c[2] / 2 - 3, c[1] + 2, 6, c[3] - 4); });
+      return;
+    }
+    if (obj.art === 'bin') {
+      polygon(ctx, dark, [[left, y - 30], [left + 6, y - 46], [left + w - 6, y - 46], [left + w, y - 30], [left + w, y + 1], [left, y + 1]]); fill(ctx, wood, left + 3, y - 22, w - 6, 21);
+      ['#c2553d', '#e0b04e', '#7ea05a'].forEach((c, i) => { for (let n = 0; n < 6; n++) disc(c, left + w * (i + .22 + n % 3 * .28) / 3, y - 38 + (n > 2 ? 9 : 0), w / 22); });
+      return;
+    }
+    if (obj.art === 'dresser' || obj.art === 'chest') {
+      fill(ctx, dark, left, y - 48, w, 50); fill(ctx, wood, left + 2, y - 46, w - 4, 45); fill(ctx, shine, left - 2, y - 50, w + 4, 6);
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 2; i++) { fill(ctx, '#8d6146', left + 6 + i * (w - 8) / 2, y - 40 + row * 13, w / 2 - 12, 10); fill(ctx, trim, left + w / 4 + i * w / 2 - 3, y - 36 + row * 13, 6, 3); }
+      return;
+    }
+    if (obj.art === 'pack') { fill(ctx, dark, x - 20, y - 42, 40, 44); fill(ctx, '#8a6a42', x - 18, y - 40, 36, 40); fill(ctx, '#a8824f', x - 18, y - 40, 36, 14); fill(ctx, cloth, x - 23, y - 50, 46, 11); return; }
+    if (obj.art === 'tools') {
+      fill(ctx, dark, left, y - 81, w, 83); fill(ctx, wood, left + 4, y - 77, w - 8, 76); fill(ctx, shine, left + 4, y - 22, w - 8, 4);
+      for (let i = 0; i < 5; i++) { const tx = left + 18 + i * (w - 36) / 4; if (i % 2) { fill(ctx, '#a87646', tx - 2, y - 66, 4, 38); fill(ctx, '#aab2ba', tx - 9, y - 70, 18, 9); } else { fill(ctx, '#d2d9df', tx - 3, y - 70, 6, 32); fill(ctx, trim, tx - 8, y - 39, 16, 4); fill(ctx, '#59404a', tx - 2, y - 35, 4, 9); } }
+      return;
+    }
     if (obj.art === 'crate') {
       fill(ctx, dark, left - 2, y - 31, w + 4, 33);
       fill(ctx, '#926343', left, y - 29, w, 27);
@@ -353,7 +395,7 @@
       fill(ctx, '#4b555d', x - 12, y - 28, 24, 15);
       return;
     }
-    if (obj.art === 'shelf') {
+    if (obj.art === 'shelf' || obj.art === 'pigeon') {
       fill(ctx, dark, left, y - 81, w, 83);
       fill(ctx, wood, left + 4, y - 77, w - 8, 77);
       fill(ctx, '#51343b', left + 12, y - 70, w - 24, 59);
@@ -396,5 +438,5 @@
     });
   }
 
-  window.CampaignRooms = { doors, villages, room, ground, shell, prop, accents, caveLayout, roomKnights, knightExit };
+  window.CampaignRooms = { doors, villages, room, blocked, ground, shell, prop, accents, caveLayout, roomKnights, knightExit };
 })();

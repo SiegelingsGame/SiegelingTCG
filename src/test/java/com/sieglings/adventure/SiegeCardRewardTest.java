@@ -63,6 +63,43 @@ class SiegeCardRewardTest {
     }
 
     @Test
+    void lightSweepTradesPowerAndSlowForOneAp() {
+        Random lowRoll = new Random(0) {
+            @Override public int nextInt(int bound) { return 0; }
+            @Override public boolean nextBoolean() { return false; }
+        };
+        AbilitySpec sweep = content.randomCardRewardFor(Element.ICE, lowRoll);
+        assertEquals(TargetKind.ALL_ENEMIES, sweep.target());
+        assertEquals(5, sweep.value());
+        assertEquals(1, sweep.actionCost());
+        AbilitySpec hail = new AbilitySpec("ice-hailstorm", "Hailstorm", Element.ICE,
+                Effect.DAMAGE, 6, TargetKind.ALL_ENEMIES, 2, "", StatusKind.SLOW, 30);
+        assertEquals(List.of(sweep, hail), content.balanceRewards(Element.ICE, sweep, hail, lowRoll));
+
+        AbilitySpec push = sweep.with("Tactical Push", 5, 2);
+        assertEquals(List.of(sweep, hail), content.balanceRewards(Element.ICE, push, hail, lowRoll));
+        assertEquals(List.of(hail, sweep), content.balanceRewards(Element.ICE, hail, push, lowRoll));
+        AbilitySpec heavy = push.with("Heavy", 7, 2);
+        assertEquals(List.of(heavy, hail), content.balanceRewards(Element.ICE, heavy, hail, lowRoll));
+
+        // Even a generator stuck on identical rolls must leave two playable choices.
+        var offers = content.balanceRewards(Element.ICE, sweep, sweep, lowRoll);
+        assertEquals(Effect.HEAL, offers.getFirst().effect());
+        assertEquals(sweep, offers.getLast());
+    }
+
+    @Test
+    void sameLearnerOffersAlwaysHaveATradeoff() {
+        for (int i = 0; i < 300; i++) {
+            AbilitySpec a = content.randomCardRewardFor(Element.ICE, rng);
+            AbilitySpec b = content.randomCardRewardFor(Element.ICE, rng);
+            var pair = content.balanceRewards(Element.ICE, a, b, rng);
+            assertFalse(SiegeContentService.coversReward(pair.getFirst(), pair.getLast()));
+            assertFalse(SiegeContentService.coversReward(pair.getLast(), pair.getFirst()));
+        }
+    }
+
+    @Test
     void evolvedPreviewMovesComeFromEvolvedForm() {
         SieglingCard base = SiegeStarterTestSupport.freeSelectable(content).stream()
                 .filter(s -> content.evolutionOf(s.getId()).isPresent())

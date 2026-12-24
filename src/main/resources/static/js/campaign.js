@@ -11,9 +11,10 @@
   function toast(msg) {
     var el = $('cmToast');
     if (!el) return;
-    el.hidden = false;
-    el.textContent = msg || '';
     clearTimeout(toast._t);
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    if (!msg) return;
     toast._t = setTimeout(function () { el.hidden = true; }, 2800);
   }
   function store(key, value) {
@@ -96,11 +97,12 @@
   }
 
   function setOverworldActive(on) {
-    if (state.overworld) state.overworld.enable(!!on && !state.chapterPage);
+    if (state.overworld) state.overworld.enable(!!on && !state.chapterPage && !mapOpen());
   }
 
-  function applyRun(run) {
+  function applyRun(run, options) {
     state.run = run;
+    if (PaperMap) PaperMap.sync(run);
     if (run) endIntroFab();
     if (run && run.token) store(RUN_TOKEN_KEY, run.token);
     var stats = $('cmStats');
@@ -130,7 +132,7 @@
       show('arenaResume');
       return;
     }
-    renderWalking(run);
+    renderWalking(run, options);
     maybePlayChapter(run);
   }
 
@@ -504,29 +506,95 @@
     } : null;
   }
 
-  function fillRealmOverlay(run) {
-    $('cmWorldBanner').textContent = run.lastMessage || 'Choose a Land to travel.';
-    var host = $('cmWorld');
-    host.innerHTML = (run.lands || []).filter(function (land) {
-      return ['ice', 'wind', 'fire'].indexOf(land.id) < 0;
-    }).map(function (land) {
-      var locked = !land.unlocked && !land.rallied;
-      var cls = 'cm-land' + (locked ? ' is-locked' : '') + (land.rallied ? ' is-rallied' : '');
-      var status = land.rallied ? 'Rallied' : (land.rivalCleared ? 'Knight awaits' : (locked ? 'Sealed' : 'Open'));
-      return '<button type="button" class="' + cls + '" data-land="' + esc(land.id) + '"' +
-        (locked ? ' disabled' : '') +
-        ' style="background-image:url(\'' + esc(land.background || '') + '\')">' +
-        '<span class="cm-land-body"><strong>' + esc(land.name) + '</strong>' +
-        '<span>' + esc((land.elements && land.elements[0]) || '') + ' · ' + status + '</span></span></button>';
-    }).join('');
+  // ---- World map (campaign-paper-map.js draws it; the rules and every request stay here) ----
+
+  var PaperMap = window.CampaignPaperMap;
+  function mapOpen() { return !!(PaperMap && PaperMap.isOpen()); }
+  function isHub(id) { return id === 'sanctuary' || id === 'wildlands'; }
+
+  function mountWorldMap() {
+    if (!PaperMap) return;
+    PaperMap.init({
+      getRun: function () { return state.run; },
+      blocked: function () {
+        var run = state.run, screen = document.body.dataset.screen, ow = state.overworld;
+        if (!run || !ow || (screen !== 'world' && screen !== 'land') || state.busy || menuOpen() || state.chapterPage || !PaperMap.phaseAllows(run)) return true;
+        // Travelling would drop Bob out of the room, and lose a village save, without a word.
+        if (ow.active && run.interior) return 'Step outside to read the map.';
+        return !ow.active;   // a talk, a cutscene or an ambush has the stage
+      },
+      objective: mapObjective,
+      travel: function (id) {
+        if (state.busy) return Promise.reject(new Error('One moment, then try again.'));
+        state.busy = true;
+        // Realms go through enter-land only: /area takes a realm id without checking its seal.
+        return (isHub(id) ? requestArea(id) : requestLand(id)).finally(function () { state.busy = false; });
+      },
+      arrive: function (id, run) { if (isHub(id)) arriveInArea(id, run); else applyRun(run); },
+      dock: syncDock,
+      openFan: function () { openMenu('home'); var b = document.querySelector('.cm-fan-btn.is-map'); if (b) b.focus({ preventScroll: true }); },
+      onOpen: function () {
+        setOverworldActive(false);
+        if (state.nav) state.nav.setFabFace({ label: 'Close the map' });
+      },
+      onClose: function () {
+        var screen = document.body.dataset.screen;
+        setOverworldActive(!menuOpen() && (screen === 'world' || screen === 'land'));
+      },
+      banner: function (text) { if (state.overworld) state.overworld.setBanner(text); }
+    });
+    // The site shield, held open over the map, leaves its own label on the button when it shuts.
+    if (state.nav) new MutationObserver(function () {
+      if (mapOpen() && !state.nav.isShieldOpen()) state.nav.setFabFace({ label: 'Close the map' });
+    }).observe(state.nav.element, { attributes: true, attributeFilter: ['data-state'] });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'm' && ev.key !== 'M' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var el = ev.target;
+      if (state.nav && state.nav.isShieldOpen()) return;
+      if (el && (el.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))) return;
+      if (mapOpen()) PaperMap.close(); else PaperMap.open();
+    });
   }
 
-  function showRealmOverlay(on) {
-    var ov = $('cmWorldOverlay');
-    if (!ov) return;
-    ov.hidden = !on;
-    if (on && state.run) fillRealmOverlay(state.run);
-    setOverworldActive(!on && !menuOpen() && document.body.dataset.screen === 'world');
+  /**
+   * Where the story points next, from the same facts as the Quests tray: { id, text }, or no id when the choice is the
+   * player's. The map lights that place, so this never guesses.
+   */
+  function mapObjective(run) {
+    var story = run.story || {}, lands = run.lands || [], sigils = run.sigils || [], op = run.opening;
+    function land(id) { return lands.filter(function (l) { return l.id === id; })[0] || {}; }
+    function sigil(id) { return sigils.filter(function (x) { return x.landId === id; })[0] || {}; }
+    if (story.questOneComplete) {
+      var outer = (story.outerKnight || {}).name || 'your Outer Knight';
+      if (story.outerNext === 'TRAINING') return { id: 'wildlands', text: 'Drive the raiders out of the Wildlands caves (' + (story.trainingCaves || 0) + '/' + (story.trainingCavesNeeded || 2) + ').' };
+      if (story.outerNext === 'MEET') return { id: 'sanctuary', text: 'Meet ' + outer + ' by the Sanctuary fountain.' };
+      if (story.outerNext === 'SIEGE' || story.outerNext === 'ARENA') return { id: 'sanctuary', text: 'Pass the Outer trials in Sanctuary City (' + (story.outerTrials || 0) + '/' + ((story.outerTrialList || []).length || 4) + ').' };
+      if (story.outerNext === 'CEREMONY') return { id: 'sanctuary', text: 'Your knighting awaits at the Sanctuary Arena.' };
+      // Every Act 2 beat is held in Sanctuary City (CampaignService.advanceAct2).
+      if (story.actOneComplete && (story.act2 || {}).next && story.act2.next !== 'DONE') return { id: 'sanctuary', text: 'Your next chapter waits in Sanctuary City.' };
+      return run.akharUnlocked ? { id: 'sanctuary', text: 'Challenge Raidlord Akhar from the Sanctuary.' } : null;
+    }
+    if (op && !land(op.landId).rallied) return { id: op.landId, text: openingText(run, op, land(op.landId)) };
+    if (story.ceremonyReady && KNIGHT_NAMES[story.homeLandId]) return { id: story.homeLandId, text: 'Bring your four Sigils to ' + knightName(story.homeLandId) + ' in ' + land(story.homeLandId).name + '.' };
+    var core = Object.keys(KNIGHT_NAMES), held = core.filter(function (id) { return sigil(id).earned; }).length;
+    var show = core.filter(function (id) { return id !== story.homeLandId && sigil(id).earned && (story.knightingsSeen || []).indexOf(id) < 0; });
+    if (show.length === 1) return { id: show[0], text: 'Show ' + knightName(show[0]) + ' your Sigil in ' + land(show[0]).name + '.' };
+    var temples = core.filter(function (id) { return land(id).rallied && !sigil(id).earned; });
+    if (temples.length === 1) return { id: temples[0], text: 'Take on ' + (sigil(temples[0]).templeName || 'the Legendary Temple') + ' in ' + land(temples[0]).name + '.' };
+    return { id: null, text: 'Earn the four core Sigils (' + held + '/4). Choose your next realm.' };
+  }
+
+  /** The opening quest in words, shared by the Quests tray and the world map. */
+  function openingText(run, op, opLand) {
+    var target = op.rallyTarget || 2, have = Math.min(openingRallied(run, op), target);
+    var elName = op.element.charAt(0) + op.element.slice(1).toLowerCase();
+    return opLand.rallied ? 'You beat ' + op.knight + ' in ' + op.landName + '.'
+      : have < target ? 'Travel to ' + op.landName + ' and rally ' + target + ' more ' + elName + ' Siegelings (' + have + '/' + target + ').'
+      : !opLand.rivalCleared ? 'Beat ' + op.landName + '’s rival at the Rival Arena.'
+      : 'Challenge ' + op.knight + ' in ' + op.landName + '.';
+  }
+  function openingRallied(run, op) {
+    return (run.rosterCards || []).filter(function (c) { return c.id !== run.starterId && String(c.element || '').toUpperCase() === op.element; }).length;
   }
 
   // Campaign duels use the Battle Table. Roaming encounters use Siege.
@@ -662,24 +730,34 @@
     busy(function () {
       return startWildBattle(actor.cardId).catch(function (error) {
         map.setBanner(state.run.lastMessage);
-        if (!menuOpen() && $('cmWorldOverlay').hidden) setOverworldActive(true);
+        if (!menuOpen() && !mapOpen()) setOverworldActive(true);
         throw error;
       });
     });
   }
 
+  function requestLand(landId) {
+    return api('/api/campaign/enter-land', { method: 'POST', body: { landId: landId } });
+  }
+  function requestArea(area) {
+    return api('/api/campaign/area', { method: 'POST', body: { area: area } });
+  }
+
   function travelToLand(landId) {
-    return api('/api/campaign/enter-land', { method: 'POST', body: { landId: landId } }).then(applyRun);
+    return requestLand(landId).then(applyRun);
   }
 
   function walkToArea(area) {
+    return requestArea(area).then(function (run) { arriveInArea(area, run); });
+  }
+
+  /** Bob steps into the Wildlands at the gate he came from. */
+  function arriveInArea(area, run) {
     var from = state.run.area;
-    return api('/api/campaign/area', { method: 'POST', body: { area: area } }).then(function (run) {
-      var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
-      state.arrival = area === 'wildlands' ? gates[from] : null;
-      state.gateExit = area === 'wildlands' && from === 'sanctuary';
-      applyRun(run);
-    });
+    var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
+    state.arrival = area === 'wildlands' ? gates[from] : null;
+    state.gateExit = area === 'wildlands' && from === 'sanctuary';
+    applyRun(run);
   }
 
   function visitRoom(roomId) {
@@ -703,8 +781,11 @@
   function updatePlace(path, payload, panel) {
     busy(function () {
       return api(path, { method: 'POST', body: payload }).then(function (run) {
-        applyRun(run);
-        if (panel && menuOpen() && state.menuPanel === panel) {
+        // One surface owns each receipt: the map bubble, an inline room result, or a menu toast.
+        var inMenu = !!(panel && menuOpen() && state.menuPanel === panel);
+        toast(null);
+        applyRun(run, { showBanner: !inMenu, repeatBanner: !inMenu });
+        if (inMenu) {
           menuPanel(panel);
           if (panel.indexOf('room:') === 0 && run.lastMessage) {
             var receipt = document.createElement('p');
@@ -715,7 +796,7 @@
             return;
           }
         }
-        toast(run.lastMessage);
+        if (inMenu) toast(run.lastMessage);
       });
     });
   }
@@ -734,7 +815,7 @@
     } else if (act === 'exit' || act === 'woods') {
       busy(function () { return walkToArea(act === 'exit' ? 'sanctuary' : 'wildlands'); });
     } else if (act === 'realms') {
-      showRealmOverlay(true);
+      if (PaperMap) PaperMap.open();
     } else if (act === 'travel' && actor.landId) {
       busy(function () { return travelToLand(actor.landId); });
     } else if (act === 'wild-foe' || act === 'wild-ambush') {
@@ -1414,10 +1495,11 @@
     btn.classList.toggle('is-gold', !!opts.gold);
     btn.classList.toggle('is-live', !!opts.live);
     btn.classList.toggle('is-idle', !!opts.idle);
+    if (opts.off) btn.setAttribute('aria-disabled', 'true'); else btn.removeAttribute('aria-disabled');
     btn.setAttribute('aria-label', opts.aria || label);
   }
 
-  /** One place decides both walking flanks: walking, the SiegelinQ fan, or an open tray. */
+  /** One place decides both walking flanks: walking, the SiegelinQ fan, an open tray, or the world map. */
   function syncDock() {
     var open = menuOpen();
     var panel = state.menuPanel || 'home';
@@ -1428,9 +1510,16 @@
       btn.setAttribute('aria-label', recapOpen ? 'Close the Recap' : 'Recap: everything said so far');
       btn.setAttribute('aria-expanded', String(recapOpen));
     });
+    var map = mapOpen() ? PaperMap.flanks() : null;
+    if (!map && state.nav && state.nav.fab.getAttribute('aria-label') === 'Close the map') state.nav.setFabFace({});
     document.querySelectorAll('.cm-walk-dock').forEach(function (dock) {
       var left = dock.querySelector('[data-dock-left]');
       var right = dock.querySelector('[data-act-btn]');
+      if (map) {
+        setFlank(left, map.left.icon, map.left.label, map.left);
+        setFlank(right, map.right.icon, map.right.label, map.right);
+        return;
+      }
       if (!open) {
         setFlank(left, '\u2756', 'Quests', { aria: 'Open quests' });
         var near = state.actNear;
@@ -1439,6 +1528,10 @@
           if (near.kind && near.act === 'leave-room') label = 'Go outside';
           if (near.kind && near.act === 'enter-room') label = { shop: 'Enter shop', trader: 'Visit trader',
             broker: 'Visit broker', home: 'Enter home' }[near.kind] || label;
+          // The name stands over the door; the button is two short lines on a phone and would only show half of it.
+          var hole = near.act === 'enter-room' && CampaignRooms.doors[near.roomId];
+          if (near.act === 'temple') label = 'Enter temple';
+          else if (hole && hole.cave) label = 'Enter cave';
           setFlank(right, ACT_ICONS[near.act] || '\u25C8', label,
             { gold: !near.disabled, live: true, aria: state.actText });
         } else {
@@ -1465,12 +1558,14 @@
   }
 
   function dockLeft() {
+    if (mapOpen()) { PaperMap.back(); return; }
     if (!menuOpen()) { openMenu('journal'); return; }
     if ((state.menuPanel || 'home') === 'home') closeMenu();
     else menuBack();
   }
 
   function dockRight() {
+    if (mapOpen()) { PaperMap.act(); return; }
     if (!menuOpen()) { pressAct(); return; }
     var panel = state.menuPanel || 'home';
     if (panel === 'home') { closeMenu(); if (state.nav) state.nav.openShield(); return; }
@@ -1491,16 +1586,15 @@
     else ow.setBanner('Walk up to a door, sign, or character, then tap the action button.');
   }
 
-  function renderWalking(run) {
+  function renderWalking(run, options) {
     var city = run.area && run.area !== 'wildlands' && run.area !== 'sanctuary';
     show(city ? 'land' : 'world');
     releaseTitleSong();
     if (!state.overworld) state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
     var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
-    state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run));
+    state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run), options);
     state.arrival = null;
     renderHudParty(run);
-    $('cmWorldOverlay').hidden = true;
     setOverworldActive(!menuOpen());
     if (state.gateExit) { state.gateExit = false; greetFoilAtGate(); }
     if (sparReturn(run)) return;
@@ -2120,36 +2214,38 @@
     openPresetFrom(battle, foeName);
   }
 
-  function returnFromPreset(run) {
-    renderWalking(run || state.run);
+  function returnFromPreset(run, options) {
+    renderWalking(run || state.run, options);
   }
 
   // ---- Rally menu (opened from the shield FAB) ------------------------------
 
   // The SiegelinQ fan: one docked tray of buttons, each opening its own tray.
+  // A folded map with a route on it: the ring it replaced also means gold in the HUD.
+  var MAP_ICON = '<svg viewBox="0 0 24 24" width="1.2em" height="1em" preserveAspectRatio="xMidYMid slice" overflow="visible"><path d="M2.5 5.6 8.8 3l6.4 2.6L21.5 3v15.4L15.2 21l-6.4-2.6L2.5 21z" fill="#fff4d6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M8.8 3v15.4M15.2 5.6V21" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 15.5q2-3.5 5.4-2.6t5.4-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 1.7"/><circle cx="18.2" cy="8.8" r="1.7" fill="currentColor"/></svg>';
   var FAN_ITEMS = [
-    { id: 'follower', title: 'Follower', icon: '\u2767' },
+    { id: 'map', title: 'World Map', icon: MAP_ICON },
+    { id: 'siegelinq', title: 'SiegelinQ', icon: '\u25C8' },
     { id: 'formation', title: 'ArenaTeam', icon: '\u25A6' },
-    { id: 'squad', title: 'SiegeSquad', icon: '\u2694' },
-    { id: 'box', title: 'Box', icon: '\u25C8' },
-    { id: 'bag', title: 'Bag', icon: '\u2756' },
-    { id: 'codex', title: 'CoDex', icon: '\u2766' },
+    { id: 'squad', title: 'SiegeSquad', icon: '\u2694\uFE0E' },
     { id: 'squire', title: 'Squire', icon: '\u265B' },
+    { id: 'codex', title: 'CoDex', icon: '\u2766' },
     { id: 'journal', title: 'Journal', icon: '\u270E' },
-    { id: 'sigils', title: 'Sigils', icon: '\u2726' },
     { id: 'music', title: 'Music', icon: '\u266A' },
-    { id: 'settings', title: 'Settings', icon: '\u2699' },
-    { id: 'site', title: 'Hub', icon: '\u2302' }
+    { id: 'settings', title: 'Settings', icon: '\u2699\uFE0E' }
   ];
+  // \uFE0E above keeps iPhones from swapping the glyph for a grey emoji.
 
-  var TITLE_ITEMS = FAN_ITEMS.filter(function (it) { return it.id === 'music' || it.id === 'settings' || it.id === 'site'; });
+  // Before a run is loaded there is no walking dock, so the title's tray keeps its own way to the site's hub.
+  var TITLE_ITEMS = FAN_ITEMS.filter(function (it) { return it.id === 'music' || it.id === 'settings'; })
+    .concat({ id: 'site', title: 'Hub', icon: '\u2302' });
 
   function fanBadge(id, run) {
     if (id === 'formation') return (run.arenaPreset || []).length + '/' + (run.arenaPartyMax || 5);
     if (id === 'squad') return (run.siegeSquad || []).filter(Boolean).length + '/' + (run.siegeSquadMax || 3);
-    if (id === 'box') return String((run.roster || []).length);
-    if (id === 'bag') return String((run.items || []).length);
-    if (id === 'sigils') return (run.sigils || []).filter(function (x) { return x.earned; }).length + '/' + (run.sigils || []).length;
+    if (id === 'siegelinq') return String((run.roster || []).length);
+    if (id === 'journal') return (run.sigils || []).filter(function (x) { return x.earned; }).length + '/' + (run.sigils || []).length;
     return '';
   }
 
@@ -2172,6 +2268,8 @@
     var m = $('cmMenu');
     m.hidden = false;
     document.body.classList.add('cm-menu-open');
+    if (state.overworld && state.overworld.hideSay) state.overworld.hideSay();
+    toast(null);
     setOverworldActive(false);
     menuPanel(panel || 'home');
     return true;
@@ -2191,10 +2289,11 @@
   }
 
   function menuPanel(id) {
+    if (id === 'siegelings' || id === 'follower' || id === 'box') id = 'siegelinq';   // one tray now
+    if (id === 'bag') id = 'items';
     state.menuPanel = id;
     var body = $('cmMenuBody');
     var title = $('cmMenuTitle'), eyebrow = $('cmMenuEyebrow');
-    if (id === 'siegelings') id = state.menuPanel = 'box';
     $('cmMenuBack').hidden = id === 'home' || id === 'title' || id === 'recap';
     var tray = document.querySelector('#cmMenu .cm-tray');
     if (tray) tray.dataset.trayPanel = id.split(':')[0]; // not data-panel: menuClick treats that as a tap target
@@ -2219,22 +2318,23 @@
       eyebrow.textContent = said ? said + (said === 1 ? ' line' : ' lines') + ' so far' : 'Story so far';
       html = recapPanel();
     } else if (id === 'home') {
-      title.textContent = 'SiegelinQ';
-      eyebrow.textContent = squireName(run) + ' · Lv ' + (run.level || 1) + ' · ' + (run.gold || 0) + ' gold';
+      title.textContent = squireName(run);
+      eyebrow.textContent = 'Lv ' + (run.level || 1) + ' · ' + (run.gold || 0) + ' gold';
       html = fanHtml(run);
-    } else if (id === 'box' || id === 'bag') {
-      title.textContent = id === 'box' ? 'Box' : 'Bag';
-      eyebrow.textContent = id === 'box' ? (run.roster || []).length + ' Siegelings' : (run.items || []).length + ' items';
-      tabs = tabsHtml([['box', 'Box'], ['bag', 'Bag']], id);
-      html = id === 'box' ? boxPanel(run) : bagPanel(run);
+    } else if (id === 'siegelinq' || id === 'items') {
+      title.textContent = 'SiegelinQ';
+      eyebrow.textContent = id === 'items' ? plural((run.items || []).length, 'spare item') : plural((run.roster || []).length, 'Siegeling');
+      tabs = tabsHtml([['siegelinq', 'Siegelings'], ['items', 'Items']], id);
+      html = id === 'items' ? itemsPanel(run) : linqPanel(run);
+    } else if (id.indexOf('give:') === 0) {
+      var giving = itemDef(id.slice(5));
+      title.textContent = 'Give ' + (giving ? giving.name : 'item'); eyebrow.textContent = 'SiegelinQ';
+      html = givePanel(run, id.slice(5));
     } else if (id === 'music') {
       title.textContent = 'Music'; eyebrow.textContent = 'Soundtrack';
       html = '<div class="cm-music-host" id="cmMusicHost"></div>';
-    } else if (id === 'follower') {
-      title.textContent = 'Follower'; eyebrow.textContent = 'SiegelinQ';
-      html = followerPanel(run);
     } else if (id === 'squad') {
-      title.textContent = 'SiegeSquad'; eyebrow.textContent = 'SiegelinQ · Siege battles';
+      title.textContent = 'SiegeSquad'; eyebrow.textContent = 'Siege battles';
       html = squadPanel(run);
     } else if (id.indexOf('mon:') === 0) {
       var c = rosterCard(id.slice(4));
@@ -2250,13 +2350,11 @@
     } else if (id === 'squire') {
       title.textContent = 'Squire Bob'; eyebrow.textContent = 'SiegeKnight';
       html = squirePanel(run);
-    } else if (id === 'journal' || id === 'log') {
-      title.textContent = 'Journal'; eyebrow.textContent = id === 'log' ? 'Your story so far' : 'Quests';
-      tabs = tabsHtml([['journal', 'Quests'], ['log', 'Log']], id);
-      html = journalPanel(run, id === 'log' ? 'log' : 'quests');
-    } else if (id === 'sigils') {
-      title.textContent = 'Sigils'; eyebrow.textContent = 'Council of Realms';
-      html = sigilsPanel(run);
+    } else if (id === 'journal' || id === 'sigils' || id === 'log') {
+      title.textContent = 'Journal';
+      eyebrow.textContent = id === 'log' ? 'Your story so far' : id === 'sigils' ? 'Council of Realms' : 'Quests';
+      tabs = tabsHtml([['journal', 'Quests'], ['sigils', 'Sigils'], ['log', 'Log']], id);
+      html = id === 'sigils' ? sigilsPanel(run) : journalPanel(run, id === 'log' ? 'log' : 'quests');
     } else if (id === 'settings') {
       title.textContent = 'Settings'; eyebrow.textContent = 'Look & feel';
       html = settingsPanel();
@@ -2279,39 +2377,85 @@
     }).join('');
   }
 
-  function boxPanel(run) {
-    var list = run.rosterCards || [];
-    if (!list.length) return '<p class="cm-muted">Catch wild Siegelings to fill your box.</p>';
-    return '<div class="cm-mon-grid">' + list.map(function (c) {
-      var tags = [];
-      if ((run.arenaPreset || []).indexOf(c.id) >= 0) tags.push('Arena');
-      if ((run.siegeSquad || []).indexOf(c.id) >= 0) tags.push('Squad');
-      return monTile(c, run, tags.length ? ' is-party' : '').replace('</button>',
-        (tags.length ? '<em class="cm-mon-badge">' + tags.join(' · ') + '</em>' : '') + '</button>');
+  // ---- SiegelinQ: follower, box and bag in one tray ----
+  // Two tabs. Siegelings: tap one to open it, tap its star to have it follow Bob. Items: tap one, then tap who gets it.
+
+  var LINQ_MARKS = { Arena: '\u25A6', Squad: '\u2694\uFE0E' };   // the fan's own glyphs
+
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+  function linqTile(run, c, tap, extra) {
+    var held = itemDef((run.equipped || {})[c.id]), tags = [];
+    if ((run.arenaPreset || []).indexOf(c.id) >= 0) tags.push('Arena');
+    if ((run.siegeSquad || []).indexOf(c.id) >= 0) tags.push('Squad');
+    return '<div class="cm-linq-mon" style="--cm-el-c:' + elColor(c.element) + '"><button type="button" class="cm-linq-open" ' + tap +
+      ' aria-label="' + esc([c.name].concat(tags, held ? 'holds ' + held.name : []).join(', ')) + '">' +
+      '<span class="cm-fig">' + figureHtml(c, 240, true) + '</span><b>' + esc(c.name) + '</b>' +
+      '<img class="cm-linq-el" src="' + elementIcon(c.element) + '" alt="">' +
+      '<i>' + tags.map(function (t) { return LINQ_MARKS[t]; }).join(' ') + (held ? ' ' + esc(held.icon) : '') + '</i></button>' + (extra || '') + '</div>';
+  }
+
+  function linqPanel(run) {
+    var follower = run.followerId || run.starterId;
+    if (!(run.rosterCards || []).length) return '<p class="cm-muted">Catch wild Siegelings and they gather here.</p>';
+    return '<p class="cm-linq-hint">Tap a \u2605 to choose who follows Bob.</p><div class="cm-linq-list">' + run.rosterCards.map(function (c) {
+      var on = c.id === follower;
+      return linqTile(run, c, 'data-panel="mon:' + esc(c.id) + '"', '<button type="button" class="cm-linq-star' + (on ? ' is-on' : '') +
+        '" data-follow="' + esc(c.id) + '" aria-pressed="' + on + '" aria-label="' + esc(c.name) + ' follows Bob"><span aria-hidden="true">' +
+        (on ? '\u2605' : '\u2606') + '</span></button>');
     }).join('') + '</div>';
   }
 
-  function bagPanel(run) {
-    var held = Object.keys(run.equipped || {}).map(function (cid) {
-      var c = rosterCard(cid), d = itemDef(run.equipped[cid]);
-      return c && d ? '<div class="cm-item"><span class="cm-item-ico">' + esc(d.icon) + '</span><span><b>' + esc(d.name) +
-        '</b><small>Held by ' + esc(c.name) + ' · ' + esc(d.effect) + '</small></span></div>' : '';
-    }).join('');
-    return bagHtml(run.items || [], null) + (held ? '<h3 class="cm-menu-h">Held</h3><div class="cm-bag">' + held + '</div>' : '') +
-      '<p class="cm-muted">Open a Siegeling in the Box to give it an item.</p>';
+  function itemRow(id, open, note, action, count) {
+    var d = itemDef(id) || { name: id, icon: '?', effect: '' };
+    return '<button type="button" ' + open + ' class="cm-item rarity-' + esc(String(d.rarity || 'common').toLowerCase()) + '">' +
+      '<span class="cm-item-ico" aria-hidden="true">' + esc(d.icon) + '</span><span><b>' + esc(d.name) + (count > 1 ? ' ×' + count : '') + '</b><small>' +
+      esc(note || d.effect) + '</small></span><em>' + action + '</em></button>';
   }
 
-  // ---- SiegelinQ teams: Follower, ArenaTeam (Battle Table), SiegeSquad (Siege mode) ----
+  function itemsPanel(run) {
+    var counts = {}, worn = run.equipped || {};
+    (run.items || []).forEach(function (id) { counts[id] = (counts[id] || 0) + 1; });
+    var spare = Object.keys(counts), holders = Object.keys(worn).filter(function (id) { return worn[id]; });
+    return (spare.length ? '<div class="cm-bag">' + spare.map(function (id) {
+      return itemRow(id, 'data-panel="give:' + esc(id) + '"', '', 'Give', counts[id]);
+    }).join('') + '</div>' : '<p class="cm-muted">No spare items. Wins can drop items to hold.</p>') +
+      (holders.length ? '<h3 class="cm-menu-h">Held</h3><div class="cm-bag">' + holders.map(function (cid) {
+        var c = rosterCard(cid);
+        return itemRow(worn[cid], 'data-equip="" data-for="' + esc(cid) + '"', 'Held by ' + (c ? c.name : cid), 'Take back');
+      }).join('') + '</div>' : '');
+  }
 
-  function followerPanel(run) {
-    var list = run.rosterCards || [];
-    var current = run.followerId || run.starterId;
-    return '<p class="cm-muted">The Siegeling that walks behind Bob through the Sanctuary, the Wildlands and every Land.</p>' +
-      '<div class="cm-mon-grid">' + list.map(function (c) {
-        return monTile(c, run, c.id === current ? ' is-party' : '').replace('data-panel="mon:' + esc(c.id) + '"', 'data-follow="' + esc(c.id) + '"')
-          .replace('</button>', (c.id === current ? '<em class="cm-mon-badge">Following</em>' : '') + '</button>');
+  function givePanel(run, itemId) {
+    var d = itemDef(itemId);
+    return '<p class="cm-linq-hint">' + esc(d ? d.effect : '') + '<br>Tap who gets it. Their old item comes back.</p><div class="cm-linq-list">' +
+      (run.rosterCards || []).map(function (c) {
+        return linqTile(run, c, 'data-equip="' + esc(itemId) + '" data-for="' + esc(c.id) + '"');
       }).join('') + '</div>';
   }
+
+  /** The stars change in place, so the list does not jump. */
+  function followBob(cardId) {
+    if (cardId === (state.run.followerId || state.run.starterId)) return;
+    busy(function () {
+      return api('/api/campaign/follower', { method: 'POST', body: { cardId: cardId } }).then(function (run) {
+        state.run = run;
+        if (state.overworld) {
+          state.overworld.follower = starterFollower(run);
+          state.overworld.invalidate();
+        }
+        document.querySelectorAll('.cm-linq-star').forEach(function (b) {
+          var on = b.getAttribute('data-follow') === (run.followerId || run.starterId);
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', String(on));
+          b.firstElementChild.textContent = on ? '\u2605' : '\u2606';
+        });
+        toast(run.lastMessage || 'Follower set.');
+      });
+    });
+  }
+
+  // ---- Teams: ArenaTeam (Battle Table), SiegeSquad (Siege mode) ----
 
   var SQUAD_SLOTS = ['Left', 'Center', 'Right'];
   function squadPanel(run) {
@@ -2613,15 +2757,8 @@
     if (op) {
       var opLand = lands.filter(function (l) { return l.id === op.landId; })[0] || {};
       var target = op.rallyTarget || 2;
-      var rallied = (run.rosterCards || []).filter(function (c) {
-        return c.id !== run.starterId && String(c.element || '').toUpperCase() === op.element;
-      }).length;
-      var elName = op.element.charAt(0) + op.element.slice(1).toLowerCase();
-      var have = Math.min(rallied, target);
-      var opText = opLand.rallied ? 'You beat ' + op.knight + ' in ' + op.landName + '.'
-        : have < target ? 'Travel to ' + op.landName + ' and rally ' + target + ' more ' + elName + ' Siegelings (' + have + '/' + target + ').'
-        : !opLand.rivalCleared ? 'Beat ' + op.landName + '’s rival at the Rival Arena.'
-        : 'Challenge ' + op.knight + ' in ' + op.landName + '.';
+      var have = Math.min(openingRallied(run, op), target);
+      var opText = openingText(run, op, opLand);
       quests.push({ main: true, done: !!opLand.rallied, title: op.knight + '’s invitation', text: opText, el: op.element,
         pct: opLand.rallied ? 1 : (have / target + (opLand.rivalCleared ? 1 : 0)) / 3 });
     }
@@ -2760,24 +2897,8 @@
     }
     if (t.closest('[data-menu-close]')) { closeMenu(); return; }
     if (state.menuPanel === 'squad' && squadTap(t)) return;
-    var fol = t.closest('[data-follow]');
-    if (fol) {
-      var fid = fol.getAttribute('data-follow');
-      busy(function () {
-        return api('/api/campaign/follower', { method: 'POST', body: { cardId: fid } }).then(function (run) {
-          state.run = run;
-          var f = starterFollower(run);
-          var ow = state.overworld;
-          if (ow) {
-            ow.follower = f;
-            ow.invalidate();
-          }
-          toast(run.lastMessage || 'Follower set.');
-          menuPanel('follower');
-        });
-      });
-      return;
-    }
+    var star = t.closest('[data-follow]');
+    if (star) { followBob(star.getAttribute('data-follow')); return; }
     if (t.closest('[data-akhar]')) {
       openPreBattle({ kind: 'akhar' }, 'Raidlord Akhar');
       return;
@@ -2787,6 +2908,11 @@
       var id = p.getAttribute('data-panel');
       if (id === 'formation') {
         openPresetFrom();
+        return;
+      }
+      if (id === 'map') {
+        closeMenu();
+        if (PaperMap) PaperMap.open(true);
         return;
       }
       if (id === 'site') {
@@ -2799,10 +2925,10 @@
     }
     var eq = t.closest('[data-equip]');
     if (eq) {
-      var forId = eq.getAttribute('data-for');
+      var forId = eq.getAttribute('data-for'), from = state.menuPanel;
       busy(function () {
         return api('/api/campaign/equip', { method: 'POST', body: { cardId: forId, itemId: eq.getAttribute('data-equip') || null } })
-          .then(function (run) { state.run = run; menuPanel('mon:' + forId); toast(run.lastMessage || 'Done.'); });
+          .then(function (run) { state.run = run; menuPanel(from.indexOf('mon:') === 0 ? from : 'items'); toast(run.lastMessage || 'Done.'); });
       });
       return;
     }
@@ -2828,7 +2954,8 @@
     state.squadDraft = null;
     state.squadSlot = null;
     if (id.indexOf('room:') === 0) closeMenu();
-    else if (id.indexOf('mon:') === 0) menuPanel('box');
+    else if (id.indexOf('mon:') === 0) menuPanel('siegelinq');
+    else if (id.indexOf('give:') === 0) menuPanel('items');
     else if (id.indexOf('dex:') === 0) { menuPanel('codex'); }
     else menuPanel(state.run ? 'home' : 'title');
   }
@@ -2874,6 +3001,8 @@
     nav.setPrimaryClickHandler(function (info) {
       if (info && info.shieldOpen) return false;
       if (menuOpen()) { closeMenu(); return true; }
+      // The map is one of the shield's trays, so the shield puts it away too (or hurries a journey under way).
+      if (mapOpen()) { if (PaperMap.travelling()) PaperMap.act(); PaperMap.close(); return true; }
       if (!state.run && introOn()) return openMenu('title');
       var screen = document.body.dataset.screen;
       if (state.run && (screen === 'world' || screen === 'land')) return openMenu('home');
@@ -2896,6 +3025,7 @@
     applySettings();
     bindFormationDrag();
     mountShieldNavigation();
+    mountWorldMap();
     $('cmMenu').addEventListener('click', menuClick);
     $('cmMenu').addEventListener('change', function (ev) {
       if (ev.target.matches('[data-minimap]')) saveSetting('minimap', ev.target.checked);
@@ -2953,13 +3083,6 @@
         selectStarter(t.getAttribute('data-starter'));
         return;
       }
-      t = ev.target.closest('[data-land]');
-      if (t && !t.disabled) {
-        busy(function () {
-          return travelToLand(t.getAttribute('data-land'));
-        });
-        return;
-      }
       t = ev.target.closest('[data-act]');
       if (t) {
         var act = t.getAttribute('data-act');
@@ -2992,10 +3115,6 @@
         });
       });
     });
-    var worldClose = $('cmWorldClose');
-    if (worldClose) {
-      worldClose.addEventListener('click', function () { showRealmOverlay(false); });
-    }
     $('cmPresetBack').addEventListener('click', function () { state.preBattle = null; returnFromPreset(); });
     $('cmPresetSave').addEventListener('click', function () {
       var ids = formationIds();
@@ -3007,10 +3126,11 @@
             state.run = run;
             // The battle's placement rules may move a unit to the nearest linked square.
             var moved = ids.filter(function (id) { return run.presetCells && run.presetCells[id] !== cells[id]; });
-            toast(moved.length ? 'Saved. ' + moved.map(function (id) { var c = rosterCard(id); return c ? c.name : id; }).join(', ') +
-              ' moved to a square it can link from.' : (state.preBattle ? 'To battle!' : 'ArenaTeam saved.'));
-            if (state.preBattle) return startArena(state.preBattle);
-            returnFromPreset(run);
+            var receipt = moved.length ? 'Saved. ' + moved.map(function (id) { var c = rosterCard(id); return c ? c.name : id; }).join(', ') +
+              ' moved to a square it can link from.' : (state.preBattle ? 'To battle!' : 'ArenaTeam saved.');
+            if (state.preBattle) { toast(receipt); return startArena(state.preBattle); }
+            returnFromPreset(run, { showBanner: false });
+            toast(receipt);
           });
       });
     });
