@@ -20,12 +20,11 @@
   var SHORT = { 'Siegeling Broker': 'Broker', 'Roadside Trader': 'Trader', 'Sunleaf Provisions': 'Provisions', 'Ember & Anvil': 'Forge', 'Scout Lodge': 'Lodge' };   // small phones: a whole short word, never a cut one
   /* Which names go first when a page has no room. The drawing, the target and the spoken name always stay. */
   var RANK = { blank: 1, temple: 9, knight: 9, landmark: 9, arena: 9, gate: 9, realm: 9, sanctuary: 9, caravan: 8, shop: 7, provisions: 7, broker: 6, trader: 6, forge: 6, lodge: 5, cave: 5, rival: 4, home: 3, village: 1 };
-  var OPEN_FIRST = 650, OPEN_AGAIN = 320, BACK_MS = 240, WOBBLE_MS = 420, STEP = 2 / 11;
+  var OPEN_FIRST = 650, OPEN_AGAIN = 430, BACK_MS = 380, WOBBLE_MS = 420, STEP = 2 / 11;
 
   function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function spring(p) { p = clamp01(p); var c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }
   function glide(p) { p = clamp01(p); return p * p * (3 - 2 * p); }
-  function ease(p) { return 1 - Math.pow(1 - clamp01(p), 3); }
 
   // ---- What is there: the one source is the walk itself ----------------------------------------------
 
@@ -122,8 +121,9 @@
     // moves when the next part fills in and nothing hidden is ever measured. Then the names that are printed go on.
     var M, at = {}, same = !FILLS[id] ? real : real.map(function (p) { return { key: p.key, kind: p.kind, name: p.kind === 'knight' ? 'SiegeKnight' : p.name, mask: true, x: p.x, y: p.y, state: p.state }; });
     same.area = real.area; M = arrange(id, same, w, h, next);
+    if (!M) return null;   // only while thinking ahead
     // Room for the Next flag under a name can cost a crowded page its other names. There the flag goes over its own drawing.
-    if (next && (M.clash || M.U < .46)) { var plain = arrange(id, same, w, h, null); if (!plain.clash && plain.U > M.U) { M = plain; M.flagUp = true; } }
+    if (next && (M.clash || M.U < .46)) { var plain = arrange(id, same, w, h, null); if (!plain) return null; if (!plain.clash && plain.U > M.U) { M = plain; M.flagUp = true; } }
     list.forEach(function (p, n) {
       var a = M.at[real[n].key], f = Art.footprint(id, 'blank');
       if (!a) return;   // only drawn, on a page too small to list it
@@ -156,21 +156,30 @@
    * then pushed apart until no drawing, name or 44px target touches another. Two or more squares north or west in the
    * town stays north or west on the page.
    */
+  var tight = {}, fitting = {}, tries = Infinity;   // sizes known not to fit, the last that did, and how many new ones may be tried now
   function arrange(id, list, w, h, nextKey) {
     var L = Book.layout(w, h), F = Art.field(L, id), b = F.book, sheet = L.book, wide = F.wide, small = Math.min(w, h) < 340, M = null, squeeze, walls = null;
     var tag = small ? 11 : Math.max(12, Math.min(17, 12 * Math.min(sheet.w / 364, sheet.h / 470))), maxLabel = small ? 124 : tag * 9.8, seeds = Art.seeds(id, wide ? 'wide' : 'tall');
     var full = list.some(isHamlet) && F.box.w * F.box.h / list.length < 4200;   // plainly too many targets for this coast: do not spend a frame finding out
+    var sum = [id, w, h, nextKey].concat(list.map(function (p) { return p.key + p.name + p.state; })).join('|'), known = fitting[list.length];
+    if (known && known.sum === sum) return copy(known.M);
     for (squeeze = 0; squeeze < 14 && !full; squeeze++) {
+      if (tight[sum + squeeze] && (squeeze < 13 || list.some(isHamlet))) { M = { clash: 1 }; continue; }
+      if (tries-- <= 0) return null;
       var U = (wide ? Math.min(b.w / 470, b.h / 270) : Math.min(b.w / 364, b.h / 420)) * (1 - squeeze * .05);
       M = attempt(U, squeeze > (small ? 5 : 9) ? 6 : squeeze > (small ? 4 : 8) ? 5 : squeeze > (small ? 2 : 4) ? 4 : 0);   // a small phone gives up a cave's name sooner than its landmarks' size
       if (!M.clash) break;
+      tight[sum + squeeze] = 1;
     }
     if (full || M.clash && list.some(isHamlet)) {   // a dozen hamlets do not fit a phone as targets: there they are only drawn
       var few = list.filter(function (p) { return !isHamlet(p); });
-      few.area = list.area; M = arrange(id, few, w, h, nextKey); M.hamlets = list.filter(isHamlet);
+      few.area = list.area; full = true; M = arrange(id, few, w, h, nextKey); if (!M) return null; M.hamlets = list.filter(isHamlet);
     }
+    if (id === 'wildlands' && !full && !M.clash) fitting[list.length] = { sum: sum, M: copy(M) };
     return M;
 
+    /** plan() writes on what it is given. */
+    function copy(from) { var at = {}; Object.keys(from.at).forEach(function (k) { at[k] = Object.assign({}, from.at[k]); }); return Object.assign({}, from, { at: at, list: list }); }
     function attempt(U, drop) {
       var pad = Math.max(5, 9 * L.u), box = { l: sheet.x + pad, t: sheet.y + pad * .6, r: sheet.x + sheet.w - pad, b: sheet.y + sheet.h - pad * .7 }, at = {}, spots, i, n, k, clash, last = Infinity;
       spots = list.map(function (p) {
@@ -283,6 +292,16 @@
     var real = points(o.run, o.id), step = stage(o.run, o.id, o.visited), list = printed(real, step, o.name), next = list.some(function (p) { return p.key === o.next; }) ? o.next : null;
     begin({ id: o.id, name: o.name, sealed: false, opts: o, real: real, list: list, step: step, next: next, won: rallied(o.run, o.id), sigil: !!row(o.run.sigils, o.id).earned, here: o.run.area === o.id });
   }
+  /**
+   * Think ahead: the Wildlands' page has some twenty things to find room for, over a tenth of a second on a slow phone, and
+   * a tap must not wait for it. One try a call, nothing drawn; false while there is more to do.
+   */
+  function ponder(o, w, h) {
+    var key = [o.id, w, h, o.run.token].join('|'); if (thought.key !== key) thought = { key: key, real: points(o.run, o.id) };
+    tries = 1;
+    try { return !!plan(o.id, thought.real, printed(thought.real, stage(o.run, o.id, o.visited), o.name), w, h, null); } finally { tries = Infinity; }
+  }
+  var thought = {};
   /** A page nobody has printed yet. Takes { sheet, id, name, from, first, calm, onPick } and has no way to know more. */
   function seal(o) { begin({ id: o.id, name: o.name, sealed: true, opts: o, list: [], next: null }); }
 
@@ -292,9 +311,13 @@
     page = p; page.chosen = null;
     dom.root.hidden = false; dom.root.dataset.region = p.id; dom.root.classList.toggle('is-sealed', p.sealed);
     fit();
+    dom.root.inert = !!p.opts.under;
+    // Under a local map opened straight from the walk: printed quietly, a piece a frame, for when Back is pressed.
+    if (p.opts.under) { ask(); return; }
+    dom.root.classList.toggle('is-in', !!p.opts.calm);   // reduced motion: a short fade (css/campaign-local-map.css)
     if (p.opts.calm) { finishJobs(); settle(); return; }
     dom.ground.style.opacity = 0; dom.spots.style.opacity = 0;
-    clip = { kind: 'open', from: p.opts.from, ms: p.opts.first ? OPEN_FIRST : OPEN_AGAIN, p: 0 };
+    clip = { dir: 1, from: p.opts.from, ms: p.opts.first ? OPEN_FIRST : OPEN_AGAIN, p: 0 };
     paint(); ask();
   }
 
@@ -358,45 +381,56 @@
     api.frames++;
     var until = performance.now() + 9;
     if (clip) dom.root.classList.add('is-moving');
+    if (clip && clip.dir < 0) until = 0;   // on the way out nothing more is printed
     // A ground step is cheap to ask for and dear to rasterise, which this clock cannot see: one to a frame. The same for page-sized cutouts.
     while (jobs.length && performance.now() < until) { var job = jobs.shift(); job.f(); if (job.ground || job.large) break; }
     if (clip) {
       // Time moves on by what was shown: a frame spent printing must not swallow part of the unfolding.
-      clip.t = (clip.t || 0) + (clip.last ? Math.min(34, now - clip.last) : 0); clip.last = now;
-      // The sheet waits for its ground to be printed, and the landmarks for theirs. The tapped one is already on its way.
-      var most = clip.kind !== 'open' || !jobs.length ? 1 : jobs.some(function (q) { return q.ground; }) ? .16 : .4;
-      clip.t = Math.min(clip.t, most * clip.ms);
-      var p = clamp01(clip.t / clip.ms);
-      clip.p = p;
-      if (p >= 1) { if (clip.kind === 'open') settle(); else gone(); return ask2(); }
+      var dt = clip.last ? Math.min(34, now - clip.last) : 0; clip.last = now;
+      if (clip.dir > 0) {
+        // The sheet waits for its ground to be printed, and the landmarks for theirs. The tapped one is already on its way.
+        var most = !jobs.length ? 1 : jobs.some(function (q) { return q.ground; }) ? .16 : .4;
+        clip.p = Math.max(clip.p, Math.min(most, clip.p + dt / clip.ms));
+        if (clip.p >= 1) { settle(); return ask2(); }
+      } else { clip.p = clamp01(clip.p - dt / BACK_MS); if (clip.p <= 0) { gone(); return; } }
     }
     if (wob) { if (!wob.start) wob.start = now; wob.p = clamp01((now - wob.start) / WOBBLE_MS); if (wob.p >= 1) wob = null; }
-    paint();
+    if (clip || wob || !jobs.length) paint();
     ask2();
   }
-  function ask2() { if (page && (clip || wob)) ask(); }
+  function ask2() { if (page && (clip || wob || page.opts.under && jobs.length)) ask(); }
 
   function hurry() {
     if (!page) return;
     wob = null;
     if (!clip) return;
     cancelAnimationFrame(frame); frame = 0;
-    if (clip.kind === 'open') settle(); else gone();
+    if (clip.dir > 0) settle(); else gone();
   }
 
-  /** Fold the page back into its island. done() runs when the world map may have the sheet again. */
+  /**
+   * Fold the page back into its island: the opening, run down again from wherever it is. done() runs when the world map may
+   * have the sheet to itself; it takes the taps and the keyboard at once.
+   */
   function leave(o) {
     if (!page || page.leaving) return;
-    if (clip) { cancelAnimationFrame(frame); frame = 0; settle(); }
     page.leaving = o.done; wob = null;
+    dom.root.inert = true; dom.root.classList.add('is-leaving');
     if (o.calm) { gone(); return; }
-    clip = { kind: 'back', from: o.from, ms: BACK_MS, p: 0 };
+    clip = { dir: -1, from: o.from, ms: clip ? clip.ms : OPEN_AGAIN, p: clip ? clip.p : 1 };
     ask();
+  }
+  /** Turned round on the way out: the same page comes up again from where it is. */
+  function again() {
+    if (!page || !page.leaving || !clip) return false;
+    page.leaving = null; dom.root.inert = false; dom.root.classList.remove('is-leaving');
+    clip.dir = 1; clip.last = 0; ask();
+    return true;
   }
   function gone() { var done = page && page.leaving; hide(); if (done) done(); }
   function hide() {
     cancelAnimationFrame(frame); frame = 0; clip = wob = null; jobs = [];
-    if (dom) { dom.root.hidden = true; dom.root.classList.remove('is-moving'); dom.ground.style.cssText = ''; dom.spots.style.opacity = ''; dom.spots.textContent = ''; }
+    if (dom) { dom.root.hidden = true; dom.root.inert = false; dom.root.classList.remove('is-moving', 'is-leaving', 'is-in'); dom.ground.style.cssText = ''; dom.spots.style.opacity = ''; dom.spots.textContent = ''; }
     if (page) release(page);
     page = null;
   }
@@ -409,28 +443,29 @@
 
   function paint() {
     if (!page || !page.M) return;
-    var g = dom.stage.getContext('2d'), M = page.M, d = page.dpr, open = clip && clip.kind === 'open' ? clip.p : 1, back = clip && clip.kind === 'back' ? clip.p : 0, from = clip && clip.from;
+    var g = dom.stage.getContext('2d'), M = page.M, d = page.dpr, open = clip ? clip.p : 1, from = clip && clip.from;
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, M.w, M.h);
     if (clip) {   // one camera: the island itself comes up from its place on the world map, and the sea opens round it
-      var t = back ? 1 - ease(back) : glide((open - .16) / .44), F = M.field, W = F.world.c, P = F.land.c, s = Math.pow(1 / F.s, 1 - t), tx = W.x + (P.x - W.x) * t - P.x * s, ty = W.y + (P.y - W.y) * t - P.y * s, sea = Math.pow(clamp01((t - .74) / .26), 2) * 7;
-      dom.ground.style.opacity = back ? clamp01((1 - back) * 2.4) : clamp01((open - .15) / .05) * (jobs.some(function (j) { return j.ground; }) ? 0 : 1);
+      var t = glide((open - .16) / .44), F = M.field, W = F.world.c, P = F.land.c, s = Math.pow(1 / F.s, 1 - t), tx = W.x + (P.x - W.x) * t - P.x * s, ty = W.y + (P.y - W.y) * t - P.y * s, sea = Math.pow(clamp01((t - .74) / .26), 2) * 7;
+      dom.ground.style.opacity = clamp01((open - .15) / .05) * (jobs.some(function (j) { return j.ground; }) ? 0 : 1);
       dom.ground.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
       dom.ground.style.clipPath = t > .985 ? '' : 'polygon(' + F.land.pts.map(function (p) { var x = p[0] - P.x, y = p[1] - P.y, k = 1 + sea + 12 * M.u / Math.hypot(x, y); return (P.x + x * k).toFixed(1) + 'px ' + (P.y + y * k + 5 * M.u).toFixed(1) + 'px'; }).join(',') + ')';
-      dom.spots.style.opacity = back ? 0 : clamp01((open - .74) / .2);
+      dom.spots.style.opacity = clamp01((open - .74) / .2);
     }
     if (clip) { g.save(); g.translate(tx, ty); g.scale(s, s); }   // what stands on the island moves with it
     page.cast.forEach(function (c) {
       var art = page.sprites[c.key], up = 1;
-      if (!art || clip && from.art && c.hero && c.landmark && (open < .62 || back)) return;   // still on its way: ferry() has it
-      if (clip) up = back ? clamp01(1 - back * 1.8) : c.hero ? (c.landmark ? 1 : spring((open - .6) / .24)) : spring((open - (c.edge ? .6 : .4) - (c.edge ? .1 : .3) * c.wait) / .28);   // what belongs to the page's edge waits until the page is there
+      if (page.lifted && page.lifted === c.spot) return;   // the camera is carrying it
+      if (!art || clip && from.art && c.hero && c.landmark && open < .62) return;   // still on its way: ferry() has it
+      if (clip) up = c.hero ? (c.landmark ? 1 : spring((open - .6) / .24)) : spring((open - (c.edge ? .6 : .4) - (c.edge ? .1 : .3) * c.wait) / .28);   // what belongs to the page's edge waits until the page is there
       if (up <= .02) return;
       var held = page.chosen && page.chosen === c.spot, tilt = wob && (wob.key === c.spot || wob.key === c.key) ? Math.sin(wob.p * Math.PI * 3) * .07 * (1 - wob.p) : 0;
       Art.put(g, art, c, d, up, held ? 1.05 : 1, tilt);
       if (up > .8 && c.after) c.after(g, up);
     });
     if (clip) g.restore();
-    if (bobAt && !back && open > .7) { var art = page.opts.bob && page.opts.bob(bobAt.h); if (art) Art.here(g, art, bobAt, d, spring((open - .7) / .25)); }
-    if (clip && from.art && (open < .62 || back)) ferry(g, M, from, t, d);
+    if (bobAt && page.lifted !== 'bob' && open > .7) { var art = page.opts.bob && page.opts.bob(bobAt.h); if (art) Art.here(g, art, bobAt, d, spring((open - .7) / .25)); }
+    if (clip && from.art && open < .62) ferry(g, M, from, t, d);
   }
   /** The very cutout that was tapped, on its way from the world map to its place on this page, or home again. */
   function ferry(g, M, from, t, d) {
@@ -482,11 +517,22 @@
 
   var api = window.CampaignRegionMap = {
     points: points, unprinted: unprinted, stage: stage, printed: printed, mapBought: mapBought, arrange: arrange, lay: plan,
-    enter: enter, seal: seal, leave: leave, drop: drop, hurry: hurry,
+    ponder: ponder, enter: enter, seal: seal, leave: leave, drop: drop, hurry: hurry,
     /** The sheet changed size: same page, same choice, printed again. */
-    refit: function () { if (!page) return; if (clip) hurry(); if (!page) return; var w = Math.floor(dom.sheet.clientWidth), h = Math.floor(dom.sheet.clientHeight); if (page.M && page.M.w === w && page.M.h === h) return; release(page); fit(); finishJobs(); paint(); },
-    isOpen: function () { return !!page; }, moving: function () { return !!clip; }, leaving: function () { return !!(page && page.leaving); },
-    id: function () { return page && page.id; }, chosen: function () { return page && page.chosen; }, sealed: function () { return !!(page && page.sealed); },
+    refit: function (from) { if (!page) return; if (clip && from) clip.from = from; var w = Math.floor(dom.sheet.clientWidth), h = Math.floor(dom.sheet.clientHeight); if (page.M && page.M.w === w && page.M.h === h) return; release(page); fit(); finishJobs(); paint(); },
+    isOpen: function () { return !!page; }, moving: function () { return !!clip; }, at: function () { return clip ? clip.p : page && !page.leaving ? 1 : 0; }, leaving: function () { return !!(page && page.leaving); },
+    id: function () { return page && page.id; }, chosen: function () { return page && page.chosen; }, again: again,
+    /** Lift one thing, or Bob, off the page while the camera carries it; null puts it back. */
+    lift: function (key) { if (page && page.M) { page.lifted = key || null; if (!clip) paint(); } },
+    /** For the camera: this leaf, where a named thing or Bob stands on it in sheet px, and its cutout. See CampaignLocalMap.place. */
+    place: function (key) {
+      var M = page.M, c = page.cast.filter(function (q) { return q.spot === key && q.key !== 'knight'; })[0], out = { el: dom.root, names: dom.spots, x: M.c.x, y: M.c.y, w: 0, span: M.field.box.w }, art;
+      if (key === 'bob' && bobAt) { art = page.opts.bob && page.opts.bob(bobAt.h); return Object.assign(out, { x: bobAt.x, y: bobAt.y, w: bobAt.h, art: art, dpr: page.dpr }); }
+      if (!c || !M.at[key]) return out;
+      return Object.assign(out, { x: c.x, y: c.y, w: (c.landmark ? c.px : c.size[0] - 18) * M.U, art: page.sprites[c.key], dpr: page.dpr });
+    },
+    reach: function (on) { if (dom) dom.root.inert = !on; }, ready: function () { return !page || !jobs.length; }, print: function () { if (page) { finishJobs(); paint(); } },
+    sealed: function () { return !!(page && page.sealed); },
     choose: choose, info: info, step: step, focus: focus, shot: shot, doorstep: doorstep, plan: function () { return page && page.M; },
     paints: 0, frames: 0   // counted for the browser check: a page at rest draws nothing
   };

@@ -104,3 +104,9 @@ Java tests to add in `CampaignServiceTest`:
 ### Stage 3 first (built; see b-build.md)
 
 The points table can already list a spot as not printed (`unprinted`). The eight pages then need one function from the run to a step (sealed, open, visited, rallied or bought), and the step decides which points are replaced before anything is laid out.
+
+## Part C as built
+
+- Region to local carries the tapped thing's cutout, not its outline as planned: the same drawing on both pages needs no second shape, and folds flat when the inner map does not show it.
+- The corner map becomes the page: the same piece of paper, at the same place on it, grows until the page is round it.
+- The corner map is printed by its own small painter from the local map's model, ground and cutouts, because the page's drawing list is made for one full sheet.

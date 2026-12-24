@@ -1681,15 +1681,18 @@ body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
 .cm-talk-more { position: absolute; right: 16px; bottom: 8px; color: #c4582f; animation: cm-w3-bob .8s ease-in-out infinite; }
 .cm-talk.is-ready .cm-talk-more { display: none; }
 
-/* Minimap (HD-2D map) */
+/* The corner map (js/campaign-corner-map.js): a piece of Bob's local map, on the same cream card. */
 .cm-hud-mini {
   position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(10px + var(--sn-sat, env(safe-area-inset-top)));
-  width: 104px; height: auto; max-height: 104px; object-fit: contain; image-rendering: pixelated; z-index: 4;
-  border: 2px solid #fff3d0; border-radius: 12px; background: #1b2a2d; box-shadow: 0 3px 0 #1a1020, 0 8px 16px #0006; cursor: pointer;
-  transition: width .2s;
+  z-index: 4; width: 104px; height: 104px; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden; cursor: pointer;
+  border: 2px solid #2b193a; border-radius: 9px 13px 10px 12px; background: #efe0ba; box-shadow: 0 3px 0 #2b193a, 0 9px 18px rgba(20, 8, 30, .4);
+  -webkit-tap-highlight-color: transparent;
 }
+.cm-hud-mini canvas { display: block; width: 100px; height: 100px; }
+.cm-hud-mini::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff8e6; border-radius: 7px 11px 8px 10px; box-shadow: inset 0 0 0 1px rgba(43, 25, 58, .35); pointer-events: none; }
+.cm-hud-mini:active { transform: translateY(2px); box-shadow: 0 1px 0 #2b193a, 0 5px 10px rgba(20, 8, 30, .4); }
+.cm-hud-mini:focus-visible { outline: 3px solid #fff8e6; outline-offset: 2px; }
 .cm-hud-mini[hidden] { display: none; }
-.cm-hud-mini.is-big { width: min(300px, calc(100vw - 24px)); max-height: 70vh; }
 html.cm-no-minimap .cm-hud-mini { display: none; }
 
 /* Battle transition cover (js/battle-transition.js): art plate, veil, brand mark, eased bar. Paper-arcade ink and yellow. */
@@ -1714,7 +1717,7 @@ html.cm-no-minimap .cm-hud-mini { display: none; }
 .cm-support .cm-chip { margin-left: 6px; font-size: 10px; vertical-align: middle; }
 .cm-support small { font-size: 12px; line-height: 1.35; }
 
-/* ---- Walking HUD in the website's glass theme (home: frosted panels, thin light rims, now-playing pill). ----
+/* ---- Walking HUD: cream cards in ink, the same paper as Bob's maps. The now-playing pill keeps the website's glass. ----
    One left column (location bar, then party cards) that always stops short of the minimap on the right. */
 .cm-road-map { --hud-mini-w: 104px; --hud-gap: 10px; --hud-top: calc(10px + var(--sn-sat, env(safe-area-inset-top))); }
 html.cm-no-minimap .cm-road-map { --hud-mini-w: 0px; }
@@ -1724,52 +1727,39 @@ html.cm-no-minimap .cm-road-map { --hud-mini-w: 0px; }
   right: calc(max(12px, env(safe-area-inset-right)) + var(--hud-mini-w) + var(--hud-gap));
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
 }
-.cm-road-map.is-indoors .cm-hud-top { right: max(12px, env(safe-area-inset-right)); }
+.cm-road-map.is-indoors:not(.has-corner) .cm-hud-top { right: max(12px, env(safe-area-inset-right)); }
 .cm-hud-top .cm-road-hud {
   position: static; max-width: 100%; box-sizing: border-box;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
-  padding: 8px 12px 8px 14px; border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, .24);
-  background: linear-gradient(180deg, rgba(22, 28, 52, .62), rgba(10, 14, 30, .5));
-  -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 10px 24px rgba(0, 0, 0, .35);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;   /* a long name keeps its line and the gold goes under it */
+  padding: 7px 9px 8px 13px; border: 2px solid #2b193a; border-radius: 9px 13px 10px 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 45%), #fff8e6; color: #2b193a;
+  box-shadow: 0 3px 0 #2b193a, 0 9px 18px rgba(20, 8, 30, .35);
 }
 .cm-hud-top .cm-road-hud strong {
-  grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 700 clamp(17px, 4.2vw, 22px)/1.15 var(--cm-serif); color: var(--cm-gold, #ffe7a8); text-shadow: 0 1px 4px rgba(0, 0, 0, .6);
+  max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 clamp(17px, 4.2vw, 22px)/1.15 var(--cm-serif); color: #2b193a; text-shadow: none;
 }
 .cm-hud-top .cm-road-hud span {
-  grid-column: 2; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
-  border: 1px solid rgba(255, 255, 255, .18); background: rgba(0, 0, 0, .32);
-  color: #fff1c8; font: 800 11.5px ui-sans-serif, system-ui;
+  padding: 3px 8px; border-radius: 4px 7px 5px 6px; white-space: nowrap;
+  border: 1.5px solid #2b193a; border-bottom-width: 2.5px; background: #ffd45e;
+  color: #2b193a; font: 800 12px ui-rounded, system-ui, -apple-system, sans-serif;
 }
 .cm-hud-top .cm-road-hud p {
-  grid-column: 1 / -1; margin: 7px -4px 0; padding: 6px 4px 0; border-radius: 0; box-shadow: none;
-  border-top: 1px solid rgba(255, 255, 255, .14); background: none;
-  color: rgba(255, 255, 255, .92); font: 600 12.5px/1.35 ui-sans-serif, system-ui; text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+  flex: 1 0 100%; margin: 7px -4px 0; padding: 6px 4px 0; border-radius: 0; box-shadow: none;
+  border-top: 1px solid rgba(43, 25, 58, .25); background: none;
+  color: #2b193a; font: 600 12.5px/1.35 ui-sans-serif, system-ui;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cm-hud-top .cm-road-hud p[hidden] { display: none; }
-/* Smallest phones: the minimap leaves the bar too narrow for a place name beside the gold, so the gold goes under it. */
 @media (max-width: 350px) {
-  .cm-hud-top .cm-road-hud { grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
   .cm-hud-top .cm-road-hud strong { white-space: normal; overflow: visible; }
-  .cm-hud-top .cm-road-hud span { grid-column: 1; justify-self: start; }
   .sn-flank.cm-dock-flank.is-gold .cm-flank-ico { display: none; }   /* with it, "The Wildlands" lost its end */
 }
-.cm-hud-top .cm-hud-party { position: static; }
+.cm-hud-top .cm-hud-party { position: static; align-self: stretch; }
 .cm-hud-top .cm-hud-party[hidden] { display: none; }
-.cm-hud-top .cm-hud-card {
-  border: 1px solid rgba(255, 255, 255, .22); border-top: 3px solid var(--cm-el-c, #95a5a6); border-radius: 12px;
-  background: linear-gradient(180deg, rgba(22, 28, 52, .6), rgba(10, 14, 30, .5));
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 6px 14px rgba(0, 0, 0, .3);
-}
-.cm-hud-top .cm-hud-card b { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
-.cm-road-map .cm-hud-mini {
-  top: var(--hud-top); border: 1px solid rgba(255, 255, 255, .3); border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 10px 22px rgba(0, 0, 0, .4);
-}
+.cm-hud-top .cm-hud-card { flex: 0 1 72px; width: auto; min-width: 0; box-sizing: border-box; border: 2px solid #2b193a; border-top: 4px solid var(--cm-el-c, #95a5a6); border-radius: 7px 10px 8px 9px; background: #fff8e6; box-shadow: 0 2px 0 #2b193a, 0 6px 12px rgba(20, 8, 30, .3); }
+.cm-hud-top .cm-hud-card .cm-fig { width: 62px; margin-left: calc(50% - 31px); }   /* the figure keeps its size where the card has to give */
+.cm-road-map .cm-hud-mini { top: var(--hud-top); }
 /* Now-playing pill under the minimap (the website's music line). */
 .cm-hud-music {
   --mel: #e8e0c8;
@@ -1843,7 +1833,6 @@ body.cm-menu-open .cm-bob-say, body.cm-menu-open .cm-road-map .cm-hud-music { vi
 .cm-hud-music.is-muted .cm-hud-wave i { transform: scaleY(.25); opacity: .5; }
 .cm-hud-song { min-width: 0; flex: 1 1 auto; font: 800 10.5px/1 ui-sans-serif, system-ui; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
 @media (prefers-reduced-motion: reduce) { .cm-hud-music.is-playing .cm-hud-wave i { animation: none; } }
-.cm-hud-mini.is-big ~ .cm-hud-music { display: none; }
 
 /* ---- Campaign intro (js/campaign-intro.js) ----
    Title scene and the SiegeKnight's welcome, drawn into a 240px canvas that is

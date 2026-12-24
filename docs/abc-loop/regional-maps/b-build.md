@@ -199,7 +199,6 @@ Shot: `map-shop-390x844.webp`; the four `sanctuary-*` shots are new.
 - Large places scroll inside the sheet and open centred on Bob or the chosen landmark. The 390 Wildlands shows about half the width at once.
 - A name with no room is left off the paper; its drawing can still be tapped and read aloud. This happens only on the bought Wildlands, at most four of them.
 - Seen from elsewhere, a town's doors read "Shop" and "House", as on its region page: the server names rooms only for the place Bob is in.
-- Opening is a short fade for now; Part C brings the camera.
 
 Checks: `tests/campaign-local-map-check.cjs`, 13 checks, all nineteen places at six sizes; 16 deliberate faults, all caught. Longest frame opening the Wildlands 30 to 36 ms in software rendering (the check itself allows 200). `campaign-region-map-check.cjs`: two expected dock labels changed on purpose, "You're here" and a landmark's "Travel" are now "Local map". No limit loosened.
 
@@ -208,3 +207,51 @@ Found by the checks and fixed: Sanctuary's map failed to open from another place
 Not checked: a real phone, Safari, or a real server run of this part.
 
 Shots: `local-*.webp`.
+
+### After Part B's review
+
+- **The storage check failed now and then: the test, not the code.** It read the record before Bob's first step, when nothing had yet rewritten the damaged one. Holding that step back reproduces the failure every time, and the record then holds the old damaged text, not lost ink. The check now waits for the first step: 13 passes in a row, 4 of them with four loads running on the machine. One thing hardened: a write the browser refuses is tried again with the next steps.
+- **"Wren's House" came only from the sample run.** The lookup was right. The checks now use the server's own table (`tests/campaign-server-rooms.cjs`), compared with `CampaignPlaces.java` in the "a bought map" check. The town shots are retaken: Tavi's House, Coalbright Supply. A town seen from elsewhere still reads "Shop" and "House", because the server names only the rooms of the place Bob is in.
+
+## Part C: the camera, the corner map and the bar
+
+| File | What |
+|---|---|
+| `js/campaign-map-camera.js` (new) | the camera between two leaves. The picture is worked out from one number, 0 outside and 1 inside; Back runs it down |
+| `js/campaign-corner-map.js` (new) | the corner map, in both views and in caves |
+| `js/campaign-region-map.js` | world to region is one reversible clip; the Wildlands' layout is worked out ahead while the world map lies still |
+| `js/campaign-local-map.js`, `-art.js` | two maps can lie on the table at once; `pocket()` prints a place once at corner size; the goal flag |
+| `js/campaign-paper-map.js` | runs every move, `goalIn(run, id)`, opening from the corner |
+| `campaign-hd-map.js`, `campaign-adventure-map.js` | both old corner maps are removed. "Discovered: ..." stays |
+| `css/campaign.css` | the bar, the party cards and the corner map in cream card and ink |
+
+**The camera.** World and region already shared one drawn coast, so that move is the opening played backwards. Region to local, and Wildlands map to cave map, carry the tapped thing's own cutout from one page to the other. When the inner map does not show that thing, the cutout folds down where it was, so its place is not told. From the corner map, that very piece of paper grows into its place on the page. The title, slip, dock and keyboard change on the first frame. Back in the middle turns the move round; choosing the same place again turns it back. A tap on the paper on the way in finishes it. A turned phone lays both ends out again and goes on from the same point; between two local maps it goes straight to the one ahead. Reduced motion: a 0.18 s fade.
+
+**The corner map.** It asks the same model as the local map. It is a real button, 104 px, in the old corner. A gold flag marks the goal, or a gold arrow at the edge points to it. In a town or cave Bob must first leave, it marks the way out. No arrow when the choice of realm is the player's, or when the goal is only "somewhere in the Wildlands caves". The spoken name says the direction. Rooms and hamlets have none. A tap opens the local map; Back then climbs to region, world, and closes. It used to enlarge in place; that is gone.
+
+**Also changed:** the party cards wear the same paper, since they hang under the bar. At 320 px three of them used to slide under the corner map; now they share the room. A long name keeps its line and the gold goes under it.
+
+**Frame times** (software rendering, 4 cores; ms; from `campaign-map-camera-check.cjs`):
+
+| Move | 390x844 at 2x: tap / longest script / typical frame / worst frame | 1920x1080 |
+|---|---|---|
+| world to region | 24 / 15 / 17 / 69 | 42 / 42 / 23 / 112 |
+| region to local | 34 / 11 / 17 / 34 | 47 / 16 / 37 / 68 |
+| local to region | 11 / 4 / 17 / 20 | 27 / 1 / 32 / 62 |
+| region to world | 14 / 6 / 21 / 27 | 22 / 7 / 31 / 90 |
+| world to Wildlands | 18 / 11 / 17 / 52 | 32 / 16 / 19 / 82 |
+| Wildlands to its map | 25 / 16 / 17 / 34 | 41 / 26 / 32 / 111 |
+| Wildlands map to a cave | 20 / 10 / 17 / 26 | 39 / 10 / 22 / 83 |
+| cave to Wildlands map | 11 / 14 / 17 / 28 | 21 / 12 / 27 / 77 |
+
+The check holds script to 50 ms a frame and the tap to 80 ms. It only reports the frame gaps, and some are over the 50 ms goal: two at 390 (69 and 52) and every one at 1920. There the script takes 1 to 42 ms; the rest is this machine painting without a graphics chip. Tapping the Wildlands used to take 147 ms before anything moved; it is now 18, once the map has been open about a second. A quicker tap still pays part of it.
+
+**Corner map cost:** 0 redraws in 2 s at rest, in 3D and flat, in a town and a cave. 60 small steps made 35 to 37 redraws of at most 0.3 ms. Inking new ground 0.2 ms. The first print is one piece a frame, 23 ms at most.
+
+**Checks.** `campaign-map-camera-check.cjs` (6) and `campaign-corner-map-check.cjs` (7); 22 deliberate faults, all caught. All of the region (16), paper, local (13) and world-look checks pass, and `Campaign*Test` with `GameJavaScriptRegressionTest`: 149 tests, 0 failures. No limit was loosened. Two edits to the local check: it waits for the move to end before counting what is left in memory, and it expects the shop's real name.
+
+The other campaign checks pass too, except `building-cutaway`, `challengers` and `notification-position`, which fail the same way on the starting commit `e8a11474`.
+
+**Not checked:** a real phone, Safari, a phone's battery, or a real server run. The API was mocked.
+
+Shots: `camera-in-390`, `camera-back-390` (world, region, local and back), `camera-cave-844`, `camera-corner-390`, and `hud-{town,wild,cave}-{390,320,844,1920}`, all `.webp`.

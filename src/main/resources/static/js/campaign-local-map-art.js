@@ -65,7 +65,10 @@
     M.walked = function (x, y) { return ink.has(Math.floor(x / TILE), Math.floor(y / TILE)); };
     M.known = function (x, y) { return owned || M.walked(x, y); };
     M.blank = !owned && !ink.any;
-    M.spots = spots(run, M).filter(function (p) { return p.main || M.known(p.at ? p.at[0] : p.x, p.at ? p.at[1] : p.y); });
+    var places = spots(run, M);
+    /** The spots he knows by now. The corner map asks again as he walks; every: only their number and state may be used. */
+    M.look = function (every) { return every ? places : places.filter(function (p) { return p.main || M.known(p.at ? p.at[0] : p.x, p.at ? p.at[1] : p.y); }); };
+    M.spots = M.look();
     if (o.bob) {
       M.bob = { x: o.bob.x + pad.l, y: o.bob.y + pad.t, facing: o.bob.facing || 'down' };
       (o.near || []).forEach(function (n, i) {
@@ -74,6 +77,7 @@
         M.spots.push({ key: 'near' + i, kind: n.kind, name: n.name === 'Realm SiegeKnight' ? 'SiegeKnight' : n.name, what: wild ? 'Wild Siegeling' : thing ? 'Quest' : 'Close by', line: wild ? 'Near Bob right now.' : thing ? 'What a neighbour asked for.' : 'Standing near Bob right now.', x: n.x + pad.l, y: n.y + pad.t });
       });
     }
+    if (o.goal) M.goal = goal(run, M, o.goal);
     M.crop = extent(M);
     return M;
   }
@@ -115,6 +119,15 @@
     return out;
   }
 
+  /** Where the story sends Bob next, by a spot's key: a flag with no name. Null when this place has no such spot. */
+  function goal(run, M, key) {
+    var A = M.area, pad = M.pad, p;
+    if (M.kind === 'cave') return key === 'mouth' ? { key: key, x: A.cave.exit[0], y: A.cave.exit[1] + 26 } : null;
+    if (key === 'fountain') { p = A.props.filter(function (q) { return q.art === 'fountain'; })[0]; return p ? { key: key, x: p.x, y: p.y } : null; }
+    p = Region.points(run, M.id).filter(function (q) { return q.key === key; })[0];
+    return p ? { key: key, x: p.x * (A.width - pad.l - (pad.r || 0)) + pad.l, y: p.y * (A.height - pad.t - (pad.b || 0)) + pad.t } : null;
+  }
+
   /** The part of the paper worth showing: a town's solid outer squares are only margin. */
   function extent(M) {
     if (M.kind !== 'town') return M.kind === 'cave' ? { x: -40, y: 0, w: M.W + 80, h: M.H + 30 } : { x: 0, y: 0, w: M.W, h: M.H };
@@ -126,9 +139,10 @@
   // ---- The torn edge between ink and blank paper -------------------------------------------------------------------
 
   /** Every known tile as one shape: whole runs of tiles, and a rough disc wherever the edge is. */
-  function torn(has, w, h, grow) {
+  function torn(has, w, h, grow, b) {   // b: only these tiles, [x0, z0, x1, z1]
     var p = new Path2D(), x, z, from;
-    for (z = 0; z < h; z++) for (x = 0, from = -1; x <= w; x++) {
+    if (b) w = Math.min(w, b[2]);
+    for (z = b ? Math.max(0, b[1]) : 0; z < (b ? Math.min(h, b[3]) : h); z++) for (x = b ? Math.max(0, b[0]) : 0, from = -1; x <= w; x++) {
       var on = x < w && has(x, z);
       if (on && from < 0) from = x;
       if (!on && from >= 0) { p.rect(from * TILE - 1, z * TILE - 1, (x - from) * TILE + 2, TILE + 2); from = -1; }
@@ -354,7 +368,7 @@
 
   /* How wide each named piece stands, in map px, and never smaller than so many CSS px. */
   var WIDE = { landmark: [330, 58], arena: [330, 62], temple: [215, 40], shop: [205, 32], broker: [205, 32], trader: [205, 32], home: [190, 28], provisions: [215, 32], forge: [215, 32], lodge: [215, 32], gate: [200, 36], realm: [420, 46], sanctuary: [420, 52], caravan: [330, 40], cave: [290, 34], village: [230, 28], signpost: [130, 30], chest: [62, 26], mouth: [140, 46], person: [80, 22], wild: [80, 22], thing: [80, 22], ruin: [150, 22], stones: [150, 22], camp: [150, 22], meadow: [0, 0], pond: [0, 0] };
-  function wide(p, s) { var w = WIDE[p.kind] || [160, 28]; return Math.max(w[0] * s, w[1]); }
+  function wide(p, s, least) { var w = WIDE[p.kind] || [160, 28]; return Math.max(w[0] * s, w[1] * (least || 1)); }
   /** One named piece for Art.sprite: units in its own drawing, `k` CSS px to the unit. */
   function piece(M, p) {
     var id = M.id, f;
@@ -385,10 +399,10 @@
   };
 
   /** Everything that stands, back to front: { key, x, y, sprite spec }. Only what is known, and the one main landmark. */
-  function standing(M, s) {
+  function standing(M, s, least) {
     var list = [];
-    scenery(M, function (key, x, y, w, box, draw, small) { if (M.known(x, y)) list.push({ key: key, x: x, y: y, k: Math.max(w * s, small ? 9 : 16) / (small ? 30 : 68), box: box, draw: draw, small: small }); });
-    M.spots.forEach(function (p) { var c = piece(M, p); if (c) list.push(Object.assign(c, { key: p.key, spot: p, x: p.x, y: p.y, k: wide(p, s) / c.units })); });
+    scenery(M, function (key, x, y, w, box, draw, small) { if (M.known(x, y)) list.push({ key: key, x: x, y: y, k: Math.max(w * s, (small ? 9 : 16) * (least || 1)) / (small ? 30 : 68), box: box, draw: draw, small: small }); });
+    M.spots.forEach(function (p) { var c = piece(M, p); if (c) list.push(Object.assign(c, { key: p.key, spot: p, x: p.x, y: p.y, k: wide(p, s, least) / c.units })); });
     return list.sort(function (a, b) { return a.y - b.y; });
   }
   /** Printed at the size it is shown: the pen's outline never fattens. */
@@ -450,14 +464,74 @@
 
   var TURN = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 };
   /** Bob: his ring, a gold blade on the side he faces, and his cutout standing in it. h: how tall, in CSS px. */
-  function bob(g, M, V, art, h) {
-    var x = M.bob.x * V.s + V.ox, y = M.bob.y * V.s + V.oy, r = Math.max(12, h * .44), d = V.dpr;
+  function bob(g, M, V, art, h, small) {
+    var x = M.bob.x * V.s + V.ox, y = M.bob.y * V.s + V.oy, r = small || Math.max(12, h * .44), d = V.dpr, tip = small ? 8 : 13, half = small ? 6.5 : 9;
     g.setTransform(d, 0, 0, d, 0, 0);
     g.save(); g.translate(x, y); g.rotate(TURN[M.bob.facing] || 0); g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(r + 13, 0); g.lineTo(r - 1, -9); g.lineTo(r + 2.5, 0); g.lineTo(r - 1, 9); g.closePath(); g.save(); g.shadowColor = 'rgba(30,16,44,.5)'; g.shadowBlur = 3 * d; g.strokeStyle = INK; g.lineWidth = 5; g.stroke(); g.restore(); g.strokeStyle = CARD; g.lineWidth = 2.4; g.stroke(); g.fillStyle = '#ffcf3e'; g.fill(); g.restore();
+    g.beginPath(); g.moveTo(r + tip, 0); g.lineTo(r - 1, -half); g.lineTo(r + 2.5, 0); g.lineTo(r - 1, half); g.closePath(); g.save(); g.shadowColor = 'rgba(30,16,44,.5)'; g.shadowBlur = 3 * d; g.strokeStyle = INK; g.lineWidth = 5; g.stroke(); g.restore(); g.strokeStyle = CARD; g.lineWidth = 2.4; g.stroke(); g.fillStyle = '#ffcf3e'; g.fill(); g.restore();
     [[r + 1.6, INK], [r + .4, CARD], [r - 1.6, '#ffcf3e'], [r - 4, '#fff3c4']].forEach(function (q) { disc(g, x, y, q[0], q[1]); });
     if (art) Art.stand(g, art, x, y + r * .3, d, 1);
   }
 
-  window.CampaignLocalMapArt = { model: model, steps: steps, bob: bob, wide: wide, piece: piece, sprite: sprite, isCave: isCave };
+  /** The next goal: a gold pennant on a pin. The same one points from the corner map's edge. */
+  function flag(g, M, V) {
+    var by = M.bob && Math.hypot(M.bob.x - M.goal.x, M.bob.y - M.goal.y) * V.s < 26 ? 25 : 0;   // beside Bob when he stands on it, never behind him
+    g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); pennant(g, M.goal.x * V.s + V.ox + by, M.goal.y * V.s + V.oy, Math.max(1, Math.min(1.5, V.s * 6)), V.dpr);
+  }
+  function pennant(g, x, y, k, d) {
+    g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = g.lineCap = 'round';
+    function shape() { g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -21); g.lineTo(14, -16.5); g.lineTo(0, -11); }
+    g.save(); g.shadowColor = 'rgba(30,16,44,.5)'; g.shadowBlur = 3 * d; g.shadowOffsetY = 1.5 * d; shape(); g.strokeStyle = CARD; g.lineWidth = 6.4; g.stroke(); g.restore();
+    shape(); g.strokeStyle = INK; g.lineWidth = 3.4; g.stroke(); g.beginPath(); g.moveTo(0, -21); g.lineTo(14, -16.5); g.lineTo(0, -11); g.closePath(); g.fillStyle = '#ffcf3e'; g.fill();
+    disc(g, 0, 0, 2.6, INK); g.restore();
+  }
+
+  // ---- The corner map: the same drawing, pocket size --------------------------------------------------------------------
+
+  /**
+   * One place printed once for the corner map, then let out by ink a few tiles at a time as Bob walks. The ground sheet is
+   * whole and never shown as it is: lay() puts on the page only what M.known answers for, the same question the local map asks.
+   * { V, page: the canvas to copy from, jobs: small pieces of work, lay(x0, y0, x1, y1) in map px, stock: the blank paper, free() }
+   */
+  function pocket(M, s, dpr) {
+    var C = M.crop, V = { w: Math.ceil(C.w * s), h: Math.ceil(C.h * s), s: s, ox: -C.x * s, oy: -C.y * s, dpr: dpr }, least = .62, arts = {}, cave = M.kind === 'cave', L = cave && window.CampaignCaves.LOOK[M.id];
+    var ground = null, page = Book.canvas(V.w * dpr, V.h * dpr), g = page.getContext('2d'), all = Object.assign({}, M, { known: function () { return true; } }), jobs = [], stock = weave();
+    function onMap(q) { q.setTransform(dpr * s, 0, 0, dpr * s, V.ox * dpr, V.oy * dpr); }
+    function flat() { g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    function weave() {
+      var c = Book.canvas(44 * dpr, 44 * dpr), q = c.getContext('2d'), i; q.scale(dpr, dpr); q.fillStyle = cave ? mix(L.sheets[3], L.sky, .35) : '#efe0ba'; q.fillRect(0, 0, 44, 44);
+      for (i = 0; i < 9; i++) { q.strokeStyle = cave ? alpha(L.cut, .08) : i % 3 ? 'rgba(122,92,62,.13)' : 'rgba(255,255,255,.45)'; q.lineWidth = .7; q.beginPath(); q.moveTo(6 + hash(i) * 26, 4 + hash(i + 30) * 36); q.lineTo(12 + hash(i) * 26, 4 + hash(i + 30) * 36 + hash(i + 5) * 5); q.stroke(); }
+      q.strokeStyle = cave ? alpha(L.cut, .14) : 'rgba(122,92,62,.26)'; q.lineWidth = .9; q.beginPath(); q.moveTo(19.5, 22); q.lineTo(24.5, 22); q.moveTo(22, 19.5); q.lineTo(22, 24.5); q.stroke();
+      return c;
+    }
+    function art(c) { return arts[c.key + (c.state || '')] || (arts[c.key + (c.state || '')] = sprite(c, c.k, dpr)); }
+    function lay(x0, y0, x1, y1) {
+      var tiles = [Math.floor(x0 / TILE) - 2, Math.floor(y0 / TILE) - 2, Math.ceil(x1 / TILE) + 2, Math.ceil(y1 / TILE) + 2], grow = cave ? 30 : 0, inner = torn(M.ink.has, M.ink.w, M.ink.h, grow, tiles), rim = torn(M.ink.has, M.ink.w, M.ink.h, grow + (M.owned ? 8 : 15), tiles), whole = M.owned;
+      g.save(); onMap(g); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
+      flat(); g.fillStyle = stock.pattern || (stock.pattern = g.createPattern(stock, 'repeat')); g.save(); g.scale(1 / dpr, 1 / dpr); g.fillRect(0, 0, page.width, page.height); g.restore();
+      function print() { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ground, 0, 0); }
+      if (whole) { print(); flat(); g.globalAlpha = cave ? .3 : .46; g.fillStyle = cave ? L.sheets[3] : '#f4e8c8'; g.fillRect(0, 0, V.w, V.h); g.globalAlpha = 1; }
+      g.save(); onMap(g); g.fillStyle = cave ? L.cut : whole ? 'rgba(255,250,232,.85)' : CARD; if (!whole) { g.shadowColor = 'rgba(43,25,58,.5)'; g.shadowBlur = 3 * dpr; g.shadowOffsetY = 1.4 * dpr; } g.fill(rim); g.restore();
+      g.save(); onMap(g); g.clip(inner); print(); g.restore();
+      M.spots.forEach(function (p) { if (!p.main || M.known(p.x, p.y)) return; var w = wide(p, s, least), c = cave ? L.sheets : Book.STOCK[M.id]; flat(); K.trace(g, T.blob(p.x * s + V.ox, p.y * s + V.oy - w * .06, w * .62, w * .28, 4, 24)); g.strokeStyle = CARD; g.lineWidth = 3; g.stroke(); g.fillStyle = cave ? c[1] : c[0]; g.fill(); });
+      var after = null; if (M.kind === 'city') { onMap(g); after = wallStrips(g, M); }
+      standing(M, s, least).forEach(function (c) {
+        if (after && c.y > M.area.walls.y1 - 30) { onMap(g); after(); after = null; }
+        if (c.x < x0 - 400 || c.x > x1 + 400 || c.y < y0 - 60 || c.y > y1 + 560) return;
+        flat(); Art.put(g, art(c), { x: c.x * s + V.ox, y: c.y * s + V.oy }, dpr, 1, 1, 0);
+      });
+      if (after) { onMap(g); after(); }
+      g.restore();
+    }
+    jobs.push(function () { ground = Book.canvas(V.w * dpr, V.h * dpr); });
+    (cave ? caveGround(all) : M.kind === 'town' ? townGround(all, s, dpr) : M.kind === 'city' ? cityGround(all, s, dpr) : wildGround(all, s, dpr)).forEach(function (f) { jobs.push(function () { var q = ground.getContext('2d'); q.save(); onMap(q); f(q); q.restore(); }); });
+    var list = standing(M, s, least);
+    for (var i = 0; i < list.length; i += 6) jobs.push(function (from) { list.slice(from, from + 6).forEach(art); }.bind(null, i));
+    return { V: V, page: page, jobs: jobs, lay: lay, stock: stock,
+      /** Someone standing about, for the caller to draw each time. */
+      figure: function (kind) { return art({ key: '~' + kind, units: 48, box: [-28, -50, 28, 10], lit: true, k: .42, draw: function (q) { (OWN[kind] || OWN.person)(q, {}, M); } }); },
+      free: function () { [ground, page, stock].forEach(function (c) { if (c) c.width = c.height = 1; }); Object.keys(arts).forEach(function (k) { arts[k].canvas.width = 1; }); arts = {}; } };
+  }
+
+  window.CampaignLocalMapArt = { model: model, steps: steps, bob: bob, flag: flag, pocket: pocket, pennant: pennant, put: Art.put, wide: wide, piece: piece, sprite: sprite, isCave: isCave };
 })();

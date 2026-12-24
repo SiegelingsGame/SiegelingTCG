@@ -19,9 +19,12 @@
   var RANK = { landmark: 10, arena: 10, mouth: 10, signpost: 10, temple: 9, sanctuary: 9, realm: 9, gate: 8, caravan: 8, shop: 7, provisions: 7, person: 7, wild: 6, thing: 7, chest: 6, broker: 6, trader: 6, forge: 6, cave: 6, lodge: 5, home: 4, village: 4 };
   var REACH = 30;   // a finger this close to a drawing or its name means it
   var dom = null, page = null, jobs = [], frame = 0;
+  /* While the camera moves between two local maps (the Wildlands' and a cave's) the one it leaves, or could turn back to. */
+  var other = null, leaving = false;
 
   function mount(sheet) {
     if (dom && dom.sheet === sheet) return;
+    if (dom) dom.root.remove();
     var root = document.createElement('div');
     root.className = 'clm'; root.hidden = true;
     root.innerHTML = '<div class="clm-scroll" tabindex="-1"><div class="clm-map"><canvas aria-hidden="true"></canvas><div class="clm-spots" role="group"></div></div></div>';
@@ -49,20 +52,47 @@
    * @param o { sheet, run, id, name, at: a spot's key to open on, calm, flat, bob(h), where(), onPick(key, byKeyboard, again) }
    */
   function enter(o) {
-    drop(); mount(o.sheet);
+    // Turned round before the page had folded away: it is still here, printed and chosen as it was.
+    if (page && leaving && page.id === o.id && page.opts.at === o.at) { leaving = false; dom.root.inert = false; dom.root.classList.remove('is-leaving'); ask(); return true; }
+    if (o.over && page) { stash(); dom = null; }
+    else drop();
+    mount(o.sheet);
     page = { id: o.id, name: o.name, opts: o, chosen: null };
     dom.root.hidden = false; dom.root.dataset.place = o.id;
     if (!fit()) { drop(); return false; }
     centre(o.at);
-    if (o.calm) finish(); else { dom.root.classList.remove('is-in'); void dom.root.offsetWidth; dom.root.classList.add('is-in'); ask(); }
+    dom.root.classList.toggle('is-in', !!o.calm);   // reduced motion: a short fade in place of the camera
+    if (o.calm) finish(); else ask();
     return true;
+  }
+
+  // ---- Two at once ---------------------------------------------------------------------------------------------------------
+
+  function stash() { cancelAnimationFrame(frame); frame = 0; dom.root.inert = true; dom.root.classList.add('is-leaving'); other = { dom: dom, page: page, jobs: jobs }; page = null; jobs = []; }
+  /** Turn back to the map the camera was leaving. */
+  function swap() {
+    if (!other) return;
+    var was = other; stash();
+    dom = was.dom; page = was.page; jobs = was.jobs; dom.root.inert = false; dom.root.classList.remove('is-leaving'); ask();
+  }
+  /** The camera has arrived: only the map in front of the player is kept. */
+  function forget() { if (other) { other.dom.canvas.width = other.dom.canvas.height = 1; other.dom.root.remove(); other = null; } }
+
+  /**
+   * Where a named thing, or Bob ('bob'), stands on the page as it shows now, for the camera: { x, y, w, named } in sheet px.
+   * A thing this map does not show gives the middle of the page and no width: nothing is told by it.
+   */
+  function place(key) {
+    var a = key === 'bob' ? page.M.bob && { x: page.M.bob.x * page.V.s + page.V.ox, y: page.M.bob.y * page.V.s + page.V.oy + page.bobH * .13 } : page.at[key], p = key !== 'bob' && info(key), ox = dom.root.offsetLeft, oy = dom.root.offsetTop;
+    if (!a) return { el: dom.root, names: dom.spots, x: ox + page.view[0] / 2, y: oy + page.view[1] / 2, w: 0, span: page.M.crop.w * page.V.s };
+    return { el: dom.root, names: dom.spots, x: ox + a.x - dom.scroll.scrollLeft, y: oy + a.y - dom.scroll.scrollTop, w: p ? Art.wide(p, page.V.s) : page.bobH, span: page.M.crop.w * page.V.s };
   }
 
   function fit() {
     var w = Math.floor(dom.scroll.clientWidth), h = Math.floor(dom.scroll.clientHeight), o = page.opts;
     if (w < 40 || h < 40) return false;
     var spot = Region.doorstep(o.where && o.where(), page.id, { width: 1, height: 1 }), here = spot && spot.id === page.id;
-    var M = page.M = Art.model(o.run, page.id, { flat: o.flat, bob: here ? { x: spot.px, y: spot.py, facing: spot.facing } : null, near: here ? spot.near : null });
+    var M = page.M = Art.model(o.run, page.id, { flat: o.flat, goal: o.goal, bob: here ? { x: spot.px, y: spot.py, facing: spot.facing } : null, near: here ? spot.near : null });
     if (!M) return false;
     var read = READ[M.kind], edge = Math.min(14, w * .03), s = Math.max(read[0], Math.min(read[1], (w - edge * 2) / M.crop.w, (h - edge * 2) / M.crop.h));
     var mw = Math.max(w, Math.round(M.crop.w * s + edge * 2)), mh = Math.max(h, Math.round(M.crop.h * s + edge * 2)), dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -74,7 +104,9 @@
     page.tag = Math.min(w, h) < 340 ? 11 : Math.max(12, Math.min(16, 12 * Math.min(w / 380, h / 420)));
     name(); buttons();
     jobs = Art.steps(dom.canvas.getContext('2d'), M, V);
-    if (M.bob) jobs.push(function () { page.bobH = Math.max(30, Math.min(46, 160 * s)); Art.bob(dom.canvas.getContext('2d'), M, V, o.bob && o.bob(page.bobH), page.bobH); });
+    if (M.bob) page.bobH = Math.max(30, Math.min(46, 160 * s));
+    if (M.goal) jobs.push(function () { Art.flag(dom.canvas.getContext('2d'), M, V); });
+    if (M.bob) jobs.push(function () { Art.bob(dom.canvas.getContext('2d'), M, V, o.bob && o.bob(page.bobH), page.bobH); });
     jobs.push(function () { api.paints++; });
     return true;
   }
@@ -149,10 +181,13 @@
   function finish() { cancelAnimationFrame(frame); frame = 0; while (jobs.length) jobs.shift()(); if (page.opts.onSettled) page.opts.onSettled(); }
 
   function drop() {
-    cancelAnimationFrame(frame); frame = 0; jobs = [];
-    if (dom) { dom.root.hidden = true; dom.root.classList.remove('is-in'); dom.spots.textContent = ''; dom.spots.removeAttribute('aria-label'); dom.canvas.width = dom.canvas.height = 1; }
+    cancelAnimationFrame(frame); frame = 0; jobs = []; leaving = false; forget();
+    if (dom) { dom.root.hidden = true; dom.root.inert = false; dom.root.classList.remove('is-in', 'is-leaving'); dom.spots.textContent = ''; dom.spots.removeAttribute('aria-label'); dom.canvas.width = dom.canvas.height = 1; }
     page = null;
   }
+
+  /** On the way out: the page outside has the keyboard and the taps from here on. The camera, or the caller, drops it. */
+  function leave() { if (!page) return; leaving = true; dom.root.inert = true; dom.root.classList.add('is-leaving'); }
 
   function info(key) { return page ? page.M.spots.filter(function (p) { return p.key === key; })[0] || null : null; }
   function choose(key) {
@@ -189,14 +224,22 @@
   }
 
   var api = window.CampaignLocalMap = {
-    enter: enter, drop: drop, choose: choose, info: info, step: step, focus: focus, shot: shot,
+    enter: enter, leave: leave, swap: swap, forget: forget, drop: drop, place: place,
+    /** Is its ground printed, so that it can be shown? */
+    ready: function () { return !page || !jobs.some(function (j) { return j.ground; }); },
+    choose: choose, info: info, step: step, focus: focus, shot: shot,
     hurry: function () { if (page && jobs.length) finish(); },
-    refit: function () { if (!page) return; if (page.view[0] === Math.floor(dom.scroll.clientWidth) && page.view[1] === Math.floor(dom.scroll.clientHeight)) return; if (!fit()) return; centre(page.chosen); choose(page.chosen); finish(); },
+    refit: function () { if (other) { forget(); } if (!page) return; if (page.view[0] === Math.floor(dom.scroll.clientWidth) && page.view[1] === Math.floor(dom.scroll.clientHeight)) return; if (!fit()) return; centre(page.chosen); choose(page.chosen); finish(); },
+    /** Bob's cutout has arrived after the page was drawn: stand him in his ring. */
+    stand: function () { if (page && page.M.bob && !jobs.length) Art.bob(dom.canvas.getContext('2d'), page.M, page.V, page.opts.bob && page.opts.bob(page.bobH), page.bobH); },
     find: function () { if (page) centre(null, !page.opts.calm); },
     /** Has this place a local map to open? A sealed realm has none, and nothing here says so of one. */
     has: function (run, id) { if (Art.isCave(id) || id === 'sanctuary' || id === 'wildlands') return true; var l = ((run && run.lands) || []).filter(function (q) { return q.id === id; })[0]; return !!(l && (l.unlocked || l.rallied)); },
     isCave: Art.isCave,
-    isOpen: function () { return !!page; }, id: function () { return page && page.id; }, chosen: function () { return page && page.chosen; }, model: function () { return page && page.M; }, view: function () { return page && page.V; },
+    /** The other map of the two the camera is between, or null. It answers place() as this one does. */
+    under: function () { return other && { id: other.page.id, place: function (key) { var was = [dom, page]; dom = other.dom; page = other.page; var q = place(key); dom = was[0]; page = was[1]; return q; } }; },
+    at: function () { return page && page.opts.at; },
+    isOpen: function () { return !!page && !leaving; }, there: function () { return !!page; }, id: function () { return page && page.id; }, chosen: function () { return page && page.chosen; }, model: function () { return page && page.M; }, view: function () { return page && page.V; },
     paints: 0, frames: 0   // counted for the browser check: a page at rest draws nothing
   };
 })();

@@ -529,9 +529,7 @@
         var ow = state.overworld, a = ow && ow.area, p = ow && ow.player;
         if (!a || !p || a.indoor && !a.cave) return null;
         if (window.CampaignWalked) window.CampaignWalked.step(ow.token, a, p.x, p.y);   // the ground under him is on the map he opens
-        return { id: a.id, x: p.x / a.width, y: p.y / a.height, px: p.x, py: p.y, facing: p.facing, near: (a.actors || []).filter(function (n) { return !n.portal && !n.doorway && !n.villageGate && n.act !== 'cave-chest'; }).map(function (n) {
-          var at = ow.actorPosition(n); return { name: n.label, kind: n.card ? 'wild' : n.objective ? 'thing' : 'person', x: at.x, y: at.y };
-        }).filter(function (n) { return Math.hypot(n.x - p.x, n.y - p.y) <= 280; }) };
+        return { id: a.id, x: p.x / a.width, y: p.y / a.height, px: p.x, py: p.y, facing: p.facing, near: ow.standingNear() };
       },
       flat: function () { return !(state.overworld && state.overworld.hd); },
       travel: function (id) {
@@ -577,9 +575,9 @@
     if (story.questOneComplete) {
       var outer = (story.outerKnight || {}).name || 'your Outer Knight';
       if (story.outerNext === 'TRAINING') return { id: 'wildlands', text: 'Drive the raiders out of the Wildlands caves (' + (story.trainingCaves || 0) + '/' + (story.trainingCavesNeeded || 2) + ').' };
-      if (story.outerNext === 'MEET') return { id: 'sanctuary', text: 'Meet ' + outer + ' by the Sanctuary fountain.' };
+      if (story.outerNext === 'MEET') return { id: 'sanctuary', spot: 'fountain', text: 'Meet ' + outer + ' by the Sanctuary fountain.' };
       if (story.outerNext === 'SIEGE' || story.outerNext === 'ARENA') return { id: 'sanctuary', text: 'Pass the Outer trials in Sanctuary City (' + (story.outerTrials || 0) + '/' + ((story.outerTrialList || []).length || 4) + ').' };
-      if (story.outerNext === 'CEREMONY') return { id: 'sanctuary', text: 'Your knighting awaits at the Sanctuary Arena.' };
+      if (story.outerNext === 'CEREMONY') return { id: 'sanctuary', spot: 'arena', text: 'Your knighting awaits at the Sanctuary Arena.' };
       // Every Act 2 beat is held in Sanctuary City (CampaignService.advanceAct2).
       if (story.actOneComplete && (story.act2 || {}).next && story.act2.next !== 'DONE') return { id: 'sanctuary', text: 'Your next chapter waits in Sanctuary City.' };
       return run.akharUnlocked ? { id: 'sanctuary', text: 'Challenge Raidlord Akhar from the Sanctuary.' } : null;
@@ -1600,7 +1598,13 @@
     var city = run.area && run.area !== 'wildlands' && run.area !== 'sanctuary';
     show(city ? 'land' : 'world');
     releaseTitleSong();
-    if (!state.overworld) state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
+    if (!state.overworld) {
+      state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
+      if (PaperMap) {   // the corner map is the same map: one goal for both, and a tap opens the page it was cut from
+        state.overworld.goalIn = function (id) { return PaperMap.goalIn(state.overworld.run, id); };
+        state.overworld.onMap = function (corner) { PaperMap.open(false, corner); };
+      }
+    }
     var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
     state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run), options);
     state.arrival = null;

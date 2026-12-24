@@ -13,7 +13,7 @@
   'use strict';
   var TILE = 40, PREFIX = 'sieglingsCampaignWalked:', RUNS = 3, WAIT = 2000;
   var SEES = { wildlands: 7, cave: 4.6, town: 5 };   // how far Bob sees, in tiles: 7 is what the corner map has always used
-  var book = null, dirty = false, timer = 0, was = '';
+  var book = null, dirty = false, timer = 0, was = '', stamp = 0;
 
   function encode(bits) { var s = ''; for (var i = 0; i < bits.length; i++) s += String.fromCharCode(bits[i]); return btoa(s); }
   function decode(text, bytes) {
@@ -45,7 +45,7 @@
     Object.keys(book.areas).forEach(function (id) { var a = book.areas[id]; areas[id] = { w: a.w, h: a.h, b: encode(a.bits) }; });
     var text = JSON.stringify({ v: 1, t: Date.now(), areas: areas });
     try { if (!localStorage.getItem(key)) prune(RUNS - 1); localStorage.setItem(key, text); }
-    catch (e) { try { prune(0); localStorage.setItem(key, text); } catch (e2) { /* full or blocked: this visit only */ } }
+    catch (e) { try { prune(0); localStorage.setItem(key, text); } catch (e2) { dirty = true; /* full or blocked: tried again with the next steps, and on leaving */ } }
   }
   function prune(keep) {
     var list = [], i, k, t;
@@ -84,6 +84,7 @@
       a.bits[i >> 3] |= 1 << (i & 7); fresh = true;
     }
     if (!fresh) return;
+    stamp++;
     dirty = true;
     if (!timer) timer = setTimeout(flush, WAIT);
   }
@@ -99,6 +100,8 @@
 
   root.CampaignWalked = {
     TILE: TILE, step: step, flush: flush, pad: pad, mapped: mapped, PREFIX: PREFIX,
+    /** Goes up by one whenever new ground is inked: a drawing made at the same number is still true. */
+    stamp: function () { return stamp; },
     /** What is known of one place: { w, h, has(tx, tz), any }. Tiles count from the outskirts' corner. */
     of: function (token, area) { var a = record(token, area); return { w: a.w, h: a.h, any: a.bits.some(function (b) { return b; }), has: function (x, z) { return has(a, x, z); } }; }
   };

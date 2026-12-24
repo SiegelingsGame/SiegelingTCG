@@ -3,8 +3,10 @@
 .clm { position: absolute; inset: 0; overflow: hidden; border-radius: 5px; box-shadow: 0 0 0 2px var(--cpm-ink), 0 0 0 4px #fff8e6, 0 7px 16px rgba(24, 14, 36, .55); margin: 5px; background: #efe0ba; }
 .cpm.is-local .crm { visibility: hidden; }   /* the regional page lies underneath: not to be read or reached through */
 .clm[hidden] { display: none; }
-.clm.is-in { animation: clm-in .22s ease-out both; }
-@keyframes clm-in { from { opacity: 0; transform: scale(.94); } }
+.clm.is-in, .crm.is-in { animation: clm-in .18s linear both; }   /* reduced motion only: a short fade, no movement */
+@keyframes clm-in { from { opacity: 0; } }
+.clm.is-leaving, .crm.is-leaving, .crm.is-leaving * { pointer-events: none; }
+.cmc-carry { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity; }
 .clm-scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }
 .clm-scroll::-webkit-scrollbar { display: none; }
 .clm-scroll:focus { outline: none; }
@@ -22,4 +24,7 @@
 .clm-spot[aria-pressed="true"] { box-shadow: 0 0 0 2.5px #ffd45e, 0 0 0 4px var(--cpm-ink); }
 .clm-spot[aria-pressed="true"] .clm-tag { background: #ffd45e; color: var(--cpm-ink); box-shadow: 0 0 0 2.5px #fff8e6, 0 3px 8px rgba(30, 14, 44, .55); z-index: 1; }
 .cpm .clm-spot:focus-visible { outline: 3px solid #fff8e6; outline-offset: 0; box-shadow: 0 0 0 6px var(--cpm-ink); z-index: 2; }
-@media (prefers-reduced-motion: reduce) { .clm.is-in { animation: none; } }
+/* On the way back to the world map its names come up with it, not all at once. */
+.cpm.is-returning .cpm-places { animation: cpm-names .3s ease-in both; }
+@keyframes cpm-names { from { opacity: 0; } 40% { opacity: 0; } }
+.cpm.is-from-corner .cpm-sheet { overflow: visible; z-index: 3; }   /* it comes from outside the sheet */

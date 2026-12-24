@@ -616,6 +616,7 @@
       this.bobSheet.src = '/img/sprites/squire-bob/adventure-frames.png';
       this.observer = new ResizeObserver(() => this.invalidate());
       this.observer.observe(this.root);
+      this.corner = window.CampaignCornerMap ? window.CampaignCornerMap.mount(this) : null;
       this.bindInput();
     }
 
@@ -652,6 +653,7 @@
       if (changedArea && arrival && !this.skipTerrain) this.freeBob();   // the 3D map asks once its own scene stands
       this.root.classList.toggle('is-indoors', !!next.indoor);
       this.token = run.token;
+      this.run = run;
       this.follower = follower;
       this.roamers = next.actors.filter(actor => actor.roam);
       if (this.encounterDistance == null || changedArea) this.resetEncounterDistance();
@@ -727,6 +729,15 @@
       void say.offsetWidth;   // restart the rise for every new line
       say.classList.add('is-up');
       this.sayTimer = setTimeout(() => this.hideSay(), Math.min(14000, 4500 + message.length * 45));
+    }
+
+    /** Who and what stands close enough for Bob's maps: [{ name, kind, x, y }] in map px. Doors and chests are places, not people. */
+    standingNear() {
+      const p = this.player;
+      return (this.area.actors || []).filter(n => !n.portal && !n.doorway && !n.villageGate && n.act !== 'cave-chest').map(n => {
+        const at = this.actorPosition(n);
+        return { name: n.label, kind: n.card ? 'wild' : n.objective ? 'thing' : 'person', x: at.x, y: at.y };
+      }).filter(n => Math.hypot(n.x - p.x, n.y - p.y) <= 280);
     }
 
     hideSay() {
@@ -1316,7 +1327,7 @@
       visible.sort((a, b) => a.y - b.y).forEach(actor => this.paintActor(ctx, actor));
       ctx.restore();
       this.placeLabels(visible, x, y, scale);
-      if (!this.area.indoor && !document.documentElement.classList.contains('cm-no-minimap')) this.paintMinimap(ctx, width);
+      if (this.corner) this.corner.update();
     }
 
     paintActor(ctx, actor) {
@@ -1467,26 +1478,6 @@
         ctx.fill();
         if (icon) ctx.drawImage(icon, x - 11, y - 27, 22, 22);
       }
-    }
-
-    paintMinimap(ctx, width) {
-      const x = width - 103;
-      const y = Math.max(78, this.root.querySelector('.cm-road-hud').offsetHeight + 8);
-      const sx = 88 / this.area.width;
-      const sy = 65 / this.area.height;
-      ctx.fillStyle = '#182528db';
-      ctx.fillRect(x, y, 88, 65);
-      ctx.strokeStyle = '#cfac7b';
-      ctx.lineWidth = 2;
-      this.area.roads.forEach(road => {
-        ctx.beginPath();
-        road.forEach(([u, v], i) => i ? ctx.lineTo(x + u * sx, y + v * sy) : ctx.moveTo(x + u * sx, y + v * sy));
-        ctx.stroke();
-      });
-      ctx.fillStyle = '#fff3ae';
-      ctx.beginPath();
-      ctx.arc(x + this.player.x * sx, y + this.player.y * sy, 3.5, 0, 2 * Math.PI);
-      ctx.fill();
     }
 
     snapshot() {
