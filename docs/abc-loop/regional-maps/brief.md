@@ -63,3 +63,10 @@ pop-up maps, how games move between map levels, landmark hierarchy, label densit
 
 ## Pass bar
 C scores above 95/100. Safety stop at 5 rounds.
+
+## Orchestrator's working defaults after A, round 1 (the owner can change any of them)
+- Tokens M, Q, R, P, X, B and hamlets T, U are unnamed scenery. Discovery banners in the walking view are left alone.
+- Sealed pages hide the temple's name too.
+- Knights without a settled name are "SiegeKnight".
+- The "Rival Arena" sentence is wrong on the map's own slip, so correct it there, since this work rewrites that slip. Leave the Quests tray.
+- One tap opens the page.
