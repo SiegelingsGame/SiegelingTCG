@@ -1,3 +1,7 @@
+- December 24, 2026 — Regional maps, stage 1: tapping a place on the World Map now opens its own pop-up page in the same book. Rootwild (open and rallied) and Sanctuary City are drawn in full; sealed realms show one shared press-out sheet that is never given the run; the other twelve open pages use a plain town kit for now. Landmarks can be tapped to read about them, Back folds the page into its island, and Travel stays on the dock. The slip no longer sends players to a "Rival Arena" that does not exist. New `campaign-region-map.js` v1, `campaign-region-map-art.js` v1 and `campaign-region-map.css` v1; `campaign-paper-map.js`, its art and its CSS v4, `campaign-adventure-map.js` v48, `campaign.js` v74.
+
+  Verified with a new `tests/campaign-region-map-check.cjs` (what is listed, no leaks from sealed realms, overlap and 44px targets on all fourteen pages at six sizes, travel mid-opening, keyboard, rest and rotation), each check broken on purpose to prove it can fail, plus the paper-map check, where a tap now opens a page and the checks were changed to match. Screenshots at 390x844, 320x568, 844x390 and 1920x1080 are in `docs/abc-loop/regional-maps/shots/`.
+
 - December 24, 2026 — Adventure menu order: Squire moves to the top right, CoDex to the bottom left and Journal beside it, so the rows read SiegelinQ, ArenaTeam, SiegeSquad, Squire and CoDex, Journal, Music, Settings. `campaign.js` v73.
 
   Verified with `tests/campaign-siegelinq-check.cjs` (order, every panel and fit at seven sizes) and `campaign-legendary-pages-check.cjs`.
