@@ -1017,7 +1017,7 @@
   function partyPip(m) {
     var el = color(m.element);
     var hp = Number(m.maxHp) > 0 ? Math.max(0, Math.min(100, Math.round(Number(m.hp) / Number(m.maxHp) * 100))) : 100;
-    return '<span class="sg-exp-pip' + (m.alive === false ? ' is-down' : '') + '" style="--el:' + el + '">' +
+    return '<span class="sg-exp-pip' + (m.alive === false ? ' is-down' : '') + '"' + tapCard(m.sourceCardId, m.name) + ' style="--el:' + el + '">' +
       (m.artUrl ? '<img src="' + esc(m.artUrl) + '" alt="" loading="lazy">' : '<i class="sg-exp-pip-blank"></i>') +
       (m.level != null ? '<b class="sg-exp-lv">' + esc(m.level) + '</b>' : '') +
       '<i class="sg-exp-hp"><u style="width:' + hp + '%"></u></i>' +
@@ -1036,7 +1036,7 @@
     return '<article class="sg-exp" style="--el:' + color(el) + '">' +
       '<div class="sg-exp-bg" style="background-image:url(\'' + land(el) + '\')"></div>' +
       '<div class="sg-exp-veil"></div>' +
-      (knight.artUrl ? '<div class="sg-exp-knight"><img src="' + esc(knight.artUrl) + '" alt="" loading="lazy"></div>' : '') +
+      (knight.artUrl ? '<div class="sg-exp-knight"' + tapCard(knight.id, knight.name) + '><img src="' + esc(knight.artUrl) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="sg-exp-body">' +
         '<span class="sg-exp-kicker">' + esc(run.slotLabel || 'Siege Expedition') + '</span>' +
         '<h4>' + esc(landName) + '</h4>' +
@@ -1469,6 +1469,13 @@
   // the scene's first tagged card, else none. Not byId: that falls back to the first
   // card in the catalog (Applehead), which captioned every untagged scene with it.
   function knownCard(id) { return byIdIn(ALL_CARDS, id) || byIdIn(CARDS, id); }
+  /* Attributes for anything that shows a card outside the binder: a tap (or
+     Enter) opens the same card tray everywhere (mountSheet). Empty for a card
+     the catalog does not have, so nothing looks tappable that would not open. */
+  function tapCard(id, name) {
+    var card = id && knownCard(id);
+    return card ? ' data-card="' + esc(card.id) + '" role="button" tabindex="0" aria-label="View ' + esc(name || card.name) + '"' : '';
+  }
   function stageCard(piece) {
     return stageCards(piece)[0] || null;
   }
@@ -2061,7 +2068,8 @@
       // The header bar is outside the stage, so it takes the accent itself.
       if (stageBar) stageBar.style.setProperty('--el', color(card && card.element));
       caption.innerHTML = '<strong>' + esc(piece.title) + '</strong>' +
-        '<span>' + esc(cast.map(function (c) { return c.name; }).concat(piece.place ? [piece.place] : []).join(' · ')) + '</span>';
+        '<span>' + cast.map(function (c) { return '<b' + tapCard(c.id, c.name) + '>' + esc(c.name) + '</b>'; })
+          .concat(piece.place ? [esc(piece.place)] : []).join(' · ') + '</span>';
       var d = '';
       for (var k = 0; k < rotation.length; k++) d += '<i class="' + (k === idx ? 'on' : '') + '"></i>';
       dots.innerHTML = d;
@@ -4610,7 +4618,7 @@
     return {
       title: title,
       items: withArt.map(function (c) {
-        return '<span class="sg-gpennant-face" style="--el:' + color(c.element) + ';--rar:' + rarityColor(c.rarity) + '">' +
+        return '<span class="sg-gpennant-face"' + tapCard(c.id, c.name) + ' style="--el:' + color(c.element) + ';--rar:' + rarityColor(c.rarity) + '">' +
           '<img src="' + esc(c.cardArtUrl) + '" alt="" loading="lazy"><em>' + esc(c.name) + '</em></span>';
       }).join('')
     };
@@ -4635,7 +4643,7 @@
         var src = KNIGHT_ART[k.id] ? knightArt(k.id, true)
           : visual && visual.artThumbSrc ? visual.artThumbSrc(k.cardArtUrl, 160) : k.cardArtUrl;
         var pos = KNIGHT_ART[k.id] ? ' style="object-position:' + esc(KNIGHT_ART[k.id].pos) + '"' : '';
-        return '<span class="sg-gpennant-face" style="--el:' + color(k.element) + ';--rar:' + rarityColor(k.rarity) + '">' +
+        return '<span class="sg-gpennant-face"' + tapCard(k.id, k.name) + ' style="--el:' + color(k.element) + ';--rar:' + rarityColor(k.rarity) + '">' +
           '<img src="' + esc(src) + '" alt="" loading="lazy"' + pos + '><em>' + esc(k.name) + '</em></span>';
       }).join('')
     };
@@ -5475,7 +5483,11 @@
       : SHEET_TABS;
   }
 
-  function cardSheetMarkup(card, opts) {
+  /* `simple` is the view a tap opens anywhere outside the binder: the card, its
+     description, Health and Speed, with the evolution line as a small tab. It is
+     kept short on purpose: Full details swaps in the binder's own view, with the
+     moves, modes and finishes. */
+  function cardSheetMarkup(card, opts, simple) {
     var notches = notchRing(card);
     var description = cardFaceText(card);
     var tabs = sheetTabsFor(card);
@@ -5498,19 +5510,23 @@
             '</div>' +
             peek +
           '</div>' +
-          '<div class="sg-sheet-stats is-tight">' + (knight
+          '<div class="sg-sheet-stats is-tight' + (knight ? ' is-knight' : '') + '">' + (knight
             // A knight has no Health, Speed or row - it never takes the board -
             // so its slots carry what does vary between knights.
             ? '<div><span>Tier</span><b>' + esc(card.tier || 'Knight') + '</b></div>' +
               '<div><span>Level</span><b>' + esc(card.owned && card.level ? card.level : '\u2014') + '</b></div>' +
-              '<div><span>Active</span><b>' + (card.active ? (card.oncePerGame ? '1/game' : '1/turn') : '\u2014') + '</b></div>'
-            : '<div><span>HP</span><b>' + esc(card.health == null ? '\u2014' : card.health) + '</b></div>' +
-              '<div><span>SPD</span><b>' + esc(card.speed == null ? '\u2014' : card.speed) + '</b></div>' +
-              '<div><span>Row</span><b>' + esc(card.preferredRow ? title(card.preferredRow) : '\u2014') + '</b></div>') +
+              (simple ? '' : '<div><span>Active</span><b>' + (card.active ? (card.oncePerGame ? '1/game' : '1/turn') : '\u2014') + '</b></div>')
+            : faceType !== 'SIEGLING' ? ''
+            : '<div><span>' + (simple ? 'Health' : 'HP') + '</span><b>' + esc(card.health == null ? '\u2014' : card.health) + '</b></div>' +
+              '<div><span>' + (simple ? 'Speed' : 'SPD') + '</span><b>' + esc(card.speed == null ? '\u2014' : card.speed) + '</b></div>' +
+              (simple ? '' : '<div><span>Row</span><b>' + esc(card.preferredRow ? title(card.preferredRow) : '\u2014') + '</b></div>')) +
           '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="sg-sheet-tabs' + (tabs.length > 3 ? ' is-four' : '') + '" role="tablist">' + tabs.map(function (t, i) {
+      (simple ? '<div class="sg-sheet-panels"><div class="sg-sheet-panel">' +
+        '<p class="sg-sheet-note">' + esc((knight ? card.description || card.passive : description) || 'No description yet.') + '</p>' +
+        '</div></div>'
+      : '<div class="sg-sheet-tabs' + (tabs.length > 3 ? ' is-four' : '') + '" role="tablist">' + tabs.map(function (t, i) {
         return '<button class="sg-sheet-tab' + (i === 0 ? ' on' : '') + '" type="button" role="tab" ' +
           'aria-selected="' + (i === 0) + '" data-sheet-tab="' + t[0] + '">' + esc(t[1]) + '</button>';
       }).join('') + '</div>' +
@@ -5535,8 +5551,7 @@
             '</div>'
           : '') +
       '</div>' +
-      holoBlock(card, opts) +
-      sheetActions(card, opts);
+      holoBlock(card, opts));
   }
 
   /* ---------- card finishes ----------
@@ -5698,24 +5713,16 @@
     return step && isOwned && isOwned(card) ? step : null;
   }
 
-  /* The sheet's two actions are the shield FAB's flanks (shield-navigation.css):
-     the finish to buy on the left - or Close when there is none, so the S is
-     always flanked - and the deck builder on the right in gold. */
-  function sheetActions(card, opts) {
-    var step = holoStepFor(card, opts);
-    var left;
-    if (step) {
-      var balance = Number(opts.live.remnants);
-      var short = isFinite(balance) && balance < step.cost;
-      left = '<button class="sn-flank is-left is-holo sg-sheet-holo-btn" type="button" data-holo-buy="' + esc(card.id) + '"' +
-        ' aria-label="' + esc(step.label + ' \u00b7 ' + step.cost.toLocaleString() + ' remnants') + '" title="' + esc(step.label) + '"' +
-        ' data-holo-tier="' + step.tier + '" data-holo-cost="' + step.cost + '"' + (short ? ' disabled' : '') + '>' +
-        holoButtonLabel(step) + '</button>';
-    } else {
-      left = '<button class="sn-flank is-left" type="button" data-sheet-close>Close</button>';
-    }
-    return '<div class="sg-sheet-actions">' + left +
-      '<a class="sn-flank is-right is-gold sg-sheet-cta" href="/deck-builder" data-screen="builder">Use in a deck</a>' +
+  /* The tray's wings, the same pair on every screen: Full details from the simple
+     view, then Use in a deck from the full one. The deck builder is already
+     where that goes, so there it reads the card instead. */
+  function sheetDockMarkup(screen) {
+    return '<div class="sn-dock sg-cdock" data-card-dock>' +
+      '<button class="sn-flank is-left is-gold sg-pwing" type="button" data-sheet-full>Full details</button>' +
+      (screen === 'builder'
+        ? '<button class="sn-flank is-left sg-pwing" type="button" data-sheet-deep data-sheet-zoom>Full card</button>'
+        : '<a class="sn-flank is-left sg-pwing" data-sheet-deep href="/deck-builder" data-screen="builder">Use in a deck</a>') +
+      '<button class="sn-flank is-right sg-pwing sg-pwing-back" type="button" data-sheet-close>Close</button>' +
     '</div>';
   }
 
@@ -5732,7 +5739,12 @@
       out += '<p class="sg-sheet-holo-note" data-holo-note>' + (known
           ? (short ? 'You have ' + balance.toLocaleString() + ' remnants. Duplicates and wins earn more.'
                    : 'You have ' + balance.toLocaleString() + ' remnants.')
-          : '') + '</p>';
+          : '') + '</p>' +
+        '<button class="sg-sheet-holo-btn" type="button" data-holo-buy="' + esc(card.id) + '"' +
+          ' aria-label="' + esc(step.label + ' \u00b7 ' + step.cost.toLocaleString() + ' remnants') + '" title="' + esc(step.label) + '"' +
+          ' data-holo-tier="' + step.tier + '" data-holo-cost="' + step.cost + '"' + (short ? ' disabled' : '') + '>' +
+          holoButtonLabel(step) + '</button>';
+      out = out.replace('<p class="sg-sheet-holo-note"', '<div class="sg-sheet-holo-buy"><p class="sg-sheet-holo-note"') + '</div>';
     }
     return out + '</div>';
   }
@@ -6151,8 +6163,6 @@
       if (onSheet) sheetCard.setAttribute('data-version', version);
       var block = sheetCard.querySelector('.sg-sheet-holo');
       if (block) block.outerHTML = holoBlock(card, opts, version);
-      var actions = sheetCard.querySelector('.sg-sheet-actions');
-      if (actions) actions.outerHTML = sheetActions(card, opts);
       playHoloTwirl(face, versionFace(card, version), null, isGoldKey(tier));
     });
   }
@@ -6192,7 +6202,7 @@
 
   // One sheet host per screen; any tile with data-card opens it.
   function sheetHost() {
-    return '<div class="sg-sheet" data-sheet><div class="sg-sheet-card" data-sheet-card></div></div>' +
+    return '<div class="sg-sheet" data-sheet role="dialog" aria-label="Card details"><div class="sg-sheet-card" data-sheet-card></div></div>' +
       '<div class="sg-zoom" data-zoom tabindex="-1" hidden>' +
         '<button class="sg-zoom-scrim" type="button" data-zoom-close aria-label="Close full screen card"></button>' +
         '<div class="sg-zoom-stage" data-zoom-stage></div>' +
@@ -6300,6 +6310,7 @@
 
     function close() {
       zoom.classList.remove('open');
+      document.body.classList.remove('sg-zoomed');
       zoom.hidden = true;
       stage.innerHTML = '';
       mover = obj = null;
@@ -6321,6 +6332,7 @@
       build();
       zoom.hidden = false;
       zoom.classList.add('open');
+      document.body.classList.add('sg-zoomed');
       var closer = zoom.querySelector('.sg-zoom-close');
       if (closer) closer.focus({ preventScroll: true });
       window.requestAnimationFrame(function () { layout(true); });
@@ -6476,24 +6488,70 @@
     return { open: open, close: close, isOpen: function () { return zoom.classList.contains('open'); } };
   }
 
+  /* The card tray: the binder's card view, rising from the shield FAB on every
+     hub screen, as the Arena's Card View does in battle. While it is up its own
+     wings stand in for the screen's, and the FAB is the S: a tap puts the tray
+     away and opens the main navigation. */
+  var cardTray = { close: null, sheet: null };
+  function onCardFab(state) {
+    if (state.shieldOpen || !cardTray.close) return false;
+    cardTray.close();
+    setSiegelingsFace(false);
+    return false;
+  }
+  function raiseCardTray(sheet, close) {
+    if (bfab.open) closeBinderTray(false);
+    if (pfab.open) closePlayerTray(false);
+    if (hfab.open) closeHelpTray(false);
+    cardTray.sheet = sheet;
+    cardTray.close = close;
+    document.body.classList.add('sg-ctray');
+    if (!hubShield) return;
+    hubShield.setPrimaryClickHandler(onCardFab);
+    setSiegelingsFace(true);
+  }
+  function lowerCardTray() {
+    if (!cardTray.close) return;
+    cardTray.close = cardTray.sheet = null;
+    document.body.classList.remove('sg-ctray', 'sg-zoomed');
+    if (!hubShield) return;
+    hubShield.setPrimaryClickHandler(null);
+    // Hands the FAB back to the screen's own menu, on the screens that have one.
+    syncProfileFab();
+  }
+
+  // Every screen gets the tray (render); screens that also need `open` call
+  // this first and get the same one back.
   function mountSheet(app, opts) {
+    if (app.sgOpenCard) return app.sgOpenCard;
+    // A re-render replaces the screen, and the tray went with it.
+    lowerCardTray();
+    if (!app.querySelector('[data-sheet]')) app.insertAdjacentHTML('beforeend', sheetHost());
     var sheet = app.querySelector('[data-sheet]');
-    if (!sheet) return null;
+    sheet.insertAdjacentHTML('beforeend', sheetDockMarkup(app.getAttribute('data-screen')));
     var sheetCard = sheet.querySelector('[data-sheet-card]');
     var zoom = mountZoom(app, opts);
     var opener = null;
     var swipe = null;
     function close() {
       sheet.classList.remove('open');
+      if (cardTray.sheet === sheet) lowerCardTray();
       if (swipe) swipe.resetDrag();
       if (zoom) zoom.close();
       if (opener && opener.isConnected) opener.focus({ preventScroll: true });
     }
-    function open(card, tab) {
+    // The binder is where the full view lives, so its own cards open straight to it.
+    var startFull = app.getAttribute('data-screen') === 'collection';
+    function open(card, tab, full) {
       if (!card) return;
+      full = Boolean(full || tab || startFull);
+      sheet.setAttribute('data-view', full ? 'full' : 'simple');
+      sheet.querySelector('[data-sheet-full]').hidden = full;
+      sheet.querySelector('[data-sheet-deep]').hidden = !full;
       if (swipe) swipe.resetDrag();
-      opener = document.activeElement;
-      sheetCard.innerHTML = cardSheetMarkup(card, opts);
+      // Stepping along an evolution line reopens in place: keep the first opener.
+      if (!sheet.classList.contains('open')) opener = document.activeElement;
+      sheetCard.innerHTML = cardSheetMarkup(card, opts, !full);
       sheetCard.setAttribute('data-zoom-card', String(card.id == null ? '' : card.id));
       sheetCard.setAttribute('data-version', bestVersion(card));
       sheetCard.setAttribute('data-mode', 'arena');
@@ -6518,11 +6576,24 @@
         });
       }
       sheet.classList.add('open');
+      raiseCardTray(sheet, close);
       sheetCard.querySelector('.sg-sheet-dismiss').focus({ preventScroll: true });
     }
     sheet.addEventListener('click', function (e) {
-      if (e.target === sheet || e.target.closest('.sg-sheet-dismiss')) close();
+      if (e.target === sheet || e.target.closest('.sg-sheet-dismiss, [data-sheet-close]')) { close(); return; }
+      if (e.target.closest('[data-sheet-full]')) { open(knownCard(sheetCard.getAttribute('data-zoom-card')), null, true); return; }
+      // The full view's own tabs answer this one; the simple view has none yet.
+      if (e.target.closest('[data-sheet-goto]') && sheet.getAttribute('data-view') === 'simple') {
+        open(knownCard(sheetCard.getAttribute('data-zoom-card')), 'evolution', true);
+        return;
+      }
+      if (e.target.closest('[data-sheet-zoom]')) openZoom(sheetCard.querySelector('.sg-sheet-face'));
     });
+    function openZoom(face) {
+      if (!face || !zoom) return;
+      zoom.open(knownCard(sheetCard.getAttribute('data-zoom-card')), face.querySelector('.sg-card-tile') || face,
+        sheetCard.getAttribute('data-version') || 'STANDARD');
+    }
     // The face inside the sheet opens the card full screen. It sits inside the
     // sheet, so the gallery's own [data-card] delegation deliberately skips it.
     function paintSheetFace(card) {
@@ -6550,7 +6621,6 @@
         else paintSheetFace(vCard);
         return;
       }
-      if (e.target.closest && e.target.closest('[data-sheet-close]')) { close(); return; }
       var holoBtn = e.target.closest ? e.target.closest('[data-holo-buy]') : null;
       if (holoBtn) {
         if (!holoBtn.disabled) buyHoloFinish(app, opts || {}, sheetCard, holoBtn);
@@ -6567,14 +6637,10 @@
         // line from the Evolution tab and landing back on Arena each time makes
         // the line unbrowsable.
         var from = sheetCard.querySelector('.sg-sheet-tab.on');
-        if (target) open(target, from ? from.getAttribute('data-sheet-tab') : null);
+        if (target) open(target, from ? from.getAttribute('data-sheet-tab') : null, true);
         return;
       }
-      var face = e.target.closest ? e.target.closest('.sg-sheet-face') : null;
-      if (!face || !zoom) return;
-      var id = sheetCard.getAttribute('data-zoom-card');
-      zoom.open(byIdIn(ALL_CARDS, id) || byId(id), face.querySelector('.sg-card-tile') || face,
-        sheetCard.getAttribute('data-version') || 'STANDARD');
+      openZoom(e.target.closest ? e.target.closest('.sg-sheet-face') : null);
     });
     app.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || e.sgEscapeHandled) return;
@@ -6591,8 +6657,17 @@
     app.addEventListener('click', function (e) {
       var host = e.target.closest ? e.target.closest('[data-card]') : null;
       if (!host || sheet.contains(host)) return;
-      open(byIdIn(ALL_CARDS, host.getAttribute('data-card')) || byId(host.getAttribute('data-card')));
+      open(knownCard(host.getAttribute('data-card')));
     });
+    app.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      // Buttons and links already turn the key into a click.
+      var host = e.target;
+      if (!host.hasAttribute || !host.hasAttribute('data-card') || /^(BUTTON|A)$/.test(host.tagName)) return;
+      e.preventDefault();
+      host.click();
+    });
+    app.sgOpenCard = open;
     return open;
   }
 
@@ -7351,7 +7426,10 @@
         });
         stackMode = false;
         slots.forEach(function (btn) {
-          paintFace(btn, cards[Number(btn.getAttribute('data-flip'))]);
+          var pulled = cards[Number(btn.getAttribute('data-flip'))];
+          paintFace(btn, pulled);
+          // Laid out, a tap no longer deals the next card, so it opens this one.
+          if (knownCard(pulled.id)) btn.setAttribute('data-card', pulled.id);
           btn.classList.remove('is-stack-gone');
         });
         stage.className = 'sg-gacha-stage is-grid' + (slots.length > 5 ? ' is-bulk' : '');
@@ -9878,7 +9956,7 @@
     var href = '/room/' + encodeURIComponent(code);
     return '<article class="sg-lt' + (tour ? ' is-tour' : '') + (full ? ' is-full' : '') + '" style="--el:' + color(lead && lead.element) + '">' +
       '<div class="sg-lt-bg" style="background-image:url(\'' + land(lead && lead.element) + '\')"></div>' +
-      (lead ? '<div class="sg-lt-art"><img ' + artAttrs(lead.cardArtUrl) + ' alt="" loading="lazy"></div>' : '') +
+      (lead ? '<div class="sg-lt-art"' + tapCard(lead.id, lead.name) + '><img ' + artAttrs(lead.cardArtUrl) + ' alt="" loading="lazy"></div>' : '') +
       '<div class="sg-lt-veil"></div>' +
       '<div class="sg-lt-body">' +
         '<span class="sg-lt-tag">' + esc(tour || 'Open 1v1') + '</span>' +
@@ -10190,14 +10268,14 @@
     return '<div class="sg-ev-bg" style="background-image:url(\'' + land(el) + '\')"></div>' +
       '<div class="sg-ev-veil"></div>' +
       // A card with no art yet still stands there, as its element's emblem.
-      (f.artUrl ? '<div class="sg-ev-feature"><img ' + artAttrs(f.artUrl) + ' alt="' + esc(f.name) + '"></div>'
-        : f.element ? '<div class="sg-ev-feature is-emblem"><img src="' + esc(icon(f.element)) + '" alt=""></div>' : '') +
+      (f.artUrl ? '<div class="sg-ev-feature"' + tapCard(f.id, f.name) + '><img ' + artAttrs(f.artUrl) + ' alt="' + esc(f.name) + '"></div>'
+        : f.element ? '<div class="sg-ev-feature is-emblem"' + tapCard(f.id, f.name) + '><img src="' + esc(icon(f.element)) + '" alt=""></div>' : '') +
       '<div class="sg-ev-body">' +
         '<span class="sg-ev-kicker">Daily Battle · <b data-ev-daily-clock>' + esc(countdown(d.endsAt)) + '</b></span>' +
         '<h3>' + esc(d.opponentName) + '</h3>' +
         '<p class="sg-ev-sub">' + esc(d.title || d.deckName || '') +
           (k.name && k.name !== d.opponentName ? ' · ' + esc(k.name) : '') + '</p>' +
-        (f.name ? '<p class="sg-ev-star"><span>Strongest card</span><strong>' + esc(f.name) + '</strong>' +
+        (f.name ? '<p class="sg-ev-star"' + tapCard(f.id, f.name) + '><span>Strongest card</span><strong>' + esc(f.name) + '</strong>' +
           (f.rarity ? '<em>' + esc(title(f.rarity)) + '</em>' : '') + '</p>' : '') +
         (d.blurb ? '<p class="sg-ev-blurb">' + esc(d.blurb) + '</p>' : '') +
         '<div class="sg-ev-cta"><a class="sg-ev-go" href="/play?daily=1">Fight ›</a>' +
@@ -10212,7 +10290,7 @@
     var me = w.me;
     var weekNo = String(w.week || '').split('-W')[1] || '';
     function chip(u, isKnight) {
-      return '<span class="sg-ev-unit' + (isKnight ? ' is-knight' : '') + '" style="--el:' + color(u.element) + '">' +
+      return '<span class="sg-ev-unit' + (isKnight ? ' is-knight' : '') + '"' + tapCard(u.id, u.name) + ' style="--el:' + color(u.element) + '">' +
         (u.artUrl ? '<img ' + artAttrs(u.artUrl) + ' alt="" loading="lazy">'
           : '<img class="is-emblem" src="' + esc(icon(u.element)) + '" alt="" loading="lazy">') +
         '<em>' + esc(u.name) + '</em></span>';
@@ -10541,7 +10619,7 @@
     var deckName = p.loadoutLabel || deckNameById(opts, p.deckId) || (p.deckId ? 'Custom deck' : '');
     var el = (knight && knight.element) || els[0] || 'NEUTRAL';
     return '<div class="sg-seat' + (p.ready ? ' is-ready' : '') + (p.me ? ' is-me' : '') + '" data-side="' + side + '" style="--el:' + color(el) + '">' +
-      '<div class="sg-seat-art">' +
+      '<div class="sg-seat-art"' + (knight ? tapCard(knight.id, knight.name) : '') + '>' +
         (knight && knight.cardArtUrl ? '<img ' + artAttrs(knight.cardArtUrl, 320) + ' alt="">' : '<span class="sg-seat-q">' + esc(String(p.name || '?').charAt(0).toUpperCase()) + '</span>') +
         '<span class="sg-seat-flag">' + esc(label) + '</span>' +
       '</div>' +
@@ -11311,7 +11389,7 @@
     return '<article class="sg-lobby" style="--el:' + color(lead && lead.element) + '">' +
       '<div class="sg-lobby-bg" style="background-image:url(\'' + land(lead && lead.element) + '\')"></div>' +
       '<div class="sg-lobby-veil"></div>' +
-      (lead ? '<div class="sg-lobby-art"><img ' + artAttrs(lead.cardArtUrl) + ' alt="" loading="lazy"></div>' : '') +
+      (lead ? '<div class="sg-lobby-art"' + tapCard(lead.id, lead.name) + '><img ' + artAttrs(lead.cardArtUrl) + ' alt="" loading="lazy"></div>' : '') +
       '<div class="sg-lobby-body">' +
         '<span class="sg-lobby-kicker">Waiting</span>' +
         '<strong>' + esc(host) + '</strong>' +
@@ -12860,6 +12938,7 @@
     if (screen === 'settings') mountSettings(app);
     if (screen === 'help') mountHelp(app);
     if (screen === 'auth') mountAuth(app);
+    mountSheet(app, opts);
     mountBottom(app);
     mountNotifs(app, opts);
     if (window.SiegelingsHubMusic) window.SiegelingsHubMusic.sync();
