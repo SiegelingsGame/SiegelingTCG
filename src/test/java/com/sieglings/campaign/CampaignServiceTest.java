@@ -341,6 +341,156 @@ class CampaignServiceTest {
         assertEquals(List.of("oak-charm", "vital-seed"), run.items);
     }
 
+    /** The area ids on the counter Bob is standing at, as the client is told. */
+    @SuppressWarnings("unchecked")
+    private List<String> mapsOffered(CampaignRun run) {
+        return ((List<Map<String, Object>>) campaign.runView(run).get("mapStock")).stream().map(row -> (String) row.get("areaId")).toList();
+    }
+
+    private CampaignRun atProvisions() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        campaign.visitRoom(run.token, "provisions");
+        return run;
+    }
+
+    @Test
+    void buyingAMapTakesGoldAndIsJournaled() {
+        CampaignRun run = atProvisions();
+        campaign.buyMap(run.token, "sanctuary");
+        assertEquals(10, run.gold);
+        assertEquals(Set.of("sanctuary"), run.maps);
+        assertEquals("Bought the map of Sanctuary City for 10 gold.", run.lastMessage);
+        assertEquals(run.lastMessage, run.journal.get(run.journal.size() - 1).get("text"));
+        assertEquals(List.of("sanctuary"), campaign.runView(run).get("maps"));
+        org.mockito.Mockito.verify(store, org.mockito.Mockito.times(3)).save(run);   // start, door, map
+    }
+
+    @Test
+    void aMapIsNeverBoughtTwice() {
+        CampaignRun run = atProvisions();
+        run.gold = 100;
+        campaign.buyMap(run.token, "sanctuary");
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "sanctuary"));
+        assertEquals(90, run.gold);
+    }
+
+    @Test
+    void aMapNeedsEnoughGold() {
+        CampaignRun run = atProvisions();
+        run.gold = 9;
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "sanctuary"));
+        assertEquals(9, run.gold);
+        assertTrue(run.maps.isEmpty());
+        run.gold = 10;
+        campaign.buyMap(run.token, "sanctuary");
+        assertEquals(0, run.gold);
+    }
+
+    @Test
+    void aMapIsSoldOnlyInItsOwnShop() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.gold = 100;
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "sanctuary"), "in the street");
+        campaign.visitRoom(run.token, "forge");
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "sanctuary"), "at the forge");
+        campaign.enterLand(run.token, "fire");
+        campaign.visitRoom(run.token, "fire-shop");
+        assertEquals(List.of("fire"), mapsOffered(run));
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "sanctuary"), "in another town");
+        campaign.buyMap(run.token, "fire");
+        assertEquals(Set.of("fire"), run.maps);
+        assertEquals(100 - 10, run.gold);
+    }
+
+    @Test
+    void sealedOrUnvisitedMapsAreNeverOffered() {
+        CampaignRun run = atProvisions();
+        run.gold = 100;
+        assertEquals(List.of("sanctuary"), mapsOffered(run));
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "wildlands"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "hollow-gaze"));
+        campaign.setArea(run.token, "wildlands");
+        campaign.setArea(run.token, "sanctuary");
+        campaign.visitRoom(run.token, "provisions");
+        assertEquals(List.of("sanctuary", "wildlands"), mapsOffered(run), "the cave has not been entered");
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "hollow-gaze");
+        campaign.setArea(run.token, "sanctuary");
+        campaign.visitRoom(run.token, "provisions");
+        assertEquals(List.of("sanctuary", "wildlands", "hollow-gaze"), mapsOffered(run));
+        campaign.buyMap(run.token, "hollow-gaze");
+        assertEquals(85, run.gold);
+
+        // The area call takes any known id. Standing in a sealed realm still does not make its map for sale.
+        assertFalse(run.unlockedLandIds.contains("undead"));
+        campaign.setArea(run.token, "undead");
+        campaign.visitRoom(run.token, "undead-shop");
+        assertEquals(List.of(), mapsOffered(run));
+        assertFalse(run.visitedAreas.contains("undead"));
+        String refused = assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "undead")).getMessage();
+        assertEquals(refused, assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "no-such-place")).getMessage());
+        assertEquals(85, run.gold);
+    }
+
+    @Test
+    void aMapIsNotAnItem() {
+        CampaignRun run = atProvisions();
+        List<String> bag = List.copyOf(run.items);
+        campaign.buyMap(run.token, "sanctuary");
+        assertEquals(bag, run.items);
+        assertTrue(run.equipped.isEmpty());
+        assertNull(CampaignItems.byId("sanctuary"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "sanctuary"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.equip(run.token, "sundile", "sanctuary"));
+    }
+
+    @Test
+    void mapsSurviveSaveAndLoad() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        CampaignRun run = atProvisions();
+        campaign.buyMap(run.token, "sanctuary");
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "mossroot");
+        CampaignRun back = mapper.readValue(mapper.writeValueAsString(run), CampaignRun.class);
+        assertEquals(Set.of("sanctuary"), back.maps);
+        assertEquals(Set.of("sanctuary", "wildlands", "mossroot"), back.visitedAreas);
+    }
+
+    @Test
+    void oldSavesLoadWithNoMaps() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper().configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        String old = """
+                {"token":"camp_old","phase":"WORLD","starterId":"sundile","starterElement":"FIRE","currentLandId":"ice","area":"sanctuary",
+                 "unlockedLandIds":["fire","ice","earth","wind","water","metal"],"ralliedLandIds":["fire"],"sparDone":true,
+                 "clearedRivalLandIds":["fire","earth","water"],"lootedChests":["cinder-maw-a"],"roster":["sundile"],"gold":30}""";
+        when(store.load("camp_old")).thenReturn(Optional.of(mapper.readValue(old, CampaignRun.class)));
+        CampaignRun run = campaign.view("camp_old");
+        assertTrue(run.maps.isEmpty());
+        // Earth's rival can be the foil, beaten at the city gate; Ice is only the next goal; Metal is only open.
+        assertEquals(Set.of("sanctuary", "wildlands", "fire", "water", "cinder-maw"), run.visitedAreas);
+        assertEquals(List.of(), campaign.runView(run).get("maps"));
+        campaign.visitRoom("camp_old", "provisions");
+        campaign.buyMap("camp_old", "wildlands");
+        assertEquals(5, run.gold);
+    }
+
+    @Test
+    void chestSpotsAreSentOnlyForOwnedMaps() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.gold = 100;
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "cinder-maw");
+        campaign.lootChest(run.token, "cinder-maw-b");
+        assertEquals(Map.of(), campaign.runView(run).get("mapChests"));
+        campaign.enterLand(run.token, "fire");
+        campaign.visitRoom(run.token, "fire-shop");
+        campaign.buyMap(run.token, "cinder-maw");
+        campaign.buyMap(run.token, "fire");
+        assertEquals(Map.of("cinder-maw", List.of(Map.of("id", "cinder-maw-a", "opened", false),
+                Map.of("id", "cinder-maw-b", "opened", true), Map.of("id", "cinder-maw-c", "opened", false))),
+                campaign.runView(run).get("mapChests"), "which chests, and never what is in them");
+    }
+
     @Test
     void sideQuestRequiresAnOutdoorObjectiveAndPaysOnlyOnce() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");

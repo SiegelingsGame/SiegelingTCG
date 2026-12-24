@@ -155,3 +155,30 @@ Frames at 390x844, 2x, software rendering, three runs of each of the eight pages
 - At 1920 Frostveil and Sanctuary City still stand on the Wildlands' island.
 
 Shots: eight `*-rallied-390x844.webp` and `*-rallied-1920x1080.webp`, `venomfen-four-steps-390x844.webp`, `world-island-beside-page.webp`, `silhouettes.webp`.
+
+# Stage 4
+
+## Small things
+
+- **The fan "4 px too tall":** the test measured during the fade-in. Each button rises 6 px as it appears, and that rise counts as scroll height; it settles at exactly 0. Two fixes: with reduced motion the tray and its buttons no longer animate (`campaign.css`), and the check waits for every tray animation to end instead of 500 ms. The limit is still 0. A real overflow (4 px taller buttons) is caught.
+- **Sanctuary with all its rooms:** `tests/campaign-server-rooms.cjs` holds the rooms as `CampaignPlaces.roomsView` sends them. Both checks use it. With all eight places the old small layout left four names off at 320 and one at 390, so the city's `wide` seeds were searched again. Now every name shows at 390 and 375, and only the house is unnamed at 320 (still tappable and spoken).
+- **Check changes:** the coast check reads the 320 page at density 2, because at 1 the cut edge is half a pixel wide. "The covers open" is asked in the same turn as the tap. No limits changed.
+
+## Part A: maps for sale
+
+| Where | What |
+|---|---|
+| `CampaignPlaces.maps(roomId)` | Sunleaf Provisions: city 10, Wildlands 25, Hollow Gaze 15. Each realm shop: its town 10, its element's cave 15 |
+| `CampaignRun.maps`, `visitedAreas` | two new sets, empty on old saves |
+| `CampaignService.buyMap`, `POST /api/campaign/room/buy-map` | `{areaId}`: right shop, visited, not sealed, not owned, enough gold; then gold, journal, save |
+| Run view | `maps`, `visitedAreas`, `mapStock` (this counter only: allowed ones, with `owned`), `mapChests` (bought caves only: id and opened, never the contents) |
+
+- Two caves draw from Wind. Zephyr Reach sells Whisper Hollow; Hollow Gaze is only at Provisions.
+- A cave's map is for sale once Bob has been **inside** that cave. A refused sealed place gets the same words as an unknown one.
+- Old saves: visited comes from the area, rooms, rallied realms, sigils, temple trials, opened chests, beaten cave trainers, village rests and the gate spar. A core realm's beaten rival is not proof, because the spar at the city gate can clear one.
+- The page joins the server's list with the device's own. `mapBought` reads `run.maps`.
+- For a core town, a cave, the city or the Wildlands a bought map changes nothing on screen until Part B draws local maps. For an Outer or Elder town it prints the region page now.
+
+Tests: nine in `CampaignServiceTest`, two in `CampaignStoryTablesTest`, two in `campaign-paper-map-check.cjs`; 15 server faults and 5 client faults put in, all caught. Also bought through the real page on a locally run server. `SiegeMapNavigationTest` fails now and then, also on the starting commit (1 run in 12 there).
+
+Shot: `map-shop-390x844.webp`; the four `sanctuary-*` shots are new.

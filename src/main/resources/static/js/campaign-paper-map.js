@@ -54,11 +54,13 @@
   }
   function keep() { try { localStorage.setItem(STORE_KEY, JSON.stringify(memory)); } catch (e) { /* stays in memory */ } }
 
-  /** Called with every run the server sends: Bob has been where he is standing. */
+  /** Called with every run the server sends: where Bob is standing, and where the server knows he has been (so another phone's
+   *  map is not blank). This device's own list only ever grows: it may remember places from before the server kept one. */
   function sync(run) {
     if (!run || !run.token || !run.area) return;
-    var m = recall(run.token);
-    if (m.visited.indexOf(run.area) < 0) { m.visited.push(run.area); keep(); }
+    var m = recall(run.token), had = m.visited.length;
+    [run.area].concat(run.visitedAreas || []).forEach(function (id) { if (m.visited.indexOf(id) < 0) m.visited.push(id); });
+    if (m.visited.length > had) keep();
   }
 
   // ---- The run, read as fourteen places --------------------------------------------------------

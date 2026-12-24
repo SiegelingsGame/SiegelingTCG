@@ -331,6 +331,65 @@ public class CampaignService {
         }
     }
 
+    /** Buys an area's paper map. It never becomes an item: the run only remembers that this area is known. */
+    public CampaignRun buyMap(String token, String areaId) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            requireWalking(run);
+            CampaignPlaces.MapStock map = CampaignPlaces.maps(run.interior).stream()
+                    .filter(entry -> entry.areaId().equals(areaId)).findFirst().orElse(null);
+            // One answer for "not here" and "not yet", so asking for a sealed place's map says nothing about it.
+            if (map == null || !mapAllowed(run, areaId)) throw new IllegalArgumentException("This shop does not sell that map.");
+            if (run.maps.contains(areaId)) throw new IllegalArgumentException("You already have that map.");
+            if (run.gold < map.price()) throw new IllegalArgumentException("You do not have enough campaign gold.");
+            run.gold -= map.price();
+            run.maps.add(areaId);
+            run.lastMessage = "Bought the map of " + CampaignPlaces.mapName(areaId) + " for " + map.price() + " gold.";
+            journal(run, "item", run.lastMessage);
+            return persist(run);
+        }
+    }
+
+    /** Only a place Bob has been in, and never a sealed realm. */
+    private static boolean mapAllowed(CampaignRun run, String areaId) {
+        return run.visitedAreas.contains(areaId) && !sealedLand(run, areaId);
+    }
+
+    private static boolean sealedLand(CampaignRun run, String areaId) {
+        return SiegeLand.byId(areaId) != null && !run.unlockedLandIds.contains(areaId) && !run.ralliedLandIds.contains(areaId);
+    }
+
+    /** The maps on this shop's counter, the bought ones included so the shop can say so. */
+    private static List<Map<String, Object>> mapStockView(CampaignRun run) {
+        return CampaignPlaces.maps(run.interior).stream().filter(map -> mapAllowed(run, map.areaId()))
+                .map(map -> Map.<String, Object>of("areaId", map.areaId(), "name", CampaignPlaces.mapName(map.areaId()),
+                        "price", map.price(), "owned", run.maps.contains(map.areaId()))).toList();
+    }
+
+    /**
+     * Where Bob has been, read from what the run already records, so a save from before this list fills it on first load.
+     * A core realm's beaten rival proves nothing: the foil's Siege at the Sanctuary gate clears one from afar.
+     */
+    private static void noteVisited(CampaignRun run) {
+        Set<String> been = new LinkedHashSet<>(run.ralliedLandIds);
+        been.add("sanctuary");   // every campaign starts here
+        been.add(run.area);
+        CampaignPlaces.Room room = CampaignPlaces.room(run.interior);
+        if (room != null) {
+            been.add(room.area());
+            if (CampaignPlaces.isCave(room.id())) been.add(room.id());
+        }
+        Set<String> core = CampaignContent.STARTERS.stream().map(CampaignContent.Starter::landId).collect(java.util.stream.Collectors.toSet());
+        run.clearedRivalLandIds.stream().filter(id -> !core.contains(id)).forEach(been::add);
+        run.templeTrials.forEach((land, won) -> { if (won != null && won > 0) been.add(land); });
+        been.addAll(run.sigils);   // a realm's id is its element
+        run.lootedChests.stream().map(CampaignPlaces::chest).filter(java.util.Objects::nonNull).forEach(chest -> been.add(chest.cave()));
+        been.addAll(run.ambushCleared);
+        if (run.sparDone || !run.restedVillages.isEmpty() || been.stream().anyMatch(CampaignPlaces::isCave)) been.add("wildlands");
+        been.stream().filter(id -> "sanctuary".equals(id) || "wildlands".equals(id) || CampaignPlaces.isCave(id)
+                || SiegeLand.byId(id) != null && !sealedLand(run, id)).forEach(run.visitedAreas::add);
+    }
+
     public CampaignRun buyRoomItem(String token, String itemId) {
         CampaignRun run = require(token);
         synchronized (run) {
@@ -2307,6 +2366,10 @@ public class CampaignService {
         }).toList());
         if (run.villageSave != null) m.put("villageSave", run.villageSave);
         m.put("lootedChests", new ArrayList<>(run.lootedChests));
+        m.put("maps", new ArrayList<>(run.maps));
+        m.put("visitedAreas", new ArrayList<>(run.visitedAreas));
+        m.put("mapStock", mapStockView(run));
+        m.put("mapChests", CampaignPlaces.mapChests(run));
         m.put("placeQuests", CampaignPlaces.questsView(run));
         m.put("level", run.level);
         m.put("xp", run.xp);
@@ -2986,7 +3049,10 @@ public class CampaignService {
         CampaignRun run = runs.get(token);
         if (run == null) {
             run = store.load(token).orElse(null);
-            if (run != null) runs.put(token, run);
+            if (run != null) {
+                noteVisited(run);
+                runs.put(token, run);
+            }
         }
         if (run == null || run.phase == Phase.OVER) {
             throw new IllegalArgumentException("Campaign run not found.");
@@ -3001,6 +3067,7 @@ public class CampaignService {
 
     private CampaignRun persist(CampaignRun run) {
         run.savedAtMillis = System.currentTimeMillis();
+        noteVisited(run);
         runs.put(run.token, run);
         store.save(run);
         return run;

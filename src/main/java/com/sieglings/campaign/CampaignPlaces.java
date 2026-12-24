@@ -1,5 +1,7 @@
 package com.sieglings.campaign;
 
+import com.sieglings.adventure.SiegeLand;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +11,8 @@ final class CampaignPlaces {
     record Stock(String itemId, int price) {}
     /** A treasure chest in a cave: gold, an item, or both. Each chest pays once per run. */
     record Chest(String id, String cave, int gold, String itemId) {}
+    /** The paper map of one area. Never a held item: buying it only marks the area as known (CampaignRun.maps). */
+    record MapStock(String areaId, int price) {}
     record Room(String id, String area, String name, String keeper, List<Stock> stock, String kind) {
         Room(String id, String area, String name, String keeper, List<Stock> stock) {
             this(id, area, name, keeper, stock, "");
@@ -110,6 +114,48 @@ final class CampaignPlaces {
     private static final Map<String, String> CAVE_LANDS = Map.of(
             "hollow-gaze", "wind", "cinder-maw", "fire", "frozen-gullet", "ice",
             "mossroot", "earth", "whisper-hollow", "wind");
+
+    private static final int TOWN_MAP = 10, CAVE_MAP = 15, WILDLANDS_MAP = 25;
+
+    /**
+     * Who sells which map. Each realm's own shop has its town and the cave of its element. Two caves draw from Wind:
+     * Zephyr Reach has Whisper Hollow, and Hollow Gaze, just outside the city gate, is at Sunleaf Provisions.
+     * Hamlets, brokers and traders sell none.
+     */
+    static List<MapStock> maps(String roomId) {
+        if ("provisions".equals(roomId)) {
+            return List.of(new MapStock("sanctuary", TOWN_MAP), new MapStock("wildlands", WILDLANDS_MAP),
+                    new MapStock("hollow-gaze", CAVE_MAP));
+        }
+        Room room = room(roomId);
+        if (room == null || !"shop".equals(room.kind())) return List.of();
+        return Stream.concat(Stream.of(new MapStock(room.area(), TOWN_MAP)),
+                CAVE_LANDS.entrySet().stream()
+                        .filter(cave -> cave.getValue().equals(room.area()) && !"hollow-gaze".equals(cave.getKey()))
+                        .map(cave -> new MapStock(cave.getKey(), CAVE_MAP))).toList();
+    }
+
+    static boolean isCave(String id) {
+        return id != null && CAVE_LANDS.containsKey(id);
+    }
+
+    static String mapName(String areaId) {
+        if ("sanctuary".equals(areaId)) return "Sanctuary City";
+        if ("wildlands".equals(areaId)) return "The Wildlands";
+        if (isCave(areaId)) return room(areaId).name();
+        SiegeLand land = SiegeLand.byId(areaId);
+        return land == null ? areaId : land.name();
+    }
+
+    /** The chests a bought cave map marks. What is inside one stays a surprise, so it is not sent. */
+    static Map<String, Object> mapChests(CampaignRun run) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        run.maps.stream().filter(CampaignPlaces::isCave).forEach(cave -> out.put(cave, CHESTS.stream()
+                .filter(chest -> chest.cave().equals(cave))
+                .map(chest -> Map.<String, Object>of("id", chest.id(), "opened", run.lootedChests.contains(chest.id())))
+                .toList()));
+        return out;
+    }
 
     static String caveLand(String roomId) {
         return roomId == null ? null : CAVE_LANDS.get(roomId);

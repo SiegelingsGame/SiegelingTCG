@@ -2736,6 +2736,13 @@
         '</small></div><button class="siege-btn cm-menu-cta" type="button" data-room-buy="' + esc(def.id) + '"' +
         (run.gold < stock.price ? ' disabled' : '') + '>Buy · ' + stock.price + ' gold</button></div>';
     });
+    // Maps are not items: the server lists only the ones this counter may sell now, and the ones already bought.
+    (run.mapStock || []).forEach(function (map) {
+      var shows = map.areaId === 'wildlands' ? 'Every road, hamlet and meadow' : (CampaignRooms.doors[map.areaId] || {}).cave ? 'Every chamber and chest' : 'Every street and door';
+      rows.push('<div class="cm-room-action cm-room-map"><span class="cm-room-map-ico" aria-hidden="true">' + MAP_ICON + '</span><div><b>Map of ' + esc(map.name.replace(/^The /, 'the ')) + '</b><small>' + shows + '</small></div>' +
+        (map.owned ? '<strong class="cm-room-owned">Owned</strong>' : '<button class="siege-btn cm-menu-cta" type="button" data-room-map="' + esc(map.areaId) + '"' +
+          (run.gold < map.price ? ' disabled' : '') + '>Buy · ' + map.price + ' gold</button>') + '</div>');
+    });
     (run.placeQuests || []).filter(function (quest) { return quest.room === room.id; }).forEach(function (quest) {
       var action = quest.stage === 'AVAILABLE' ? 'accept' : quest.stage === 'FOUND' ? 'claim' : '';
       var text = quest.stage === 'COMPLETE' ? 'Completed' : quest.stage === 'FOUND' ? quest.found : quest.brief;
@@ -2889,6 +2896,11 @@
     }
     if (buy) {
       updatePlace('/api/campaign/room/buy', { itemId: buy.getAttribute('data-room-buy') }, state.menuPanel);
+      return;
+    }
+    var map = t.closest('[data-room-map]');
+    if (map) {
+      updatePlace('/api/campaign/room/buy-map', { areaId: map.getAttribute('data-room-map') }, state.menuPanel);
       return;
     }
     if (quest) {

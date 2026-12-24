@@ -100,8 +100,8 @@
 
   /* The Outer and Elder pages fill in with the story. Everywhere else is drawn whole from the start. */
   var FILLS = { water: 1, electric: 1, metal: 1, poison: 1, light: 1, shadow: 1, psychic: 1, undead: 1 };
-  /** Has Bob bought this place's own map? Nobody sells one yet; when somebody does, this is the only line that has to know. */
-  function mapBought(run, id) { return false; }   // eslint-disable-line no-unused-vars
+  /** Has Bob bought this place's own map? The server keeps the list; older runs come without one. */
+  function mapBought(run, id) { return ((run && run.maps) || []).indexOf(id) >= 0; }
   /** How much of an open page is printed: 'open' (coast, landmark, gate), 'visited' (all but the temple) or 'full'. */
   function stage(run, id, visited) { return !FILLS[id] || rallied(run, id) || api.mapBought(run, id) ? 'full' : visited || run.area === id || row(run.lands, id).rivalCleared ? 'visited' : 'open'; }
   function hidden(p, step) { return step === 'open' ? p.kind !== 'gate' && p.kind !== 'landmark' : step === 'visited' && p.kind === 'temple'; }

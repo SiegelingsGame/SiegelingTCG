@@ -118,6 +118,10 @@ public class CampaignRun {
     public Set<String> ralliedLandIds = new LinkedHashSet<>();
     public Set<String> clearedRivalLandIds = new LinkedHashSet<>();
 
+    /** Areas and caves whose paper map Bob has bought. Not items. Empty on older saves. */
+    public Set<String> maps = new LinkedHashSet<>();
+    /** Areas and caves Bob has been in, so a map drawn on one phone is not blank on another (CampaignService.noteVisited). */
+    public Set<String> visitedAreas = new LinkedHashSet<>();
     /** Cave chests already opened this run (ids from {@link CampaignPlaces}). */
     public Set<String> lootedChests = new LinkedHashSet<>();
     /** Caves whose ambushing trainer has been beaten. */

@@ -256,7 +256,7 @@
     earth: { tall: { temple: [.55, .245], home: [.17, .285], broker: [.85, .40], shop: [.155, .54], trader: [.84, .62], knight: [.5, .735], gate: [.5, .925] },
       wide: { temple: [.655, .37], home: [.235, .34], broker: [.86, .42], shop: [.145, .63], trader: [.83, .74], knight: [.43, .70], gate: [.45, .93] } },
     sanctuary: { tall: { arena: [.5, .40], broker: [.22, .42], trader: [.78, .42], provisions: [.2, .62], forge: [.8, .62], home: [.29, .80], lodge: [.71, .80], gate: [.5, .93] },
-      wide: { arena: [.5, .50], broker: [.27, .36], trader: [.73, .36], provisions: [.13, .52], forge: [.87, .52], home: [.28, .70], lodge: [.72, .70], gate: [.5, .93] } }
+      wide: { arena: [.49, .551], broker: [.253, .175], trader: [.9, .219], provisions: [.323, .784], forge: [.685, .54], home: [.1, .95], lodge: [.837, .699], gate: [.497, .95] } }
   };
   var PRINT = { temple: [94, 100], knight: [112, 170], arena: [142, 146], gate: [72, 60], shop: [64, 52], broker: [58, 54], trader: [62, 44], home: [56, 46], rival: [30, 40], blank: [48, 38], landmark: [112, 170], provisions: [58, 52], forge: [58, 60], lodge: [62, 62], realm: [66, 64], sanctuary: [70, 64], cave: [46, 34], caravan: [60, 44], village: [30, 24] };
   function footprint(id, kind) { return id === 'sanctuary' && kind === 'gate' ? [88, 78] : PRINT[kind] || [50, 50]; }

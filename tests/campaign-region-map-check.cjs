@@ -9,12 +9,10 @@ const names = { fire: 'Emberfall', ice: 'Frostveil', wind: 'Zephyr Reach', earth
 const temples = { fire: 'Cinder Temple', ice: 'Glacier Temple', wind: 'Skyspire Temple', earth: 'Rootheart Temple', water: 'Conch Vault', electric: 'Thunder Relay Tower',
   metal: 'Iron Foundry Depths', poison: 'Glassroot Conservatory', light: 'Temple of the First Lantern', shadow: 'The Unlit Archive', psychic: 'The Folded Observatory', undead: 'Crypt of the Last Watch' };
 const ids = Object.keys(names), core = ['fire', 'ice', 'wind', 'earth'], far = ids.filter(i => !core.includes(i));
-const rooms = [['provisions', 'Sunleaf Provisions', 'sanctuary'], ['forge', 'Ember & Anvil', 'sanctuary'], ['lodge', 'Scout Lodge', 'sanctuary'], ['hollow-gaze', 'Hollow Gaze Cave', 'wildlands'],
-  ['cinder-maw', 'Cinder Maw', 'wildlands'], ['frozen-gullet', 'Frozen Gullet', 'wildlands'], ['mossroot', 'Mossroot Cavern', 'wildlands'], ['whisper-hollow', 'Whisper Hollow', 'wildlands']]
-  .map(([id, name, area]) => ({ id, name, area, keeper: 'Keeper' }));
+const serverRooms = require('./campaign-server-rooms.cjs');
 
 function makeRun({ unlocked = core, rallied = [], rival = [], sigils = [], story = {}, step = 0, next = 'LOCKED', ...rest } = {}) {
-  return { token: 'region-map', phase: 'WORLD', area: 'wildlands', interior: null, playerName: 'Squire', gold: 10, level: 1, rooms, starterId: 'sundile', roster: [], rosterCards: [], wilds: {},
+  return { token: 'region-map', phase: 'WORLD', area: 'wildlands', interior: null, playerName: 'Squire', gold: 10, level: 1, rooms: serverRooms(rest.area || 'wildlands'), starterId: 'sundile', roster: [], rosterCards: [], wilds: {},
     unlockedLandIds: unlocked, ralliedLandIds: rallied, clearedRivalLandIds: rival, akharUnlocked: false,
     lands: ids.map(id => ({ id, name: names[id], elements: [id.toUpperCase()], unlocked: unlocked.includes(id), rallied: rallied.includes(id), rivalCleared: rival.includes(id) })),
     // As the server sends it: all twelve temples and Legendaries, the sealed ones too. The names are nonsense so a leak cannot hide.
@@ -46,7 +44,7 @@ async function walk(browser, run, { size = [390, 844], motion = 'reduce', dpr = 
       const body = JSON.parse(route.request().postData()), id = body.landId || body.area;
       t.sent.push([url, body]);
       if (t.reply) return t.reply(route);
-      t.run = { ...t.run, area: id, phase: body.landId ? 'LAND' : 'WORLD' };
+      t.run = { ...t.run, area: id, phase: body.landId ? 'LAND' : 'WORLD', rooms: serverRooms(id) };
       return route.fulfill({ json: t.run });
     }
     return route.fulfill({ json: url.includes('/options') ? { starters: [] } : t.run });
@@ -359,7 +357,8 @@ const checks = {
   async 'every page is the same island as on the world map'(b) {
     const all14 = [...ids, 'sanctuary', 'wildlands'], neighbours = { 390: ['earth', 'ice', 'sanctuary'], 1920: ['earth', 'fire', 'wind'] };
     for (const size of [[390, 844], [320, 568], [844, 390], [1920, 1080]]) {
-      const t = await walk(b, makeRun(), { size }); await t.world();
+      // The smallest page at a real phone's density: at 1 the cut edge there is half a pixel wide and the probe reads noise.
+      const t = await walk(b, makeRun(), { size, dpr: size[0] === 320 ? 2 : 1 }); await t.world();
       for (const id of all14) {
         // Sealed at one size, seen from the road at another, whole at the rest: the coast is the same at every step.
         const step = size[0] === 320 ? 'open' : size[0] === 844 ? 'sealed' : 'full', [save, been] = step === 'sealed' ? [makeRun(), []] : steps[step](id); await show(t, save, id, been);

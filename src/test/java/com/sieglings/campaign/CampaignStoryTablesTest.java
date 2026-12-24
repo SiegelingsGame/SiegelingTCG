@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -51,5 +52,33 @@ class CampaignStoryTablesTest {
             assertEquals(foil, CampaignContent.KNIGHTED_BY_STARTER_LAND.get(home).get(home), home);
             assertTrue(!road.equals(home), home);
         }
+    }
+
+    @Test
+    void everyRealmShopSellsItsTownAndItsElementsCave() {
+        Map<String, String> caves = Map.of("fire", "cinder-maw", "ice", "frozen-gullet", "earth", "mossroot", "wind", "whisper-hollow");
+        for (String land : "fire ice earth wind water metal electric poison shadow undead psychic light".split(" ")) {
+            List<CampaignPlaces.MapStock> maps = CampaignPlaces.maps(land + "-shop");
+            assertEquals(new CampaignPlaces.MapStock(land, 10), maps.get(0));
+            assertEquals(caves.containsKey(land) ? List.of(new CampaignPlaces.MapStock(caves.get(land), 15)) : List.of(), maps.subList(1, maps.size()), land);
+            if (caves.containsKey(land)) assertEquals(land, CampaignPlaces.caveLand(caves.get(land)));
+        }
+        assertEquals(List.of(new CampaignPlaces.MapStock("sanctuary", 10), new CampaignPlaces.MapStock("wildlands", 25),
+                new CampaignPlaces.MapStock("hollow-gaze", 15)), CampaignPlaces.maps("provisions"));
+    }
+
+    @Test
+    void hamletsBrokersAndTradersSellNoMaps() {
+        int silent = 0;
+        for (String area : "sanctuary wildlands fire ice earth wind water metal electric poison shadow undead psychic light".split(" ")) {
+            for (Map<String, Object> room : CampaignPlaces.roomsView(area)) {
+                String id = (String) room.get("id");
+                if (id.equals("provisions") || "shop".equals(room.get("kind"))) continue;
+                assertEquals(List.of(), CampaignPlaces.maps(id), id);
+                silent++;
+            }
+        }
+        assertTrue(silent > 100, "looked at every other door");
+        assertEquals(List.of(), CampaignPlaces.maps(null));
     }
 }

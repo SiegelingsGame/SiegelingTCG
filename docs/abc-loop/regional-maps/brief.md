@@ -138,3 +138,7 @@ Default steps for those eight, from facts the page already has; the owner may ch
 3. **Visited:** streets, the four doors, the rival and the Knight's place are printed. The temple is a blank slot, unnamed.
 4. **Rallied, or its town map bought:** the whole page. Buying the map prints the temple with its doors still shut.
 As on sealed pages, what is not printed yet is not in the DOM, aria text or canvas text either.
+
+## Orchestrator's correction (stage 4)
+The Wildlands and the caves are never sealed, so their maps are on sale from the start, before Bob has been there: that is when a map is worth buying.
+Only sealed realms are refused. (A realm's town map is sold inside that town, so it is always visited.) This replaces "a sealed or unvisited area's map is never offered".
