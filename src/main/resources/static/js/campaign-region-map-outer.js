@@ -74,7 +74,7 @@
   }
   Art.realm('water', {
     kit: TIDE,
-    seeds: { tall: { temple: [.1, .12], knight: [.677, .674], rival: [.644, .329], shop: [.292, .95], broker: [.304, .656], trader: [.599, .355], home: [.264, .496], gate: [.448, .95] }, wide: { temple: [.108, .247], knight: [.675, .547], rival: [.682, .298], shop: [.137, .661], broker: [.353, .712], trader: [.332, .358], home: [.128, .239], gate: [.4, .88] } },
+    seeds: { tall: { temple: [.1, .12], knight: [.678, .729], rival: [.644, .329], shop: [.389, .923], broker: [.304, .656], trader: [.671, .367], home: [.1, .574], gate: [.5, .88] }, wide: { temple: [.1, .167], knight: [.634, .458], rival: [.651, .133], shop: [.131, .77], broker: [.531, .886], trader: [.48, .305], home: [.143, .443], gate: [.495, .924] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, P = pools(M), skin = [TIMBER, '#ecc68a', 'rgba(120,78,40,.5)', '#f0dfae'];
       M.kept = P.map(function (q) { return { x: q[0] - q[2] * 1.1, y: q[1] - q[3] * 1.1, w: q[2] * 2.2, h: q[3] * 2.2 }; });
@@ -158,7 +158,7 @@
   };
   Art.realm('metal', {
     kit: FORGE,
-    seeds: { tall: { temple: [.671, .12], knight: [.292, .551], rival: [.554, .68], shop: [.694, .469], broker: [.565, .906], trader: [.869, .27], home: [.78, .231], gate: [.577, .897] } },
+    seeds: { tall: { temple: [.538, .503], knight: [.409, .422], rival: [.554, .68], shop: [.601, .246], broker: [.626, .939], trader: [.876, .263], home: [.9, .531], gate: [.383, .95] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, skin = ['#39464d', '#aeb9b6', 'rgba(60,72,80,0)', '#b3aa98'];
       M.kept = [];
@@ -252,7 +252,7 @@
   function terrace(M, x, y, w, h, seed) { return T.crag(T.blob(x, y, w, h, seed, 40), 4, .05, seed); }
   Art.realm('electric', {
     kit: STORM,
-    seeds: { tall: { temple: [.691, .343], knight: [.66, .585], rival: [.319, .396], shop: [.508, .74], broker: [.238, .745], trader: [.622, .155], home: [.328, .276], gate: [.343, .881] }, wide: { temple: [.754, .47], knight: [.523, .658], rival: [.186, .167], shop: [.348, .61], broker: [.252, .808], trader: [.325, .25], home: [.404, .269], gate: [.7, .893] } },
+    seeds: { tall: { temple: [.486, .247], knight: [.885, .808], rival: [.166, .613], shop: [.495, .82], broker: [.285, .675], trader: [.64, .12], home: [.292, .317], gate: [.3, .89] }, wide: { temple: [.418, .165], knight: [.742, .714], rival: [.1, .137], shop: [.466, .535], broker: [.192, .555], trader: [.119, .358], home: [.179, .282], gate: [.469, .916] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, skin = [NIGHT, '#c9cfe8', 'rgba(70,80,140,.55)', '#93a0cf'];
       M.kept = [];
@@ -345,7 +345,7 @@
   }
   Art.realm('poison', {
     kit: FEN,
-    seeds: { tall: { temple: [.251, .535], knight: [.499, .757], rival: [.666, .174], shop: [.197, .643], broker: [.442, .549], trader: [.865, .231], home: [.406, .238], gate: [.3, .95] }, wide: { temple: [.383, .177], knight: [.413, .392], rival: [.425, .12], shop: [.109, .771], broker: [.896, .655], trader: [.791, .183], home: [.662, .165], gate: [.472, .888] } },
+    seeds: { tall: { temple: [.304, .61], knight: [.498, .779], rival: [.532, .15], shop: [.474, .931], broker: [.274, .362], trader: [.896, .12], home: [.361, .149], gate: [.3, .95] }, wide: { temple: [.275, .12], knight: [.9, .63], rival: [.1, .12], shop: [.144, .711], broker: [.664, .545], trader: [.77, .396], home: [.761, .429], gate: [.456, .909] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, B = mires(M), G = garden(M), skin = ['#4a3a2a', '#c9a26a', 'rgba(80,54,34,0)', '#a5a058'];
       M.kept = G ? [{ x: G[0] - 27 * k, y: G[1] - 60 * k, w: 54 * k, h: 70 * k }] : [];

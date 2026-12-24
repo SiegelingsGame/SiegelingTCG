@@ -482,7 +482,7 @@
       flaps(M).forEach(function (f, n) {
         var p = M.sheet, xs = f.pts.map(function (q) { return q[0]; }), ys = f.pts.map(function (q) { return q[1]; }), box = [Math.max(p.x + 4 * u, Math.min.apply(0, xs) - 6 * u), Math.max(p.y + 4 * u, Math.min.apply(0, ys) - 6 * u), Math.min(p.x + p.w - 4 * u, Math.max.apply(0, xs) + 8 * u), Math.min(p.y + p.h - 4 * u, Math.max.apply(0, ys) + 16 * u)];
         if (box[2] - box[0] < 6 || box[3] - box[1] < 6) return;
-        list.push({ key: 'flap-' + f.id, edge: true, x: f.x, y: f.y, order: 1 + n * .1, fold: f.hinge, wait: n * .13 - .2, bare: true, size: [0, 0], page: box, draw: function (g) {
+        list.push({ key: 'flap-' + f.id, edge: true, x: f.x, y: f.y, order: 1 + n * .1, fold: f.hinge, wait: n * .13 - .2, bare: true, size: [0, 0], /* room for treetops above the coast */ page: [Math.max(p.x + 4 * u, box[0] - 12 * k), Math.max(p.y + 4 * u, box[1] - 32 * k), Math.min(p.x + p.w - 4 * u, box[2] + 12 * k), box[3]], draw: function (g) {
           T.sheet(g, f.pts, 10, f.c[2], f.c[0], f.c[1], u, 2);
           g.save(); K.trace(g, f.pts); g.clip(); K.dress(g, M.L, f.id, f.mid); g.lineCap = g.lineJoin = 'round';
           T.ways(M).forEach(function (w) { if (w.from !== f.id) return; T.stroke(g, w.out, skin[0], 12 * u); T.stroke(g, w.out, '#fff3d6', 10.4 * u); T.stroke(g, w.out, skin[1], 8 * u); }); g.restore();

@@ -53,7 +53,7 @@
   function ring(M, r, from, to) { var a = M.at.knight, y = a.y - 4 * M.U, pts = []; for (var i = 0; i <= 60; i++) { var t = from + (to - from) * i / 60; pts.push([a.x + Math.cos(t) * r * M.U, y + Math.sin(t) * r * .56 * M.U]); } return pts; }
   Art.realm('light', {
     kit: DAWN,
-    seeds: { tall: { temple: [.207, .515], knight: [.52, .63], rival: [.33, .171], shop: [.1, .95], broker: [.863, .836], trader: [.866, .344], home: [.643, .253], gate: [.409, .95] }, wide: { temple: [.134, .534], knight: [.409, .724], rival: [.283, .423], shop: [.445, .414], broker: [.9, .71], trader: [.898, .139], home: [.539, .12], gate: [.677, .95] } },
+    seeds: { tall: { temple: [.171, .732], knight: [.693, .463], rival: [.4, .351], shop: [.304, .95], broker: [.788, .723], trader: [.896, .319], home: [.424, .294], gate: [.384, .95] }, wide: { temple: [.1, .741], knight: [.469, .697], rival: [.319, .453], shop: [.512, .475], broker: [.9, .455], trader: [.9, .197], home: [.369, .12], gate: [.684, .926] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, skin = ['#c08e45', WHITE, 'rgba(210,160,80,.6)', '#fbe6ae'];
       M.kept = [];   // the rays need their ground: nothing small is stood where one will lie
@@ -128,7 +128,7 @@
   };
   Art.realm('shadow', {
     kit: GLOAM,
-    seeds: { tall: { temple: [.488, .283], knight: [.604, .495], rival: [.256, .16], shop: [.141, .885], broker: [.846, .464], trader: [.9, .924], home: [.1, .304], gate: [.466, .945] }, wide: { temple: [.67, .583], knight: [.689, .623], rival: [.486, .349], shop: [.217, .726], broker: [.842, .304], trader: [.873, .485], home: [.1, .275], gate: [.352, .95] } },
+    seeds: { tall: { temple: [.487, .154], knight: [.871, .541], rival: [.1, .153], shop: [.153, .82], broker: [.494, .935], trader: [.8, .95], home: [.15, .12], gate: [.3, .88] }, wide: { temple: [.673, .641], knight: [.689, .623], rival: [.482, .253], shop: [.238, .813], broker: [.809, .398], trader: [.9, .524], home: [.176, .362], gate: [.3, .923] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, skin = ['#2a1f40', '#b7a0c4', 'rgba(60,44,92,.5)', '#8573a4'];
       M.kept = [];
@@ -156,10 +156,10 @@
         }
       ]);
     },
-    busy: function (M) { var s = M.sheet, u = M.u; return [[0, 0], [1, 0], [0, 1], [1, 1]].map(function (q) { return { x: s.x + q[0] * (s.w - 96 * u), y: s.y + q[1] * (s.h - 66 * u), w: 96 * u, h: 66 * u }; }); },
+    busy: function (M) { var s = M.sheet, u = M.u; var m = moonrise(M), out = [[0, 0], [1, 0], [0, 1], [1, 1]].map(function (q) { return { x: s.x + q[0] * (s.w - 96 * u), y: s.y + q[1] * (s.h - 66 * u), w: 96 * u, h: 66 * u }; }); if (m) out.push({ x: m - 24 * u, y: s.y, w: 48 * u, h: 66 * u }); return out; },
     /** A shadow theatre: stage flats of hooded trees meet in the middle, then draw apart to the edges of the page. */
     extras: function (M, list) {
-      var s = M.sheet, u = M.u, z = Math.min(1.5, M.w / 390 * .95) * u, rows = [[0, .07, .72], [1, .99, 1]];
+      var s = M.sheet, u = M.u, z = Math.min(1.5, M.w / 390 * .95) * u, m = moonrise(M), rows = [[0, .07, .72], [1, .99, 1]];
       rows.forEach(function (r) { [-1, 1].forEach(function (d) {
         var x = d < 0 ? s.x : s.x + s.w, y = s.y + s.h * r[1], w = 92 * z * r[2], h = 62 * z * r[2]; if (!r[0]) y = s.y + h * .96;
         for (var i = 0; i < 3; i++) if ([0, .5, 1].some(function (q) { return K.inside(M.land, x - d * w * q * .95, y - h * .9 * (1 - q * .55)) || K.inside(M.land, x - d * w * q * .95, y); })) { w *= .72; h *= .72; if (!r[0]) y = s.y + h * .96; if (i === 2) return; }
@@ -168,8 +168,15 @@
           [[70, 26, '#7a65a6'], [48, 38, '#5d4a86'], [24, 50, '#463664'], [4, 58, '#33264f']].forEach(function (t, n) { p.path(function (c) { c.moveTo(t[0] - 17, 8); c.bezierCurveTo(t[0] - 16, -t[1] * .5, t[0] - 8, -t[1] * .9, t[0] + 5, -t[1]); c.bezierCurveTo(t[0] + 10, -t[1] * .7, t[0] + 16, -t[1] * .4, t[0] + 17, 8); c.closePath(); }, t[2], [t[0] - 17, -t[1], t[0] + 17, 8], { edge: 1.3 }); if (n % 2 === 0) p.path(function (c) { c.moveTo(t[0] - 4, -t[1] * .36); c.quadraticCurveTo(t[0], -t[1] * .5, t[0] + 4, -t[1] * .36); c.quadraticCurveTo(t[0], -t[1] * .28, t[0] - 4, -t[1] * .36); }, EMBER, null, { edge: 0, flat: 1 }); }); g.restore();
         } });
       }); });
+      if (m) list.push({ key: 'moon', edge: true, x: m, y: s.y + 2 * u, scale: z / M.U, box: [-18, -2, 18, 58], size: [0, 0], swing: .9, wait: .5, order: 1e5 + 4, draw: function (p) { p.line([0, 0, 0, 20], '#d8c8f0', 1.2); crescent(p, 0, 34, 14, MOON, .5); p.line([4, 34, 4, 42], '#d8c8f0', .8).poly([4, 41, 6, 46, 11, 47, 7, 50, 8, 55, 4, 52, 0, 55, 1, 50, -3, 47, 2, 46], '#ffd67a', { edge: .6 }); } });
     }
   });
+  /** Where a paper moon can hang from the top of the page over open water; null where the wood reaches the top. */
+  function moonrise(M) {
+    var s = M.sheet, z = Math.min(1.5, M.w / 390 * .95) * M.u, taken = T.boxes(M), near = T.nearby(M);
+    for (var i = 0; i < 40; i++) { var x = s.x + s.w * (.5 + (i % 2 ? -1 : 1) * i * .008); if (T.clear(M, x, s.y + 58 * z, 40 * z, 60 * z, taken) && ![[-16, 58], [0, 62], [16, 58], [-16, 30], [16, 30]].some(function (q) { var a = x + q[0] * z, c = s.y + q[1] * z; return K.inside(M.land, a, c) || near.some(function (o) { return K.inside(o.pts, a, c); }); })) return x; }
+    return null;
+  }
 
   // ---- Dreamfold: folded paper and wrong turns --------------------------------------------------------------------------------------------
 
@@ -201,7 +208,7 @@
   };
   Art.realm('psychic', {
     kit: DREAM,
-    seeds: { tall: { temple: [.34, .364], knight: [.5, .734], rival: [.248, .18], shop: [.235, .734], broker: [.523, .498], trader: [.445, .694], home: [.639, .397], gate: [.581, .948] }, wide: { temple: [.1, .247], knight: [.537, .739], rival: [.198, .12], shop: [.603, .649], broker: [.528, .543], trader: [.25, .392], home: [.9, .12], gate: [.3, .88] } },
+    seeds: { tall: { temple: [.168, .557], knight: [.774, .813], rival: [.138, .191], shop: [.1, .775], broker: [.68, .456], trader: [.896, .289], home: [.42, .155], gate: [.451, .901] }, wide: { temple: [.1, .252], knight: [.537, .739], rival: [.345, .12], shop: [.581, .61], broker: [.528, .543], trader: [.216, .304], home: [.9, .12], gate: [.3, .88] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, skin = [PLUM, CREAM, 'rgba(169,154,224,.7)', '#f0cfe6'];
       M.kept = [];
@@ -284,7 +291,7 @@
   function hill(M, n) { var b = M.book, y = b.y + b.h * (.05 + n * .155), pts = [], i; for (i = 0; i <= 26; i++) { var x = b.x + b.w * i / 26; pts.push([x, y + Math.sin(i * .42 + n * 2.1) * 13 * M.u + Math.sin(i * .9 + n) * 5 * M.u]); } return pts; }
   Art.realm('undead', {
     kit: MARCH,
-    seeds: { tall: { temple: [.1, .278], knight: [.526, .788], rival: [.688, .139], shop: [.244, .481], broker: [.587, .512], trader: [.397, .806], home: [.1, .285], gate: [.426, .912] }, wide: { temple: [.103, .207], knight: [.459, .641], rival: [.649, .12], shop: [.118, .809], broker: [.9, .95], trader: [.844, .436], home: [.9, .398], gate: [.7, .925] } },
+    seeds: { tall: { temple: [.302, .147], knight: [.526, .788], rival: [.774, .153], shop: [.501, .507], broker: [.524, .426], trader: [.43, .95], home: [.138, .277], gate: [.3, .88] }, wide: { temple: [.1, .191], knight: [.459, .641], rival: [.493, .12], shop: [.236, .931], broker: [.9, .946], trader: [.9, .448], home: [.9, .398], gate: [.7, .939] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, skin = ['#5e4c5c', '#d8cbb8', 'rgba(94,76,92,.45)', '#b0a698'];
       M.kept = [];

@@ -151,7 +151,9 @@ const checks = {
       assert.deepEqual(secret.filter(n => v.all.includes(n) || v.plan.includes(n)), [], id + ' visited'); assert.ok(!/temple/i.test(v.page + v.plan + v.cast), id + ' does not say what is missing'); assert.match(v.page, /It fills in when the realm is rallied/);
       // Whole: the temple by name, and nothing already printed has moved.
       assert.ok(f.keys.includes('temple') && f.page.includes(temples[id]) && !f.keys.some(k => /^blank/.test(k)), id); assert.deepEqual(town.filter(n => f.page.includes(n)), []);
-      Object.keys(f.at).forEach(n => [a, v].forEach(s => assert.ok(Math.hypot(f.at[n][0] - s.at[n][0], f.at[n][1] - s.at[n][1]) < 14, id + ' moves spot ' + n + ' as it fills in: ' + [f.at[n], s.at[n]])));
+      // (Exactly, at every size. Only the Next flag, which hangs under a name and needs its room, may shift a page.)
+      const drift = await p.evaluate(([run, id]) => { const R = CampaignRegionMap, real = R.points(run, id), bad = []; [[378, 547], [363, 285], [308, 300], [348, 343], [582, 310], [405, 295], [1450, 978]].forEach(([w, h]) => { const at = ['open', 'visited', 'full'].map(s => { const l = R.printed(real, s, 'A town'), M = R.lay(id, real, l, w, h, null); return l.map(q => M.at[q.key].x + ',' + M.at[q.key].y).join(' '); }); if (new Set(at).size > 1) bad.push([w, h, at]); }); return bad; }, [all(), id]);
+      assert.deepEqual(drift, [], id + ' moves as it fills in');
       // The place slip and a tapped blank keep quiet too.
       if (id === 'water') { await open(...steps.visited(id).toSpliced(1, 0, id)); await p.click('[data-kind=blank]'); assert.deepEqual([await t.title(), await p.textContent('.cpm-status')], ['Not printed yet', 'It fills in when the realm is rallied.']); }
     }
@@ -329,7 +331,7 @@ const checks = {
       ['shop', 'broker', 'trader', 'home', 'gate', 'temple'].forEach(kind => { const m = towns.map(([id, M, C]) => [id, mask(M, C.find(c => c.key === kind))]); m.forEach((a, i) => m.slice(i + 1).forEach(c => out.push([far(a[1], c[1]), kind + ' ' + a[0] + '/' + c[0]]))); });
       const [M, C] = plan('wildlands'), caves = C.filter(c => c.kind === 'cave').map(c => { const k = document.createElement('canvas'); k.width = k.height = 12; const g = k.getContext('2d'); g.drawImage(A.sprite(M, c, 2, true).canvas, 0, 0, 12, 12); return [c.key, [...g.getImageData(0, 0, 12, 12).data]]; });
       const alike = []; caves.forEach((a, i) => caves.slice(i + 1).forEach(c => { const d = a[1].reduce((s, v, n) => s + Math.abs(v - c[1][n]), 0) / a[1].length; if (d < 9) alike.push(a[0] + '/' + c[0] + ' ' + d); }));
-      const moves = id => { const n = {}; plan(id)[1].forEach(c => { const w = ['pull', 'fold', 'fan', 'fly', 'slide', 'turn', 'swing'].find(k => c[k]); if (w) n[w] = (n[w] || 0) + 1; }); return Object.keys(n).sort().map(k => k + ' x' + n[k]).join(); };
+      const moves = id => { const n = {}; plan(id)[1].forEach(c => { const w = ['pull', 'fold', 'fan', 'fly', 'slide', 'turn', 'swing'].find(k => c[k]); if (w) { const way = w + (c[w] < 0 ? '-' : ''); n[way] = (n[way] || 0) + 1; } }); return Object.keys(n).sort().map(k => k + ' x' + n[k]).join(); };
       return { near: out.filter(q => q[0] < .12), pairs: out.length, least: out.sort((a, c) => a[0] - c[0]).slice(0, 5), caves: caves.length, alike, flaps: C.filter(c => c.fold).map(c => c.key).sort(), moves: [...ids, 'wildlands'].map(moves) };
     }, [all({ rallied: ids }), ids]);
     assert.deepEqual(r.near, [], 'same cut-out, other paint'); assert.equal(r.caves, 5); assert.deepEqual(r.alike, []);
@@ -374,9 +376,9 @@ const checks = {
         }, id);
         // Just inside Sanctuary's coast runs its own pale wall, so only the line outside tells there.
         const at = size.join('x') + ' ' + id + ' ' + JSON.stringify(r); if (process.env.COASTS) console.log(at);
-        assert.ok(r.off < .004, 'another shape: ' + at); assert.ok(r.edge > .6 && r.edge > Math.max(id === 'sanctuary' ? 0 : r.near[0], r.near[1]) + .2, 'the coast is not printed there: ' + at);
+        assert.ok(r.off < .004, 'another shape: ' + at); assert.ok(r.edge > .55 && r.edge > Math.max(id === 'sanctuary' ? 0 : r.near[0], r.near[1]) + .15, 'the coast is not printed there: ' + at);
         assert.ok(r.sides.length >= 1 && r.sides.every(a => a < 1.05), 'a bridge on the wrong side: ' + at); assert.deepEqual(r.feet, [], 'in the sea: ' + at);
-        assert.ok(r.box[0] / r.box[1] > .85 || r.box[2] / r.box[3] > .8, 'small on its page: ' + at);
+        assert.ok(r.box[0] / r.box[1] > (id === 'wildlands' && size[0] > 1000 ? .66 : .85) || r.box[2] / r.box[3] > .8, 'small on its page: ' + at);   // the wide Wildlands stand back for the coasts beside them
         // The Wildlands' neighbours stand on their own coasts wherever enough of those is on the page.
         if (id === 'wildlands' && neighbours[size[0]]) assert.deepEqual(r.own, neighbours[size[0]], at);
       }

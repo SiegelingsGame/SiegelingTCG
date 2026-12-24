@@ -105,3 +105,53 @@ Two to four frames in an opening are over 50 ms here, so the 50 ms goal is **not
 
 - The eight Outer and Elder pages have the right coast but still share the plain kit. Stage 3.
 - Back while a page is still opening, and a third level, belong to stage 4.
+
+# Stage 3: the Outer and Elder realms, and pages that fill in
+
+## Fix list
+
+- **Neighbours on their own coasts.** `berth()` in `campaign-region-map.js` stands a neighbour's landmark on its own island when that coast is on the page. At 390: Frostveil, Sanctuary City and Rootwild (its name hangs a little to the left, because only a strip of its coast shows). At 1920: Zephyr Reach, Emberfall and Rootwild. Where a coast is only a sliver (Frostveil and Sanctuary at 1920, Zephyr Reach and Emberfall at 390) the landmark stays by its bridge.
+- **Sanctuary and Frostveil** sit lower, with trees on open neighbours' coasts and boats, a whale and an islet in the sea. Sealed neighbours stay bare.
+- **Sanctuary's House** has its label at 390 again. Every spot, named or not, is checked at six sizes: at least 44px, tappable at its middle, and spoken by name.
+- Found on the way: treetops on the Wildlands' folding coasts were cut off flat. Fixed.
+
+## The eight pages
+
+`campaign-region-map-outer.js` and `campaign-region-map-elder.js`. Each has six buildings of its own, its own ground, its own scenery and one mechanism:
+
+| Page | Ground | Buildings | Moves as it opens |
+|---|---|---|---|
+| Tideglass | sand, pools, boardwalks | shells, a hull, striped lights | strips of wave slide |
+| Stormspire | slate steps, copper lines | copper eaves, dish, tram | clouds drop on springs, wires fan out |
+| Ironhold | plates, rails, slag | blast furnace, saw-tooth shop, crane | cog wheels turn |
+| Venomfen | moss, mires, boardwalk | glass bays, flask, lily, snail | a glass bell lifts off a garden |
+| Dawnhaven | wheat, white ring paving | lantern tower, half-sun roofs, hive | seven rays fan out |
+| Gloamwood | dark wood, moonlit stream | hooded towers, lantern shop, cloak tent | tree flats part, a moon swings |
+| Dreamfold | mirrored tiles | creased dome, mirrored shop, crane cart | floating blocks unfold with reflections |
+| Hollow March | hill strips, stone walls | barrow, crooked shop, gourd | a bell swings still |
+
+## The four steps
+
+- `stage(run, id, visited)` gives `open`, `visited` or `full`; sealed pages keep their own path, which never gets the run. Core realms, Sanctuary and the Wildlands are always `full`.
+- `mapBought(run, id)` returns false. It is the one line stage 4 fills in. The check stubs it and sees the temple printed with its doors shut.
+- Hidden spots are replaced before anything is drawn: same blank size, same words, no name in the DOM, aria text or canvas text. Hidden names are not even measured; the layout uses the letter count.
+- Nothing printed moves between steps (compared exactly at seven sheet sizes). The Next flag needs room under its name, so it can shift a page when the goal changes.
+- "Visited" is the world map's own memory, kept on the device, plus being there, the rival beaten or the realm rallied. On a new device an open realm Bob only walked through shows as never visited. **Stage 4 could keep this on the server.**
+
+## Checks
+
+`tests/campaign-region-map-check.cjs`: 16 checks, all pass. `tests/campaign-paper-map-check.cjs`: all pass. Eighteen faults were put in on purpose and each was caught (one needed its fault rewritten first: the first version did nothing).
+
+Loosened, on purpose:
+- Printed coast line: 0.55 of samples instead of 0.60 (grey on grey on sealed Ironhold), and 0.15 clear of the neighbouring lines instead of 0.20 (Rootwild at 320). Swapped islands are still caught by the shape comparison.
+- The Wildlands at 1920 may fill 0.66 of the width instead of 0.85: it stands back so its neighbours' coasts show.
+- "Every page moves its own way" now compares kind, count and direction. Kinds alone cannot tell thirteen pages apart.
+
+Frames at 390x844, 2x, software rendering, three runs of each of the eight pages: 21 of 24 openings had no frame over 50 ms; three had one each (53, 62 and 73 ms). The world map's own first frame (about 310 to 380 ms here) is not changed by this stage.
+
+## Known gaps
+
+- At 320x568, 375x553, 360x640 and 667x375, some pages leave two small names off (for example House and Rival). They can still be tapped and are spoken.
+- At 1920 Frostveil and Sanctuary City still stand on the Wildlands' island.
+
+Shots: eight `*-rallied-390x844.webp` and `*-rallied-1920x1080.webp`, `venomfen-four-steps-390x844.webp`, `world-island-beside-page.webp`, `silhouettes.webp`.

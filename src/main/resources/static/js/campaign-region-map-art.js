@@ -8,7 +8,7 @@
  *   cast(M)               the pop-ups, back to front, each with its own cutout
  *   blankPlan / blankGround / blankCast   the page of a sealed realm: the same press-out sheet for all eight
  * Rootwild and Sanctuary City are drawn here. campaign-region-map-core.js adds Emberfall, Frostveil, Zephyr Reach and the
- * Wildlands through realm(). The other open pages share a plain town kit until theirs is drawn.
+ * Wildlands through realm(). The Outer and Elder realms are in campaign-region-map-outer.js and -elder.js.
  */
 (function () {
   'use strict';
@@ -315,7 +315,7 @@
     var u = L.u, b = L.book, wide = b.w / b.h > 1.16, room = [8 * u, (wide ? 30 : 22) * u, ((wide ? 24 : 26) + (id === 'sanctuary' ? 8 : 0)) * u, 8 * u, ABOVE[id]], F, q, m = 5 * u;
     // The crossroads stand back a little where that brings a neighbour's own coast onto the page: Rootwild's on a tall sheet,
     // the sides on a big wide one. A small wide sheet needs every pixel for the caves.
-    if (id === 'wildlands' && !wide && b.w > 280) room[3] = 26 * u; else if (id === 'wildlands' && b.w > 900) room[0] = room[3] = b.w * .15;
+    if (id === 'wildlands' && !wide && b.w > 280) room[3] = 28 * u; else if (id === 'wildlands' && b.w > 900) room[0] = room[3] = b.w * .15;
     F = Book.closeUp(L, id, room); q = F.box;
     F.book = { x: q.x - m, y: q.y - m, w: q.w + m * 2, h: q.h + m * 2 }; F.wide = q.w / q.h > 1.16;
     return F;
@@ -411,7 +411,7 @@
     });
     g.restore();
   }
-  function boxes(M) { return Object.keys(M.at).map(function (k) { var a = M.at[k], hero = a.kind === 'knight' || a.kind === 'landmark'; return { x: a.x - a.bw / 2 - 2, y: a.y - a.up - (hero ? 0 : 2), w: a.bw + 4, h: a.up + a.down + 5 }; }); }
+  function boxes(M) { return Object.keys(M.at).map(function (k) { var a = M.at[k], hero = a.kind === 'knight' || a.kind === 'landmark'; return { x: a.x + (a.hang || 0) - a.bw / 2 - 2, y: a.y - a.up - (hero ? 0 : 2), w: a.bw + 4, h: a.up + a.down + 5 }; }); }
   function clear(M, x, y, w, h, list) { return !list.some(function (z) { return x + w / 2 > z.x && x - w / 2 < z.x + z.w && y > z.y && y - h < z.y + z.h; }); }
 
   /** Woods and hedges wherever nothing needs the room, back to front. */

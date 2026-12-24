@@ -101,6 +101,6 @@ Stage 2 already moves a page by a single value `t` from 0 (on the parent) to 1 (
 Java tests to add in `CampaignServiceTest`:
 `buyingAMapTakesGoldAndIsJournaled`, `aMapIsNeverBoughtTwice`, `aMapNeedsEnoughGold`, `aMapIsSoldOnlyInItsOwnShop`, `sealedOrUnvisitedMapsAreNeverOffered`, `aMapIsNotAnItem` (bag, barter, Arena), `mapsSurviveSaveAndLoad`, `oldSavesLoadWithNoMaps`, `chestSpotsAreSentOnlyForOwnedMaps`; in `CampaignStoryTablesTest`: `everyRealmShopSellsItsTownAndItsElementsCave`, `hamletsBrokersAndTradersSellNoMaps`.
 
-### Stage 3 first
+### Stage 3 first (built; see b-build.md)
 
 The points table can already list a spot as not printed (`unprinted`). The eight pages then need one function from the run to a step (sealed, open, visited, rallied or bought), and the step decides which points are replaced before anything is laid out.
