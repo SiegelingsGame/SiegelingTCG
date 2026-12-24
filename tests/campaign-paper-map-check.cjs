@@ -243,6 +243,8 @@ const checks = {
 
   async 'the shield dock drives the map'(b) {
     const t = await walk(b, makeRun({ unlocked: [...core, 'water'] })), p = t.page;
+    // Bob settles for a moment after arriving, and the right flank with him: read it once it has held still.
+    await p.waitForFunction(() => { const now = [...document.querySelectorAll('.cm-walk-dock .sn-flank')].map(f => f.className + f.textContent).join(); const same = window.__held === now; window.__held = now; return same; }, null, { polling: 400 });
     const face = () => p.getAttribute(FAB, 'aria-label'), walking = await t.flanks(), shut = await face();
     assert.equal(await p.$('.cpm-open-btn'), null, 'no second way in floating on the HUD');
     // From the fan: Back steps from a chosen place to Bob's, then to the fan it came from.
