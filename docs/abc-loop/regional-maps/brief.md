@@ -102,3 +102,26 @@ from the same data (not redrawn by eye), so a player recognises the place by its
 - Sealed pages use the outline too: the world map already shows it.
 - It also carries the smooth transition: the island itself grows from its place on the world map to the page, and back.
 - Applies to all fourteen, the finished pages included, and to C's "faithful" score. Test it by comparing outlines, not by eye.
+
+## Owner decision (2026-12-24, during B's stage 2, verbatim)
+> Local maps for each location including caves that fill as you go, some shops can sell maps that have full visibility
+> otherwise only main landmark of area
+
+What it settles (this replaces "sealed and far places show fixed ground only" in the local-map section above):
+- **A local map for every location:** Sanctuary City, the Wildlands, the twelve realm towns, and the five caves.
+- **It fills in as Bob walks.** Before that it is blank paper with only the area's **main landmark** printed (a town's landmark; the Arena
+  for Sanctuary; the signpost for the Wildlands; a cave's mouth). Ground, streets, doors, people and secrets are inked in where he has been.
+- **A bought map shows everything** in its area at once: streets, doors, hamlets, meadows, cave chambers and chest spots.
+  It is still true to the run (an opened chest is drawn open). People still show only near Bob.
+- What he has walked must **survive leaving, reloading and closing the game**. Today `seen` and `found` in `campaign-hd-map.js` live only in memory.
+- The corner map and the local map show the same knowledge.
+
+This needs a **server change, which the owner's request covers**: maps for sale and owned. Everything else on the server stays as it is.
+- Follow the existing shop path: `CampaignPlaces.Stock`, `buyRoomItem`, gold, journal line, `persist`. A map is **not** a held item: it must not enter `run.items`,
+  the Items tab, the trader's barter or the Arena. Keep owned map ids on the run (old saves load with none), send them in the run view, and refuse a second purchase.
+- A sealed or unvisited area's map is never offered, and its contents never sent. The server alone decides what is owned.
+
+Orchestrator's defaults (the owner can change any): Sunleaf Provisions in Sanctuary sells the city, the Wildlands and Hollow Gaze Cave; each realm's own shop sells
+its town, plus the cave of its element (`CampaignPlaces.caveLand`). Hamlets, brokers and traders sell none. Prices: town 10, cave 15, Wildlands 25 gold.
+Walked ground is kept on the device under the run's token, small and quantised (a bit per tile), like the map's other records.
+Region pages keep showing their landmarks: the blank-until-walked rule is for local maps and the corner map.
