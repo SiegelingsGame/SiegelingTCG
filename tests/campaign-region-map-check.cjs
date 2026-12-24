@@ -354,8 +354,36 @@ const checks = {
     }
   },
 
+  async 'the Wildlands keep their roads, wagons and hamlets on dry land'(b) {
+    for (const size of [[390, 844], [375, 553], [320, 568], [844, 390], [667, 375], [1920, 1080]]) {
+      const t = await walk(b, all(), { size }); await show(t, all(), 'wildlands'); await t.page.waitForFunction(() => !CampaignRegionMap.moving() && CampaignRegionMap.plan().streets);
+      const r = await t.page.evaluate(() => {
+        const K = CampaignPaperMapArt.kit, M = CampaignRegionMap.plan(), A = CampaignRegionMapArt, land = M.land, ways = A.ways(M).filter(w => !w.trail), out = { wet: 0, far: 0 };
+        const span = (x, y, p, q) => { const a = q[0] - p[0], b = q[1] - p[1], n = Math.max(0, Math.min(1, ((x - p[0]) * a + (y - p[1]) * b) / (a * a + b * b || 1))); return Math.hypot(x - p[0] - a * n, y - p[1] - b * n); };
+        const shore = (x, y) => Math.min(...land.map((p, i) => span(x, y, p, land[(i + 1) % land.length]))), bridge = (x, y) => Math.min(...ways.map(w => Math.min(...w.out.slice(1).map((q, i) => span(x, y, w.out[i], q)))));
+        // Every road, looked at each 2 px. At its very end it may touch the bridge it meets.
+        M.streets.main.forEach(road => { for (let i = 1; i < road.length; i++) { const a = road[i - 1], c = road[i], l = Math.hypot(c[0] - a[0], c[1] - a[1]); for (let d = 0; d < l; d += 2) { const x = a[0] + (c[0] - a[0]) * d / l, y = a[1] + (c[1] - a[1]) * d / l; if (!K.inside(land, x, y)) { out.wet += 2; out.far = Math.max(out.far, shore(x, y)); } } } });
+        // One crossing each: one road, and only one, comes down to the foot of each bridge.
+        out.feet = ways.map(w => [w.from, M.streets.main.filter(r => [r[0], r[r.length - 1]].some(e => Math.hypot(e[0] - w.shore[0], e[1] - w.shore[1]) < .1)).length]).filter(f => f[1] !== 1);
+        out.roads = M.streets.main.length; out.real = M.list.area.roads.length;
+        const cast = A.cast(M).filter(c => /^cart|cart$/.test(c.key) && !c.hero || (M.hamlets || M.list).some(p => p.kind === 'village' && p.key === c.key)), wide = 12 * M.U;
+        out.hamlets = cast.filter(c => !/^cart/.test(c.key)).length; out.carts = cast.length - out.hamlets;
+        out.sunk = cast.filter(c => [-wide, 0, wide].some(d => !K.inside(land, c.x + d, c.y))).map(c => c.key); out.onBridge = cast.filter(c => bridge(c.x, c.y) < 12 * M.U).map(c => c.key);
+        // A neighbour stands on its own island, or on this side near the foot of its own bridge and no nearer another's.
+        out.own = ways.filter(w => M.at[w.from].isle).map(w => w.from).sort(); const off = (w, a) => Math.hypot(w.shore[0] - a.x, w.shore[1] - a.y);
+        out.stray = ways.filter(w => { const a = M.at[w.from]; return !a.isle && (off(w, a) > a.bw / 2 + a.up + 44 * M.u || Math.min(...ways.map(q => off(q, a))) < off(w, a) - 14 * M.u); }).map(w => [w.from, Math.round(off(w, M.at[w.from]))]);
+        return out;
+      });
+      const at = size.join('x') + ' ' + JSON.stringify(r); if (process.env.ROADS) console.log(at);
+      assert.ok(r.far <= 4 && r.wet <= 16, 'a road in the sea: ' + at); assert.deepEqual(r.feet, [], 'not one crossing each: ' + at); assert.equal(r.roads, r.real, 'as many roads as there are: ' + at);
+      assert.deepEqual([r.sunk, r.onBridge], [[], []], 'in the water or on a bridge: ' + at); assert.ok(r.hamlets >= 4 && r.carts >= 1, 'nothing to look at: ' + at);
+      assert.deepEqual(r.stray, [], 'away from its bridge: ' + at); if (size[0] > 1000) assert.equal(r.own.length, 5, 'room for all five islands: ' + at);
+      await t.done();
+    }
+  },
+
   async 'every page is the same island as on the world map'(b) {
-    const all14 = [...ids, 'sanctuary', 'wildlands'], neighbours = { 390: ['earth', 'ice', 'sanctuary'], 1920: ['earth', 'fire', 'wind'] };
+    const all14 = [...ids, 'sanctuary', 'wildlands'], neighbours = { 390: ['earth', 'ice', 'sanctuary'], 1920: ['earth', 'fire', 'ice', 'sanctuary', 'wind'] };
     for (const size of [[390, 844], [320, 568], [844, 390], [1920, 1080]]) {
       // The smallest page at a real phone's density: at 1 the cut edge there is half a pixel wide and the probe reads noise.
       const t = await walk(b, makeRun(), { size, dpr: size[0] === 320 ? 2 : 1 }); await t.world();
@@ -377,7 +405,7 @@ const checks = {
         const at = size.join('x') + ' ' + id + ' ' + JSON.stringify(r); if (process.env.COASTS) console.log(at);
         assert.ok(r.off < .004, 'another shape: ' + at); assert.ok(r.edge > .55 && r.edge > Math.max(id === 'sanctuary' ? 0 : r.near[0], r.near[1]) + .15, 'the coast is not printed there: ' + at);
         assert.ok(r.sides.length >= 1 && r.sides.every(a => a < 1.05), 'a bridge on the wrong side: ' + at); assert.deepEqual(r.feet, [], 'in the sea: ' + at);
-        assert.ok(r.box[0] / r.box[1] > (id === 'wildlands' && size[0] > 1000 ? .66 : .85) || r.box[2] / r.box[3] > .8, 'small on its page: ' + at);   // the wide Wildlands stand back for the coasts beside them
+        assert.ok(r.box[0] / r.box[1] > (id === 'wildlands' && size[0] > 1000 ? .58 : .85) || r.box[2] / r.box[3] > .8, 'small on its page: ' + at);   // the wide Wildlands stand back for the coasts beside them
         // The Wildlands' neighbours stand on their own coasts wherever enough of those is on the page.
         if (id === 'wildlands' && neighbours[size[0]]) assert.deepEqual(r.own, neighbours[size[0]], at);
       }

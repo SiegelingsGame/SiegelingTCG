@@ -158,7 +158,7 @@
    */
   var tight = {}, fitting = {}, tries = Infinity;   // sizes known not to fit, the last that did, and how many new ones may be tried now
   function arrange(id, list, w, h, nextKey) {
-    var L = Book.layout(w, h), F = Art.field(L, id), b = F.book, sheet = L.book, wide = F.wide, small = Math.min(w, h) < 340, M = null, squeeze, walls = null;
+    var L = Book.layout(w, h), F = Art.field(L, id), b = F.book, sheet = L.book, wide = F.wide, small = Math.min(w, h) < 340, M = null, squeeze, walls = null, feet = null;
     var tag = small ? 11 : Math.max(12, Math.min(17, 12 * Math.min(sheet.w / 364, sheet.h / 470))), maxLabel = small ? 124 : tag * 9.8, seeds = Art.seeds(id, wide ? 'wide' : 'tall');
     var full = list.some(isHamlet) && F.box.w * F.box.h / list.length < 4200;   // plainly too many targets for this coast: do not spend a frame finding out
     var sum = [id, w, h, nextKey].concat(list.map(function (p) { return p.key + p.name + p.state; })).join('|'), known = fitting[list.length];
@@ -189,6 +189,8 @@
         if (up + down < 44) up = 44 - down;
         var isle = id === 'wildlands' && /^(realm|sanctuary)$/.test(p.kind) && berth(p.key, sw, up + down, bw, box);
         if (isle) return { p: p, x: isle.slot, y: isle.at[1], bw: bw, up: up, down: down, lines: lines, lw: lw, lh: lh, foot: sw * .36, city: '', wall: 0, isle: isle, weight: 6 };
+        if (id === 'wildlands' && /^(realm|sanctuary)$/.test(p.kind)) s = foot(p.key, sw, up, down);
+        if (p.key === 'dewmoor' && sheet.w > 900) s = [.66, .87];   // beside the southern bridges' foot, not on it
         return { p: p, x: b.x + b.w * (s ? s[0] : .1 + .8 * p.x), y: b.y + b.h * (s ? s[1] : .08 + .86 * p.y), bw: bw, up: up, down: down, lines: lines, lw: lw, lh: lh, foot: f[0] * U * .4, city: id === 'sanctuary' ? p.kind : '', wall: 19 * U, weight: f[0] > 80 ? 6 : 1 };
       });
       // A page may keep its middle for a drawing that is no landmark: the signpost at the Wildlands' crossroads.
@@ -218,12 +220,20 @@
      * Near the paper's edge its name hangs a little to one side of it, so a sliver of coast is enough.
      */
     function berth(key, wide, tall, name, box) {
-      var q = F.island(key), n = 0, x, y, sx = 0, sy = 0, w = wide * .36, pad = 7 * L.u, far = wide / 2 + 3 * L.u;
+      var q = F.island(key), can = [], n = 0, x, y, sx = 0, sy = 0, w = wide * .36, pad = 7 * L.u, far = wide / 2 + 3 * L.u;
       for (x = sheet.x + far; x <= sheet.x + sheet.w - far; x += 2) for (y = sheet.y + tall * .72; y <= sheet.y + sheet.h - tall * .28 - pad; y += 5)
-        if (Book.kit.inside(q.pts, x - w, y) && Book.kit.inside(q.pts, x + w, y) && y - F.land.c.y < Art.reach(F.land, Math.PI / 2) + 150 * L.u) { n++; sx += x; sy += y; }
+        if (Book.kit.inside(q.pts, x, y) && Book.kit.inside(q.pts, x - w, y) && Book.kit.inside(q.pts, x + w, y) && y - F.land.c.y < Art.reach(F.land, Math.PI / 2) + 150 * L.u) { n++; sx += x; sy += y; can.push([x, y]); }
       if (!n) return null;
-      x = Math.round(sx / n * 2) / 2;
-      return { at: [x, Math.round(sy / n * 2) / 2], slot: Math.max(box.l + name / 2, Math.min(box.r - name / 2, x)) };
+      // The middle of what is free can itself be off a crooked coast: take the free stand nearest to it.
+      sx /= n; sy /= n; can = can.reduce(function (s, e) { return Math.hypot(e[0] - sx, e[1] - sy) < Math.hypot(s[0] - sx, s[1] - sy) ? e : s; });
+      x = Math.round(can[0] * 2) / 2;
+      return { at: [x, Math.round(can[1] * 2) / 2], slot: Math.max(box.l + name / 2, Math.min(box.r - name / 2, x)) };
+    }
+    /** Where only a sliver of its coast shows, it stands on this side instead: on dry land beside the foot of its bridge. */
+    function foot(key, wide, up, down) {
+      feet = feet || Art.ways({ L: L, id: id, field: F, land: F.land.pts });
+      var q = feet.filter(function (e) { return e.from === key && !e.trail; })[0].shore, c = F.land.c, side = wide / 2 + 9 * L.u, on = { wind: [side, up * .3], fire: [-side, up * .3], ice: [-side, up], earth: [side + 60 * L.u, -down * .6], sanctuary: [-side, -down * .6] }[key];
+      return [(q[0] + on[0] - b.x) / b.w, (q[1] + on[1] - b.y) / b.h];
     }
     /** Every drawing stands on the island: both its feet are pulled in from the sea. A name may hang over the water. */
     function ashore(q, move) {

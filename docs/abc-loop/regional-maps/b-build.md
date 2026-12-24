@@ -255,3 +255,17 @@ The other campaign checks pass too, except `building-cutaway`, `challengers` and
 **Not checked:** a real phone, Safari, a phone's battery, or a real server run. The API was mocked.
 
 Shots: `camera-in-390`, `camera-back-390` (world, region, local and back), `camera-cave-844`, `camera-corner-390`, and `hud-{town,wild,cave}-{390,320,844,1920}`, all `.webp`.
+
+## Round 2 (after C's 90/100)
+
+| C's item | What was done | Checked by |
+|---|---|---|
+| 1. Wildlands roads, wagons, hamlets at sea | The coast is fixed and the ground gives way (`homeWarp`): each real point keeps its share of the way to the shore, A's rule with .93 in place of .92. The pushed-apart places still pull their surroundings, never past that line. Five real roads, five drawn (`homeRoads`): each stops at its last real bend and runs to the one bridge; the old last leg is gone. Wagons, milestones and drawn hamlets need dry ground clear of the bridges (`dry`, `huts`), and the lakes keep off hamlets. | New check at six sizes. On `b91d5fdd` it stops at 390: 648 px of road outside the coast, up to 89 px out, three wagons and Dewmoor in the water. Now 0 px at all six |
+
+**Where neighbours stand:** on their own islands. At 1920 the page now stands back so all five do. At 390 Zephyr Reach and Emberfall, at 320 all but Sanctuary, and on the two landscape phones and 375x553 all five show too little coast, so each stands beside its bridge foot on dry land.
+
+**A's advice not taken:** gate markers on the Wildlands side (the owner has seen the other version). **Added:** Rootwild's last bend is eased so its road does not double back, and a short lane joins each neighbour's gate to the road on its island.
+
+**A test loosened:** the 1920 Wildlands page may now be .58 of its sheet wide (was .66), because it stands back for five coasts. The same check now asks for all five islands there (was three).
+
+**Deliberate faults caught:** the old real last leg, and `dry` always saying yes. Pushing `SHORE` past the coast was not caught: the roads that run to the edge now stop before it.

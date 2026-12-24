@@ -450,7 +450,7 @@
   Art.realm('wildlands', {
     kit: ROAD,
     mid: [84, 70],
-    seeds: { tall: { ice: [.5, .125], wind: [.105, .50], fire: [.895, .47], earth: [.86, .86], sanctuary: [.45, .93], caravan: [.74, .27], 'hollow-gaze': [.12, .82], 'cinder-maw': [.90, .235], 'frozen-gullet': [.76, .105], mossroot: [.90, .67], 'whisper-hollow': [.13, .27] },
+    seeds: { tall: { ice: [.5, .125], wind: [.105, .50], fire: [.895, .47], earth: [.86, .86], sanctuary: [.45, .93], caravan: [.74, .27], 'hollow-gaze': [.12, .82], 'cinder-maw': [.86, .15], 'frozen-gullet': [.76, .105], mossroot: [.90, .67], 'whisper-hollow': [.17, .15] },
       wide: { ice: [.5, .17], wind: [.07, .52], fire: [.93, .50], earth: [.86, .87], sanctuary: [.47, .92], caravan: [.70, .30], 'hollow-gaze': [.10, .85], 'cinder-maw': [.90, .24], 'frozen-gullet': [.62, .16], mossroot: [.93, .70], 'whisper-hollow': [.15, .28] } },
     ground: function (g, M, dpr) {
       var b = M.book, u = M.u, k = M.U, land = M.land, W = T.warp(M), skin = ['#8f6238', '#f0d29a', 'rgba(140,88,46,.55)', '#d8c58a'];
@@ -465,7 +465,7 @@
         }
       ]);
       function water() {   // the two boating lakes, near where the boats are really tied
-        var taken = T.boxes(M).concat(M.kept);
+        var taken = T.boxes(M).concat(M.kept, T.huts(M).map(function (h) { return { x: h.x - 21 * k, y: h.y - 26 * k, w: 42 * k, h: 34 * k }; }));
         [[.44, .36, 30, 15], [.62, .82, 34, 16], [.30, .70, 26, 13]].forEach(function (q, n) {
           var c = W(q[0], q[1]);
           for (var i = 0; i < 60; i++) { var x = c[0] + Math.cos(i * 2.4) * i * 1.6 * k, y = c[1] + Math.sin(i * 2.4) * i * 1.6 * k; if (![[-1, 0], [1, 0], [0, -1], [0, 1.3]].every(function (e) { return K.inside(land, x + e[0] * q[2] * k, y + e[1] * q[3] * k); }) || !T.clear(M, x, y + q[3] * k, q[2] * 2 * k, q[3] * 2.2 * k, taken) || T.streets(M).main.some(function (r) { return r.some(function (w) { return Math.abs(w[0] - x) < (q[2] + 7) * k && Math.abs(w[1] - y) < (q[3] + 6) * k; }); })) continue;
@@ -474,7 +474,7 @@
             M.kept.push({ x: x - q[2] * k, y: y - q[3] * k, w: q[2] * 2 * k, h: q[3] * 2 * k }); return; }
         });
       }
-      function milestones() { T.streets(M).main.forEach(function (r, n) { for (var i = 9; i < r.length - 4; i += 11) { var q = r[i], d = (i + n) % 2 ? 1 : -1; g.save(); g.translate(q[0] + d * 9 * k, q[1]); g.scale(k * .5, k * .5); K.pen(g, dpr * k, { edge: 1.4 }).arch(0, 0, 8, 12, '#efe6d2'); g.restore(); } }); }
+      function milestones() { T.streets(M).main.forEach(function (r, n) { for (var i = 9; i < r.length - 4; i += 11) { var q = r[i], d = (i + n) % 2 ? 1 : -1; if (!T.dry(M, q[0] + d * 9 * k, q[1], 8 * k, 16 * k)) continue; g.save(); g.translate(q[0] + d * 9 * k, q[1]); g.scale(k * .5, k * .5); K.pen(g, dpr * k, { edge: 1.4 }).arch(0, 0, 8, 12, '#efe6d2'); g.restore(); } }); }
     },
     extras: function (M, list, add) {
       var k = M.U, b = M.book, u = M.u, skin = ['#8f6238', '#f0d29a', 'rgba(140,88,46,.55)', '#d8c58a'];
@@ -485,13 +485,19 @@
         list.push({ key: 'flap-' + f.id, edge: true, x: f.x, y: f.y, order: 1 + n * .1, fold: f.hinge, wait: n * .13 - .2, bare: true, size: [0, 0], /* room for treetops above the coast */ page: [Math.max(p.x + 4 * u, box[0] - 12 * k), Math.max(p.y + 4 * u, box[1] - 32 * k), Math.min(p.x + p.w - 4 * u, box[2] + 12 * k), box[3]], draw: function (g) {
           T.sheet(g, f.pts, 10, f.c[2], f.c[0], f.c[1], u, 2);
           g.save(); K.trace(g, f.pts); g.clip(); K.dress(g, M.L, f.id, f.mid); g.lineCap = g.lineJoin = 'round';
-          T.ways(M).forEach(function (w) { if (w.from !== f.id) return; T.stroke(g, w.out, skin[0], 12 * u); T.stroke(g, w.out, '#fff3d6', 10.4 * u); T.stroke(g, w.out, skin[1], 8 * u); }); g.restore();
+          T.ways(M).forEach(function (w) { if (w.from !== f.id) return; T.stroke(g, w.out, skin[0], 12 * u); T.stroke(g, w.out, '#fff3d6', 10.4 * u); T.stroke(g, w.out, skin[1], 8 * u); lane(g, w); }); g.restore();
           T.grow(g, M, 2, f.pts, (K.GROWS[f.id] || K.GROWS.wildlands).slice(0, 4), { seed: 11 + n * 17, cap: 24, tries: 420, room: 11, size: .8, area: { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] } });
         } });
       });
+      /** From the road to the gate of a realm that stands on its own island. */
+      function lane(g, w) {
+        var a = M.at[w.from]; if (!a || !a.isle) return;
+        var near = w.out.reduce(function (s, q) { return Math.hypot(q[0] - a.x, q[1] - a.y) < Math.hypot(s[0] - a.x, s[1] - a.y) ? q : s; }), r = K.spline([[a.x, a.y - 2 * k], [(a.x * 2 + near[0]) / 3, (a.y * 2 + near[1]) / 3 + 7 * u], near]);
+        T.stroke(g, r, skin[0], 9 * u); T.stroke(g, r, '#fff3d6', 7.6 * u); T.stroke(g, r, skin[1], 5.6 * u);
+      }
       // Wagons out on the roads, where the walk has them.
       var taken = T.boxes(M).concat(M.kept || []);
-      T.streets(M).main.forEach(function (r, n) { [.32, .68].forEach(function (t, m) { for (var i = 0; i < 14; i++) { var q = r[K.clamp(Math.floor(r.length * t) + (i % 2 ? -1 : 1) * (i >> 1), 0, r.length - 1)]; if (!T.clear(M, q[0], q[1] + 4 * k, 26 * k, 22 * k, taken)) continue; taken.push({ x: q[0] - 13 * k, y: q[1] - 20 * k, w: 26 * k, h: 26 * k }); add('cart' + n + m, 'cart', q[0], q[1] + 3 * k, [-34, -48, 36, 8], function (p) { T.KIT.trader(p, ['', '', '#a2643a', ['#e6a23c', '#5a9fd4', '#7fae55', '#e8744c', '#8c5fa8'][(n + m * 2) % 5]]); }, { spot: null, scale: .42, flip: (n + m) % 2 === 0, wait: .5 }); return; } }); });
+      T.streets(M).main.forEach(function (r, n) { [.32, .68].forEach(function (t, m) { for (var i = 0; i < 26; i++) { var q = r[K.clamp(Math.floor(r.length * t) + (i % 2 ? -1 : 1) * (i >> 1), 0, r.length - 1)]; if (!T.dry(M, q[0], q[1] + 3 * k, 30 * k, 30 * k) || !T.clear(M, q[0], q[1] + 4 * k, 26 * k, 22 * k, taken)) continue; taken.push({ x: q[0] - 13 * k, y: q[1] - 20 * k, w: 26 * k, h: 26 * k }); add('cart' + n + m, 'cart', q[0], q[1] + 3 * k, [-34, -48, 36, 8], function (p) { T.KIT.trader(p, ['', '', '#a2643a', ['#e6a23c', '#5a9fd4', '#7fae55', '#e8744c', '#8c5fa8'][(n + m * 2) % 5]]); }, { spot: null, scale: .42, flip: (n + m) % 2 === 0, wait: .5 }); return; } }); });
     }
   });
 

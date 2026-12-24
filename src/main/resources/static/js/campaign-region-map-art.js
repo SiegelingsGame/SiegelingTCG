@@ -268,19 +268,86 @@
   /** Carries any point of the real town to the page, so streets and scenery follow the spots they serve. */
   function warp(M) {
     if (M.warp) return M.warp;
+    if (M.id === 'wildlands') return (M.warp = homeWarp(M));
     var b = M.book, pins = [], i;
     function flat(x, y) { return [b.x + b.w * (.07 + .86 * x), b.y + b.h * (.07 + .86 * y)]; }
     M.list.forEach(function (p) { var a = M.at[p.key], f = flat(p.x, p.y); pins.push([p.x, p.y, a.x - f[0], a.y + 4 * M.U - f[1], 1]); });
     for (i = 0; i <= 4; i++) [[0, i / 4], [1, i / 4], [i / 4, 0], [i / 4, 1]].forEach(function (e) { pins.push([e[0], e[1], 0, 0, .4]); });
     return (M.warp = function (x, y) {
-      var f = flat(x, y), sx = 0, sy = 0, sw = 0;
-      pins.forEach(function (q) { var w = q[4] / Math.pow(Math.pow(q[0] - x, 2) + Math.pow(q[1] - y, 2) + 1e-5, WARP_PULL / 2); sx += q[2] * w; sy += q[3] * w; sw += w; });
-      return [f[0] + sx / sw, f[1] + sy / sw];
+      var f = flat(x, y), q = pull(pins, x, y);
+      return [f[0] + q[0], f[1] + q[1]];
     });
+  }
+  /**
+   * The Wildlands' real ground is a square and its island is not. So the coast is fixed and the ground gives way: each point
+   * keeps its share of the way from the middle to the edge, but of the way to the coast on that side. The spots that have been
+   * pushed apart then pull their surroundings with them, never past the shore. A realm on its own island pulls nothing.
+   */
+  var SHORE = .93;
+  function homeWarp(M) {
+    var c = M.c, land = { pts: M.land, c: c }, box = M.field.box, pins = [], A = M.list.area, i, hub = A.roads[1][0];
+    function fit(x, y) {
+      var sx = (x * A.width - 2500) / 2300, sy = (y * A.height - 2220) / 1960, a = Math.atan2(sy * box.h, sx * box.w), r = Math.min(1, Math.max(Math.abs(sx), Math.abs(sy))) * SHORE * reach(land, a);
+      return [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r];
+    }
+    function pin(x, y, px, py, w) { var f = fit(x, y); pins.push([x, y, px - f[0], py - f[1], w]); }
+    M.list.forEach(function (p) { var a = M.at[p.key]; if (a && !a.isle) pin(p.x, p.y, a.x, a.y + 4 * M.U, 1); });
+    if (M.mid) pin(hub[0] / A.width, hub[1] / A.height, M.mid.x, M.mid.y - 3 * M.U, 2);   // the signpost stands where the roads meet
+    for (i = 0; i <= 4; i++) [[0, i / 4], [1, i / 4], [i / 4, 0], [i / 4, 1]].forEach(function (e) { pins.push([e[0], e[1], 0, 0, .4]); });
+    return function (x, y) {
+      var f = fit(x, y), q = pull(pins, x, y), px = f[0] + q[0] - c.x, py = f[1] + q[1] - c.y, r = Math.hypot(px, py) || 1, most = reach(land, Math.atan2(py, px)) * SHORE, t = Math.min(1, most / r);
+      return [c.x + px * t, c.y + py * t];
+    };
+  }
+  function pull(pins, x, y) {
+    var sx = 0, sy = 0, sw = 0;
+    pins.forEach(function (q) { var w = q[4] / Math.pow(Math.pow(q[0] - x, 2) + Math.pow(q[1] - y, 2) + 1e-5, WARP_PULL / 2); sx += q[2] * w; sy += q[3] * w; sw += w; });
+    return [sx / sw, sy / sw];
+  }
+  /**
+   * The Wildlands' roads. Each runs as it really does up to its last bend, then straight for the one bridge the world map has:
+   * past the realm's gate where that stands on this side. The real last leg is left out, or a road would cross the sea twice.
+   */
+  function homeRoads(M) {
+    var A = M.list.area, W = warp(M), gates = ways(M).filter(function (w) { return !w.trail; }).map(function (w) {
+      var p = M.list.filter(function (q) { return q.key === w.from; })[0], a = M.at[w.from], s = w.shore, d = w.out[Math.min(3, w.out.length - 1)], l = Math.hypot(d[0] - s[0], d[1] - s[1]) || 1, z = Math.hypot(M.c.x - s[0], M.c.y - s[1]);
+      var ux = (s[0] - d[0]) / l + (M.c.x - s[0]) / z, uy = (s[1] - d[1]) / l + (M.c.y - s[1]) / z, v = Math.hypot(ux, uy) || 1;   // half in line with the bridge, half straight inland
+      return { x: p.x * A.width, y: p.y * A.height, end: (a.isle ? [] : [[a.x, a.y + 3 * M.U]]).concat([13, 6].map(function (n) { return [s[0] + ux / v * n * M.u, s[1] + uy / v * n * M.u]; }), [s]) };
+    });
+    return A.roads.map(function (r) {
+      var head = [], tail = [], mid = r.filter(function (q) {
+        var g = gates.filter(function (e) { return Math.hypot(e.x - q[0], e.y - q[1]) < 700; })[0]; if (!g) return true;
+        if (q === r[0]) head = g.end.slice().reverse(); else if (q === r[r.length - 1]) tail = g.end; return false;
+      });
+      mid = mid.map(function (q) { return W(q[0] / A.width, q[1] / A.height); });
+      var n = mid.length - 1, b = mid[n], a = mid[n - 1], z = tail[0];   // Rootwild's road sets out east and its bridge leaves south: ease the bend
+      if (z && a && (b[0] - a[0]) * (z[0] - b[0]) + (b[1] - a[1]) * (z[1] - b[1]) < 0) mid[n] = [b[0] * .55 + (a[0] + z[0]) * .225, b[1] * .55 + (a[1] + z[1]) * .225];
+      return K.spline(head.concat(mid, tail));
+    });
+  }
+  /** Dry ground under something `wide` across, clear of the bridges: `gap` px or more from where a road leaves the island. */
+  function dry(M, x, y, wide, gap) {
+    return [-1, 0, 1].every(function (s) { return K.inside(M.land, x + s * wide / 2, y + 2 * M.u); }) && ways(M).every(function (w) { return Math.hypot(w.shore[0] - x, w.shore[1] - y) >= gap; });
+  }
+  /** Hamlets a page is too small to list, still where they are: near their road, on dry ground, close to their real place. */
+  function huts(M) {
+    if (M.huts) return M.huts;
+    var k = M.U, W = M.hamlets && warp(M), roads = M.hamlets ? streets(M).main : [], put = M.hamlets ? boxes(M) : [], out = [];
+    if (M.mid) put.push({ x: M.mid.x - 44 * k, y: M.mid.y - 74 * k, w: 88 * k, h: 80 * k });
+    (M.hamlets || []).forEach(function (p) {
+      var from = W(p.x, p.y);
+      for (var i = 0; i < 40; i++) {
+        var x = from[0] + Math.cos(i * 2.4) * i * 1.5 * k, y = from[1] + Math.sin(i * 2.4) * i * 1.2 * k;
+        if (!dry(M, x, y, 42 * k, 30 * k) || !clear(M, x, y + 6 * k, 36 * k, 34 * k, put) || roads.some(function (r) { return r.some(function (q) { return Math.abs(q[0] - x) < 19 * k && q[1] > y - 14 * k && q[1] < y + 11 * k; }); })) continue;
+        put.push({ x: x - 19 * k, y: y - 28 * k, w: 38 * k, h: 34 * k }); out.push({ key: p.key, x: x, y: y }); break;
+      }
+    });
+    return (M.huts = out);
   }
   /** The real streets: `main` joins the spots people use, `lanes` is everything else that can be walked. */
   function streets(M) {
     if (M.streets) return M.streets;
+    if (M.id === 'wildlands') return (M.streets = { main: homeRoads(M), lanes: [], off: [] });
     var A = M.list.area, W = warp(M), main = [], lanes = [];
     function lay(pts) { return K.spline(pts.map(function (p) { return W(p[0] / A.width, p[1] / A.height); })); }
     if (A.atlas) {
@@ -296,11 +363,10 @@
       plan.cityLots[M.id].forEach(function (lot) { var r = seek(centre, [lot[0] + 1, lot[1]]); if (r) main.push(lay(r.map(mid).concat([mid(lot)]))); });
       A.roads.forEach(function (r) { lanes.push(lay(r)); });
     } else { A.roads.concat(A.lanes || []).forEach(function (r) { main.push(lay(r)); }); }
-    // The last stretch: from the gate, or at the Wildlands from each realm's gate, to the bridge the world map shows.
+    // The last stretch: from the gate to the bridge the world map shows.
     var off = [];
     ways(M).forEach(function (w) {
-      if (M.id === 'wildlands' && w.trail) return;
-      var a = M.at[M.id === 'wildlands' ? w.from : 'gate']; if (!a) return;
+      var a = M.at.gate; if (!a) return;
       off.push(skirt(M, [a.x, a.y + 3 * M.U], w, M.id === 'sanctuary' ? .94 : .88));
     });
     return (M.streets = { main: main.concat(off), lanes: lanes, off: off });
@@ -314,8 +380,8 @@
   function field(L, id) {
     var u = L.u, b = L.book, wide = b.w / b.h > 1.16, room = [8 * u, (wide ? 30 : 22) * u, ((wide ? 24 : 26) + (id === 'sanctuary' ? 8 : 0)) * u, 8 * u, ABOVE[id]], F, q, m = 5 * u;
     // The crossroads stand back a little where that brings a neighbour's own coast onto the page: Rootwild's on a tall sheet,
-    // the sides on a big wide one. A small wide sheet needs every pixel for the caves.
-    if (id === 'wildlands' && !wide && b.w > 280) room[3] = 28 * u; else if (id === 'wildlands' && b.w > 900) room[0] = room[3] = b.w * .15;
+    // all five on a big wide one, so every neighbour stands on its own. A small wide sheet needs every pixel for the caves.
+    if (id === 'wildlands' && !wide && b.w > 280) room[3] = 28 * u; else if (id === 'wildlands' && b.w > 900) room = [b.w * .2, b.h * .22, b.h * .19, b.w * .2];
     F = Book.closeUp(L, id, room); q = F.box;
     F.book = { x: q.x - m, y: q.y - m, w: q.w + m * 2, h: q.h + m * 2 }; F.wide = q.w / q.h > 1.16;
     return F;
@@ -332,6 +398,8 @@
     return (M.ways = Book.waysTo(M.L, M.id).map(function (w) {
       var pts = w.pts.map(F.to), i = 0, a, c, s;
       while (i < pts.length - 1 && !K.inside(M.land, pts[i][0], pts[i][1])) i++;
+      // The world map lets Rootwild's bridge end a hair off the coast. Close up that hair is water: carry it ashore.
+      if (i === pts.length - 1 && !K.inside(M.land, pts[i][0], pts[i][1])) pts.push([pts[i][0] + (M.field.land.c.x - pts[i][0]) * .2, pts[i][1] + (M.field.land.c.y - pts[i][1]) * .2]), i++;
       a = pts[Math.max(0, i - 1)]; c = pts[i];
       for (s = 0; s < 1; s += .05) if (K.inside(M.land, a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s)) break;
       var shore = [a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s];
@@ -600,7 +668,7 @@
       else if (p.kind === 'arena') { M.hero = { x: a.x, y: a.y, w: 126 * k }; add('arena', 'arena', a.x, a.y, [-80, -150, 80, 18], CITY.arena, { hero: true, lit: true, wait: 1 }); }
       else add(p.key, p.kind, a.x, a.y, id === 'sanctuary' && p.kind === 'gate' ? [-56, -92, 56, 10] : box, function (q) { ((KIT[p.key] ? null : own[p.key]) || own[p.kind] || KIT[p.kind] || KIT.home)(q, P, p.key); }, { lit: lit && p.kind !== 'gate' || M.won });
     });
-    (M.hamlets || []).forEach(function (p) { var at = warp(M)(p.x, p.y), z = 14 * k; if (clear(M, at[0], at[1], 26 * k, z, boxes(M))) add(p.key, 'village', at[0], at[1], [-20, -28, 20, 8], function (q) { (own.village || KIT.village)(q, P, p.key); }, { spot: null, lit: true }); });
+    huts(M).forEach(function (q) { add(q.key, 'village', q.x, q.y, [-20, -28, 20, 8], function (d) { (own.village || KIT.village)(d, P, q.key); }, { spot: null, lit: true }); });
     if (!M.hero) M.hero = { x: b.x + b.w / 2, y: b.y + b.h * .5, w: 90 * k };
     if (id === 'earth') {   // the tunnel: four frames of roots and ferns, each nearer than the last
       list.push({ key: 'boughs', x: M.at.temple.x, y: M.at.temple.y - 16 * k, box: [-108, -96, 108, 14], size: [0, 0], draw: boughs, wait: .1, slide: 0 });
@@ -747,5 +815,5 @@
   }
 
   var api = window.CampaignRegionMapArt = { seeds: seeds, footprint: footprint, ground: ground, cast: cast, sprite: sprite, drawer: drawer, put: put, stand: stand, here: here, ring: ring, realm: realm, field: field, reach: reach, ways: ways, rampart: rampart, within: within, wallTop: wallTop, mid: function (id) { return (REALMS[id] || {}).mid; }, standing: standing, blankPlan: blankPlan, blankGround: blankGround, blankCast: blankCast, finished: { earth: 1, sanctuary: 1 }, onImage: null,
-    tools: { leaf: leaf, paw: paw, board: board, awning: awning, smoke: smoke, door: door, crate: crate, clump: clump, doors: doors, pips: pips, shroomAt: shroomAt, warp: warp, streets: streets, nearby: nearby, ways: ways, reach: reach, blob: blob, sheet: sheet, stroke: stroke, pave: pave, plaza: plaza, pier: pier, boxes: boxes, clear: clear, grow: grow, surf: surf, soil: soil, KIT: KIT, CITY: CITY } };
+    tools: { leaf: leaf, paw: paw, board: board, awning: awning, smoke: smoke, door: door, crate: crate, clump: clump, doors: doors, pips: pips, shroomAt: shroomAt, warp: warp, streets: streets, dry: dry, huts: huts, nearby: nearby, ways: ways, reach: reach, blob: blob, sheet: sheet, stroke: stroke, pave: pave, plaza: plaza, pier: pier, boxes: boxes, clear: clear, grow: grow, surf: surf, soil: soil, KIT: KIT, CITY: CITY } };
 })();
