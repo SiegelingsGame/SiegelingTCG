@@ -3031,6 +3031,29 @@
     return /★\s*$/.test(spec.name || '') || spec.rider ? 'Amplified' : '';
   }
 
+  /**
+   * Identical copies of a move share one row with a count. A copy that was changed at
+   * the Smith or by a reward differs somewhere, so it keeps a row of its own, right
+   * after the plain ones. Returns [{spec, count, modified}].
+   */
+  function groupMoves(list) {
+    var rows = [], families = [];
+    (list || []).forEach(function (spec) {
+      var key = JSON.stringify(spec, function (k, v) { return k === 'instanceId' || k === 'id' ? undefined : v; });
+      var hit = rows.find(function (row) { return row.key === key; });
+      if (hit) { hit.count++; return; }
+      var family = String(spec.name || '').replace(/[\s★+]+$/, '');
+      if (families.indexOf(family) < 0) families.push(family);
+      rows.push({ spec: spec, key: key, count: 1, family: families.indexOf(family),
+        modified: !spec.signature && spec.effect !== 'EVOLVE' && Boolean(moveUpgradeTag(spec)) });
+    });
+    return rows.sort(function (a, b) { return a.family - b.family || a.modified - b.modified; });
+  }
+
+  function moveCountBadge(count) {
+    return count > 1 ? '<span class="um-count" role="img" aria-label="' + count + ' copies">×' + count + '</span>' : '';
+  }
+
   function detailStatus(key, chance) {
     if (!key || !chance) return '';
     var status = STATUS_META[key] || { icon: '', label: key };
@@ -3080,13 +3103,14 @@
             '">' + (sigil ? '✦ ' : '') + esc(form.name) + '</button>';
         }).join('') + '</div>';
     }
-    var cards = (u.cards || []).map(function (spec) {
+    var cards = groupMoves(u.cards).map(function (row) {
+      var spec = row.spec;
       var status = detailStatus(spec.status, spec.statusChance) + detailStatus(spec.infuse, spec.infuseChance);
       var upgrade = spec.signature ? 'Ultimate' : spec.effect === 'EVOLVE' ? 'Evolve' : moveUpgradeTag(spec);
       var target = u.currentMoves && CARD_TARGET_META[spec.target];
-      return '<div class="um-card ' + elClass(spec.element) + '">' +
+      return '<div class="um-card ' + elClass(spec.element) + (row.modified ? ' is-modified' : '') + '">' +
         '<span class="um-cost">' + spec.actionCost + '</span>' +
-        '<div class="um-card-main"><div class="um-move-heading"><div class="um-card-name">' + icon(spec.element) + ' ' + esc(spec.name) + '</div>' +
+        '<div class="um-card-main"><div class="um-move-heading"><div class="um-card-name">' + icon(spec.element) + ' ' + esc(spec.name) + '</div>' + moveCountBadge(row.count) +
         (upgrade ? '<span class="um-upgrade-tag">' + upgrade + '</span>' : '') + '</div>' +
         '<div class="um-card-eff">' + specSummary(spec) + (target ? ' · ' + esc(target.label) : '') + ' ' + status + '</div>' +
         detailMoveUpgrades(spec) +
@@ -9181,16 +9205,17 @@
       groups.push({ id: m.id, name: partyDisplayName(m), element: m.element, item: m.item, artUrl: m.artUrl, tag: 'Mercenary', cards: m.cards || [] });
     }
     var specs = [];
-    var moveRow = function (c, owner) {
+    var moveRow = function (row, owner) {
+      var c = row.spec;
       var i = specs.push({ spec: c, owner: owner }) - 1;
       var cost = c.actionCost || 0;
       var upgrade = moveUpgradeTag(c);
       var names = (c.mods || []).map(function (mod) { return esc(mod.name); }).join(' · ');
       var statuses = detailStatus(c.status, c.statusChance) + detailStatus(c.infuse, c.infuseChance);
-      return '<button type="button" class="sfab-qrow ' + elClass(c.element) + (c.signature ? ' is-ult' : c.effect === 'EVOLVE' ? ' is-evo' : '') + '" data-spec="' + i + '"' +
+      return '<button type="button" class="sfab-qrow ' + elClass(c.element) + (c.signature ? ' is-ult' : c.effect === 'EVOLVE' ? ' is-evo' : row.modified ? ' is-modified' : '') + '" data-spec="' + i + '"' +
         ' style="--sfab-el:' + (EL_COLOR[c.element] || EL_COLOR.NEUTRAL) + '">' +
         '<span class="sfab-sigil">' + icon(c.element) + '</span>' +
-        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(c.name) + '</b>' +
+        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(c.name) + '</b>' + moveCountBadge(row.count) +
           (c.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : c.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') +
           (upgrade ? '<span class="um-upgrade-tag">' + upgrade + '</span>' : '') + '</span>' +
           '<span class="sfab-qline"><span class="sfab-qeff">' + effectLabel(c) + '</span>' + statuses + '</span>' +
@@ -9213,7 +9238,7 @@
       var moves = '<div class="sfab-deck-moves">' +
         (g.passive ? '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><span class="sfab-ktag">Passive</span><b>' + esc(g.passive.name) + '</b></div>' +
           (g.passive.text ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(g.passive.text) + '</div>' : '') + '</div>' : '') +
-        '<div class="sfab-qlist">' + cards.map(function (c) { return moveRow(c, g.name); }).join('') + '</div></div>';
+        '<div class="sfab-qlist">' + groupMoves(cards).map(function (row) { return moveRow(row, g.name); }).join('') + '</div></div>';
       return g.knight ? '<section' + classAttr + '>' + head + moves + '</section>'
         : '<details' + classAttr + ' data-deck-member="' + esc(g.id) + '"' + (warDeckExpansion[g.id] ? ' open' : '') +
           '>' + head + moves + '</details>';

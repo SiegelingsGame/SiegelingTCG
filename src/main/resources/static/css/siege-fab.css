@@ -1557,6 +1557,14 @@ body.siege-fab.sfab-detail-open #invOverlay .inv-prompt { margin-inline: 3px; }
   font: 800 9px/1.15 system-ui, sans-serif;
   white-space: nowrap;
 }
+.um-count { color: #ffd98c; font: 900 15px/1 ui-rounded, system-ui, sans-serif; white-space: nowrap; }
+/* A changed copy stands apart from the plain ones above it. */
+#unitModal .um-card.is-modified, .sfab-deck-moves .sfab-qrow.is-modified {
+  border-color: #79d9bc;
+  background: linear-gradient(100deg, rgba(60, 190, 155, .26), rgba(20, 70, 80, .3));
+  box-shadow: 0 0 12px rgba(121, 217, 188, .28);
+}
+#unitModal .is-modified .um-upgrade-tag, .sfab-deck-moves .is-modified .um-upgrade-tag { border-color: #9df1d6; background: #79d9bc; color: #06251f; }
 .um-move-upgrade {
   display: flex;
   flex-wrap: wrap;

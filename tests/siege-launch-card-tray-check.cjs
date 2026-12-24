@@ -15,7 +15,8 @@ const move = (name, i) => ({ name, element: 'FIRE', effect: 'DAMAGE', value: 5 +
 const member = (name, id) => ({ id, name, element: 'FIRE', sourceCardId: id, side: 'PLAYER', hp: 90, maxHp: 93, speed: 12, alive: true, level: 4,
   xpInLevel: 4, xpSpan: 10, artUrl: ART, statuses: [], evolvesTo: 'Dracolord',
   item: { id: 'evolution-sigil', name: 'Evolution Sigil', icon: '✦', effect: 'Evolves to the next stage at battle start' },
-  cards: ['Embers', 'Embers', 'Spark', 'Spark', 'Wildfire', 'Pyro-blast', 'Burn Up', 'Flare'].map(move) });
+  // Four plain Embers and one changed at the Smith; two Sparks; two others.
+  cards: ['Embers', 'Embers', 'Embers ★ +', 'Spark', 'Embers', 'Spark', 'Embers', 'Wildfire', 'Pyro-blast'].map(name => move(name, name.length % 4)) });
 const RUN = { token: 't', status: 'ACTIVE', mode: 'STANDARD', slot: 'EXPEDITION', gold: 33, deckSize: 22, currentNodeId: 4, land: { id: 'emberfall', name: 'Emberfall Reach' },
   stats: { nodesCleared: 5, bossKills: 0, enemiesDefeated: 11 }, inventory: [], map: [{ id: 4, row: 2, col: 1, type: 'BATTLE', cleared: false }],
   knight: { id: 'k', name: 'Squire Bob', element: 'NEUTRAL', hp: 41, maxHp: 46, level: 2, artUrl: ART, passive: 'Musters an extra Siegeling: choose 2 starting Siegelings instead of 1.', activeSpec: move('Pep Talk', 2) },
@@ -67,7 +68,9 @@ const probe = () => {
       ok(s.h < Math.max(300, height * .4), 'it is short', s);
       await page.click('#launchDetailFullBtn'); await page.waitForTimeout(250);
       s = await page.evaluate(probe); await shot('full');
-      ok(s.view === 'full' && s.moves === 8 && s.top >= 0 && !s.wide && s.wings[0] === '‹ Back', 'Full details lists all 8 moves and fits', s);
+      ok(s.view === 'full' && s.moves === 5 && /Moves · 9/i.test(s.text) && s.top >= 0 && !s.wide && s.wings[0] === '‹ Back', 'Full details lists 9 moves on 5 rows and fits', s);
+      const rows = await page.evaluate(() => [...document.querySelectorAll('#unitModalCard .um-card')].map(c => [c.querySelector('.um-card-name').textContent.trim(), (c.querySelector('.um-count') || {}).textContent || '', c.classList.contains('is-modified'), (c.querySelector('.um-upgrade-tag') || {}).textContent || '']));
+      ok(JSON.stringify(rows.map(r => [r[0].replace(/^\W+(?=[A-Z])/, ''), ...r.slice(1)])) === JSON.stringify([['Embers', '×4', false, ''], ['Embers ★ +', '', true, 'Upgraded'], ['Spark', '×2', false, ''], ['Wildfire', '', false, ''], ['Pyro-blast', '', false, '']]), 'copies share a row with a count; the changed one stands alone, marked', rows);
       await page.evaluate(() => { const c = document.getElementById('unitModalCard'); c.scrollTop = 9999; });
       const last = await page.evaluate(() => { const c = [...document.querySelectorAll('#unitModalCard .um-card')].pop().getBoundingClientRect(), d = document.getElementById('launchDetailFullBtn').getBoundingClientRect(); return [c.bottom, d.top]; });
       ok(last[0] <= last[1] + 2, 'the last move scrolls clear of the wings', last);

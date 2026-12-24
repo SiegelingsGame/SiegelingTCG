@@ -45,7 +45,7 @@ run.party[1].cards = [
   {name:'Move Link ★',element:'NEUTRAL',effect:'SWAP',target:'ALLY_SINGLE',value:0,actionCost:1,rider:'HEAL',riderValue:3},
   {...embers,name:'Cinder Wake',value:8,actionCost:1}
 ];
-run.party[0].cards = [embers];
+run.party[0].cards = [embers, {...embers}, {...embers,name:'Embers +',value:7}, {...embers}];
 run.party[1].forms = [
   {name:'Sundile',element:'FIRE',artUrl:'/swarm/art/sundile.webp',maxHp:26,speed:8,
    learnNext:[{...embers,name:'Solar Flare'}]},
@@ -152,6 +152,11 @@ async function check() {
         await group.locator('summary').click();
         await other.locator('summary').click();
         assert.equal(await deck.locator('details[open]').count(),2);
+        // Copies share a row; the upgraded one keeps its own, marked.
+        assert.equal(await other.locator('.um-count').count(),1);
+        assert.match(await other.locator('.sfab-qrow').filter({hasText:'×3'}).textContent(), /Embers×3/);
+        assert.match(await other.locator('.sfab-qrow.is-modified').textContent(), /Embers \+Upgraded/);
+        if (process.env.SIEGE_INV_SHOTS) await p.screenshot({path:process.env.SIEGE_INV_SHOTS+'/wardeck2-'+width+'.png'});
         await other.locator('summary').click();
         assert.equal(await deck.locator('details[open]').count(),1);
         const upgraded = group.getByRole('button',{name:/Embers.*Infuse/});
