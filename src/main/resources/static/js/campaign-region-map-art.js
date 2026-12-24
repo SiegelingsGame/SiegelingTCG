@@ -7,7 +7,8 @@
  *   ground(g, M, dpr)     the still page, as a list of short steps
  *   cast(M)               the pop-ups, back to front, each with its own cutout
  *   blankPlan / blankGround / blankCast   the page of a sealed realm: the same press-out sheet for all eight
- * Finished so far: Rootwild and Sanctuary City. The other open pages share a plain town kit until theirs is drawn.
+ * Rootwild and Sanctuary City are drawn here. campaign-region-map-core.js adds Emberfall, Frostveil, Zephyr Reach and the
+ * Wildlands through realm(). The other open pages share a plain town kit until theirs is drawn.
  */
 (function () {
   'use strict';
@@ -153,7 +154,13 @@
       p.arch(0, 0, 17, 22, '#e6c892').arch(0, 0, 13, 18, p.lit ? '#ffe07a' : '#40303c'); board(p, 23, -22, 9, '#fff3d6', function (x, y, r) { paw(p, x, y, r, '#5f7f35'); });
       leaf(p, -18, -30, 15, 4.6, -2.5, '#7fae55'); leaf(p, 18, -31, 13, 4.2, -.7, '#93c062');
     },
-    trader: function (p) { KIT.trader(p, ['', '', '#8a5a36', '#7fae55']); leaf(p, -12, -39, 17, 5, -.25, '#7fae55'); leaf(p, -9, -39, 15, 4.6, -2.8, '#93c062'); },
+    trader: function (p) {   // a hand cart with a toadstool for a roof
+      p.poly([-24, -16, 20, -16, 16, -5, -20, -5], '#8a5a36', { edge: 1.2 }).line([-22, -11, 18, -11], '#6b4426', 1).line([18, -14, 33, -20], '#7c4b2c', 2.4);
+      p.path(function (g) { g.moveTo(-7, -15); g.quadraticCurveTo(-3, -27, -7, -35); g.lineTo(7, -35); g.quadraticCurveTo(3, -27, 7, -15); g.closePath(); }, '#fbeccb', [-7, -35, 7, -15], { edge: 1 });
+      p.path(function (g) { g.moveTo(-31, -30); g.bezierCurveTo(-29, -50, 29, -50, 31, -30); g.quadraticCurveTo(0, -23, -31, -30); g.closePath(); }, '#c4633c', [-31, -47, 31, -26], { edge: 1.4 }); [[-15, -36, 3.6], [1, -40, 4.2], [16, -35, 3.2], [-4, -31, 2.2]].forEach(function (q) { p.oval(q[0], q[1], q[2], q[2] * .7, '#fbeccb', { edge: 0, flat: 1 }); });
+      [[-16, '#7fae55'], [-9, '#f0b83c'], [9, '#c679c0'], [15, '#5aa0d0']].forEach(function (q) { p.circ(q[0], -18, 3.4, q[1], { edge: .5 }); }); p.line([26, -30, 26, -24], '#7c4b2c', 1.2).rect(23.4, -24, 5.2, 6.4, '#ffd45e', { edge: .7 });
+      p.circ(-10, -4, 7, '#7c4b2c').circ(-10, -4, 4.6, '#d9a566', { edge: 0, flat: 1 }).line([-15, -4, -5, -4], '#7c4b2c', 1.1).line([-10, -9, -10, 1], '#7c4b2c', 1.1).line([12, -6, 14, 2], '#7c4b2c', 2.4);
+    },
     home: function (p) {   // a neighbour's burrow
       p.rect(12, -36, 6, 14, '#a5764e', { edge: .7 }); smoke(p, 15, -41);
       p.path(function (g) { g.moveTo(-28, 0); g.bezierCurveTo(-27, -22, -13, -34, 2, -33); g.bezierCurveTo(18, -32, 27, -18, 28, 0); g.closePath(); }, '#7fae55', [-28, -34, 28, 0], { edge: 1.5 });
@@ -171,6 +178,7 @@
       shroomAt(p, -35, 3, .5, ['#d0693f', '#fbeccb']);
     }
   };
+  /** A young fern still rolled up: one stem and its curl, `r` wide. */
   function curl(p, x, y, tipX, tipY, r, c, d) {
     var g = p.g, i;
     function run() { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (tipX - x) * .1, y + (tipY - y) * .7, tipX - d * r, tipY); for (i = 0; i <= 44; i++) { var t = i / 44, a = Math.PI + t * TAU * 1.45, q = r * (1 - t * .8); g.lineTo(tipX + d * Math.cos(a) * q, tipY + Math.sin(a) * q); } }
@@ -178,6 +186,7 @@
     g.save(); g.shadowColor = 'rgba(38,20,48,.42)'; g.shadowBlur = 5; g.shadowOffsetX = 1.6; g.shadowOffsetY = 3; run(); g.strokeStyle = CARD; g.lineWidth = r * .62 + 2; g.stroke(); g.restore();
     run(); g.strokeStyle = c; g.lineWidth = r * .62; g.stroke(); run(); g.strokeStyle = mix(c, '#ffffff', .3); g.lineWidth = r * .16; g.stroke(); g.restore();
   }
+  /** A broad smooth heart of a leaf, tip down, its ribs following the edge. */
   function heart(p, x, y, r, turn, c) {
     p.g.save(); p.g.translate(x, y); p.g.rotate(turn);
     p.path(function (g) { g.moveTo(0, r * 1.15); g.bezierCurveTo(-r * 1.25, r * .5, -r * 1.2, -r * .95, -r * .34, -r * .8); g.quadraticCurveTo(0, -r * .72, 0, -r * .5); g.quadraticCurveTo(0, -r * .72, r * .34, -r * .8); g.bezierCurveTo(r * 1.2, -r * .95, r * 1.25, r * .5, 0, r * 1.15); }, c, [-r, -r, r, r], { edge: 1.1 });
@@ -246,12 +255,12 @@
   var SEEDS = {
     earth: { tall: { temple: [.55, .245], home: [.17, .285], broker: [.85, .40], shop: [.155, .54], trader: [.84, .62], knight: [.5, .735], gate: [.5, .925] },
       wide: { temple: [.655, .37], home: [.235, .34], broker: [.86, .42], shop: [.145, .63], trader: [.83, .74], knight: [.43, .70], gate: [.45, .93] } },
-    sanctuary: { tall: { arena: [.5, .33], broker: [.255, .465], trader: [.745, .465], provisions: [.2, .635], forge: [.8, .635], home: [.27, .795], lodge: [.73, .80], gate: [.5, .915] },
-      wide: { arena: [.5, .43], broker: [.29, .36], trader: [.71, .36], provisions: [.15, .60], forge: [.85, .60], home: [.27, .80], lodge: [.73, .80], gate: [.5, .915] } }
+    sanctuary: { tall: { arena: [.5, .40], broker: [.22, .42], trader: [.78, .42], provisions: [.2, .62], forge: [.8, .62], home: [.29, .80], lodge: [.71, .80], gate: [.5, .93] },
+      wide: { arena: [.5, .50], broker: [.27, .36], trader: [.73, .36], provisions: [.13, .52], forge: [.87, .52], home: [.28, .70], lodge: [.72, .70], gate: [.5, .93] } }
   };
   var PRINT = { temple: [94, 100], knight: [112, 170], arena: [142, 146], gate: [72, 60], shop: [64, 52], broker: [58, 54], trader: [62, 44], home: [56, 46], rival: [30, 40], provisions: [58, 52], forge: [58, 60], lodge: [62, 62], realm: [66, 64], sanctuary: [70, 64], cave: [46, 34], caravan: [60, 44], village: [30, 24] };
   function footprint(id, kind) { return id === 'sanctuary' && kind === 'gate' ? [88, 78] : PRINT[kind] || [50, 50]; }
-  function seeds(id, shape) { return (SEEDS[id] || {})[shape] || {}; }
+  function seeds(id, shape) { var s = SEEDS[id] || {}; return s[shape] || s.tall || {}; }
   function palette(id) { var s = Book.STOCK[id] || Book.STOCK.wildlands; return [mix(s[1], '#fff3d6', .5), mix(s[2], s[3], .3), mix(s[2], INK, .1), s[3]]; }
 
   // ---- The town plan on the page ------------------------------------------------------------------------------------------------
@@ -287,17 +296,52 @@
       plan.cityLots[M.id].forEach(function (lot) { var r = seek(centre, [lot[0] + 1, lot[1]]); if (r) main.push(lay(r.map(mid).concat([mid(lot)]))); });
       A.roads.forEach(function (r) { lanes.push(lay(r)); });
     } else { A.roads.concat(A.lanes || []).forEach(function (r) { main.push(lay(r)); }); }
-    return (M.streets = { main: main, lanes: lanes });
+    // The last stretch: from the gate, or at the Wildlands from each realm's gate, to the bridge the world map shows.
+    var off = [];
+    ways(M).forEach(function (w) {
+      if (M.id === 'wildlands' && w.trail) return;
+      var a = M.at[M.id === 'wildlands' ? w.from : 'gate']; if (!a) return;
+      off.push(skirt(M, [a.x, a.y + 3 * M.U], w, M.id === 'sanctuary' ? .94 : .88));
+    });
+    return (M.streets = { main: main.concat(off), lanes: lanes, off: off });
   }
 
-  /** A hand-cut shore round the whole page. `n` 2 is round, higher is squarer. */
-  function shore(M, inset, foot, n, seed) {
-    var b = M.book, cx = b.x + b.w / 2, a = b.w / 2 - inset, top = b.y + inset * 1.15, bottom = b.y + b.h - foot, cy = (top + bottom) / 2, c = (bottom - top) / 2, pts = [], N = 84;
-    for (var i = 0; i < N; i++) {
-      var t = i / N * TAU, x = Math.cos(t), y = Math.sin(t), r = Math.pow(Math.pow(Math.abs(x) / a, n) + Math.pow(Math.abs(y) / c, n), -1 / n);
-      r -= (hash(seed + (i >> 1) * 3) * 4 + hash(seed + i) * 2.4 + 5 * (1 + Math.sin(t * 5 + seed)) * .6) * M.u; pts.push([cx + x * r, cy + y * r]);
-    }
-    return { pts: pts, c: { x: cx, y: cy } };
+  /**
+   * The island this page is about: its own coast from the world map, brought close (Book.closeUp). `book` is the ground a
+   * page is composed on, the coast's box with a little sea, so a share of it means the same on every sheet.
+   */
+  function field(L, id) {
+    var u = L.u, b = L.book, wide = b.w / b.h > 1.16, F = Book.closeUp(L, id, [11 * u, (wide ? 30 : 22) * u, (wide ? 24 : 26) * u]), q = F.box, m = 5 * u;
+    F.book = { x: q.x - m, y: q.y - m, w: q.w + m * 2, h: q.h + m * 2 }; F.wide = q.w / q.h > 1.16;
+    return F;
+  }
+  /** How far the land runs from its middle in one direction. The coast is cut at equal angles, so this is two looks. */
+  function reach(land, turn) {
+    var n = land.pts.length, at = ((turn / TAU) % 1 + 1) % 1 * n, i = Math.floor(at) % n, a = land.pts[i], c = land.pts[(i + 1) % n], x = Math.cos(turn), y = Math.sin(turn), ex = c[0] - a[0], ey = c[1] - a[1], d = x * ey - y * ex;
+    return Math.abs(d) < 1e-6 ? Math.hypot(a[0] - land.c.x, a[1] - land.c.y) : ((a[0] - land.c.x) * ey - (a[1] - land.c.y) * ex) / d;
+  }
+  /** The roads and bridges off this island, on the page, leaving the coast exactly where the world map has them. */
+  function ways(M) {
+    if (M.ways) return M.ways;
+    var F = M.field;
+    return (M.ways = Book.waysTo(M.L, M.id).map(function (w) {
+      var pts = w.pts.map(F.to), i = 0, a, c, s;
+      while (i < pts.length - 1 && !K.inside(M.land, pts[i][0], pts[i][1])) i++;
+      a = pts[Math.max(0, i - 1)]; c = pts[i];
+      for (s = 0; s < 1; s += .05) if (K.inside(M.land, a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s)) break;
+      var shore = [a[0] + (c[0] - a[0]) * s, a[1] + (c[1] - a[1]) * s];
+      return { from: w.from, trail: !!w.trail, shore: shore, out: [shore].concat(pts.slice(0, i).reverse()) };
+    }));
+  }
+  /** From the town gate round the edge of the island to the bridge. */
+  function skirt(M, from, w, hug) {
+    var c = M.c, land = { pts: M.land, c: c }, a = Math.atan2(from[1] - c.y, from[0] - c.x), z = Math.atan2(w.shore[1] - c.y, w.shore[0] - c.x), turn = z - a, pts = [from], n, r0 = Math.hypot(from[0] - c.x, from[1] - c.y) / reach(land, a);
+    while (turn > Math.PI) turn -= TAU; while (turn < -Math.PI) turn += TAU;
+    n = Math.max(1, Math.round(Math.abs(turn) / .3));
+    for (var i = 1; i < n; i++) { var t = a + turn * i / n, r = reach(land, t) * (hug + (r0 - hug) * Math.pow(1 - i / n, 4)); pts.push([c.x + Math.cos(t) * r, c.y + Math.sin(t) * r]); }
+    var d = w.out[Math.min(3, w.out.length - 1)], l = Math.hypot(d[0] - w.shore[0], d[1] - w.shore[1]) || 1;
+    pts.push([w.shore[0] - (d[0] - w.shore[0]) / l * 9 * M.u, w.shore[1] - (d[1] - w.shore[1]) / l * 9 * M.u], w.shore);
+    return K.spline(pts);
   }
   function blob(x, y, rx, ry, seed, N) { var pts = []; for (var i = 0; i < (N || 40); i++) { var t = i / (N || 40) * TAU, r = 1 - .07 * hash(seed + i * 1.7) + .05 * Math.sin(t * 3 + seed); pts.push([x + Math.cos(t) * rx * r, y + Math.sin(t) * ry * r]); } return pts; }
   /** One sheet of card laid on the last: thickness, cream cut edge, light from the upper left. */
@@ -327,11 +371,38 @@
     g.restore();
     function disc(q, c) { g.beginPath(); g.arc(0, 0, q, 0, TAU); g.fillStyle = c; g.fill(); }
   }
-  /** The road off the page: planks over the water to the south. */
-  function pier(g, M, skin) {
-    var a = M.at.gate, k = M.U, y = a.y - 4 * k, end = M.book.y + M.book.h - 3 * M.u;
-    g.save();
-    for (; y < end; y += 3.3 * k) { g.fillStyle = '#5a3a26'; g.fillRect(a.x - 12.4 * k, y, 24.8 * k, 3 * k); g.fillStyle = Math.round(y / k) % 2 ? '#c98f58' : '#b67c46'; g.fillRect(a.x - 11.6 * k, y + .2 * k, 23.2 * k, 2.3 * k); }
+  /** Over the water: a road on planks as far as the next shore, or the Caravan's stitched trail where there is no road. */
+  function pier(g, M, dpr, skin) {
+    var u = M.u, on = nearby(M); skin = skin || ['#8f6238', '#e6bd82'];
+    g.save(); K.bookClip(g, M.L); g.clip(); g.lineCap = g.lineJoin = 'round';
+    ways(M).forEach(function (w) {
+      if (w.trail) { stroke(g, w.out, 'rgba(43,25,58,.4)', 5.4 * u, [9 * u, 11 * u]); stroke(g, w.out, '#fff3d0', 4 * u, [9 * u, 11 * u]); g.setLineDash([]); return; }
+      stroke(g, w.out, skin[0], 12 * u); stroke(g, w.out, '#fff3d6', 10.4 * u); stroke(g, w.out, '#e6bd82', 8 * u);
+      for (var i = 1; i < w.out.length; i++) {
+        var a = w.out[i - 1], c = w.out[i], l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.round(l / (4.2 * u)));
+        for (var j = 0; j < n; j++) {
+          var x = a[0] + (c[0] - a[0]) * j / n, y = a[1] + (c[1] - a[1]) * j / n; if (on.some(function (q) { return K.inside(q.pts, x, y); })) continue;
+          g.save(); g.translate(x, y); g.rotate(Math.atan2(c[1] - a[1], c[0] - a[0])); g.fillStyle = '#5a3a26'; g.fillRect(-2.1 * u, -9.4 * u, 4.2 * u, 19.4 * u); g.fillStyle = j % 2 ? '#c98f58' : '#b67c46'; g.fillRect(-1.8 * u, -8.8 * u, 3.3 * u, 17.6 * u); g.restore();
+        }
+      }
+    });
+    g.restore();
+  }
+  /** The other islands that reach onto this page. */
+  function nearby(M) {
+    var b = M.sheet;
+    return M.near || (M.near = Book.PLACES.filter(function (p) { return p.id !== M.id; }).map(function (p) { return M.field.island(p.id); }).filter(function (q) { return q.pts.some(function (p) { return p[0] > b.x && p[0] < b.x + b.w && p[1] > b.y && p[1] < b.y + b.h; }); }));
+  }
+  /** Their coasts, in paler card so the eye stays on this one. No names, no buildings; an unprinted realm is bare card. */
+  function coasts(g, M, dpr, skip) {
+    g.save(); K.bookClip(g, M.L); g.clip();
+    nearby(M).forEach(function (q) {
+      if (skip && skip.indexOf(q.id) >= 0) return;
+      var s = K.stock(q.id, !M.pale || M.pale(q.id)), far = '#8fb9bd';
+      K.trace(g, q.pts, 0, 7 * M.u); g.lineJoin = 'round'; g.strokeStyle = 'rgba(190,238,232,.3)'; g.lineWidth = 17 * M.u; g.stroke();
+      sheet(g, q.pts, 7, mix(s[2], far, .4), mix(s[0], far, .34), mix(s[1], far, .24), M.u, dpr);
+      g.save(); K.trace(g, q.pts); g.clip(); K.trace(g, q.pts, 0, -2 * M.u, .84, q.c); g.strokeStyle = 'rgba(255,250,232,.4)'; g.lineWidth = 1.6 * M.u; g.stroke(); g.restore();
+    });
     g.restore();
   }
   function boxes(M) { return Object.keys(M.at).map(function (k) { var a = M.at[k], hero = a.kind === 'knight'; return { x: a.x - a.bw / 2 - 2, y: a.y - a.up - (hero ? 0 : 2), w: a.bw + 4, h: a.up + a.down + 5 }; }); }
@@ -339,14 +410,14 @@
 
   /** Woods and hedges wherever nothing needs the room, back to front. */
   function grow(g, M, dpr, land, kinds, o) {
-    var S = streets(M), k = M.U, taken = boxes(M).concat(M.kept || []), put = [], total = kinds.reduce(function (s, q) { return s + q[2]; }, 0), b = M.book, res = dpr * Math.min(2.6, Math.max(1, k * 1.2)), tries = o.tries || 900, i;
+    var S = streets(M), k = M.U, taken = boxes(M).concat(M.kept || []), put = [], total = kinds.reduce(function (s, q) { return s + q[2]; }, 0), b = o.area || M.book, res = dpr * Math.min(2.6, Math.max(1, k * 1.2)), tries = o.tries || 900, i;
     var walls = [], step = 3; S.main.concat(S.lanes).forEach(function (r, n) { for (i = 0; i < r.length; i += step) walls.push([r[i][0], r[i][1], n < S.main.length ? 8 : 5]); });
     for (i = 0; i < tries && put.length < o.cap; i++) {
       var x = b.x + hash(i * 1.31 + o.seed) * b.w, y = b.y + hash(i * 2.17 + o.seed + 7) * b.h, pick = hash(i + .7) * total, m = 0;
       while (pick > kinds[m][2] && m < kinds.length - 1) { pick -= kinds[m][2]; m++; }
       var q = kinds[m], s = q[3] * (.78 + hash(i + .9) * .3) * k * (o.size || 1), low = q[0] === 'bush' || q[0] === 'rock' || q[0] === 'tulip', tall = (low ? 13 : 33) * s;
       if (![[-7, 0], [7, 0], [0, -6], [0, 4]].every(function (e) { return K.inside(land, x + e[0] * s, y + e[1] * s); })) continue;
-      if (o.not && o.not(x, y, tall) || !clear(M, x, y, 15 * s, tall * .86, taken)) continue;
+      if (o.on && !o.on(x, y) || o.not && o.not(x, y, tall) || !clear(M, x, y, 15 * s, tall * .86, taken)) continue;
       if (walls.some(function (w) { return Math.abs(w[0] - x) < (w[2] + 4) * k && w[1] - y < 5 * k && w[1] - y > -tall * .45; })) continue;
       if (put.some(function (e) { return Math.abs(e.x - x) < (o.room || 9.5) * k && Math.abs(e.y - y) < (o.room || 9.5) * .62 * k; })) continue;
       put.push({ x: x, y: y, q: q, s: s, v: Math.floor(hash(i + .11) * 3), flip: hash(i + .5) > .5 });
@@ -358,8 +429,24 @@
 
   // ---- The still page, in steps -----------------------------------------------------------------------------------------------------
 
-  function surf(g, M, dpr, pts) {
-    var u = M.u; K.openBook(g, M.L, dpr); g.lineJoin = 'round';
+  /** A boat or two where the water is open, so a short island does not leave a blank page. */
+  function sails(g, M, dpr) {
+    var b = M.sheet, k = Math.max(.8, M.u), near = nearby(M), taken = boxes(M), n = 0;
+    ways(M).forEach(function (w) { w.out.forEach(function (p) { taken.push({ x: p[0] - 16 * M.u, y: p[1] - 16 * M.u, w: 32 * M.u, h: 32 * M.u }); }); });
+    for (var i = 0; i < 160 && n < 3; i++) {
+      var x = b.x + (34 + hash(i * 1.7 + M.id.length) * (b.w / k - 68)) * k, y = b.y + (52 + hash(i * 2.9 + 3) * (b.h / k - 76)) * k;
+      if (!clear(M, x, y + 8 * k, 52 * k, 50 * k, taken) || [[-24, 6], [24, 6], [0, -34], [0, 14], [0, 0]].some(function (q) { var u = x + q[0] * k, v = y + q[1] * k; return K.inside(M.land, u, v) || K.inside(M.land, u, v - 20 * M.u) || near.some(function (o) { return K.inside(o.pts, u, v); }); })) continue;
+      taken.push({ x: x - 70 * k, y: y - 60 * k, w: 140 * k, h: 120 * k });
+      g.save(); g.translate(x, y); g.scale(k * (n % 2 ? -.95 : .95), k * .95); g.strokeStyle = 'rgba(236,252,250,.6)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-20, 7); g.quadraticCurveTo(-8, 3, 0, 7); g.quadraticCurveTo(8, 11, 22, 6); g.stroke();
+      K.pen(g, dpr * k, { edge: 1.1 }).poly([-13, -3, 13, -3, 8, 5, -8, 5], '#a5653a').poly([0, -5, 0, -30, 14, -5], '#fff8e8').poly([-2, -5, -2, -25, -10, -5], ['#e2704a', '#3f93a0', '#e6a23c'][n]).line([-1, -3, -1, -31], '#6b4a34', 1.4); g.restore(); n++;
+    }
+  }
+  /** The book and its sea, then the shallows round `pts`: several steps, because the waves are the dearest thing on the page. */
+  function surf(g, M, dpr, pts, skip) {
+    return K.bookSteps(g, M.L, dpr).concat(function () { coasts(g, M, dpr, skip); shallows(g, M, dpr, pts); if (!skip) sails(g, M, dpr); });
+  }
+  function shallows(g, M, dpr, pts) {
+    var u = M.u; g.save(); K.bookClip(g, M.L); g.clip(); g.lineJoin = 'round';
     K.trace(g, pts, 0, 7 * u); g.strokeStyle = 'rgba(150,226,220,.36)'; g.lineWidth = 26 * u; g.stroke(); K.trace(g, pts, 0, 7 * u); g.strokeStyle = 'rgba(222,250,240,.5)'; g.lineWidth = 11 * u; g.stroke(); g.restore();
   }
   /** Patches of a second stock, and the marks that belong to this realm's soil. */
@@ -368,20 +455,22 @@
     for (i = 0; i < 26; i++) { var x = b.x + hash(i * 3.3) * b.w, y = b.y + hash(i * 7.1) * b.h, w = (16 + hash(i * 9) * 30) * u; g.beginPath(); for (j = 0; j < 11; j++) { var t = j / 11 * TAU, r = w * (.74 + hash(i * 11 + j) * .36); g[j ? 'lineTo' : 'moveTo'](x + Math.cos(t) * r, y + Math.sin(t) * r * .55); } g.closePath(); g.fillStyle = alpha(i % 3 ? s[1] : s[2], i % 3 ? .42 : .15); g.fill(); }
     spots.forEach(function (q) { K.dress(g, M.L, id, { x: b.x + b.w * q[0], y: b.y + b.h * q[1] }); }); g.restore();
   }
-  function ground(g, M, dpr) { return (GROUND[M.id] || GROUND.plain)(g, M, dpr); }
+  function ground(g, M, dpr) { return ((REALMS[M.id] || {}).ground || GROUND[M.id] || GROUND.plain)(g, M, dpr); }
+  /** Pages drawn in another file: { kit, seeds, prints, ground, extras }. */
+  var REALMS = {};
+  function realm(id, page) { REALMS[id] = page; SEEDS[id] = page.seeds; api.finished[id] = 1; }
   var GROUND = {
     plain: function (g, M, dpr) {
-      var s = Book.STOCK[M.id], land = shore(M, 13 * M.u, 27 * M.u, M.id === 'wildlands' ? 5 : 4, M.id.length * 17), skin = ['#a9794a', '#e6bd82', 'rgba(150,98,52,.55)', mix(s[1], '#e6bd82', .5)], a = M.at.knight || M.at.temple;
-      return [function () { surf(g, M, dpr, land.pts); }, function () { sheet(g, land.pts, 12, s[2], s[0], s[1], M.u, dpr); soil(g, M, land.pts, M.id, s, [[.25, .3], [.75, .3], [.5, .6], [.2, .8], [.8, .8]]); },
+      var s = Book.STOCK[M.id], land = { pts: M.land, c: M.c }, skin = ['#a9794a', '#e6bd82', 'rgba(150,98,52,.55)', mix(s[1], '#e6bd82', .5)], a = M.at.knight || M.at.temple;
+      return surf(g, M, dpr, land.pts).concat([function () { sheet(g, land.pts, 12, s[2], s[0], s[1], M.u, dpr); soil(g, M, land.pts, M.id, s, [[.25, .3], [.75, .3], [.5, .6], [.2, .8], [.8, .8]]); },
         function () { if (a && M.at.temple) sheet(g, blob(M.at.temple.x, M.at.temple.y - 6 * M.U, 74 * M.U, 34 * M.U, 5), 5, mix(s[2], s[0], .3), mix(s[0], s[1], .5), mix(s[1], '#ffffff', .25), M.u, dpr); if (M.at.gate) pier(g, M); pave(g, M, dpr, skin); if (M.at.knight) plaza(g, a.x, a.y - 3 * M.U, 50 * M.U, ['#a9794a', mix(s[1], '#e6bd82', .4), 'rgba(110,70,40,.5)'], M.id, dpr); },
-        function () { grow(g, M, dpr, land.pts, K.GROWS[M.id], { seed: M.id.length * 13, cap: 90 }); }, function () { K.closeBook(g, M.L); }];
+        function () { grow(g, M, dpr, land.pts, K.GROWS[M.id], { seed: M.id.length * 13, cap: 90 }); }, function () { K.closeBook(g, M.L); }]);
     },
     earth: function (g, M, dpr) {
-      var s = Book.STOCK.earth, k = M.U, u = M.u, b = M.book, land = shore(M, 11 * u, 30 * u, 4.6, 51), T = M.at.temple, C = M.at.knight, skin = ['#8f6238', '#e2bb7c', 'rgba(140,88,46,.6)', '#c4bb74'], W = warp(M), pins = M.list.area.atlas.pins, A = M.list.area;
+      var s = Book.STOCK.earth, k = M.U, u = M.u, b = M.book, land = { pts: M.land, c: M.c }, T = M.at.temple, C = M.at.knight, skin = ['#8f6238', '#e2bb7c', 'rgba(140,88,46,.6)', '#c4bb74'], W = warp(M), pins = M.list.area.atlas.pins, A = M.list.area;
       function at(pin) { return W(pin[0] / A.width, pin[1] / A.height); }
       M.kept = [];
-      return [
-        function () { surf(g, M, dpr, land.pts); },
+      return surf(g, M, dpr, land.pts).concat([
         function () {
           sheet(g, land.pts, 15, s[2], '#6b9a4e', '#a3c56c', u, dpr);
           // Roots hang out of the cut bank, over the water.
@@ -389,14 +478,14 @@
           soil(g, M, land.pts, 'earth', s, [[.2, .42], [.8, .72], [.22, .84]]);
         },
         function () {   // three sheets climb to the temple glade, one carries the square
-          [[1.5, 1, 3], [1.18, .78, 4], [.9, .56, 5]].forEach(function (q, i) { var pts = blob(T.x, T.y - (8 + i * 3) * k, Math.min(74 * q[0] * k, b.w * .46), 50 * q[1] * k, 11 + i * 7).map(function (p) { return [p[0], Math.max(p[1], b.y + 15 * u)]; }); sheet(g, pts, q[2], ['#4f7440', '#5a7f45', '#66894a'][i], ['#7fab57', '#8fbb62', '#a5cb74'][i], ['#a9cd73', '#b9da83', '#d3e9a2'][i], u, dpr); });
+          g.save(); K.trace(g, land.pts); g.clip(); [[1.5, 1, 3], [1.18, .78, 4], [.9, .56, 5]].forEach(function (q, i) { var pts = blob(T.x, T.y - (8 + i * 3) * k, Math.min(74 * q[0] * k, b.w * .46), 50 * q[1] * k, 11 + i * 7).map(function (p) { return [p[0], Math.max(p[1], b.y + 15 * u)]; }); sheet(g, pts, q[2], ['#4f7440', '#5a7f45', '#66894a'][i], ['#7fab57', '#8fbb62', '#a5cb74'][i], ['#a9cd73', '#b9da83', '#d3e9a2'][i], u, dpr); }); g.restore();
           sheet(g, blob(C.x, C.y - 14 * k, 84 * k, 44 * k, 31), 4, '#587c42', '#8db765', '#c0dc8b', u, dpr);
           pier(g, M); pave(g, M, dpr, skin); plaza(g, C.x, C.y - 3 * k, 52 * k, ['#8f6238', '#e8d29a', 'rgba(120,80,44,.5)'], 'earth', dpr);
         },
         function () { patch(g, M, dpr, at); },
         function () { grow(g, M, dpr, land.pts, [['round', ['#4a7c40', '#7fae55'], 5, 1.16], ['round', ['#628f45', '#a2c562'], 4, 1], ['fir', ['#3c6a42', '#639553'], 3, 1], ['shroom', ['#c0693f', '#fbeccb'], 1, .7], ['bush', ['#6fa04a', '#a2c562'], 2, .9]], { seed: 23, cap: 150, tries: 1500, room: 9 }); },
         function () { K.closeBook(g, M.L); }
-      ];
+      ]);
       /** What grows at the real garden, orchard, burrows and hamlets. Drawn, never named: Bob cannot use them yet. */
       function patch(g, M, dpr, at) {
         var res = dpr * Math.min(2.6, Math.max(1, k * 1.2)), taken = boxes(M);
@@ -410,43 +499,47 @@
       }
     },
     sanctuary: function (g, M, dpr) {
-      var k = M.U, u = M.u, s = Book.STOCK.sanctuary, land = shore(M, 9 * u, 22 * u, 3.2, 77), R = ring(M), inner = [], outer = [], skin = ['#a9794a', '#f7e7c0', 'rgba(160,112,60,.5)', '#f0dcae'], i;
-      function round(x, y) { return Math.pow(Math.abs(x - R.x) / (R.rx + 13 * k), SQUARE) + Math.pow(Math.abs(y - R.y) / (R.ry + 13 * k), SQUARE) < 1; }
+      var k = M.U, u = M.u, s = Book.STOCK.sanctuary, land = { pts: M.land, c: M.c }, R = ring(M), inner = [], outer = [], skin = ['#a9794a', '#f7e7c0', 'rgba(160,112,60,.5)', '#f0dcae'], i;
+      function round(x, y) { return within(R, x, y, 13 * k); }
       for (i = 0; i < 90; i++) { var a = i / 90 * TAU; inner.push(onRing(R, a)); outer.push(onRing(R, a, 7 * k)); }
-      M.kept = [{ x: R.fx - 34 * k, y: R.fy - 40 * k, w: 68 * k, h: 46 * k }].concat(R.stalls.map(function (q) { return { x: q[0] - 17 * k, y: q[1] - 25 * k, w: 34 * k, h: 28 * k }; }));
-      return [
-        function () { surf(g, M, dpr, land.pts); },
+      M.kept = (R.fountain ? [{ x: R.fx - 34 * k, y: R.fy - 40 * k, w: 68 * k, h: 46 * k }] : []).concat(R.stalls.map(function (q) { return { x: q[0] - 17 * k, y: q[1] - 25 * k, w: 34 * k, h: 28 * k }; }));
+      return surf(g, M, dpr, land.pts).concat([
         function () { sheet(g, land.pts, 11, '#a5824f', '#a9c06a', '#cfdc90', u, dpr); soil(g, M, land.pts, 'wildlands', ['#a9c06a', '#cfdc90', '#6b7f41'], [[.15, .15], [.85, .2], [.12, .9], [.88, .9]]); grow(g, M, dpr, land.pts, K.GROWS.wildlands.slice(0, 4), { seed: 5, cap: 70, room: 9, size: .8, not: function (x, y, tall) { return round(x, y) || round(x, y - tall) || Math.abs(x - M.at.gate.x) < 44 * k && y > R.y; } }); },
         function () {
           sheet(g, outer, 7, '#8f6a40', '#d9b87c', '#f0dcae', u, dpr); sheet(g, inner, 2, '#b08350', '#ecd29a', '#fbf0cf', u, dpr);
           g.save(); K.trace(g, inner); g.clip();   // cobbles in rings about the plaza
           for (var r = 1; r < 16; r++) for (var c = 0, n = 10 + r * 6; c < n; c++) { if (hash(r * 40 + c) < .45) continue; var t = (c + (r % 2) * .5) / n * TAU, q = r * 15 * k; g.fillStyle = hash(r * 7 + c) > .5 ? 'rgba(160,116,66,.2)' : 'rgba(255,252,236,.42)'; g.save(); g.translate(R.fx + Math.cos(t) * q, R.fy + Math.sin(t) * q * .62); g.rotate(Math.atan2(Math.cos(t) * .62, -Math.sin(t))); g.fillRect(-3.2 * k, -1.4 * k, 6.4 * k, 2.6 * k); g.restore(); }
           g.restore();
-          pave(g, M, dpr, skin); plaza(g, R.fx, R.fy, 40 * k, ['#a9794a', '#f8e9c0', 'rgba(160,112,60,.5)'], null, dpr); plaza(g, M.at.arena.x, M.at.arena.y + 6 * k, 76 * k, ['#a9794a', '#f8e9c0', 'rgba(160,112,60,.5)'], null, dpr);
+          pave(g, M, dpr, skin); if (R.fountain) plaza(g, R.fx, R.fy, 40 * k, ['#a9794a', '#f8e9c0', 'rgba(160,112,60,.5)'], null, dpr); plaza(g, M.at.arena.x, M.at.arena.y + 6 * k, 76 * k, ['#a9794a', '#f8e9c0', 'rgba(160,112,60,.5)'], null, dpr);
           pier(g, M);
         },
         function () { grow(g, M, dpr, inner, [['town', ['#c4583a', '#fbeed0'], 4, .96], ['town', ['#4d86a8', '#f6e6bf'], 3, .92], ['town', ['#e0a030', '#fff3d6'], 2, .9], ['round', ['#7fa04e', '#a7c26a'], 3, .8], ['bush', ['#8fb05a', '#b9d07c'], 2, .85], ['post', ['#6b4a34'], 1, .7]], { seed: 41, cap: 60, room: 14, tries: 1500 }); },
         function () { K.closeBook(g, M.L); }
-      ];
+      ]);
     }
   };
-  var SQUARE = 2.7;
-  /** A point on the ring wall: a rounded square, so its corners leave room to live in. */
-  function onRing(R, t, out) { var c = Math.cos(t), q = Math.sin(t), e = 2 / SQUARE; return [R.x + Math.sign(c) * Math.pow(Math.abs(c), e) * (R.rx + (out || 0)), R.y + Math.sign(q) * Math.pow(Math.abs(q), e) * (R.ry + (out || 0)), c]; }
-  function wallTop(R, x) { return R.y + R.ry * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x - R.x) / R.rx, SQUARE)), 1 / SQUARE) - R.h; }
+  /** The city wall follows the island's own coast, a road's width inside it, with the snips smoothed out. */
+  function rampart(F, u) {
+    var c = F.land.c, n = 90, pts = [], i, d;
+    for (i = 0; i < n; i++) { for (var sum = 0, m = -5; m <= 5; m++) sum += reach(F.land, (i + m) / n * TAU); d = Math.min(sum / 11, reach(F.land, i / n * TAU)) - 15 * u; pts.push([c.x + Math.cos(i / n * TAU) * d, c.y + Math.sin(i / n * TAU) * d]); }
+    return { pts: pts, c: c };
+  }
+  function onRing(R, t, out) { var d = reach(R.land, t) + (out || 0), c = Math.cos(t); return [R.x + c * d, R.y + Math.sin(t) * d, c]; }
+  function foot(R, x) { var y = R.y; R.land.pts.forEach(function (a, i) { var c = R.land.pts[(i + 1) % R.land.pts.length]; if (a[1] > R.y && c[1] > R.y && (a[0] - x) * (c[0] - x) <= 0 && a[0] !== c[0]) y = a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0]); }); return y; }
+  function wallTop(R, x) { return foot(R, x) - R.h; }
+  function within(R, x, y, grow) { var dx = x - R.x, dy = y - R.y; return Math.hypot(dx, dy) < reach(R.land, Math.atan2(dy, dx)) + (grow || 0); }
   /** Where Sanctuary's wall runs, and what stands in the middle of it. */
   function ring(M) {
     if (M.ring) return M.ring;
-    var b = M.book, k = M.U, a = M.at, top = b.y + Math.max(34 * M.u, 42 * k), foot = a.gate.y - 7 * k, W = warp(M), f = W(870 / 1440, 660 / 1120), lo = a.arena.y + a.arena.down + 62 * k, hi = a.gate.y - a.gate.up - 8 * k;
-    var fy = K.clamp(f[1], lo, Math.max(lo, hi)), fx = K.clamp(f[0], b.x + b.w * .5, b.x + b.w * .6);
-    return (M.ring = { x: b.x + b.w / 2, y: (top + foot) / 2, rx: b.w / 2 - 19 * M.u, ry: (foot - top) / 2, h: 19 * k, fx: fx, fy: fy, stalls: [] });
+    var k = M.U, a = M.at, land = rampart(M.field, M.u), W = warp(M), f = W(870 / 1440, 660 / 1120), lo = a.arena.y + a.arena.down + 42 * k, hi = a.gate.y - a.gate.up - 6 * k, xs = land.pts.map(function (p) { return p[0]; }), ys = land.pts.map(function (p) { return p[1]; });
+    return (M.ring = { land: land, x: land.c.x, y: land.c.y, l: Math.min.apply(0, xs), r: Math.max.apply(0, xs), t: Math.min.apply(0, ys), b: Math.max.apply(0, ys), h: 19 * k, fountain: lo <= hi, fx: K.clamp(f[0], M.book.x + M.book.w * .5, M.book.x + M.book.w * .55), fy: lo <= hi ? K.clamp(f[1], lo, hi) : (a.arena.y + a.gate.y) / 2, stalls: [] });
   }
 
   // ---- The pop-ups -----------------------------------------------------------------------------------------------------------------------
 
   /** Everything that stands up, back to front. `spot` ties a cutout to a button; `wait` 0..1 is its turn, gate first. */
   function cast(M) {
-    var k = M.U, id = M.id, b = M.book, list = [], P = palette(id), own = id === 'earth' ? ROOT : id === 'sanctuary' ? CITY : {}, foot = b.y + b.h, i;
+    var k = M.U, id = M.id, b = M.book, list = [], P = palette(id), F = M.field.box, mine = REALMS[id] || {}, own = id === 'earth' ? ROOT : id === 'sanctuary' ? CITY : mine.kit || {}, foot = b.y + b.h, i;
     function add(key, kind, x, y, box, draw, o) { list.push(Object.assign({ key: key, spot: key, kind: kind, x: x, y: y, box: box, size: [box[2] - box[0], -box[1]], draw: draw, wait: K.clamp((foot - y) / b.h, 0, 1) }, o || {})); }
     M.list.forEach(function (p) {
       var a = M.at[p.key], f = footprint(id, p.kind), box = [-f[0] / 2 - 9, -f[1] - 14, f[0] / 2 + 9, 14], lit = M.won || id === 'sanctuary';
@@ -456,25 +549,26 @@
         list.push({ key: 'hero', spot: 'knight', hero: true, x: a.x, y: hy, landmark: id, px: 138, size: [138, 136], lit: M.won, wait: .3, after: M.won ? function (g, up) { Book.pieces.banner(g, a.x - w * .4, hy - w * .5, w * .2, P[3], 1); } : null });
         var face = PORTRAIT[id];
         if (face) list.push({ key: 'knight', spot: 'knight', x: a.x, y: a.y + 2 * k, image: face, tall: 47, size: [40, 47], wait: .35 }); else add('knight', 'knight', a.x, a.y, [-24, -50, 24, 8], function (q) { KIT.knight(q, P); }, { lit: M.won });
-      } else if (p.kind === 'realm' || p.kind === 'sanctuary') list.push({ key: p.key, spot: p.key, x: a.x, y: a.y, landmark: p.key, px: f[0], size: f, wait: .5 });
+      } else if (p.kind === 'blank') add(p.key, 'blank', a.x, a.y, [-38, -60, 38, 14], function (q) { KIT.home(q, P); }, { blank: true });
+      else if (p.kind === 'realm' || p.kind === 'sanctuary') list.push({ key: p.key, spot: p.key, x: a.x, y: a.y, landmark: p.key, px: f[0], size: f, wait: .5 });
       else if (p.kind === 'temple') add('temple', 'temple', a.x, a.y, [-66, -110, 66, 14], function (q) { (own.temple || KIT.temple)(q, P, p.state); }, { lit: M.won, wait: 1, after: M.sigil ? function (g) { Book.pieces.foil(g, a.x + 34 * k, a.y - 30 * k, 11 * k, id); } : null });
       else if (p.kind === 'arena') { M.hero = { x: a.x, y: a.y, w: 126 * k }; add('arena', 'arena', a.x, a.y, [-80, -150, 80, 18], CITY.arena, { hero: true, lit: true, wait: 1 }); }
-      else add(p.key, p.kind, a.x, a.y, id === 'sanctuary' && p.kind === 'gate' ? [-56, -92, 56, 10] : box, function (q) { (own[p.kind] || KIT[p.kind] || KIT.home)(q, P); }, { lit: lit && p.kind !== 'gate' || M.won });
+      else add(p.key, p.kind, a.x, a.y, id === 'sanctuary' && p.kind === 'gate' ? [-56, -92, 56, 10] : box, function (q) { ((KIT[p.key] ? null : own[p.key]) || own[p.kind] || KIT[p.kind] || KIT.home)(q, P, p.key); }, { lit: lit && p.kind !== 'gate' || M.won });
     });
-    (M.hamlets || []).forEach(function (p) { var at = warp(M)(p.x, p.y), z = 14 * k; if (clear(M, at[0], at[1], 26 * k, z, boxes(M))) add(p.key, 'village', at[0], at[1], [-20, -28, 20, 8], KIT.village, { spot: null, lit: true }); });
+    (M.hamlets || []).forEach(function (p) { var at = warp(M)(p.x, p.y), z = 14 * k; if (clear(M, at[0], at[1], 26 * k, z, boxes(M))) add(p.key, 'village', at[0], at[1], [-20, -28, 20, 8], function (q) { (own.village || KIT.village)(q, P, p.key); }, { spot: null, lit: true }); });
     if (!M.hero) M.hero = { x: b.x + b.w / 2, y: b.y + b.h * .5, w: 90 * k };
     if (id === 'earth') {   // the tunnel: four frames of roots and ferns, each nearer than the last
       list.push({ key: 'boughs', x: M.at.temple.x, y: M.at.temple.y - 16 * k, box: [-108, -96, 108, 14], size: [0, 0], draw: boughs, wait: .1, slide: 0 });
-      [[-1, .10, .56, 0], [1, .14, .6, 0], [-1, .40, .62, 1], [1, .325, .6, 1], [-1, .665, .7, 2], [1, .74, .72, 2], [-1, .945, .98, 3], [1, .955, .94, 3]].forEach(function (t, n) { var d = t[0]; list.push({ key: 'leaf' + n, x: d < 0 ? b.x + 2 * M.u : b.x + b.w - 2 * M.u, y: b.y + b.h * t[1], box: [0, -56, 52, 34], size: [0, 0], scale: t[2], flip: d > 0, draw: function (q) { bank(q, t[3], n); }, wait: (3 - t[3]) * .16 - .3, slide: d, order: t[3] === 3 ? 1e5 : 0 }); });
+      // Only where there is sea to spare: nothing may cover the coast a player knows the realm by.
+      var s = M.sheet; (F.x - s.x > 44 * M.u ? [[-1, .13, .7, 0], [1, .17, .74, 0], [-1, .40, .8, 1], [1, .42, .78, 1], [-1, .68, .9, 2], [1, .70, .92, 2], [-1, .955, 1.1, 3], [1, .96, 1.06, 3]] : [[-1, .055, .56, 0], [1, .06, .6, 0], [-1, .965, .9, 3], [1, .97, .86, 3]]).forEach(function (t, n) { var d = t[0]; list.push({ key: 'leaf' + n, edge: true, x: d < 0 ? s.x + 2 * M.u : s.x + s.w - 2 * M.u, y: s.y + s.h * t[1], box: [0, -56, 52, 34], size: [0, 0], scale: t[2], flip: d > 0, draw: function (q) { bank(q, t[3], n); }, wait: (3 - t[3]) * .16 - .3, slide: d, order: t[3] === 3 ? 1e5 : 0 }); });
     }
+    if (mine.extras) mine.extras(M, list, add);
     if (id === 'sanctuary') {
       var R = ring(M), towers = [222, 252, 288, 318, 180, 0, 42, 138];
-      list.push({ key: 'wall-back', x: R.x, y: R.y - R.ry, page: [R.x - R.rx - 14 * k, R.y - R.ry - R.h * 2.1, R.x + R.rx + 14 * k, R.y + 10 * k], size: [0, 0], draw: function (g) { wall(g, M, R, Math.PI, TAU, '#dcbd84'); }, wait: -.35, anchor: R.y });
-      list.push({ key: 'wall-front', x: R.x, y: foot, page: [R.x - R.rx - 14 * k, R.y - R.h * 2, R.x + R.rx + 14 * k, R.y + R.ry + 10 * k], size: [0, 0], draw: function (g) { wall(g, M, R, 0, Math.PI, '#e8cb92', M.at.gate.x, 34 * k); }, wait: -.35, anchor: R.y + R.ry, order: M.at.gate.y - 1 });
-      // On the smallest phones the lower houses stand so close to the wall that it would hide them: they go in front.
-      list.forEach(function (c) { if ((c.key === 'home' || c.key === 'lodge') && wallTop(R, c.x) < c.y - 5 * k) c.order = M.at.gate.y - .6; });
+      list.push({ key: 'wall-back', x: R.x, y: R.t, page: [R.l - 14 * k, R.t - R.h * 2.1, R.r + 14 * k, R.y + 10 * k], size: [0, 0], draw: function (g) { wall(g, M, R, Math.PI, TAU, '#dcbd84'); }, wait: -.35, anchor: R.y });
+      list.push({ key: 'wall-front', x: R.x, y: R.b, page: [R.l - 14 * k, R.y - R.h * 2, R.r + 14 * k, R.b + 10 * k], size: [0, 0], draw: function (g) { wall(g, M, R, 0, Math.PI, '#e8cb92', M.at.gate.x, 34 * k); }, wait: -.35, anchor: R.b, order: M.at.gate.y - 1 });
       towers.forEach(function (deg, n) { var at = onRing(R, deg / 180 * Math.PI), x = at[0], y = at[1]; add('tower' + n, 'tower', x, y + 3 * k, [-17, -60, 17, 8], function (q) { q.rect(-8, -30, 16, 32, HONEY).bricks(-8, 0, 16, 30).wall(-9.5, -27, 19, 5, '#f2deb2', 3).cone(0, -31, 21, 18, n % 2 ? RED : BLUE).win(0, -13, 4.4, 8); }, { spot: null, lit: true, wait: -.15, order: deg < 180 && deg > 0 ? M.at.gate.y - .5 : y }); });
-      add('fountain', 'fountain', R.fx, R.fy, [-34, -44, 34, 12], CITY.fountain, { spot: null, wait: .5 });
+      if (R.fountain) add('fountain', 'fountain', R.fx, R.fy, [-34, -44, 34, 12], CITY.fountain, { spot: null, wait: .5 });
       R.stalls.forEach(function (q, n) { add('stall' + n, 'stall', q[0], q[1], [-19, -30, 19, 6], function (p) { CITY.stall(p, n ? BLUE : RED); }, { spot: null, wait: .5 }); });
     }
     return list.sort(function (a, c) { return (a.order || a.y) - (c.order || c.y); });
@@ -483,12 +577,13 @@
   function wall(g, M, R, from, to, fill, gapX, gap) {
     var n = 120, k = M.U, runs = [[]], i;
     for (i = 0; i <= n; i++) { var t = from + (to - from) * i / n, at = onRing(R, t), x = at[0], y = at[1]; if (gap && Math.abs(x - gapX) < gap && y > R.y) { if (runs[runs.length - 1].length) runs.push([]); continue; } runs[runs.length - 1].push(at); }
+    if (gap) [[runs[0], 1], [runs[1], -1]].forEach(function (q) { if (!q[0] || !q[0].length) return; var x = gapX + q[1] * gap, end = [x, wallTop(R, x) + R.h]; q[1] > 0 ? q[0].push(end) : q[0].unshift(end); });   // right up to the gate, however few points fell there
     runs.forEach(function (r) {
       if (r.length < 2) return;
       var top = [], d = 0, on = true; r.forEach(function (p, q) { if (q) { d += Math.hypot(p[0] - r[q - 1][0], p[1] - r[q - 1][1]); if (d > 6 * k) { d = 0; top.push([p[0], p[1] - R.h - (on ? 4.6 * k : 0)]); on = !on; } } top.push([p[0], p[1] - R.h - (on ? 4.6 * k : 0)]); });
       function shape() { g.beginPath(); r.forEach(function (p, q) { g[q ? 'lineTo' : 'moveTo'](p[0], p[1]); }); for (var q = top.length - 1; q >= 0; q--) g.lineTo(top[q][0], top[q][1]); g.closePath(); }
       g.lineJoin = 'round'; shape(); g.strokeStyle = INK; g.lineWidth = 4.6 * M.u; g.stroke(); g.strokeStyle = CARD; g.lineWidth = 3 * M.u; g.stroke();
-      var f = g.createLinearGradient(R.x - R.rx, 0, R.x + R.rx, 0); f.addColorStop(0, mix(fill, '#ffffff', .3)); f.addColorStop(.55, fill); f.addColorStop(1, mix(fill, INK, .22)); g.fillStyle = f; g.fill();
+      var f = g.createLinearGradient(R.l, 0, R.r, 0); f.addColorStop(0, mix(fill, '#ffffff', .3)); f.addColorStop(.55, fill); f.addColorStop(1, mix(fill, INK, .22)); g.fillStyle = f; g.fill();
       g.save(); shape(); g.clip(); r.forEach(function (p, q) { if (q % 2) return; g.fillStyle = 'rgba(90,58,40,.24)'; for (var c = 0; c < 3; c++) if (hash(q * 3 + c) > .35) g.fillRect(p[0], p[1] - R.h * (.18 + c * .3), 4.4 * k, 1.1 * k); });
       g.beginPath(); r.forEach(function (p, q) { g[q ? 'lineTo' : 'moveTo'](p[0], p[1] - R.h + 2.4 * k); }); g.strokeStyle = 'rgba(255,248,226,.8)'; g.lineWidth = 1.5 * k; g.stroke(); g.restore();
     });
@@ -506,7 +601,7 @@
     var k = M.U * (c.scale || 1) * dpr, art, raw, o, g;
     if (c.landmark) art = Book.landmark(c.landmark, c.px * k, c.blank ? 'blank' : c.lit ? 'lit' : 'open');
     else if (c.image) { var im = face(c.image); if (!im) return null; art = Book.sticker(im, c.tall * k); }
-    else if (c.page) { raw = Book.canvas((c.page[2] - c.page[0]) * dpr, (c.page[3] - c.page[1]) * dpr); g = raw.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, -c.page[0] * dpr, -c.page[1] * dpr); c.draw(g); art = { canvas: raw, ax: (c.x - c.page[0]) * dpr, ay: (c.anchor - c.page[1]) * dpr, w: raw.width, h: raw.height, dy: c.anchor - c.y }; }
+    else if (c.page) { raw = Book.canvas((c.page[2] - c.page[0]) * dpr, (c.page[3] - c.page[1]) * dpr); g = raw.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, -c.page[0] * dpr, -c.page[1] * dpr); c.draw(g); art = { canvas: raw, ax: (c.x - c.page[0]) * dpr, ay: ((c.anchor == null ? c.y : c.anchor) - c.page[1]) * dpr, w: raw.width, h: raw.height, dy: (c.anchor == null ? c.y : c.anchor) - c.y }; }
     else if (c.wax) { raw = Book.canvas((c.box[2] - c.box[0]) * k, (c.box[3] - c.box[1]) * k); g = raw.getContext('2d'); g.scale(k, k); g.translate(-c.box[0], -c.box[1]); c.draw(K.pen(g, k, {})); art = { canvas: raw, ax: -c.box[0] * k, ay: -c.box[1] * k, w: raw.width, h: raw.height }; }
     else {
       raw = Book.canvas((c.box[2] - c.box[0]) * k, (c.box[3] - c.box[1]) * k); g = raw.getContext('2d'); if (c.flip) { g.translate(raw.width, 0); g.scale(-1, 1); } g.scale(k, k); g.translate(-c.box[0], -c.box[1]);
@@ -514,7 +609,7 @@
       o = K.cutout(raw, Math.max(1.2, 1.15 * dpr * Math.min(1.8, M.U)), Math.max(.9, .7 * dpr * Math.min(1.8, M.U)));
       art = { canvas: o.canvas, shade: o.dark, pad: o.pad, ax: (c.flip ? c.box[2] : -c.box[0]) * k + o.pad, ay: -c.box[1] * k + o.pad, w: o.canvas.width, h: o.canvas.height };
     }
-    if (bare) return art;
+    if (bare || c.bare) return art;
     var far = 9 * M.u * dpr, out = Book.canvas(art.w + far * 3 + (c.slide ? 0 : art.ay * .22), art.h + far * 2); g = out.getContext('2d'); g.translate(far, far);
     if (art.shade && !c.slide) { g.save(); g.translate(art.ax, art.ay); g.transform(1, 0, -.28, c.blank ? .42 : .6, 0, 0); g.globalAlpha = .28; g.drawImage(art.shade, art.pad - art.ax, art.pad - art.ay); g.restore(); }
     g.shadowColor = 'rgba(30,16,44,.5)'; g.shadowBlur = 5 * M.u * dpr; g.shadowOffsetX = 2.4 * M.u * dpr; g.shadowOffsetY = 2 * M.u * dpr; g.drawImage(art.canvas, 0, 0);
@@ -523,19 +618,36 @@
   /** Stand a cutout on its hinge, `up` of the way. A sliding frame comes in from its page edge instead. */
   function put(g, art, c, d, up, big, tilt) {
     g.save(); g.translate(c.x, c.y + (art.dy || 0));
-    if (c.slide) { g.translate((1 - up) * c.slide * 60, 0); g.scale(big, big); } else { g.scale(big, big * up); g.transform(1, 0, -tilt, 1, 0, 0); }
+    if (c.pull) {   // a strip drawn down through its slot
+      var part = K.clamp(up, .01, 1); g.drawImage(art.canvas, 0, 0, art.w, art.h * part, -art.ax / d, -art.ay / d, art.w / d, art.h / d * part); g.restore(); return;
+    }
+    if (c.fold) { g.scale(c.fold === 'x' ? up : 1, c.fold === 'y' ? up : 1); g.scale(big, big); }   // a flap turned out from its hinge
+    else if (c.fan) { g.rotate(c.fan * up); g.scale(big, big * (.4 + .6 * up)); }   // a blade spread like a finger
+    else if (c.fly) { g.translate(0, (1 - up) * c.fly); g.scale(big, big); g.rotate(tilt * 2); }
+    else if (c.slide) { g.translate((1 - up) * c.slide * 60, 0); g.scale(big, big); } else { g.scale(big, big * up); g.transform(1, 0, -tilt, 1, 0, 0); }
     g.drawImage(art.canvas, -art.ax / d, -art.ay / d, art.w / d, art.h / d); g.restore();
   }
   function stand(g, art, x, y, d, up) { g.save(); g.translate(x, y); g.scale(1, Math.max(.02, up)); g.shadowColor = 'rgba(30,16,44,.5)'; g.shadowBlur = 5 * d; g.shadowOffsetX = 2.4 * d; g.shadowOffsetY = 2 * d; g.drawImage(art.canvas, -art.ax / d, -art.ay / d, art.w / d, art.h / d); g.restore(); }
 
+  /** Bob on a page: his cutout in a ring of light, with a gold pointer over him that reads at any size. */
+  function here(g, art, B, d, up) {
+    var r = Math.max(13, B.h * .42), y = B.y - B.h - 3, w = Math.max(6, B.h * .19);
+    g.save(); g.translate(B.x, B.y - 1); g.scale(up, up * .46);
+    [[r + 3, INK], [r + 1.6, CARD], [r - .4, '#ffcf3e'], [r - 3.4, '#fff3c4']].forEach(function (q) { g.beginPath(); g.arc(0, 0, q[0], 0, TAU); g.fillStyle = q[1]; g.fill(); }); g.restore();
+    stand(g, art, B.x, B.y, d, up);
+    if (up < .9) return;
+    g.save(); g.translate(B.x, y); g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-w, -w * .9); g.lineTo(-w * .42, -w * .9); g.lineTo(-w * .42, -w * 1.9); g.lineTo(w * .42, -w * 1.9); g.lineTo(w * .42, -w * .9); g.lineTo(w, -w * .9); g.closePath();
+    g.save(); g.shadowColor = 'rgba(30,16,44,.5)'; g.shadowBlur = 4 * d; g.shadowOffsetY = 2 * d; g.strokeStyle = INK; g.lineWidth = 4.6; g.stroke(); g.restore(); g.strokeStyle = CARD; g.lineWidth = 2.2; g.stroke(); g.fillStyle = '#ffcf3e'; g.fill(); g.restore();
+  }
+
   /** Where Bob's own cutout goes: his true spot in the town, stepped aside if a name is there. */
   function standing(M, where) {
-    var A = M.list.area, h = 40 * M.U, at = where && where.id === M.id ? warp(M)(where.x, where.y) : null, b = M.book, best = null, least = Infinity;
+    var A = M.list.area, h = Math.max(33, 40 * M.U), tip = h + 9 + Math.max(12, h * .4), at = where && where.id === M.id ? warp(M)(where.x, where.y) : null, b = M.book, best = null, least = Infinity;
     if (!at) { var a = M.at.knight || M.at.gate || M.at.sanctuary; at = [a.x + 40 * M.U, a.y - 2]; }
     for (var i = 0; i < 90; i++) {
-      var r = i * 1.5 * M.U, t = i * 2.4, x = K.clamp(at[0] + Math.cos(t) * r, b.x + 18 * M.U, b.x + b.w - 18 * M.U), y = K.clamp(at[1] + Math.sin(t) * r, b.y + h + 8, b.y + b.h - 12 * M.u), hit = 0;
-      Object.keys(M.at).forEach(function (k) { var s = M.at[k], l = Math.max(0, Math.min(x + 13 * M.U, s.x + s.lw / 2 + 2) - Math.max(x - 13 * M.U, s.x - s.lw / 2 - 2)) * Math.max(0, Math.min(y, s.y + s.lh + 2) - Math.max(y - h, s.y)); hit += l; if (Math.abs(x - s.x) < (13 + footprint(M.id, s.kind)[0] * .3) * M.U && y - 4 < s.y && y > s.y - s.up * .8) hit += 60; });
-      if (M.id === 'sanctuary') { var R = ring(M); if (Math.pow(Math.abs(x - R.x) / (R.rx - 20 * M.U), SQUARE) + Math.pow(Math.abs(y - R.y) / (R.ry - 24 * M.U), SQUARE) > 1) hit += 500; if (Math.abs(x - R.fx) < 46 * M.U && y > R.fy - 40 * M.U && y < R.fy + 50 * M.U) hit += 200; }   // inside the walls, where he is
+      var r = i * 1.5 * M.U, t = i * 2.4, x = K.clamp(at[0] + Math.cos(t) * r, b.x + 18 * M.U, b.x + b.w - 18 * M.U), y = K.clamp(at[1] + Math.sin(t) * r, M.sheet.y + tip, b.y + b.h - 12 * M.u), hit = K.inside(M.land, x - 11 * M.U, y + 3) && K.inside(M.land, x + 11 * M.U, y + 3) ? 0 : 400;
+      Object.keys(M.at).forEach(function (k) { var s = M.at[k], l = Math.max(0, Math.min(x + 13 * M.U, s.x + s.lw / 2 + 2) - Math.max(x - 13 * M.U, s.x - s.lw / 2 - 2)) * Math.max(0, Math.min(y, s.y + s.lh + 2) - Math.max(y - tip, s.y)); hit += l; if (Math.abs(x - s.x) < (13 + footprint(M.id, s.kind)[0] * .3) * M.U && y - 4 < s.y && y > s.y - s.up * .8) hit += 60; if (s.kind !== 'knight') hit += .12 * Math.max(0, Math.min(x + 12 * M.U, s.x + footprint(M.id, s.kind)[0] * .42 * M.U) - Math.max(x - 12 * M.U, s.x - footprint(M.id, s.kind)[0] * .42 * M.U)) * Math.max(0, Math.min(y, s.y) - Math.max(y - tip, s.y - footprint(M.id, s.kind)[1] * .85 * M.U)); });
+      if (M.id === 'sanctuary') { var R = ring(M); if (!within(R, x, y + R.h, -9 * M.U)) hit += 500; if (R.fountain && Math.abs(x - R.fx) < 46 * M.U && y > R.fy - 40 * M.U && y < R.fy + 50 * M.U) hit += 200; }   // inside the walls, where he is
       if (hit + r < least) { least = hit + r; best = { x: x, y: y, h: h }; } if (!hit) break;
     }
     return best;
@@ -545,39 +657,43 @@
 
   /* The press-out sheet is the same for all eight realms, so it cannot give a street plan away. */
   var SLOTS = [[.22, .15, 0], [.5, .125, 1], [.78, .15, 0], [.13, .345, 1], [.87, .345, 1], [.15, .56, 0], [.85, .56, 0], [.14, .775, 1], [.86, .775, 1], [.27, .90, 0], [.5, .915, 1], [.73, .90, 0]];
-  function blankPlan(w, h) {
-    var L = Book.layout(w, h), b = L.book, wide = b.w / b.h > 1.16, U = wide ? Math.min(b.w / 640, b.h / 330) : Math.min(b.w / 364, b.h / 486);
-    return { L: L, book: b, u: L.u, U: U, w: w, h: h, wide: wide, tag: 11, at: {}, list: [], hero: { x: b.x + b.w / 2, y: b.y + b.h * (wide ? .72 : .655), w: (wide ? 176 : 200) * U } };
+  function blankPlan(w, h, id) {
+    var L = Book.layout(w, h), F = field(L, id), b = F.book, U = Math.min(b.w / 390, b.h / 330) * .92, c = F.land.c;
+    return { id: id, L: L, field: F, land: F.land.pts, c: c, book: b, sheet: L.book, u: L.u, U: U, w: w, h: h, wide: F.wide, tag: 11, at: {}, list: [], hero: { x: c.x, y: c.y + 62 * U, w: 176 * U } };
   }
   function hut(g) { g.beginPath(); g.moveTo(-20, 0); g.lineTo(-20, -20); g.lineTo(-26, -20); g.lineTo(0, -42); g.lineTo(26, -20); g.lineTo(20, -20); g.lineTo(20, 0); g.closePath(); }
   function tree(g) { g.beginPath(); g.moveTo(-3, 0); g.lineTo(-3, -9); g.bezierCurveTo(-19, -7, -21, -23, -11, -27); g.bezierCurveTo(-12, -42, 12, -42, 11, -27); g.bezierCurveTo(21, -23, 19, -7, 3, -9); g.lineTo(3, 0); g.closePath(); }
   function blankGround(g, M, dpr) {
-    var b = M.book, u = M.u, k = M.U, i, land = shore(M, 19 * u, 27 * u, 4, 9);
-    return [function () {
-      K.openBook(g, M.L, dpr); g.fillStyle = '#e3d3ae'; g.fillRect(b.x, b.y, b.w, b.h);
-      g.strokeStyle = 'rgba(120,92,62,.16)'; g.lineWidth = .8 * u; for (i = -40; i < 80; i++) { g.beginPath(); g.moveTo(b.x + i * 13 * u, b.y + b.h); g.lineTo(b.x + i * 13 * u + b.h * .5, b.y); g.stroke(); } g.restore();
+    var b = M.book, u = M.u, k = M.U, i, land = { pts: M.land, c: M.c }, page = M.sheet, slots = SLOTS.map(function (q) { return [b.x + b.w * q[0], b.y + b.h * q[1], q[2]]; }).filter(function (q) { return [-24, 24].every(function (d) { return K.inside(land.pts, q[0] + d * k, q[1] + 24 * k) && K.inside(land.pts, q[0] + d * k, q[1] - 26 * k); }) && (Math.abs(q[0] - M.hero.x) > 112 * k || q[1] < M.hero.y - 190 * k); });
+    return [K.bookSteps(g, M.L, dpr)[0], function () {   // no sea: nobody has printed it
+      g.save(); K.bookClip(g, M.L); g.clip(); g.fillStyle = '#e3d3ae'; g.fillRect(page.x, page.y, page.w, page.h);
+      g.strokeStyle = 'rgba(120,92,62,.16)'; g.lineWidth = .8 * u; for (i = -60; i < 80; i++) { g.beginPath(); g.moveTo(page.x + i * 13 * u, page.y + page.h); g.lineTo(page.x + i * 13 * u + page.h * .5, page.y); g.stroke(); }
+      nearby(M).forEach(function (q) { K.trace(g, q.pts); g.fillStyle = 'rgba(255,250,232,.4)'; g.fill(); g.setLineDash([5 * u, 4 * u]); g.strokeStyle = 'rgba(122,92,62,.4)'; g.lineWidth = 1.1 * u; g.stroke(); g.setLineDash([]); }); g.restore();
+    }, function () {
       sheet(g, land.pts, 3, '#a98f66', '#e6d6b2', '#f7ecd0', u, dpr);
       g.save(); K.trace(g, land.pts, 0, 0, .955, land.c); g.setLineDash([5 * u, 4 * u]); g.strokeStyle = 'rgba(122,92,62,.55)'; g.lineWidth = 1.1 * u; g.stroke(); g.restore();
-    }, function () {
-      SLOTS.forEach(function (q, n) {   // plain houses and trees still in their card: scored, perforated, waiting to be pressed out
-        if (M.wide && n === 1) return;   // the landmark reaches that high on a wide page
+    }].concat([0, 1, 2].map(function (third) { return function () {
+      slots.forEach(function (q, n) {   // plain houses and trees still in their card: scored, perforated, waiting to be pressed out
+        if (n % 3 !== third) return;
         var cut = q[2] ? tree : hut, foot = q[2] ? 13 : 26;
-        g.save(); g.translate(b.x + b.w * q[0], b.y + b.h * q[1] + 18 * k); g.scale(k * 1.12, k * 1.12);
+        g.save(); g.translate(q[0], q[1] + 18 * k); g.scale(k * 1.05, k * 1.05);
         g.save(); g.shadowColor = 'rgba(70,44,30,.5)'; g.shadowBlur = 2.5 * dpr; g.shadowOffsetX = -1 * dpr; g.shadowOffsetY = -1.2 * dpr; cut(g); g.fillStyle = '#d8c69c'; g.fill(); g.restore();
         cut(g); g.setLineDash([4.4, 2.4]); g.strokeStyle = '#8b6d4a'; g.lineWidth = 1.5; g.stroke(); g.translate(.9, 1.1); cut(g); g.strokeStyle = 'rgba(255,252,238,.9)'; g.lineWidth = .9; g.stroke(); g.translate(-.9, -1.1);
         g.strokeStyle = 'rgba(122,92,62,.45)'; g.lineWidth = .9; g.setLineDash([2, 2.4]); g.beginPath(); if (q[2]) { g.moveTo(0, -3); g.lineTo(0, -24); g.moveTo(-6, -20); g.lineTo(0, -13); g.lineTo(6, -21); } else { g.moveTo(-20, -20); g.lineTo(20, -20); g.moveTo(-5, 0); g.lineTo(-5, -11); g.lineTo(5, -11); g.lineTo(5, 0); } g.stroke();
         g.setLineDash([]); g.strokeStyle = '#7a5c3e'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-foot, 5); g.lineTo(foot, 5); g.stroke(); g.strokeStyle = 'rgba(255,252,238,.9)'; g.lineWidth = .8; g.beginPath(); g.moveTo(-foot, 6.4); g.lineTo(foot, 6.4); g.stroke(); g.restore();
       });
+    }; }), [function () {
       // Score lines from every slot to the middle, where the first fold will be.
-      g.save(); g.setLineDash([3 * u, 4 * u]); g.strokeStyle = 'rgba(122,92,62,.34)'; g.lineWidth = 1 * u; SLOTS.forEach(function (q) { var x = b.x + b.w * q[0], y = b.y + b.h * q[1]; g.beginPath(); g.moveTo(x + (M.hero.x - x) * .24, y + (M.hero.y - 40 * k - y) * .24); g.lineTo(x + (M.hero.x - x) * .5, y + (M.hero.y - 40 * k - y) * .5); g.stroke(); }); g.restore();
-      sheet(g, blob(M.hero.x, M.hero.y - 6 * k, 112 * k, 50 * k, 3), 3, '#a98f66', '#eadbb8', '#fbf2da', u, dpr);
-    }, function () { K.closeBook(g, M.L); }];
+      g.save(); g.setLineDash([3 * u, 4 * u]); g.strokeStyle = 'rgba(122,92,62,.34)'; g.lineWidth = 1 * u; slots.forEach(function (q) { var x = q[0], y = q[1]; g.beginPath(); g.moveTo(x + (M.hero.x - x) * .24, y + (M.hero.y - 40 * k - y) * .24); g.lineTo(x + (M.hero.x - x) * .5, y + (M.hero.y - 40 * k - y) * .5); g.stroke(); }); g.restore();
+      g.save(); K.trace(g, land.pts); g.clip(); sheet(g, blob(M.hero.x, M.hero.y - 6 * k, 104 * k, 44 * k, 3), 3, '#a98f66', '#eadbb8', '#fbf2da', u, dpr); g.restore();
+    }, function () { K.closeBook(g, M.L); }]);
   }
   function blankCast(M, id) {
     var h = M.hero;
-    return [{ key: 'hero', hero: true, x: h.x, y: h.y, landmark: id, blank: true, px: M.wide ? 176 : 200, size: [200, 198], wait: 0 },
+    return [{ key: 'hero', hero: true, x: h.x, y: h.y, landmark: id, blank: true, px: 176, size: [200, 198], wait: 0 },
       { key: 'seal', x: h.x, y: h.y + 13 * M.U, box: [-36, -66, 36, 8], size: [60, 60], wait: .9, scale: 1, draw: function (p) { Book.pieces.seal(p.g, 0, -29, 28, id); }, wax: true }];
   }
 
-  var api = window.CampaignRegionMapArt = { seeds: seeds, footprint: footprint, ground: ground, cast: cast, sprite: sprite, put: put, stand: stand, standing: standing, blankPlan: blankPlan, blankGround: blankGround, blankCast: blankCast, finished: { earth: 1, sanctuary: 1 }, onImage: null };
+  var api = window.CampaignRegionMapArt = { seeds: seeds, footprint: footprint, ground: ground, cast: cast, sprite: sprite, put: put, stand: stand, here: here, ring: ring, realm: realm, field: field, reach: reach, ways: ways, rampart: rampart, within: within, wallTop: wallTop, mid: function (id) { return (REALMS[id] || {}).mid; }, standing: standing, blankPlan: blankPlan, blankGround: blankGround, blankCast: blankCast, finished: { earth: 1, sanctuary: 1 }, onImage: null,
+    tools: { leaf: leaf, paw: paw, board: board, awning: awning, smoke: smoke, door: door, crate: crate, clump: clump, doors: doors, pips: pips, shroomAt: shroomAt, warp: warp, streets: streets, nearby: nearby, ways: ways, reach: reach, blob: blob, sheet: sheet, stroke: stroke, pave: pave, plaza: plaza, pier: pier, boxes: boxes, clear: clear, grow: grow, surf: surf, soil: soil, KIT: KIT } };
 })();

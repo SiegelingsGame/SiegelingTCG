@@ -545,6 +545,7 @@
     if (s.kind === 'sealed') Region.seal(o);
     else {
       o.run = view.run; o.next = view.nextSpot = nextSpot(s); o.bob = bobSprite; o.where = hooks.where;
+      o.pale = function (n) { return view.places[n].kind === 'sealed'; };   // which neighbours are still bare card: the world map shows as much
       o.onArt = function () { if (Region.chosen()) redrawShot(); };
       Region.enter(o);
     }

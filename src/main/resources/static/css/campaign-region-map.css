@@ -2,8 +2,8 @@
    (css/campaign-paper-map.css), so the header, the slip and the dock stay exactly where they are. */
 .crm { position: absolute; inset: 0; overflow: hidden; }
 .crm[hidden] { display: none; }
-.crm-ground, .crm-stage { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 50% 50%; }
-.crm.is-moving .crm-ground { will-change: transform, opacity; }
+.crm-ground, .crm-stage { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 0 0; }
+.crm.is-moving .crm-ground { will-change: transform, opacity, clip-path; }
 .crm-spots { position: absolute; inset: 0; }
 .crm-spots:focus { outline: none; }
 .crm-spots:focus-visible { outline: 3px solid #fff8e6; outline-offset: -5px; }
