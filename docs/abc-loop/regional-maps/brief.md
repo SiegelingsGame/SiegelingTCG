@@ -70,3 +70,23 @@ C scores above 95/100. Safety stop at 5 rounds.
 - Knights without a settled name are "SiegeKnight".
 - The "Rival Arena" sentence is wrong on the map's own slip, so correct it there, since this work rewrites that slip. Leave the Quests tray.
 - One tap opens the page.
+
+## Owner addition (2026-12-24, during B's stage 2, verbatim)
+> Smooth transition between map sizes in world map, also add local maps and update the ingame map and map display
+
+### What we take it to mean (orchestrator's reading; the owner may correct it)
+1. **Three map sizes, one continuous move.** World, regional, local. Going in or out feels like one camera moving through one paper
+   world: the tapped thing stays on screen the whole way and grows into the next page; Back runs the same path in reverse. No cut, blank
+   frame, jump in the book, slip or dock, and no label popping. It can be interrupted and reversed part-way. Reduced motion: a short fade.
+2. **Local maps.** A third level: the ground close up. Where Bob stands, it is the true street plan at walking scale with Bob's live spot and
+   heading, doors, people he can talk to, and the current quest spot. Reached from a region page (choose a landmark that has somewhere
+   to go into, or the "you are here" Bob), and from the corner map. Levels to cover: each town's square and streets, Sanctuary's
+   quarters, the Wildlands' hamlets and roads near Bob, and the five caves. Shops and houses are single rooms and need no map.
+   For a place Bob is not in, the local map shows its fixed ground only, never live people. Sealed realms have none.
+   Respect what the walking view hides: unfound caves, meadows, chests and hamlets stay unfound (its fog and `found` marks).
+3. **The in-game map and map display.** The corner map while walking (`paintMini` and friends in `campaign-hd-map.js`, and
+   `paintMinimap` for the flat view in `campaign-adventure-map.js`) is a dark square with thin lines today. Redraw it as a small piece of the same paper
+   map: paper ground, cream edge, readable roads, landmark cut-outs, Bob's own marker with heading, the next goal marked, or an arrow at the edge when it is
+   off the map. A tap opens the big map at the local level where Bob stands; Back then climbs local, regional, world. The place
+   name and gold bar beside it should belong to the same family.
+   Keep: its fog and discovery, the Settings switch that hides it, its size and corner (other HUD parts are laid out around it), its cost while walking.
