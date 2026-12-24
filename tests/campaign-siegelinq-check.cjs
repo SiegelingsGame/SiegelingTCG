@@ -42,7 +42,9 @@ async function walk(b, run, [width, height]) {
   });
   await page.goto(origin + '/campaign.html?hd=0', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__walk && window.__walk.active, null, { timeout: 60000 });
-  t.fan = async () => { await page.click(FAB); await page.waitForSelector('.cm-fan-btn.is-map', { state: 'visible' }); };
+  t.fan = async () => { await page.click(FAB); await page.waitForSelector('.cm-fan-btn.is-map', { state: 'visible' });
+    // The buttons spring in one after another: measure the menu once they have landed.
+    await page.waitForFunction(() => !document.querySelector('#cmMenu').getAnimations({ subtree: true }).some(q => q.playState === 'running' && q.effect.getTiming().iterations !== Infinity)); };
   t.open = async id => { await t.fan(); await page.click(`.cm-fan-btn.is-${id}`); };
   t.text = q => page.locator(q).innerText();
   t.shot = async n => { if (SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/${width}-${n}.png` }); } };

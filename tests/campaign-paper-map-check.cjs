@@ -53,6 +53,9 @@ async function walk(browser, run, { context = PHONE, motion = 'reduce', hd = fal
   await page.waitForFunction(() => window.__walk && window.__walk.active, null, { timeout: 60000 });
   t.fan = async () => { await page.click(FAB); await page.waitForSelector('.cm-fan-btn.is-map', { state: 'visible' }); };
   t.open = async () => { await t.fan(); await page.click('.cm-fan-btn.is-map'); await page.waitForSelector('#cpmDialog', { state: 'visible' }); };
+  // Changed on purpose when regional pages arrived: one tap now chooses a place AND opens its page (campaign-region-map-check.cjs
+  // covers those). Back returns here with the place still chosen, which is the state these checks are about.
+  t.pick = async id => { await page.click(`[data-place=${id}]`); await page.click(LEFT); await page.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 }); };
   t.flanks = () => page.evaluate(() => [...document.querySelectorAll('.cm-walk-dock .sn-flank')].filter(f => f.getClientRects().length).map(f => f.querySelector('span').textContent + (f.classList.contains('is-gold') ? ' gold' : '') + (f.classList.contains('is-idle') ? ' idle' : '')));
   t.isOpen = () => page.evaluate(() => CampaignPaperMap.isOpen());
   t.closed = () => page.waitForFunction(() => !CampaignPaperMap.isOpen(), null, { polling: 50 });
@@ -83,7 +86,7 @@ const checks = {
     assert.equal(s.next, 'wind');
     assert.match(s.goal, /rally 2 more Wind/);
     // A sealed realm explains itself and offers nothing.
-    await t.page.click('[data-place=water]');
+    await t.pick('water');
     assert.match(await t.status(), /^Sealed\./);
     assert.deepEqual(await t.flanks(), ['Back', 'Sealed idle']);
     // A core realm nobody has walked to shows its road and sends nothing, even with its rival beaten from afar.
@@ -194,7 +197,7 @@ const checks = {
     await t.page.waitForFunction(() => window.__walk.active);
     for (let i = 0; i < 10; i++) { await t.open(); assert.equal(await t.page.isVisible('.cpm-doors'), false); await t.page.click(FAB); await t.closed(); }
     const kept = await t.page.evaluate(() => [document.querySelectorAll('.cpm').length, document.querySelectorAll('.cpm canvas').length, CampaignPaperMap.paints]);
-    assert.deepEqual(kept, [1, 3, 1]);
+    assert.deepEqual(kept, [1, 5, 1]);   // ground, stage and slip, and since the regional pages their own ground and stage (one pixel each while shut)
     await t.done();
   },
 
@@ -250,7 +253,7 @@ const checks = {
     // From the fan: Back steps from a chosen place to Bob's, then to the fan it came from.
     await t.open();
     assert.deepEqual(await t.flanks(), ['Back', 'Pick a place idle']);
-    await p.click('[data-place=water]');
+    await t.pick('water');
     assert.deepEqual(await t.flanks(), ['Back', 'Travel gold']);
     assert.equal(await p.getAttribute(GO, 'aria-label'), 'Travel to Tideglass');
     assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#cpmDialog button')].filter(x => !x.matches('.cpm-place, .cpm-quest')).length), 0, 'nothing on the page repeats a flank');
@@ -276,7 +279,7 @@ const checks = {
     await p.click(FAB);
     assert.deepEqual([await t.isOpen(), await p.isVisible('.cm-fan'), await face()], [false, false, shut]);
     // Holding it still opens the site menu, over the map; Escape then closes only that.
-    await t.open(); await p.click('[data-place=water]');
+    await t.open(); await t.pick('water');
     const at = await p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, FAB);
     await p.mouse.move(...at); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up();   // the hold is 350ms with reduced motion
     await p.waitForFunction(() => document.querySelector('.sn-root').dataset.state === 'open');
@@ -284,7 +287,7 @@ const checks = {
     await p.waitForFunction(() => document.querySelector('.sn-root').dataset.state === 'closed');
     assert.deepEqual([await t.isOpen(), await p.textContent('.cpm-words h3'), await p.evaluate(() => __walk.active)], [true, 'Tideglass', false]);
     assert.equal(await face(), 'Close the map');
-    await p.click('[data-place=ice]'); await p.click(LEFT);
+    await t.pick('ice'); await p.click(LEFT);
     await p.keyboard.press('Escape');
     assert.equal(await p.evaluate(() => document.querySelectorAll('[inert]:not(.sn-root *)').length), 0);
     // A slow road can be left: Close works again, and Bob still arrives.
@@ -367,7 +370,7 @@ for (const [w, h] of [[390, 844], [390, 664], [360, 640], [375, 553], [320, 568]
     const heights = new Set();
     for (const [name, run] of Object.entries(saves)) for (const pick of ['wildlands', 'undead']) {
       await t.page.evaluate(([run, goal]) => __map.show(run, 'ice', goal), [run, LONG_GOAL]);
-      await t.page.click(`[data-place=${pick}]`);
+      await t.pick(pick);
       const m = await t.page.evaluate(() => {
         const box = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, n: e.textContent || e.className }; };
         const root = document.querySelector('#cpmDialog'), seen = e => e.offsetParent && !e.hidden, all = s => [...root.querySelectorAll(s)].filter(seen);
@@ -420,14 +423,14 @@ for (const [w, h] of [[390, 844], [390, 664], [360, 640], [375, 553], [320, 568]
         const q = document.querySelector('.cpm-quest'), s = q.querySelector('span'), d = document.querySelector('#cpmDialog');
         if (s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().bottom > q.getBoundingClientRect().bottom || d.scrollHeight > d.clientHeight) bad.push(temples[id]);
       });
-      document.querySelector('[data-place=sanctuary]').click();
+      document.querySelector('[data-place=sanctuary]').click(); CampaignPaperMap.back();
       const slip = document.querySelector('.cpm-slip').getBoundingClientRect(), shot = document.querySelector('.cpm-shot').getBoundingClientRect(), words = document.querySelector('.cpm-words').getBoundingClientRect();
       if (words.height < 30) bad.push('the slip lost its words');
       if (words.left > shot.right - 2 && Math.abs((words.top + words.bottom) - (slip.top + slip.bottom)) > 8) bad.push('the slip is lopsided');
       return bad;
     }, [saves.mixed, TEMPLES, names]);
     assert.deepEqual(goals, []);
-    await t.page.evaluate(([run, goal]) => __map.show(run, 'ice', goal), [saves.mixed, LONG_GOAL]); await t.page.click('[data-place=undead]');
+    await t.page.evaluate(([run, goal]) => __map.show(run, 'ice', goal), [saves.mixed, LONG_GOAL]); await t.pick('undead');
     // The longest goal with the longest news, in the slip as a failure shows it.
     for (const text of LONG_STATUS) {
       const r = await t.page.evaluate(text => {
@@ -468,7 +471,7 @@ checks['nothing is sliced at the page edge'] = async b => {
     const t = await stage(b, w, h);
     for (const goal of ['light', 'wind', 'fire', 'poison', 'sanctuary', 'shadow', 'psychic', 'undead']) {
       const r = await t.page.evaluate(([run, goal]) => {
-        __map.show(run, goal); document.querySelector(`[data-place=${goal}]`).click();
+        __map.show(run, goal); document.querySelector(`[data-place=${goal}]`).click(); CampaignPaperMap.back();
         const edge = (s, bad) => { const c = document.querySelector(s), g = c.getContext('2d'), W = c.width, H = c.height; return [['left', 0, 0, 1, H], ['right', W - 1, 0, 1, H], ['top', 0, 0, W, 1], ['bottom', 0, H - 1, W, 1]].filter(e => { const d = g.getImageData(e[1], e[2], e[3], e[4]).data; for (let i = 0; i < d.length; i += 4) if (bad(d[i], d[i + 1], d[i + 2], d[i + 3])) return true; }).map(e => s + ' ' + e[0]); };
         return edge('.cpm-stage', (r, g, b, a) => a > 60).concat(edge('.cpm-ground', (r, g, b, a) => a > 200 && Math.min(r, g, b) > 225));
       }, [saves.done, goal]);
@@ -522,7 +525,7 @@ checks['turning the phone: chosen, refused and first opening'] = async b => {
   await turn(true); // while the covers are still opening
   await settled(t);
   await t.page.waitForSelector('.cpm-doors', { state: 'hidden' });
-  await t.page.click('[data-place=water]');
+  await t.pick('water');
   const held = () => t.page.evaluate(() => [document.querySelector('.cpm-words h3').textContent, document.querySelector('.cpm-status').textContent, document.querySelector('[aria-pressed=true]').dataset.place, document.activeElement.dataset.place || document.activeElement.className]);
   const before = await held();
   for (const land of [false, true, false]) { await turn(land); await settled(t); assert.deepEqual(await held(), before, 'choice, words and focus stay'); }

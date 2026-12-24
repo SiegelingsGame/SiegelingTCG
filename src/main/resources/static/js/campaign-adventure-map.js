@@ -190,11 +190,12 @@
     psychic: [[6,8],[3,6],[5,4],[1,6]], undead: [[7,3],[5,6],[5,2],[5,4]]
   };
   const services = ['shop', 'broker', 'trader', 'home'];
+  const SANCTUARY_DOORS = [null, [437, 355], [1005, 355], [283, 833]];   // the same four, whose shop is Provisions
   function cityDoors(run) {
     return (run.rooms || []).filter(room => room.area === run.area && room.kind).map(room => {
       const i = services.indexOf(room.kind);
       const [x,y] = cityLots[run.area] ? atlasCenter(...cityLots[run.area][i])
-        : [null,[437,355],[1005,355],[283,833]][i];   // Sanctuary, whose shop is Provisions
+        : SANCTUARY_DOORS[i];
       return trainer(x, y + (cityLots[run.area] ? 128 : 28), room.name, 'enter-room',
         { roomId:room.id, portal:true, entrance:true, doorway:true, kind:room.kind });
     });
@@ -1515,6 +1516,8 @@
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;
   AdventureMap.ATLAS_GROUND = ATLAS_GROUND;
+  // Where the doors stand, for the paper map's regional pages: the server names a town's rooms only while Bob is in it.
+  AdventureMap.doorPlan = { services, cityLots, sanctuary: SANCTUARY_DOORS, atlasCenter };
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
   window.CampaignAdventureMap = AdventureMap;
 })();

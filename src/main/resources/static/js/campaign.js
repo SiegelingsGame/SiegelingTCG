@@ -524,6 +524,7 @@
         return !ow.active;   // a talk, a cutscene or an ambush has the stage
       },
       objective: mapObjective,
+      where: function () { var ow = state.overworld, a = ow && ow.area, p = ow && ow.player; return a && p && !a.indoor ? { id: a.id, x: p.x / a.width, y: p.y / a.height } : null; },
       travel: function (id) {
         if (state.busy) return Promise.reject(new Error('One moment, then try again.'));
         state.busy = true;

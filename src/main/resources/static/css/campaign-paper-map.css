@@ -44,6 +44,8 @@ body.cpm-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255, 201, 90, .6)); }
 .cpm-sheet { grid-area: sheet; position: relative; min-width: 0; min-height: 0; overflow: hidden; perspective: 1100px; }
 .cpm-ground, .cpm-stage { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
 .cpm-places { position: absolute; inset: 0; }
+.cpm-places[hidden] { display: none; }
+.cpm.is-covered .cpm-ground, .cpm.is-covered .cpm-stage { visibility: hidden; }   /* a regional page lies over them */
 .cpm-place { position: absolute; display: block; padding: 0; margin: 0; border: 0; border-radius: 12px; background: none; }
 .cpm-tag {
   position: absolute; left: 50%; bottom: 0; translate: -50% 0; padding: .28em .62em .3em; white-space: nowrap;
