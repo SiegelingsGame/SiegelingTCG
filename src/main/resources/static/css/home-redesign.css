@@ -3564,42 +3564,6 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
 }
 .sg-sheet-holo-btn.is-armed { border-color:#fff; box-shadow:0 0 22px rgba(255,255,255,.45); }
 .sg-sheet-holo-btn:disabled { cursor:default; opacity:.5; }
-/* The sheet's actions are the shield FAB's flanks: the card sheet's bottom
-   padding puts this row's centre on the FAB's centre, as the profile sheet's
-   does, so Make Holo (or Close) and Use in a deck wrap the S. */
-.sg-sheet[data-sheet] .sg-sheet-card {
-  /* 11px = the card's 10px bottom margin (restated here: the wide-screen
-     rule centres the card with margin:0 auto) plus its 1px border. */
-  margin-bottom:10px;
-  padding-bottom:max(0px, calc(var(--sn-fab-bottom, 13px) + var(--sn-fab-size, 62px) / 2 - var(--sn-flank-h, 56px) / 2 - 11px));
-}
-.sg-sheet-actions {
-  flex:0 0 auto; display:grid; align-items:center; gap:0; padding-top:12px;
-  grid-template-columns:minmax(0,1fr) calc(var(--sn-flank-tuck, 22.6px) * 2) minmax(0,1fr);
-}
-.sg-sheet-card .sg-sheet-actions .sn-flank {
-  display:flex; margin:0; height:var(--sn-flank-h, 56px); border:0; border-radius:0; box-shadow:none;
-  background:var(--flank-rim); color:var(--flank-ink); text-shadow:none;
-  font-size:12px; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap;
-  filter:drop-shadow(0 6px 12px rgba(0,0,0,.45));
-}
-.sg-sheet-actions .sn-flank.is-left { grid-column:1; justify-self:end; padding:0 calc(var(--sn-flank-r, 36px) - var(--sn-flank-tuck, 22.6px) + 8px) 0 20px; }
-.sg-sheet-actions .sn-flank.is-right { grid-column:3; justify-self:start; padding:0 20px 0 calc(var(--sn-flank-r, 36px) - var(--sn-flank-tuck, 22.6px) + 8px); }
-.sg-sheet-actions .sn-flank > small {
-  font-size:9.5px; font-weight:700; letter-spacing:.08em; opacity:.8; text-transform:none;
-}
-/* The finish flank keeps the holo button's iridescence. */
-.sg-sheet-actions .sn-flank.is-holo {
-  --flank-rim:#bfeaff; --flank-ink:#f4fbff;
-  --flank-bg:linear-gradient(115deg, #7a2e6e 0%, #1f6f9c 38%, #1e7a5a 68%, #4b2f8f 100%);
-  text-shadow:0 1px 2px rgba(0,0,0,.5);
-}
-.sg-sheet-actions .sn-flank.is-holo.is-armed { --flank-rim:#fff; filter:drop-shadow(0 0 10px rgba(255,255,255,.6)); }
-.sg-sheet-actions .sn-flank:disabled { opacity:.6; }
-/* The smallest phones leave a flank ~70px of text: labels wrap to two lines. */
-@media (max-width:359px) {
-  .sg-sheet-card .sg-sheet-actions .sn-flank { white-space:normal; font-size:11px; letter-spacing:.05em; line-height:1.1; }
-}
 /* Card versions: every look of the card, owned or not. Tapping one shows it
    on the face; a lock marks a version this account does not have. */
 /* Five versions don't fit one row beside a padlock at phone widths, so the row wraps. */
@@ -3755,7 +3719,6 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
   box-shadow:0 0 18px #9ff3ff, inset 0 0 18px #ff9cf0, 0 0 40px rgba(255,245,154,.6);
 }
 @media (max-height:500px) and (orientation:landscape) {
-  .sg-sheet[data-sheet] .sg-sheet-card { max-height:calc(100dvh - 20px - var(--sg-sat)); }
   .sg-sheet[data-sheet] .sg-sheet-face { flex-basis:64px; }
   .sg-sheet[data-sheet] .sg-sheet-face .sg-card-tile { width:64px; }
   .sg-sheet[data-sheet] .sg-sheet-id h3 { font-size:18px; }
@@ -6853,6 +6816,8 @@ button.sg-toggle-row { width:100%; font:inherit; cursor:pointer; text-align:left
   background:radial-gradient(circle, color-mix(in srgb, var(--el) 55%, #fff 10%), #10123a 75%);
   border:2px solid var(--rar); box-shadow:0 0 12px color-mix(in srgb, var(--rar) 60%, transparent);
 }
+/* The copy column runs under the pennant and would take its faces' taps. */
+.sg-gpennant { z-index:3; }
 .sg-gpennant-face em { font-style:normal; font-size:10.5px; font-weight:600; text-align:center; line-height:1.15; }
 .sg-gpennant-fact { display:flex; flex-direction:column; align-items:center; font-size:10.5px; color:#dfe4f2; text-align:center; }
 .sg-gpennant-fact strong { font-family:var(--serif); font-size:26px; line-height:1.05; color:#ffe39a; text-shadow:0 0 12px rgba(255,200,90,.5); }
@@ -8114,3 +8079,102 @@ body.sg-hfab .sg-guide-panel { padding-bottom:calc(var(--sn-dock-h, 88px) - 10px
 /* The gem sits on the side facing the S, so both flanks point inward. */
 .sg-stage-mode:not(.is-arena) .sg-stage-mode-kicker::after { content:''; margin:-2px 0 0 7px; }
 .sg-stage-mode.is-arena .sg-stage-mode-kicker::before { content:''; margin:-2px 7px 0 0; }
+
+/* ==========================================================================
+   Card tray (home-redesign.js mountSheet): the binder's card view, risen from
+   the shield FAB on every hub screen. Same rim, surface and FAB cut as the
+   player tray; its own wings (.sg-cdock) replace the screen's while it is up.
+   ========================================================================== */
+.sg-app .sg-sheet[data-sheet] {
+  --pt-flank:210px;
+  --pt-rim:#d9b45f;
+  --pt-surface:linear-gradient(180deg, #2c3374 0%, #1a1c52 46%, #10113a 100%);
+  --pt-w:calc(2 * min((100vw - 2 * max(10px, env(safe-area-inset-left, 0px)) - 2 * var(--sn-flank-tuck, 22.6px)) / 2, var(--pt-flank))
+    + 2 * var(--sn-flank-tuck, 22.6px) - 32px);
+  position:fixed; inset:0; z-index:calc(var(--sn-z, 75) - 1);
+  padding-bottom:calc(var(--sn-dock-h, 88px) - 10px);
+  background:rgba(3,6,12,.5); backdrop-filter:none; -webkit-backdrop-filter:none;
+  /* Closed, its wings would still take taps: .sn-dock turns them back on. */
+  visibility:hidden; transition:opacity .3s ease, visibility 0s .3s;
+}
+.sg-app .sg-sheet[data-sheet].open { visibility:visible; transition:opacity .3s ease; }
+.sg-app .sg-sheet[data-sheet] .sg-sheet-card {
+  box-sizing:border-box; flex:0 1 auto; min-height:0;
+  width:var(--pt-w); max-width:none; margin:0 auto;
+  max-height:min(calc(100dvh - var(--sn-dock-h, 88px) - var(--sg-sat, 0px) - 14px), 720px);
+  /* The foot clears the FAB's cut. */
+  padding:0 14px 20px;
+  border:2px solid var(--pt-rim); border-radius:20px 20px 0 0;
+  background:
+    radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2),
+      transparent calc(var(--sn-flank-r, 36px) + .5px),
+      var(--pt-rim) calc(var(--sn-flank-r, 36px) + 1px),
+      var(--pt-rim) calc(var(--sn-flank-r, 36px) + 2px),
+      transparent calc(var(--sn-flank-r, 36px) + 2.5px)) border-box,
+    var(--pt-surface) border-box;
+  -webkit-mask:radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  mask:radial-gradient(circle at 50% calc(100% + var(--sn-flank-h, 56px) / 2), transparent calc(var(--sn-flank-r, 36px) - .5px), #000 var(--sn-flank-r, 36px));
+  box-shadow:0 -12px 30px rgba(0,0,0,.5);
+  color:#f4ecd6;
+}
+.sg-cdock { --sn-dock-fill:rgba(8,9,30,.92); }
+body.sg-ctray .sn-dock:not(.sg-cdock) { visibility:hidden; }
+/* The FAB sat on the full-screen card's version name. */
+body.sg-zoomed .sn-root, body.sg-zoomed .sg-cdock { visibility:hidden; }
+/* The simple view stays short: the card, its numbers and a few lines. */
+.sg-app .sg-sheet[data-view="simple"] .sg-sheet-face { flex-basis:92px; }
+.sg-app .sg-sheet[data-view="simple"] .sg-sheet-face .sg-card-tile { width:92px; }
+.sg-app .sg-sheet[data-view="simple"] .sg-sheet-head { padding:0 0 10px; }
+.sg-sheet[data-view="simple"] .sg-sheet-stats b { font-size:20px; }
+.sg-sheet[data-view="simple"] .sg-sheet-note { font-size:13.5px; line-height:1.4; color:#e4e2f6;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; }
+.sg-sheet[data-view="simple"] .sg-sheet-stats.is-knight b { font-size:15px; }
+/* The next finish and what it costs, on one line under the versions. */
+.sg-sheet-holo-buy { display:flex; align-items:center; gap:10px; }
+.sg-sheet-holo-buy .sg-sheet-holo-note { flex:1 1 0; min-width:0; margin:0; text-align:left; }
+.sg-sheet-holo-buy .sg-sheet-holo-btn { flex:0 1 auto; width:auto; min-height:44px; padding:6px 16px; line-height:1.15; }
+.sg-sheet-holo-buy .sg-sheet-holo-btn small { display:block; font-size:9.5px; letter-spacing:.06em; opacity:.85; text-transform:none; }
+/* The tray is narrower than the old sheet: the card gives the name its room back. */
+@media (max-width:480px) and (orientation:portrait) {
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-card { padding-left:12px; padding-right:12px; }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-head { gap:10px; }
+  .sg-app .sg-sheet[data-view="full"] .sg-sheet-face { flex-basis:92px; }
+  .sg-app .sg-sheet[data-view="full"] .sg-sheet-face .sg-card-tile { width:92px; }
+}
+/* "SiegeKnight" is wider than a third of a small phone. */
+@media (max-width:360px) {
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-stats { gap:4px; }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-stats > div { flex:1 1 auto; min-width:0; padding:6px 3px; }
+  .sg-app .sg-sheet[data-view="full"] .sg-sheet-stats b { font-size:12px; }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-stats span { font-size:7.5px; letter-spacing:.08em; }
+}
+@media (min-width:1024px) and (min-height:601px) {
+  .sg-app .sg-sheet[data-sheet] { --pt-flank:clamp(210px, 20vw, 300px); }
+}
+/* A landscape phone has no height to stack in: the card and its versions stand
+   beside the tabs and what they show. */
+@media (max-height:500px) and (orientation:landscape) {
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-card {
+    width:min(820px, calc(100vw - 2 * max(16px, env(safe-area-inset-left, 0px))));
+    display:grid; grid-template:"dismiss dismiss" 18px "head tabs" auto "holo panels" minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 7fr);
+    column-gap:16px; align-content:start; padding-bottom:12px;
+    height:calc(100dvh - var(--sn-dock-h, 88px) - var(--sg-sat, 0px) - 4px);
+  }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-dismiss { grid-area:dismiss; height:18px; }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-head { grid-area:head; grid-row:2 / 3; align-self:start; padding:0; }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-tabs { grid-area:tabs; align-self:start; margin-bottom:8px; }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-panels { grid-area:panels; }
+  .sg-app .sg-sheet[data-view="simple"] .sg-sheet-panels { grid-row:2 / 4; }
+  .sg-app .sg-sheet[data-view="simple"] .sg-sheet-card { height:auto; grid-template-rows:18px auto auto; }
+  .sg-app .sg-sheet[data-sheet] .sg-sheet-holo { grid-area:holo; align-self:start; margin-top:8px; }
+}
+
+/* Anything that opens the card tray says so to a finger and a pointer. */
+.sg-app [data-card] { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.sg-app [data-card][role="button"]:active { filter:brightness(1.18); }
+.sg-app [data-card][role="button"]:focus-visible { outline:2px solid var(--gold-bright); outline-offset:3px; border-radius:10px; }
+/* A name in the hero caption is the Siegeling in the scene. The padding is its
+   finger room; the margin takes it back out of the line. */
+.sg-stage-caption [data-card] { font:inherit; color:inherit; padding:12px 3px; margin:-12px -3px; pointer-events:auto;
+  text-decoration:underline; text-decoration-color:rgba(255,230,170,.55); text-underline-offset:3px; }
+.sg-ev-star[data-card], .sg-lt-art[data-card], .sg-lobby-art[data-card] { z-index:2; }

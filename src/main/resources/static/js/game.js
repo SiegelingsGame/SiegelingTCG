@@ -5985,6 +5985,7 @@ function syncActionBarMenuAttention(activeTab = desktopInspectTab) {
 function closeDrawer(immediate = false) {
     const closingTargetPicker = activeDrawer === 'targets';
     if (activeDrawer === 'claim') pendingClaimTarget = null;
+    clearCardViewMove();
     _drawerCloseTimers.forEach(t => clearTimeout(t));
     _drawerCloseTimers = [];
     setDesktopBattleDrawerOpen(false);
@@ -10428,84 +10429,217 @@ function getInteractionBannerState() {
     return null;
 }
 
+function getSetupActionsLeft() {
+    const budget = gameState?.setupSieglingActionBudget;
+    const used = gameState?.setupSieglingActionsUsed;
+    if (budget == null || used == null) return gameState?.playerPlacementUsed ? 0 : 1;
+    return Math.max(0, budget - used);
+}
+
+/** Least HP this move takes off a cell. Mirrors EffectService.dealAbilityDamage
+ *  and never overstates: it takes a scaling move's low roll and leaves out Soak
+ *  and Rust, which only add. */
+function estimateMoveDamage(ability, cell) {
+    const attacker = gameState?.pendingBattle?.element;
+    let damage = getBattleAbilityBaseDamage(ability);
+    if (isElementWeakTo(attacker, cell?.element)) damage += 1;
+    else if (isElementWeakTo(cell?.element, attacker)) damage -= 1;
+    return Math.max(0, damage);
+}
+
+const DOCK_HINT_DAMAGE_TARGETS = ['SINGLE_ENEMY', 'ALL_ENEMIES', 'ROW_ENEMIES', 'ROW_SELECT_ENEMIES'];
+
+/** The enemies this move hits, with what it does to each. Empty when the result
+ *  cannot be promised: random or spread hits, a blinded attacker, or a move
+ *  that only works on one element (the server does not send that filter). */
+function getSureMoveHits(ability) {
+    if (!['damage', 'chain_damage', 'drain'].includes(String(ability?.effectType || '').toLowerCase())) return [];
+    if (!DOCK_HINT_DAMAGE_TARGETS.includes(String(ability.targetType || '').toUpperCase())) return [];
+    if (/\b(fire|water|earth|wind|ice|electric|metal|poison|shadow|psychic|light|undead)\s+(enem|siegeling|target|foe)/i.test(ability.description || '')) return [];
+    if (cellHasAffliction(findBoardCellByInstanceId(gameState.pendingBattle?.instanceId), 'BLIND')) return [];
+    return getBattleAbilityEnemyTargets(ability).map((cell) => {
+        const damage = estimateMoveDamage(ability, cell);
+        return {
+            cell,
+            damage,
+            defeats: damage >= Number(cell.hp || 0) + Number(cell.shieldHp || 0),
+            strong: isElementWeakTo(gameState.pendingBattle?.element, cell.element)
+        };
+    });
+}
+
+/** The most useful thing the acting Siegeling can do: finish an enemy, hit a
+ *  weakness, reach an undefended opponent, patch up an ally, or just hit. */
+function getBattleMoveHint(pending) {
+    const moves = (pending.abilities || []).filter((a) => a.affordable && !a.fromPrintedPassive);
+    if (!moves.length) return 'Not enough energy for a move. Pass to go on.';
+    const hits = moves.flatMap((ability) => getSureMoveHits(ability).map((hit) => ({ ...hit, move: getBattleAbilityDisplayName(ability) })))
+        .sort((l, r) => r.damage - l.damage);
+    const finish = hits.find((hit) => hit.defeats);
+    if (finish) return `${finish.move} can defeat ${finish.cell.name}!`;
+    const strong = hits.find((hit) => hit.strong);
+    if (strong) return `${strong.move} is strong against ${strong.cell.name}.`;
+    if (!boardHasTargets('enemy')) {
+        const direct = moves.find((a) => DOCK_HINT_DAMAGE_TARGETS.includes(a.targetType) && String(a.effectType).toLowerCase() === 'damage');
+        if (direct) return `No defenders! ${getBattleAbilityDisplayName(direct)} hits your opponent.`;
+    }
+    const heal = moves.find((a) => String(a.effectType).toLowerCase() === 'heal' && ['SINGLE_ALLY', 'ALL_ALLIES'].includes(a.targetType));
+    const hurt = heal && (gameState.playerBoard || []).flat().find((c) => c && c.hp <= c.maxHp / 2);
+    if (hurt) return `${getBattleAbilityDisplayName(heal)} can heal ${hurt.name}.`;
+    const best = hits.find((hit) => hit.damage > 0);
+    return best ? `${best.move} hits hardest, for ${best.damage}.` : 'Tap a move to use it, or Pass.';
+}
+
+/** Aiming: the target worth picking, when one stands out. */
+function getBattleTargetHint(ability, fallback) {
+    if (targetContext.side !== 'enemy') return fallback;
+    const picked = getBattleTargetPick();
+    if (picked) return `Tap the gold button to hit ${picked.cell?.name || 'it'}.`;
+    const hits = getSureMoveHits(ability);
+    const finish = hits.find((hit) => hit.defeats);
+    if (finish) return `Pick ${finish.cell.name}: this defeats it.`;
+    const strong = hits.find((hit) => hit.strong);
+    return strong ? `Pick ${strong.cell.name}: it is weak to this.` : `${fallback}.`;
+}
+
+/** A claim only pays when its 1 energy unlocks a card, since it gives up the Siegeling. */
+function getUsefulClaim(hand) {
+    for (const [row, col] of getClaimableSieglings()) {
+        const cell = gameState.playerBoard[row][col];
+        const card = hand.find((c) => c.type === 'SPELL' && !canAffordCard(c)
+            && String(c.costElement).toUpperCase() === String(cell.element).toUpperCase()
+            && getPlayerEnergyAmount(c.costElement) + 1 >= Number(c.costAmount));
+        if (card) return { cell, card };
+    }
+    return null;
+}
+
+function getSetupHint(left) {
+    const hand = (gameState.player?.hand || []).filter(Boolean);
+    const playable = hand.filter((card) => !getHandCardLockReason(card));
+    const evolution = playable.find((c) => c.type === 'SIEGLING' && c.evolvesFromId);
+    if (evolution) return { text: `Evolve ${evolution.evolvesFromName || 'your Siegeling'}: tap ${evolution.name}.` };
+    const siegelings = playable.filter((c) => c.type === 'SIEGLING');
+    if (left > 0 && siegelings.length) {
+        const which = siegelings.length === 1 ? siegelings[0].name : 'a Siegeling';
+        return { text: countBoardSieglings() ? `Link ${which} to an ally for energy.` : `Tap ${which} in your hand to place it.` };
+    }
+    const spells = playable.filter((c) => c.type !== 'SIEGLING');
+    if (spells.length) return { text: spells.length === 1 ? `Tap ${spells[0].name} to play it.` : `${spells.length} spells or traps ready. Tap one.` };
+    if (canUseTrainerAbility()) return { text: 'Use your Knight, or End Turn.', endTurn: true };
+    const claim = getUsefulClaim(hand);
+    if (claim) return { text: `Claim ${claim.cell.name} for energy to play ${claim.card.name}.` };
+    // The second setup of a round leads straight into the fight.
+    return { text: Number(gameState.setupTurnsTakenThisRound || 0) > 0 ? 'End Turn to start the battle.' : 'End Turn. Your opponent sets up next.', endTurn: true };
+}
+
+/** The line under the dock: what you have left (lead) and the most useful next
+ *  step (text). endTurn asks for the End Turn glow. */
 function getArenaDockHint() {
     const phase = gameState?.currentPhase;
-    if (!gameState || gameState.gameOver || gameState.mulligan?.active) return '';
-    if (isOpponentControlLocked()) return 'Waiting for your opponent.';
+    if (!gameState || gameState.gameOver || gameState.mulligan?.active) return null;
+
+    if (activeDrawer === 'selected') {
+        const move = getCardViewPickedMove();
+        if (move) {
+            const side = battleMoveTargetSide(move);
+            return {
+                lead: `${getBattleAbilityDisplayName(move)} picked`,
+                text: side ? `Tap it again to choose a ${isRowSelectTargetSide(side) ? 'row' : 'target'}.` : 'Tap it again to use it.'
+            };
+        }
+        if (cardViewMoveNote) return cardViewMoveNote;
+        if ((gameState.pendingBattle?.abilities || []).some((a) => getCardViewLiveMove(a.name)?.affordable)) {
+            return { lead: `${selectedPreviewCard.name}'s turn`, text: 'Tap a move to use it.' };
+        }
+        // Reading a card outside Battle is when players try its moves, so the
+        // line says when they work before the first tap.
+        const listed = phase !== 'BATTLE' && document.querySelector('#drawerSelected [data-card-move]');
+        if (listed) return cardViewMoveLock(selectedPreviewCard, listed.dataset.cardMove);
+    }
+    if (isOpponentControlLocked()) return { lead: "Opponent's turn", text: 'Waiting for them to act.' };
 
     if (targetMode && targetContext) {
         const ability = targetContext.ability;
         if (targetContext.mode === 'trainer' && ability?.effectType === 'heal' && targetContext.side === 'ally') {
-            return `Tap a highlighted ally to heal ${ability.effectValue} HP.`;
+            return { lead: 'Choose an ally', text: `Tap a highlighted ally to heal ${ability.effectValue} HP.` };
         }
         const battleAbility = targetContext.mode === 'battle' ? getActiveBattleTargetAbility() : null;
         return battleAbility
-            ? buildBattleTargetingInstruction(targetContext.side, battleAbility, getRowSelectSelectedRow()).headline
-            : targetContext.message;
+            ? {
+                lead: getBattleAbilityDisplayName(battleAbility),
+                text: getBattleTargetHint(battleAbility, buildBattleTargetingInstruction(targetContext.side, battleAbility, getRowSelectSelectedRow()).headline)
+            }
+            : { lead: 'Choose a target', text: targetContext.message };
     }
-    if (phase === 'DRAW') return 'Draw to start your turn.';
+    if (phase === 'DRAW') return { lead: 'Your turn', text: 'Tap Draw to take a card.' };
     if (phase === 'BATTLE') {
-        if (window.SieglingsActionQueue?.isPresentationBusy?.()) return '';
+        if (window.SieglingsActionQueue?.isPresentationBusy?.()) return null;
         // The server sends pendingBattle only for the viewer's own Siegeling, with
         // battleWaitingOn null; 'ENEMY' is the only value it ever names.
         if (gameState.pendingBattle && gameState.battleWaitingOn !== 'ENEMY') {
-            return gameState.pendingBattle.abilities?.some(ability => ability.affordable)
-                ? 'Choose a move or pass.'
-                : 'No moves available. You can pass.';
+            // A frozen Siegeling skips its action, so it is not one of yours to take.
+            const left = Math.max(1, getRemainingBattleCards().filter((e) => e.mine && !e.frozen).length);
+            return { lead: `${left} move${left === 1 ? '' : 's'} left`, text: getBattleMoveHint(gameState.pendingBattle) };
         }
-        return canUseTrainerAbility() ? 'Knight ability ready.' : 'Resolving battle in speed order…';
+        return canUseTrainerAbility()
+            ? { lead: 'Knight ready', text: 'Use your Knight before the next move.' }
+            : { lead: '', text: 'Resolving battle in Speed order…' };
     }
-    if (phase !== 'SETUP') return '';
-    if (isSetupResolutionPending()) return 'Resolving setup effects…';
+    if (phase !== 'SETUP') return null;
+    if (isSetupResolutionPending()) return { lead: '', text: 'Resolving setup effects…' };
+
+    const left = getSetupActionsLeft();
+    const lead = left ? `${left} action${left === 1 ? '' : 's'} left` : 'No actions left';
 
     if (selectedHandIndex != null && selectedCard) {
+        if (selectedCard.type === 'SIEGLING' && isPlacementBudgetLockedForCard(selectedCard)) {
+            return { lead, text: 'You can place more next turn. End Turn.' };
+        }
         const lockReason = getHandCardLockReason(selectedCard);
-        if (lockReason) return lockReason;
+        if (lockReason) return { lead, text: lockReason };
         if (selectedCard.type === 'SIEGLING') {
-            const count = getLegalPlacementsForCard(selectedCard).length;
-            return selectedCard.evolvesFromId
-                ? 'Tap the highlighted base to evolve.'
-                : `Tap a highlighted slot · ${count} available`;
+            return {
+                lead,
+                text: selectedCard.evolvesFromId
+                    ? `Tap the glowing ${selectedCard.evolvesFromName || 'base'} to evolve it.`
+                    : `Tap a glowing slot to place ${selectedCard.name}.`
+            };
         }
         // The preview no longer prints its own targeting note; it reads here.
-        if (mobileSpellPreviewPending) return describeSpellTargetSide(getAbilityTargetSide(selectedCard.ability));
+        if (mobileSpellPreviewPending) return { lead, text: describeSpellTargetSide(getAbilityTargetSide(selectedCard.ability)) };
     }
 
     // A board Siegeling open in the Card Preview: its claim (or Curse) note
     // reads here rather than as a banner inside the tray.
     if (activeDrawer === 'selected' && selectedPreviewCard?.instanceId) {
         const pos = getClaimablePreviewPosition(selectedPreviewCard);
-        if (pos?.cursed) return 'Cursed — it cannot be claimed until the Curse wears off.';
+        if (pos?.cursed) return { lead: 'Cursed', text: 'It cannot be claimed until the Curse wears off.' };
         if (pos) {
             const el = selectedPreviewCard.element ? formatElementLabel(selectedPreviewCard.element) : 'elemental';
-            return `Battle-tested · claim it for 1 temporary ${el} energy.`;
+            return { lead, text: `Claim it for 1 ${el} energy this turn.` };
         }
     }
-
-    const playableCount = (gameState.player?.hand || []).filter(card => card && !getHandCardLockReason(card)).length;
-    const knightReady = canUseTrainerAbility();
-    if (playableCount) {
-        const cards = `${playableCount} card${playableCount === 1 ? '' : 's'} playable`;
-        return knightReady ? `Knight ready · ${cards}` : cards;
-    }
-    if (getClaimableSieglings().length) return 'Tap a battle-tested Siegeling to claim it.';
-    if (knightReady) return 'Knight ready · End Turn available';
-    return gameState.playerPlacementUsed
-        ? 'Setup actions spent. End Turn to continue.'
-        : 'No playable cards. End Turn to continue.';
+    return { lead, ...getSetupHint(left) };
 }
 
 function renderArenaDockHint() {
     const hint = document.getElementById('arenaDockHint');
     if (!hint) return;
-    const message = getArenaDockHint() || '';
-    hint.hidden = !message;
-    if (hint.textContent !== message) hint.textContent = message;
+    const { lead = '', text = '', endTurn = false } = getArenaDockHint() || {};
+    hint.hidden = !text;
+    const sig = `${lead}|${text}`;
+    if (hint.dataset.sig !== sig) {
+        hint.dataset.sig = sig;
+        hint.innerHTML = (lead ? `<b class="adh-lead">${escapeHtml(lead)}</b> ` : '') + `<span class="adh-text">${escapeHtml(text)}</span>`;
+    }
+    // Text too long for its one line runs on from the lead, over both lines.
+    const font = Math.min(15, Math.max(13, window.innerWidth * 0.037));
+    hint.classList.toggle('is-long', text.length > (window.innerWidth - 24) / (font * 0.54));
     // Nothing left to do this setup: End Turn glows from within to guide the
     // player to it (shield-navigation.css .ab-end-turn-nudge). A ready Knight
     // ability is optional, so it does not hold the glow back.
-    const nudge = /End Turn (to continue\.|available)$/.test(message);
-    document.getElementById('btnDraw')?.classList.toggle('ab-end-turn-nudge', nudge);
+    document.getElementById('btnDraw')?.classList.toggle('ab-end-turn-nudge', endTurn);
 }
 
 function renderInteractionBanner() {
@@ -11414,11 +11548,17 @@ function wireArenaBattleFab(nav) {
     arenaFabWired = true;
 
     // While a card preview offers an action, the flanks become Cancel / that
-    // action (syncArenaFabTrayAction); otherwise they are Quit / Close.
+    // action (syncArenaFabTrayAction); otherwise they are Menu / Close, or
+    // Quit / Close with the options open.
     document.getElementById('arenaFabQuit')?.addEventListener('click', () => {
         const action = getArenaFabTrayAction();
         if (action) {
             action.cancel();
+            return;
+        }
+        if (document.body.classList.contains('arena-fab-tray-open')) {
+            closeArenaFabMenu();
+            openArenaFabMenu();
             return;
         }
         void confirmQuitMatch();
@@ -11720,6 +11860,17 @@ function getArenaFabTrayAction() {
     if (activeDrawer !== 'selected') return null;
     const drawer = document.getElementById('drawerSelected');
     if (!drawer) return null;
+    const move = getCardViewPickedMove();
+    if (move) {
+        const side = battleMoveTargetSide(move);
+        return {
+            // No sub: the lit row and the dock line both name the move.
+            title: !side ? 'Use Move' : isRowSelectTargetSide(side) ? 'Choose Row' : 'Choose Target',
+            sub: '',
+            confirm: () => playCardViewMove(),
+            cancel: () => { clearCardViewMove(); refreshCardViewMoves(); }
+        };
+    }
     const confirm = drawer.querySelector('.selected-spell-confirm .spell-confirm-btn');
     if (confirm && !confirm.disabled) {
         const cancel = drawer.querySelector('.selected-spell-confirm .spell-cancel-btn');
@@ -11745,12 +11896,14 @@ function getArenaFabTrayAction() {
 
 /** Tray flanks: Cancel | FAB | <action> (gold) while the preview offers one,
  *  hiding the tray's own buttons to give the preview their room; otherwise
- *  Quit Battle | FAB | Close tray / Close menu. */
+ *  Menu | FAB | Close tray, and Quit Battle | FAB | Close menu once the options
+ *  are open, so leaving the match is never one stray tap from reading a card. */
 function syncArenaFabTrayAction(trayOpen) {
     const quit = document.getElementById('arenaFabQuit');
     const closeBtn = document.getElementById('arenaFabClose');
     const action = trayOpen ? getArenaFabTrayAction() : null;
     document.body.classList.toggle('arena-fab-tray-action', Boolean(action));
+    syncCardViewMoves();
     if (!quit || !closeBtn) return;
     closeBtn.toggleAttribute('data-music-self', Boolean(action?.musicControl));
     if (action) {
@@ -11767,8 +11920,8 @@ function syncArenaFabTrayAction(trayOpen) {
         return;
     }
     const campaign = Boolean(gameState?.campaign);
-    quit.textContent = campaign ? 'Return to Adventure' : 'Quit Battle';
-    quit.classList.toggle('is-danger', !campaign);
+    quit.textContent = trayOpen ? 'Menu' : campaign ? 'Return to Adventure' : 'Quit Battle';
+    quit.classList.toggle('is-danger', !trayOpen && !campaign);
     quit.classList.remove('is-tray-cancel');
     closeBtn.classList.remove('is-gold', 'is-tray-action', 'is-tray-action-off');
     closeBtn.removeAttribute('aria-disabled');
@@ -18572,7 +18725,7 @@ function getSelectedCardBattlePreviewAbilities(card) {
     return getSortedBattleAbilities(abilities).map(buildStandbyAbilityEntryFromAbility);
 }
 
-function renderStandbyAbilityRows(abilityEntries, fallbackText) {
+function renderStandbyAbilityRows(abilityEntries, fallbackText, tappable = false) {
     if (!abilityEntries || abilityEntries.length === 0) {
         return `<div class="battle-standby-no-ability">${escapeHtml(fallbackText)}</div>`;
     }
@@ -18583,7 +18736,7 @@ function renderStandbyAbilityRows(abilityEntries, fallbackText) {
             ability.targetLabel,
             ability.effectLabel
         ].filter(Boolean);
-        html += '<div class="battle-standby-ability">';
+        html += `<div class="battle-standby-ability"${tappable && ability.costLabel !== 'Passive' ? cardViewMoveAttrs(ability.name) : ''}>`;
         html += '<div class="battle-standby-ability-top">';
         html += `<span class="battle-standby-ability-name">${escapeHtml(ability.name)}</span>`;
         html += `<span class="battle-standby-ability-cost">${ability.costHtml}</span>`;
@@ -18662,7 +18815,7 @@ function renderSelectedCardBattlePreview(card, options = {}) {
     if (lockReason) {
         html += `<div class="battle-standby-selected-note">${escapeHtml(lockReason)}</div>`;
     }
-    html += renderStandbyAbilityRows(abilities, fallback);
+    html += renderStandbyAbilityRows(abilities, fallback, options.tappableMoves === true && card?.type === 'SIEGLING');
     html += '</article>';
     html += '</div>';
     return html;
@@ -18670,6 +18823,7 @@ function renderSelectedCardBattlePreview(card, options = {}) {
 
 function renderSelectedPreviewMovesPage(card) {
     return renderSelectedCardBattlePreview(card, {
+        tappableMoves: true,
         introHtml: '<div class="battle-attacker"><strong>Battle Action.</strong> Swipe back for the card summary.</div>'
     });
 }
@@ -20043,7 +20197,8 @@ function renderTrayPreviewMoves(card) {
         const gem = card.type === 'SIEGLING'
             ? `<span class="pv-move-cost${cost > 0 ? '' : ' is-free'}"${costEl ? ` style="--pv-gem:${getElementColorForCard(costEl)}"` : ''}>${cost > 0 ? escapeHtml(String(cost)) : 'Free'}</span>`
             : '';
-        html += `<div class="pv-move${ability.passive ? ' is-passive' : ''}" style="--i:${i++}">`
+        const tap = card.type === 'SIEGLING' && name && !ability.passive ? cardViewMoveAttrs(name) : '';
+        html += `<div class="pv-move${ability.passive ? ' is-passive' : ''}"${tap} style="--i:${i++}">`
             + `<div class="pv-move-head"><span class="pv-move-name">${escapeHtml(name || (card.type === 'SIEGLING' ? 'Move' : 'Effect'))}</span>`
             + `${ability.passive ? '<span class="pv-move-tag">Passive</span>' : ''}${gem}</div>`
             + `<div class="pv-move-desc">${renderAbilityFlavorBodyInnerHtml(body, element)}</div></div>`;
@@ -20259,6 +20414,129 @@ document.addEventListener('click', (event) => {
     openCardViewer3d(selectedPreviewCard, trigger);
 }, true);
 
+/* ---- Moves as buttons in the docked Card View ----
+   Players tap a move's name expecting to use it. The first tap picks it (row
+   lights up, gold flank becomes Choose Target, left flank Cancel); a second tap
+   on it, or the flank, plays it. Only the acting Siegeling can move, so a tap
+   anywhere else answers on the dock line with why. */
+var cardViewMovePick = null;
+var cardViewMoveNote = null;
+var cardViewMoveNoteTimer = null;
+
+function cardViewMoveAttrs(name) {
+    return ` role="button" tabindex="0" aria-pressed="false" data-card-move="${escapeHtmlAttribute(name)}"`;
+}
+
+/** The acting Siegeling's live move by name, or null when this card cannot act now. */
+function getCardViewLiveMove(name) {
+    const pending = gameState?.pendingBattle;
+    if (activeDrawer !== 'selected' || !pending || gameState.gameOver || targetMode
+        || gameState.battleWaitingOn === 'ENEMY'
+        || selectedPreviewCard?.instanceId !== pending.instanceId
+        || window.SieglingsActionQueue?.isPresentationBusy?.()) return null;
+    return findMatchingAbilityForMove({ name }, (pending.abilities || []).filter((a) => !a.fromPrintedPassive));
+}
+
+function getCardViewPickedMove() {
+    if (!cardViewMovePick || cardViewMovePick.instanceId !== selectedPreviewCard?.instanceId) return null;
+    const ability = getCardViewLiveMove(cardViewMovePick.name);
+    return ability?.affordable ? ability : null;
+}
+
+function battleMoveTargetSide(ability) {
+    const side = TARGET_TYPES[ability?.targetType];
+    return side && boardHasTargets(side) ? side : null;
+}
+
+function clearCardViewMove() {
+    cardViewMovePick = null;
+    cardViewMoveNote = null;
+    window.clearTimeout(cardViewMoveNoteTimer);
+}
+
+/** Why a tapped move cannot be used right now. */
+function cardViewMoveLock(card, name) {
+    if (!card?.instanceId) return { lead: 'Not on the board yet', text: `Place ${card?.name || 'it'} first. Moves are used in Battle.` };
+    if (!(gameState?.playerBoard || []).some((row) => (row || []).some((c) => c?.instanceId === card.instanceId))) {
+        return { lead: 'Enemy move', text: `This is what ${card.name} can do to you.` };
+    }
+    if (gameState?.currentPhase !== 'BATTLE') {
+        return { lead: 'Use moves in the Battle phase', text: isOpponentControlLocked()
+            ? 'Your opponent is still setting up.'
+            : gameState?.currentPhase === 'DRAW' ? 'Draw, set up, then End Turn to fight.' : 'End Turn when you are set up.' };
+    }
+    const live = getCardViewLiveMove(name);
+    if (live && !live.affordable) {
+        const need = getAbilityRequiredEnergy(live);
+        const el = String(live.requiredElement || live.costElement || '');
+        return { lead: 'Not enough energy', text: `${name} needs ${need}${el ? ` ${formatElementLabel(el)}` : ''} energy.` };
+    }
+    const status = (gameState.battleTimeline || []).find((e) => e?.instanceId === card.instanceId)?.status;
+    const acting = gameState.battleWaitingOn !== 'ENEMY' && gameState.pendingBattle?.name;
+    return {
+        lead: status === 'DONE' ? `${card.name} already acted` : `Not ${card.name}'s turn yet`,
+        text: acting && gameState.pendingBattle.instanceId !== card.instanceId ? `${acting} is acting now.` : 'Siegelings act in Speed order.'
+    };
+}
+
+function syncCardViewMoves() {
+    const picked = getCardViewPickedMove();
+    document.querySelectorAll('#drawerSelected [data-card-move]').forEach((row) => {
+        const ability = getCardViewLiveMove(row.dataset.cardMove);
+        const on = Boolean(picked && ability === picked);
+        row.classList.toggle('is-usable', Boolean(ability?.affordable));
+        row.classList.toggle('is-unaffordable', Boolean(ability && !ability.affordable));
+        row.classList.toggle('is-picked', on);
+        row.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+
+function refreshCardViewMoves() {
+    syncArenaFabPlayFlanks();
+    renderArenaDockHint();
+}
+
+function playCardViewMove() {
+    const ability = getCardViewPickedMove();
+    if (!ability) return;
+    clearCardViewMove();
+    // An untargeted move resolves at once, and nothing else would shut the tray.
+    closeDrawer(true);
+    chooseBattleAbility(ability.index);
+}
+
+function tapCardViewMove(name) {
+    const ability = getCardViewLiveMove(name);
+    if (ability?.affordable) {
+        if (getCardViewPickedMove() === ability) {
+            playCardViewMove();
+            return;
+        }
+        clearCardViewMove();
+        cardViewMovePick = { instanceId: selectedPreviewCard.instanceId, name };
+    } else {
+        clearCardViewMove();
+        cardViewMoveNote = cardViewMoveLock(selectedPreviewCard, name);
+        cardViewMoveNoteTimer = window.setTimeout(() => {
+            cardViewMoveNote = null;
+            renderArenaDockHint();
+        }, 4000);
+    }
+    refreshCardViewMoves();
+}
+
+document.addEventListener('click', (event) => {
+    const row = event.target.closest?.('#drawerSelected [data-card-move]');
+    if (row) tapCardViewMove(row.dataset.cardMove);
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const row = event.target.closest?.('#drawerSelected [data-card-move]');
+    if (!row) return;
+    event.preventDefault();
+    tapCardViewMove(row.dataset.cardMove);
+});
+
 function updateSelectedInfo(card, msg) {
     const el = document.getElementById('selectedCardInfo');
     // game.js is also loaded by the hub, which has no battle table: the global
@@ -20345,6 +20623,7 @@ function updateSelectedInfo(card, msg) {
     }
 
     el.innerHTML = html;
+    syncCardViewMoves();
     bindSelectedPreviewPager(el);
     scheduleFramedSummaryFit();
 }
