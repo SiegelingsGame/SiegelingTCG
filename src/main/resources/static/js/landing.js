@@ -2308,7 +2308,7 @@
             list.hidden = next;
             guide.hidden = !next;
             eyebrow.textContent = next ? 'First steps' : 'Choose your path';
-            title.textContent = next ? 'Adventure tutorial' : 'Play';
+            title.textContent = next ? 'Adventure: how to begin' : 'Play';
             back.textContent = next ? 'Back' : 'Menu';
             tray.scrollTop = 0;
             if (focus) (next ? guide : list).querySelector('a, button')?.focus({ preventScroll: true });

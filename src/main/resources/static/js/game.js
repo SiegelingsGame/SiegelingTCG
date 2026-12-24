@@ -4358,7 +4358,11 @@ function getCompactAbilityClause(ability) {
             } else if (value > 0) {
                 clause = `Deal ${value} to ${target || 'an enemy'}`;
             } else {
-                clause = `Damage ${target || 'an enemy'}`;
+                // No number means it is not a hit: Ashfall read "Damage all
+                // enemies" here and destroyed them.
+                clause = /destroy/i.test(`${ability?.effectType || ''} ${description}`)
+                    ? `Destroy ${target || 'an enemy'}`
+                    : `Damage ${target || 'an enemy'}`;
             }
             break;
         case 'heal':
@@ -6389,8 +6393,8 @@ function openMatchDetail(index) {
             ${statRow('Turns', entry.turnNumber ?? '—')}
             ${statRow('SiegeKnight', entry.trainerName || '—')}
             ${statRow('Match Type', entry.matchType || '—')}
-            ${statRow('Strategies Used', entry.spellsCast ?? 0)}
-            ${statRow('Deceptions Sprung', entry.trapsSprung ?? 0)}
+            ${statRow('Spells Used', entry.spellsCast ?? 0)}
+            ${statRow('Traps Used', entry.trapsSprung ?? 0)}
             ${statRow('Siegelings Defeated', entry.siegelingsDefeated ?? 0)}
         </div>
         <div class="match-detail-log-title">Game Breakdown</div>
@@ -6442,7 +6446,7 @@ function getTrainerAbilityLockReason(trainer = gameState?.player?.trainer) {
         return 'No active SiegeKnight ability is available right now.';
     }
     if (isOpeningPlacementOnlyTurn()) {
-        return 'Turn 1 starts with a Siegeling placement.';
+        return 'In round 1, the first player can only place a Siegeling.';
     }
     if (!trainer.canUseActive) {
         if (gameState.currentPhase === 'BATTLE') {
@@ -6631,6 +6635,12 @@ function renderKnightTray() {
     panel.innerHTML = html;
 }
 
+/** The Knight pop-up tour is its own five-step overlay with its own counter.
+ *  Over a running tutorial it put two tips on screen at once. */
+function wantsKnightTour() {
+    return Boolean(tutorialMatchActive || gameState?.tutorialMode) && !window.ArenaTutorial?.active?.();
+}
+
 function openTrainerAbilityPopup() {
     const trainer = gameState?.player?.trainer;
     if (!trainer || isOpponentControlLocked()) {
@@ -6644,7 +6654,7 @@ function openTrainerAbilityPopup() {
         } else {
             openDrawer('knight');
         }
-        if (tutorialMatchActive || gameState?.tutorialMode) window.KnightTutorial?.start();
+        if (wantsKnightTour()) window.KnightTutorial?.start();
         return;
     }
     const overlay = document.getElementById('trainerAbilityOverlay');
@@ -6653,7 +6663,7 @@ function openTrainerAbilityPopup() {
     }
     renderTrainerAbilityPopup();
     overlay.classList.remove('hidden');
-    if (tutorialMatchActive || gameState?.tutorialMode) window.KnightTutorial?.start();
+    if (wantsKnightTour()) window.KnightTutorial?.start();
 }
 
 function closeTrainerAbilityPopup(event) {
@@ -7252,7 +7262,7 @@ function getFocusedCardHints(card) {
             hints.push(`Open the Battle View (⚔) to preview the ${moveCount} move${moveCount === 1 ? '' : 's'} it can make once placed.`);
         }
     } else if (card.type === 'TRAP') {
-        hints.push('Deceptions stay hidden until their trigger condition is met.');
+        hints.push('A trap works right away. Its number is energy your opponent must have, not you.');
     } else if (card.costElement && card.costAmount > 0) {
         hints.push(`This costs ${card.costAmount} ${formatElementLabel(card.costElement)} to play.`);
     }
@@ -7680,7 +7690,7 @@ function getDesktopPreviewNote(card, lockReason) {
         return 'Siegeling battle actions resolve automatically in speed order during battle.';
     }
     if (card.type === 'TRAP') {
-        return 'Deceptions stay hidden until their trigger condition is met.';
+        return 'A trap works right away. Its number is energy your opponent must have, not you.';
     }
     if (card.requiredComboSize) {
         const comboLabel = card.requiredComboSignature
@@ -7733,7 +7743,7 @@ function getFocusedCardSummary(card, lockReason) {
             : `Needs a ${card.requiredComboSize}-element combo.`;
     }
     if (card.type === 'TRAP') {
-        return 'Deception timing depends on the opponent meeting its trigger.';
+        return 'Works right away, once your opponent has the energy it names.';
     }
     if (card.type === 'SIEGLING') {
         if (card.evolvesFromName) {
@@ -7967,7 +7977,7 @@ function renderDesktopCardPreviewPanel() {
 
 function renderLandscapeSpellUsePopup(card) {
     const targetSide = getAbilityTargetSide(card.ability);
-    const playVerb = card.type === 'TRAP' ? 'Set' : 'Cast';
+    const playVerb = card.type === 'TRAP' ? 'Play' : 'Cast';
     const summary = getCardPreviewEntries(card)
         .map((entry) => entry.text || '')
         .filter(Boolean)
@@ -7986,7 +7996,7 @@ function renderLandscapeSpellUsePopup(card) {
 
 function renderSpellPreviewConfirmation(card, extraClass = '') {
     const targetSide = getAbilityTargetSide(card.ability);
-    const playVerb = card.type === 'TRAP' ? 'Set' : 'Cast';
+    const playVerb = card.type === 'TRAP' ? 'Play' : 'Cast';
     const confirmLabel = targetSide ? 'Choose Target' : playVerb;
     const className = extraClass ? ` ${extraClass}` : '';
     return `<div class="selected-spell-confirm${className}">
@@ -8930,7 +8940,7 @@ function renderGameOverOverlay() {
     } else if (subtext) {
         subtext.textContent = isOnline
             ? `Match vs ${endScreen.opponentName || gameState.enemyName || 'opponent'}`
-            : (endScreen.matchType === 'SOLO' ? 'Solo campaign battle' : '');
+            : (tutorialMatchActive ? 'Tutorial match' : endScreen.matchType === 'SOLO' ? 'Solo battle' : '');
     }
 
     const stats = endScreen.stats || {};
@@ -8968,8 +8978,8 @@ function renderGameOverOverlay() {
             <div class="game-over-tiles">
                 ${tile('⌛', endScreen.turns ?? gameState.turnNumber ?? 0, 'Turns')}
                 ${tile('⚔', stats.siegelingsDefeated, 'Defeated')}
-                ${tile('✦', stats.spellsCast, 'Strategies')}
-                ${tile('◈', stats.trapsSprung, 'Deceptions')}
+                ${tile('✦', stats.spellsCast, 'Spells')}
+                ${tile('◈', stats.trapsSprung, 'Traps')}
                 ${tile('⚡', stats.yourInternalEnergy, 'Internal')}
                 ${tile('✺', stats.yourExternalEnergy, 'External')}
             </div>`;
@@ -10322,7 +10332,7 @@ function computeHandCardLockReason(card) {
         return 'Finish the current target selection first.';
     }
     if (isOpeningPlacementOnlyTurn() && card.type !== 'SIEGLING') {
-        return 'Turn 1 starts with a Siegeling placement.';
+        return 'In round 1, the first player can only place a Siegeling.';
     }
     if (gameState.currentPhase !== 'SETUP') {
         return 'Cards can only be played during setup.';
@@ -10539,6 +10549,11 @@ function getArenaDockHint() {
     const phase = gameState?.currentPhase;
     if (!gameState || gameState.gameOver || gameState.mulligan?.active) return null;
 
+    // A tutorial step waiting on a tap speaks through this line too. Left to
+    // itself the bar suggests its own next move, and the two disagreed.
+    const coached = window.ArenaTutorial?.dockHint?.();
+    if (coached) return coached;
+
     if (activeDrawer === 'selected') {
         const move = getCardViewPickedMove();
         if (move) {
@@ -10623,7 +10638,23 @@ function getArenaDockHint() {
     return { lead, ...getSetupHint(left) };
 }
 
+let skippedMoveNotices = null;
+
+/** A Siegeling with no move it can use is passed over by the engine, which only
+ *  writes a log line. On the board its turn simply vanished. Say so. */
+function announceSkippedMoves() {
+    const lines = (gameState?.gameLog || []).filter((line) => /cannot find an ability it can afford/i.test(line));
+    const before = skippedMoveNotices;
+    skippedMoveNotices = lines.length;
+    if (before == null || lines.length <= before) return;
+    const names = lines.map((line) => String(line).replace(/^\[[^\]]*\]\s*/, '').replace(/ cannot find an ability.*$/i, ''));
+    const mine = [...new Set(names)].find((name) => (gameState.playerBoard || []).flat().some((cell) => cell?.name === name)
+        && !(gameState.enemyBoard || []).flat().some((cell) => cell?.name === name));
+    if (mine) showMatchNoticeToast(`${mine} has no move it can use right now, so its turn is skipped.`);
+}
+
 function renderArenaDockHint() {
+    announceSkippedMoves();
     const hint = document.getElementById('arenaDockHint');
     if (!hint) return;
     const { lead = '', text = '', endTurn = false } = getArenaDockHint() || {};
@@ -15451,7 +15482,7 @@ function renderEnergyElementRows(playerData) {
         const more = total > PIP_CAP ? `<span class="edx-more">+${total - PIP_CAP}</span>` : '';
         const src = [];
         if (links > 0) src.push(`<span class="edx-src is-link"><i class="edx-pip is-link"></i>${links} link${links === 1 ? '' : 's'}</span>`);
-        if (wells > 0) src.push(`<span class="edx-src is-well"><i class="edx-pip is-well"></i>${wells} well${wells === 1 ? '' : 's'}</span>`);
+        if (wells > 0) src.push(`<span class="edx-src is-well"><i class="edx-pip is-well"></i>${wells} socket${wells === 1 ? '' : 's'}</span>`);
         if (passive > 0) src.push(`<span class="edx-src is-passive"><i class="edx-pip is-passive"></i>${passive} passive</span>`);
         if (surge > 0) src.push(`<span class="edx-src is-surge"><i class="edx-pip is-surge"></i>${surge} surge</span>`);
         rows.push(`<div class="edx-el${surge > 0 ? ' is-overcharged' : ''}" style="--c:${hex}">`
@@ -15463,7 +15494,7 @@ function renderEnergyElementRows(playerData) {
     }
     return rows.length
         ? rows.join('')
-        : '<div class="edx-empty">No energy yet. Touch matching notches together, or reach a notch to the board edge.</div>';
+        : '<div class="edx-empty">No energy yet. Face two matching notches at each other, or point a notch at a socket on the board edge.</div>';
 }
 
 function renderEnergyCombos(playerData) {
@@ -15509,8 +15540,8 @@ function renderEnergyDetailPanel() {
     html += renderEnergySide(e, gameState.enemyBoard, false, gameState.enemyName || 'Opponent', eHealth);
     html += renderEnergySide(p, gameState.playerBoard, true, gameState.playerName || 'You', pHealth);
     html += '<div class="edx-key" aria-label="Legend">'
-        + '<span><i class="edx-pip is-link"></i>Link: matching notches touch</span>'
-        + '<span><i class="edx-pip is-well"></i>Well: a notch claims the board edge</span>'
+        + '<span><i class="edx-pip is-link"></i>Link: same-element notches face each other</span>'
+        + '<span><i class="edx-pip is-well"></i>Socket: a notch touched the board edge</span>'
         + '</div></div>';
 
     const anyOvercharged = isSideOvercharged(p) || isSideOvercharged(e);
@@ -19720,11 +19751,6 @@ function selectCard(handIndexOrCardId) {
         card = handIndex >= 0 ? hand[handIndex] : null;
     }
     if (!card) return;
-    if (window.ArenaTutorial?.shouldPreviewCard?.(card)) {
-        openHandCardPreview(handIndex);
-        return;
-    }
-
 
     if (isMobileLayout() && handTouchSuppressHandIndex === handIndex && Date.now() < handTouchSuppressUntil) {
         handTouchSuppressHandIndex = null;

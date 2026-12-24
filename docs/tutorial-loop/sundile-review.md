@@ -254,3 +254,141 @@ Paths: tutorial files are in `src/main/resources/static/js/`. Java files are in 
 4. Shellpack at the practice broker shows "3 dmg" and, below it, "Deal 1 damage to 1 enemy".
 5. Names differ by screen: Strategy and spell, Deception and trap, socket and well.
 6. `CLAUDE.md` is out of date. Evolving does cost an action, and the weakness list has gaps.
+
+---
+
+## Round 2 (built)
+
+### Score: 88 / 100
+
+| Area | Points | Arena basic | Arena advanced | Siege | Landing tray | Overall |
+|---|---|---|---|---|---|---|
+| Knew what to do | 25 | 23 | 22 | 23 | 22 | **23** |
+| Understood why | 25 | 22 | 21 | 22 | 21 | **22** |
+| Nothing broke | 20 | 18 | 18 | 18 | 19 | **18** |
+| Pace and wording | 15 | 12 | 13 | 12 | 14 | **12** |
+| Could play alone | 15 | 13 | 13 | 13 | 12 | **13** |
+| **Total** | 100 | 88 | 87 | 88 | 88 | **88** |
+
+Overall is a judgement, as in round 1. It is not 95 yet, and I do not want to round it up:
+- **Nobody new has played it.** My evidence is scripts and my own reading. Whether a player can explain the rules is Cacty's to say.
+- **The Arena match can drag.** With local cards the walker needed about 10 minutes. With live-like cards it took about 4.
+- **Siege is still long**, at 38 tips.
+- **Two bugs turned up late**, in the last checks, so there may be more.
+
+### Step counts
+
+| Tutorial | Round 1 | Round 2, seen in one walk | Words shown, about |
+|---|---|---|---|
+| Arena basic | 71 tips | 30, then the player's own match to the win | 1,280 with titles, hints and repeats |
+| Arena advanced | 28 tips, about 20 on buttons | 9, then the player's own match to the win | 430 |
+| Siege | 50 tips, no boss | 38, both lanes and a boss fight included | 1,620 with titles, hints and repeats |
+
+The counter now names parts, such as "Round 1 of 3" and "Part 2 of 4". It never promises a number of steps.
+Siege is over my own target of 34, because it visits every kind of stop and ends with a boss.
+
+### What changed, by item
+
+**Cacty's list** (numbers from `cacty-r1.md`)
+
+| # | Now |
+|---|---|
+| 1, 21 | The five Burn tips and the effect list are gone. Burn is one line in the advanced match. |
+| 2 | ✕ asks first: Keep going or Hide tips. Siege also has Leave practice. Hidden tips leave a "Resume tutorial" button. |
+| 3, 4 | One cell is open and bright, the rest are shut. Labels on screen name the notch and the socket. |
+| 5 | A tip points at the energy count right after the first card lands. If no energy came, it says so. |
+| 6 | The action count comes at the start of round 2, and says the enemy counts the same way. |
+| 7 | See "Pylook" below. |
+| 8 | The tip says "your Knight's round face". Nothing sends the player there in the first three rounds. |
+| 9, 10, 11 | The Knight step shows only when a friend is hurt. It says once each round or once per match, read from the card. It names the real button and waits for the whole action. |
+| 12 | The Knight pop-up tour is off during the Arena tutorial. |
+| 13, 17 | One name each: spell, trap, socket, Siege damage. The Energy panel and the banners were changed to match. |
+| 14 | The claim tip gives the sum first, picks a plain Siegeling before an evolved one, and rings each tap. |
+| 15, 18 | The Ashfall preview steps are gone. The tip says what the card says. |
+| 16 | "Some strong spells ask for combo points, and say so on the card." The advanced match shows yours. |
+| 19 | Parts, not a step count. |
+| 20 | One tip before the first attack, not seven. |
+| 22 | The match goes on to a real win or loss. The bottom bar keeps suggesting moves. |
+| 23 | The empty board rule is in "How you win and lose", and again when the board is empty. |
+| 24, 25 | Weakness is two short lines. Steps that need a tap no longer have a green "Got it". |
+| 28 to 32 | The button tour is gone. The advanced match teaches shields, energy, traps and choosing fights, then lets you win. |
+| 33 | Two short lines. The ten-row table is gone, since each card prints its own bonus. |
+| 34 | There is a real boss, 60 HP with a guard. The rented ally fights in it. |
+| 35 | The wall is gone. Two lines say real stops are face down and the lantern shows them. |
+| 36 | "At 0 HP the run ends" comes in the first fight, and practice foes can now do it. |
+| 37, 38, 39, 50 | Tips avoid enemy plates, the event scene, the risk bar and the hand. |
+| 40 | Fight first. The Land comes just before the first fork, in two tips. |
+| 41 | The level-up, the smith and items really change the card, and the sums add up. |
+| 42 | The result panel is explained once. |
+| 43 | Battlegrounds is not mentioned. |
+| 44 | Tips use the word printed on the map card. |
+| 45 | Practice uses the engine's own evolution sums, so HP and damage go up. |
+| 46, 47, 48, 49 | "A new teammate", with its name and stats in view. "Notch" is not used in Siege. "Boss" is. Rent and Swap are both explained. |
+| 51 | Plain list: stick to walk, button at the bottom right to talk. The card button says "First steps". |
+
+**My own list.** Every needed item in A1 to A11, B1 to B9, S1 to S7, S9 and C1 to C4 is done. Optional ones done: A10, A12, B10, B11, S8, C5.
+
+### Pylook, and the pill that would not move
+- **A rule, not a stall.** The local Pylook has only a move for itself and a passive. The engine finds nothing it can use and skips it. It logs this, but nothing told the player. The live card has usable moves, so live players will see this less.
+- **The stale pill was ours.** The old wait named one Siegeling. If that one was skipped or died, the words stayed.
+- **Now:** a message says "Pylook has no move it can use right now, so its turn is skipped". One tip explains it next round. The waiting line is read from the match each time.
+
+### Rejected or only half done, and why
+- **26, three Falcools and one arrow.** The bar's advice is used as it is. Marking which copy to hit is a change to the game's hint engine, for every match. Worth doing, but not here.
+- **27, why pay 2 Fire for the same damage.** That is card data. The tip now says moves never use energy up.
+- **52, 53, two things called Adventure, and "start here".** Names and the order of modes are the owner's choice.
+- **35, let me turn one card over.** Practice has no lantern. Building one adds four or five steps to the longest tutorial. The map's own key explains it in a real run.
+- **L3, start the Arena match straight from the landing page.** Tutorial is already picked there and Cacty found the menu clear. Left alone.
+- **S2, 20 charge.** Practice shows the real 20, but fills it for round 2, and says so.
+- **Fallen Siegelings.** Practice stands them up at half HP after a fight, so nobody is stuck. The last tip says a real run does not.
+
+### Cacty's quiz, marked
+| Question | Mark | Engine |
+|---|---|---|
+| Win and lose | Right, with a guess | 50 HP to 0. An empty board is hit directly. |
+| What makes a link | Right | |
+| Where energy comes from | Right | A socket also stays lit all match. |
+| Does placing use energy | Right | |
+| Spells and traps | Half | Spells spend. A trap checks the enemy, but also takes from your own pool of that element. |
+| How many a turn | Half | 1 + energy at the start of Setup. In round 1 whoever goes first places one. Five on the board. |
+| Who acts first | Right | |
+| A Siegeling falls | Right | 5, 6, 7, 8 or 10. |
+| How to evolve | Right | |
+| Knight | Half | Squire Bob can help every round from round 2. |
+| Siege: fight, AP, intent, stops | Right | |
+| Siege: Ultimate | Wrong, our fault | 20 charge. Practice used 6. |
+| Siege: after a fight | Right | |
+| Siege: what ends a run | Not known | The Knight at 0 HP. Each fallen Siegeling costs the Knight 5. |
+
+Every half, wrong and unknown answer now has a tip, except the trap taking your own energy. That may be a bug, so it is with the owner.
+
+### Evidence
+**Walks.** Every one ended with a real win, no stalls, no covered targets and no page errors, except where noted.
+
+| Walk | 390x844 | 320x568 | 844x390 | 1920x1080 | 390, live-like cards |
+|---|---|---|---|---|---|
+| Arena basic | Yes, on the final code | Yes | Yes | Yes | Yes |
+| Arena advanced | Yes | Yes | Yes | Yes, on the final code | Yes |
+| Siege | Yes, both lanes | Finished, one tip over 13% of the level-up card | Yes | Yes | Not run |
+
+- The Arena walks not marked "final code" came before one or both of the last fixes: the move ring and the opening hand prompt below. The Siege walks at the three other sizes also came before a few late wording changes.
+- In free play the walker is a simple bot that calls the game's own functions. It proves the match can be won, not that a beginner will win it.
+- **Live-like cards** means the live card list copied into a local server. It is not the live site, and that server logged two errors about filling preset decks.
+- **Found only that way:** on phones the suggested move was never ringed, because the tip looked for the wrong label. Local Sundile has one move, so it did not show. Fixed.
+- **Found by testing ✕ in the opening hand:** the "Stop the tutorial?" prompt and the resume button were behind the hand. Fixed, then tried again.
+- ✕, Keep going, Hide tips and Resume work in Arena and Siege. In the Keep guide only ✕ and Keep going were tried. Losing the Knight in Siege offers the fight again.
+- The Keep guide shares this coach. It was walked to its end at 390x844.
+- The Arena, Siege and landing copy checks pass.
+
+**Java tests.** The first full run passed: 1,142 run, none failed, 1 skipped. A second full run near the end had one failure, `SiegeLandTest.endlessAppendsAndThemesItsFourthLandWhileFixedExpeditionsFinish`. It is random and old: on commit c2f59483 it failed 3 of 21 runs. No main Java code was changed. The 43 related tests pass.
+
+**Not checked:** a real phone, Safari, the live site, or claiming the reward while signed in.
+
+### For the owner (new or still open)
+1. A trap takes its cost from **your** pool as well as checking theirs (`GameService.java`, about 814).
+2. The local Pylook has no move it can use. The live one does.
+3. The Dummy match is long if you win it by the bar's advice alone: the walker needed about 12 rounds after the lesson with local cards.
+4. "Player 1 cannot cast on turn 1" is still only in the log outside the tutorial.
+5. The practice Shellpack shows "3 dmg" and, below it, "Deal 1 damage to 1 enemy".
+6. `SiegeLandTest` fails at random, about one run in seven.
+7. `CLAUDE.md` is out of date on evolving (it costs an action) and on weaknesses.

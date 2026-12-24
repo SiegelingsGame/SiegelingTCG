@@ -57,6 +57,13 @@
  * names where its Skip button lands, since skipping a wait means giving up the
  * chapter it was waiting for.
  *
+ * `chapter` is what the kicker prints instead of "Step N of T". Steps skip and
+ * branch on live state, so a step total is a promise the script cannot keep.
+ * `quiet` is a wait with nothing to read: one line, no shade, no Skip.
+ * `live` re-renders the body as the state it quotes changes; a hint is always live.
+ * `tags` returns [{ sel, text }]: small name labels pinned to real elements, for
+ * a word ("notch", "socket") that means nothing until you have seen the thing.
+ *
  * ES5-flavoured (var, function statements, IIFE) to match its two callers.
  */
 (function () {
@@ -73,6 +80,12 @@
   var total = 0;
   var visited = null;    // step ids the coach has actually rendered, for fork routing
   var held = false;      // parked on a `gate` step, waiting for the match to catch up
+  var parked = 0;        // when the coach started waiting out an animation, else 0
+  var confirming = false; // the "leave?" card is up in place of the tip
+  var paused = false;    // tips hidden by the player; the Resume chip brings them back
+  var chipEl = null, tagBox = null, lastTags = '';
+  /** An animation that never reports its end must not strand the script. */
+  var PARK_MAX_MS = 15000;
 
   var layer = null, ringEl = null, cardEl = null, safeProbe = null;
   // The shade lives on its own element, one z-index step BELOW the layer, so a
@@ -103,36 +116,111 @@
     layer.appendChild(ringEl);
     layer.appendChild(cardEl);
     layer.appendChild(safeProbe);
+    tagBox = el('div', 'tut-tags');
+    layer.insertBefore(tagBox, cardEl);
     document.body.appendChild(layer);
+    chipEl = el('button', 'tut-resume hidden', 'Resume<br>tutorial');
+    chipEl.type = 'button';
+    chipEl.addEventListener('click', function () { if (paused) resume(); else askToLeave(); });
+    document.body.appendChild(chipEl);
     cardEl.addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('button') : null;
-      if (!btn) return;
+      if (confirming) {
+        if (!btn) return;
+        if (btn.classList.contains('tut-stay')) { confirming = false; redraw(); }
+        else if (btn.classList.contains('tut-pause')) pause();
+        else if (btn.classList.contains('tut-leave')) stop();
+        return;
+      }
+      if (!btn) {
+        // A folded tip is still there: tapping its line opens it again.
+        if (collapsed && !held) { collapsed = false; redraw(); }
+        return;
+      }
+      if (btn.classList.contains('tut-quit')) { askToLeave(); return; }
       if (held) {
         // Parked on a gate: the tip on screen is the gate's own hint, so the
         // only meaningful control is giving up on what it is waiting for.
         if (btn.classList.contains('tut-skip')) skipGate();
-        else if (btn.classList.contains('tut-quit')) stop();
         return;
       }
+      if (btn.classList.contains('tut-hide')) { collapsed = true; redraw(); return; }
       if (btn.classList.contains('tut-next')) {
         if (btn.getAttribute('data-detour')) {
           if (cfg.onDetourContinue) cfg.onDetourContinue();
-          return;
-        }
-        var cur = current();
-        if (cur && cur.until && !detour()) {
-          // Read it — now get out of the way and let them play.
-          collapsed = true;
-          lastRect = '';
-          renderStep();
           return;
         }
         advance();
       } else if (btn.classList.contains('tut-alt')) {
         if (cfg && cfg.onAlt) cfg.onAlt(current());
       } else if (btn.classList.contains('tut-skip')) advance();
-      else if (btn.classList.contains('tut-quit')) stop();
     });
+  }
+
+  function redraw() {
+    lastRect = '';
+    renderedKey = '';
+    if (held) renderHeld(); else renderStep();
+  }
+
+  /** The ✕ used to end the tutorial outright, and it is the first ✕ a new
+   *  player sees — they press it to close a tip. Ask, and offer the thing they
+   *  most likely wanted, which is the tips out of the way. */
+  function askToLeave() {
+    var s = current();
+    if (s && s.finish) { stop(); return; }
+    confirming = true;
+    showChip(false);
+    clearTags();
+    cardEl.className = 'tut-card is-confirm';
+    cardEl.dataset.stepId = 'leave';
+    cardEl.innerHTML =
+      '<h3 class="tut-title">Stop the tutorial?</h3>' +
+      '<p class="tut-body">' + ((cfg && cfg.leaveNote) || 'You can hide the tips and keep playing. A <b>Resume tutorial</b> button brings them back.') + '</p>' +
+      '<div class="tut-foot tut-foot-stack">' +
+        '<button class="tut-next tut-stay" type="button">Keep going</button>' +
+        '<button class="tut-alt tut-pause" type="button">Hide tips</button>' +
+        (cfg && cfg.leaveLabel ? '<button class="tut-alt tut-leave" type="button">' + esc(cfg.leaveLabel) + '</button>' : '') +
+      '</div>';
+    position();
+  }
+
+  /** The small edge button: "Resume tutorial" while the tips are hidden, or the
+   *  way to the options while a quiet stretch has no card of its own. */
+  function showChip(html) {
+    chipEl.classList.toggle('hidden', !html);
+    if (html && chipEl.innerHTML !== html) chipEl.innerHTML = html;
+    if (!paused) layer.classList.toggle('tut-parked', !!html);
+  }
+
+  function pause() {
+    confirming = false;
+    paused = true;
+    if (recommended) { recommended.classList.remove('tut-pick'); recommended = null; }
+    clearLock();
+    clearShade();
+    clearTags();
+    layer.classList.add('hidden');
+    dimEl.classList.add('hidden');
+    showChip('Resume<br>tutorial');
+  }
+
+  /** Back to the tips. The match may have moved on without them, so the caller
+   *  can name a better step than the one the player left (`resumeAt`). */
+  function resume() {
+    if (!ACTIVE || !paused) return;
+    paused = false;
+    held = false;
+    collapsed = false;
+    showChip(false);
+    layer.classList.remove('hidden');
+    var at = -1;
+    if (cfg.resumeAt) { try { at = indexOfId(cfg.resumeAt((current() || {}).id)); } catch (e) { at = -1; } }
+    enter(at >= 0 ? at : Math.max(0, idx));
+  }
+
+  function isBusy() {
+    try { return !!(cfg && cfg.busy && cfg.busy()); } catch (e) { return false; }
   }
 
   function current() { return (STEPS && STEPS[idx]) || null; }
@@ -155,11 +243,24 @@
     var cur = current();
     var target = null;
     if (cur && cur.next) target = typeof cur.next === 'function' ? cur.next() : cur.next;
-    idx = target ? indexOfId(target) : idx + 1;
+    enter(target ? indexOfId(target) : idx + 1);
+  }
 
+  /** Settle on step `i`, or the first one after it that has something to say. */
+  function enter(i) {
+    idx = i;
     // STEPS is null once the coach has stopped; a stale click on a card the
     // layer is already hiding must not throw its way out of the handler.
     if (!STEPS) return;
+    // The skips and targets below read the screen as well as the state, and a
+    // tip opened under a phase banner or a flying hit is a tip nobody reads.
+    if (isBusy()) {
+      if (!parked) parked = Date.now();
+      if (Date.now() - parked < PARK_MAX_MS) { layer.classList.add('tut-parked'); dimEl.classList.add('hidden'); return; }
+    }
+    parked = 0;
+    showChip(false);
+    held = false;
     var guard = 0;
     while (idx >= 0 && idx < STEPS.length && guard++ < 60) {
       var s = STEPS[idx];
@@ -200,8 +301,18 @@
     collapsed = false;
     shown++;
     lastRect = '';
-    renderedKey = idx + (detour() ? '|detour' : '|step');
+    renderedKey = keyOf(current());
     renderStep();
+  }
+
+  /** Everything the card prints, so a change to any of it repaints. */
+  function keyOf(s) {
+    var det = detour();
+    var key = idx + (det ? '|detour' : '|step') + (collapsed ? '|c' : '');
+    if (det || !s) return key;
+    if (typeof s.hint === 'function') key += '|' + text(s.hint);
+    if (s.live) key += '|' + text(s.body);
+    return key;
   }
 
   /** A modal the caller says is interrupting the script — point at its way out
@@ -222,12 +333,30 @@
   function renderHeld() {
     var s = STEPS[idx];
     if (!s) return;
-    cardEl.className = 'tut-card is-hint';
-    cardEl.dataset.step = s.title || '';
+    quietCard(s, !!s.skipTo);
+    renderedKey = 'held|' + idx + '|' + text(s.hint);
+  }
+
+  /** One line and no shade: the player is playing and the tip is only saying
+   *  what it is waiting for. */
+  function quietCard(s, skippable) {
+    layer.classList.add('tut-nodim');
+    dimEl.classList.add('hidden');
+    clearLock();
+    clearShade();
+    clearTags();
+    // A page with a hint line of its own needs no second line over the board.
+    var chip = false;
+    try { chip = !skippable && !!(cfg.quietChip && cfg.quietChip()); } catch (e) { chip = false; }
+    showChip(chip ? 'Tutorial<br>options' : false);
+    if (chip) { ringEl.classList.add('off'); return; }
+    cardEl.className = 'tut-card is-hint is-quiet';
+    cardEl.dataset.step = text(s.title) || '';
     cardEl.dataset.stepId = s.id || '';
     cardEl.innerHTML =
-      '<span class="tut-hint">' + (text(s.hint) || esc(s.title || 'Play on')) + '</span>' +
-      '<button class="tut-skip" type="button" title="Skip this step">Skip &#9656;</button>';
+      '<span class="tut-hint">' + (text(s.hint) || esc(text(s.title) || 'Play on')) + '</span>' +
+      (skippable ? '<button class="tut-skip" type="button" title="Skip this step">Skip &#9656;</button>' : '') +
+      '<button class="tut-quit" type="button" aria-label="Tutorial options">✕</button>';
     lastRect = '';
     position();
   }
@@ -238,10 +367,7 @@
     var s = STEPS[idx];
     held = false;
     var j = s && s.skipTo ? indexOfId(s.skipTo) : -1;
-    if (j < 0) { idx = idx + 1; }
-    else { idx = j; }
-    idx--;
-    advance();
+    enter(j < 0 ? idx + 1 : j);
   }
 
   function renderStep() {
@@ -249,6 +375,7 @@
     var s = det || current();
     if (!s) return;
     var waits = !!s.until && !det;
+    if (s.quiet) { quietCard(s, false); applyRecommendation(s); return; }
     // A free-play step ("carry on until you win") has no one control to point
     // at, and shading the board it is inviting you to use is the same
     // misleading grey-out as a dimmed choice. Drop the shade for those.
@@ -260,41 +387,43 @@
     // hand, the board or whatever the step is actually about.
     if (waits && collapsed) {
       cardEl.className = 'tut-card is-hint';
-      cardEl.dataset.step = s.title;
+      cardEl.dataset.step = text(s.title);
       // Stable identity alongside the title, which is copy and gets reworded.
       cardEl.dataset.stepId = s.id || '';
       cardEl.innerHTML =
-        '<span class="tut-hint">' + (text(s.hint) || esc(s.title)) + '</span>' +
+        '<span class="tut-hint">' + (text(s.hint) || esc(text(s.title))) + '</span>' +
         '<button class="tut-skip" type="button" title="Skip this step">Skip &#9656;</button>';
       position();
+      applyRecommendation(s);
+      applyShade(s);
       return;
     }
 
-    // EVERY tip carries a button. A step that waits on an action still advances
-    // itself when the player performs it, but they must never be able to end up
-    // with a card on screen and no way past it — which is exactly what happened
-    // when a tall overlay put its own close control behind this card.
+    // EVERY tip carries a button, so no card can sit on screen with no way past
+    // it. A step that waits on a tap gets "Hide", never "Got it": the green
+    // button there looked like the answer, and pressing it did nothing.
     cardEl.className = 'tut-card' + (s.finale ? ' is-finale' : '');
-    cardEl.dataset.step = s.title;
+    cardEl.dataset.step = text(s.title);
     cardEl.dataset.stepId = s.id || '';
     var label = s.finish ? 'Finish' : 'Got it ▸';
     cardEl.innerHTML =
       '<div class="tut-head">' +
-        '<span class="tut-kicker">' + esc(s.kicker || ('Step ' + shown + ' of ' + total)) + '</span>' +
-        '<button class="tut-quit" type="button" aria-label="Exit tutorial">✕</button>' +
+        '<span class="tut-kicker">' + esc(s.kicker || text(s.chapter) || ('Step ' + shown + ' of ' + total)) + '</span>' +
+        '<button class="tut-quit" type="button" aria-label="Tutorial options">✕</button>' +
       '</div>' +
-      '<h3 class="tut-title">' + esc(s.title) + '</h3>' +
+      '<h3 class="tut-title">' + esc(text(s.title)) + '</h3>' +
       (recoveryNote ? '<p class="tut-recover">' + recoveryNote + '</p>' : '') +
       '<p class="tut-body">' + text(s.body) + '</p>' +
       (s.finale ? '<div class="tut-reward" id="tutReward">Claiming your first-time reward…</div>' : '') +
       '<div class="tut-foot">' +
-        (waits ? '<span class="tut-wait">Waiting for you</span>' : '') +
+        (waits ? '<span class="tut-do">' + (text(s.hint) || esc(text(s.title))) + '</span>' : '') +
         (s.altLabel && !det && !waits
           ? '<button class="tut-alt" type="button">' + esc(s.altLabel) + '</button>'
           : '') +
         // On a detour the button dismisses the popup it is describing, rather
         // than advancing a step the player has not reached the end of.
-        '<button class="tut-next" type="button"' + (det ? ' data-detour="1"' : '') + '>' + label + '</button>' +
+        (waits ? '<button class="tut-hide" type="button">Hide</button>'
+          : '<button class="tut-next" type="button"' + (det ? ' data-detour="1"' : '') + '>' + label + '</button>') +
       '</div>';
     position();
     applyRecommendation(s);
@@ -322,23 +451,29 @@
     applyLock(s, node);
   }
 
-  /** The hand is a sideways scroller wider than a phone, so the card a tip
-   *  names ("Tap Squire Bud") can sit past the screen edge with nothing to say
-   *  it is there. Scroll only the nearest horizontal scroller: scrollIntoView
-   *  would also move the page's overflow:hidden columns and shift the board. */
+  /** The hand scrolls — sideways on a phone, downwards in the landscape side
+   *  panel — so the card a tip names ("Tap Squire Bud") can sit out of sight
+   *  with nothing to say it is there. Scroll only the nearest scroller:
+   *  scrollIntoView would also move the page's overflow:hidden columns and
+   *  shift the board. */
   function revealSideways(node) {
     var box = node.getBoundingClientRect();
+    var floor = floorTop(window.innerHeight);
     for (var p = node.parentElement; p && p !== document.body; p = p.parentElement) {
-      if (p.scrollWidth <= p.clientWidth + 1) continue;
-      var ox = window.getComputedStyle(p).overflowX;
-      if (ox !== 'auto' && ox !== 'scroll') continue;
+      var cs = window.getComputedStyle(p);
+      var wide = p.scrollWidth > p.clientWidth + 1 && /auto|scroll/.test(cs.overflowX);
+      var tall = p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(cs.overflowY);
+      if (!wide && !tall) continue;
       var view = p.getBoundingClientRect();
-      var left = Math.max(view.left, 0), right = Math.min(view.right, window.innerWidth);
-      var shift = box.left < left + 8 ? box.left - left - 12 : box.right > right - 8 ? box.right - right + 12 : 0;
-      if (shift) {
-        try { p.scrollBy({ left: shift, behavior: 'smooth' }); } catch (e) { p.scrollLeft += shift; }
+      var dx = wide ? into(box.left, box.right, Math.max(view.left, 0), Math.min(view.right, window.innerWidth)) : 0;
+      var dy = tall ? into(box.top, box.bottom, Math.max(view.top, 0), Math.min(view.bottom, floor)) : 0;
+      if (dx || dy) {
+        try { p.scrollBy({ left: dx, top: dy, behavior: 'smooth' }); } catch (e) { p.scrollLeft += dx; p.scrollTop += dy; }
       }
       return;
+    }
+    function into(from, to, lo, hi) {
+      return from < lo + 8 ? from - lo - 12 : to > hi - 8 ? to - hi + 12 : 0;
     }
   }
 
@@ -516,7 +651,7 @@
    * with querySelectorAll, so "every legal cell" and "every reachable node" are
    * one entry, not one per element.
    */
-  function spotlightRect(s) {
+  function spotlightRects(s) {
     var rects = [];
     var first = rectOfNode(targetNode(s));
     if (first) rects.push(first);
@@ -532,6 +667,11 @@
         }
       });
     }
+    return rects;
+  }
+
+  function spotlightRect(s) {
+    var rects = spotlightRects(s);
     if (!rects.length) return null;
     var top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity;
     rects.forEach(function (r) {
@@ -583,121 +723,104 @@
     dimEl.style.height = Math.min(vh - 4, r.height + pad * 2) + 'px';
   }
 
+  /**
+   * Finds the tip card a place. Every element the step talks about, asks for a
+   * tap on, or that the player needs to play is an obstacle with a price, and
+   * the cheapest spot on screen wins.
+   *
+   * It used to choose only "above" or "below" the highlight. On a phone on its
+   * side neither fits, and the card lay across the one enemy it was asking the
+   * player to tap; so sideways places are tried as well.
+   */
   function position() {
     var s = detour() || current();
     var vh = window.innerHeight, vw = window.innerWidth;
     var safe = safeInsets();
-    var gap = 14;
-    // The card's real height. An earlier cut clamped against a hard-coded
-    // 150px guess, so every card taller than that hung off the bottom edge.
-    var h = cardEl.offsetHeight || 160;
-    var minTop = safe.top + 10;
+    var gap = 14, pad = 8, edge = 8;
+    var h = cardEl.offsetHeight || 160, w = cardEl.offsetWidth || 300;
+    var minTop = safe.top + 8;
     // The usable room stops at the page's bottom-docked chrome (cfg.floor),
     // not the screen edge: measured to the edge, a card that "fit" below its
-    // target slid under the shield dock and hid its own Got it button there,
-    // on phones whose type sets the card a few lines taller.
-    var floor = Math.min(vh - safe.bottom, floorTop(vh));
-    var maxTop = floor - h - 10;
-    if (maxTop < minTop) maxTop = minTop;   // card taller than the viewport: pin it high
-    function place(top) {
-      cardEl.style.bottom = 'auto';
-      cardEl.style.top = Math.round(Math.max(minTop, Math.min(maxTop, top))) + 'px';
-    }
-
-    var r = spotlightRect(s);
-    if (!r || (!r.width && !r.height)) {
-      // Nothing to point at: the opening and closing tips, or a step whose
-      // control is briefly off screen (the action bar during battle playback).
-      // Centre it — but a *collapsed* hint centred on a short landscape screen
-      // lands squarely on the hand, so let the play areas move it if they must.
-      ringEl.classList.add('off');
-      syncDim(null);
-      var mid = (vh - h) / 2;
-      var free = collapsed ? playAreas() : [];
-      if (!free.length) { place(mid); return; }
-      var candidates = [mid, minTop, maxTop];
-      var pick = mid, pickCost = Infinity;
-      for (var m = 0; m < candidates.length; m++) {
-        var cTop = Math.max(minTop, Math.min(maxTop, candidates[m]));
-        var cost = 0;
-        for (var q = 0; q < free.length; q++) {
-          var o = Math.min(cTop + h, free[q].bottom) - Math.max(cTop, free[q].top);
-          if (o > 0) cost += o;
-        }
-        if (cost < pickCost) { pickCost = cost; pick = cTop; }
-      }
-      place(pick);
-      return;
-    }
-    var pad = 8;
-    ringEl.classList.remove('off');
+    // target slid under the shield dock and hid its own button there.
+    var maxTop = Math.max(minTop, Math.min(vh - safe.bottom, floorTop(vh)) - h - 8);
+    var quiet = held || confirming || !!(s && s.quiet);
+    var r = quiet ? null : spotlightRect(s);
+    if (r && !r.width && !r.height) r = null;
+    ringEl.classList.toggle('off', !r);
     syncDim(r);
-    ringEl.style.left = Math.max(2, r.left - pad) + 'px';
-    ringEl.style.top = Math.max(2, r.top - pad) + 'px';
-    ringEl.style.width = Math.min(vw - 4, r.width + pad * 2) + 'px';
-    ringEl.style.height = Math.min(vh - 4, r.height + pad * 2) + 'px';
-
-    // Sit on whichever side of the highlight the card actually fits. When
-    // neither side has room — a target as tall as the board — the card has to
-    // overlap it, and then WHICH side matters: an overlay carries its close
-    // button at the top, so hugging the top buried the only control that could
-    // dismiss it. A step names that control with `avoid` and the card takes the
-    // first placement that clears it.
-    var below = floor - r.bottom;
-    var above = r.top - safe.top;
-    var roomier = below >= above;
-    var options = [];
-    if (below >= h + gap) options.push(r.bottom + gap);
-    if (above >= h + gap) options.push(r.top - gap - h);
-    options.push(roomier ? maxTop : minTop);
-    options.push(roomier ? minTop : maxTop);
-
-    var keepClear = s && s.avoid ? rectOf(s.avoid) : null;
-    // Once collapsed the hint is small enough to fit somewhere that leaves the
-    // hand, the board or the shop grid completely alone — so try for that
-    // first. A tip the player has already read must not cost them a card they
-    // cannot reach, or a cell they cannot drop onto.
-    var playRects = collapsed ? playAreas() : [];
-
-    function fits(top, rects) {
-      for (var k = 0; k < rects.length; k++) {
-        var r2 = rects[k];
-        if (r2 && Math.min(top + h, r2.bottom) - Math.max(top, r2.top) > 8) return false;
-      }
-      return true;
+    if (r) {
+      ringEl.style.left = Math.max(2, r.left - pad) + 'px';
+      ringEl.style.top = Math.max(2, r.top - pad) + 'px';
+      ringEl.style.width = Math.min(vw - 4, r.width + pad * 2) + 'px';
+      ringEl.style.height = Math.min(vh - 4, r.height + pad * 2) + 'px';
     }
-    var avoidList = keepClear ? [keepClear] : [];
-    // One strict pass: a placement that clears the step's `avoid` control AND
-    // every play region wins outright.
-    var strict = avoidList.concat(playRects);
-    for (var i = 0; i < options.length; i++) {
-      var top = Math.max(minTop, Math.min(maxTop, options[i]));
-      if (fits(top, strict)) { place(top); return; }
-    }
-    // Nothing clears everything — a short landscape screen, or a board lighting
-    // up cells in several rows at once. Score every candidate instead of taking
-    // the first that merely clears `avoid`: that shortcut always chose the slot
-    // directly above the target, which for a bottom-docked button is exactly on
-    // top of the hand. `avoid` still dominates, so a close control is never
-    // buried to save a few pixels of hand.
-    var best = options[0], bestCost = Infinity;
-    for (var j = 0; j < options.length; j++) {
-      var t = Math.max(minTop, Math.min(maxTop, options[j]));
-      var cost = overlap(t, avoidList) * 1000 + overlap(t, playRects);
-      if (cost < bestCost) { bestCost = cost; best = t; }
-    }
-    place(best);
 
-    function overlap(top, rects) {
-      var sum = 0;
-      for (var k = 0; k < rects.length; k++) {
-        var r2 = rects[k];
-        if (!r2) continue;
-        var o = Math.min(top + h, r2.bottom) - Math.max(top, r2.top);
-        if (o > 0) sum += o;
-      }
-      return sum;
+    var walls = [];
+    function wall(rect, price) {
+      if (!rect || !(rect.width > 0) || !(rect.height > 0)) return;
+      // A target as big as the screen (the whole board) cannot be stepped
+      // round, and pricing it like a button would push the card off the rest.
+      if (rect.width * rect.height > vw * vh * 0.4) price = Math.min(price, 20);
+      walls.push({ r: rect, price: price });
     }
+    if (!confirming) {
+      if (s && s.avoid) rectsOf(typeof s.avoid === 'function' ? s.avoid() : s.avoid).forEach(function (x) { wall(x, 900); });
+      if (!quiet) spotlightRects(s).forEach(function (x) { wall(x, 500); });
+      if (recommended) wall(rectOfNode(recommended), 900);
+      if (cfg.keepOut) { try { (cfg.keepOut() || []).forEach(function (x) { wall(x, 30); }); } catch (e) { /* no strip to keep clear */ } }
+      playAreas().forEach(function (x) { wall(x, quiet || collapsed || (s && s.until) ? 60 : 12); });
+    }
+
+    var xs = [(vw - w) / 2];
+    if (vw - w > 60) {
+      xs.push(edge, vw - w - edge);
+      if (r) xs.push(r.right + gap, r.left - gap - w, (r.left + r.right - w) / 2);
+    }
+    var ys = [(minTop + maxTop) / 2, minTop, maxTop];
+    if (r) ys.push(r.bottom + gap, r.top - gap - h);
+    for (var y = minTop; y < maxTop; y += 14) ys.push(y);
+    var cx = r ? (r.left + r.right) / 2 : vw / 2;
+    // With nothing to point at, a one-line card belongs at the top, out of play.
+    var cy = r ? (r.top + r.bottom) / 2 : quiet && !confirming ? minTop : vh / 2;
+    var best = null, bestCost = Infinity;
+    xs.forEach(function (x) {
+      x = Math.max(edge, Math.min(vw - w - edge, x));
+      ys.forEach(function (top) {
+        top = Math.max(minTop, Math.min(maxTop, top));
+        var cost = (Math.abs(top + h / 2 - cy) + Math.abs(x + w / 2 - cx) * 0.6) / 100;
+        for (var i = 0; i < walls.length; i++) {
+          var k = walls[i].r;
+          var ox = Math.min(x + w, k.right) - Math.max(x, k.left);
+          var oy = Math.min(top + h, k.bottom) - Math.max(top, k.top);
+          if (ox > 2 && oy > 2) cost += walls[i].price * (0.15 + (ox * oy) / Math.min(w * h, k.width * k.height));
+        }
+        if (cost < bestCost) { bestCost = cost; best = [x, top]; }
+      });
+    });
+    cardEl.style.bottom = 'auto';
+    cardEl.style.transform = 'none';
+    cardEl.style.left = Math.round(best[0]) + 'px';
+    cardEl.style.top = Math.round(best[1]) + 'px';
+    placeTags(quiet ? null : s);
+  }
+
+  function clearTags() { if (tagBox) { tagBox.innerHTML = ''; lastTags = ''; } }
+
+  /** Name labels beside the real thing. Clear of the thing, and on screen. */
+  function placeTags(s) {
+    var list = [];
+    if (s && s.tags) { try { list = s.tags() || []; } catch (e) { list = []; } }
+    var html = '';
+    list.forEach(function (tag) {
+      var r = tag && rectOf(tag.sel);
+      if (!r) return;
+      var left = Math.max(30, Math.min(window.innerWidth - 30, r.left + r.width / 2));
+      html += '<i class="tut-dotring" style="left:' + Math.round(r.left - 5) + 'px;top:' + Math.round(r.top - 5) +
+        'px;width:' + Math.round(r.width + 10) + 'px;height:' + Math.round(r.height + 10) + 'px"></i>' +
+        '<span class="tut-tag' + (tag.above ? ' is-above' : '') + '" style="left:' + Math.round(left) + 'px;top:' +
+        Math.round(tag.above ? r.top - 8 : r.bottom + 8) + 'px">' + esc(tag.text) + '</span>';
+    });
+    if (html !== lastTags) { lastTags = html; tagBox.innerHTML = html; }
   }
 
   /** Top of the highest visible bottom-docked bar named by cfg.floor (the
@@ -752,15 +875,42 @@
     return (r.width || r.height) ? r : null;
   }
 
+  /** Every on-screen rect for a selector or a list of them. */
+  function rectsOf(sel) {
+    var out = [];
+    (typeof sel === 'string' ? [sel] : sel || []).forEach(function (one) {
+      var nodes = [];
+      try { nodes = document.querySelectorAll(one); } catch (e) { return; }
+      for (var i = 0; i < nodes.length; i++) { var r = rectOfNode(nodes[i]); if (r) out.push(r); }
+    });
+    return out;
+  }
+
   function tick() {
     if (!ACTIVE) return;
     raf = window.requestAnimationFrame(tick);
+    if (paused) {
+      if (cfg.autoResume && cfg.autoResume()) resume();
+      return;
+    }
+    if (confirming) return;
+    if (parked) { enter(idx); return; }
     var s = current();
     if (!s) return;
+    // The player can run ahead of the tips. The caller knows when a step's
+    // moment has gone; forwards only, or it would undo its own progress.
+    if (cfg.jump) {
+      var ahead = -1;
+      try { ahead = indexOfId(cfg.jump(s.id)); } catch (e) { ahead = -1; }
+      if (ahead > idx) { enter(ahead); return; }
+    }
     if (held) {
       var open = false;
       try { open = !!(s.gate && s.gate()); } catch (e) { open = true; }
-      if (open) { held = false; idx--; advance(); }
+      if (open) { enter(idx); return; }
+      // What the gate waits for changes while it waits ("Raydile's move", then
+      // "the enemy is acting"), so its line is re-read, never printed once.
+      if (renderedKey !== 'held|' + idx + '|' + text(s.hint)) renderHeld();
       return;
     }
     if (s.until && !detour()) {
@@ -770,18 +920,22 @@
     }
     // Cheap re-layout: only touch the DOM when the copy or the target moved.
     var det = detour();
-    var key = idx + (det ? '|detour' : '|step');
-    // A collapsed hint can name a two-tap path through the FAB ("Tap your
-    // Knight, then Map key"); once the first tap lands it has to say what is
-    // left, so a live hint's text is part of the key.
-    if (!det && collapsed && typeof s.hint === 'function') key += '|' + text(s.hint);
-    if (key !== renderedKey) { renderedKey = key; renderStep(); return; }
+    // A hint can name a two-tap path through the FAB ("Tap your Knight, then
+    // Map key"); once the first tap lands it has to say what is left, so its
+    // text is part of the key.
+    var key = keyOf(s);
+    if (key !== renderedKey) { renderedKey = key; lastRect = ''; renderStep(); return; }
     // Watch the whole spotlight, not just the target: a step highlighting the
     // legal cells has to re-light when the set of lit cells changes.
     var r = spotlightRect(det || s);
     var rect = r ? [r.left, r.top, r.width, r.height].join(',') : 'none';
-    if (rect !== lastRect) { lastRect = rect; position(); }
     applyRecommendation(det || s);
+    if (recommended) { var rr = recommended.getBoundingClientRect(); rect += '|' + rr.left + ',' + rr.top; }
+    // A tray sliding up under the card is not the target, so it has to be
+    // watched too: the tip was left lying across the card preview.
+    playAreas().forEach(function (x) { rect += '|' + Math.round(x.top) + ',' + Math.round(x.left); });
+    if (rect !== lastRect) { lastRect = rect; position(); }
+    if ((det || s).quiet) return;
     applyShade(det || s);
   }
 
@@ -811,8 +965,9 @@
     viewportTimer = setTimeout(function () {
       viewportTimer = 0;
       if (!ACTIVE) return;
-      lastRect = '';
-      renderStep();
+      if (paused || parked) return;
+      if (confirming) { position(); return; }
+      redraw();
       // Re-measure once more on the next frame: the card's height is only
       // final after the new width has reflowed its copy.
       window.requestAnimationFrame(function () { if (ACTIVE) position(); });
@@ -832,7 +987,14 @@
 
   /**
    * @param options {steps, playAreas, floor, detour, onDetourContinue, onFinale,
-   *                 onAlt, onStop, bodyClass}
+   *                 onAlt, onStop, bodyClass, busy, jump, keepOut, quietChip, resumeAt, autoResume,
+   *                 leaveLabel, leaveNote}
+   *   busy: true while an animation owns the screen; the next tip waits for it.
+   *   leaveLabel: names a third way out of the ✕ card, for a caller whose
+   *   tutorial can end (Siege's practice run) rather than only go quiet.
+   *   keepOut: rects the card stays off whenever it can (where toasts appear).
+   *   quietChip: true where the page shows its own hint line, so gates and quiet
+   *   steps fold down to the edge button.
    *   floor: selectors for bottom-docked chrome the card must stay above.
    */
   function start(options) {
@@ -847,12 +1009,16 @@
     shown = 0;
     collapsed = false;
     held = false;
+    parked = 0;
+    confirming = false;
+    paused = false;
     lastRect = '';
     renderedKey = '';
     recoveryNote = '';
     recovered = {};
     if (!layer) buildLayer();
     layer.classList.remove('hidden');
+    chipEl.classList.add('hidden');
     if (cfg.bodyClass) document.body.classList.add(cfg.bodyClass);
     advance();
     watchViewport(true);
@@ -909,6 +1075,11 @@
     // is what the player saw after the advanced chapter finished and they were
     // handed the rest of the battle to play out.
     if (dimEl) dimEl.classList.add('hidden');
+    if (chipEl) chipEl.classList.add('hidden');
+    clearTags();
+    confirming = false;
+    paused = false;
+    parked = 0;
     var done = cfg;
     if (done && done.bodyClass) document.body.classList.remove(done.bodyClass);
     cfg = null;
@@ -921,6 +1092,14 @@
     stop: stop,
     continueWith: continueWith,
     active: function () { return ACTIVE; },
+    paused: function () { return paused; },
+    /** The line a waiting step is asking for, as plain text, or ''. The Arena's
+     *  own hint bar prints it, so the bar and the tip can never disagree. */
+    ask: function () {
+      var s = current();
+      if (!ACTIVE || paused || confirming || parked || held || !s || !s.until || s.quiet || detour()) return '';
+      return String(text(s.hint) || '').replace(/<[^>]+>/g, '');
+    },
     /** Which step ids have actually been shown — fork routing keys off this. */
     visited: function () { return visited || {}; }
   };

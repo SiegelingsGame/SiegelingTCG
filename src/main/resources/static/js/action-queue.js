@@ -3309,7 +3309,7 @@
                 enqueueDirectHealthHit({
                     kind: 'ATTACK',
                     side: 'PLAYER',
-                    actorName: siegeHit?.source ? `${siegeHit.source}'s bounty` : (srcRef?.cell?.name || srcRef?.pending?.name || playerName),
+                    actorName: siegeHit?.source ? `${siegeHit.source} fell:` : (srcRef?.cell?.name || srcRef?.pending?.name || playerName),
                     targetName: enemyName,
                     amount: dmg,
                     label: siegeHit ? 'Siege damage' : undefined,
@@ -3340,7 +3340,7 @@
                 enqueueDirectHealthHit({
                     kind: 'ATTACK',
                     side: 'ENEMY',
-                    actorName: siegeHit?.source ? `${siegeHit.source}'s bounty` : (srcRef?.cell?.name || enemyName),
+                    actorName: siegeHit?.source ? `${siegeHit.source} fell:` : (srcRef?.cell?.name || enemyName),
                     targetName: playerName,
                     amount: dmg,
                     label: siegeHit ? 'Siege damage' : undefined,
