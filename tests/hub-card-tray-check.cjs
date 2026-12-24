@@ -103,6 +103,8 @@ async function run(size) {
   await opens('events knight', '.sg-ev-unit.is-knight', knight.name);
   // Closed, the tray's own wings must not sit invisibly over the screen.
   ok(await page.evaluate(() => { const f = document.querySelector('.sn-fab').getBoundingClientRect(); const e = document.elementFromPoint(f.left - 40, f.top + f.height / 2); return !e.closest('.sg-sheet'); }), 'closed tray takes no taps');
+  const evw = await page.evaluate(() => { const f = document.querySelector('.sn-fab').getBoundingClientRect(); return [...document.querySelectorAll('.sg-evdock .sn-flank')].map(e => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(); return [e.textContent, e.getAttribute('href'), r.right <= f.left || r.left >= f.right]; }); });
+  ok(JSON.stringify(evw) === JSON.stringify([['Main Menu', '/home', true], ['Lobbies & Tourneys', '/lobbies', true]]), 'Events wings: Main Menu | Lobbies & Tourneys, clear of the S', evw);
   await tap('.sg-ev-star');
   const small = await state(); ok(small.card.b - small.card.t < 290, 'the simple tray is small', small.card);
   await page.click('.sg-sheet[data-sheet].open [data-sheet-goto="evolution"]'); await page.waitForTimeout(400);

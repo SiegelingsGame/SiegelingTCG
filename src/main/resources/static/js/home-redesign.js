@@ -10258,6 +10258,11 @@
               '<b data-ev-tour-clock>Daily · top 3 win coins</b></span></a>' +
         '</div>' +
       '</div>' +
+      // Lobbies and Tournaments share one dock, so the right wing lands on both.
+      '<nav class="sn-dock sg-evdock" aria-label="Events shortcuts">' +
+        '<a class="sn-flank is-left" href="/home" data-screen="home">Main Menu</a>' +
+        '<a class="sn-flank is-right is-gold" href="' + HREF.lobbies + '" data-screen="lobbies"><b class="sg-evdock-two"><span>Lobbies &amp;</span> <span>Tourneys</span></b></a>' +
+      '</nav>' +
       bottomMarkup('play', opts);
   }
 

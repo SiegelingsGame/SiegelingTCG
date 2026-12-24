@@ -1369,6 +1369,10 @@
     $('battleLog').addEventListener('click', function () { toggleLedger(true); });
     $('ledgerClose').addEventListener('click', function () { toggleLedger(false); });
     $('unitModalClose').addEventListener('click', closeUnitModal);
+    $('launchDetailCloseBtn').addEventListener('click', closeUnitModal);
+    $('launchDetailFullBtn').addEventListener('click', function () {
+      setLaunchDetailView($('unitModalCard').getAttribute('data-view') === 'full' ? 'simple' : 'full');
+    });
     $('unitModal').addEventListener('click', function (e) { if (e.target === $('unitModal')) closeUnitModal(); });
     // Look picker in an ally's sheet: save the finish, repaint the chips and the
     // head art in place, and redraw the battle line so the sprite wears it now.
@@ -2794,6 +2798,8 @@
       showUnitModal({
         name: s.name, element: s.element, artUrl: s.artUrl,
         subtitle: '❤ ' + s.hp + ' · ⚡ ' + s.speed + (s.evolves ? ' · Evolution card in battle deck (2 AP)' : '') + (locked ? ' · ' + sieglingLockMessage(s) : ''),
+        brief: { sub: elementTitle(s.element), stats: [['Health', s.hp], ['Speed', s.speed]],
+          note: locked ? sieglingLockMessage(s) : s.evolves ? 'Its Evolution card joins your battle deck.' : '' },
         cards: s.moves || []
       });
     });
@@ -3025,6 +3031,29 @@
     return /★\s*$/.test(spec.name || '') || spec.rider ? 'Amplified' : '';
   }
 
+  /**
+   * Identical copies of a move share one row with a count. A copy that was changed at
+   * the Smith or by a reward differs somewhere, so it keeps a row of its own, right
+   * after the plain ones. Returns [{spec, count, modified}].
+   */
+  function groupMoves(list) {
+    var rows = [], families = [];
+    (list || []).forEach(function (spec) {
+      var key = JSON.stringify(spec, function (k, v) { return k === 'instanceId' || k === 'id' ? undefined : v; });
+      var hit = rows.find(function (row) { return row.key === key; });
+      if (hit) { hit.count++; return; }
+      var family = String(spec.name || '').replace(/[\s★+]+$/, '');
+      if (families.indexOf(family) < 0) families.push(family);
+      rows.push({ spec: spec, key: key, count: 1, family: families.indexOf(family),
+        modified: !spec.signature && spec.effect !== 'EVOLVE' && Boolean(moveUpgradeTag(spec)) });
+    });
+    return rows.sort(function (a, b) { return a.family - b.family || a.modified - b.modified; });
+  }
+
+  function moveCountBadge(count) {
+    return count > 1 ? '<span class="um-count" role="img" aria-label="' + count + ' copies">×' + count + '</span>' : '';
+  }
+
   function detailStatus(key, chance) {
     if (!key || !chance) return '';
     var status = STATUS_META[key] || { icon: '', label: key };
@@ -3052,6 +3081,11 @@
       '</span></span>';
   }
 
+  function elementTitle(e) {
+    e = String(e || 'NEUTRAL');
+    return e.charAt(0) + e.slice(1).toLowerCase();
+  }
+
   // ---- unit detail modal (cards + abilities) ---------------------------
   function showUnitModal(u) {
     var body = $('unitModalBody');
@@ -3069,13 +3103,14 @@
             '">' + (sigil ? '✦ ' : '') + esc(form.name) + '</button>';
         }).join('') + '</div>';
     }
-    var cards = (u.cards || []).map(function (spec) {
+    var cards = groupMoves(u.cards).map(function (row) {
+      var spec = row.spec;
       var status = detailStatus(spec.status, spec.statusChance) + detailStatus(spec.infuse, spec.infuseChance);
       var upgrade = spec.signature ? 'Ultimate' : spec.effect === 'EVOLVE' ? 'Evolve' : moveUpgradeTag(spec);
       var target = u.currentMoves && CARD_TARGET_META[spec.target];
-      return '<div class="um-card ' + elClass(spec.element) + '">' +
+      return '<div class="um-card ' + elClass(spec.element) + (row.modified ? ' is-modified' : '') + '">' +
         '<span class="um-cost">' + spec.actionCost + '</span>' +
-        '<div class="um-card-main"><div class="um-move-heading"><div class="um-card-name">' + icon(spec.element) + ' ' + esc(spec.name) + '</div>' +
+        '<div class="um-card-main"><div class="um-move-heading"><div class="um-card-name">' + icon(spec.element) + ' ' + esc(spec.name) + '</div>' + moveCountBadge(row.count) +
         (upgrade ? '<span class="um-upgrade-tag">' + upgrade + '</span>' : '') + '</div>' +
         '<div class="um-card-eff">' + specSummary(spec) + (target ? ' · ' + esc(target.label) : '') + ' ' + status + '</div>' +
         detailMoveUpgrades(spec) +
@@ -3100,10 +3135,20 @@
         '<div class="um-xp-text">' + esc(u.xpBar.text) + '</div>'
       : '';
     body.className = headFinish !== 'NONE' && headFinish !== 'SP' ? 'finish-text-' + headFinish.toLowerCase() : '';
+    // The launch tray opens on this short version; the rest waits for Full details.
+    var brief = u.brief
+      ? '<div class="um-brief"><div class="um-brief-stats">' + u.brief.stats.map(function (row) {
+          return '<div><span>' + esc(row[0]) + '</span><b>' + esc(row[1] == null ? '—' : row[1]) + '</b></div>';
+        }).join('') + '</div>' + (u.brief.note ? '<p>' + esc(u.brief.note) + '</p>' : '') + '</div>'
+      : '';
+    // Stepping along the evolution tabs redraws the sheet; it stays on the view it was on.
+    if ($('unitModal').classList.contains('hidden') || !u.brief) setLaunchDetailView(u.brief ? 'simple' : 'full');
+    $('launchDetailFullBtn').classList.toggle('hidden', !u.brief);
     body.innerHTML = tabs +
       '<div class="um-head ' + elClass(u.element) + sigilClass(u) + '">' + art +
       '<div><div class="um-name">' + icon(u.element) + ' ' + esc(u.name) + '</div>' +
-      (u.subtitle ? '<div class="um-sub">' + esc(u.subtitle) + '</div>' : '') + '</div></div>' +
+      (u.brief ? '<div class="um-sub um-sub-brief">' + esc(u.brief.sub) + '</div>' : '') +
+      (u.subtitle ? '<div class="um-sub um-sub-full">' + esc(u.subtitle) + '</div>' : '') + '</div></div>' + brief +
       (stats || bar
         ? '<div class="um-cards-title">' + esc(u.statsTitle || 'Details') + '</div>' +
           (stats ? '<div class="um-stats">' + stats + '</div>' : '') + bar
@@ -3127,6 +3172,15 @@
     }
     $('unitModal').classList.remove('hidden');
     if (siegeDetailSurface()) presentSiegeDetail('unit');
+  }
+  /** Launch tray only: the short view, or everything (its left wing steps between them). */
+  function setLaunchDetailView(view) {
+    $('unitModalCard').setAttribute('data-view', view);
+    $('unitModalCard').scrollTop = 0;
+    var btn = $('launchDetailFullBtn'), full = view === 'full';
+    btn.textContent = full ? '‹ Back' : 'Full details';
+    btn.classList.toggle('is-gold', !full);
+    btn.classList.toggle('sfab-back', full);
   }
   function closeUnitModal() {
     $('unitModal').classList.add('hidden');
@@ -8133,9 +8187,12 @@
       if (ap.parentNode !== hud) hud.insertBefore(ap, hud.firstChild);
       if (ult.parentNode !== hud) hud.insertBefore(ult, endBtn.parentNode === hud ? endBtn : null);
       if (endBtn.parentNode !== hud) hud.appendChild(endBtn);
-      // Leave an open sheet up as the centred modal this layout uses.
-      stripDetailTrayChrome();
-      closeSiegeFabPanels();
+      // Leave an open sheet up as the centred modal this layout uses. A launch
+      // page's sheet stays docked: its wings are there whichever way it is held.
+      if (!launchDetailScreen() || !sfab.detail) {
+        stripDetailTrayChrome();
+        closeSiegeFabPanels();
+      }
     }
     var screen = on ? siegeFabScreen() : null;
     $('battleDock').classList.toggle('hidden', screen !== 'battleScreen');
@@ -8317,7 +8374,7 @@
     // button turns back into the S, which opens the shield.
     var setupStep = setupTrayStep();
     var warband = Boolean(setupStep);
-    if (warband && !wbTray.open && !shieldOpen) face = 'search';
+    if (warband && !wbTray.open && !shieldOpen && !sfab.detail) face = 'search';
     var apply = function () {
       if (face === 'search') {
         siegeNav.setFabFace({ mode: 'icon', src: '/img/fab-search.webp', alt: '',
@@ -8326,7 +8383,7 @@
         siegeNav.setFabFace({ mode: 'knight', src: k.artUrl, alt: k.name, label: k.name + (onMap ? ': expedition menu' : ': knight menu') });
       } else {
         siegeNav.setFabFace({ mode: 'siegelings', label: battle && engaged ? 'Close menu' : (onMap && engaged ? 'Siegelings menu'
-          : (warbandTrayActive() ? (wbTray.open ? 'Summon navigation' : 'Filter Siegelings') : 'Summon navigation')) });
+          : (warbandTrayActive() ? (wbTray.open || sfab.detail ? 'Summon navigation' : 'Filter Siegelings') : 'Summon navigation')) });
       }
     };
     var fab = siegeNav.fab;
@@ -8346,6 +8403,8 @@
 
   /** FAB taps on the map and in battle open this page's own menu; elsewhere the shield. */
   function onSiegeFabPrimary(info) {
+    // As in the hub: the sheet steps aside and the S opens its own menu.
+    if (sfab.detail && launchDetailScreen()) { closeSiegeDetail(false); return false; }
     if (setupTrayStep()) {
       if (info && info.shieldOpen) return false;
       // Same rhythm as the map: first tap opens the filters, the next the shield.
@@ -8402,7 +8461,7 @@
     markDetailTray(null);
     sfab.detail = null;
     sfab.detailReturn = null;
-    document.body.classList.remove('sfab-detail-open');
+    document.body.classList.remove('sfab-detail-open', 'sfab-launch-detail');
     sfab.menu = null;
     ['knightMenu', 'mapMenu'].forEach(function (id) { var n = $(id); if (n) n.classList.add('hidden'); });
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'false');
@@ -8413,9 +8472,16 @@
     syncSiegeFabFace();
   }
 
-  /** Portrait phone, and only while the map or battle dock is the one on screen. */
+  /** The launch pages (saved runs, setup) keep their dock at every size, so a Siegeling's
+      sheet docks there too, on wings of its own (#launchDetailDock). */
+  function launchDetailScreen() {
+    var screen = document.body.dataset.screen;
+    return screen === 'resumeScreen' || screen === 'setupScreen';
+  }
+
+  /** A launch page, or a portrait phone while the map or battle dock is the one on screen. */
   function siegeDetailSurface() {
-    return siegeFabActive() && Boolean(siegeFabScreen());
+    return launchDetailScreen() || (siegeFabActive() && Boolean(siegeFabScreen()));
   }
 
   function hideSiegeDetailOverlays(except) {
@@ -8495,6 +8561,10 @@
       var n = $(id); if (n) n.classList.add('hidden');
     });
     document.body.classList.add('sfab-detail-open', 'sfab-menu-open');
+    if (launchDetailScreen()) {
+      document.body.classList.add('sfab-launch-detail');
+      if (wbTray.open) setWarbandTray(false);
+    }
     if (siegeNav && siegeNav.fab) siegeNav.fab.setAttribute('aria-expanded', 'true');
     syncSiegeDetailWings();
     syncSiegeFabFace();
@@ -8507,7 +8577,7 @@
     markDetailTray(null);
     sfab.detail = null;
     sfab.detailReturn = null;
-    document.body.classList.remove('sfab-detail-open');
+    document.body.classList.remove('sfab-detail-open', 'sfab-launch-detail');
   }
 
   /** A sheet left open across a rotation back to the phone docks onto the FAB again. */
@@ -8533,7 +8603,7 @@
     markDetailTray(null);
     sfab.detail = null;
     sfab.detailReturn = null;
-    document.body.classList.remove('sfab-detail-open');
+    document.body.classList.remove('sfab-detail-open', 'sfab-launch-detail');
     if (ret && ret.menu && siegeDetailSurface()) {
       sfab.menu = ret.menu;
       sfab.page = ret.page || sfab.page;
@@ -9046,6 +9116,8 @@
       showUnitModal({
         name: p.name, element: p.element, artUrl: p.artUrl,
         subtitle: 'SiegeKnight · HP ' + p.hp + '/' + p.maxHp + ' · ' + (p.passive || ''),
+        brief: { sub: 'SiegeKnight', note: p.passive || '',
+          stats: [['Health', p.hp + '/' + p.maxHp]].concat(p.level ? [['Level', p.level]] : []) },
         cards: p.activeSpec ? [p.activeSpec] : []
       });
       return;
@@ -9056,6 +9128,9 @@
       subtitle: p.formIndex ? (p.sigilForm ? '✦ Sigil' : 'Preview') +
         ' · Max HP ' + p.forms[p.formIndex].maxHp + ' · ⚡ ' + p.speed : (p.merc ? 'Mercenary — leaves after the next battle · ' : '') +
         'HP ' + p.hp + '/' + p.maxHp + ' · ⚡ ' + p.speed,
+      brief: { sub: elementTitle(p.element) + (p.level ? ' · Lv ' + p.level : ''),
+        stats: [['Health', p.formIndex ? p.forms[p.formIndex].maxHp : p.hp + '/' + p.maxHp], ['Speed', p.speed]],
+        note: p.evolvesTo && !p.formIndex ? 'Evolves into ' + p.evolvesTo + '.' : '' },
       currentMoves: true, showGear: !p.merc, item: p.item,
       cards: p.cards || []
     });
@@ -9130,16 +9205,17 @@
       groups.push({ id: m.id, name: partyDisplayName(m), element: m.element, item: m.item, artUrl: m.artUrl, tag: 'Mercenary', cards: m.cards || [] });
     }
     var specs = [];
-    var moveRow = function (c, owner) {
+    var moveRow = function (row, owner) {
+      var c = row.spec;
       var i = specs.push({ spec: c, owner: owner }) - 1;
       var cost = c.actionCost || 0;
       var upgrade = moveUpgradeTag(c);
       var names = (c.mods || []).map(function (mod) { return esc(mod.name); }).join(' · ');
       var statuses = detailStatus(c.status, c.statusChance) + detailStatus(c.infuse, c.infuseChance);
-      return '<button type="button" class="sfab-qrow ' + elClass(c.element) + (c.signature ? ' is-ult' : c.effect === 'EVOLVE' ? ' is-evo' : '') + '" data-spec="' + i + '"' +
+      return '<button type="button" class="sfab-qrow ' + elClass(c.element) + (c.signature ? ' is-ult' : c.effect === 'EVOLVE' ? ' is-evo' : row.modified ? ' is-modified' : '') + '" data-spec="' + i + '"' +
         ' style="--sfab-el:' + (EL_COLOR[c.element] || EL_COLOR.NEUTRAL) + '">' +
         '<span class="sfab-sigil">' + icon(c.element) + '</span>' +
-        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(c.name) + '</b>' +
+        '<span class="sfab-qbody"><span class="sfab-qhead"><b>' + esc(c.name) + '</b>' + moveCountBadge(row.count) +
           (c.signature ? '<span class="sfab-qtag ult">Ultimate</span>' : c.effect === 'EVOLVE' ? '<span class="sfab-qtag evo">Evolve</span>' : '') +
           (upgrade ? '<span class="um-upgrade-tag">' + upgrade + '</span>' : '') + '</span>' +
           '<span class="sfab-qline"><span class="sfab-qeff">' + effectLabel(c) + '</span>' + statuses + '</span>' +
@@ -9162,7 +9238,7 @@
       var moves = '<div class="sfab-deck-moves">' +
         (g.passive ? '<div class="sfab-move sfab-kblock"><div class="sfab-kblock-head"><span class="sfab-ktag">Passive</span><b>' + esc(g.passive.name) + '</b></div>' +
           (g.passive.text ? '<div class="sfab-move-desc">' + sfabHighlightNumbers(g.passive.text) + '</div>' : '') + '</div>' : '') +
-        '<div class="sfab-qlist">' + cards.map(function (c) { return moveRow(c, g.name); }).join('') + '</div></div>';
+        '<div class="sfab-qlist">' + groupMoves(cards).map(function (row) { return moveRow(row, g.name); }).join('') + '</div></div>';
       return g.knight ? '<section' + classAttr + '>' + head + moves + '</section>'
         : '<details' + classAttr + ' data-deck-member="' + esc(g.id) + '"' + (warDeckExpansion[g.id] ? ' open' : '') +
           '>' + head + moves + '</details>';
@@ -9845,13 +9921,13 @@
       if (!document.contains(t)) return;
       if (sfab.detail === 'music' && t.closest && t.closest('[data-music-panel]')) return;
       if (t.closest && (t.closest('.sfab-menu') || t.closest('.is-detail-tray') || t.closest('.sn-fab')
-          || t.closest('#battleDock') || t.closest('#mapDock')
+          || t.closest('#battleDock') || t.closest('#mapDock') || t.closest('#launchDetailDock')
           || t.closest('#invOverlay') || t.closest('#legendOverlay') || t.closest('#landModal') || t.closest('#unitModal'))) return;
       if (sfab.detail) closeSiegeDetail(false);
       else closeSiegeFabPanels();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || !siegeFabActive()) return;
+      if (e.key !== 'Escape' || !(siegeFabActive() || sfab.detail)) return;
       if (sfab.detail) closeSiegeDetail(false);
       else if (sfab.menu) closeSiegeFabPanels();
       else if (sfab.aimCardId) cancelSiegeAim();
