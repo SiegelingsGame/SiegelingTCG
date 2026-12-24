@@ -142,3 +142,14 @@ As on sealed pages, what is not printed yet is not in the DOM, aria text or canv
 ## Orchestrator's correction (stage 4)
 The Wildlands and the caves are never sealed, so their maps are on sale from the start, before Bob has been there: that is when a map is worth buying.
 Only sealed realms are refused. (A realm's town map is sold inside that town, so it is always visited.) This replaces "a sealed or unvisited area's map is never offered".
+
+## Owner decision (2026-12-24, round 2, verbatim, with a screenshot of the Wildlands page)
+> Wildlands can show that those directions head towards frostveil etc but the landmarks shouldn't appear on the map
+
+What it settles: on the Wildlands page, at **every** size, the five neighbours' landmark drawings (Frostveil, Zephyr Reach, Emberfall, Rootwild, Sanctuary City)
+are gone. Each road out ends in a **direction sign**: a small paper signpost where the road meets its bridge, with an arrow along the road and the place's name.
+This replaces "neighbours stand on their own islands" and "every realm's landmark at its bridge".
+- The neighbours' coasts may stay at the page edge as plain scenery, with no landmark, town or label on them.
+- Caves, hamlets, the caravan and the crossroads are the Wildlands' own places and get the room this frees.
+- Orchestrator's reading: the Wildlands' **local map** follows the same rule (a sign at each gate, not the realm's landmark), so the two agree.
+  The world map is unchanged. A sign stays tappable, spoken ("Road to Frostveil"), and carries the Next flag when the goal lies that way.
