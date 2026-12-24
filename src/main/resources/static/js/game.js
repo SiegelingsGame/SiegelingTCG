@@ -10552,6 +10552,10 @@ function getArenaDockHint() {
         if ((gameState.pendingBattle?.abilities || []).some((a) => getCardViewLiveMove(a.name)?.affordable)) {
             return { lead: `${selectedPreviewCard.name}'s turn`, text: 'Tap a move to use it.' };
         }
+        // Reading a card outside Battle is when players try its moves, so the
+        // line says when they work before the first tap.
+        const listed = phase !== 'BATTLE' && document.querySelector('#drawerSelected [data-card-move]');
+        if (listed) return cardViewMoveLock(selectedPreviewCard, listed.dataset.cardMove);
     }
     if (isOpponentControlLocked()) return { lead: "Opponent's turn", text: 'Waiting for them to act.' };
 
@@ -20452,12 +20456,12 @@ function clearCardViewMove() {
 
 /** Why a tapped move cannot be used right now. */
 function cardViewMoveLock(card, name) {
-    if (!card?.instanceId) return { lead: 'Not on the board yet', text: `Place ${card?.name || 'it'} first, then use its moves in Battle.` };
+    if (!card?.instanceId) return { lead: 'Not on the board yet', text: `Place ${card?.name || 'it'} first. Moves are used in Battle.` };
     if (!(gameState?.playerBoard || []).some((row) => (row || []).some((c) => c?.instanceId === card.instanceId))) {
         return { lead: 'Enemy move', text: `This is what ${card.name} can do to you.` };
     }
     if (gameState?.currentPhase !== 'BATTLE') {
-        return { lead: 'Moves are for Battle', text: isOpponentControlLocked()
+        return { lead: 'Use moves in the Battle phase', text: isOpponentControlLocked()
             ? 'Your opponent is still setting up.'
             : gameState?.currentPhase === 'DRAW' ? 'Draw, set up, then End Turn to fight.' : 'End Turn when you are set up.' };
     }

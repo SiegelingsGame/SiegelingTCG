@@ -109,6 +109,10 @@
   filter:drop-shadow(0 14px 22px rgba(0,0,0,.7)) drop-shadow(0 0 24px color-mix(in srgb, var(--el) 45%, transparent));
   animation:sgEvFloat 6s ease-in-out infinite alternate;
 }
+/* Tappable: lifted off the backdrop's layer, still under the text beside it. */
+.sg-ev-feature[data-card] { z-index:0; pointer-events:auto; }
+.sg-ev-feature[data-card] ~ .sg-ev-body { z-index:1; pointer-events:none; }
+.sg-ev-feature[data-card] ~ .sg-ev-body > * { pointer-events:auto; }
 @keyframes sgEvFloat { from { transform:translateY(0); } to { transform:translateY(-8px); } }
 
 /* Weekly Challenge: the set team as chips, the board beside or below. */
