@@ -2229,9 +2229,9 @@
     { id: 'siegelinq', title: 'SiegelinQ', icon: '\u25C8' },
     { id: 'formation', title: 'ArenaTeam', icon: '\u25A6' },
     { id: 'squad', title: 'SiegeSquad', icon: '\u2694\uFE0E' },
+    { id: 'squire', title: 'Squire', icon: '\u265B' },
     { id: 'codex', title: 'CoDex', icon: '\u2766' },
     { id: 'journal', title: 'Journal', icon: '\u270E' },
-    { id: 'squire', title: 'Squire', icon: '\u265B' },
     { id: 'music', title: 'Music', icon: '\u266A' },
     { id: 'settings', title: 'Settings', icon: '\u2699\uFE0E' }
   ];

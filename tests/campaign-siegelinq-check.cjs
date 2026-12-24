@@ -53,7 +53,7 @@ async function walk(b, run, [width, height]) {
 const cases = {
   async 'the menu is the map and eight buttons'(b) {
     const t = await walk(b, makeRun(), [390, 844]); await t.fan(); await t.shot('menu');
-    assert.deepEqual(await t.page.$$eval('.cm-fan-btn b', l => l.map(e => e.textContent)), ['World Map', 'SiegelinQ', 'ArenaTeam', 'SiegeSquad', 'CoDex', 'Journal', 'Squire', 'Music', 'Settings']);
+    assert.deepEqual(await t.page.$$eval('.cm-fan-btn b', l => l.map(e => e.textContent)), ['World Map', 'SiegelinQ', 'ArenaTeam', 'SiegeSquad', 'Squire', 'CoDex', 'Journal', 'Music', 'Settings']);
     const rows = await t.page.$$eval('.cm-fan-btn:not(.is-map)', l => l.map(e => Math.round(e.getBoundingClientRect().top)));
     assert.deepEqual([...new Set(rows)].map(y => rows.filter(q => q === y).length), [4, 4]);
     assert.equal(await t.text('.is-siegelinq em'), '16'); assert.equal(await t.text('.is-journal em'), '1/12');
