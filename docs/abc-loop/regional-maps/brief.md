@@ -125,3 +125,16 @@ Orchestrator's defaults (the owner can change any): Sunleaf Provisions in Sanctu
 its town, plus the cave of its element (`CampaignPlaces.caveLand`). Hamlets, brokers and traders sell none. Prices: town 10, cave 15, Wildlands 25 gold.
 Walked ground is kept on the device under the run's token, small and quantised (a bit per tile), like the map's other records.
 Region pages keep showing their landmarks: the blank-until-walked rule is for local maps and the corner map.
+
+## Owner decision (2026-12-24, during B's stage 2, verbatim)
+Asked: "Should bought maps show chest spots?" and "Should region pages stay fully drawn?" Answer:
+> Yes, except outer regions so keep it progression based
+
+What it settles: bought maps show chest spots. Region pages of Sanctuary City, the Wildlands and the four core realms are fully drawn.
+**The Outer realms' region pages fill in with progress** (orchestrator's reading: the four Elder realms, further out still, follow the same rule).
+Default steps for those eight, from facts the page already has; the owner may change them:
+1. **Sealed:** blank paper, landmark silhouette, seal (as now).
+2. **Open, never visited:** the coast and colour, the main landmark and the Wildlands gate. Everything else is an unnamed blank slot.
+3. **Visited:** streets, the four doors, the rival and the Knight's place are printed. The temple is a blank slot, unnamed.
+4. **Rallied, or its town map bought:** the whole page. Buying the map prints the temple with its doors still shut.
+As on sealed pages, what is not printed yet is not in the DOM, aria text or canvas text either.
