@@ -272,6 +272,78 @@ class EnergyServiceTest {
     }
 
     @Test
+    void comboCountsAsOneForEachElementAndOneInTheTotal() {
+        GameState state = mismatchedFireIcePair();
+        energyService.recalculateEnergy(state);
+        Player player = state.getPlayer();
+
+        assertEquals(0, player.getFireEnergy(), "A combo is not solid Fire.");
+        assertEquals(0, player.getIceEnergy(), "A combo is not solid Ice.");
+        assertEquals(1, player.sumPooledEnergy(), "One combo is one energy in the total.");
+        assertTrue(energyService.canAfford(state, true, Element.FIRE, 1));
+        assertTrue(energyService.canAfford(state, true, Element.ICE, 1));
+        assertFalse(energyService.canAfford(state, true, Element.FIRE, 2));
+        assertFalse(energyService.canAfford(state, true, Element.WIND, 1));
+        assertTrue(energyService.canAfford(state, true, Element.NEUTRAL, 1));
+        assertFalse(energyService.canAfford(state, true, Element.NEUTRAL, 2));
+
+        SpellCard fireSpell = new SpellCard("combo-fire", "Combo Fire", Element.FIRE, Rarity.COMMON, 0, null);
+        fireSpell.setCostElement(Element.FIRE);
+        fireSpell.setCostAmount(1);
+        assertTrue(energyService.canCastSpell(state, true, fireSpell));
+
+        energyService.spendEnergy(state, true, Element.FIRE, 1);
+
+        assertEquals(0, player.sumPooledEnergy());
+        assertFalse(energyService.canAfford(state, true, Element.FIRE, 1),
+                "Spending the combo as Fire uses it up.");
+        assertFalse(energyService.canAfford(state, true, Element.ICE, 1),
+                "The same combo cannot also pay Ice.");
+        assertEquals(1, energyService.getBreakdown(state, true).comboPoints().size(),
+                "The board link stays, so a combo requirement still sees it.");
+    }
+
+    @Test
+    void solidEnergyPaysBeforeACombo() {
+        GameState state = mismatchedFireIcePair();
+        energyService.recalculateEnergy(state);
+        state.getPlayer().setFireEnergy(1);
+
+        assertEquals(2, state.getPlayer().sumPooledEnergy(), "One solid Fire plus one combo.");
+
+        energyService.spendEnergy(state, true, Element.FIRE, 1);
+
+        assertEquals(0, state.getPlayer().getFireEnergy());
+        assertTrue(energyService.canAfford(state, true, Element.ICE, 1),
+                "The combo stays when solid Fire paid the cost.");
+        assertEquals(1, state.getPlayer().sumPooledEnergy());
+    }
+
+    @Test
+    void comboAddsOneSetupAction() {
+        GameState state = mismatchedFireIcePair();
+        energyService.recalculateEnergy(state);
+        state.captureSieglingSetupPlacementBonusFromEnergy(true);
+        assertEquals(2, state.getSieglingSetupActionBudget(true),
+                "Setup budget is 1 plus the total energy count, and the combo counts as 1.");
+    }
+
+    private GameState mismatchedFireIcePair() {
+        SieglingCard left = new SieglingCard(
+                "pay-ice", "Pay Ice", Element.ICE, Rarity.COMMON, 10, 1,
+                List.of(new Notch(NotchDirection.RIGHT, Element.ICE)), Row.MIDDLE);
+        SieglingCard right = new SieglingCard(
+                "pay-fire", "Pay Fire", Element.FIRE, Rarity.COMMON, 10, 1,
+                List.of(new Notch(NotchDirection.LEFT, Element.FIRE)), Row.MIDDLE);
+        GameState state = new GameState();
+        state.setPlayer(new Player("Player", true));
+        state.setEnemy(new Player("AI Opponent", false));
+        state.setAt(true, 1, 0, new CardInstance(left.copy(), 1, 0, true));
+        state.setAt(true, 1, 1, new CardInstance(right.copy(), 1, 1, true));
+        return state;
+    }
+
+    @Test
     void sameCornerNotchesDoNotCreateNexusUnlessTheyAreReciprocal() {
         SieglingCard left = new SieglingCard(
                 "corner-left",

@@ -1340,6 +1340,13 @@ public class GameController {
                 "size", point.size(),
                 "elements", point.elements().stream().map(Enum::name).toList()
         )).toList());
+        // Unspent combos. Each pays 1 of any element it contains; the list shrinks
+        // when a spell or trap spends one. Board comboPoints stay for combo gates.
+        info.put("spendableComboPoints", player.getSpendableCombos().stream().map(elements -> Map.of(
+                "size", elements.size(),
+                "signature", elements.stream().map(Enum::name).sorted().collect(java.util.stream.Collectors.joining("+")),
+                "elements", elements.stream().map(Enum::name).toList()
+        )).toList());
         info.put("nexusPoints", energy.nexusPoints().stream().map(point -> {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("x", point.x());

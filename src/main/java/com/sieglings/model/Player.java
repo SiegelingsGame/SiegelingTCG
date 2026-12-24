@@ -42,6 +42,15 @@ public class Player {
     private int poisonEnergy;
     private int lightEnergy;
     private boolean mistActive;
+    /**
+     * Combo points still able to pay a cost this phase. Each one counts as 1 energy
+     * of every element it contains, and as 1 toward {@link #sumPooledEnergy()}.
+     * Spending a spell or trap removes the combo it paid with, so the same point
+     * cannot also pay the other element. Refilled from the board on the next
+     * energy recalculation. Board {@code comboPoints} stay put: combo requirements
+     * still read the live links.
+     */
+    private final List<List<Element>> spendableCombos = new ArrayList<>();
     private final Map<Element, Integer> temporaryEnergyAdjustments = new EnumMap<>(Element.class);
     /**
      * Energy from an active {@code energy_boost}. Live from the moment the card resolves,
@@ -231,10 +240,69 @@ public class Player {
         return overchargeEnergy.values().stream().anyMatch(amount -> amount != null && amount > 0);
     }
 
-    /** Sum of all element pool totals (used for Siegeling setup placement budget snapshot). */
+    /** Solid pools plus one for each unspent combo (used for the setup placement budget and Neutral costs). */
     public int sumPooledEnergy() {
         return fireEnergy + earthEnergy + windEnergy + waterEnergy + iceEnergy + shadowEnergy
-                + electricEnergy + metalEnergy + undeadEnergy + psychicEnergy + poisonEnergy + lightEnergy;
+                + electricEnergy + metalEnergy + undeadEnergy + psychicEnergy + poisonEnergy + lightEnergy
+                + spendableCombos.size();
+    }
+
+    public void setSpendableCombos(List<List<Element>> combos) {
+        spendableCombos.clear();
+        if (combos == null) {
+            return;
+        }
+        for (List<Element> combo : combos) {
+            if (combo != null && !combo.isEmpty()) {
+                spendableCombos.add(List.copyOf(combo));
+            }
+        }
+    }
+
+    public List<List<Element>> getSpendableCombos() {
+        return Collections.unmodifiableList(spendableCombos);
+    }
+
+    /** How many unspent combos can pay {@code element}. Neutral accepts any combo. */
+    public int comboCredit(Element element) {
+        if (element == null) {
+            return 0;
+        }
+        if (element == Element.NEUTRAL) {
+            return spendableCombos.size();
+        }
+        int credit = 0;
+        for (List<Element> combo : spendableCombos) {
+            if (combo.contains(element)) {
+                credit++;
+            }
+        }
+        return credit;
+    }
+
+    /**
+     * Spends one combo that can pay {@code element}. Prefers the combo with the
+     * fewest elements so a three-way point stays available when a narrower one can pay.
+     */
+    public boolean consumeCombo(Element element) {
+        if (element == null || spendableCombos.isEmpty()) {
+            return false;
+        }
+        int best = -1;
+        for (int i = 0; i < spendableCombos.size(); i++) {
+            List<Element> combo = spendableCombos.get(i);
+            if (element != Element.NEUTRAL && !combo.contains(element)) {
+                continue;
+            }
+            if (best < 0 || combo.size() < spendableCombos.get(best).size()) {
+                best = i;
+            }
+        }
+        if (best < 0) {
+            return false;
+        }
+        spendableCombos.remove(best);
+        return true;
     }
 
     public int getSpellsCastThisMatch() {
