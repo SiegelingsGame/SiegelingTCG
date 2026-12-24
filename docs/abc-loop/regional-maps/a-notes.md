@@ -340,3 +340,104 @@ None of these blocks round 1.
 - Nothing was built or run in a browser except text widths, and those used this machine's fonts, not an iPhone's.
 - Sheet sizes in 2.4 are estimates. `describeArea` was run for three remote realms outside a browser, but not for the Wildlands (it needs `campaign-wayside.js` loaded).
 - "Icons that look alike" and "one tap feels right" need eyes on a phone.
+
+---
+
+# Round 2 additions (2026-12-24)
+
+Answers C's item 7 and feeds items 1, 3, 5 and 6. Same tags as round 1. **[Seen]** is my own look at the shots in `shots/`.
+Where round 1 disagrees with the owner's later decisions (island coasts, the four steps, maps for sale), the brief wins.
+
+## R2.1 Sources
+
+| # | Source | Read | Takeaway |
+|---|---|---|---|
+| F1 | [Paste: Hollow Knight's map system](https://www.avclub.com/hollow-knights-ingenious-map-system-ensures-theres) | Full | The bought map is "at best a faint impression": landmarks and teases. Filling it "builds a history of your own ventures" and "affirms that I have been there". |
+| F2 | [SUPERJUMP: Getting Lost (by Design)](https://www.superjumpmagazine.com/getting-lost-by-design-in-hollow-knight/) | Full | Buying a map gives an *itch* to turn rough pencil into finished ink. Bought markers show only places already visited. Death never takes map progress away. |
+| F3 | [Unwinnable: Cartography is Hollow Knight's Greatest Reward](https://unwinnable.com/?p=64066) | Full | Buying a map while lost brings relief. "A filled-in map feels like an accomplishment, a reward on par with" an upgrade. |
+| F4 | [Retronauts: Etrian Odyssey V](https://retronauts.com/article/611/etrian-odyssey-v-a-diy-tribute-to-the-art-of-game-mapping) | Part: about the first two thirds | Steps colour the tiles by themselves; the player adds the rest. Finishing a floor pays out. A completion check that judged him wrongly spoiled it for the author. |
+| F5 | [Game Developer: the collectible conundrum](https://gamedeveloper.com/design/the-collectible-conundrum) (blog) | Full | Players need *some* way to find things, then some work to reach them. One game's area map showed all collectibles roughly, but the map itself had to be found. |
+| H1 | [Game Developer: minimap rotation](https://gamedeveloper.com/design/minimap-rotation) (blog) | Full | Turning maps suit following a line. A still map suits large areas walked many times, because it helps people learn the place. |
+| H2 | [Game Developer: where should we place the mini map?](https://www.gamedeveloper.com/disciplines/-where-should-we-place-the-mini-map-) (blog, 66 games) | Part: findings and advice | Role-playing games show only the near surroundings. Do not cover the playfield. Strong contrast between things that differ. Mind colour blindness. |
+| H3 | [Zagata & Medyńska-Gulij 2024: mini-map design in 100 popular games](https://ica-abs.copernicus.org/articles/7/189/2024/ica-abs-7-189-2024.pdf) | Full (2-page abstract) | Most common: player in the centre, 2.1 to 3% of a 16:9 screen, some with arrows at the rim. It counts habits; it does not test what works. |
+| H4 | [Epic: designing for mobile](https://dev.epicgames.com/documentation/fortnite/designing-for-mobile-in-fortnite?lang=en-US) | Part: screen, controls, HUD | "Less on screen, not more." Maps belong at the top centre or should be collapsible. Touch things at least 44 points. |
+| L4 | [Bobák et al. 2024: where people want labels](https://arxiv.org/pdf/2407.11996) | Part: abstract, density study, discussion | Nearly 800 people. A name directly **above** its point was preferred; directly above or below tied best to its point. Median comfortable density: 12.5% of the whole map, 16.3% in a crowded part. Plain city maps, not pictures. |
+| L5 | [Barth et al. 2015: leader lines](https://arxiv.org/pdf/1509.00379) | Part: introduction, results | 31 people. Lines with one square bend were matched fastest. People liked a flat diagonal bend best. Two bends were worst in everything. Names stood outside the picture. |
+| L6 | [Barth, Niedermann, Nöllenburg, Strash: temporal map labeling](https://arxiv.org/pdf/1609.06327) | Part: related work, rules | A moving map's names should not flicker, not jump, not overlap. Each has one unbroken span of zoom in which it shows. |
+| R1 | [Agrawala & Stolte: Rendering Effective Route Maps](https://graphics.stanford.edu/papers/routemaps/) (paper draft) | Part: sections 1 to 3.1 | Good hand-drawn routes change **length**, **angle** and **shape**, and keep the **turns**. Four things must not happen: false crossings, lost crossings, a left turned into a right, a changed overall shape. |
+| R2 | [Wu et al. 2020: survey on transit map layout](https://www.ac.tuwien.ac.at/files/pub/metromapsurvey-2020.pdf) | Part: design rules, route choice | Many people complain when two stops swap north and south. Designers enlarge crowded middles, space stops evenly, cut the number of bends. Connections never change. |
+
+**Gaps.** I found no source testing corner maps on phones, and none judging shops that sell a *complete* map. Advice on those two is inference.
+Game Informer's "More than just dots on a map" gave an empty page.
+
+## R2.2 What they add up to
+
+**Filling in.**
+- **[Evidence]** The pleasure is a record of your own steps (F1), a visible jump from rough to finished (F2), and never losing ink (F2).
+- **[Inference]** What is built already does this: scalloped ink edge, main landmark first, ink kept on the device. Keep it live, not batched at a save point.
+  If you add one thing, mark the moment an area is finished: one quiet line in the slip. No percentage, no reminder of what is missing, and count only ground Bob can reach (F4's lesson).
+
+**Bought maps.**
+- **[Evidence against the settled choice]** F1, F2 and F5 all praise maps that hold something back. The owner has decided otherwise, so the question is what keeps walking worthwhile.
+- **[Inference]** Three things, all built, must stay: walked ground is brighter than bought ground; a chest is drawn shut or opened but its **contents are never told**; people show only near Bob.
+  Keep the two states apart by more than tint. The scalloped edge does that; do not lose it on dark cave paper.
+
+**Corner map.**
+- **[Evidence]** Still, north up, Bob in the middle, near surroundings only: matches H1 and H2 for a place walked many times.
+- 104 px is 3.3% of a 390x844 or 844x390 screen, just over H3's usual 2.1 to 3%, and about 6% at 320x568. **[Inference]** Do not grow it. It is a button, so do not shrink it under 88 either.
+- Leave off all names, chests and scenery under 6 px. Roads, doors, Bob, goal.
+
+## R2.3 Where the build argues with this
+
+1. **Bob is covered in our own shots. [Seen]** In `local-cave-bought-390.webp`, "Opened chest" sits on Bob's hat. The cause is in `name()` (`campaign-local-map.js`):
+   covering Bob costs 14, and a place is accepted under 26. So it is *allowed*, not a slip.
+2. **A name can lose its owner.** The same function moves a name to fit the window, charges 8, and never asks whose drawing is nearest.
+3. **Two gold arrowheads on the corner map. [Seen]** In `hud-wild-390.webp` Bob's heading and the goal pointer are nearly the same shape and colour. H2 asks for strong contrast between different things.
+4. **At 1920 the page mixes two rules. [Seen]** Zephyr Reach, Emberfall and Rootwild stand on their own islands; Frostveil and Sanctuary City stand on the Wildlands.
+   Zephyr Reach, Emberfall and Rootwild then get a road *and* a bridge over the sea: a false crossing (R1).
+5. **World names pop on the way in** (C's item 3), against L6.
+
+## R2.4 Teach B
+
+### C item 1: roads and hamlets inside the fixed coast
+**Cause, from the code [Repo].** `warp()` drags the ground after each landmark. Realm landmarks sit near or past the shore, so their roads follow them out to sea.
+Then `streets()` adds `off`, the proper stretch to the bridge. That makes two routes.
+
+**Rule:** the coast and bridge feet are fixed, everything else gives way. Keep turns, joins and left/right; give up length and exact angle (R1, R2).
+
+1. **Fit first, warp second.** Send each real point outward from the middle by its share of the way to the edge of the real square, onto the same share of the way to the coast in that direction:
+   `share = max(|x-2500|/2300, |y-2220|/1960)`, then `r = min(1, share) * 0.92 * distanceToCoast(angle)`. Take the angle after scaling to the coast's box. `reach()` already gives the distance.
+   **[Measured]** I ran this in a scratch page on the real coast at the region check's six sheet sizes: **0 of 525 road samples and 0 of 23 places fell outside** at every size, and compass order held for every pair at least 300 map units apart.
+   The 11 main places still had 4 to 7 pairs closer than 44 px on the four small and phone sheets, 0 on the two wide ones. So a spreading step is still needed, *inside* the coast.
+2. **Spread along the road, not across the map.** Push a crowded hamlet or cave along its own road, or inland. Never outward. Re-check inside-ness after `warp`; if a point leaves, halve its push until it does not.
+3. **One crossing for each neighbour.** Cut the real road at its last bend before the gate. Run one gentle curve from there to the bridge foot. The `off` stretch replaces the last leg; it is not added to it.
+   Rootwild and Sanctuary share the south-east shore, so join their roads inland of the two feet. Caravan's branch keeps its true side of the Frostveil road.
+4. **One rule for where realms stand.** Best: every realm's landmark is a **gate marker on the Wildlands side, at the foot of its bridge**, at every size. It is what Bob walks to, and all five fit the coast.
+   The neighbour's coast beyond stays scenery. If you prefer them on their own islands, then all of them, and no road beyond the bridge foot.
+5. **Hamlets by their road.** Keep which road, which side, and the order from the crossroads. Even out the gaps (R2). Wagons and milestones go only on road that is inside the coast, never within 12 px of a bridge.
+6. **Check:** sample every street each 2 px at six sizes; outside only on the bridge's own strip; exactly one shore crossing per neighbour; same joins and same left/right as the real roads; no pair swapped north-south or west-east.
+   Break it by restoring the old last leg.
+
+### C item 3: names during a move
+- Each name has one span: on the way in, world names go 1 to 0 over the first 35% of the move, and region names 0 to 1 over the last 35%. Between them the page is wordless; the title carries the name.
+- Read opacity from the camera's one number, so turning round is right for free. A name never moves on its own; it rides its landmark.
+- Bob, the banner and the Next flag use the same clock. The tapped landmark's name goes first, since the title now says it.
+
+### C item 5: names on dense sheets
+1. **Bob is a wall, not a cost.** Reject any box that touches his drawing, his ring or his heading blade, plus 4 px. Same for the goal flag.
+2. **Ownership test.** Reject a box if any other drawing is nearer to it than its own, or if it is more than 10 px from its own. Do this *after* fitting it to the window.
+3. **Try in this order:** below (the house style, and as clear as above in L4), above, right, left. Then two lines, for names over 14 letters. "Temple of the / First Lantern" goes from about 146 px wide to about 75. Then leave it off.
+4. **Who goes first:** next goal, the chosen thing, main landmark and temple, gate, shop and services, caves, meadows, hamlets, houses. A chosen name may push out a lower one.
+5. **How many:** aim for names covering 12% of the sheet, 16% in the busiest part (L4). **[Measured, estimate from letter counts]** All eleven main names are about 11% of the 390 Wildlands page but 24% at 320. So six at 320, as built, is right. Do not squeeze in more.
+   Bought Wildlands at 320: name what is near Bob and what is chosen; let the meadows stay unnamed.
+6. **Leader lines: not here.** They earn their place when names stand in a margin (L5), and a 320 sheet has none. Desktop only, if ever: one bend, never two, none crossing.
+7. A name left off is still spoken and still tappable, and the slip prints it after a tap.
+
+### Smaller
+- **C item 6:** keep the first opening. Repeats at 400 ms are fine to ask for; round 1's Z10 calls 400 "very slow" for frequent moves, so 320 is better if it stays smooth. Write down what is built.
+- **C item 9:** "You need 25 gold" in place of a grey Buy. F3's point is that a map is wanted most when lost, so do not leave him guessing.
+- **C item 10:** the city's gate is south, its bridge north. Draw the wall path from gate to bridge, in plain sight.
+- **Corner map:** make the goal pointer a small gold **flag on a dark disc** at the rim, or give Bob's heading a cream blade. Shape must differ, not only colour.
+
+## R2.5 Not verified
+The fit in item 1 was run as arithmetic on the real coast; nothing was drawn, and the spreading step was not tried. Percentages of label cover are from letter counts. No phone was used.
