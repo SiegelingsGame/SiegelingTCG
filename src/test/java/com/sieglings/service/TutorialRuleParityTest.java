@@ -27,7 +27,7 @@ class TutorialRuleParityTest {
     }
 
     @Test
-    void sieglingCostIsCheckedButNeverSpentWhileSpellsAndTrapsSpend() throws Exception {
+    void onlySpellsSpendEnergy() throws Exception {
         String gameService = read("src/main/java/com/sieglings/service/GameService.java");
 
         // A Siegeling placement gates on canAfford...
@@ -42,13 +42,14 @@ class TutorialRuleParityTest {
                 "A Siegeling's cost must stay a requirement, not a payment — the tutorial copy "
                         + "says placing does not spend it.");
 
-        // Spells and traps do spend, which is the contrast the tip draws.
+        // Spells do spend, which is the contrast the tip draws.
         assertTrue(gameService.contains(
                         "energyService.spendEnergy(state, isPlayerSide, spell.getCostElement(), spell.getCostAmount())"),
                 "Spells must still spend energy — the tutorial contrasts them with Siegelings.");
-        assertTrue(gameService.contains(
-                        "energyService.spendEnergy(state, isPlayerSide, trap.getCostElement(), trap.getCostAmount())"),
-                "Traps must still spend energy — the tutorial contrasts them with Siegelings.");
+        // A trap only reads the opponent's energy. Its own player pays nothing, and nor does the AI.
+        assertTrue(!gameService.contains("trap.getCostAmount())")
+                        && !read("src/main/java/com/sieglings/service/AIService.java").contains("trap.getCostAmount())"),
+                "Playing a trap must not spend energy on either side.");
     }
 
     @Test

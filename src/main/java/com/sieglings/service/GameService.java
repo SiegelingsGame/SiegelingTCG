@@ -810,8 +810,7 @@ public class GameService {
             actor.getDiscard().add(card);
             actor.incrementTrapsSprungThisMatch();
             state.log(sideName(state, isPlayerSide) + " springs trap " + trap.getName() + "!");
-            // Spend energy from pool instead of recalculating
-            energyService.spendEnergy(state, isPlayerSide, trap.getCostElement(), trap.getCostAmount());
+            // A trap's number is a trigger read off the opponent (canTriggerTrap), so nobody pays it.
             state.recordSieglingSetupActionConsumed(isPlayerSide);
         } else {
             state.log("Strategy or deception not found in hand!");

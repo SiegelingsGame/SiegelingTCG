@@ -14,8 +14,9 @@ Siegelings TCG is a tactical elemental card game with two playable modes:
    perimeter. When two adjacent cards' notches point at each other (a
    *reciprocal link*), they connect and generate **elemental energy**; board-edge
    cells can instead anchor to perimeter **sockets** (left column LEFT, right
-   column RIGHT, outer row TOP/BOTTOM). Energy pays for spells, traps, and
-   battle abilities. Turn loop: DRAW → SETUP (place 1 Siegling max, cast
+   column RIGHT, outer row TOP/BOTTOM). Spells use energy up; battle
+   abilities only need it to be there; traps need the opponent to have it and cost
+   nothing. Turn loop: DRAW → SETUP (place 1 Siegling max, cast
    spells/traps, claim surviving Sieglings for temp energy) → BATTLE (all
    Sieglings act in Speed order using per-ability energy-cost moves) → next
    round. Players have direct HP (50); defeated Sieglings deal rarity-based

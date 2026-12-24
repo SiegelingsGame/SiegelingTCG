@@ -12054,7 +12054,7 @@
       ['p', 'The coloured dots on a Siegeling’s edges are notches. When two adjacent cards’ notches point at each other — a reciprocal link — they connect and generate elemental energy.'],
       ['list', [
         'Sockets on the board perimeter anchor edge cells instead: left column LEFT, right column RIGHT, outer row TOP or BOTTOM.',
-        'Energy pays for Strategies, Deceptions and battle abilities, and the element of the cost matters.',
+        'Strategies use energy up. Battle abilities only need it to be there. A Deception needs the opponent to have it and costs you nothing. The element always matters.',
         'Claim, during Setup, spends a surviving Siegeling’s presence for temporary energy. Cursed units cannot be claimed.',
         'Placement must stay legal on your half — foundation and network rules decide which cells light up.'
       ]],
@@ -12258,7 +12258,7 @@
         ['Notch', 'A coloured dot on a card’s edge. Two adjacent cards whose notches point at each other form a link.'],
         ['Link', 'A pair of reciprocal notches. Links generate elemental energy.'],
         ['Socket', 'A board-edge anchor that a card on the outside of your 3x3 can link into instead of a neighbour.'],
-        ['Energy', 'Elemental pools filled by links and sockets that pay for Strategies, Deceptions and abilities.'],
+        ['Energy', 'Elemental pools filled by links and sockets. Strategies use it up; abilities only need it; Deceptions read the opponent’s.'],
         ['Claim', 'Retire a surviving Siegeling during Setup for temporary energy.'],
         ['Speed order', 'Siegelings act in Battle from fastest to slowest.'],
         ['Bounty', 'Damage dealt to a player when one of their Siegelings is defeated, set by its rarity.'],
