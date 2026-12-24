@@ -80,8 +80,8 @@ const checks = {
     }
     assert.deepEqual((await table(t, makeRun(), 'sanctuary')).map(q => q.key).sort(), ['arena', 'broker', 'forge', 'gate', 'home', 'lodge', 'provisions', 'trader']);
     const wild = await table(t, makeRun(), 'wildlands');
-    assert.deepEqual(wild.filter(q => q.kind === 'realm').map(q => q.key).sort(), [...core].sort());
-    assert.ok(['sanctuary', 'caravan', 'mossroot'].every(k => wild.some(q => q.key === k)));
+    assert.deepEqual(wild.filter(q => q.kind === 'sign').map(q => q.key).sort(), [...core, 'sanctuary'].sort());
+    assert.ok(['caravan', 'mossroot'].every(k => wild.some(q => q.key === k)));
     // The doors tell the truth at each stage.
     const door = async o => { const q = (await table(t, makeRun(o), 'earth')).find(q => q.key === 'temple'); return [q.state, q.line]; };
     assert.deepEqual(await door({}), ['shut', 'The doors open once the realm is rallied.']);
@@ -118,7 +118,7 @@ const checks = {
       assert.match(s.kind, /^Sealed\./);
       // Its coast is on the world map already. Everything else is the same for all eight.
       assert.ok(Math.abs(s.own) < 1e-6, id + ': the landmark stands in the middle, not on a real plan'); if (plan) assert.equal(s.plan, plan, 'the same press-out sheet for all'); plan = s.plan;
-      assert.deepEqual(await t.flanks(), ['Back', 'Sealed idle']);
+      assert.deepEqual(await t.flanks(), ['World map', 'Sealed idle']);
       await t.page.click('.crm-spots', { position: { x: 150, y: 200 } }); assert.equal(await t.title(), names[id]);
       await t.page.click(LEFT);
     }
@@ -183,7 +183,7 @@ const checks = {
             B.forEach((a, i) => { if (a.r - a.l < 43.9 || a.b - a.t < 43.9) bad.push('small ' + a.n); if (a.l < sheet.l - 1 || a.r > sheet.r + 1 || a.t < sheet.t - 1 || a.b > sheet.b + 1) bad.push('off page ' + a.n); B.slice(i + 1).forEach(c => { if (hit(a, c)) bad.push(a.n + ' on ' + c.n); }); });
             T.forEach((a, i) => { if (a.l < sheet.l - 1 || a.r > sheet.r + 1) bad.push('name off page ' + a.n); T.slice(i + 1).forEach(c => { if (hit(a, c)) bad.push('name ' + a.n + ' on ' + c.n); }); });
             document.querySelectorAll('.crm-tag').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) bad.push('cut ' + e.textContent); if (parseFloat(getComputedStyle(e).fontSize) < 10.99) bad.push('tiny ' + e.textContent); });
-            M.list.forEach((p, i) => M.list.slice(i + 1).forEach(q => ['x', 'y'].forEach(k => { const d = p[k] - q[k]; if (Math.abs(d) >= 2 / 11 - 1e-6 && Math.sign(M.at[p.key][k] - M.at[q.key][k]) !== Math.sign(d)) bad.push('compass ' + k + ' ' + p.key + '/' + q.key); })));
+            M.list.forEach((p, i) => M.list.slice(i + 1).forEach(q => p.kind !== 'sign' && q.kind !== 'sign' && ['x', 'y'].forEach(k => { const d = p[k] - q[k]; if (Math.abs(d) >= 2 / 11 - 1e-6 && Math.sign(M.at[p.key][k] - M.at[q.key][k]) !== Math.sign(d)) bad.push('compass ' + k + ' ' + p.key + '/' + q.key); })));
             const d = document.scrollingElement, c = document.querySelector('#cpmDialog');
             if (d.scrollHeight > innerHeight || d.scrollWidth > innerWidth || c.scrollHeight > c.clientHeight) bad.push('scrolls');
             // With a name or without one, a spot can be tapped where it is drawn and it says what it is.
@@ -209,18 +209,18 @@ const checks = {
     await p.waitForFunction(() => window.__walk.active && document.body.dataset.screen === 'land');
     // Bob is here now: no second Travel; the dock offers the map of where he stands instead (tests/campaign-local-map-check.cjs). Back returns to the world with the choice and focus kept.
     await t.world(); await t.region('water');
-    assert.deepEqual(await t.flanks(), ['Back', 'Local map']); assert.match(await p.textContent('.cpm-status'), /^You are here\./);
+    assert.deepEqual(await t.flanks(), ['World map', 'Local map']); assert.match(await p.textContent('.cpm-status'), /^You are here\./);
     await p.click(GO); assert.equal(t.sent.length, 1); await p.click(LEFT);
     await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 }); await t.region('sanctuary');
     await p.click('[data-spot=forge]');
-    assert.deepEqual([await t.title(), await t.flanks()], ['Ember & Anvil', ['Back', 'Local map']]);
+    assert.deepEqual([await t.title(), await t.flanks()], ['Ember & Anvil', ['World map', 'Local map']]);
     await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 });
     assert.deepEqual([await t.title(), await t.focus(), await p.textContent('#cpmTitle'), await p.isVisible('.cpm-places')], ['Sanctuary City', 'sanctuary', 'World Map', true]);
     assert.equal(await p.evaluate(() => document.querySelectorAll('.crm button').length), 0);
     // A refusal leaves the player on the world map, told why, and able to try again.
     t.reply = r => r.fulfill({ status: 400, json: { error: 'The road is blocked.', message: 'The road is blocked.' } });
     await t.region('sanctuary'); await p.click(GO); await p.waitForSelector('.cpm-slip.is-error');
-    assert.deepEqual([await p.textContent('.cpm-status'), await t.flanks(), await p.evaluate(() => CampaignRegionMap.isOpen())], ['The road is blocked.', ['Back', 'Try again'], false]);
+    assert.deepEqual([await p.textContent('.cpm-status'), await t.flanks(), await p.evaluate(() => CampaignRegionMap.isOpen())], ['The road is blocked.', ['Menu', 'Try again'], false]);
     await p.click(FAB); await t.world(); assert.equal(await p.textContent('#cpmTitle'), 'World Map', 'reopening starts at the world map');
     await t.done();
   },
@@ -275,10 +275,10 @@ const checks = {
     const left = await p.evaluate(() => {
       const real = window.requestAnimationFrame; let q = [], now = 5000; window.requestAnimationFrame = f => q.push(f);
       const c = document.querySelector('.cpm-stage'), ink = () => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n; }, out = [ink()];
-      document.querySelector('[data-place=earth]').click(); for (let i = 0; i < 16; i++) { now += 17; const go = q; q = []; go.forEach(f => f(now)); out.push(ink()); }
+      document.querySelector('[data-place=earth]').click(); for (let i = 0; i < 34; i++) { now += 17; const go = q; q = []; go.forEach(f => f(now)); out.push(ink()); }
       window.requestAnimationFrame = real; q.forEach(f => real(f)); return out;
     });
-    assert.ok(left[1] < left[0] && left.slice(14).every(n => n < left[0] * .1), 'the world lies down and stays down: ' + left);
+    const down = left.findIndex(n => n < left[0] * .1); assert.ok(left[1] < left[0] && down > 0 && down < 26 && left.every((n, i) => !i || n <= left[i - 1] + 40), 'the world lies down and stays down: ' + left);
     await p.waitForFunction(() => !CampaignRegionMap.moving(), null, { polling: 30 });
     await p.click('[data-spot=broker]');
     for (const [w, h] of [[844, 390], [390, 844]]) {
@@ -313,7 +313,7 @@ const checks = {
     }
     const pages = Object.keys(open);
     pages.forEach((a, i) => pages.slice(i + 1).forEach(c => assert.ok(apart(open[a], open[c]) > 15, a + ' and ' + c + ' look alike: ' + apart(open[a], open[c]))));
-    assert.deepEqual(await p.evaluate(done => done.filter(id => !CampaignRegionMapArt.finished[id] || !['tall', 'wide'].every(s => Object.keys(CampaignRegionMapArt.seeds(id, s)).length >= 7)), done), [], 'each composed by hand, both ways up');
+    assert.deepEqual(await p.evaluate(done => done.filter(id => !CampaignRegionMapArt.finished[id] || !['tall', 'wide'].every(s => Object.keys(CampaignRegionMapArt.seeds(id, s)).length >= (id === 'wildlands' ? 6 : 7))), done), [], 'each composed by hand, both ways up');
     await t.done();
   },
 
@@ -354,6 +354,19 @@ const checks = {
     }
   },
 
+  async 'a path joins Sanctuary’s south gate to its bridge, on the grass outside the wall'(b) {
+    for (const size of [[390, 844], [375, 553], [320, 568], [844, 390], [667, 375], [1920, 1080]]) {
+      const t = await walk(b, makeRun(), { size }); await show(t, makeRun(), 'sanctuary'); await t.page.waitForFunction(() => !CampaignRegionMap.moving() && CampaignRegionMap.plan().streets);
+      const r = await t.page.evaluate(() => {
+        const M = CampaignRegionMap.plan(), A = CampaignRegionMapArt, K = CampaignPaperMapArt.kit, R = A.ring(M), road = M.streets.off[0], w = A.ways(M)[0], n = road.length, g = M.at.gate; let wet = 0, under = 0, seen = 0;
+        road.forEach((q, i) => { if (i < n * .12 || i > n - 3) return; seen++; if (!K.inside(M.land, q[0], q[1])) wet++; if (A.within(R, q[0], q[1], -1.5 * M.U)) under++; });
+        return { roads: M.streets.off.length, start: Math.hypot(road[0][0] - g.x, road[0][1] - g.y) / M.U, end: Math.hypot(road[n - 1][0] - w.shore[0], road[n - 1][1] - w.shore[1]) / M.U, wet: wet / seen, under: under / seen };
+      });
+      const at = size.join('x') + ' ' + JSON.stringify(r); if (process.env.PATHS) console.log(at);
+      assert.ok(r.roads === 1 && r.start < 12 && r.end < 12 && r.wet < .04 && r.under < .12, at); await t.done();
+    }
+  },
+
   async 'the Wildlands keep their roads, wagons and hamlets on dry land'(b) {
     for (const size of [[390, 844], [375, 553], [320, 568], [844, 390], [667, 375], [1920, 1080]]) {
       const t = await walk(b, all(), { size }); await show(t, all(), 'wildlands'); await t.page.waitForFunction(() => !CampaignRegionMap.moving() && CampaignRegionMap.plan().streets);
@@ -369,21 +382,21 @@ const checks = {
         const cast = A.cast(M).filter(c => /^cart|cart$/.test(c.key) && !c.hero || (M.hamlets || M.list).some(p => p.kind === 'village' && p.key === c.key)), wide = 12 * M.U;
         out.hamlets = cast.filter(c => !/^cart/.test(c.key)).length; out.carts = cast.length - out.hamlets;
         out.sunk = cast.filter(c => [-wide, 0, wide].some(d => !K.inside(land, c.x + d, c.y))).map(c => c.key); out.onBridge = cast.filter(c => bridge(c.x, c.y) < 12 * M.U).map(c => c.key);
-        // A neighbour stands on its own island, or on this side near the foot of its own bridge and no nearer another's.
-        out.own = ways.filter(w => M.at[w.from].isle).map(w => w.from).sort(); const off = (w, a) => Math.hypot(w.shore[0] - a.x, w.shore[1] - a.y);
-        out.stray = ways.filter(w => { const a = M.at[w.from]; return !a.isle && (off(w, a) > a.bw / 2 + a.up + 44 * M.u || Math.min(...ways.map(q => off(q, a))) < off(w, a) - 14 * M.u); }).map(w => [w.from, Math.round(off(w, M.at[w.from]))]);
+        // A direction sign stands on this side at the foot of its own bridge, no nearer another's.
+        const off = (w, a) => Math.hypot(w.shore[0] - a.x, w.shore[1] - a.y);
+        out.stray = ways.filter(w => { const a = M.at[w.from]; return !K.inside(land, a.x, a.y) || (off(w, a) > a.bw / 2 + a.up + 44 * M.u || Math.min(...ways.map(q => off(q, a))) < off(w, a) - 14 * M.u); }).map(w => [w.from, Math.round(off(w, M.at[w.from]))]);
         return out;
       });
       const at = size.join('x') + ' ' + JSON.stringify(r); if (process.env.ROADS) console.log(at);
       assert.ok(r.far <= 4 && r.wet <= 16, 'a road in the sea: ' + at); assert.deepEqual(r.feet, [], 'not one crossing each: ' + at); assert.equal(r.roads, r.real, 'as many roads as there are: ' + at);
       assert.deepEqual([r.sunk, r.onBridge], [[], []], 'in the water or on a bridge: ' + at); assert.ok(r.hamlets >= 4 && r.carts >= 1, 'nothing to look at: ' + at);
-      assert.deepEqual(r.stray, [], 'away from its bridge: ' + at); if (size[0] > 1000) assert.equal(r.own.length, 5, 'room for all five islands: ' + at);
+      assert.deepEqual(r.stray, [], 'away from its bridge: ' + at);
       await t.done();
     }
   },
 
   async 'every page is the same island as on the world map'(b) {
-    const all14 = [...ids, 'sanctuary', 'wildlands'], neighbours = { 390: ['earth', 'ice', 'sanctuary'], 1920: ['earth', 'fire', 'ice', 'sanctuary', 'wind'] };
+    const all14 = [...ids, 'sanctuary', 'wildlands'];
     for (const size of [[390, 844], [320, 568], [844, 390], [1920, 1080]]) {
       // The smallest page at a real phone's density: at 1 the cut edge there is half a pixel wide and the probe reads noise.
       const t = await walk(b, makeRun(), { size, dpr: size[0] === 320 ? 2 : 1 }); await t.world();
@@ -398,16 +411,14 @@ const checks = {
           const lum = (x, y) => { const i = (Math.round(y * d) * c.width + Math.round(x * d)) * 4; return px[i] + px[i + 1] + px[i + 2]; };
           const along = s => { let hit = 0, n = 0; M.land.forEach((p, i) => { const q = M.land[(i + 1) % M.land.length], x = M.c.x + ((p[0] + q[0]) / 2 - M.c.x) * s, y = M.c.y + ((p[1] + q[1]) / 2 - M.c.y) * s, r = Math.hypot(x - M.c.x, y - M.c.y), ux = (x - M.c.x) / r, uy = (y - M.c.y) / r; let best = 0; for (let e = -1.6; e <= 1.6; e += .4) best = Math.max(best, lum(x + ux * e * M.u, y + uy * e * M.u)); n++; if (best > lum(x + ux * 7 * M.u, y + uy * 7 * M.u) + 45) hit++; }); return hit / n; };
           const L = A.layout(M.w, M.h), sides = CampaignRegionMapArt.ways(M).map(w => { const from = L.at[w.from], me = W.c, u = Math.atan2(from.y - me.y, from.x - me.x), v = Math.atan2(w.shore[1] - M.c.y, w.shore[0] - M.c.x); return Math.abs(Math.atan2(Math.sin(u - v), Math.cos(u - v))); });
-          const own = Object.keys(M.at).filter(k => M.at[k].isle).sort(), feet = Object.keys(M.at).filter(k => !A.kit.inside(M.at[k].isle ? M.field.island(M.at[k].isle).pts : M.land, M.at[k].x, M.at[k].y));
-          return { own, off, edge: along(1), near: [along(.9), along(1.1)], sides, feet, box: [Math.max(...M.land.map(p => p[0])) - Math.min(...M.land.map(p => p[0])), M.sheet.w, Math.max(...M.land.map(p => p[1])) - Math.min(...M.land.map(p => p[1])), M.sheet.h] };
+          const feet = Object.keys(M.at).filter(k => !A.kit.inside(M.land, M.at[k].x, M.at[k].y));
+          return { off, edge: along(1), near: [along(.9), along(1.1)], sides, feet, box: [Math.max(...M.land.map(p => p[0])) - Math.min(...M.land.map(p => p[0])), M.sheet.w, Math.max(...M.land.map(p => p[1])) - Math.min(...M.land.map(p => p[1])), M.sheet.h] };
         }, id);
         // Just inside Sanctuary's coast runs its own pale wall, so only the line outside tells there.
         const at = size.join('x') + ' ' + id + ' ' + JSON.stringify(r); if (process.env.COASTS) console.log(at);
         assert.ok(r.off < .004, 'another shape: ' + at); assert.ok(r.edge > .55 && r.edge > Math.max(id === 'sanctuary' ? 0 : r.near[0], r.near[1]) + .15, 'the coast is not printed there: ' + at);
         assert.ok(r.sides.length >= 1 && r.sides.every(a => a < 1.05), 'a bridge on the wrong side: ' + at); assert.deepEqual(r.feet, [], 'in the sea: ' + at);
-        assert.ok(r.box[0] / r.box[1] > (id === 'wildlands' && size[0] > 1000 ? .58 : .85) || r.box[2] / r.box[3] > .8, 'small on its page: ' + at);   // the wide Wildlands stand back for the coasts beside them
-        // The Wildlands' neighbours stand on their own coasts wherever enough of those is on the page.
-        if (id === 'wildlands' && neighbours[size[0]]) assert.deepEqual(r.own, neighbours[size[0]], at);
+        assert.ok(r.box[0] / r.box[1] > (id === 'wildlands' && size[0] > 1000 ? .66 : .85) || r.box[2] / r.box[3] > .8, 'small on its page: ' + at);   // the wide Wildlands stand back for the coasts beside them
       }
       await t.done();
     }
@@ -441,6 +452,19 @@ const checks = {
       return { n: C.length, all: hidden.length, clash: M.clash, leaks: hidden.filter(p => [p.name, p.line].some(s => text.includes(s)) || new RegExp('"' + p.kind + '"').test(text)).map(p => p.key), grey: Math.max(...grey) };
     }, makeRun({ unlocked: [...core, 'water'] }));
     assert.deepEqual([r.n, r.clash, r.leaks], [r.all, 0, []]); assert.ok(r.n >= 5 && r.grey < 110, 'bare card, no paint: ' + JSON.stringify(r));
+    await t.done();
+  },
+
+  async 'a page seen before opens in half a second'(b) {
+    const t = await walk(b, makeRun(), { size: [390, 844], motion: 'no-preference' }), p = t.page; await t.world(); await p.waitForTimeout(500);
+    // Counted in frames of a clock of our own, so a busy machine cannot change the answer: one ground step is still one frame.
+    const r = await p.evaluate(ids => {
+      const real = window.requestAnimationFrame, clock = performance.now; let q = [], now = 5000; window.requestAnimationFrame = f => q.push(f); performance.now = () => now;
+      const run = f => { let n = 0; while (!f() && n++ < 200) { now += 1000 / 60; const go = q; q = []; go.forEach(h => h(now)); } return Math.round(n * 1000 / 60); }, out = [];
+      ids.forEach(id => { for (let i = 0; i < 2; i++) { document.querySelector('[data-place=' + id + ']').click(); const open = run(() => CampaignRegionMap.isOpen() && !CampaignRegionMap.moving()); CampaignPaperMap.back(); const back = run(() => !CampaignRegionMap.isOpen()); if (i) out.push([id, open, back]); } });
+      window.requestAnimationFrame = real; performance.now = clock; q.forEach(f => real(f)); return out;
+    }, [...core, 'sanctuary', 'wildlands']);
+    if (process.env.OPENS) console.log(r.join(' | ')); assert.ok(r.every(q => q[1] > 200 && q[1] <= 520 && q[2] <= 420), 'a repeat is a wait: ' + r.join(' | '));
     await t.done();
   },
 

@@ -261,11 +261,36 @@ Shots: `camera-in-390`, `camera-back-390` (world, region, local and back), `came
 | C's item | What was done | Checked by |
 |---|---|---|
 | 1. Wildlands roads, wagons, hamlets at sea | The coast is fixed and the ground gives way (`homeWarp`): each real point keeps its share of the way to the shore, A's rule with .93 in place of .92. The pushed-apart places still pull their surroundings, never past that line. Five real roads, five drawn (`homeRoads`): each stops at its last real bend and runs to the one bridge; the old last leg is gone. Wagons, milestones and drawn hamlets need dry ground clear of the bridges (`dry`, `huts`), and the lakes keep off hamlets. | New check at six sizes. On `b91d5fdd` it stops at 390: 648 px of road outside the coast, up to 89 px out, three wagons and Dewmoor in the water. Now 0 px at all six |
+| 2. Cave map words | The slip and dock say where Bob is: "Find Bob" only when he is in this cave, else "Not here" with outside, or the cave he is in | All five caves, with Bob outside, in each cave, and in a town. Fails on `9c4d05f8` |
+| 3. World names, Next flag, banner, Bob | They fade with the move itself, on its clock, both ways and when turned round. The page is inert while they are faint | New camera check, frame by frame. Old code: names never part-way |
+| 4. Cut ends and page edges | Waves are longer than the page, cogs are whole, Gloamwood's flats run past the edge, and every moving part is clipped to the book | New camera check for moving parts of every page. Old code: many faults |
+| 5. Names on local maps | No name on Bob or the flag. Each stands nearer its own drawing than any other, or is left off the paper and still spoken | Nineteen places, six sizes, Bob in several spots. Old code: 171 faults at 390 |
+| 6. Repeat openings | Printing now counts as part of a repeat's time. 400 to 517 ms at 60 frames a second (was 567 to 667); back 400. First openings are unchanged at 750 to 800. Not 400 everywhere: the ground is printed one step to a frame, 11 to 13 steps, so no frame is long. `b-research.md` is corrected | New check on a counted clock: at most 520 ms. Old code: 567 to 667 |
+| Heading and goal | At the corner map's rim the goal is the gold flag on a dark disc. The blade is only ever Bob's heading | Corner check: the disc is dark. Fails on the old code |
+| Town scenery | Up to fourteen scraps of the realm's own plants and rocks on each town's local map, never on a street or door | All twelve towns. Old code: one or two kinds |
+| Shop at 320 | "Need 25 gold" on the greyed button, at every size | Shop check at four sizes |
+| Sanctuary gate to bridge | A visible path along the grass between wall and shore. It was there before, mostly hidden under the wall. True to the ground: the city's only gate is the south one and its bridge is north | New check at six sizes. Old code: 28% of it under the wall at 375 |
 
-**Where neighbours stand:** on their own islands. At 1920 the page now stands back so all five do. At 390 Zephyr Reach and Emberfall, at 320 all but Sanctuary, and on the two landscape phones and 375x553 all five show too little coast, so each stands beside its bridge foot on dry land.
+**The owner's direction signs.** The Wildlands no longer shows any neighbour's landmark, on the region page or the local map. Each road ends in a small paper sign at its bridge, pointing along the road, spoken "Road to Frostveil". Neighbour coasts are plain scenery, and their houses are gone too. The island is larger, so all five caves are named at 390 and 375, and every hamlet at 1920. At 320 the caves are drawn, spoken and tappable but not named. The Next flag sits on the goal's sign, under its name. Choosing a sign shows a slip about that road; the right flank opens the local map at that gate, and Back returns by the same camera. The new check covers both maps at six sizes, counts every landmark drawn, and fails on the old code. This replaces item 1's islands with neighbours standing on them.
 
-**A's advice not taken:** gate markers on the Wildlands side (the owner has seen the other version). **Added:** Rootwild's last bend is eased so its road does not double back, and a short lane joins each neighbour's gate to the road on its island.
+**The owner's map dock.** The left flank says where it goes: "Region map", "World map", and from the world map "Menu" or "Adventure". The shield shows a close mark over the dimmed medallion, is spoken "Close map", and closes from any size in one tap (during a journey, as before, only once Bob arrives or the road is slow). It is drawn by the map's own stylesheet while a map is open, so the shared dock file is untouched. A new check covers each size, the corner map's way in, and moves turned round.
+- A cave opened from the Wildlands' own map now goes up to the region page, not back to that map.
+- On the world map the left flank leaves at once. It used to return to Bob's own place first.
 
-**A test loosened:** the 1920 Wildlands page may now be .58 of its sheet wide (was .66), because it stands back for five coasts. The same check now asks for all five islands there (was three).
+**The two iPhone faults.** The title now starts at one and a half times the phone's top inset (99 px where the inset is 62), and nothing changes where there is no inset. When the goal's flag is off the window, the same flag shows on a dark disc at the window's edge, so the slip's words are always true. Both have a check that fails on the old code. The blur itself was judged from the screenshot, not on a phone.
+
+**Also mended on the way:** a local map opened at a place now stays there when the slip changes height (at 320 it slid to Bob), and the Wildlands roads no longer bow over the shore just before a bridge.
+
+**Tests loosened or changed**
+- The 1920 Wildlands page width: loosened to .58 for item 1, now back at .66.
+- Direction signs are left out of the compass rule, since they stand at their bridges.
+- The Wildlands may have six hand-placed seeds (was seven), as neighbours no longer need any.
+- A town's local map may leave one name off the paper (was none), since a name that reads as its neighbour's is not allowed: it happens once, at 320 in Stormspire. The Wildlands may leave one (was four).
+- "The world lies down" allows 26 frames (was 14), but now also asks that it never comes back.
+- The old checks that neighbours stand on their islands are gone, replaced by the sign checks.
+
+**A's advice:** A asked for markers on the Wildlands side. The owner has now decided the same.
 
 **Deliberate faults caught:** the old real last leg, and `dry` always saying yes. Pushing `SHORE` past the coast was not caught: the roads that run to the edge now stop before it.
+
+**Shots:** region, local, corner-map and shop shots are refreshed with a real goal line. The `camera-*`, `opening-frames` and older comparison sheets still show the old dock.

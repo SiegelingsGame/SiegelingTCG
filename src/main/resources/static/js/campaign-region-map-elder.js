@@ -163,8 +163,8 @@
       rows.forEach(function (r) { [-1, 1].forEach(function (d) {
         var x = d < 0 ? s.x : s.x + s.w, y = s.y + s.h * r[1], w = 92 * z * r[2], h = 62 * z * r[2]; if (!r[0]) y = s.y + h * .96;
         for (var i = 0; i < 3; i++) if ([0, .5, 1].some(function (q) { return K.inside(M.land, x - d * w * q * .95, y - h * .9 * (1 - q * .55)) || K.inside(M.land, x - d * w * q * .95, y); })) { w *= .72; h *= .72; if (!r[0]) y = s.y + h * .96; if (i === 2) return; }
-        list.push({ key: 'flat' + r[0] + d, edge: true, x: x, y: y, page: [Math.min(x, x - d * w), y - h, Math.max(x, x - d * w), Math.min(s.y + s.h, y + 9 * z)], size: [0, 0], slide: -d * 1.6, wait: r[0] ? 0 : .35, order: 1e5 + r[0], draw: function (g) {
-          g.save(); K.bookClip(g, M.L); g.clip(); g.translate(x, y); g.scale(-d * w / 92, h / 62); var p = K.pen(g, 2, { edge: 1.3 });
+        list.push({ key: 'flat' + r[0] + d, edge: true, x: x, y: y, page: [Math.min(x + d * w * .2, x - d * w), y - h, Math.max(x + d * w * .2, x - d * w), Math.min(s.y + s.h, y + 9 * z)], size: [0, 0], slide: -d * 1.6, wait: r[0] ? 0 : .35, order: 1e5 + r[0], draw: function (g) {
+          g.save(); g.translate(x, y); g.scale(-d * w / 92, h / 62); var p = K.pen(g, 2, { edge: 1.3 });
           [[70, 26, '#7a65a6'], [48, 38, '#5d4a86'], [24, 50, '#463664'], [4, 58, '#33264f']].forEach(function (t, n) { p.path(function (c) { c.moveTo(t[0] - 17, 8); c.bezierCurveTo(t[0] - 16, -t[1] * .5, t[0] - 8, -t[1] * .9, t[0] + 5, -t[1]); c.bezierCurveTo(t[0] + 10, -t[1] * .7, t[0] + 16, -t[1] * .4, t[0] + 17, 8); c.closePath(); }, t[2], [t[0] - 17, -t[1], t[0] + 17, 8], { edge: 1.3 }); if (n % 2 === 0) p.path(function (c) { c.moveTo(t[0] - 4, -t[1] * .36); c.quadraticCurveTo(t[0], -t[1] * .5, t[0] + 4, -t[1] * .36); c.quadraticCurveTo(t[0], -t[1] * .28, t[0] - 4, -t[1] * .36); }, EMBER, null, { edge: 0, flat: 1 }); }); g.restore();
         } });
       }); });

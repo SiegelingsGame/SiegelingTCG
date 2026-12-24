@@ -543,7 +543,7 @@
       openFan: function () { openMenu('home'); var b = document.querySelector('.cm-fan-btn.is-map'); if (b) b.focus({ preventScroll: true }); },
       onOpen: function () {
         setOverworldActive(false);
-        if (state.nav) state.nav.setFabFace({ label: 'Close the map' });
+        if (state.nav) state.nav.setFabFace({ label: 'Close map' });
       },
       onClose: function () {
         var screen = document.body.dataset.screen;
@@ -553,7 +553,7 @@
     });
     // The site shield, held open over the map, leaves its own label on the button when it shuts.
     if (state.nav) new MutationObserver(function () {
-      if (mapOpen() && !state.nav.isShieldOpen()) state.nav.setFabFace({ label: 'Close the map' });
+      if (mapOpen() && !state.nav.isShieldOpen()) state.nav.setFabFace({ label: 'Close map' });
     }).observe(state.nav.element, { attributes: true, attributeFilter: ['data-state'] });
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'm' && ev.key !== 'M' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -1519,7 +1519,7 @@
       btn.setAttribute('aria-expanded', String(recapOpen));
     });
     var map = mapOpen() ? PaperMap.flanks() : null;
-    if (!map && state.nav && state.nav.fab.getAttribute('aria-label') === 'Close the map') state.nav.setFabFace({});
+    if (!map && state.nav && state.nav.fab.getAttribute('aria-label') === 'Close map') state.nav.setFabFace({});
     document.querySelectorAll('.cm-walk-dock').forEach(function (dock) {
       var left = dock.querySelector('[data-dock-left]');
       var right = dock.querySelector('[data-act-btn]');
@@ -2741,20 +2741,23 @@
     return roomPanelBase(run, room);
   }
 
+  /** A greyed button alone does not say why: short of gold, it says so. */
+  function priceWord(run, price) { return run.gold < price ? 'Need ' + price + ' gold' : 'Buy · ' + price + ' gold'; }
+
   function roomPanelBase(run, room) {
     var rows = room.stock.map(function (stock) {
       var def = (run.itemDefs || []).find(function (item) { return item.id === stock.itemId; });
       if (!def) return '';
       return '<div class="cm-room-action"><div><b>' + esc(def.name) + '</b><small>' + esc(def.effect) +
         '</small></div><button class="siege-btn cm-menu-cta" type="button" data-room-buy="' + esc(def.id) + '"' +
-        (run.gold < stock.price ? ' disabled' : '') + '>Buy · ' + stock.price + ' gold</button></div>';
+        (run.gold < stock.price ? ' disabled' : '') + '>' + priceWord(run, stock.price) + '</button></div>';
     });
     // Maps are not items: the server lists only the ones this counter may sell now, and the ones already bought.
     (run.mapStock || []).forEach(function (map) {
       var shows = map.areaId === 'wildlands' ? 'Every road, hamlet and meadow' : (CampaignRooms.doors[map.areaId] || {}).cave ? 'Every chamber and chest' : 'Every street and door';
       rows.push('<div class="cm-room-action cm-room-map"><span class="cm-room-map-ico" aria-hidden="true">' + MAP_ICON + '</span><div><b>Map of ' + esc(map.name.replace(/^The /, 'the ')) + '</b><small>' + shows + '</small></div>' +
         (map.owned ? '<strong class="cm-room-owned">Owned</strong>' : '<button class="siege-btn cm-menu-cta" type="button" data-room-map="' + esc(map.areaId) + '"' +
-          (run.gold < map.price ? ' disabled' : '') + '>Buy · ' + map.price + ' gold</button>') + '</div>');
+          (run.gold < map.price ? ' disabled' : '') + '>' + priceWord(run, map.price) + '</button>') + '</div>');
     });
     (run.placeQuests || []).filter(function (quest) { return quest.room === room.id; }).forEach(function (quest) {
       var action = quest.stage === 'AVAILABLE' ? 'accept' : quest.stage === 'FOUND' ? 'claim' : '';

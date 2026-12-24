@@ -104,15 +104,15 @@
       ]);
     },
     busy: function (M) { var s = M.sheet; return [{ x: s.x, y: s.y + s.h - 52 * M.u, w: s.w, h: 60 * M.u }]; },
-    /** Three strips of cut wave, each drawn past the last. They keep to the open water below the shore. */
+    /** Three strips of cut wave, each drawn past the last. They keep to the open water below the shore. Longer than the page by more than they slide, so no end of one is ever on it. */
     extras: function (M, list) {
-      var s = M.sheet, u = M.u, low = Math.max.apply(0, M.land.map(function (p) { return p[1]; })) + 12 * u, gap = s.y + s.h - low, n;
+      var s = M.sheet, u = M.u, over = 72, low = Math.max.apply(0, M.land.map(function (p) { return p[1]; })) + 12 * u, gap = s.y + s.h - low, n;
       for (n = 0; n < 3; n++) (function (n) {
         var h = Math.min(17 * u, Math.max(9 * u, gap * .3)), y = s.y + s.h - (2 - n) * h * .8 - h * .55;
-        list.push({ key: 'wave' + n, edge: true, x: s.x + s.w / 2, y: y, page: [s.x, y - h, s.x + s.w, s.y + s.h], size: [0, 0], slide: n % 2 ? 1 : -1, wait: n * .3, order: 1e5 + n, draw: function (g) {
-          var w = [34, 42, 52][n] * u, x, c = ['#4fa9bd', '#2f8ea8', '#24718f'][n]; g.save(); K.bookClip(g, M.L); g.clip(); g.beginPath(); g.moveTo(s.x - w, s.y + s.h + 9);
-          for (x = s.x - w * (.3 + n * .27); x < s.x + s.w + w; x += w) { g.lineTo(x, y); g.bezierCurveTo(x + w * .3, y - h * .1, x + w * .42, y - h * .95, x + w * .72, y - h * .82); g.bezierCurveTo(x + w * .92, y - h * .7, x + w * .8, y - h * .3, x + w * .66, y - h * .46); g.bezierCurveTo(x + w * .68, y - h * .12, x + w * .84, y, x + w, y); }
-          g.lineTo(s.x + s.w + w, s.y + s.h + 9); g.closePath(); g.shadowColor = 'rgba(12,30,60,.5)'; g.shadowBlur = 6; g.shadowOffsetY = -2; g.fillStyle = c; g.fill(); g.shadowColor = 'transparent'; g.strokeStyle = '#eefaf6'; g.lineWidth = 1.7 * u; g.stroke(); g.restore();
+        list.push({ key: 'wave' + n, edge: true, x: s.x + s.w / 2, y: y, page: [s.x - over, y - h - 4 * u, s.x + s.w + over, s.y + s.h], bare: true, size: [0, 0], slide: n % 2 ? 1 : -1, wait: n * .3, order: 1e5 + n, draw: function (g) {
+          var w = [34, 42, 52][n] * u, x, c = ['#4fa9bd', '#2f8ea8', '#24718f'][n]; g.save(); g.beginPath(); g.moveTo(s.x - over - w * 2, s.y + s.h + 9);
+          for (x = s.x - w * (.3 + n * .27) - Math.ceil(over / w) * w; x < s.x + s.w + over + w; x += w) { g.lineTo(x, y); g.bezierCurveTo(x + w * .3, y - h * .1, x + w * .42, y - h * .95, x + w * .72, y - h * .82); g.bezierCurveTo(x + w * .92, y - h * .7, x + w * .8, y - h * .3, x + w * .66, y - h * .46); g.bezierCurveTo(x + w * .68, y - h * .12, x + w * .84, y, x + w, y); }
+          g.lineTo(x, s.y + s.h + 9); g.closePath(); g.shadowColor = 'rgba(12,30,60,.5)'; g.shadowBlur = 6; g.shadowOffsetY = -2; g.fillStyle = c; g.fill(); g.shadowColor = 'transparent'; g.strokeStyle = '#eefaf6'; g.lineWidth = 1.7 * u; g.stroke(); g.restore();
         } });
       })(n);
     }
@@ -195,7 +195,7 @@
       var s = M.sheet, u = M.u;
       cogs(M).forEach(function (q) {
         var x = q.x, y = q.y, r = q.r, n = q.n, small = n % 2;
-        list.push({ key: 'cog' + n, edge: true, x: x, y: y, page: [Math.max(s.x, x - r * 1.1), Math.max(s.y, y - r * 1.1), Math.min(s.x + s.w, x + r * 1.1), Math.min(s.y + s.h, y + r * 1.1)], size: [0, 0], turn: (n % 2 ? -1 : 1) * 2.4, wait: small ? .3 : 0, order: 1e5 + n, draw: function (g) { g.save(); K.bookClip(g, M.L); g.clip(); cog(K.pen(g, 2, { edge: 1.4 * u }), x, y, r, q.teeth, ['#8d9ca3', '#e0b050', '#c0683c', '#5c9486'][n], small ? 4 : 6); g.restore(); } });
+        list.push({ key: 'cog' + n, edge: true, x: x, y: y, page: [x - r * 1.2, y - r * 1.2, x + r * 1.2, y + r * 1.2], size: [0, 0], turn: (n % 2 ? -1 : 1) * 2.4, wait: small ? .3 : 0, order: 1e5 + n, draw: function (g) { cog(K.pen(g, 2, { edge: 1.4 * u }), x, y, r, q.teeth, ['#8d9ca3', '#e0b050', '#c0683c', '#5c9486'][n], small ? 4 : 6); }   /* whole: it turns, and a quarter cut for the corner would turn with it */ });
       });
     }
   });

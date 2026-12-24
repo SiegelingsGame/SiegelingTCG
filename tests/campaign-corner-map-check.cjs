@@ -51,6 +51,9 @@ const checks = {
       // toward Zephyr Reach, all along the way; then close enough to see its flag
       const gate = await p.evaluate(() => { const M = __walk.corner.M; return [M.goal.x - M.pad.l, M.goal.y - M.pad.t]; });
       await put(t, gate[0] + 900, gate[1]); assert.match(await say(t), /to the west\.$/); assert.equal(await p.evaluate(() => __walk.corner.edge), true);
+      // Bob's heading is a blade; the way to the goal is the gold flag on a dark disc. Told apart without their colours: the disc round it is dark.
+      const disc = await p.evaluate(() => { const c = __walk.corner, S = c.canvas.width / c.canvas.getBoundingClientRect().width, y = c.at[1], d = c.canvas.getContext('2d').getImageData(Math.round(3 * S), Math.round((y - 8) * S), Math.round(16 * S), Math.round(16 * S)); let dark = 0, gold = 0; for (let i = 0; i < d.data.length; i += 4) { const q = d.data; if (q[i] + q[i + 1] + q[i + 2] < 200) dark++; if (q[i] > 235 && q[i + 1] > 180 && q[i + 2] < 110) gold++; } return [dark, gold].map(n => n / (d.width * d.height)); });
+      assert.ok(disc[0] > .4 && disc[1] > .06, 'a flag on a dark disc: ' + disc);
       await put(t, gate[0] + 260, gate[1] + 40); assert.equal(await p.evaluate(() => __walk.corner.edge), false, 'on the paper now');
       await t.done();
     }

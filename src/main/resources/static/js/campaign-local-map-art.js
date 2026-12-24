@@ -91,8 +91,9 @@
       C.chests.forEach(function (c) { out.push({ key: c.id, kind: 'chest', name: c.opened ? 'Opened chest' : 'Treasure chest', what: 'Chest', line: c.opened ? 'Bob has emptied this one.' : 'Still shut.', x: c.x, y: c.y + 8, opened: c.opened }); });
       return out;
     }
+    var bySign = M.kind === 'wild' && signs(A, pad);
     Region.points(run, id).forEach(function (p) {
-      var x = p.x * w0 + pad.l, y = p.y * h0 + pad.t, q = { key: p.key, kind: p.kind, name: p.name, what: p.what, line: p.line, state: p.state, x: x, y: y };
+      var x = p.x * w0 + pad.l, y = p.y * h0 + pad.t, q = { key: p.key, kind: p.kind, name: p.name, tag: p.tag, what: p.what, line: p.line, state: p.state, x: x, y: y };
       if (p.kind === 'rival' || p.kind === 'knight') return;
       if (M.kind === 'town') {
         if (/^(shop|broker|trader|home)$/.test(p.kind)) { q.y = y + 98; q.at = [x, y + 128]; }
@@ -103,7 +104,7 @@
         else if (/^(broker|trader|home)$/.test(p.kind)) q.at = [x, y + 28];
         else { q.y = y - 27; q.at = [x, y]; }
       } else {
-        if (p.kind === 'cave') { q.y = y - 46; q.at = [x, y]; } else if (p.kind === 'realm') q.y = y - 40; else if (p.kind === 'village') q.at = [x, y];
+        if (p.kind === 'cave') { q.y = y - 46; q.at = [x, y]; } else if (p.kind === 'sign') bySign(q, x, y); else if (p.kind === 'village') q.at = [x, y];
       }
       out.push(q);
     });
@@ -119,12 +120,22 @@
     return out;
   }
 
+  /** A sign stands at the side of its road's last stretch, its arrow along it. */
+  function signs(A, pad) {
+    return function (q, x, y) {
+      var r = A.roads.map(function (r) { return [r[0], r[r.length - 1]].map(function (e, n) { return { e: e, p: r[n ? r.length - 2 : 1] }; }); }).reduce(function (a, b) { return a.concat(b); }).sort(function (a, b) { return Math.hypot(a.e[0] - x, a.e[1] - y) - Math.hypot(b.e[0] - x, b.e[1] - y); })[0];
+      q.turn = Math.atan2(r.e[1] - r.p[1], r.e[0] - r.p[0]);
+      q.x = x - Math.cos(q.turn) * 60 - Math.abs(Math.sin(q.turn)) * 150; q.y = y - Math.sin(q.turn) * 60 - Math.abs(Math.cos(q.turn)) * 90;
+    };
+  }
+
   /** Where the story sends Bob next, by a spot's key: a flag with no name. Null when this place has no such spot. */
   function goal(run, M, key) {
     var A = M.area, pad = M.pad, p;
     if (M.kind === 'cave') return key === 'mouth' ? { key: key, x: A.cave.exit[0], y: A.cave.exit[1] + 26 } : null;
     if (key === 'fountain') { p = A.props.filter(function (q) { return q.art === 'fountain'; })[0]; return p ? { key: key, x: p.x, y: p.y } : null; }
     p = Region.points(run, M.id).filter(function (q) { return q.key === key; })[0];
+    if (p && p.kind === 'sign') { p = spots(run, M).filter(function (q) { return q.key === key; })[0]; return { key: key, x: p.x + 130, y: p.y }; }   // planted beside its sign
     return p ? { key: key, x: p.x * (A.width - pad.l - (pad.r || 0)) + pad.l, y: p.y * (A.height - pad.t - (pad.b || 0)) + pad.t } : null;
   }
 
@@ -218,7 +229,20 @@
       function (g) {   // the seal in the square, where the Knight is met
         g.save(); g.shadowColor = 'rgba(24,14,36,.4)'; g.shadowBlur = 5 * dpr; g.shadowOffsetY = 2 * dpr; disc(g, C[0], C[1], 104, st[2]); g.restore(); disc(g, C[0], C[1], 97, '#fff6de'); disc(g, C[0], C[1], 88, st[0]); window.CampaignEmblems.paint(g, C[0], C[1], 66, M.id);
       },
-      function (g) { woods(g, M, s, dpr, A.trees, K.GROWS[M.id].slice(0, 2)); }];
+      function (g) { woods(g, M, s, dpr, A.trees, K.GROWS[M.id].slice(0, 2)); },
+      function (g) { woods(g, M, s, dpr, scraps(M), K.GROWS[M.id].slice(0, 4).sort(function (a, b) { return a[2] - b[2]; }).map(function (q) { return [q[0], q[1], 1, q[3]]; })); }];
+  }
+  /** A dozen scraps of what grows in this realm, on the open ground between the blocks, so each town's paper is its own. Never on a street, a door or the seal. */
+  function scraps(M) {
+    var A = M.area, pins = A.atlas.pins, list = [], out = [], half = 45 + 62, n, x, y;
+    M.look(true).forEach(function (p) { list.push([p.x, p.y - 40, 215]); }); A.props.forEach(function (p) { if (p.x) list.push([p.x, p.y, 150]); }); list.push([pins.C[0], pins.C[1], 260]);
+    for (n = 0; n < 900 && out.length < 14; n++) {
+      x = M.crop.x + 90 + hash(n * 2.31 + 5) * (M.crop.w - 180); y = M.crop.y + 110 + hash(n * 5.17 + 9) * (M.crop.h - 180);
+      if (list.some(function (q) { return Math.hypot(q[0] - x, q[1] - y) < q[2]; }) || A.roads.some(function (r) { return r.some(function (c, i) { return i && off(r[i - 1], c) < half; }); })) continue;
+      list.push([x, y, 230]); out.push([x, y, 1.25]);
+    }
+    return out;
+    function off(a, c) { var dx = c[0] - a[0], dy = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); }
   }
 
   function cityGround(M, s, dpr) {
@@ -367,13 +391,13 @@
   }
 
   /* How wide each named piece stands, in map px, and never smaller than so many CSS px. */
-  var WIDE = { landmark: [330, 58], arena: [330, 62], temple: [215, 40], shop: [205, 32], broker: [205, 32], trader: [205, 32], home: [190, 28], provisions: [215, 32], forge: [215, 32], lodge: [215, 32], gate: [200, 36], realm: [420, 46], sanctuary: [420, 52], caravan: [330, 40], cave: [290, 34], village: [230, 28], signpost: [130, 30], chest: [62, 26], mouth: [140, 46], person: [80, 22], wild: [80, 22], thing: [80, 22], ruin: [150, 22], stones: [150, 22], camp: [150, 22], meadow: [0, 0], pond: [0, 0] };
+  var WIDE = { landmark: [330, 58], arena: [330, 62], temple: [215, 40], shop: [205, 32], broker: [205, 32], trader: [205, 32], home: [190, 28], provisions: [215, 32], forge: [215, 32], lodge: [215, 32], gate: [200, 36], sign: [170, 32], caravan: [330, 40], cave: [290, 34], village: [230, 28], signpost: [130, 30], chest: [62, 26], mouth: [140, 46], person: [80, 22], wild: [80, 22], thing: [80, 22], ruin: [150, 22], stones: [150, 22], camp: [150, 22], meadow: [0, 0], pond: [0, 0] };
   function wide(p, s, least) { var w = WIDE[p.kind] || [160, 28]; return Math.max(w[0] * s, w[1] * (least || 1)); }
   /** One named piece for Art.sprite: units in its own drawing, `k` CSS px to the unit. */
   function piece(M, p) {
     var id = M.id, f;
     if (p.kind === 'landmark') return { landmark: id, units: 120, lit: M.won };
-    if (p.kind === 'realm' || p.kind === 'sanctuary') return { landmark: p.key, units: 120 };
+    if (p.kind === 'sign') return { units: 40, box: [-29, -58, 29, 14], lit: false, draw: function (q) { Art.signpost(q, p.key, p.turn); } };
     if (p.kind === 'signpost') return { landmark: 'wildlands', units: 120 };
     if (p.kind === 'meadow' || p.kind === 'pond') return null;
     if (OWN[p.kind]) return { units: 48, box: [-28, -50, 28, 10], lit: true, draw: function (q) { OWN[p.kind](q, p, M); } };
@@ -475,8 +499,22 @@
 
   /** The next goal: a gold pennant on a pin. The same one points from the corner map's edge. */
   function flag(g, M, V) {
+    var at = flagAt(M, V);
+    g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); pennant(g, at.x, at.y, at.k, V.dpr);
+  }
+  function flagAt(M, V) {
     var by = M.bob && Math.hypot(M.bob.x - M.goal.x, M.bob.y - M.goal.y) * V.s < 26 ? 25 : 0;   // beside Bob when he stands on it, never behind him
-    g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); pennant(g, M.goal.x * V.s + V.ox + by, M.goal.y * V.s + V.oy, Math.max(1, Math.min(1.5, V.s * 6)), V.dpr);
+    return { x: M.goal.x * V.s + V.ox + by, y: M.goal.y * V.s + V.oy, k: Math.max(1, Math.min(1.5, V.s * 6)) };
+  }
+  /** What of Bob and of the goal's flag no name may lie on, in CSS px: the ring, the blade on the side he faces, his cutout, the pennant. */
+  function walls(M, V, h) {
+    var out = [], x, y, r, t, f;
+    if (M.bob) {
+      x = M.bob.x * V.s + V.ox; y = M.bob.y * V.s + V.oy; r = Math.max(12, h * .44) + 3; t = TURN[M.bob.facing] || 0;
+      out.push({ x: x - r, y: y - r, w: r * 2, h: r * 2 }, { x: x - h * .42, y: y + r * .3 - h - 2, w: h * .84, h: h }, { x: x + Math.cos(t) * (r + 6) - 10, y: y + Math.sin(t) * (r + 6) - 10, w: 20, h: 20 });
+    }
+    if (M.goal) { f = flagAt(M, V); out.push({ x: f.x - 4, y: f.y - 23 * f.k, w: 19 * f.k, h: 26 * f.k }); }
+    return out;
   }
   function pennant(g, x, y, k, d) {
     g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = g.lineCap = 'round';
@@ -533,5 +571,5 @@
       free: function () { [ground, page, stock].forEach(function (c) { if (c) c.width = c.height = 1; }); Object.keys(arts).forEach(function (k) { arts[k].canvas.width = 1; }); arts = {}; } };
   }
 
-  window.CampaignLocalMapArt = { model: model, steps: steps, bob: bob, flag: flag, pocket: pocket, pennant: pennant, put: Art.put, wide: wide, piece: piece, sprite: sprite, isCave: isCave };
+  window.CampaignLocalMapArt = { model: model, steps: steps, bob: bob, walls: walls, flag: flag, flagAt: flagAt, pocket: pocket, pennant: pennant, put: Art.put, wide: wide, piece: piece, sprite: sprite, isCave: isCave };
 })();

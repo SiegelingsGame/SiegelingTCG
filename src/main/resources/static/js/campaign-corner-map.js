@@ -82,7 +82,7 @@
       Art.bob(g, at, { s: V.s, ox: V.ox - ox, oy: V.oy - oy, dpr: d }, null, 0, 7.5);
       api.paints++;
     },
-    /** The goal: its flag where it stands, or a gold blade at the edge of the paper on its side. */
+    /** The goal: its flag where it stands, or the same flag on a disc at the edge of the paper on its side. */
     point: function (q, d) {
       var g = this.g, way = '', a, k, b = this.at, m = 11;
       if (q) {
@@ -92,9 +92,11 @@
         if (!this.edge) Art.pennant(g, q[0] + (Math.hypot(q[0] - b[0], q[1] - b[1]) < 13 ? 13 : 0), q[1], .92, d);
         else {
           k = Math.min(Math.abs(((Math.cos(a) > 0 ? SIZE - m : m) - b[0]) / (Math.cos(a) || 1e-6)), Math.abs(((Math.sin(a) > 0 ? SIZE - m : m) - b[1]) / (Math.sin(a) || 1e-6)));
-          g.save(); g.translate(b[0] + Math.cos(a) * k, b[1] + Math.sin(a) * k); g.rotate(a); g.lineJoin = 'round';
-          g.beginPath(); g.moveTo(8, 0); g.lineTo(-6, -8); g.lineTo(-2.5, 0); g.lineTo(-6, 8); g.closePath();
-          g.strokeStyle = Book.CARD; g.lineWidth = 6.5; g.stroke(); g.strokeStyle = Book.INK; g.lineWidth = 3.4; g.stroke(); g.fillStyle = '#ffcf3e'; g.fill(); g.restore();
+          var x = b[0] + Math.cos(a) * k, y = b[1] + Math.sin(a) * k;
+          // The gold flag itself, on a dark disc: a blade is the way Bob faces, and nothing else is one.
+          [[10, Book.CARD], [8.6, Book.INK]].forEach(function (q) { g.beginPath(); g.arc(x, y, q[0], 0, Math.PI * 2); g.fillStyle = q[1]; g.fill(); });
+          g.beginPath(); g.moveTo(x - 3, y + 5.4); g.lineTo(x - 3, y - 5.6); g.strokeStyle = Book.CARD; g.lineWidth = 1.8; g.lineCap = 'round'; g.stroke();
+          g.beginPath(); g.moveTo(x - 2.6, y - 5.8); g.lineTo(x + 6, y - 2.6); g.lineTo(x - 2.6, y + .8); g.closePath(); g.fillStyle = '#ffcf3e'; g.fill();
         }
       }
       if (way !== this.way) { this.way = way; this.say(); }
