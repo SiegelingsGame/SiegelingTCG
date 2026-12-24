@@ -838,6 +838,8 @@ body.arena-fab-battle .arena-fab-dock .arena-fab-mulligan-flank.is-redraw[disabl
 .arena-fab-dock .sn-flank.is-tray-action .arena-fab-action-sub {
   display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis;
 }
+/* On a narrow dock two words take two lines rather than an ellipsis. */
+.arena-fab-dock .sn-flank.is-tray-action .arena-fab-action-title:only-child { white-space:normal; line-height:1.05; }
 .arena-fab-dock .sn-flank.is-tray-action .arena-fab-action-sub {
   font-size:.72em; font-weight:700; opacity:.82;
 }

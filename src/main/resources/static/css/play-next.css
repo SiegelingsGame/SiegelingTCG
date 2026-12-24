@@ -1630,26 +1630,48 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
 
 @media (max-width: 767px) and (orientation: portrait) {
     :root:has(body.gameplay-active:not(.mulligan-active)) {
-        --sn-fab-bottom: calc(20px + var(--device-safe-bottom));
+        /* Two lines of guidance sit under the flanks. On a phone with a home
+           bar they use most of its inset, so the board gives up no height. */
+        --adh-h: 36px;
+        --adh-bottom: max(2px, calc(var(--device-safe-bottom) - 20px));
+        /* 5px clears the ring the FAB draws outside its circle. */
+        --sn-fab-bottom: calc(var(--adh-bottom) + var(--adh-h) + 5px);
     }
 
     /* Shown with a docked tray too: the Card Preview's guidance reads here. */
     body.gameplay-active:not(.arena-fab-menu-open) .arena-dock-hint:not([hidden]),
     body.gameplay-active.arena-fab-tray-open .arena-dock-hint:not([hidden]) {
-        display: block;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        height: var(--adh-h);
         position: absolute;
         inset-inline-start: max(12px, var(--device-safe-left));
         inset-inline-end: max(12px, var(--device-safe-right));
-        bottom: calc(var(--device-safe-bottom) + 2px);
+        bottom: var(--adh-bottom);
         margin: 0;
-        color: #d3def1;
-        font-size: 11px;
-        line-height: 15px;
+        color: #eef3ff;
+        font: 600 clamp(13px, 3.7vw, 15px)/1.15 system-ui, sans-serif;
         text-align: center;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        overflow: hidden;
+        text-wrap: balance;
+        text-shadow: 0 1px 3px #000;
         pointer-events: none;
+    }
+    body.gameplay-active .arena-dock-hint.is-long:not([hidden]) {
+        display: block;
+        height: auto;
+        max-height: var(--adh-h);
+        overflow: hidden;
+        font-size: 12.5px;
+        line-height: 1.2;
+    }
+    .arena-dock-hint .adh-lead {
+        color: #ffd873;
+        font-weight: 800;
+        letter-spacing: .02em;
+        white-space: nowrap;
     }
 }
 
