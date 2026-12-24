@@ -1517,15 +1517,44 @@ body.cm-menu-open { overflow: hidden; }
 .cm-fan-btn.is-map b { color: #2b203a; font-size: 12.5px; }
 .cm-fan-btn.is-map .cm-fan-ico { color: #b3322b; text-shadow: none; }
 .cm-fan-ico svg { display: block; margin: 0 auto; }
+@media (max-width: 389px) { .cm-fan-btn b { letter-spacing: -.02em; } }
+@media (max-width: 350px) { .cm-fan-btn b { text-transform: none; font-size: 9px; letter-spacing: -.05em; } }
 @media (max-width: 350px) { .cm-fan:has(.is-map) .cm-fan-btn:not(.is-map) { min-height: 59px; } }
-/* A phone on its side has height for three rows, not four. */
+/* A phone on its side: the map's row and two of four. */
 @media (orientation: landscape) and (max-height: 480px) {
-  .cm-fan:has(.is-map) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .cm-fan:has(.is-map) { gap: 5px; }
   .cm-fan:has(.is-map) .cm-fan-btn { min-height: 50px; gap: 3px; padding: 6px 1px 4px; }
-  .cm-fan:has(.is-map) .cm-fan-btn:not(.is-map) b { letter-spacing: -.01em; text-transform: none; font-size: 10px; }
   .cm-fan .cm-fan-btn.is-map { min-height: 44px; padding: 2px; }
-  .cm-fan-btn.is-akhar + .cm-fan-btn.is-map { grid-column: span 5; }
 }
+
+/* SiegelinQ: both tabs, and the step that picks who gets an item, keep one height so the tray never jumps. */
+.cm-tray:is([data-tray-panel="siegelinq"], [data-tray-panel="items"], [data-tray-panel="give"]) { height: clamp(390px, 58dvh, 620px); }
+.cm-linq-hint { margin: 0 0 8px; text-align: center; font-size: 12px; line-height: 1.35; color: var(--cm-muted); }
+.cm-linq-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; }
+.cm-linq-mon { position: relative; min-width: 0; }
+.cm-linq-open { width: 100%; height: 100%; display: grid; justify-items: center; gap: 2px; padding: 12px 4px 6px; border-radius: 12px; font-family: inherit; color: var(--cm-ink); cursor: pointer;
+  border: 1px solid var(--cm-line); background: linear-gradient(180deg, color-mix(in srgb, var(--cm-el-c, #888) 26%, transparent), rgba(11,12,47,.5)); }
+.cm-linq-mon:has(.cm-linq-star.is-on) .cm-linq-open { border-color: #ffc95a; }
+.cm-linq-mon .cm-fig { width: 62px; height: 52px; margin: 0; }
+.cm-linq-mon b { max-width: 100%; font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-linq-mon i { min-height: 13px; font: 700 11px/13px system-ui, sans-serif; color: #ffc95a; }
+.cm-linq-el { position: absolute; top: 6px; left: 6px; width: 15px; height: 15px; }
+/* A thumb-sized target around a small star in the corner. */
+.cm-linq-star { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 4px 6px; display: flex; justify-content: flex-end; align-items: flex-start;
+  border: 0; border-radius: 12px; background: none; color: rgba(255,230,163,.75); font: 400 20px/1 system-ui, sans-serif; cursor: pointer; }
+.cm-linq-star.is-on { color: #ffc95a; text-shadow: 0 0 8px rgba(255,201,90,.7); }
+.cm-linq-open:focus-visible, .cm-linq-star:focus-visible { outline: 2px solid #ffc95a; outline-offset: -2px; }
+.cm-tray button.cm-item { width: 100%; min-height: 52px; font-family: inherit; color: var(--cm-ink); text-align: left; }
+.cm-tray .cm-item em { flex: none; padding-left: 8px; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 480px) {
+  .cm-tray:is([data-tray-panel="siegelinq"], [data-tray-panel="items"], [data-tray-panel="give"]) { height: auto; }
+  .cm-tray:is([data-tray-panel="siegelinq"], [data-tray-panel="items"]) .cm-eyebrow, .cm-tray[data-tray-panel="siegelinq"] .cm-linq-hint { display: none; }
+  .cm-linq-mon .cm-fig { width: 48px; height: 38px; }
+  .cm-linq-open { padding: 9px 4px 4px; }
+}
+
+/* Three tabs have to fit the narrowest tray. */
+.cm-tab { min-width: min(84px, 21vw); padding-inline: clamp(6px, 2.6vw, 14px); }
 
 /* Panels inside the narrower tray. */
 .cm-tray .cm-mon-grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
