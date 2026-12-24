@@ -661,17 +661,14 @@
   function line(g, pts, dy) { g.beginPath(); pts.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0], p[1] + (dy || 0)); }); }
 
   /**
-   * Paint the still page into `g` (CSS pixels). `blank(id)` says which realms are still sealed, `box(id)` is each
-   * place's landmark and label rectangle, which scenery keeps clear of.
+   * The empty book: covers, page stack and a torn page of open water. Leaves the page clipped, for a caller to add its
+   * shores and then restore(). The regional pages (campaign-region-map-art.js) are leaves of this same book.
    */
-  function paintGround(g, L, dpr, blank, box) {
-    var u = L.u, b = L.book, C = cells(L), order = PLACES.map(function (p) { return p.id; }).sort(function (a, c) { return L.at[a].y - L.at[c].y; });
-    var roads = roadPoints(L), trails = trailPoints(L), i, j;
-    function soft(blur, y, a, x) { g.shadowColor = 'rgba(24,14,36,' + a + ')'; g.shadowBlur = blur * u * dpr; g.shadowOffsetX = (x == null ? 3 : x) * u * dpr; g.shadowOffsetY = y * u * dpr; }
-
+  function openBook(g, L, dpr) {
+    var u = L.u, b = L.book, i;
     // The book: cover boards, a block of pages, then the open spread.
     g.save();
-    soft(16, 9, .6, 0); g.fillStyle = '#7e2f2c'; round(g, b.x - 6 * u, b.y - 4 * u, b.w + 12 * u, b.h + 16 * u, 6 * u); g.fill(); g.restore();
+    g.shadowColor = 'rgba(24,14,36,.6)'; g.shadowBlur = 16 * u * dpr; g.shadowOffsetY = 9 * u * dpr; g.fillStyle = '#7e2f2c'; round(g, b.x - 6 * u, b.y - 4 * u, b.w + 12 * u, b.h + 16 * u, 6 * u); g.fill(); g.restore();
     g.strokeStyle = 'rgba(255,205,120,.55)'; g.lineWidth = 1 * u; round(g, b.x - 4 * u, b.y - 2 * u, b.w + 8 * u, b.h + 12 * u, 5 * u); g.stroke();
     for (i = 7; i >= 0; i--) { g.fillStyle = i % 2 ? '#d8c198' : '#fff3d6'; round(g, b.x - .3 * i * u, b.y, b.w + .6 * i * u, b.h + i * 1.05 * u, 4 * u); g.fill(); }
     var sea = g.createLinearGradient(0, b.y, 0, b.y + b.h);
@@ -699,6 +696,33 @@
       g.fillStyle = mix(mix('#6d93c4', '#2f8ba0', clamp(i / 14, 0, 1)), i % 2 ? '#ffffff' : '#0c4a63', .07 + hash(i + 8) * .06); g.fill(); g.restore();
       g.strokeStyle = 'rgba(235,250,250,.32)'; g.lineWidth = .7 * u; g.stroke();
     }
+  }
+  /** Last on every page: the crease, one lamp and the tooth of the paper. */
+  function closeBook(g, L) {
+    var u = L.u, b = L.book;
+    // The spine: the page dips into it, and the light catches the far side.
+    var mid = b.x + b.w / 2, sp = g.createLinearGradient(mid - 20 * u, 0, mid + 20 * u, 0);
+    sp.addColorStop(0, 'rgba(43,25,58,0)'); sp.addColorStop(.47, 'rgba(43,25,58,.17)'); sp.addColorStop(.5, 'rgba(43,25,58,.3)'); sp.addColorStop(.53, 'rgba(255,250,230,.24)'); sp.addColorStop(1, 'rgba(255,250,230,0)');
+    g.fillStyle = sp; g.fillRect(mid - 20 * u, b.y, 40 * u, b.h);
+
+    // One lamp, upper left, over the whole page; then the tooth of the paper.
+    g.save(); g.globalCompositeOperation = 'soft-light';
+    var lamp = g.createRadialGradient(b.x + b.w * .26, b.y + b.h * .16, 0, b.x + b.w * .4, b.y + b.h * .45, Math.max(b.w, b.h) * .85);
+    lamp.addColorStop(0, 'rgba(255,240,196,.72)'); lamp.addColorStop(.5, 'rgba(255,240,196,.05)'); lamp.addColorStop(1, 'rgba(34,16,62,.6)');
+    g.fillStyle = lamp; g.fillRect(b.x, b.y, b.w, b.h); g.restore();
+    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .34; g.fillStyle = g.createPattern(grain(), 'repeat'); g.fillRect(b.x - 6 * u, b.y - 4 * u, b.w + 12 * u, b.h + 16 * u); g.restore();
+  }
+
+  /**
+   * Paint the still page into `g` (CSS pixels). `blank(id)` says which realms are still sealed, `box(id)` is each
+   * place's landmark and label rectangle, which scenery keeps clear of.
+   */
+  function paintGround(g, L, dpr, blank, box) {
+    var u = L.u, b = L.book, C = cells(L), order = PLACES.map(function (p) { return p.id; }).sort(function (a, c) { return L.at[a].y - L.at[c].y; });
+    var roads = roadPoints(L), trails = trailPoints(L), i, j;
+    function soft(blur, y, a, x) { g.shadowColor = 'rgba(24,14,36,' + a + ')'; g.shadowBlur = blur * u * dpr; g.shadowOffsetX = (x == null ? 3 : x) * u * dpr; g.shadowOffsetY = y * u * dpr; }
+
+    openBook(g, L, dpr);
     // Shallows, then foam, round every shore.
     order.forEach(function (id) { trace(g, C[id].pts, 0, 5 * u); g.lineJoin = 'round'; g.strokeStyle = 'rgba(150,226,220,.34)'; g.lineWidth = 17 * u; g.stroke(); });
     order.forEach(function (id) { trace(g, C[id].pts, 0, 5 * u); g.strokeStyle = 'rgba(222,250,240,.5)'; g.lineWidth = 7.5 * u; g.stroke(); });
@@ -737,17 +761,7 @@
     boats(g, L, dpr, C, order, box);
     clouds(g, L, dpr);
 
-    // The spine: the page dips into it, and the light catches the far side.
-    var mid = b.x + b.w / 2, sp = g.createLinearGradient(mid - 20 * u, 0, mid + 20 * u, 0);
-    sp.addColorStop(0, 'rgba(43,25,58,0)'); sp.addColorStop(.47, 'rgba(43,25,58,.17)'); sp.addColorStop(.5, 'rgba(43,25,58,.3)'); sp.addColorStop(.53, 'rgba(255,250,230,.24)'); sp.addColorStop(1, 'rgba(255,250,230,0)');
-    g.fillStyle = sp; g.fillRect(mid - 20 * u, b.y, 40 * u, b.h);
-
-    // One lamp, upper left, over the whole page; then the tooth of the paper.
-    g.save(); g.globalCompositeOperation = 'soft-light';
-    var lamp = g.createRadialGradient(b.x + b.w * .26, b.y + b.h * .16, 0, b.x + b.w * .4, b.y + b.h * .45, Math.max(b.w, b.h) * .85);
-    lamp.addColorStop(0, 'rgba(255,240,196,.72)'); lamp.addColorStop(.5, 'rgba(255,240,196,.05)'); lamp.addColorStop(1, 'rgba(34,16,62,.6)');
-    g.fillStyle = lamp; g.fillRect(b.x, b.y, b.w, b.h); g.restore();
-    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .34; g.fillStyle = g.createPattern(grain(), 'repeat'); g.fillRect(b.x - 6 * u, b.y - 4 * u, b.w + 12 * u, b.h + 16 * u); g.restore();
+    closeBook(g, L);
     return C;
   }
   function round(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -999,6 +1013,9 @@
   window.CampaignPaperMapArt = {
     PLACES: PLACES, STOCK: STOCK, INK: INK, CARD: CARD, layout: layout, sizeOf: sizeOf, landmark: landmark, sticker: sticker, silhouette: silhouette,
     paintGround: paintGround, route: route, pieces: PIECES, canvas: canvas,
+    /** The paper tools, shared with the regional pages so both are cut by the same hand. */
+    kit: { pen: pen, scenery: scenery, SCENERY: SCENERY, GROWS: GROWS, stock: stock, dress: dress, openBook: openBook, closeBook: closeBook, clouds: clouds, trace: trace, inside: inside, spline: spline, round: round,
+      cutout: cutout, unpaint: unpaint, glyph: glyph, mix: mix, alpha: alpha, hash: hash, clamp: clamp },
     /** Drop cached scenery; Safari holds canvas memory until the size goes to zero. */
     release: function () { Object.keys(sprites).forEach(function (k) { sprites[k].width = sprites[k].height = 1; }); sprites = {}; spriteScale = 0; }
   };

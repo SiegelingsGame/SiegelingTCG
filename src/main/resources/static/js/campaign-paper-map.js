@@ -8,6 +8,9 @@
  * requests, so the server's own rules stay the only rules: a sealed realm offers no travel, and the server's sentence is
  * shown when it refuses. The art lives in campaign-paper-map-art.js.
  *
+ * Tapping a place chooses it and opens its regional page (campaign-region-map.js), a second leaf in the same sheet. This file
+ * still owns the slip, the dock and travel there; Back folds the page and returns here with the place still chosen.
+ *
  * Two canvases (the still page, and the pop-ups that can move) under fourteen real buttons. Nothing is drawn while
  * nothing moves. Godot: a CanvasLayer with one baked TextureRect, fourteen hinged Sprite2Ds and a Button per place.
  */
@@ -15,6 +18,7 @@
   'use strict';
   var Art = window.CampaignPaperMapArt;
   if (!Art) return;
+  var Region = window.CampaignRegionMap || null, skipping = false;
 
   var STORE_KEY = 'sieglingsPaperMap';
   var HUBS = { sanctuary: 'Sanctuary City', wildlands: 'The Wildlands' };
@@ -25,7 +29,7 @@
     ice: 'Frostveil lies north of the crossroads.', wind: 'Zephyr Reach lies west of the crossroads.',
     fire: 'Emberfall lies east of the crossroads.', earth: 'For Rootwild, take the south-east fork below the crossroads.'
   };
-  var UNFOLD_MS = 850, CHANGE_MS = 620, TRAVEL_MS = 1100, SLOW_MS = 12000;
+  var UNFOLD_MS = 850, CHANGE_MS = 620, TRAVEL_MS = 1100, SLOW_MS = 12000, SINK_MS = 210;
 
   var hooks = null, dom = null, view = null, memory = null, opened = false, opener = null, selected = null;
   var viaFan = false, failed = false, trip = null, frame = 0, clips = [], timers = [], bob = null, bobArt = null, watcher = null, pops = {}, popsKey = '', shotKey = '';
@@ -44,7 +48,8 @@
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { /* private mode: this visit only */ }
     var fresh = !saved || saved.token !== token;
     memory = { token: token, visited: !fresh && Array.isArray(saved.visited) ? saved.visited : [],
-      seen: !fresh && saved.seen && typeof saved.seen === 'object' ? saved.seen : null, unfolded: !!(saved && saved.unfolded) };
+      seen: !fresh && saved.seen && typeof saved.seen === 'object' ? saved.seen : null, unfolded: !!(saved && saved.unfolded),
+      pages: !fresh && Array.isArray(saved.pages) ? saved.pages : [] };   // regional pages opened before: they open faster
     return memory;
   }
   function keep() { try { localStorage.setItem(STORE_KEY, JSON.stringify(memory)); } catch (e) { /* stays in memory */ } }
@@ -85,7 +90,7 @@
     if (s.sigil) return 'Rallied to your banner, and its Legendary Sigil is yours.';
     if (s.rallied) return 'Rallied. Its Legendary Temple is open to you.';
     if (s.kind === 'knight') return 'Its rival is beaten. The SiegeKnight awaits.';
-    return 'Open. Its rival is waiting at the Rival Arena.';
+    return CORE[s.id] ? 'Open. Its rival waits on the Wildlands road.' : 'Open. Its rival waits in town.';
   }
   function spoken(s) {
     var bits = [s.name];
@@ -135,15 +140,19 @@
     dom.places.addEventListener('click', function (ev) {
       var b = ev.target.closest('.cpm-place');
       if (!b || trip) return;
-      var again = selected === b.dataset.place;
-      select(b.dataset.place, true);
-      // From the keyboard, a second Enter on the chosen place steps down to its action.
-      var act = dockParts()[2];
-      if (again && ev.detail === 0 && act) act.focus();
+      select(b.dataset.place, false);
+      turnTo(b.dataset.place, ev.detail === 0);
     });
-    dom.quest.addEventListener('click', function () { var id = view && view.goal && view.goal.id; if (id && !trip) { select(id, true); dom.buttons[id].focus(); } });
+    dom.quest.addEventListener('click', function () {
+      var id = view && view.goal && view.goal.id;
+      if (!id || trip) return;
+      if (inside()) { if (Region.id() === id) { var next = view.nextSpot; if (next) spot(next, false, false); return; } shutPage(); }
+      select(id, true); dom.buttons[id].focus();
+    });
     // Any tap hurries whatever is moving.
-    root.addEventListener('pointerdown', hurry, true);
+    // The tap that skips the covers is only that: it must not also open whatever page lay under the finger.
+    root.addEventListener('pointerdown', function () { skipping = !dom.doors.hidden; hurry(); }, true);
+    root.addEventListener('click', function (ev) { if (skipping && ev.detail) ev.stopPropagation(); skipping = false; }, true);
     document.addEventListener('keydown', function (ev) { if (opened && !shieldOpen()) keys(ev); });
     if (window.ResizeObserver) { watcher = new ResizeObserver(function () { if (opened) refit(); }); watcher.observe(dom.sheet); watcher.observe(dom.q('.cpm-shot')); }
     else window.addEventListener('resize', function () { if (opened) refit(); });
@@ -160,16 +169,20 @@
   function shieldOpen() { var r = document.querySelector('.sn-root'); return !!r && r.dataset.state !== 'closed'; }
 
   function keys(ev) {
+    if (ev.key === 'Escape' && inside() && !trip) { ev.preventDefault(); ev.stopPropagation(); turnBack(); return; }
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (trip) hurry(); if (!trip || trip.slow) close(); return; }
     if (ev.key === 'Tab') {
       var stops = Array.prototype.slice.call(dom.root.querySelectorAll('button')).concat(dockParts()).filter(function (b) { return b && !b.disabled && b.getClientRects().length; });
       var i = stops.indexOf(document.activeElement);
+      // On the page itself, not yet on a landmark: the first Tab goes to the first one.
+      if (i < 0 && document.activeElement && document.activeElement.classList.contains('crm-spots')) i = stops.findIndex(function (b) { return b.classList.contains('crm-spot') || b.matches('[data-dock-left]'); }) - (ev.shiftKey ? 0 : 1);
       // Set by hand: the shield comes after the page in the document, but between the flanks on screen.
       ev.preventDefault();
       stops[(i + (ev.shiftKey ? -1 : 1) + stops.length + (i < 0 && ev.shiftKey ? 1 : 0)) % stops.length].focus();
       return;
     }
     var way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key];
+    if (way && inside() && !trip) { ev.preventDefault(); Region.step(way); return; }
     var from = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.place;
     if (!way || !from || !view || trip) return;
     ev.preventDefault();
@@ -237,6 +250,7 @@
   function close(quiet) {
     if (!opened || (trip && !trip.over && !trip.slow)) return;
     opened = false;
+    shutPage();
     cancelAnimationFrame(frame); frame = 0; clips = [];
     timers.forEach(clearTimeout); timers = [];
     dom.doors.hidden = true;
@@ -282,6 +296,7 @@
   // ---- Fitting and painting -----------------------------------------------------------------------------
 
   function refit() {
+    if (inside()) { Region.refit(); if (selected && shotKey !== shotSize()) redrawShot(); return; }   // the world is fitted when it is next seen
     var w = Math.floor(dom.sheet.clientWidth), h = Math.floor(dom.sheet.clientHeight);
     if (w < 40 || h < 40 || !view) return;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -316,7 +331,7 @@
     if (pk !== popsKey) { pops = {}; popsKey = pk; bobArt = null; }
     nextFlag();
     reroute();
-    if (selected && shotKey !== shotSize()) shot(view.places[selected]);
+    if (selected && shotKey !== shotSize()) redrawShot();
     paint();
   }
   /** Hangs the goal's flag under its name, or failing that beside it or in its doorway: the first spot that hides no name and no mark. */
@@ -374,18 +389,20 @@
 
   /** One frame of the stage. With no clip running this is the final pose, and nothing asks for another. */
   function paint(now) {
-    if (!view || !view.L || !opened) return;
-    var g = dom.stage.getContext('2d'), L = view.L, d = view.dpr, u = L.u, change = clip('change'), rise = clip('unfold'), wob = clip('wobble'), go = clip('travel') || (trip && trip.route && { p: 1, route: trip.route });   // landed, waiting for the server
+    if (!view || !view.L || !opened || covered()) return;
+    var g = dom.stage.getContext('2d'), L = view.L, d = view.dpr, u = L.u, change = clip('change'), rise = clip('unfold'), wob = clip('wobble'), sink = clip('sink') || view.sunk, go = clip('travel') || (trip && trip.route && { p: 1, route: trip.route });   // landed, waiting for the server
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, L.w, L.h);
     var goal = view.goal && view.places[view.goal.id];
     // Not while the covers are shut: the light would leak out beside them.
-    if (goal && (!rise || rise.p > .8)) { g.save(); g.globalAlpha = rise ? (rise.p - .8) * 5 : 1; lamp(g, L, goal.id); g.restore(); }
-    if (selected && !go) wayTo(g, L);
+    if (goal && !sink && (!rise || rise.p > .8)) { g.save(); g.globalAlpha = rise ? (rise.p - .8) * 5 : 1; lamp(g, L, goal.id); g.restore(); }
+    if (selected && !go && !sink) wayTo(g, L);
     var marks = [];
     Art.PLACES.map(function (p) { return p.id; }).sort(function (a, b) { return L.at[a].y - L.at[b].y; }).forEach(function (id, n) {
       var s = view.places[id], a = L.at[id], w = Art.sizeOf(id, L), x = a.x, y = a.y + w * .12, up = 1, fresh = change && change.ids.indexOf(id) >= 0 ? change.p : 1;
       if (rise) up = spring((rise.p * 1.5 - n * .045 - .2) / .55);
+      // A regional page is opening or shutting: its own landmark is over there, the rest lie down or get up.
+      if (sink) { if (sink.id === id) return; up = sink.back ? spring(sink.p) : 1 - clamp01(sink.p * 1.1); }
       if (up <= .02) return;
       var was = fresh < 1 ? String(change.before[id]) : '', opening = was.indexOf('sealed') === 0;
       if (s.kind === 'sealed') {
@@ -402,7 +419,7 @@
     // After every landmark, so no neighbour's roof can hide what the player has won.
     marks.forEach(function (draw) { draw(); });
     if (go) journey(g, L, go);
-    else standing(g, L, rise ? clamp01(rise.p * 3 - 2) : 1);
+    else standing(g, L, sink ? (sink.back ? sink.p : 1 - sink.p) : rise ? clamp01(rise.p * 3 - 2) : 1);
   }
   /** What a realm has given up, in two fixed places: rival's pennant or realm's banner on the left, Sigil on the right. */
   function marksOf(g, s, x, y, w, up, was, fresh) {
@@ -482,6 +499,7 @@
   }
   /** Finish every running clip now. */
   function hurry() {
+    if (inside()) Region.hurry();
     if (!clips.length) return;
     var over = clips; clips = []; cancelAnimationFrame(frame); frame = 0;
     dom.doors.hidden = true; dom.root.classList.remove('is-unfolding');
@@ -496,6 +514,97 @@
     play({ kind: 'unfold', ms: UNFOLD_MS, done: function () { dom.doors.hidden = true; dom.root.classList.remove('is-unfolding'); } });
   }
 
+  // ---- Regional pages ---------------------------------------------------------------------------------------------
+
+  function inside() { return !!(Region && Region.isOpen()); }
+  /** A page lies flat over the world map and nothing of the world shows, so nothing of it is drawn. */
+  function covered() { return dom.root.classList.contains('is-covered'); }
+  function cover() { view.sunk = null; clips = clips.filter(function (c) { return c.kind !== 'sink'; }); dom.root.classList.add('is-covered'); }
+  /** Where the tapped landmark stands, and its cutout: the page grows out of it, and shrinks home to it. */
+  function island(id) {
+    var s = view.places[id], a = view.L.at[id], w = Art.sizeOf(id, view.L), sealed = s.kind === 'sealed', art = pop(id, sealed ? 'blank' : s.rallied ? 'lit' : 'open');
+    return { x: a.x, y: a.y + w * .12, w: w, art: art, dpr: view.dpr };
+  }
+  /** The one landmark the story points at inside this place, when the run says so plainly. */
+  function nextSpot(s) {
+    if (!s.next || s.hub) return null;
+    return s.rallied ? (s.temple && s.temple.templeName && !s.sigil ? 'temple' : 'knight') : s.rival && (view.run.rosterCards || []).length ? 'knight' : null;
+  }
+  /** Open the page behind a place. The slip and the dock are already about it, so Travel works from the first frame. */
+  function turnTo(id, byKey) {
+    if (!Region || !view || !view.L || inside()) return;
+    hurry();
+    var s = view.places[id], m = recall(view.run.token), known = m.pages.indexOf(id) >= 0, o = { sheet: dom.sheet, id: id, name: s.name, from: island(id), first: !known, calm: calm() };
+    view.nextSpot = null;
+    o.onPick = function (key, byKey, again) { spot(key, byKey, again); };
+    if (!known) { m.pages.push(id); keep(); }
+    dom.root.classList.add('is-region');
+    dom.q('#cpmTitle').textContent = s.name;
+    o.onSettled = cover;   // until then the bare islands lie under the unfolding sheet
+    // Sealed: the page is told its name and nothing else, so nothing of the run can end up on it.
+    if (s.kind === 'sealed') Region.seal(o);
+    else {
+      o.run = view.run; o.next = view.nextSpot = nextSpot(s); o.bob = bobSprite; o.where = hooks.where;
+      o.onArt = function () { if (Region.chosen()) redrawShot(); };
+      Region.enter(o);
+    }
+    dom.places.hidden = true;
+    if (!o.calm) { play({ kind: 'sink', id: id, ms: SINK_MS }); view.sunk = { id: id, p: 1 }; }   // folded, and it stays so once the clip has run
+    paint();   // now, not next frame: the tapped landmark must never be seen twice
+    Region.focus(byKey);
+    hooks.dock();
+  }
+  /** Back: the page folds into its island, and the world map stands up round it with the same place chosen. */
+  function turnBack() {
+    if (!inside() || Region.leaving()) return;
+    var id = Region.id(), still = calm();
+    // The phone was turned while the page was open: the old world drawing no longer fits, so there is nothing to fold into.
+    if (view.L.w !== Math.floor(dom.sheet.clientWidth) || view.L.h !== Math.floor(dom.sheet.clientHeight)) { shutPage(); select(id, false); dom.buttons[id].focus({ preventScroll: true }); return; }
+    Region.hurry();
+    dom.root.classList.remove('is-covered');
+    Region.leave({ from: island(id), calm: still, done: function () { uncover(); dom.buttons[id].focus({ preventScroll: true }); } });
+    if (!still) play({ kind: 'sink', id: id, back: true, ms: 240 });
+    select(id, false);
+  }
+  function uncover() {
+    dom.places.hidden = false;
+    dom.root.classList.remove('is-region', 'is-covered');
+    dom.q('#cpmTitle').textContent = 'World Map';
+    clips = clips.filter(function (c) { return c.kind !== 'sink'; });
+    view.nextSpot = view.sunk = null;
+    if (opened) { refit(); hooks.dock(); }
+  }
+  /** Straight back to the world, with no folding: something else is about to happen. */
+  function shutPage() { if (!inside()) return; Region.drop(); uncover(); }
+
+  /** A landmark was tapped, or the open ground between them (null). */
+  function spot(key, byKey, again) {
+    if (!inside() || trip) return;
+    if (again && byKey) { var act = dockParts()[2]; if (act) { act.focus(); return; } }
+    var p = Region.choose(key, !calm());
+    if (!p) { select(selected, false); return; }
+    dom.slip.classList.add('is-plain'); dom.slip.classList.remove('is-error');
+    dom.q('.cpm-words h3').textContent = p.name;
+    dom.q('.cpm-kind').textContent = p.what + (key === view.nextSpot ? ' · your next goal' : '');
+    dom.q('.cpm-status').textContent = p.line;
+    dom.q('.cpm-track').hidden = true;
+    failed = false;
+    hooks.dock();
+    redrawShot();
+  }
+  function redrawShot() {
+    if (inside() && Region.chosen()) spotShot(Region.chosen()); else shot(view.places[selected]);
+  }
+  function spotShot(key) {
+    shotKey = shotSize();
+    var c = dom.q('.cpm-shot'), w = c.clientWidth || 84, h = c.clientHeight || 84, d = Math.min(2, window.devicePixelRatio || 1), g = c.getContext('2d'), art;
+    c.width = Math.round(w * d); c.height = Math.round(h * d);
+    art = Region.shot(key, w * .84, h * .8, d);
+    if (!art) return;
+    g.shadowColor = 'rgba(43,25,58,.4)'; g.shadowBlur = 5 * d; g.shadowOffsetX = 2 * d; g.shadowOffsetY = 3 * d;
+    g.drawImage(art.canvas, w * d / 2 - art.ax, h * .9 * d - art.ay);
+  }
+
   // ---- The slip ------------------------------------------------------------------------------------------------
 
   function select(id, wobble) {
@@ -503,6 +612,7 @@
     selected = id;
     Object.keys(dom.buttons).forEach(function (k) { dom.buttons[k].setAttribute('aria-pressed', String(k === id)); });
     var s = view.places[id];
+    if (inside() && Region.chosen()) Region.choose(null);
     dom.slip.style.setProperty('--cpm-el', s.hub ? '#e6b84e' : 'var(--' + s.element + ')');
     dom.slip.dataset.kind = s.kind;
     dom.slip.classList.toggle('is-plain', s.hub);
@@ -549,19 +659,22 @@
   function flanks() {
     var s = view.places[selected], far = selected !== home();
     var left = trip ? { icon: '\u2715', label: 'Close', off: !trip.slow, aria: trip.slow ? 'Close the map. Bob will still arrive.' : 'Close. Not until Bob arrives.' }
+      : inside() ? { icon: '\u2039', label: 'Back', aria: 'Back to the world map' }
       : far || viaFan ? { icon: '\u2039', label: 'Back', aria: far ? 'Back to where you are' : 'Back to SiegelinQ' } : { icon: '\u2715', label: 'Close', aria: 'Close the map' };
     var right = trip ? (clip('travel') ? { icon: '\u00BB', label: 'Skip', aria: 'Skip the journey' } : { icon: '\u2026', label: 'Travelling', idle: true, off: true, aria: 'Travelling to ' + view.places[trip.id].name })
       : failed ? { icon: '\u21BB', label: 'Try again', gold: true, aria: 'Try again: travel to ' + s.name }
       : s.go === 'travel' ? { icon: '\u21E2', label: 'Travel', gold: true, aria: 'Travel to ' + s.name }
       : s.go === 'road' ? { icon: '\u21E2', label: 'Show road', gold: true, aria: 'Show the road to ' + s.name }
       : s.go === 'none' ? { icon: '\u25C6', label: 'Sealed', idle: true, off: true, aria: s.name + ' is sealed' }
+      : inside() ? { icon: '\u25C9', label: 'You’re here', idle: true, off: true, aria: 'You are in ' + s.name + ' already' }
       : { icon: '\u2026', label: 'Pick a place', idle: true, off: true, aria: 'Pick a place on the map' };
     return { left: left, right: right };
   }
 
-  /** Left flank. One step back: from a chosen place to Bob's own, then to the fan it came from, or off the map. */
+  /** Left flank. One step back: from a regional page to the world map, from a chosen place to Bob's own, then to the fan it came from, or off the map. */
   function back() {
     if (trip) { hurry(); if (trip && trip.slow) close(); return; }
+    if (inside()) { turnBack(); return; }
     if (selected !== home()) { select(home(), false); return; }
     var fan = viaFan;
     close();
@@ -573,6 +686,7 @@
     if (trip) { hurry(); return; }
     if (!view || !selected) return;
     var s = view.places[selected], run = view.run;
+    if (s.go === 'stay' && inside()) { say('You are here. Go back to the world map to pick another place.'); return; }
     if (s.go === 'stay') { say('Tap a place on the map to see the way there.'); return; }
     if (s.go === 'none') { say(statusWords(s, run)); return; }
     if (s.go === 'road') {
@@ -581,6 +695,7 @@
       if (hooks.banner) hooks.banner(words);
       return;
     }
+    if (inside()) { var held = dom.sheet.contains(document.activeElement); shutPage(); select(s.id, false); if (held) dom.buttons[s.id].focus({ preventScroll: true }); }   // the hop is drawn on the world map
     var mine = trip = { id: s.id, run: null, moved: false, over: false, slow: false };
     failed = false;
     dom.root.classList.add('is-travelling');
@@ -619,8 +734,9 @@
   var api = window.CampaignPaperMap = {
     /**
      * @param {{getRun: function, blocked: function, objective: function, travel: function, arrive: function,
-     *   dock: function, openFan: function, onOpen: function, onClose: function, banner: function}} opts
+     *   dock: function, where: function, openFan: function, onOpen: function, onClose: function, banner: function}} opts
      *   blocked(): '' when the map may open, true when it may not, or a sentence for Bob to say.
+     *   where(): Bob's spot as { id, x, y }, x and y as shares of the area, for the page of the place he is in.
      *   dock(): repaint the flanks from flanks(). openFan(): show the SiegelinQ fan.
      *   travel(id): a promise of the run after moving. arrive(id, run): put Bob there.
      */

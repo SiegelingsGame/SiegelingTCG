@@ -1,0 +1,19 @@
+/* A regional page of the Adventure world map (js/campaign-region-map.js). It lies in the atlas's own sheet
+   (css/campaign-paper-map.css), so the header, the slip and the dock stay exactly where they are. */
+.crm { position: absolute; inset: 0; overflow: hidden; }
+.crm[hidden] { display: none; }
+.crm-ground, .crm-stage { position: absolute; left: 0; top: 0; display: block; pointer-events: none; transform-origin: 50% 50%; }
+.crm.is-moving .crm-ground { will-change: transform, opacity; }
+.crm-spots { position: absolute; inset: 0; }
+.crm-spots:focus { outline: none; }
+.crm-spots:focus-visible { outline: 3px solid #fff8e6; outline-offset: -5px; }
+.crm-spot { position: absolute; display: block; padding: 0; margin: 0; border: 0; border-radius: 12px; background: none; }
+/* Names here may take two lines. Where they break is decided with the layout, so the box and the words always agree. */
+.crm .crm-tag { bottom: auto; padding: .24em .5em .28em; white-space: pre; text-align: center; line-height: 1.08; rotate: 0deg; }
+.crm .crm-tag::before { display: none; }
+.crm-spot[data-kind="gate"] .crm-tag { background: var(--cpm-ink); color: #fff8e6; }
+.crm-spot[data-kind="temple"] .crm-tag, .crm-spot[data-kind="knight"] .crm-tag, .crm-spot[data-kind="arena"] .crm-tag { background: #ffe9a8; }
+.crm-spot[aria-pressed="true"] .crm-tag { background: #ffd45e; color: var(--cpm-ink); box-shadow: 0 0 0 2.5px #fff8e6, 0 3px 8px rgba(30, 14, 44, .55); z-index: 1; }
+.cpm .crm-spot:focus-visible { outline: 3px solid #fff8e6; outline-offset: 0; box-shadow: 0 0 0 6px var(--cpm-ink); z-index: 2; }
+@media (hover: hover) { .crm-spot:hover .crm-tag { background: #fff; color: var(--cpm-ink); } .crm-spot[aria-pressed="true"]:hover .crm-tag { background: #ffd45e; } }
+.crm .crm-next { left: 50%; translate: -50% 0; }
