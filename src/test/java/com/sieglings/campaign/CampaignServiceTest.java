@@ -395,32 +395,34 @@ class CampaignServiceTest {
         assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "sanctuary"), "at the forge");
         campaign.enterLand(run.token, "fire");
         campaign.visitRoom(run.token, "fire-shop");
-        assertEquals(List.of("fire"), mapsOffered(run));
+        assertEquals(List.of("fire", "cinder-maw"), mapsOffered(run));
         assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "sanctuary"), "in another town");
+        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "wildlands"), "only Sunleaf sells it");
         campaign.buyMap(run.token, "fire");
         assertEquals(Set.of("fire"), run.maps);
         assertEquals(100 - 10, run.gold);
     }
 
     @Test
-    void sealedOrUnvisitedMapsAreNeverOffered() {
+    void theWildlandsAndCaveMapsAreSoldBeforeTheFirstVisit() {
         CampaignRun run = atProvisions();
         run.gold = 100;
-        assertEquals(List.of("sanctuary"), mapsOffered(run));
-        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "wildlands"));
-        assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "hollow-gaze"));
-        campaign.setArea(run.token, "wildlands");
-        campaign.setArea(run.token, "sanctuary");
-        campaign.visitRoom(run.token, "provisions");
-        assertEquals(List.of("sanctuary", "wildlands"), mapsOffered(run), "the cave has not been entered");
-        campaign.setArea(run.token, "wildlands");
-        campaign.visitRoom(run.token, "hollow-gaze");
-        campaign.setArea(run.token, "sanctuary");
-        campaign.visitRoom(run.token, "provisions");
+        assertFalse(run.visitedAreas.contains("wildlands"));
+        assertFalse(run.visitedAreas.contains("hollow-gaze"));
         assertEquals(List.of("sanctuary", "wildlands", "hollow-gaze"), mapsOffered(run));
+        campaign.buyMap(run.token, "wildlands");
         campaign.buyMap(run.token, "hollow-gaze");
-        assertEquals(85, run.gold);
+        assertEquals(Set.of("wildlands", "hollow-gaze"), run.maps);
+        assertEquals(100 - 25 - 15, run.gold);
+        assertFalse(run.visitedAreas.contains("hollow-gaze"), "owning a map is not having been there");
+        assertEquals(Map.of("hollow-gaze", List.of(Map.of("id", "hollow-gaze-a", "opened", false),
+                Map.of("id", "hollow-gaze-b", "opened", false), Map.of("id", "hollow-gaze-c", "opened", false))), campaign.runView(run).get("mapChests"));
+    }
 
+    @Test
+    void sealedRealmMapsAreNeverOffered() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.gold = 100;
         // The area call takes any known id. Standing in a sealed realm still does not make its map for sale.
         assertFalse(run.unlockedLandIds.contains("undead"));
         campaign.setArea(run.token, "undead");
@@ -429,7 +431,7 @@ class CampaignServiceTest {
         assertFalse(run.visitedAreas.contains("undead"));
         String refused = assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "undead")).getMessage();
         assertEquals(refused, assertThrows(IllegalArgumentException.class, () -> campaign.buyMap(run.token, "no-such-place")).getMessage());
-        assertEquals(85, run.gold);
+        assertEquals(100, run.gold);
     }
 
     @Test

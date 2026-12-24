@@ -338,7 +338,7 @@ public class CampaignService {
             requireWalking(run);
             CampaignPlaces.MapStock map = CampaignPlaces.maps(run.interior).stream()
                     .filter(entry -> entry.areaId().equals(areaId)).findFirst().orElse(null);
-            // One answer for "not here" and "not yet", so asking for a sealed place's map says nothing about it.
+            // One answer for "not here" and "sealed", so asking for a sealed realm's map says nothing about it.
             if (map == null || !mapAllowed(run, areaId)) throw new IllegalArgumentException("This shop does not sell that map.");
             if (run.maps.contains(areaId)) throw new IllegalArgumentException("You already have that map.");
             if (run.gold < map.price()) throw new IllegalArgumentException("You do not have enough campaign gold.");
@@ -350,9 +350,9 @@ public class CampaignService {
         }
     }
 
-    /** Only a place Bob has been in, and never a sealed realm. */
+    /** Never a sealed realm. The Wildlands and the caves are for sale before Bob has been there: that is when a map helps. */
     private static boolean mapAllowed(CampaignRun run, String areaId) {
-        return run.visitedAreas.contains(areaId) && !sealedLand(run, areaId);
+        return !sealedLand(run, areaId);
     }
 
     private static boolean sealedLand(CampaignRun run, String areaId) {

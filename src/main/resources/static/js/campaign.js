@@ -520,11 +520,20 @@
         var run = state.run, screen = document.body.dataset.screen, ow = state.overworld;
         if (!run || !ow || (screen !== 'world' && screen !== 'land') || state.busy || menuOpen() || state.chapterPage || !PaperMap.phaseAllows(run)) return true;
         // Travelling would drop Bob out of the room, and lose a village save, without a word.
-        if (ow.active && run.interior) return 'Step outside to read the map.';
+        // A cave has a map of its own, so there it opens, and campaign-paper-map.js keeps travel shut until Bob is out.
+        if (ow.active && run.interior && !(ow.area && ow.area.cave)) return 'Step outside to read the map.';
         return !ow.active;   // a talk, a cutscene or an ambush has the stage
       },
       objective: mapObjective,
-      where: function () { var ow = state.overworld, a = ow && ow.area, p = ow && ow.player; return a && p && !a.indoor ? { id: a.id, x: p.x / a.width, y: p.y / a.height } : null; },
+      where: function () {
+        var ow = state.overworld, a = ow && ow.area, p = ow && ow.player;
+        if (!a || !p || a.indoor && !a.cave) return null;
+        if (window.CampaignWalked) window.CampaignWalked.step(ow.token, a, p.x, p.y);   // the ground under him is on the map he opens
+        return { id: a.id, x: p.x / a.width, y: p.y / a.height, px: p.x, py: p.y, facing: p.facing, near: (a.actors || []).filter(function (n) { return !n.portal && !n.doorway && !n.villageGate && n.act !== 'cave-chest'; }).map(function (n) {
+          var at = ow.actorPosition(n); return { name: n.label, kind: n.card ? 'wild' : n.objective ? 'thing' : 'person', x: at.x, y: at.y };
+        }).filter(function (n) { return Math.hypot(n.x - p.x, n.y - p.y) <= 280; }) };
+      },
+      flat: function () { return !(state.overworld && state.overworld.hd); },
       travel: function (id) {
         if (state.busy) return Promise.reject(new Error('One moment, then try again.'));
         state.busy = true;

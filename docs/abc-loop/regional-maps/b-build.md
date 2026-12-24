@@ -170,15 +170,41 @@ Shots: eight `*-rallied-390x844.webp` and `*-rallied-1920x1080.webp`, `venomfen-
 |---|---|
 | `CampaignPlaces.maps(roomId)` | Sunleaf Provisions: city 10, Wildlands 25, Hollow Gaze 15. Each realm shop: its town 10, its element's cave 15 |
 | `CampaignRun.maps`, `visitedAreas` | two new sets, empty on old saves |
-| `CampaignService.buyMap`, `POST /api/campaign/room/buy-map` | `{areaId}`: right shop, visited, not sealed, not owned, enough gold; then gold, journal, save |
+| `CampaignService.buyMap`, `POST /api/campaign/room/buy-map` | `{areaId}`: right shop, not sealed, not owned, enough gold; then gold, journal, save |
 | Run view | `maps`, `visitedAreas`, `mapStock` (this counter only: allowed ones, with `owned`), `mapChests` (bought caves only: id and opened, never the contents) |
 
 - Two caves draw from Wind. Zephyr Reach sells Whisper Hollow; Hollow Gaze is only at Provisions.
-- A cave's map is for sale once Bob has been **inside** that cave. A refused sealed place gets the same words as an unknown one.
+- Corrected in Part B: maps are sold before Bob's first visit; only sealed realms are refused. A refused sealed place gets the same words as an unknown one.
 - Old saves: visited comes from the area, rooms, rallied realms, sigils, temple trials, opened chests, beaten cave trainers, village rests and the gate spar. A core realm's beaten rival is not proof, because the spar at the city gate can clear one.
 - The page joins the server's list with the device's own. `mapBought` reads `run.maps`.
-- For a core town, a cave, the city or the Wildlands a bought map changes nothing on screen until Part B draws local maps. For an Outer or Elder town it prints the region page now.
+- For a core town, a cave, the city or the Wildlands a bought map shows on its local map (Part B). For an Outer or Elder town it prints the region page now.
 
 Tests: nine in `CampaignServiceTest`, two in `CampaignStoryTablesTest`, two in `campaign-paper-map-check.cjs`; 15 server faults and 5 client faults put in, all caught. Also bought through the real page on a locally run server. `SiegeMapNavigationTest` fails now and then, also on the starting commit (1 run in 12 there).
 
 Shot: `map-shop-390x844.webp`; the four `sanctuary-*` shots are new.
+
+## Part B: local maps
+
+**How it is opened.** World map, tap a place, then the dock's right flank: choose a landmark and it reads **Local map** (**Cave map** for a cave on the Wildlands page). With nothing chosen, the page of the place Bob is in offers it too; other places still offer Travel. Back goes up one page at a time. No floating buttons. Inside a cave the map now opens, on that cave, and Travel is shut until Bob steps outside. Shops and hamlets still say "Step outside to read the map."
+
+| File | What |
+|---|---|
+| `js/campaign-walked.js` | walked ground: a bit a tile, per place, under the run's token; written at most every 2 s; newest three runs kept |
+| `js/campaign-local-map-art.js` | `model()` reads the place and drops what Bob does not know; `steps()` draws it (Part C can reuse both) |
+| `js/campaign-local-map.js`, `css/campaign-local-map.css` | the page: scale, names, taps, keys |
+| `js/campaign-world3d.js` | `groundPlan` lifted out of `loadArea`, and `planFor`, so map and walk share one plan. Scene fingerprints of four areas were the same before and after |
+
+- Bob sees 7 tiles in the Wildlands, 5 in a town, 4.6 in a cave, where rock blocks the view.
+- Streets behind a town's shut barriers are left off, bought or not: no road leads there.
+- Large places scroll inside the sheet and open centred on Bob or the chosen landmark. The 390 Wildlands shows about half the width at once.
+- A name with no room is left off the paper; its drawing can still be tapped and read aloud. This happens only on the bought Wildlands, at most four of them.
+- Seen from elsewhere, a town's doors read "Shop" and "House", as on its region page: the server names rooms only for the place Bob is in.
+- Opening is a short fade for now; Part C brings the camera.
+
+Checks: `tests/campaign-local-map-check.cjs`, 13 checks, all nineteen places at six sizes; 16 deliberate faults, all caught. Longest frame opening the Wildlands 30 to 36 ms in software rendering (the check itself allows 200). `campaign-region-map-check.cjs`: two expected dock labels changed on purpose, "You're here" and a landmark's "Travel" are now "Local map". No limit loosened.
+
+Found by the checks and fixed: Sanctuary's map failed to open from another place, and a town looked at before its first walk would have lost its ink at the next reload.
+
+Not checked: a real phone, Safari, or a real server run of this part.
+
+Shots: `local-*.webp`.

@@ -207,13 +207,13 @@ const checks = {
     await p.waitForFunction(() => !CampaignPaperMap.isOpen(), null, { polling: 50 });
     assert.deepEqual(t.sent, [['/api/campaign/enter-land', { landId: 'water' }]]);
     await p.waitForFunction(() => window.__walk.active && document.body.dataset.screen === 'land');
-    // Bob is here now: no second Travel, and the page says so. Back returns to the world with the choice and focus kept.
+    // Bob is here now: no second Travel; the dock offers the map of where he stands instead (tests/campaign-local-map-check.cjs). Back returns to the world with the choice and focus kept.
     await t.world(); await t.region('water');
-    assert.deepEqual(await t.flanks(), ['Back', 'You’re here idle']);
-    await p.click(GO, { force: true }); assert.equal(t.sent.length, 1); assert.match(await p.textContent('.cpm-status'), /^You are here\./);
+    assert.deepEqual(await t.flanks(), ['Back', 'Local map']); assert.match(await p.textContent('.cpm-status'), /^You are here\./);
+    await p.click(GO); assert.equal(t.sent.length, 1); await p.click(LEFT);
     await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 }); await t.region('sanctuary');
     await p.click('[data-spot=forge]');
-    assert.deepEqual([await t.title(), await t.flanks()], ['Ember & Anvil', ['Back', 'Travel']]);
+    assert.deepEqual([await t.title(), await t.flanks()], ['Ember & Anvil', ['Back', 'Local map']]);
     await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 });
     assert.deepEqual([await t.title(), await t.focus(), await p.textContent('#cpmTitle'), await p.isVisible('.cpm-places')], ['Sanctuary City', 'sanctuary', 'World Map', true]);
     assert.equal(await p.evaluate(() => document.querySelectorAll('.crm button').length), 0);

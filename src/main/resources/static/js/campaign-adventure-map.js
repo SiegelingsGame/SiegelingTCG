@@ -857,6 +857,8 @@
         }
         this.elapsed += dt;
       }
+      // Only while he is really walking about: a scene or a talk moves nobody's map on.
+      if (window.CampaignWalked) window.CampaignWalked.step(this.token, this.area, p.x, p.y);
       this.clock += dt;
       if (this.area.id === 'wildlands') {
         const trail = trailAt(p.x, p.y);
@@ -1516,6 +1518,7 @@
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;
   AdventureMap.ATLAS_GROUND = ATLAS_GROUND;
+  AdventureMap.paintAtlasFloor = paintAtlasFloor;   // the paper town maps print the same open ground
   // Where the doors stand, for the paper map's regional pages: the server names a town's rooms only while Bob is in it.
   AdventureMap.doorPlan = { services, cityLots, sanctuary: SANCTUARY_DOORS, atlasCenter };
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;

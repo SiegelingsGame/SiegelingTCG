@@ -298,6 +298,9 @@
     paint(); ask();
   }
 
+  /** Bob in a cave stands at its mouth on the page outside. */
+  function doorstep(w, id, A) { var d = w && w.id !== id && window.CampaignRooms.doors[w.id]; return d && d.area === id ? { id: id, px: d.x, py: d.y, x: d.x / A.width, y: d.y / A.height, facing: 'up', near: [] } : w; }
+
   /** Sizes, targets and names now; pixels in small pieces (jobs), so no frame waits for the whole page. */
   function fit() {
     var w = Math.floor(dom.sheet.clientWidth), h = Math.floor(dom.sheet.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -309,7 +312,7 @@
     bobAt = null;
     if (!page.sealed) {
       M.won = page.won; M.sigil = page.sigil; M.step = page.step; M.pale = page.opts.pale || null;
-      if (page.here) bobAt = Art.standing(M, page.opts.where && page.opts.where());
+      if (page.here) bobAt = Art.standing(M, doorstep(page.opts.where && page.opts.where(), page.id, page.real.area));
       M.bob = bobAt;
     }
     buttons();
@@ -484,7 +487,7 @@
     refit: function () { if (!page) return; if (clip) hurry(); if (!page) return; var w = Math.floor(dom.sheet.clientWidth), h = Math.floor(dom.sheet.clientHeight); if (page.M && page.M.w === w && page.M.h === h) return; release(page); fit(); finishJobs(); paint(); },
     isOpen: function () { return !!page; }, moving: function () { return !!clip; }, leaving: function () { return !!(page && page.leaving); },
     id: function () { return page && page.id; }, chosen: function () { return page && page.chosen; }, sealed: function () { return !!(page && page.sealed); },
-    choose: choose, info: info, step: step, focus: focus, shot: shot, plan: function () { return page && page.M; },
+    choose: choose, info: info, step: step, focus: focus, shot: shot, doorstep: doorstep, plan: function () { return page && page.M; },
     paints: 0, frames: 0   // counted for the browser check: a page at rest draws nothing
   };
 })();

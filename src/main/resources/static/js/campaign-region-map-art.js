@@ -618,6 +618,11 @@
     }
     return list.sort(function (a, c) { return (a.order || a.y) - (c.order || c.y); });
   }
+  /** One place's own drawing of one kind of building, as cast() picks it. The local maps stand the same pieces. */
+  function drawer(id, kind, key) {
+    var own = id === 'earth' ? ROOT : id === 'sanctuary' ? CITY : (REALMS[id] || {}).kit || {}, P = palette(id), f = (KIT[key] ? null : own[key]) || own[kind] || KIT[kind] || KIT.home;
+    return { draw: function (p, state) { f(p, P, kind === 'temple' ? state : key); } };
+  }
   /** One strip of cut wall along part of the ring, with a gap for the gate. */
   function wall(g, M, R, from, to, fill, gapX, gap) {
     var n = 120, k = M.U, runs = [[]], i;
@@ -741,6 +746,6 @@
       { key: 'seal', x: h.x, y: h.y + 13 * M.U, box: [-36, -66, 36, 8], size: [60, 60], wait: .9, scale: 1, draw: function (p) { Book.pieces.seal(p.g, 0, -29, 28, id); }, wax: true }];
   }
 
-  var api = window.CampaignRegionMapArt = { seeds: seeds, footprint: footprint, ground: ground, cast: cast, sprite: sprite, put: put, stand: stand, here: here, ring: ring, realm: realm, field: field, reach: reach, ways: ways, rampart: rampart, within: within, wallTop: wallTop, mid: function (id) { return (REALMS[id] || {}).mid; }, standing: standing, blankPlan: blankPlan, blankGround: blankGround, blankCast: blankCast, finished: { earth: 1, sanctuary: 1 }, onImage: null,
-    tools: { leaf: leaf, paw: paw, board: board, awning: awning, smoke: smoke, door: door, crate: crate, clump: clump, doors: doors, pips: pips, shroomAt: shroomAt, warp: warp, streets: streets, nearby: nearby, ways: ways, reach: reach, blob: blob, sheet: sheet, stroke: stroke, pave: pave, plaza: plaza, pier: pier, boxes: boxes, clear: clear, grow: grow, surf: surf, soil: soil, KIT: KIT } };
+  var api = window.CampaignRegionMapArt = { seeds: seeds, footprint: footprint, ground: ground, cast: cast, sprite: sprite, drawer: drawer, put: put, stand: stand, here: here, ring: ring, realm: realm, field: field, reach: reach, ways: ways, rampart: rampart, within: within, wallTop: wallTop, mid: function (id) { return (REALMS[id] || {}).mid; }, standing: standing, blankPlan: blankPlan, blankGround: blankGround, blankCast: blankCast, finished: { earth: 1, sanctuary: 1 }, onImage: null,
+    tools: { leaf: leaf, paw: paw, board: board, awning: awning, smoke: smoke, door: door, crate: crate, clump: clump, doors: doors, pips: pips, shroomAt: shroomAt, warp: warp, streets: streets, nearby: nearby, ways: ways, reach: reach, blob: blob, sheet: sheet, stroke: stroke, pave: pave, plaza: plaza, pier: pier, boxes: boxes, clear: clear, grow: grow, surf: surf, soil: soil, KIT: KIT, CITY: CITY } };
 })();

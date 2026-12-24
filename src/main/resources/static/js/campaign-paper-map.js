@@ -11,6 +11,9 @@
  * Tapping a place chooses it and opens its regional page (campaign-region-map.js), a second leaf in the same sheet. This file
  * still owns the slip, the dock and travel there; Back folds the page and returns here with the place still chosen.
  *
+ * The regional page opens the third leaf, a town's, the Wildlands' or a cave's local map (campaign-local-map.js). Back goes up
+ * one leaf at a time.
+ *
  * Two canvases (the still page, and the pop-ups that can move) under fourteen real buttons. Nothing is drawn while
  * nothing moves. Godot: a CanvasLayer with one baked TextureRect, fourteen hinged Sprite2Ds and a Button per place.
  */
@@ -18,7 +21,7 @@
   'use strict';
   var Art = window.CampaignPaperMapArt;
   if (!Art) return;
-  var Region = window.CampaignRegionMap || null, skipping = false;
+  var Region = window.CampaignRegionMap || null, Local = window.CampaignLocalMap || null, skipping = false;
 
   var STORE_KEY = 'sieglingsPaperMap';
   var HUBS = { sanctuary: 'Sanctuary City', wildlands: 'The Wildlands' };
@@ -172,20 +175,20 @@
   function shieldOpen() { var r = document.querySelector('.sn-root'); return !!r && r.dataset.state !== 'closed'; }
 
   function keys(ev) {
-    if (ev.key === 'Escape' && inside() && !trip) { ev.preventDefault(); ev.stopPropagation(); turnBack(); return; }
+    if (ev.key === 'Escape' && inside() && !trip) { ev.preventDefault(); ev.stopPropagation(); if (near()) nearBack(); else turnBack(); return; }
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (trip) hurry(); if (!trip || trip.slow) close(); return; }
     if (ev.key === 'Tab') {
-      var stops = Array.prototype.slice.call(dom.root.querySelectorAll('button')).concat(dockParts()).filter(function (b) { return b && !b.disabled && b.getClientRects().length; });
+      var stops = Array.prototype.slice.call(dom.root.querySelectorAll('button')).concat(dockParts()).filter(function (b) { return b && !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden'; });
       var i = stops.indexOf(document.activeElement);
       // On the page itself, not yet on a landmark: the first Tab goes to the first one.
-      if (i < 0 && document.activeElement && document.activeElement.classList.contains('crm-spots')) i = stops.findIndex(function (b) { return b.classList.contains('crm-spot') || b.matches('[data-dock-left]'); }) - (ev.shiftKey ? 0 : 1);
+      if (i < 0 && document.activeElement && /^(crm-spots|clm-scroll)$/.test(document.activeElement.className)) i = stops.findIndex(function (b) { return /^c[rl]m-spot$/.test(b.className) || b.matches('[data-dock-left]'); }) - (ev.shiftKey ? 0 : 1);
       // Set by hand: the shield comes after the page in the document, but between the flanks on screen.
       ev.preventDefault();
       stops[(i + (ev.shiftKey ? -1 : 1) + stops.length + (i < 0 && ev.shiftKey ? 1 : 0)) % stops.length].focus();
       return;
     }
     var way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key];
-    if (way && inside() && !trip) { ev.preventDefault(); Region.step(way); return; }
+    if (way && inside() && !trip) { ev.preventDefault(); (near() ? Local : Region).step(way); return; }
     var from = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.place;
     if (!way || !from || !view || trip) return;
     ev.preventDefault();
@@ -299,6 +302,7 @@
   // ---- Fitting and painting -----------------------------------------------------------------------------
 
   function refit() {
+    if (near()) Local.refit();
     if (inside()) { Region.refit(); if (selected && shotKey !== shotSize()) redrawShot(); return; }   // the world is fitted when it is next seen
     var w = Math.floor(dom.sheet.clientWidth), h = Math.floor(dom.sheet.clientHeight);
     if (w < 40 || h < 40 || !view) return;
@@ -502,6 +506,7 @@
   }
   /** Finish every running clip now. */
   function hurry() {
+    if (near()) Local.hurry();
     if (inside()) Region.hurry();
     if (!clips.length) return;
     var over = clips; clips = []; cancelAnimationFrame(frame); frame = 0;
@@ -579,7 +584,72 @@
     if (opened) { refit(); hooks.dock(); }
   }
   /** Straight back to the world, with no folding: something else is about to happen. */
-  function shutPage() { if (!inside()) return; Region.drop(); uncover(); }
+  function shutPage() { if (near()) { Local.drop(); dom.root.classList.remove('is-local'); } if (!inside()) return; Region.drop(); uncover(); }
+
+  // ---- Local maps ------------------------------------------------------------------------------------------------------------
+
+  function near() { return !!(Local && Local.isOpen()); }
+  function within() { return (view.run && view.run.interior) || null; }   // the cave Bob is in: the map opens in no other room
+  /**
+   * The local map this regional page can open now, as { id, at, label }, or null. A chosen cave opens its own; any other
+   * chosen landmark opens this place's map there; with nothing chosen, the page of the place Bob is in opens where he stands.
+   */
+  function nearFrom() {
+    if (!Local || !inside() || near()) return null;
+    var id = Region.id(), p = Region.chosen() && Region.info(Region.chosen()), cave = within();
+    if (Region.sealed() || !Local.has(view.run, id) || p && p.kind === 'blank') return null;
+    if (p) return p.kind === 'cave' ? { id: p.key, label: 'Cave map' } : { id: id, at: p.key, label: 'Local map' };
+    if (id !== view.run.area) return null;
+    return cave && Local.isCave(cave) ? { id: cave, label: 'Cave map' } : { id: id, label: 'Local map' };
+  }
+  function nearName(id) { return Local.isCave(id) ? window.CampaignRooms.doors[id].name : view.places[id].name; }
+  function turnNear(to, byKey) {
+    hurry();
+    if (!Local.enter({ sheet: dom.sheet, run: view.run, id: to.id, name: nearName(to.id), at: to.at === 'knight' ? 'landmark' : to.at, calm: calm(), flat: hooks.flat && hooks.flat(), bob: bobSmall, where: hooks.where, onPick: nearSpot })) return;
+    dom.root.classList.add('is-local');
+    dom.q('#cpmTitle').textContent = nearName(to.id);
+    nearSlip();
+    Local.focus(byKey);
+    hooks.dock();
+  }
+  /** Back to the regional page, as it was left. From a cave's map opened on the Wildlands' own, back to that. */
+  function nearBack() {
+    var id = Local.id(), byKey = document.activeElement && document.activeElement.classList.contains('clm-spot');
+    if (view.nearFrom && Local.isCave(id)) { view.nearFrom = false; Local.drop(); turnNear({ id: 'wildlands', at: id }, byKey); return; }
+    view.nearFrom = false;
+    Local.drop(); dom.root.classList.remove('is-local');
+    dom.q('#cpmTitle').textContent = view.places[Region.id()].name;
+    var held = Region.chosen();
+    if (held) spot(held, false); else select(Region.id(), false);
+    var b = held && dom.sheet.querySelector('.crm-spot[data-spot="' + held + '"]');
+    if (b) b.focus({ preventScroll: true }); else Region.focus(false);
+  }
+  /** What the slip says of the whole map: how it came to be drawn. */
+  function nearSlip() {
+    var M = Local.model(), id = Local.id(), cave = Local.isCave(id);
+    dom.slip.classList.add('is-plain'); dom.slip.classList.remove('is-error');
+    dom.slip.style.setProperty('--cpm-el', cave ? '#8f86a0' : view.places[id].hub ? '#e6b84e' : 'var(--' + view.places[id].element + ')');
+    dom.q('.cpm-words h3').textContent = nearName(id);
+    dom.q('.cpm-kind').textContent = M.owned ? 'Bought map' : cave ? 'Cave map' : 'Bob’s own map';
+    dom.q('.cpm-status').textContent = M.owned ? (M.ink.any ? 'All of it is printed. Brighter ground is where Bob has walked.' : 'All of it is printed. Bob has not walked here yet.')
+      : M.blank ? 'Blank paper. It fills in where Bob walks.' : 'Drawn where Bob has walked. The rest is still blank.';
+    dom.q('.cpm-track').hidden = true;
+    failed = false;
+    redrawShot();
+  }
+  function nearSpot(key, byKey, again) {
+    if (!near() || trip) return;
+    if (again && byKey) { var act = dockParts()[2]; if (act) { act.focus(); return; } }
+    var p = Local.choose(key);
+    if (!p) { nearSlip(); hooks.dock(); return; }
+    dom.slip.classList.remove('is-error');
+    dom.q('.cpm-words h3').textContent = p.name; dom.q('.cpm-kind').textContent = p.what; dom.q('.cpm-status').textContent = p.line;
+    failed = false;
+    hooks.dock();
+    redrawShot();
+  }
+  /** Bob's cutout at the local map's size; the larger pages keep theirs. */
+  function bobSmall(h) { return bob && bob.complete && bob.naturalWidth ? Art.sticker(bob, h * (Local.view() || view).dpr) : null; }
 
   /** A landmark was tapped, or the open ground between them (null). */
   function spot(key, byKey, again) {
@@ -597,13 +667,14 @@
     redrawShot();
   }
   function redrawShot() {
-    if (inside() && Region.chosen()) spotShot(Region.chosen()); else shot(view.places[selected]);
+    if (near()) spotShot(Local.chosen() || Local.model().spots.filter(function (p) { return p.main; })[0].key);
+    else if (inside() && Region.chosen()) spotShot(Region.chosen()); else shot(view.places[selected]);
   }
   function spotShot(key) {
     shotKey = shotSize();
     var c = dom.q('.cpm-shot'), w = c.clientWidth || 84, h = c.clientHeight || 84, d = Math.min(2, window.devicePixelRatio || 1), g = c.getContext('2d'), art;
     c.width = Math.round(w * d); c.height = Math.round(h * d);
-    art = Region.shot(key, w * .84, h * .8, d);
+    art = (near() ? Local : Region).shot(key, w * .84, h * .8, d);
     if (!art) return;
     g.shadowColor = 'rgba(43,25,58,.4)'; g.shadowBlur = 5 * d; g.shadowOffsetX = 2 * d; g.shadowOffsetY = 3 * d;
     g.drawImage(art.canvas, w * d / 2 - art.ax, h * .9 * d - art.ay);
@@ -659,14 +730,22 @@
   /** The place Bob is standing in: chosen when the page opens, and what Back returns to. */
   function home() { return view.places[view.run.area] ? view.run.area : 'wildlands'; }
 
+  /** A cave chosen on the Wildlands' own local map. */
+  function nearCave() { var p = Local.chosen() && Local.info(Local.chosen()); return p && p.kind === 'cave' ? p.key : null; }
+
   /** What the dock's flanks say and do right now. `off`: nothing to do, but pressing it still explains. */
   function flanks() {
-    var s = view.places[selected], far = selected !== home();
+    var s = view.places[selected], far = selected !== home(), to = nearFrom();
     var left = trip ? { icon: '\u2715', label: 'Close', off: !trip.slow, aria: trip.slow ? 'Close the map. Bob will still arrive.' : 'Close. Not until Bob arrives.' }
+      : near() ? { icon: '\u2039', label: 'Back', aria: view.nearFrom ? 'Back to the Wildlands map' : 'Back to the page of ' + view.places[Region.id()].name }
       : inside() ? { icon: '\u2039', label: 'Back', aria: 'Back to the world map' }
       : far || viaFan ? { icon: '\u2039', label: 'Back', aria: far ? 'Back to where you are' : 'Back to SiegelinQ' } : { icon: '\u2715', label: 'Close', aria: 'Close the map' };
     var right = trip ? (clip('travel') ? { icon: '\u00BB', label: 'Skip', aria: 'Skip the journey' } : { icon: '\u2026', label: 'Travelling', idle: true, off: true, aria: 'Travelling to ' + view.places[trip.id].name })
       : failed ? { icon: '\u21BB', label: 'Try again', gold: true, aria: 'Try again: travel to ' + s.name }
+      : near() && nearCave() ? { icon: '\u25C8', label: 'Cave map', gold: true, aria: 'Open the map of ' + nearName(nearCave()) }
+      : near() && Local.model().bob ? { icon: '\u25C9', label: 'Find Bob', aria: 'Show where Bob is' }
+      : to ? { icon: '\u25C8', label: to.label, gold: true, aria: 'Open the ' + (to.label === 'Cave map' ? 'map' : 'local map') + ' of ' + nearName(to.id) }
+      : within() && s.go !== 'none' ? { icon: '\u25C9', label: 'Inside', idle: true, off: true, aria: 'Step outside before you travel' }
       : s.go === 'travel' ? { icon: '\u21E2', label: 'Travel', gold: true, aria: 'Travel to ' + s.name }
       : s.go === 'road' ? { icon: '\u21E2', label: 'Show road', gold: true, aria: 'Show the road to ' + s.name }
       : s.go === 'none' ? { icon: '\u25C6', label: 'Sealed', idle: true, off: true, aria: s.name + ' is sealed' }
@@ -678,6 +757,7 @@
   /** Left flank. One step back: from a regional page to the world map, from a chosen place to Bob's own, then to the fan it came from, or off the map. */
   function back() {
     if (trip) { hurry(); if (trip && trip.slow) close(); return; }
+    if (near()) { nearBack(); return; }
     if (inside()) { turnBack(); return; }
     if (selected !== home()) { select(home(), false); return; }
     var fan = viaFan;
@@ -689,7 +769,11 @@
   function act() {
     if (trip) { hurry(); return; }
     if (!view || !selected) return;
-    var s = view.places[selected], run = view.run;
+    var s = view.places[selected], run = view.run, to = !failed && nearFrom(), held = dom.sheet.contains(document.activeElement), byKey = held && /^c[rl]m-spot$/.test(document.activeElement.className);
+    if (near() && nearCave()) { var cave = nearCave(); view.nearFrom = true; Local.drop(); turnNear({ id: cave }, byKey); return; }
+    if (near() && Local.model().bob) { Local.find(); return; }
+    if (to) { view.nearFrom = false; turnNear(to, byKey); return; }
+    if (within() && s.go !== 'none') { say('Bob is inside. Step outside before you travel.'); return; }
     if (s.go === 'stay' && inside()) { say('You are here. Go back to the world map to pick another place.'); return; }
     if (s.go === 'stay') { say('Tap a place on the map to see the way there.'); return; }
     if (s.go === 'none') { say(statusWords(s, run)); return; }
@@ -699,7 +783,7 @@
       if (hooks.banner) hooks.banner(words);
       return;
     }
-    if (inside()) { var held = dom.sheet.contains(document.activeElement); shutPage(); select(s.id, false); if (held) dom.buttons[s.id].focus({ preventScroll: true }); }   // the hop is drawn on the world map
+    if (inside()) { shutPage(); select(s.id, false); if (held) dom.buttons[s.id].focus({ preventScroll: true }); }   // the hop is drawn on the world map
     var mine = trip = { id: s.id, run: null, moved: false, over: false, slow: false };
     failed = false;
     dom.root.classList.add('is-travelling');
@@ -738,9 +822,10 @@
   var api = window.CampaignPaperMap = {
     /**
      * @param {{getRun: function, blocked: function, objective: function, travel: function, arrive: function,
-     *   dock: function, where: function, openFan: function, onOpen: function, onClose: function, banner: function}} opts
+     *   dock: function, where: function, flat: function, openFan: function, onOpen: function, onClose: function, banner: function}} opts
      *   blocked(): '' when the map may open, true when it may not, or a sentence for Bob to say.
-     *   where(): Bob's spot as { id, x, y }, x and y as shares of the area, for the page of the place he is in.
+     *   where(id): Bob's spot as { id, x, y } on map id, in map px for a local map (with facing and who is near him), or as shares
+     *     of the area for a regional page. flat(): the 3D view is off.
      *   dock(): repaint the flanks from flanks(). openFan(): show the SiegelinQ fan.
      *   travel(id): a promise of the run after moving. arrive(id, run): put Bob there.
      */
