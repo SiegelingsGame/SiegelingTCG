@@ -16,7 +16,9 @@ All rules live in `src/main/java/com/sieglings/service/`:
   foundation-network membership (`getFoundationSieglings`).
 - `EnergyService` — energy from reciprocal same-element links, perimeter
   sockets (left col LEFT, right col RIGHT, outer row TOP/BOTTOM — diagonals
-  never make socket energy), mixed-element **combo points**. Recalculates from
+  never make socket energy), mixed-element **combo points** (each counts as 1
+  energy of every element in it for ability/spell/trap costs, and as 1 in the
+  total; spending it for one element uses it up). Recalculates from
   the connected foundation network only, so broken links drop energy.
 - `BattleService` — speed-order action queue, per-ability energy costs,
   weakness bonus (+1, Siegling-sourced damage only), pass/act flow,

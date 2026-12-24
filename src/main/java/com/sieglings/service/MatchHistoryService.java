@@ -135,10 +135,7 @@ public class MatchHistoryService {
     }
 
     private int totalEnergy(Player player) {
-        return player.getFireEnergy() + player.getEarthEnergy() + player.getWindEnergy()
-                + player.getWaterEnergy() + player.getIceEnergy() + player.getShadowEnergy()
-                + player.getElectricEnergy() + player.getMetalEnergy() + player.getUndeadEnergy()
-                + player.getPsychicEnergy() + player.getPoisonEnergy() + player.getLightEnergy();
+        return player.sumPooledEnergy();
     }
 
     private String resolveResult(GameState state, String playerName) {

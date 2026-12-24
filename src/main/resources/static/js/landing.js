@@ -351,7 +351,7 @@
             const cardElement = String(leftNotch?.element || card.element || '').toUpperCase();
             const sameElement = cardElement === String(anchor.element || 'EARTH').toUpperCase();
             const linkLabel = !leftNotch ? 'No facing notch' : sameElement ? `${cardElement} energy link` : `Earth + ${cardElement} combo link`;
-            const linkResult = !leftNotch ? 'No left notch to connect here.' : sameElement ? `Generates 1 ${cardElement} energy.` : 'Creates 1 combo point.';
+            const linkResult = !leftNotch ? 'No left notch to connect here.' : sameElement ? `Generates 1 ${cardElement} energy.` : 'Creates 1 combo energy.';
             return `
             <button class="placement-hand-card" type="button" data-placement-card="${escapeAttr(card.id)}"
                     aria-label="Place ${escapeAttr(card.name)} beside Applehead" aria-pressed="false">
@@ -403,7 +403,7 @@
             // The entrance animation scales the card; measure again at rest.
             target.querySelector('.mulligan-card-slot')?.addEventListener('animationend', () => scheduleDescriptionFit(target), { once: true });
             feedback.innerHTML = linkType === 'combo'
-                ? `<strong>${escapeHtml(anchorElement)} + ${escapeHtml(cardElement)} combo formed.</strong> Different elements generate 1 combo point.`
+                ? `<strong>${escapeHtml(anchorElement)} + ${escapeHtml(cardElement)} combo formed.</strong> It counts as 1 ${escapeHtml(anchorElement)} and 1 ${escapeHtml(cardElement)} for abilities and spells, and as 1 energy in the total.`
                 : connected
                 ? `<strong>${escapeHtml(anchorElement)} link formed.</strong> Applehead and ${escapeHtml(card.name)} generate 1 ${escapeHtml(anchorElement)} energy.`
                 : `<strong>No link.</strong> ${escapeHtml(card.name)} needs a left-facing notch here.`;

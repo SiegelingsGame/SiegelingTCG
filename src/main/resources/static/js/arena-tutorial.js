@@ -1705,7 +1705,7 @@
         target: linkCellOrLegal,
         recommend: linkCell,
         highlight: ['#playerGrid .board-cell.legal'],
-        body: 'Place the Siegeling so its notch faces the other card’s notch. Matching elements generate <b>elemental energy</b>. Different elements generate a <b>combo point</b>.',
+        body: 'Place the Siegeling so its notch faces the other card’s notch. Matching elements generate <b>elemental energy</b>. Different elements generate a <b>combo</b>: 1 energy of each of those elements for abilities and spells, and 1 toward your total.',
         skipIf: function () { return turn() < 2 || mine() >= 2; },
         until: function () { return mine() >= 2; } },
 
@@ -2073,7 +2073,7 @@
         recommend: comboCell,
         highlight: ['#playerGrid .board-cell.legal', '#playerGrid'],
         lock: HAND_LOCKED, lockAll: true,
-        body: 'Place the Siegeling so two notches of <b>different elements</b> face each other. This creates a <b>combo point</b>, shown in both colours. Some cards require combo points.',
+        body: 'Place the Siegeling so two notches of <b>different elements</b> face each other. This creates a <b>combo</b>, shown in both colours. It counts as 1 energy of each of those elements for abilities and spells, and as 1 energy in your total. Some cards also require the combo itself.',
         // Same redundancy guard as the same-element lesson: the placement step
         // before this one often banks the combo on its own, and asking for one
         // already sitting in the pool reads as the coach not watching.
@@ -2102,7 +2102,7 @@
         target: function () { return energyOpen() ? '#drawerKey' : FAB; },
         highlight: function () { return energyOpen() ? ['#drawerKey'] : [FAB]; },
         lock: HAND_LOCKED, lockAll: true,
-        body: 'Links between different elements generate <b>combo points</b>, shown in both colours. Check a card’s requirements to see which combo it uses.',
+        body: 'Links between different elements generate <b>combos</b>, shown in both colours. A combo counts as 1 energy of each of its elements for abilities and spells, but only 1 in the total energy count. Check a card’s requirements to see which combo it uses.',
         skipIf: function () { return turn() < 3 || !seen.sawBattle2; } },
 
       // The Energy tray sits on the FAB over the hand the next lesson needs.
