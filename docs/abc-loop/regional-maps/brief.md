@@ -90,3 +90,15 @@ C scores above 95/100. Safety stop at 5 rounds.
    off the map. A tap opens the big map at the local level where Bob stands; Back then climbs local, regional, world. The place
    name and gold bar beside it should belong to the same family.
    Keep: its fog and discovery, the Settings switch that hides it, its size and corner (other HUD parts are laid out around it), its cost while walking.
+
+## Owner decision (2026-12-24, during B's stage 2, verbatim)
+> The shape of the island in region view should match the world map for sure
+
+What it settles: every region page's land is **the same island outline as on the world map**, at every size and in portrait and landscape, taken
+from the same data (not redrawn by eye), so a player recognises the place by its coast alone. It replaces today's shared rounded oval.
+- Bridges and roads leave the coast on the same side as on the world map.
+- The outline scales with its own proportions. Do not stretch it to fill the sheet; let sea, neighbouring coasts, boats or cut-paper margins use the rest.
+- Buildings, labels and targets fit inside that coast (labels may overhang the sea). Where streets and coast disagree, move the streets, keeping compass order.
+- Sealed pages use the outline too: the world map already shows it.
+- It also carries the smooth transition: the island itself grows from its place on the world map to the page, and back.
+- Applies to all fourteen, the finished pages included, and to C's "faithful" score. Test it by comparing outlines, not by eye.
