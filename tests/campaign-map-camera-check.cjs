@@ -67,20 +67,72 @@ const checks = {
     }
   },
 
+  async 'names, the Next flag, banners and Bob come and go with the page, both ways'(b) {
+    for (const size of SIZES) {
+      const run = makeRun({ area: 'sanctuary' }); run.lands.forEach(l => { if (['earth', 'light', 'fire'].includes(l.id)) l.rallied = l.rivalCleared = true; });
+      const t = await walk(b, run, { size, motion: 'no-preference' }), p = t.page, at = size.join('x') + ': ';
+      await p.evaluate(() => { const A = CampaignPaperMapArt.pieces, was = A.banner; window.__banners = []; A.banner = function (g) { __banners.push(g.globalAlpha); return was.apply(A, arguments); }; });
+      await t.world(); await p.waitForTimeout(500); await clock(p);
+      const look = () => p.evaluate(() => {
+        const n = document.querySelector('.cpm-places'), o = e => e && !e.hidden ? +getComputedStyle(e).opacity : 0, c = document.querySelector('.cpm-stage'), L = CampaignPaperMapArt.layout(Math.floor(document.querySelector('.cpm-sheet').clientWidth), Math.floor(document.querySelector('.cpm-sheet').clientHeight)), q = L.at.sanctuary, d = c.width / L.w, z = CampaignPaperMapArt.sizeOf('sanctuary', L), h = Math.max(27 * L.u, z * .46);
+        const px = c.getContext('2d').getImageData(Math.round((q.x + z * .43 - h * .12) * d), Math.round((q.y + z * .2 - h * .8) * d), Math.max(1, Math.round(h * .24 * d)), Math.max(1, Math.round(h * .6 * d))).data; let a = 0; for (let i = 3; i < px.length; i += 4) a += px[i];
+        const f = document.querySelector('.cpm-next'); return { p: CampaignRegionMap.at(), names: o(n), next: f.closest('.cpm-places') && !f.hidden ? o(n) : -1, bob: getComputedStyle(c).visibility === 'hidden' ? 0 : a / (px.length / 4) / 255, banner: __banners.length ? __banners.splice(0) : [0] };
+      });
+      const still = await look(); assert.ok(still.names === 1 && still.bob > .5, at + JSON.stringify(still));
+      const legs = async (press, n) => { const seen = []; await p.evaluate(press); seen.push(await look()); for (let i = 0; i < n; i++) { await p.evaluate(() => __step(16)); const q = await look(); seen.push(q); if (i > 3 && (q.p === 0 || q.p === 1)) break; } return seen; };
+      const into = () => document.querySelector('[data-place=fire]').click(), out = () => CampaignPaperMap.back();
+      const smooth = (seen, sign, name) => {
+        ['names', 'bob'].forEach(k => { const full = k === 'bob' ? still.bob : 1; let part = 0; seen.forEach((q, i) => { const v = q[k] / full; if (v > .1 && v < .9) part++; if (i) assert.ok(Math.abs(v - seen[i - 1][k] / full) < .35 && (v - seen[i - 1][k] / full) * sign > -.08, at + name + ' ' + k + ' jumps: ' + seen.map(x => (x[k] / full).toFixed(2))); }); assert.ok(part >= 2, at + name + ': ' + k + ' never seen part-way: ' + seen.map(x => (x[k] / full).toFixed(2))); });
+        assert.ok(seen.some(q => q.banner.some(a => a > .1 && a < .9)), at + name + ': banners never seen part-way'); assert.ok(seen.some(q => q.banner.length >= 3), at + 'the tapped realm keeps its banner while it fades');
+      };
+      smooth(await legs(into, 90), -1, 'in'); await settle(p); let q = await look(); assert.deepEqual([q.p, q.names], [1, 0]);
+      smooth(await legs(out, 60), 1, 'back'); await settle(p); q = await look(); assert.deepEqual([q.p, q.names], [0, 1]);
+      // Turned round part-way: they carry on from where they were.
+      let half = await legs(into, 14); const a = half[half.length - 1]; half = await legs(out, 0); assert.ok(a.names < 1 && Math.abs(half[0].names - a.names) < .01 && Math.abs(half[0].bob - a.bob) < .05, at + 'turned round: ' + JSON.stringify([a, half[0]]));
+      await settle(p); assert.equal((await look()).names, 1); assert.equal(await p.evaluate(() => document.querySelector('.cpm-places').style.opacity), ''); await p.evaluate(() => __free()); await t.done();
+    }
+  },
+
+  async 'what slides across a page never shows a cut end or passes the page edge'(b) {
+    for (const size of [[390, 844], [844, 390]]) {
+      const run = makeRun({ area: 'sanctuary' }); run.ralliedLandIds = lands; run.lands.forEach(l => { l.rallied = true; });
+      const t = await walk(b, run, { size, motion: 'no-preference' }), p = t.page; await t.world(); await p.waitForTimeout(500); await clock(p);
+      const bad = await p.evaluate(ids => {
+        const A = CampaignRegionMapArt, was = A.put, bad = {};
+        // An end is cut when most of the part's height stops within two pixels of one upright line.
+        const ends = art => { const W = art.canvas.width, H = art.canvas.height, D = art.canvas.getContext('2d').getImageData(0, 0, W, H).data, L = [], R = [];
+          for (let y = 0; y < H; y++) { let a = -1, b = -1; for (let x = 0; x < W; x++) if (D[(y * W + x) * 4 + 3] > 150) { if (a < 0) a = x; b = x; } if (a >= 0) { L.push(a); R.push(b); } }
+          const l = Math.min(...L), r = Math.max(...R); return { l, r, cutL: L.filter(x => x < l + 2).length > L.length * .5, cutR: R.filter(x => x > r - 2).length > R.length * .5 }; };
+        A.put = function (g, art, c, d, up) {
+          if (!(c.slide || c.fly || c.fan || c.pull || c.edge && !c.fold)) return was.apply(A, arguments);
+          const M = CampaignRegionMap.plan(), s = M.sheet, m = g.getTransform(), id = CampaignRegionMap.id() + '/' + c.key, W = g.canvas.width, H = g.canvas.height, shot = () => g.getImageData(0, 0, W, H).data;
+          const x0 = m.a * s.x + m.e - 2, x1 = m.a * (s.x + s.w) + m.e + 2, y0 = m.d * s.y + m.f - 2, y1 = m.d * (s.y + s.h) + m.f + 2, before = shot(), out = was.apply(A, arguments), after = shot(); let n = 0;
+          for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (x < x0 || x > x1 || y < y0 || y > y1) { const i = (y * W + x) * 4; if (Math.abs(before[i] - after[i]) + Math.abs(before[i + 1] - after[i + 1]) + Math.abs(before[i + 2] - after[i + 2]) > 60) n++; }
+          if (n > 3) bad[id + ' passes the edge'] = Math.max(n, bad[id + ' passes the edge'] || 0);
+          if (c.slide && c.edge && up > .02) { const e = art.ends = art.ends || ends(art), at = x => c.x + (x - art.ax) / d + (1 - up) * c.slide * 60, slack = 7 * M.u;
+            if (e.cutL && at(e.l) > s.x + slack || e.cutR && at(e.r) < s.x + s.w - slack) bad[id + ' shows its end'] = 1; }
+          return out;
+        };
+        ids.forEach(id => { document.querySelector('[data-place=' + id + ']').click(); for (let i = 0; i < 75; i++) __step(32); if (CampaignRegionMap.at() !== 1) bad[id + ' did not open'] = 1; CampaignPaperMap.back(); for (let i = 0; i < 25; i++) __step(32); }); return bad;
+      }, ['water', 'shadow', 'ice', 'electric', 'metal', 'earth', 'fire', 'wind', 'light', 'undead']);
+      assert.deepEqual(bad, {}, size.join('x')); await p.evaluate(() => __free()); await t.done();
+    }
+  },
+
   async 'controls work from the first frame, and quick fingers never strand a page'(b) {
     const t = await walk(b, makeRun({ area: 'sanctuary', maps: lands }), { motion: 'no-preference' }), p = t.page;
     await t.world(); await p.waitForTimeout(500); await clock(p);
     await p.evaluate(() => document.querySelector('[data-place=fire]').click());
-    assert.deepEqual(await flank(p), ['Back', 'Show road'], 'before a single frame');
+    assert.deepEqual(await flank(p), ['World map', 'Show road'], 'before a single frame');
     await p.evaluate(() => { __step(160); document.querySelector('.crm-spot[data-spot=shop]').click(); });
     assert.equal(await p.textContent('.cpm-words h3'), 'Shop');
     await p.evaluate(() => CampaignPaperMap.act()); assert.deepEqual((await pose(p)).open, [true, true]);
-    assert.equal((await flank(p))[0], 'Back');
+    assert.equal((await flank(p))[0], 'Region map');
     await p.evaluate(() => { __step(48); document.querySelector('.clm-spot[data-spot=broker]').click(); }); assert.match(await p.textContent('.cpm-words h3'), /Broker|Enna/);
     // Back, Back, Back as fast as they come: local, region, world, closed
     await p.evaluate(() => { CampaignPaperMap.back(); __step(32); CampaignPaperMap.back(); __step(32); }); assert.deepEqual((await pose(p)).open, [false, false]);
-    assert.ok(await p.evaluate(() => CampaignPaperMap.isOpen())); assert.deepEqual(await flank(p).then(f => f[0]), 'Back');
-    await p.evaluate(() => { CampaignPaperMap.back(); CampaignPaperMap.back(); }); assert.ok(!(await p.evaluate(() => CampaignPaperMap.isOpen())));
+    assert.ok(await p.evaluate(() => CampaignPaperMap.isOpen())); assert.deepEqual(await flank(p).then(f => f[0]), 'Menu');
+    await p.evaluate(() => { CampaignPaperMap.back(); }); assert.ok(!(await p.evaluate(() => CampaignPaperMap.isOpen())));
     await settle(p); assert.deepEqual(await clean(p), REST);
     // and another place chosen while one is still folding away
     await p.evaluate(() => { CampaignPaperMap.open(); __step(400); document.querySelector('[data-place=fire]').click(); __step(1500); CampaignPaperMap.back(); __step(64); document.querySelector('[data-place=ice]').click(); __step(1600); });
@@ -97,16 +149,36 @@ const checks = {
     await p.evaluate(() => __free()); await t.done();
   },
 
+  async 'the left flank names the size it goes to, the shield closes from any size, and both follow a move that is turned round'(b) {
+    const t = await walk(b, makeRun({ area: 'fire', maps: lands }), { motion: 'no-preference', at: [1100, 2050] }), p = t.page, shield = () => p.evaluate(() => { const f = document.querySelector('.sn-fab'), i = f.querySelector('.sn-emblem'); return [f.getAttribute('aria-label'), getComputedStyle(i, '::after').clipPath !== 'none']; });
+    const off = await shield(); assert.equal(off[1], false, 'the S while he walks'); await p.evaluate(() => { window.__left = () => document.querySelector('.cm-walk-dock [data-dock-left]').click(); });
+    for (const size of ['world', 'region', 'local']) {
+      await t.world(); assert.equal((await flank(p))[0], 'Menu'); assert.deepEqual(await shield(), ['Close map', true]);
+      if (size !== 'world') { await t.region('fire'); assert.equal((await flank(p))[0], 'World map'); assert.deepEqual(await shield(), ['Close map', true]); }
+      if (size === 'local') { await p.evaluate(() => CampaignPaperMap.act()); assert.equal((await flank(p))[0], 'Region map'); assert.deepEqual(await shield(), ['Close map', true]); }
+      await p.click('.sn-fab'); assert.deepEqual([await p.evaluate(() => [CampaignPaperMap.isOpen(), __walk.active]), await shield()], [[false, true], off], 'one tap from the ' + size + ' map');
+    }
+    // straight from the corner map: up one size at a time, and off the map to the adventure
+    await p.click('.cm-hud-mini'); assert.equal((await flank(p))[0], 'Region map'); await p.waitForFunction(() => !CampaignMapCamera.moving() && CampaignRegionMap.isOpen() && CampaignRegionMap.ready()); await clock(p);
+    await p.evaluate(() => { CampaignPaperMap.back(); __step(96); }); assert.equal((await flank(p))[0], 'World map');
+    await p.evaluate(() => { CampaignPaperMap.act(); __step(32); }); assert.equal((await flank(p))[0], 'Region map', 'turned round'); await settle(p);
+    await p.evaluate(() => { CampaignPaperMap.back(); __step(1600); CampaignPaperMap.back(); __step(96); }); assert.equal((await flank(p))[0], 'Adventure');
+    await p.evaluate(() => { document.querySelector('[data-place=fire]').click(); __step(32); }); assert.equal((await flank(p))[0], 'World map', 'turned round');
+    await p.evaluate(() => { CampaignPaperMap.back(); __step(1600); CampaignPaperMap.back(); }); assert.equal(await p.evaluate(() => CampaignPaperMap.isOpen()), false);
+    await p.evaluate(() => __free()); await t.done();
+  },
+
   async 'the Wildlands map and a cave share the camera'(b) {
     const t = await walk(b, makeRun({ area: 'wildlands', maps: ['wildlands', 'cinder-maw'] }), { motion: 'no-preference', at: [3300, 2060] }), p = t.page;
     await t.world(); await p.waitForTimeout(500); await clock(p);
     await p.evaluate(() => { document.querySelector('[data-place=wildlands]').click(); __step(1600); CampaignPaperMap.act(); __step(2600); document.querySelector('.clm-spot[data-spot=cinder-maw]').click(); __step(600); CampaignPaperMap.act(); __step(160); });
     assert.equal(await p.evaluate(() => document.querySelectorAll('.cpm-sheet > .clm').length), 2, 'both maps are on the table');
-    const a = await pose(p); await p.evaluate(() => CampaignPaperMap.back()); const c = await pose(p); assert.ok(Math.abs(a.t - c.t) < 1e-9); assert.equal(await p.evaluate(() => CampaignLocalMap.id()), 'wildlands');
-    await p.evaluate(() => { __step(32); CampaignPaperMap.act(); }); assert.equal(await p.evaluate(() => CampaignLocalMap.id()), 'cinder-maw');
-    await settle(p); assert.deepEqual(await clean(p), REST);
-    await p.evaluate(() => { CampaignPaperMap.back(); __step(2600); }); assert.equal(await p.evaluate(() => CampaignLocalMap.id()), 'wildlands'); assert.deepEqual(await clean(p), REST);
-    await p.evaluate(() => { CampaignPaperMap.back(); __step(1600); }); assert.deepEqual((await pose(p)).open, [true, false]);
+    // A cave goes up a whole size, to its page with the cave chosen, even when turned round on the way in.
+    for (let n = 0; n < 2; n++) {
+      assert.equal((await flank(p))[0], 'Region map'); await p.evaluate(() => { CampaignPaperMap.back(); }); assert.equal((await flank(p))[0], 'World map');
+      await settle(p); assert.deepEqual(await clean(p), REST); assert.deepEqual([(await pose(p)).open, await p.evaluate(() => CampaignRegionMap.chosen())], [[true, false], 'cinder-maw']);
+      if (!n) await p.evaluate(() => { CampaignPaperMap.act(); __step(2600); });
+    }
     await p.evaluate(() => __free()); await t.done();
   },
 

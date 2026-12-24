@@ -68,3 +68,51 @@ Graded with C's own scripts, pictures and films on a private server (`/tmp/claud
 - No screen reader was listened to; only names, roles and focus were read.
 - The browser and the real server were tried separately, not together. The browser's API was mocked.
 - `building-cutaway`, `challengers` and `notification-position` checks were not run, as known failures from before.
+
+## Round 2
+
+Graded on `3e3a980d` (maps round 2, `5efc161d`, plus the merge of main). Only the difference was graded, as asked: round 1's list, the owner's two new decisions and two iPhone faults, and one look over all fourteen pages and nineteen local maps at 390. All results below come from C's own scripts and pictures.
+
+| Area | Round 1 | Round 2 | Why points are missing |
+|---|---|---|---|
+| Faithful | 22/25 | **24/25** | At 320x568 no cave on the Wildlands region page has a name. The owner gave the caves the room the landmarks left, "the same at every size". Fix 1 |
+| Correct | 23/25 | **25/25** | No fault found in this round's checks |
+| Wow | 19/20 | **19/20** | Town local maps now carry scenery, but are still plainly flatter than the region pages |
+| Quality | 13/15 | **14/15** | The goal's rim disc sits on names at the window edge. Fix 2. The camera proof shots still show the old dock. Fix 3 |
+| Research | 13/15 | **14/15** | Fourteen new sources, honest about part-reads. No source on corner maps on phones or on shops selling complete maps; A says so and marks that advice as inference |
+
+**Total: 96/100. Verdict: PASS** (above 95)
+
+### Round 1's list
+
+| Item | Result | Evidence |
+|---|---|---|
+| 1 Streets off the coast | Fixed | 0 px outside at 390, 320, 844 and 1920 on the four pages sampled. It was 493 of 1482 on the Wildlands at 390 |
+| 2 Cave words | Fixed | Mossroot with Bob outside, inside it, and inside Cinder Maw: "Not here", "Find Bob", "Not here". The slip agrees each time |
+| 3 World names | Fixed | Real-time screen recording: names, Next flag and Bob show part-faded frames on the way in |
+| 4 Tideglass waves | Fixed | No square end and nothing over the book's edge, in or back. Ironhold's cogs and Gloamwood's flats look right at rest |
+| 5 Names | Fixed | None on Bob in ten spots at 390 and 320. Dawnhaven's temple name is by its temple |
+| 6 Repeat time | Fixed | 392 to 442 ms on repeats, 398 to 400 back, first 742 to 799. `b-research.md` now says what is built |
+| 7 Research | Done | F1 and R1 read again and they say what A reports. L4's 12.5% and 16.3% are both in the paper's text |
+| 8, 9, 10 | Done | Scenery on town maps, "Need 25 gold" at 320, and a path from Sanctuary's gate to its bridge |
+
+### The owner's new decisions
+
+- **Signs:** at 390, 320, 844x390 and 1920 the Wildlands shows no neighbour landmark, on the region page or the local map. Five signs, all named, spoken "Road to ...", pointing along their roads; the goal's sign carries Next. Choosing one shows its road, and Local map opens there. The world map is unchanged.
+- **Dock, at all four sizes:** left flank reads "Region map" on local and cave maps, "World map" on a region page, and "Menu" or "Adventure" on the world map, by how it was opened. A move reversed part-way ended with the right words. The centre shows a clear cross, spoken "Close map", and one tap reached the walk from the world, region, local and cave maps and from the middle of a move. The S comes back and opens the menu as before.
+- **iPhone faults:** with a 62 px top inset the title starts at 99 px. With the goal off the window a flag on a dark disc is drawn, so the slip's words were true in every case tried.
+- **Regressions:** none seen on the pages at 390.
+
+### Tests that were loosened
+
+None was found to hide a fault, judged from B's list and C's pictures; the test code was not read line by line. The rules that now exempt signs or allow one name to be left off match what the owner asked and what the pictures show. The five suites were not rerun; the coordinator reports all 84 checks passing. B's own note stands: pushing `SHORE` past the coast is not caught by a check.
+
+### Fix list (none needed to pass)
+
+1. **[B] Optional. Name the caves at 320.** Wildlands region page, 320x568: all five caves are drawn, spoken and tappable, but unnamed. Hollow Gaze and Mossroot have open ground beside them. *Done when* the caves with room are named and nothing overlaps.
+2. **[B] Optional. Rim disc over names.** Bought Wildlands local map, goal Zephyr Reach. At 390 with Bob at 3900,1500 the disc hides the start of "Signpost"; at 320 with Bob at 2500,900 it covers the edge of "Frostmoss Meadow". *Done when* the disc slides along the rim, or a name under it is left off.
+3. **[B] Optional. Refresh the `camera-*` and `opening-frames` shots,** which show the old dock.
+
+### Not checked
+
+No real phone or Safari, so the blurred status bar itself was not seen, only the title's position. Purchases on the real server were not repeated.

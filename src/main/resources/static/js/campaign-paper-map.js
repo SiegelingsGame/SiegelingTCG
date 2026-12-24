@@ -36,7 +36,7 @@
     ice: 'Frostveil lies north of the crossroads.', wind: 'Zephyr Reach lies west of the crossroads.',
     fire: 'Emberfall lies east of the crossroads.', earth: 'For Rootwild, take the south-east fork below the crossroads.'
   };
-  var UNFOLD_MS = 850, CHANGE_MS = 620, TRAVEL_MS = 1100, SLOW_MS = 12000, SINK_MS = 210;
+  var UNFOLD_MS = 850, CHANGE_MS = 620, TRAVEL_MS = 1100, SLOW_MS = 12000, SUNK_BY = .5;   // the world has lain down when a page has come this far
 
   var hooks = null, dom = null, view = null, memory = null, opened = false, opener = null, selected = null;
   var viaFan = false, failed = false, trip = null, frame = 0, clips = [], timers = [], bob = null, bobArt = null, watcher = null, pops = {}, popsKey = '', shotKey = '';
@@ -215,7 +215,7 @@
   // ---- Open and close ---------------------------------------------------------------------------------
 
   /**
-   * @param {boolean} [fromFan] opened from the SiegelinQ fan, so Back returns there.
+   * @param {boolean} [fromFan] opened from the SiegelinQ fan, so the left flank returns there.
    * @param {{x: number, y: number, s: number}} [corner] opened from the corner map: straight to the local map of where Bob stands.
    *   Bob's place on the corner map in client px, and its scale in CSS px per map px, for the page to grow from.
    */
@@ -297,7 +297,7 @@
     cancelAnimationFrame(frame); frame = 0; clips = [];
     timers.forEach(clearTimeout); timers = [];
     dom.doors.hidden = true;
-    dom.root.classList.remove('is-in', 'is-unfolding', 'is-travelling', 'is-returning');
+    dom.root.classList.remove('is-in', 'is-unfolding', 'is-travelling');
     dom.root.hidden = true;
     document.body.classList.remove('cpm-open');
     Array.prototype.forEach.call(document.querySelectorAll('[data-cpm-inert]'), function (el) { el.inert = false; el.removeAttribute('data-cpm-inert'); });
@@ -445,36 +445,41 @@
   /** One frame of the stage. With no clip running this is the final pose, and nothing asks for another. */
   function paint(now) {
     if (!view || !view.L || !opened || covered()) return;
-    var g = dom.stage.getContext('2d'), L = view.L, d = view.dpr, u = L.u, change = clip('change'), rise = clip('unfold'), wob = clip('wobble'), sink = clip('sink') || view.sunk, go = clip('travel') || (trip && trip.route && { p: 1, route: trip.route });   // landed, waiting for the server
+    var g = dom.stage.getContext('2d'), L = view.L, d = view.dpr, u = L.u, change = clip('change'), rise = clip('unfold'), wob = clip('wobble'), sink = view.sunk, seen = 1 - lying(), go = clip('travel') || (trip && trip.route && { p: 1, route: trip.route });   // landed, waiting for the server
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, L.w, L.h);
     var goal = view.goal && view.places[view.goal.id];
     // Not while the covers are shut: the light would leak out beside them.
-    if (goal && !sink && (!rise || rise.p > .8)) { g.save(); g.globalAlpha = rise ? (rise.p - .8) * 5 : 1; lamp(g, L, goal.id); g.restore(); }
+    if (goal && seen > .02 && (!rise || rise.p > .8)) { g.save(); g.globalAlpha = rise ? (rise.p - .8) * 5 : seen; lamp(g, L, goal.id); g.restore(); }
     if (selected && !go && !sink) wayTo(g, L);
+    if (seen <= .02) return;
     var marks = [];
     Art.PLACES.map(function (p) { return p.id; }).sort(function (a, b) { return L.at[a].y - L.at[b].y; }).forEach(function (id, n) {
       var s = view.places[id], a = L.at[id], w = Art.sizeOf(id, L), x = a.x, y = a.y + w * .12, up = 1, fresh = change && change.ids.indexOf(id) >= 0 ? change.p : 1;
       if (rise) up = spring((rise.p * 1.5 - n * .045 - .2) / .55);
       // A regional page is opening or shutting: its own landmark is over there, the rest lie down or get up.
-      if (sink) { if (sink.id === id) return; up = sink.to || sink.from < 1 ? 1 - lying(sink) : spring(sink.p); }
+      if (sink && sink.id === id) { marks.push(function () { faded(s.kind === 'sealed' ? function () { Art.pieces.seal(g, x, y - w * .2, w * .13, id); } : function () { marksOf(g, s, x, y, w, 1, '', 1); }); }); return; }
+      if (sink) up = seen;
       if (up <= .02) return;
       var was = fresh < 1 ? String(change.before[id]) : '', opening = was.indexOf('sealed') === 0;
       if (s.kind === 'sealed') {
         put(g, pop(id, 'blank'), x, y - w * .02, .94, .6 * up, -.1);
-        if (up > .7) Art.pieces.seal(g, x, y - w * .2, w * .13, id);
+        if (sink || up > .7) faded(function () { Art.pieces.seal(g, x, y - w * .2, w * .13, id); });
         return;
       }
       if (s.rallied) halo(g, x, y - w * .3, w * .72, .5 * clamp01(up) * (was && was.indexOf('rallied') < 0 ? fresh : 1), pageBox(L));
       if (opening) up = .6 + .4 * spring(fresh);
       var tilt = wob && wob.id === id ? Math.sin(wob.p * Math.PI * 3) * .07 * (1 - wob.p) : 0, held = selected === id && !rise, big = held ? 1.06 : 1;
       put(g, pop(id, s.rallied && !(was && fresh < .35) ? 'lit' : 'open'), x, y, big, big * up, tilt + (opening ? (1 - fresh) * -.1 : 0), held);
-      marks.push(function () { marksOf(g, s, x, y, w, up, was, fresh); });
+      marks.push(function () { faded(function () { marksOf(g, s, x, y, w, sink ? 1 : up, was, fresh); }); });
     });
     // After every landmark, so no neighbour's roof can hide what the player has won.
     marks.forEach(function (draw) { draw(); });
     if (go) journey(g, L, go);
-    else standing(g, L, sink ? 1 - lying(sink) : rise ? clamp01(rise.p * 3 - 2) : 1);
+    else if (sink) faded(function () { standing(g, L, 1); });
+    else standing(g, L, rise ? clamp01(rise.p * 3 - 2) : 1);
+    /** What the page prints on top of the world goes with the names, by one number. */
+    function faded(draw) { g.save(); g.globalAlpha = seen; draw(); g.restore(); }
   }
   /** What a realm has given up, in two fixed places: rival's pennant or realm's banner on the left, Sigil on the right. */
   function marksOf(g, s, x, y, w, up, was, fresh) {
@@ -538,7 +543,17 @@
   // ---- Clips: the only thing that asks for frames ----------------------------------------------------------
 
   /** How far the other landmarks have lain down, 0 to 1: a regional page is opening over them. */
-  function lying(k) { return k.from + (k.to - k.from) * k.p; }
+  function lying() { return view && view.sunk ? clamp01(Region.at() / SUNK_BY) : 0; }
+  /**
+   * Called with every step the opening page takes, either way. The names, the Next flag, the banners, Bob and the landmarks
+   * round it are all worked out from how far that page is, so they come and go with it and can be turned round with it.
+   */
+  function moved() {
+    if (!view || !view.sunk) return;
+    var k = lying();
+    dom.places.style.opacity = (1 - k).toFixed(3);
+    if (k !== view.sunk.k) { view.sunk.k = k; paint(); }
+  }
   function clip(kind) { return clips.filter(function (c) { return c.kind === kind; })[0] || null; }
   function play(c) {
     c.start = 0; c.p = 0; clips = clips.filter(function (o) { return o.kind !== c.kind; }).concat(c);
@@ -581,7 +596,7 @@
   function leavingFor(id) { return !!(Region && Region.leaving() && Region.id() === id); }
   /** A page lies flat over the world map and nothing of the world shows, so nothing of it is drawn. */
   function covered() { return dom.root.classList.contains('is-covered'); }
-  function cover() { view.sunk = null; clips = clips.filter(function (c) { return c.kind !== 'sink'; }); dom.root.classList.add('is-covered'); }
+  function cover() { view.sunk = null; dom.places.hidden = true; dom.places.style.opacity = ''; dom.root.classList.add('is-covered'); }
   /** Where the tapped landmark stands, and its cutout: the page grows out of it, and shrinks home to it. */
   function island(id) {
     var s = view.places[id], a = view.L.at[id], w = Art.sizeOf(id, view.L), sealed = s.kind === 'sealed', art = pop(id, sealed ? 'blank' : s.rallied ? 'lit' : 'open');
@@ -608,24 +623,19 @@
   function turnTo(id, byKey) {
     if (!Region || !view || !view.L || inside()) return;
     if (leavingFor(id) && Region.again()) {   // changed his mind on the way out
-      pageHead(id); sinkTo(id, 1, SINK_MS); Region.focus(byKey); hooks.dock();
+      pageHead(id); Region.focus(byKey); hooks.dock();
       return;
     }
     hurry();
     pageHead(id);
-    pageOf(id, { from: island(id), calm: calm(), onSettled: cover });   // until then the bare islands lie under the unfolding sheet
-    if (!calm()) sinkTo(id, 1, SINK_MS);
+    if (!calm()) view.sunk = { id: id };
+    pageOf(id, { from: island(id), calm: calm(), onSettled: cover, onMove: moved });   // until then the bare islands lie under the unfolding sheet
     paint();   // now, not next frame: the tapped landmark must never be seen twice
     Region.focus(byKey);
     hooks.dock();
   }
-  function pageHead(id) { dom.places.hidden = true; dom.root.classList.remove('is-returning'); dom.root.classList.add('is-region'); dom.q('#cpmTitle').textContent = view.places[id].name; }
-  /** Lay the other landmarks down round one (1) or stand them up again (0), from however far they have got. */
-  function sinkTo(id, to, ms) {
-    var now = clip('sink') || view.sunk, from = now && now.id === id ? lying(now) : 1 - to;
-    play({ kind: 'sink', id: id, from: from, to: to, ms: ms });
-    view.sunk = { id: id, from: from, to: to, p: 1 };   // it stays so once the clip has run
-  }
+  /** The names underneath can still be seen going, but not touched or read out. */
+  function pageHead(id) { dom.places.inert = true; dom.root.classList.add('is-region'); dom.q('#cpmTitle').textContent = view.places[id].name; }
   /** The regional page itself. */
   function pageOf(id, o) {
     var s = view.places[id], m = recall(view.run.token), known = m.pages.indexOf(id) >= 0;
@@ -636,7 +646,7 @@
     // Sealed: the page is told its name and nothing else, so nothing of the run can end up on it.
     if (s.kind === 'sealed') Region.seal(o);
     else {
-      o.run = view.run; o.visited = s.visited; o.next = view.nextSpot = nextSpot(s, view.run); o.bob = bobSprite; o.where = hooks.where;
+      o.run = view.run; o.visited = s.visited; o.next = view.nextSpot = id === 'wildlands' && view.goal && view.goal.id !== id ? view.goal.id : nextSpot(s, view.run); o.bob = bobSprite; o.where = hooks.where;
       o.pale = function (n) { return view.places[n].kind === 'sealed'; };   // which neighbours are still bare card: the world map shows as much
       o.onArt = function () { if (Region.chosen()) redrawShot(); };
       Region.enter(o);
@@ -650,19 +660,19 @@
     // The world map may be drawn for another size of page (the phone was turned) or not at all (opened from the corner map).
     if (!Region.moving()) fitWorld();
     dom.root.classList.remove('is-covered', 'is-region');
-    dom.places.hidden = false; if (!still) dom.root.classList.add('is-returning');
+    dom.places.hidden = dom.places.inert = false;
     dom.q('#cpmTitle').textContent = 'World Map';
     view.nextSpot = null;
-    if (!still) sinkTo(id, 0, 300);
-    Region.leave({ from: island(id), calm: still, done: uncover });
+    if (!still) view.sunk = { id: id };
+    Region.leave({ from: island(id), calm: still, done: uncover, onMove: moved });
+    if (!still) moved();
     select(id, false);
     dom.buttons[id].focus({ preventScroll: true });
   }
   function uncover() {
-    dom.places.hidden = false;
-    dom.root.classList.remove('is-region', 'is-covered', 'is-returning');
+    dom.places.hidden = dom.places.inert = false; dom.places.style.opacity = '';
+    dom.root.classList.remove('is-region', 'is-covered');
     dom.q('#cpmTitle').textContent = 'World Map';
-    clips = clips.filter(function (c) { return c.kind !== 'sink'; });
     view.nextSpot = view.sunk = null;
     if (opened) { refit(); hooks.dock(); }
   }
@@ -691,9 +701,9 @@
    * while it still lies in the outer one. d: { key: on the outer leaf, at: on the inner, over: the outer leaf is a local map too, corner }
    */
   function ends(d) {
-    var front = d.over === 'below' ? Local.under().place(d.at) : Local.place(d.at), rear, box, o;
+    var front = Local.place(d.at), rear, box, o;
     if (d.corner) { box = dom.sheet.getBoundingClientRect(); return { front: front, from: { x: d.corner.x - box.left, y: d.corner.y - box.top }, k: Math.max(.05, d.corner.s / Local.view().s) }; }
-    rear = d.over ? (d.over === 'below' ? Local : Local.under()).place(d.key) : Region.place(d.key);
+    rear = d.over ? Local.under().place(d.key) : Region.place(d.key);
     // A cave starts as small as its mouth; a town's streets start as large as its island.
     o = { front: front, rear: rear, k: Math.max(.1, Math.min(.85, (d.cave ? rear.w * 1.3 : rear.span) / front.span)), w: [rear.w, front.w] };
     return o;
@@ -724,11 +734,6 @@
 
   function turnNear(to, byKey, corner) {
     var out = goingOut(), at = to.at === 'knight' || to.at === 'rival' ? 'landmark' : to.at, over = near(), still = calm();
-    if (over && Camera.moving() && Local.under() && Local.under().id === to.id) {   // on the way back from this very cave
-      Local.swap(); view.dive.over = true; Camera.turn(1);
-      dom.q('#cpmTitle').textContent = nearName(to.id); nearSlip(); Local.focus(byKey); hooks.dock();
-      return true;
-    }
     if (!out || Region.leaving()) hurry();
     var o = { sheet: dom.sheet, run: view.run, id: to.id, name: nearName(to.id), at: at, calm: still, over: over, flat: hooks.flat && hooks.flat(), bob: bobSmall, where: hooks.where, onPick: nearSpot, goal: goalIn(view.run, to.id) };
     var again = out && Camera.moving() && Local.id() === to.id && Local.at() === at;
@@ -748,26 +753,17 @@
     hooks.dock();
     return true;
   }
-  /** Back to the regional page, as it was left. From a cave's map opened on the Wildlands' own, back to that. */
+  /** Up to the regional page, as it was left. */
   function nearBack() {
     var id = Local.id(), byKey = document.activeElement && document.activeElement.classList.contains('clm-spot'), still = calm(), moving = Camera.moving(), d = view.dive;
-    if (view.nearFrom && Local.isCave(id)) {
-      view.nearFrom = false;
-      if (moving && Local.under()) { Local.swap(); view.dive.over = 'below'; Camera.turn(0); }
-      else {
-        Local.enter({ sheet: dom.sheet, run: view.run, id: 'wildlands', name: nearName('wildlands'), at: id, calm: still, over: !still, flat: hooks.flat && hooks.flat(), bob: bobSmall, where: hooks.where, onPick: nearSpot, goal: goalIn(view.run, 'wildlands') });
-        if (!still) dive({ key: id, at: 'mouth', cave: true, over: 'below' }, 1, 0);
-      }
-      dom.q('#cpmTitle').textContent = nearName('wildlands');
-      nearSpot(id, false);
-      Local.focus(byKey);
-      return;
-    }
+    // Reached from the Wildlands' own map, a cave still goes up a whole size, to the page it is on, with the cave chosen there.
+    var up = view.nearFrom && Local.isCave(id);
+    if (up && moving) { Camera.finish(); moving = false; }
     view.nearFrom = false;
     if (!Region.isOpen()) below();
     dom.root.classList.remove('is-local');
     Region.reach(true);
-    var held = Region.chosen();
+    var held = up ? id : Region.chosen();
     if (still) { Local.drop(); Region.print(); cover(); }
     else {
       Local.leave();
@@ -893,17 +889,29 @@
   /** A cave chosen on the Wildlands' own local map. */
   function nearCave() { var p = Local.chosen() && Local.info(Local.chosen()); return p && p.kind === 'cave' ? p.key : null; }
 
+  /**
+   * On the map of a cave Bob is not in, where he is instead; else ''. The place chosen underneath is the Wildlands, where he
+   * may well be, so without this the dock would answer for the Wildlands. From another realm it offers the journey, as elsewhere.
+   */
+  function awayFrom() {
+    var id = near() && Local.id(), door = Local && Local.isCave(id) && window.CampaignRooms.doors[id], room = within(), run = view.run;
+    if (!door || Local.model().bob || run.area !== door.area) return '';
+    var in_ = room && (window.CampaignRooms.doors[room] || (run.rooms || []).filter(function (r) { return r.id === room; })[0]);
+    return 'Bob is not in ' + door.name + '. He is ' + (room ? 'in ' + (in_ && in_.name || 'another room') : 'outside, in ' + view.places[door.area].name.replace(/^The /, 'the ')) + '.';
+  }
+
   /** What the dock's flanks say and do right now. `off`: nothing to do, but pressing it still explains. */
   function flanks() {
-    var s = view.places[selected], far = selected !== home(), to = nearFrom();
+    var s = view.places[selected], to = nearFrom();
     var left = trip ? { icon: '\u2715', label: 'Close', off: !trip.slow, aria: trip.slow ? 'Close the map. Bob will still arrive.' : 'Close. Not until Bob arrives.' }
-      : near() ? { icon: '\u2039', label: 'Back', aria: view.nearFrom ? 'Back to the Wildlands map' : 'Back to the page of ' + view.places[Region.isOpen() ? Region.id() : selected].name }
-      : inside() ? { icon: '\u2039', label: 'Back', aria: 'Back to the world map' }
-      : far || viaFan ? { icon: '\u2039', label: 'Back', aria: far ? 'Back to where you are' : 'Back to SiegelinQ' } : { icon: '\u2715', label: 'Close', aria: 'Close the map' };
+      : near() ? { icon: '\u25C7', label: 'Region map', aria: 'Region map: ' + view.places[Region.isOpen() ? Region.id() : selected].name }
+      : inside() ? { icon: '\u2295', label: 'World map', aria: 'World map' }
+      : viaFan ? { icon: '\u2756', label: 'Menu', aria: 'Back to the SiegelinQ menu' } : { icon: '\u2039', label: 'Adventure', aria: 'Back to the adventure' };
     var right = trip ? (clip('travel') ? { icon: '\u00BB', label: 'Skip', aria: 'Skip the journey' } : { icon: '\u2026', label: 'Travelling', idle: true, off: true, aria: 'Travelling to ' + view.places[trip.id].name })
       : failed ? { icon: '\u21BB', label: 'Try again', gold: true, aria: 'Try again: travel to ' + s.name }
       : near() && nearCave() ? { icon: '\u25C8', label: 'Cave map', gold: true, aria: 'Open the map of ' + nearName(nearCave()) }
       : near() && Local.model().bob ? { icon: '\u25C9', label: 'Find Bob', aria: 'Show where Bob is' }
+      : awayFrom() ? { icon: '\u25C9', label: 'Not here', idle: true, off: true, aria: awayFrom() }
       : to ? { icon: '\u25C8', label: to.label, gold: true, aria: 'Open the ' + (to.label === 'Cave map' ? 'map' : 'local map') + ' of ' + nearName(to.id) }
       : within() && s.go !== 'none' ? { icon: '\u25C9', label: 'Inside', idle: true, off: true, aria: 'Step outside before you travel' }
       : s.go === 'travel' ? { icon: '\u21E2', label: 'Travel', gold: true, aria: 'Travel to ' + s.name }
@@ -914,12 +922,11 @@
     return { left: left, right: right };
   }
 
-  /** Left flank. One step back: from a regional page to the world map, from a chosen place to Bob's own, then to the fan it came from, or off the map. */
+  /** Left flank. One size up, as its words say; from the world map, to the menu it was opened from or the adventure. The shield closes from any size. */
   function back() {
     if (trip) { hurry(); if (trip && trip.slow) close(); return; }
     if (near()) { nearBack(); return; }
     if (inside()) { turnBack(); return; }
-    if (selected !== home()) { select(home(), false); return; }
     var fan = viaFan;
     close();
     if (fan && hooks.openFan) hooks.openFan();
@@ -932,6 +939,7 @@
     var s = view.places[selected], run = view.run, to = !failed && nearFrom(), held = dom.sheet.contains(document.activeElement), byKey = held && /^c[rl]m-spot$/.test(document.activeElement.className);
     if (near() && nearCave()) { var cave = nearCave(); turnNear({ id: cave }, byKey); view.nearFrom = true; hooks.dock(); return; }
     if (near() && Local.model().bob) { Local.find(); return; }
+    if (awayFrom()) { say(awayFrom()); return; }
     if (to) { view.nearFrom = false; turnNear(to, byKey); return; }
     if (within() && s.go !== 'none') { say('Bob is inside. Step outside before you travel.'); return; }
     if (s.go === 'stay' && inside()) { say('You are here. Go back to the world map to pick another place.'); return; }

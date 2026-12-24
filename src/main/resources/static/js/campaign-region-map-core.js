@@ -441,7 +441,7 @@
     'mossroot': function (p) { p.path(function (g) { g.moveTo(-26, 0); g.bezierCurveTo(-26, -24, -12, -33, 1, -33); g.bezierCurveTo(14, -33, 26, -22, 26, 0); g.closePath(); }, '#6f9a4a', [-26, -33, 26, 0], { edge: 1.3 }).path(function (g) { g.moveTo(-21, -8); g.bezierCurveTo(-18, -24, -8, -29, 2, -29); g.quadraticCurveTo(-8, -20, -12, -8); g.closePath(); }, '#a2c562', null, { edge: 0, flat: 1 }).arch(0, 0, 21, 20, '#2f2a30'); [[-9, -21, -11, 1], [-3, -22, -2, -6], [4, -22, 7, 1], [9, -20, 14, 1]].forEach(function (q) { p.g.beginPath(); p.g.moveTo(q[0], q[1]); p.g.quadraticCurveTo(q[0] + 2, -10, q[2], q[3]); p.g.strokeStyle = '#8a5f3e'; p.g.lineWidth = 2.6; p.g.lineCap = 'round'; p.g.stroke(); }); T.shroomAt(p, 20, 3, .5, ['#d0693f', '#fbeccb']); },
     'whisper-hollow': function (p) { p.path(function (g) { g.moveTo(-26, 0); g.quadraticCurveTo(-20, -14, -23, -24); g.quadraticCurveTo(-6, -37, 14, -31); g.quadraticCurveTo(27, -26, 21, -13); g.quadraticCurveTo(21, -6, 26, 0); g.closePath(); }, '#dcb97e', [-26, -34, 26, 0], { edge: 1.3 }); [[-21, -17, 20, -19], [-21, -9, 21, -10]].forEach(function (q) { p.g.beginPath(); p.g.moveTo(q[0], q[1]); p.g.quadraticCurveTo(0, q[1] - 5, q[2], q[3]); p.g.strokeStyle = '#b48c50'; p.g.lineWidth = 1.4; p.g.stroke(); }); p.arch(-3, 0, 17, 18, '#5a4440', { edge: .8 }).oval(14, -19, 3.6, 4.6, '#5a4440', { edge: .7 }).oval(-15, -21, 2.6, 3.2, '#5a4440', { edge: .6 }); }
   };
-  /** The flaps, one for each road: the neighbouring islands themselves, turned out from the edges of the page. */
+  /** The flaps, one for each road: the neighbours' own coasts, turned out from the edges of the page. Scenery only: no landmark, town or name. */
   var HINGE = { ice: ['y', 0], wind: ['x', 0], fire: ['x', 1], earth: ['x', 1], sanctuary: ['y', 1] };
   function flaps(M) {
     var p = M.sheet;
@@ -450,8 +450,8 @@
   Art.realm('wildlands', {
     kit: ROAD,
     mid: [84, 70],
-    seeds: { tall: { ice: [.5, .125], wind: [.105, .50], fire: [.895, .47], earth: [.86, .86], sanctuary: [.45, .93], caravan: [.74, .27], 'hollow-gaze': [.12, .82], 'cinder-maw': [.86, .15], 'frozen-gullet': [.76, .105], mossroot: [.90, .67], 'whisper-hollow': [.17, .15] },
-      wide: { ice: [.5, .17], wind: [.07, .52], fire: [.93, .50], earth: [.86, .87], sanctuary: [.47, .92], caravan: [.70, .30], 'hollow-gaze': [.10, .85], 'cinder-maw': [.90, .24], 'frozen-gullet': [.62, .16], mossroot: [.93, .70], 'whisper-hollow': [.15, .28] } },
+    seeds: { tall: { caravan: [.74, .27], 'hollow-gaze': [.12, .82], 'cinder-maw': [.86, .15], 'frozen-gullet': [.76, .105], mossroot: [.90, .67], 'whisper-hollow': [.17, .15] },
+      wide: { caravan: [.70, .30], 'hollow-gaze': [.10, .85], 'cinder-maw': [.90, .24], 'frozen-gullet': [.62, .16], mossroot: [.93, .70], 'whisper-hollow': [.2, .13] } },
     ground: function (g, M, dpr) {
       var b = M.book, u = M.u, k = M.U, land = M.land, W = T.warp(M), skin = ['#8f6238', '#f0d29a', 'rgba(140,88,46,.55)', '#d8c58a'];
       M.kept = M.mid ? [{ x: M.mid.x - 44 * k, y: M.mid.y - 74 * k, w: 88 * k, h: 80 * k }] : [];
@@ -485,16 +485,10 @@
         list.push({ key: 'flap-' + f.id, edge: true, x: f.x, y: f.y, order: 1 + n * .1, fold: f.hinge, wait: n * .13 - .2, bare: true, size: [0, 0], /* room for treetops above the coast */ page: [Math.max(p.x + 4 * u, box[0] - 12 * k), Math.max(p.y + 4 * u, box[1] - 32 * k), Math.min(p.x + p.w - 4 * u, box[2] + 12 * k), box[3]], draw: function (g) {
           T.sheet(g, f.pts, 10, f.c[2], f.c[0], f.c[1], u, 2);
           g.save(); K.trace(g, f.pts); g.clip(); K.dress(g, M.L, f.id, f.mid); g.lineCap = g.lineJoin = 'round';
-          T.ways(M).forEach(function (w) { if (w.from !== f.id) return; T.stroke(g, w.out, skin[0], 12 * u); T.stroke(g, w.out, '#fff3d6', 10.4 * u); T.stroke(g, w.out, skin[1], 8 * u); lane(g, w); }); g.restore();
-          T.grow(g, M, 2, f.pts, (K.GROWS[f.id] || K.GROWS.wildlands).slice(0, 4), { seed: 11 + n * 17, cap: 24, tries: 420, room: 11, size: .8, area: { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] } });
+          T.ways(M).forEach(function (w) { if (w.from !== f.id) return; T.stroke(g, w.out, skin[0], 12 * u); T.stroke(g, w.out, '#fff3d6', 10.4 * u); T.stroke(g, w.out, skin[1], 8 * u); }); g.restore();
+          T.grow(g, M, 2, f.pts, (K.GROWS[f.id] || K.GROWS.wildlands).filter(function (q) { return q[0] !== 'cottage'; }).slice(0, 4), { seed: 11 + n * 17, cap: 24, tries: 420, room: 11, size: .8, area: { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] } });
         } });
       });
-      /** From the road to the gate of a realm that stands on its own island. */
-      function lane(g, w) {
-        var a = M.at[w.from]; if (!a || !a.isle) return;
-        var near = w.out.reduce(function (s, q) { return Math.hypot(q[0] - a.x, q[1] - a.y) < Math.hypot(s[0] - a.x, s[1] - a.y) ? q : s; }), r = K.spline([[a.x, a.y - 2 * k], [(a.x * 2 + near[0]) / 3, (a.y * 2 + near[1]) / 3 + 7 * u], near]);
-        T.stroke(g, r, skin[0], 9 * u); T.stroke(g, r, '#fff3d6', 7.6 * u); T.stroke(g, r, skin[1], 5.6 * u);
-      }
       // Wagons out on the roads, where the walk has them.
       var taken = T.boxes(M).concat(M.kept || []);
       T.streets(M).main.forEach(function (r, n) { [.32, .68].forEach(function (t, m) { for (var i = 0; i < 26; i++) { var q = r[K.clamp(Math.floor(r.length * t) + (i % 2 ? -1 : 1) * (i >> 1), 0, r.length - 1)]; if (!T.dry(M, q[0], q[1] + 3 * k, 30 * k, 30 * k) || !T.clear(M, q[0], q[1] + 4 * k, 26 * k, 22 * k, taken)) continue; taken.push({ x: q[0] - 13 * k, y: q[1] - 20 * k, w: 26 * k, h: 26 * k }); add('cart' + n + m, 'cart', q[0], q[1] + 3 * k, [-34, -48, 36, 8], function (p) { T.KIT.trader(p, ['', '', '#a2643a', ['#e6a23c', '#5a9fd4', '#7fae55', '#e8744c', '#8c5fa8'][(n + m * 2) % 5]]); }, { spot: null, scale: .42, flip: (n + m) % 2 === 0, wait: .5 }); return; } }); });

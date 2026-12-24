@@ -16,7 +16,7 @@
 .clm-spots { position: absolute; inset: 0; }
 /* A tap goes to the nearest spot (nearest()), so the boxes themselves take no pointer. */
 .clm-spot { position: absolute; display: block; padding: 0; margin: 0; border: 0; border-radius: 12px; background: none; pointer-events: none; }
-.clm .clm-tag { translate: none; rotate: 0deg; bottom: auto; padding: 0; display: grid; place-items: center; }
+.clm .clm-tag { white-space: pre; text-align: center; line-height: 1.08; translate: none; rotate: 0deg; bottom: auto; padding: 0; display: grid; place-items: center; }
 .clm .clm-tag::before { display: none; }
 .clm-spot[data-kind="gate"] .clm-tag, .clm-spot[data-kind="mouth"] .clm-tag { background: var(--cpm-ink); color: #fff8e6; }
 .clm-spot[data-kind="landmark"] .clm-tag, .clm-spot[data-kind="arena"] .clm-tag, .clm-spot[data-kind="temple"] .clm-tag { background: #ffe9a8; }
@@ -24,7 +24,8 @@
 .clm-spot[aria-pressed="true"] { box-shadow: 0 0 0 2.5px #ffd45e, 0 0 0 4px var(--cpm-ink); }
 .clm-spot[aria-pressed="true"] .clm-tag { background: #ffd45e; color: var(--cpm-ink); box-shadow: 0 0 0 2.5px #fff8e6, 0 3px 8px rgba(30, 14, 44, .55); z-index: 1; }
 .cpm .clm-spot:focus-visible { outline: 3px solid #fff8e6; outline-offset: 0; box-shadow: 0 0 0 6px var(--cpm-ink); z-index: 2; }
-/* On the way back to the world map its names come up with it, not all at once. */
-.cpm.is-returning .cpm-places { animation: cpm-names .3s ease-in both; }
-@keyframes cpm-names { from { opacity: 0; } 40% { opacity: 0; } }
 .cpm.is-from-corner .cpm-sheet { overflow: visible; z-index: 3; }   /* it comes from outside the sheet */
+
+/* The goal is off this window: its flag on a dark disc at the edge, as on the corner map. A sign, not a button. */
+.clm-way { position: absolute; z-index: 2; left: -17px; top: -17px; width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; border: 2px solid #fffaf0; border-radius: 50%; background: var(--cpm-ink); pointer-events: none; }
+.clm-way[hidden] { display: none; }

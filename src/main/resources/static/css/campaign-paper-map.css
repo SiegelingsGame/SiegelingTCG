@@ -6,7 +6,8 @@
   --cpm-ink: #2b203a; --cpm-card: #fff8e6; --cpm-kraft: #f1e3c0; --cpm-el: #e6b84e;
   position: fixed; inset: 0; z-index: 70; height: 100dvh; box-sizing: border-box; overflow: hidden;
   display: grid; grid-template: "head" auto "sheet" minmax(0, 1fr) "slip" auto / minmax(0, 1fr); gap: 2px;
-  padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(var(--sn-dock-h, 88px) + 4px) calc(6px + env(safe-area-inset-left));
+  /* A home-screen app on an iPhone blurs a band that reaches below the inset itself: the title starts clear of it. No inset, no change. */
+  padding: calc(6px + env(safe-area-inset-top) * 1.5) calc(6px + env(safe-area-inset-right)) calc(var(--sn-dock-h, 88px) + 4px) calc(6px + env(safe-area-inset-left));
   color: var(--cpm-ink); font-family: ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation;
   background:
@@ -45,6 +46,7 @@ body.cpm-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255, 201, 90, .6)); }
 .cpm-ground, .cpm-stage { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
 .cpm-places { position: absolute; inset: 0; }
 .cpm-places[hidden] { display: none; }
+.cpm-places[inert] { pointer-events: none; }   /* a regional page is opening over them */
 .cpm.is-covered .cpm-ground, .cpm.is-covered .cpm-stage { visibility: hidden; }   /* a regional page lies over them */
 .cpm-place { position: absolute; display: block; padding: 0; margin: 0; border: 0; border-radius: 12px; background: none; }
 .cpm-tag {
@@ -138,3 +140,11 @@ body.cpm-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255, 201, 90, .6)); }
 }
 
 @media (prefers-reduced-motion: reduce) { .cpm-next, .cpm.is-in .cpm-sheet, .cpm-door { animation: none; } }
+
+/* While a map is open the shield closes it: the same medallion, its S dimmed behind a close mark. Held open over the map it is the site menu, and the S again. */
+body.cpm-open .sn-root[data-state="closed"] .sn-emblem > img { filter: brightness(.38) saturate(.7); }
+body.cpm-open .sn-root[data-state="closed"] .sn-emblem::after {
+  content: ''; position: absolute; inset: 27%; z-index: 3; pointer-events: none; opacity: 1; animation: none; transform: none; border-radius: 0; background: #fff6de; filter: drop-shadow(0 2px 1px rgba(20, 12, 34, .8));
+  clip-path: polygon(16% 0, 50% 34%, 84% 0, 100% 16%, 66% 50%, 100% 84%, 84% 100%, 50% 66%, 16% 100%, 0 84%, 34% 50%, 0 16%);
+}
+@media (max-width: 350px) { body.cpm-open .cm-walk-dock [data-dock-left] .cm-flank-ico { display: none; } }   /* with it, "Adventure" lost its end */

@@ -68,6 +68,58 @@ const ink = (t, run, id, paths) => t.page.evaluate(([run, id, paths]) => {
 const patch = (t, x, y, r = 5) => t.page.evaluate(([x, y, r]) => { const V = CampaignLocalMap.view(), M = CampaignLocalMap.model(), c = document.querySelector('#zzSheet .clm canvas, .cpm-sheet .clm canvas'), a = Math.round(((x + M.pad.l) * V.s + V.ox) * V.dpr), b = Math.round(((y + M.pad.t) * V.s + V.oy) * V.dpr); return [...c.getContext('2d').getImageData(a - r, b - r, r * 2, r * 2).data].join(); }, [x, y, r]);
 
 const checks = {
+  async 'the slip speaks of the gold flag only with one in view, and the title keeps clear of a phone’s status bar'(b) {
+    const t = await walk(b, makeRun({ area: 'wildlands', unlocked: core }), { at: [2500, 3000] }), p = t.page;
+    const cdp = await t.ctx.newCDPSession(p); const before = await (async () => { await t.world(); return p.evaluate(() => document.querySelector('#cpmTitle').getBoundingClientRect().top); })();
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } }); await p.waitForTimeout(200);
+    assert.ok(before < 20 && await p.evaluate(() => document.querySelector('#cpmTitle').getBoundingClientRect().top) >= 62 + 28, 'below the blurred band, and no gap where there is none');
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+    // Bob's own map, the flag's ground unwalked: it is far off this window, so it shows at the edge; brought into view it stands on the paper instead.
+    const see = () => p.evaluate(() => { const S = document.querySelector('.cpm-sheet .clm-scroll'), M = CampaignLocalMap.model(), V = CampaignLocalMap.view(), w = document.querySelector('.cpm-sheet .clm-way'), r = w.getBoundingClientRect(), s = S.getBoundingClientRect(), f = CampaignLocalMapArt.flagAt(M, V); return { edge: !w.hidden && r.left > s.left && r.right < s.right && r.top > s.top && r.bottom < s.bottom, on: f.x - S.scrollLeft > 0 && f.x - S.scrollLeft < S.clientWidth && f.y - S.scrollTop > 0 && f.y - 20 - S.scrollTop < S.clientHeight, says: /gold flag/.test(document.querySelector('.cpm-status').textContent), side: r.left + r.width / 2 < s.left + s.width / 2 }; });
+    await t.region('wildlands'); await p.click(GO); await p.waitForFunction(() => CampaignLocalMap.paints > 0); await p.waitForTimeout(400);
+    assert.deepEqual(await see(), { edge: true, on: false, says: true, side: true });
+    await p.evaluate(() => { const S = document.querySelector('.cpm-sheet .clm-scroll'), f = CampaignLocalMapArt.flagAt(CampaignLocalMap.model(), CampaignLocalMap.view()); S.scrollTo(f.x - S.clientWidth / 2, f.y - S.clientHeight / 2); }); await p.waitForTimeout(150);
+    const r = await see(); assert.deepEqual([r.edge, r.on, r.says], [false, true, true]);
+    await t.done();
+  },
+
+  async 'every town’s paper grows more than its woods, and nothing of it stands on a street'(b) {
+    const t = await walk(b, makeRun({ maps: lands })), p = t.page; await t.world();
+    await p.evaluate(() => { window.__grew = null; const K = CampaignPaperMapArt.kit, was = K.scenery, D = CanvasRenderingContext2D.prototype, put = D.drawImage; let last = null; K.scenery = function (kind) { last = kind; return was.apply(this, arguments); };
+      D.drawImage = function (img, x, y, w, h) { if (__grew && last) { __grew.push([last, x + w / 2, y + h * 47 / 52]); last = null; } return put.apply(this, arguments); }; });
+    for (const id of lands) {
+      await p.evaluate(() => { __grew = []; }); await lay(t, makeRun({ maps: lands }), id);
+      const r = await p.evaluate(() => { const g = __grew, M = CampaignLocalMap.model(); __grew = null; const off = (x, y, a, c) => { const dx = c[0] - a[0], dy = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
+        return { grows: new Set(CampaignPaperMapArt.kit.GROWS[M.id].map(q => q[0])).size, kinds: [...new Set(g.map(q => q[0]))].length, on: g.filter(q => M.area.roads.some(r => r.some((c, i) => i && off(q[1], q[2], r[i - 1], c) < 45))).length, all: g.length }; });
+      assert.ok(r.kinds >= Math.min(3, r.grows) && r.all > 10 && !r.on, id + ' ' + JSON.stringify(r));
+    }
+    await t.done();
+  },
+
+  async 'the Wildlands show each way out as a direction sign, and never a neighbour’s landmark'(b) {
+    const roads = ['earth', 'fire', 'ice', 'sanctuary', 'wind'], titles = { earth: 'Rootwild', fire: 'Emberfall', ice: 'Frostveil', wind: 'Zephyr Reach', sanctuary: 'Sanctuary City' };
+    for (const size of [[390, 844], [375, 553], [320, 568], [844, 390], [667, 375], [1920, 1080]]) {
+      const run = makeRun({ area: 'wildlands', unlocked: core, maps: ['wildlands'] }), t = await walk(b, run, { size, at: [2500, 3000] }), p = t.page, at = size.join('x');
+      // Every landmark on a page is cut by this one hand: count what is asked of it.
+      await p.evaluate(() => { window.__marks = []; const A = CampaignPaperMapArt, was = A.landmark; A.landmark = function (id) { __marks.push(id); return was.apply(this, arguments); }; });
+      const seen = (list, spots, sheet) => p.evaluate(([list, spots, sheet]) => { const box = document.querySelector(sheet).getBoundingClientRect(); return { kinds: [...new Set(eval(list).map(q => q.kind))].filter(k => /^(realm|sanctuary|landmark|town)$/.test(k)), marks: [...new Set(__marks)].filter(k => k !== 'wildlands'),
+        signs: [...document.querySelectorAll(spots)].filter(e => /^Road to /.test(e.getAttribute('aria-label') || '')).map(e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [e.dataset.spot, e.getAttribute('aria-label').split('. ')[0], Math.min(r.width, r.height) >= 43.9, x > box.left && x < box.right && y > box.top && y < box.bottom]; }).sort(),
+        next: [...document.querySelectorAll(spots)].filter(e => / The way to your next goal\.$/.test(e.getAttribute('aria-label'))).map(e => e.dataset.spot).join() }; }, [list, spots, sheet]);
+      const want = roads.map(k => [k, 'Road to ' + titles[k], true, true]);
+      await t.world(); await p.waitForTimeout(300); await p.evaluate(() => { __marks.length = 0; }); await t.region('wildlands');
+      assert.deepEqual(await seen('CampaignRegionMap.plan().list', '.crm-spot', '.cpm-sheet'), { kinds: [], marks: [], signs: want, next: 'wind' }, at + ' region'); await p.evaluate(() => { __marks.push('spy'); CampaignPaperMapArt.landmark('wildlands', 40, 'open'); }); assert.equal(await p.evaluate(() => __marks.splice(0).pop()), 'wildlands', 'the count works');
+      // A sign tells about its road; the flank goes on to the local map, which opens at that gate, and Back returns to the page.
+      for (const k of size[0] === 390 ? roads : ['wind']) {
+        await p.click(`.crm-spot[data-spot=${k}]`); const slip = await p.textContent('.cpm-slip'); assert.ok(slip.includes('Road to ' + titles[k]) && slip.includes('Direction sign'), at + ' ' + slip);
+        assert.deepEqual(await t.flanks(), ['World map', 'Local map']); await p.click(GO); await p.waitForFunction(() => CampaignLocalMap.isOpen() && CampaignLocalMap.model());
+        const r = await seen('CampaignLocalMap.model().spots', '.clm-spot', '.cpm-sheet'); assert.deepEqual([r.kinds, r.marks, r.signs.map(q => q.slice(0, 2))], [[], [], want.map(q => q.slice(0, 2))], at + ' local');
+        const me = r.signs.find(q => q[0] === k); assert.deepEqual(me.slice(2), [true, true], at + ' opens at the ' + k + ' gate');
+        await p.click(LEFT); assert.equal(await p.evaluate(() => CampaignRegionMap.isOpen() && CampaignRegionMap.id()), 'wildlands');
+      }
+      await t.done();
+    }
+  },
+
   async 'a real walk leaves ink, the ink is what the map shows, and both survive a reload'(b) {
     for (const hd of [0, 1]) {
       const run = makeRun({ area: 'wildlands', unlocked: core }), t = await walk(b, run, { hd, at: [2500, 3400] }), p = t.page;
@@ -156,7 +208,7 @@ const checks = {
     for (const id of lands) { await lay(t, makeRun({ maps: [id] }), id); assert.deepEqual((await t.spots()).slice().sort(), ['Shop', 'Roadside Trader', 'Siegeling Broker', 'The Wildlands', 'House', 'Zztemple ' + id, names[id]].sort(), id); }
     await lay(t, makeRun({ maps: ['wildlands'] }), 'wildlands');
     const kinds = await t.page.evaluate(() => CampaignLocalMap.model().spots.reduce((n, s) => { n[s.kind] = (n[s.kind] || 0) + 1; return n; }, {}));
-    assert.deepEqual([kinds.cave, kinds.realm, kinds.sanctuary, kinds.village, kinds.signpost], [5, 4, 1, 12, 1]); assert.ok(kinds.meadow >= 3);
+    assert.deepEqual([kinds.cave, kinds.sign, kinds.realm, kinds.sanctuary, kinds.village, kinds.signpost], [5, 5, undefined, undefined, 12, 1]); assert.ok(kinds.meadow >= 3);
     for (const id of caves) {
       const C = await t.page.evaluate(id => CampaignRooms.caveLayout(id), id), draw = async loot => { await lay(t, makeRun({ maps: [id], lootedChests: loot }), id); return [await t.spots(), await patch(t, C.chests[1].x, C.chests[1].y, 8)]; };
       const [shut, a] = await draw([]), [open, z] = await draw([C.chests[1].id]);
@@ -210,45 +262,65 @@ const checks = {
   async 'opened and closed from the dock; nothing floats over the page'(b) {
     const t = await walk(b, makeRun({ area: 'fire', unlocked: core, maps: ['fire', 'wildlands'] }), { at: [1100, 2050], motion: 'no-preference' }), p = t.page, title = () => p.textContent('#cpmTitle');
     await t.world(); await t.region('fire');
-    assert.deepEqual(await t.flanks(), ['Back', 'Local map']);
-    await p.click(GO); assert.deepEqual([await title(), await t.flanks()], ['Emberfall', ['Back', 'Find Bob']]);
+    assert.deepEqual(await t.flanks(), ['World map', 'Local map']);
+    await p.click(GO); assert.deepEqual([await title(), await t.flanks()], ['Emberfall', ['Region map', 'Find Bob']]);
     await p.waitForFunction(() => CampaignLocalMap.paints > 0, null, { polling: 30 });
     await p.click('.cpm-sheet', { position: { x: 8, y: 8 } });
     const shop = await p.evaluate(() => { const r = document.querySelector('.clm-spot[data-spot=shop]').getBoundingClientRect(); return [r.x + r.width / 2, r.bottom - 12]; });
     await p.touchscreen.tap(...shop); assert.equal(await p.textContent('.cpm-words h3'), 'Coalbright Supply');
     assert.equal(t.sent.length, 0);
-    await p.click(LEFT); assert.deepEqual([await p.evaluate(() => [CampaignLocalMap.isOpen(), CampaignRegionMap.isOpen()]), await t.flanks()], [[false, true], ['Back', 'Local map']]);
+    await p.click(LEFT); assert.deepEqual([await p.evaluate(() => [CampaignLocalMap.isOpen(), CampaignRegionMap.isOpen()]), await t.flanks()], [[false, true], ['World map', 'Local map']]);
     // From a landmark, on that landmark; travel is still one press away with nothing chosen.
     await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 });
-    await t.region('wildlands'); assert.deepEqual(await t.flanks(), ['Back', 'Travel']);
-    await p.click('[data-spot=mossroot]', { force: true }); assert.deepEqual(await t.flanks(), ['Back', 'Cave map']);
-    await p.click(GO); assert.deepEqual([await title(), await p.evaluate(() => CampaignLocalMap.model().bob || null)], ['Mossroot Cavern', null]); assert.deepEqual(await t.flanks(), ['Back', 'Travel']);
+    await t.region('wildlands'); assert.deepEqual(await t.flanks(), ['World map', 'Travel']);
+    await p.click('[data-spot=mossroot]', { force: true }); assert.deepEqual(await t.flanks(), ['World map', 'Cave map']);
+    await p.click(GO); assert.deepEqual([await title(), await p.evaluate(() => CampaignLocalMap.model().bob || null)], ['Mossroot Cavern', null]); assert.deepEqual(await t.flanks(), ['Region map', 'Travel']);
     assert.ok(!/chest/i.test(await p.evaluate(() => [...document.querySelectorAll('.cpm-slip, .cpm-head, .clm')].map(e => e.outerHTML).join())), 'an unwalked cave keeps its chests to itself');
-    await p.click(LEFT); assert.deepEqual([await title(), await t.flanks()], ['The Wildlands', ['Back', 'Cave map']]);
+    await p.click(LEFT); assert.deepEqual([await title(), await t.flanks()], ['The Wildlands', ['World map', 'Cave map']]);
     // The Wildlands' own map leads to its caves, and Back returns to it.
-    await p.evaluate(() => document.querySelector('.crm-spot[data-kind=realm], .crm-spot[data-kind=sanctuary]').click()); assert.deepEqual(await t.flanks(), ['Back', 'Local map']);
+    await p.evaluate(() => document.querySelector('.crm-spot[data-kind=sign]').click()); assert.deepEqual(await t.flanks(), ['World map', 'Local map']);
     await p.click(GO); await p.waitForFunction(() => CampaignLocalMap.paints > 2, null, { polling: 30 });
-    await p.evaluate(() => { const b = document.querySelector('.clm-spot[data-spot=cinder-maw]'); b.focus(); }); await p.keyboard.press('Enter'); assert.deepEqual(await t.flanks(), ['Back', 'Cave map']);
-    await p.click(GO); assert.equal(await title(), 'Cinder Maw'); await p.click(LEFT); assert.deepEqual([await title(), await p.evaluate(() => CampaignLocalMap.id())], ['The Wildlands', 'wildlands']);
-    await p.keyboard.press('Escape'); assert.deepEqual(await p.evaluate(() => [CampaignLocalMap.isOpen(), CampaignRegionMap.isOpen()]), [false, true]);
+    await p.evaluate(() => { const b = document.querySelector('.clm-spot[data-spot=cinder-maw]'); b.focus(); }); await p.keyboard.press('Enter'); assert.deepEqual(await t.flanks(), ['Region map', 'Cave map']);
+    await p.click(GO); assert.equal(await title(), 'Cinder Maw'); await p.click(LEFT); assert.deepEqual([await title(), await p.evaluate(() => CampaignLocalMap.isOpen() || CampaignRegionMap.chosen())], ['The Wildlands', 'cinder-maw'], 'up to the page, with the cave chosen');
+    await p.click(GO); await p.keyboard.press('Escape'); assert.deepEqual(await p.evaluate(() => [CampaignLocalMap.isOpen(), CampaignRegionMap.isOpen()]), [false, true]);
     // No button but the spots, the spots' page and the dock.
     assert.equal(await p.evaluate(() => [...document.querySelectorAll('.cpm button')].filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.matches('.crm-spot,.clm-spot,.cpm-quest')).map(e => e.className).join()), '');
     // Sealed realms have none.
     await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 }); await t.region('water');
-    assert.ok(!(await t.flanks()).some(f => /map/i.test(f))); assert.equal(await p.evaluate(() => CampaignLocalMap.has({ lands: [{ id: 'water' }] }, 'water')), false);
+    assert.ok(!/map/i.test((await t.flanks())[1])); assert.equal(await p.evaluate(() => CampaignLocalMap.has({ lands: [{ id: 'water' }] }, 'water')), false);
     await t.done();
   },
 
   async 'in a cave the map opens on the cave, with Bob in it, and will not travel'(b) {
     const run = makeRun({ area: 'wildlands', interior: 'hollow-gaze', unlocked: core }), t = await walk(b, run, { at: [440, 780] }), p = t.page;
     assert.equal(await p.evaluate(() => __walk.area.cave ? __walk.area.id : ''), 'hollow-gaze');
-    await t.world(); await t.region('wildlands'); assert.deepEqual(await t.flanks(), ['Back', 'Cave map']);
+    await t.world(); await t.region('wildlands'); assert.deepEqual(await t.flanks(), ['World map', 'Cave map']);
     await p.click(GO); assert.equal(await p.textContent('#cpmTitle'), 'Hollow Gaze Cave');
     assert.ok(await p.evaluate(() => { const M = CampaignLocalMap.model(); return M.bob && Math.hypot(M.bob.x - __walk.player.x, M.bob.y - __walk.player.y) < 2; }));
     await p.click(LEFT); await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 });
-    await t.region('fire'); assert.deepEqual(await t.flanks(), ['Back', 'Inside idle']); await p.click(GO, { force: true });
+    await t.region('fire'); assert.deepEqual(await t.flanks(), ['World map', 'Inside idle']); await p.click(GO, { force: true });
     assert.match(await p.textContent('.cpm-status'), /Step outside before you travel/); assert.equal(t.sent.length, 0);
     await t.done();
+  },
+
+  async 'a cave map says where Bob is: outside, in it, in another, or in another realm'(b) {
+    for (const [o, on] of [[{ area: 'wildlands' }, 'outside'], ...caves.map(id => [{ area: 'wildlands', interior: id }, id]), [{ area: 'fire', phase: 'LAND' }, 'fire']]) {
+      const t = await walk(b, makeRun(o), { init: () => { Math.random = () => .9; } }), p = t.page; await t.world(); await t.region('wildlands');
+      for (const id of caves) {
+        await p.evaluate(id => document.querySelector(`.crm-spot[data-spot="${id}"]`).click(), id); assert.deepEqual(await t.flanks(), ['World map', 'Cave map']);
+        await p.evaluate(() => CampaignPaperMap.act());
+        const said = await p.evaluate(() => { const g = CampaignPaperMap.flanks().right, words = document.querySelector('.cpm-words').textContent, bob = !!CampaignLocalMap.model().bob; return [g.label, g.aria, words, bob]; });
+        if (on === id) assert.deepEqual([said[0], said[3]], ['Find Bob', true], id);
+        else if (on === 'fire') assert.deepEqual([said[0], said[3]], ['Travel', false], id);
+        else {
+          const press = await p.evaluate(() => { CampaignPaperMap.act(); return document.querySelector('.cpm-status').textContent; }), where = on === 'outside' ? /He is outside, in the Wildlands\.$/ : new RegExp('He is in ' + await p.evaluate(k => CampaignRooms.doors[k].name, on) + '\\.$');
+          assert.deepEqual([said[0], said[3]], ['Not here', false], id + ' from ' + on); [said[1], press].forEach(w => { assert.match(w, /^Bob is not in /); assert.match(w, where); assert.ok(!/are here/i.test(w), w); });
+          assert.ok(!/are here/i.test(said[2]), said[2]);
+        }
+        await p.evaluate(() => CampaignPaperMap.back());
+      }
+      await t.done();
+    }
   },
 
   async 'keyboard: opens on the spot it came from, arrows move, the choice is heard'(b) {
@@ -277,10 +349,46 @@ const checks = {
           return { out, bare: document.querySelectorAll('#zzSheet .clm-spot').length - tags.length, all: tags.length, scroll: d.scrollHeight - innerHeight > 1 || d.scrollWidth - innerWidth > 1, mega: px.width * px.height / 1e6 };
         });
         assert.deepEqual(r.out, [], id + ' ' + size); assert.ok(!r.scroll, id + ' scrolls the page'); assert.ok(r.mega < 3.4, 'memory ' + r.mega);
-        assert.ok(r.bare <= (id === 'wildlands' ? 4 : 0), `${id} ${size}: ${r.bare} spots without a name on paper`);
+        if (process.env.BARE && r.bare) console.log(id, size + '', r.bare);
+        assert.ok(r.bare <= 1, `${id} ${size}: ${r.bare} spots without a name on paper`);   // left off only where every place for it reads as another drawing's name; it is still spoken
       }
       await t.done();
     }
+  },
+
+  async 'no name lies on Bob or the flag, and each stands closer to its own drawing than to any other'(b) {
+    const spots = { wildlands: [[1100, 900], [2598, 2012], [700, 2300], [4300, 1700]], sanctuary: [[720, 755], [720, 1080]] }, tally = {};
+    for (const size of [[390, 844], [375, 553], [320, 568], [844, 390], [667, 375], [1920, 1080]]) {
+      const t = await walk(b, makeRun());
+      await t.world(); await t.page.setViewportSize({ width: size[0], height: size[1] });
+      const r = await t.page.evaluate(async ([places, caves, spots, run]) => {
+        let sheet = document.querySelector('#zzSheet'); if (!sheet) { sheet = document.querySelector('.cpm-sheet').cloneNode(true); sheet.id = 'zzSheet'; document.querySelector('.cpm-sheet').parentNode.appendChild(sheet); document.querySelector('.cpm-sheet').style.display = 'none'; sheet.querySelectorAll('.crm,.clm').forEach(e => e.remove()); }
+        const A = CampaignLocalMapArt, bad = [], share = {}, far = (a, b) => Math.hypot(Math.max(0, b[0] - a[2], a[0] - b[2]), Math.max(0, b[1] - a[3], a[1] - b[3])), on = (a, b, m) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+        for (const id of places) {
+          CampaignLocalMap.enter({ sheet, run, id, name: 'x', calm: true, onPick() {}, where: () => null }); const Q = CampaignLocalMap.model(), pad = Q.pad || { l: 0, t: 0 }, doors = Q.spots.slice(0, 12).map(p => [p.x - pad.l + 30, p.y - pad.t + 40]);
+          for (const [n, at] of [...(spots[id] || []), ...doors].entries()) {
+            const facing = ['left', 'right', 'up', 'down'][n % 4], goal = Q.spots[n % Q.spots.length].key;
+            CampaignLocalMap.enter({ sheet, run, id, name: 'x', calm: true, onPick() {}, goal, where: () => ({ id, px: at[0], py: at[1], x: 0, y: 0, facing, near: [] }) });
+            const M = CampaignLocalMap.model(), V = CampaignLocalMap.view(), map = sheet.querySelector('.clm-map').getBoundingClientRect(), x = M.bob.x * V.s + V.ox, y = M.bob.y * V.s + V.oy, h = Math.max(30, Math.min(46, 160 * V.s)), r = Math.max(12, h * .44), c = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[facing];
+            const bob = [[x - r, y - r, x + r, y + r], [x - h * .36, y + r * .3 - h, x + h * .36, y + r * .3], [x + c[0] * (r + 13) - 3, y + c[1] * (r + 13) - 3, x + c[0] * (r + 13) + 3, y + c[1] * (r + 13) + 3]];
+            if (M.goal) { const k = Math.max(1, Math.min(1.5, V.s * 6)), by = Math.hypot(M.bob.x - M.goal.x, M.bob.y - M.goal.y) * V.s < 26 ? 25 : 0, fx = M.goal.x * V.s + V.ox + by, fy = M.goal.y * V.s + V.oy; bob.push([fx - 2, fy - 21 * k, fx + 14 * k, fy + 2]); }
+            const box = Object.fromEntries(M.spots.map(p => { const q = A.piece(M, p), w = q ? Math.max(16, A.wide(p, V.s)) : 34, tall = !q ? 26 : q.landmark ? w * .92 : w * (q.box[3] - q.box[1] - (q.units === 48 ? 22 : 28)) / q.units, X = p.x * V.s + V.ox, Y = p.y * V.s + V.oy + (q ? 0 : 13); return [p.key, [X - w / 2, Y - tall, X + w / 2, Y + 4]]; }));
+            const tags = [...sheet.querySelectorAll('.clm-tag')].map(e => { const q = e.getBoundingClientRect(); return { key: e.parentNode.dataset.spot, t: [q.left - map.left, q.top - map.top, q.right - map.left, q.bottom - map.top] }; }), what = id + ' ' + n + ' ';
+            tags.forEach(({ key, t }) => {
+              if (bob.some(z => on(t, z, 3))) bad.push(what + key + ' on Bob or the flag');
+              const own = far(t, box[key]); if (own > 10.6) bad.push(what + key + ' ' + Math.round(own) + ' px from its drawing');
+              const near = M.spots.find(o => o.key !== key && far(t, box[o.key]) <= own); if (near) bad.push(what + key + ' reads as ' + near.key);
+            });
+            const s = tags.reduce((a, { t }) => a + (t[2] - t[0]) * (t[3] - t[1]), 0) / V.w / V.h, m = share[id] = share[id] || [1, 0]; m[0] = Math.min(m[0], tags.length / M.spots.length); m[1] = Math.max(m[1], s);
+            if (s > .17) bad.push(what + 'names cover ' + s.toFixed(2)); if (!tags.some(q => M.spots.find(p => p.key === q.key).main)) (window.__mainless = window.__mainless || []).push(what);
+          }
+        }
+        return { bad, share, mainless: window.__mainless || [] };
+      }, [places, caves, spots, { ...makeRun(), maps: places }]);
+      assert.deepEqual(r.bad.slice(0, 12), [], size.join('x') + ', ' + r.bad.length + ' in all'); const m = Object.values(r.share); tally[size.join('x')] = 'at least ' + Math.round(m.reduce((a, q) => a + q[0], 0) / m.length * 100) + '% named, at most ' + Math.round(Math.max(...m.map(q => q[1])) * 100) + '% of the paper, main unnamed ' + r.mainless.length;
+      await t.done();
+    }
+    console.log('  names: ' + JSON.stringify(tally));
   },
 
   async 'a tap finds the thing under it, for every named spot'(b) {

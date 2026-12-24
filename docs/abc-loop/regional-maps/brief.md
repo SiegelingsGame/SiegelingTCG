@@ -153,3 +153,15 @@ This replaces "neighbours stand on their own islands" and "every realm's landmar
 - Caves, hamlets, the caravan and the crossroads are the Wildlands' own places and get the room this frees.
 - Orchestrator's reading: the Wildlands' **local map** follows the same rule (a sign at each gate, not the realm's landmark), so the two agree.
   The world map is unchanged. A sign stays tappable, spoken ("Road to Frostveil"), and carries the Next flag when the goal lies that way.
+
+## Owner decision (2026-12-24, round 2, verbatim, with two iPhone screenshots of the live maps)
+> Update the left flank to tell you which map size you are going to. Update the center fab image to represent closing the map screen
+
+What it settles, on all three map sizes:
+- **Left flank names where it goes:** on a local map "Region map"; on a cave map "Region map" (the Wildlands page); on a region page "World map".
+  On the World map nothing is larger: it names the screen it returns to ("Menu" when opened from there, "Adventure" otherwise). Never a bare "Back". The word and icon change with the camera, and match if a move is reversed.
+- **The centre S shows closing** while a map is open: the same medallion with a clear close mark, spoken "Close map". One tap leaves the map from any size and returns to the walk. It changes back to the S on closing.
+- If the player came straight to a local map by the corner map, the left flank still goes up one size; the centre closes.
+
+Seen in the screenshots, also to fix: (1) the page title sits under iOS's blurred status-bar edge and looks smeared: keep it clear of that area on an iPhone home-screen app;
+(2) the Wildlands slip says "The gold flag is the way to your next goal" while no flag is on the page: only say it when a flag is drawn, and draw one when the goal lies off the known ground.

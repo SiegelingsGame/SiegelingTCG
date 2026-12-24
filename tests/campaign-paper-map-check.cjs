@@ -89,10 +89,10 @@ const checks = {
     // A sealed realm explains itself and offers nothing.
     await t.pick('water');
     assert.match(await t.status(), /^Sealed\./);
-    assert.deepEqual(await t.flanks(), ['Back', 'Sealed idle']);
+    assert.deepEqual(await t.flanks(), ['Menu', 'Sealed idle']);
     // A core realm nobody has walked to shows its road and sends nothing, even with its rival beaten from afar.
     await t.page.click('[data-place=ice]');
-    assert.deepEqual(await t.flanks(), ['Back', 'Show road gold']);
+    assert.deepEqual(await t.flanks(), ['World map', 'Show road gold']);
     await t.page.click(GO);
     await t.closed();
     assert.match(await t.page.textContent('.cm-bob-say-line'), /Frostveil lies north/);
@@ -135,7 +135,7 @@ const checks = {
     // Now inside a realm: the map opens there too, and a hub is reached through /area.
     await t.open();
     assert.equal(await t.page.getAttribute('[data-place=water]', 'aria-label'), 'Tideglass, water realm, open, you are here');
-    assert.deepEqual(await t.flanks(), ['Back', 'Pick a place idle']);
+    assert.deepEqual(await t.flanks(), ['Menu', 'Pick a place idle']);
     await t.page.click(GO, { force: true });
     assert.equal(t.sent.length, 1, 'the idle flank asks for nothing');
     assert.match(await t.status(), /Tap a place/);
@@ -251,24 +251,22 @@ const checks = {
     await p.waitForFunction(() => { const now = [...document.querySelectorAll('.cm-walk-dock .sn-flank')].map(f => f.className + f.textContent).join(); const same = window.__held === now; window.__held = now; return same; }, null, { polling: 400 });
     const face = () => p.getAttribute(FAB, 'aria-label'), walking = await t.flanks(), shut = await face();
     assert.equal(await p.$('.cpm-open-btn'), null, 'no second way in floating on the HUD');
-    // From the fan: Back steps from a chosen place to Bob's, then to the fan it came from.
+    // From the fan: the left flank says Menu and goes there, whatever is chosen.
     await t.open();
-    assert.deepEqual(await t.flanks(), ['Back', 'Pick a place idle']);
+    assert.deepEqual(await t.flanks(), ['Menu', 'Pick a place idle']);
     await t.pick('water');
-    assert.deepEqual(await t.flanks(), ['Back', 'Travel gold']);
+    assert.deepEqual(await t.flanks(), ['Menu', 'Travel gold']);
     assert.equal(await p.getAttribute(GO, 'aria-label'), 'Travel to Tideglass');
     assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#cpmDialog button')].filter(x => !x.matches('.cpm-place, .cpm-quest')).length), 0, 'nothing on the page repeats a flank');
     await p.click(LEFT);
-    assert.equal(await p.textContent('.cpm-words h3'), 'The Wildlands');
-    await p.click(LEFT);
     assert.equal(await t.isOpen(), false);
-    assert.equal(await p.isVisible('.cm-fan'), true, 'Back returns to the fan');
+    assert.equal(await p.isVisible('.cm-fan'), true, 'Menu is the fan');
     assert.equal(await p.evaluate(() => document.activeElement.className), 'cm-fan-btn is-map');
     await p.click(FAB);
     assert.deepEqual(await t.flanks(), walking);
     // From the keyboard shortcut there is no fan behind it, so the left flank closes.
     await p.keyboard.press('m');
-    assert.deepEqual(await t.flanks(), ['Close', 'Pick a place idle']);
+    assert.deepEqual(await t.flanks(), ['Adventure', 'Pick a place idle']);
     assert.equal(await p.getAttribute(GO, 'aria-disabled'), 'true');
     await p.click(LEFT);
     assert.deepEqual([await t.isOpen(), await p.isVisible('.cm-fan'), await p.evaluate(() => __walk.active)], [false, false, true]);
@@ -276,7 +274,7 @@ const checks = {
     assert.equal(await p.getAttribute(GO, 'aria-disabled'), null);
     // The shield puts the map away as it does any tray, and says so.
     await t.open();
-    assert.equal(await face(), 'Close the map');
+    assert.equal(await face(), 'Close map');
     await p.click(FAB);
     assert.deepEqual([await t.isOpen(), await p.isVisible('.cm-fan'), await face()], [false, false, shut]);
     // Holding it still opens the site menu, over the map; Escape then closes only that.
@@ -287,7 +285,7 @@ const checks = {
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => document.querySelector('.sn-root').dataset.state === 'closed');
     assert.deepEqual([await t.isOpen(), await p.textContent('.cpm-words h3'), await p.evaluate(() => __walk.active)], [true, 'Tideglass', false]);
-    assert.equal(await face(), 'Close the map');
+    assert.equal(await face(), 'Close map');
     await t.pick('ice'); await p.click(LEFT);
     await p.keyboard.press('Escape');
     assert.equal(await p.evaluate(() => document.querySelectorAll('[inert]:not(.sn-root *)').length), 0);
@@ -317,11 +315,11 @@ const checks = {
       await t.fan();
       const rows = () => p.evaluate(() => [...document.querySelectorAll('.cm-room-map')].map(r => [r.querySelector('b').textContent, r.querySelector('small').textContent, r.lastElementChild.textContent + (r.lastElementChild.disabled ? ' off' : '')]));
       await p.evaluate(() => { const x = document.createElement('button'); x.dataset.panel = 'room:provisions'; document.getElementById('cmMenuBody').append(x); x.click(); });
-      assert.deepEqual(await rows(), [['Map of Sanctuary City', 'Every street and door', 'Buy · 10 gold'], ['Map of the Wildlands', 'Every road, hamlet and meadow', 'Buy · 25 gold off'], ['Map of Hollow Gaze Cave', 'Every chamber and chest', 'Buy · 15 gold']]);
+      assert.deepEqual(await rows(), [['Map of Sanctuary City', 'Every street and door', 'Buy · 10 gold'], ['Map of the Wildlands', 'Every road, hamlet and meadow', 'Need 25 gold off'], ['Map of Hollow Gaze Cave', 'Every chamber and chest', 'Buy · 15 gold']]);
       const fit = await p.evaluate(() => { const c = document.getElementById('cmMenuBody'), box = c.getBoundingClientRect(); return { side: c.scrollWidth - c.clientWidth, page: document.documentElement.scrollHeight - innerHeight, small: [...document.querySelectorAll('.cm-room-map button')].filter(x => x.offsetHeight < 44).length, cut: [...document.querySelectorAll('.cm-room-map')].filter(r => r.scrollWidth > r.clientWidth || [...r.querySelectorAll('div')].some(d => d.scrollWidth > d.clientWidth) || r.getBoundingClientRect().right > box.right + 1).length }; });
       assert.deepEqual(fit, { side: 0, page: 0, small: 0, cut: 0 }, w + 'x' + h);
       await p.click('[data-room-map=hollow-gaze]'); await p.waitForSelector('.cm-room-owned');
-      assert.deepEqual(t.sent, ['hollow-gaze']); assert.deepEqual((await rows()).map(r => r[2]), ['Buy · 10 gold off', 'Buy · 25 gold off', 'Owned']);
+      assert.deepEqual(t.sent, ['hollow-gaze']); assert.deepEqual((await rows()).map(r => r[2]), ['Need 10 gold off', 'Need 25 gold off', 'Owned']);
       assert.equal(await p.textContent('.cm-room-result'), t.run.lastMessage);
       await t.done();
     }
