@@ -90,3 +90,66 @@ C scores above 95/100. Safety stop at 5 rounds.
    off the map. A tap opens the big map at the local level where Bob stands; Back then climbs local, regional, world. The place
    name and gold bar beside it should belong to the same family.
    Keep: its fog and discovery, the Settings switch that hides it, its size and corner (other HUD parts are laid out around it), its cost while walking.
+
+## Owner decision (2026-12-24, during B's stage 2, verbatim)
+> The shape of the island in region view should match the world map for sure
+
+What it settles: every region page's land is **the same island outline as on the world map**, at every size and in portrait and landscape, taken
+from the same data (not redrawn by eye), so a player recognises the place by its coast alone. It replaces today's shared rounded oval.
+- Bridges and roads leave the coast on the same side as on the world map.
+- The outline scales with its own proportions. Do not stretch it to fill the sheet; let sea, neighbouring coasts, boats or cut-paper margins use the rest.
+- Buildings, labels and targets fit inside that coast (labels may overhang the sea). Where streets and coast disagree, move the streets, keeping compass order.
+- Sealed pages use the outline too: the world map already shows it.
+- It also carries the smooth transition: the island itself grows from its place on the world map to the page, and back.
+- Applies to all fourteen, the finished pages included, and to C's "faithful" score. Test it by comparing outlines, not by eye.
+
+## Owner decision (2026-12-24, during B's stage 2, verbatim)
+> Local maps for each location including caves that fill as you go, some shops can sell maps that have full visibility
+> otherwise only main landmark of area
+
+What it settles (this replaces "sealed and far places show fixed ground only" in the local-map section above):
+- **A local map for every location:** Sanctuary City, the Wildlands, the twelve realm towns, and the five caves.
+- **It fills in as Bob walks.** Before that it is blank paper with only the area's **main landmark** printed (a town's landmark; the Arena
+  for Sanctuary; the signpost for the Wildlands; a cave's mouth). Ground, streets, doors, people and secrets are inked in where he has been.
+- **A bought map shows everything** in its area at once: streets, doors, hamlets, meadows, cave chambers and chest spots.
+  It is still true to the run (an opened chest is drawn open). People still show only near Bob.
+- What he has walked must **survive leaving, reloading and closing the game**. Today `seen` and `found` in `campaign-hd-map.js` live only in memory.
+- The corner map and the local map show the same knowledge.
+
+This needs a **server change, which the owner's request covers**: maps for sale and owned. Everything else on the server stays as it is.
+- Follow the existing shop path: `CampaignPlaces.Stock`, `buyRoomItem`, gold, journal line, `persist`. A map is **not** a held item: it must not enter `run.items`,
+  the Items tab, the trader's barter or the Arena. Keep owned map ids on the run (old saves load with none), send them in the run view, and refuse a second purchase.
+- A sealed or unvisited area's map is never offered, and its contents never sent. The server alone decides what is owned.
+
+Orchestrator's defaults (the owner can change any): Sunleaf Provisions in Sanctuary sells the city, the Wildlands and Hollow Gaze Cave; each realm's own shop sells
+its town, plus the cave of its element (`CampaignPlaces.caveLand`). Hamlets, brokers and traders sell none. Prices: town 10, cave 15, Wildlands 25 gold.
+Walked ground is kept on the device under the run's token, small and quantised (a bit per tile), like the map's other records.
+Region pages keep showing their landmarks: the blank-until-walked rule is for local maps and the corner map.
+
+## Owner decision (2026-12-24, during B's stage 2, verbatim)
+Asked: "Should bought maps show chest spots?" and "Should region pages stay fully drawn?" Answer:
+> Yes, except outer regions so keep it progression based
+
+What it settles: bought maps show chest spots. Region pages of Sanctuary City, the Wildlands and the four core realms are fully drawn.
+**The Outer realms' region pages fill in with progress** (orchestrator's reading: the four Elder realms, further out still, follow the same rule).
+Default steps for those eight, from facts the page already has; the owner may change them:
+1. **Sealed:** blank paper, landmark silhouette, seal (as now).
+2. **Open, never visited:** the coast and colour, the main landmark and the Wildlands gate. Everything else is an unnamed blank slot.
+3. **Visited:** streets, the four doors, the rival and the Knight's place are printed. The temple is a blank slot, unnamed.
+4. **Rallied, or its town map bought:** the whole page. Buying the map prints the temple with its doors still shut.
+As on sealed pages, what is not printed yet is not in the DOM, aria text or canvas text either.
+
+## Orchestrator's correction (stage 4)
+The Wildlands and the caves are never sealed, so their maps are on sale from the start, before Bob has been there: that is when a map is worth buying.
+Only sealed realms are refused. (A realm's town map is sold inside that town, so it is always visited.) This replaces "a sealed or unvisited area's map is never offered".
+
+## Owner decision (2026-12-24, round 2, verbatim, with a screenshot of the Wildlands page)
+> Wildlands can show that those directions head towards frostveil etc but the landmarks shouldn't appear on the map
+
+What it settles: on the Wildlands page, at **every** size, the five neighbours' landmark drawings (Frostveil, Zephyr Reach, Emberfall, Rootwild, Sanctuary City)
+are gone. Each road out ends in a **direction sign**: a small paper signpost where the road meets its bridge, with an arrow along the road and the place's name.
+This replaces "neighbours stand on their own islands" and "every realm's landmark at its bridge".
+- The neighbours' coasts may stay at the page edge as plain scenery, with no landmark, town or label on them.
+- Caves, hamlets, the caravan and the crossroads are the Wildlands' own places and get the room this frees.
+- Orchestrator's reading: the Wildlands' **local map** follows the same rule (a sign at each gate, not the realm's landmark), so the two agree.
+  The world map is unchanged. A sign stays tappable, spoken ("Road to Frostveil"), and carries the Next flag when the goal lies that way.

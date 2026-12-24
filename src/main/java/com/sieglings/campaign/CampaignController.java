@@ -123,6 +123,12 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.buyRoomItem(token, str(req, "itemId"))));
     }
 
+    @PostMapping("/api/campaign/room/buy-map")
+    public Map<String, Object> buyMap(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                      @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.buyMap(token, str(req, "areaId"))));
+    }
+
     @PostMapping("/api/campaign/village/point")
     public Map<String, Object> villagePoint(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                            @RequestBody Map<String, Object> req) {

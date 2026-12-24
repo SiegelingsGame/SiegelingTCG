@@ -1,0 +1,30 @@
+/* A local map of the Adventure atlas (js/campaign-local-map.js). It lies in the atlas's own sheet over the regional page,
+   so the header, the slip and the dock stay where they are. The page never scrolls; this box may. */
+.clm { position: absolute; inset: 0; overflow: hidden; border-radius: 5px; box-shadow: 0 0 0 2px var(--cpm-ink), 0 0 0 4px #fff8e6, 0 7px 16px rgba(24, 14, 36, .55); margin: 5px; background: #efe0ba; }
+.cpm.is-local .crm { visibility: hidden; }   /* the regional page lies underneath: not to be read or reached through */
+.clm[hidden] { display: none; }
+.clm.is-in, .crm.is-in { animation: clm-in .18s linear both; }   /* reduced motion only: a short fade, no movement */
+@keyframes clm-in { from { opacity: 0; } }
+.clm.is-leaving, .crm.is-leaving, .crm.is-leaving * { pointer-events: none; }
+.cmc-carry { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity; }
+.clm-scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scrollbar-width: none; }
+.clm-scroll::-webkit-scrollbar { display: none; }
+.clm-scroll:focus { outline: none; }
+.clm-scroll:focus-visible { outline: 3px solid #fff8e6; outline-offset: -5px; }
+.clm-map { position: relative; cursor: pointer; }
+.clm-map canvas { display: block; }
+.clm-spots { position: absolute; inset: 0; }
+/* A tap goes to the nearest spot (nearest()), so the boxes themselves take no pointer. */
+.clm-spot { position: absolute; display: block; padding: 0; margin: 0; border: 0; border-radius: 12px; background: none; pointer-events: none; }
+.clm .clm-tag { translate: none; rotate: 0deg; bottom: auto; padding: 0; display: grid; place-items: center; }
+.clm .clm-tag::before { display: none; }
+.clm-spot[data-kind="gate"] .clm-tag, .clm-spot[data-kind="mouth"] .clm-tag { background: var(--cpm-ink); color: #fff8e6; }
+.clm-spot[data-kind="landmark"] .clm-tag, .clm-spot[data-kind="arena"] .clm-tag, .clm-spot[data-kind="temple"] .clm-tag { background: #ffe9a8; }
+.clm-spot[data-kind="person"] .clm-tag, .clm-spot[data-kind="wild"] .clm-tag, .clm-spot[data-kind="thing"] .clm-tag { background: #dff0ff; border-style: dashed; }
+.clm-spot[aria-pressed="true"] { box-shadow: 0 0 0 2.5px #ffd45e, 0 0 0 4px var(--cpm-ink); }
+.clm-spot[aria-pressed="true"] .clm-tag { background: #ffd45e; color: var(--cpm-ink); box-shadow: 0 0 0 2.5px #fff8e6, 0 3px 8px rgba(30, 14, 44, .55); z-index: 1; }
+.cpm .clm-spot:focus-visible { outline: 3px solid #fff8e6; outline-offset: 0; box-shadow: 0 0 0 6px var(--cpm-ink); z-index: 2; }
+/* On the way back to the world map its names come up with it, not all at once. */
+.cpm.is-returning .cpm-places { animation: cpm-names .3s ease-in both; }
+@keyframes cpm-names { from { opacity: 0; } 40% { opacity: 0; } }
+.cpm.is-from-corner .cpm-sheet { overflow: visible; z-index: 3; }   /* it comes from outside the sheet */

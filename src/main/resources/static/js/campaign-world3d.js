@@ -3765,35 +3765,17 @@
   }
 
   /**
-   * Builds the 3D scene for an area description from campaign-adventure-map.js (describeArea): ground from roads,
-   * houses/arenas/shrines from props, trees, portal obelisks and rivals from actors, knights and wild roamers as sprites.
-   * Map pixels become tiles at AREA_PX px per tile, so the same data drives the 2D and the HD-2D views.
+   * The ground of an area from plain data: streets, doorstep walks, Sanctuary's round plaza and the houses that fill its
+   * blocks, with one rule for what each tile is. loadArea builds it and the paper maps draw it (campaign-local-plan.js),
+   * so a map cannot show a street Bob does not find. `area` already carries its outskirts (shiftArea).
    */
-  World3D.prototype.loadArea = function (area, cfg) {
-    if (!this.ready) return;
-    cfg = cfg || {};
-    var S = AREA_PX, self = this;
-    var explore = cfg.outskirts === false ? null : exploreFor(area);
-    this.origin = explore ? { x: explore.pad.l / S, z: explore.pad.t / S } : { x: 0, z: 0 };
-    if (explore) area = shiftArea(area, explore);
-    var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
-    ex.meadows = ex.meadows || [];
-    var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
-    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
-    this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
-    if (area.atlas) {
-      var atlas = area.atlas;
-      ['T','U','B','D','M','Q','R'].forEach(function (k) {
-        var pos = atlas.pins[k];
-        self.pois.push({ kind:'landmark', name:atlas.names[k], x:pos[0]/S, z:pos[1]/S });
-      });
-    }
-    var L = this.L, roads = area.roads || [], city = area.palette !== 'wild';
+  function groundPlan(area, plaza) {
+    var S = AREA_PX, ex = area.ex || {}, W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
+    ['ponds', 'farms', 'orchards', 'groves', 'trails', 'pois', 'meadows'].forEach(function (k) { ex[k] = ex[k] || []; });
+    var roads = area.roads || [], city = area.palette !== 'wild';
     var aprops = (area.props || []).filter(function (p) { return !p.flatOnly; }), aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
-    // Redesign phase 4: Sanctuary's centre is a round plaza (the circus) inside the loop road, with the fountain and
-    // the city crest at its heart. Map px here; _ground and _roundPlaza get it in tiles.
     var circus = null;
-    if (L.paperHouses && city && !area.coreCity) {
+    if (plaza && city && !area.coreCity) {
       // the loop road: four or more points that start and end on the same east-west line (the boulevard also has
       // four points now it runs on outside the gate, but it starts and ends on one north-south line)
       var loop = roads.filter(function (pts) { var a = pts[0], b = pts[pts.length - 1]; return pts.length >= 4 && a[1] === b[1] && a[0] !== b[0]; })[0];
@@ -3803,7 +3785,6 @@
         circus = { x: (lx0 + lx1) / 2, y: (ly0 + ly1) / 2, r: 4.4 * S };
       }
     }
-    this._circus = circus ? { x: circus.x / S, z: circus.y / S, r: circus.r / S } : null;
     function nearOnSeg(x, y, a, b) {
       var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
       return [a[0] + f * dx, a[1] + f * dy];
@@ -3882,9 +3863,7 @@
         }
       }
     }
-    this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
-    this._wild = area.id === 'wildlands' ? this.origin : null;
-    this._ground(function (x, z) {
+    function kind(x, z) {
       var px = (x + 0.5) * S, py = (z + 0.5) * S, wob = (hash(x * 73 + z * 151) % 17 - 8) * 1.4;
       // City streets are exact (no edge wobble): a wobbled tile on the street's half-width line left holes in the paving.
       var best = roadD(px, py) + (city ? 0 : wob), pbest = 1e9;
@@ -3895,9 +3874,49 @@
       else if (best <= 52 || pbest <= 24) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
-      if (area.village && z > self.mapH - 3) return 'grass';   // the land outside starts as lawn: sand up to the sill would end in a ruled line
+      if (area.village && z > H - 3) return 'grass';   // the land outside starts as lawn: sand up to the sill would end in a ruled line
       return patchNoise(x, z) > 0.64 ? 'sand' : 'grass';
-    });
+    }
+    return { W: W, H: H, roads: roads, city: city, props: aprops, circus: circus, paths: paths, fillers: fillers, roadD: roadD, kind: kind };
+  }
+  /** An area with its outskirts on, as the 3D view walks it: { area, pad, plan }. For the maps; no scene is needed. */
+  function planFor(area) {
+    var ex = exploreFor(area) || { pad: { l: 0, t: 0, r: 0, b: 0 } }, out = shiftArea(area, ex);
+    return { area: out, pad: ex.pad, plan: groundPlan(out, !area.coreCity && !area.village) };
+  }
+
+  /**
+   * Builds the 3D scene for an area description from campaign-adventure-map.js (describeArea): ground from roads,
+   * houses/arenas/shrines from props, trees, portal obelisks and rivals from actors, knights and wild roamers as sprites.
+   * Map pixels become tiles at AREA_PX px per tile, so the same data drives the 2D and the HD-2D views.
+   */
+  World3D.prototype.loadArea = function (area, cfg) {
+    if (!this.ready) return;
+    cfg = cfg || {};
+    var S = AREA_PX, self = this;
+    var explore = cfg.outskirts === false ? null : exploreFor(area);
+    this.origin = explore ? { x: explore.pad.l / S, z: explore.pad.t / S } : { x: 0, z: 0 };
+    if (explore) area = shiftArea(area, explore);
+    var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
+    ex.meadows = ex.meadows || [];
+    var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
+    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
+    this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
+    if (area.atlas) {
+      var atlas = area.atlas;
+      ['T','U','B','D','M','Q','R'].forEach(function (k) {
+        var pos = atlas.pins[k];
+        self.pois.push({ kind:'landmark', name:atlas.names[k], x:pos[0]/S, z:pos[1]/S });
+      });
+    }
+    var L = this.L, aactors = area.actors || [], plan = groundPlan(area, !!L.paperHouses);
+    var roads = plan.roads, city = plan.city, aprops = plan.props, circus = plan.circus, paths = plan.paths, fillers = plan.fillers, roadD = plan.roadD;
+    // Redesign phase 4: Sanctuary's centre is a round plaza (the circus) inside the loop road, with the fountain and
+    // the city crest at its heart. Map px here; _ground and _roundPlaza get it in tiles.
+    this._circus = circus ? { x: circus.x / S, z: circus.y / S, r: circus.r / S } : null;
+    this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
+    this._wild = area.id === 'wildlands' ? this.origin : null;
+    this._ground(plan.kind);
     if (area.atlas) this._atlasTerrain(area, S);
     // Build the roadside villages before scattering trees.
     ex.pois.forEach(function (o) {
@@ -5044,6 +5063,7 @@
     });
   };
 
+  World3D.planFor = planFor;
   World3D.exploreFor = exploreFor; // pad/outskirts of an area, so the map adapter can size its walkable bounds
   root.CampaignWorld3D = World3D;
 })(window);

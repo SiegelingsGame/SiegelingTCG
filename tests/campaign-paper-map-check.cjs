@@ -7,10 +7,11 @@ const names = { fire: 'Emberfall', ice: 'Frostveil', wind: 'Zephyr Reach', earth
   metal: 'Ironhold', poison: 'Venomfen', light: 'Dawnhaven', shadow: 'Gloamwood', psychic: 'Dreamfold', undead: 'Hollow March' };
 const TEMPLES = { fire: 'Cinder Temple', ice: 'Glacier Temple', wind: 'Skyspire Temple', earth: 'Rootheart Temple', water: 'Conch Vault', electric: 'Thunder Relay Tower',
   metal: 'Iron Foundry Depths', poison: 'Glassroot Conservatory', light: 'Temple of the First Lantern', shadow: 'The Unlit Archive', psychic: 'The Folded Observatory', undead: 'Crypt of the Last Watch' };
+const serverRooms = require('./campaign-server-rooms.cjs');
 const ids = Object.keys(names), core = ['fire', 'ice', 'wind', 'earth'];
 
 function makeRun({ unlocked = core, rallied = [], rival = [], sigils = [], story = {}, ...rest } = {}) {
-  return { token: 'paper-map', phase: 'WORLD', area: 'wildlands', interior: null, playerName: 'Squire', gold: 10, level: 1, rooms: [], starterId: 'sundile',
+  return { token: 'paper-map', phase: 'WORLD', area: 'wildlands', interior: null, playerName: 'Squire', gold: 10, level: 1, rooms: serverRooms(rest.area || 'wildlands'), starterId: 'sundile',
     roster: [], rosterCards: [], wilds: {}, unlockedLandIds: unlocked, ralliedLandIds: rallied, clearedRivalLandIds: rival, akharUnlocked: false,
     lands: ids.map(id => ({ id, name: names[id], elements: [id.toUpperCase()], unlocked: unlocked.includes(id), rallied: rallied.includes(id), rivalCleared: rival.includes(id) })),
     sigils: ids.map(id => ({ element: id.toUpperCase(), landId: id, landName: names[id], earned: sigils.includes(id), templeName: TEMPLES[id] })),
@@ -44,7 +45,7 @@ async function walk(browser, run, { context = PHONE, motion = 'reduce', hd = fal
       t.sent.push([url, body]);
       if (t.reply) return t.reply(route, body);
       const id = body.landId || body.area;
-      t.run = { ...t.run, area: id, phase: body.landId ? 'LAND' : 'WORLD', interior: null };
+      t.run = { ...t.run, area: id, phase: body.landId ? 'LAND' : 'WORLD', interior: null, rooms: serverRooms(id) };
       return route.fulfill({ json: t.run });
     }
     return route.fulfill({ json: url.includes('/options') ? { starters: [] } : t.run });
@@ -173,8 +174,8 @@ const checks = {
 
   async 'the journey can be skipped, and rests without drawing'(b) {
     const t = await walk(b, makeRun({ unlocked: [...core, 'water'] }), { motion: 'no-preference' });
-    await t.open();
-    assert.equal(await t.page.isVisible('.cpm-doors'), true, 'the covers open the first time');
+    await t.fan();   // asked in the same turn as the tap: a busy machine can be past the covers by the next message
+    assert.equal(await t.page.evaluate(() => { document.querySelector('.cm-fan-btn.is-map').click(); return document.querySelector('.cpm-doors').getClientRects().length > 0; }), true, 'the covers open the first time');
     await t.page.mouse.click(200, 300);
     assert.equal(await t.page.isVisible('.cpm-doors'), false, 'any tap skips them');
     await t.page.click('[data-place=water]');
@@ -304,6 +305,39 @@ const checks = {
     await t.done();
   },
 
+  async 'a shop sells maps, and the server says which'(b) {
+    const maps = [['sanctuary', 'Sanctuary City', 10], ['wildlands', 'The Wildlands', 25], ['hollow-gaze', 'Hollow Gaze Cave', 15]].map(([areaId, name, price]) => ({ areaId, name, price, owned: false }));
+    for (const [w, h] of [[390, 844], [320, 568], [844, 390], [1920, 1080]]) {
+      const t = await walk(b, makeRun({ area: 'sanctuary', interior: 'provisions', gold: 20, maps: [], mapStock: maps, visitedAreas: ['sanctuary', 'wildlands', 'hollow-gaze'], itemDefs: [] }), { context: { viewport: { width: w, height: h } } }), p = t.page;
+      await p.route('**/api/campaign/room/buy-map', async route => {
+        const { areaId } = JSON.parse(route.request().postData()); t.sent.push(areaId);
+        t.run = { ...t.run, gold: 5, maps: [areaId], mapStock: maps.map(m => ({ ...m, owned: m.areaId === areaId })), lastMessage: 'Bought the map of Hollow Gaze Cave for 15 gold.' };
+        await route.fulfill({ json: t.run });
+      });
+      await t.fan();
+      const rows = () => p.evaluate(() => [...document.querySelectorAll('.cm-room-map')].map(r => [r.querySelector('b').textContent, r.querySelector('small').textContent, r.lastElementChild.textContent + (r.lastElementChild.disabled ? ' off' : '')]));
+      await p.evaluate(() => { const x = document.createElement('button'); x.dataset.panel = 'room:provisions'; document.getElementById('cmMenuBody').append(x); x.click(); });
+      assert.deepEqual(await rows(), [['Map of Sanctuary City', 'Every street and door', 'Buy · 10 gold'], ['Map of the Wildlands', 'Every road, hamlet and meadow', 'Buy · 25 gold off'], ['Map of Hollow Gaze Cave', 'Every chamber and chest', 'Buy · 15 gold']]);
+      const fit = await p.evaluate(() => { const c = document.getElementById('cmMenuBody'), box = c.getBoundingClientRect(); return { side: c.scrollWidth - c.clientWidth, page: document.documentElement.scrollHeight - innerHeight, small: [...document.querySelectorAll('.cm-room-map button')].filter(x => x.offsetHeight < 44).length, cut: [...document.querySelectorAll('.cm-room-map')].filter(r => r.scrollWidth > r.clientWidth || [...r.querySelectorAll('div')].some(d => d.scrollWidth > d.clientWidth) || r.getBoundingClientRect().right > box.right + 1).length }; });
+      assert.deepEqual(fit, { side: 0, page: 0, small: 0, cut: 0 }, w + 'x' + h);
+      await p.click('[data-room-map=hollow-gaze]'); await p.waitForSelector('.cm-room-owned');
+      assert.deepEqual(t.sent, ['hollow-gaze']); assert.deepEqual((await rows()).map(r => r[2]), ['Buy · 10 gold off', 'Buy · 25 gold off', 'Owned']);
+      assert.equal(await p.textContent('.cm-room-result'), t.run.lastMessage);
+      await t.done();
+    }
+  },
+
+  async 'where Bob has been comes with him to another phone'(b) {
+    // A fresh device: only the server knows. Water has been visited, metal's map bought, light is just open.
+    const far = ['water', 'metal', 'light'], t = await walk(b, makeRun({ unlocked: [...core, ...far], visitedAreas: ['sanctuary', 'wildlands', 'ice', 'water', 'metal'], maps: ['metal'] })), p = t.page;
+    const said = () => p.evaluate(run => ['water', 'metal', 'light'].map(id => CampaignRegionMap.stage(run, id, JSON.parse(localStorage.sieglingsPaperMap).visited.includes(id))), t.run);
+    assert.deepEqual(await said(), ['visited', 'full', 'open']);
+    await t.open(); await p.click('[data-place=ice]'); assert.ok((await t.flanks())[1].startsWith('Travel'), 'a core realm he has walked to is a journey, not a road'); await t.done();
+    // And this device's own list still counts when the server's is short.
+    const own = await walk(b, makeRun({ unlocked: [...core, 'light'], visitedAreas: ['sanctuary'] }), { seed: { visited: ['light'] } });
+    assert.deepEqual(await own.page.evaluate(() => JSON.parse(localStorage.sieglingsPaperMap).visited), ['light', 'wildlands', 'sanctuary']); await own.done();
+  },
+
   async 'the fan holds the map at every size'(b) {
     await Promise.all([[320, 568], [390, 844], [844, 390], [1366, 768]].map(async ([w, h]) => {
       const t = await walk(b, makeRun(), { context: { viewport: { width: w, height: h } } });
@@ -311,7 +345,7 @@ const checks = {
         await t.page.evaluate(() => 0);
         t.run = { ...t.run, akharUnlocked };
         if (akharUnlocked) { await t.page.reload(); await t.page.waitForFunction(() => window.__walk && window.__walk.active, null, { timeout: 60000 }); }
-        await t.fan(); await t.page.evaluate(() => { document.querySelectorAll('.cm-fan-btn').forEach(e => e.getAnimations().forEach(q => { try { q.finish(); } catch (x) { /* endless ones */ } })); }); await t.page.waitForTimeout(500);   // a busy machine is still popping the buttons in
+        await t.fan(); await t.page.evaluate(() => Promise.all(document.querySelector('.cm-tray').getAnimations({ subtree: true }).filter(q => isFinite(q.effect.getComputedTiming().endTime)).map(q => q.finished)));   // measured at rest, however slow the machine: a fade in progress adds up to 6px
         const r = await t.page.evaluate(() => { const body = document.querySelector('#cmMenuBody'), all = [...document.querySelectorAll('.cm-fan-btn')].map(e => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; });
           const m = document.querySelector('.is-map').getBoundingClientRect(), last = all[all.length - 1], fan = document.querySelector('.cm-fan').getBoundingClientRect();
           return { over: all.some((a, i) => all.slice(i + 1).some(c => a[0] < c[2] - 1 && c[0] < a[2] - 1 && a[1] < c[3] - 1 && c[1] < a[3] - 1)), map: [m.width, m.height], ragged: Math.round(fan.right - last[2]), cut: [...document.querySelectorAll('.cm-fan-btn b')].filter(e => e.scrollWidth > e.clientWidth).length, hidden: body.scrollHeight - body.clientHeight, top: m.top - body.getBoundingClientRect().top, akhar: !!document.querySelector('.is-akhar') }; });

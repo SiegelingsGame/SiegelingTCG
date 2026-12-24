@@ -616,6 +616,7 @@
       this.bobSheet.src = '/img/sprites/squire-bob/adventure-frames.png';
       this.observer = new ResizeObserver(() => this.invalidate());
       this.observer.observe(this.root);
+      this.corner = window.CampaignCornerMap ? window.CampaignCornerMap.mount(this) : null;
       this.bindInput();
     }
 
@@ -652,6 +653,7 @@
       if (changedArea && arrival && !this.skipTerrain) this.freeBob();   // the 3D map asks once its own scene stands
       this.root.classList.toggle('is-indoors', !!next.indoor);
       this.token = run.token;
+      this.run = run;
       this.follower = follower;
       this.roamers = next.actors.filter(actor => actor.roam);
       if (this.encounterDistance == null || changedArea) this.resetEncounterDistance();
@@ -727,6 +729,15 @@
       void say.offsetWidth;   // restart the rise for every new line
       say.classList.add('is-up');
       this.sayTimer = setTimeout(() => this.hideSay(), Math.min(14000, 4500 + message.length * 45));
+    }
+
+    /** Who and what stands close enough for Bob's maps: [{ name, kind, x, y }] in map px. Doors and chests are places, not people. */
+    standingNear() {
+      const p = this.player;
+      return (this.area.actors || []).filter(n => !n.portal && !n.doorway && !n.villageGate && n.act !== 'cave-chest').map(n => {
+        const at = this.actorPosition(n);
+        return { name: n.label, kind: n.card ? 'wild' : n.objective ? 'thing' : 'person', x: at.x, y: at.y };
+      }).filter(n => Math.hypot(n.x - p.x, n.y - p.y) <= 280);
     }
 
     hideSay() {
@@ -857,6 +868,8 @@
         }
         this.elapsed += dt;
       }
+      // Only while he is really walking about: a scene or a talk moves nobody's map on.
+      if (window.CampaignWalked) window.CampaignWalked.step(this.token, this.area, p.x, p.y);
       this.clock += dt;
       if (this.area.id === 'wildlands') {
         const trail = trailAt(p.x, p.y);
@@ -1314,7 +1327,7 @@
       visible.sort((a, b) => a.y - b.y).forEach(actor => this.paintActor(ctx, actor));
       ctx.restore();
       this.placeLabels(visible, x, y, scale);
-      if (!this.area.indoor && !document.documentElement.classList.contains('cm-no-minimap')) this.paintMinimap(ctx, width);
+      if (this.corner) this.corner.update();
     }
 
     paintActor(ctx, actor) {
@@ -1467,26 +1480,6 @@
       }
     }
 
-    paintMinimap(ctx, width) {
-      const x = width - 103;
-      const y = Math.max(78, this.root.querySelector('.cm-road-hud').offsetHeight + 8);
-      const sx = 88 / this.area.width;
-      const sy = 65 / this.area.height;
-      ctx.fillStyle = '#182528db';
-      ctx.fillRect(x, y, 88, 65);
-      ctx.strokeStyle = '#cfac7b';
-      ctx.lineWidth = 2;
-      this.area.roads.forEach(road => {
-        ctx.beginPath();
-        road.forEach(([u, v], i) => i ? ctx.lineTo(x + u * sx, y + v * sy) : ctx.moveTo(x + u * sx, y + v * sy));
-        ctx.stroke();
-      });
-      ctx.fillStyle = '#fff3ae';
-      ctx.beginPath();
-      ctx.arc(x + this.player.x * sx, y + this.player.y * sy, 3.5, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-
     snapshot() {
       return {
         projection: 'oblique 2.5D', area: this.area.id, indoors: !!this.area.indoor, trail: this.trail?.name || null, player: { x: Math.round(this.player.x), y: Math.round(this.player.y), ...(this.area.atlas ? { atlas: 1 } : {}) },
@@ -1516,6 +1509,7 @@
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;
   AdventureMap.ATLAS_GROUND = ATLAS_GROUND;
+  AdventureMap.paintAtlasFloor = paintAtlasFloor;   // the paper town maps print the same open ground
   // Where the doors stand, for the paper map's regional pages: the server names a town's rooms only while Bob is in it.
   AdventureMap.doorPlan = { services, cityLots, sanctuary: SANCTUARY_DOORS, atlasCenter };
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;

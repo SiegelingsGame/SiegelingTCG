@@ -520,11 +520,18 @@
         var run = state.run, screen = document.body.dataset.screen, ow = state.overworld;
         if (!run || !ow || (screen !== 'world' && screen !== 'land') || state.busy || menuOpen() || state.chapterPage || !PaperMap.phaseAllows(run)) return true;
         // Travelling would drop Bob out of the room, and lose a village save, without a word.
-        if (ow.active && run.interior) return 'Step outside to read the map.';
+        // A cave has a map of its own, so there it opens, and campaign-paper-map.js keeps travel shut until Bob is out.
+        if (ow.active && run.interior && !(ow.area && ow.area.cave)) return 'Step outside to read the map.';
         return !ow.active;   // a talk, a cutscene or an ambush has the stage
       },
       objective: mapObjective,
-      where: function () { var ow = state.overworld, a = ow && ow.area, p = ow && ow.player; return a && p && !a.indoor ? { id: a.id, x: p.x / a.width, y: p.y / a.height } : null; },
+      where: function () {
+        var ow = state.overworld, a = ow && ow.area, p = ow && ow.player;
+        if (!a || !p || a.indoor && !a.cave) return null;
+        if (window.CampaignWalked) window.CampaignWalked.step(ow.token, a, p.x, p.y);   // the ground under him is on the map he opens
+        return { id: a.id, x: p.x / a.width, y: p.y / a.height, px: p.x, py: p.y, facing: p.facing, near: ow.standingNear() };
+      },
+      flat: function () { return !(state.overworld && state.overworld.hd); },
       travel: function (id) {
         if (state.busy) return Promise.reject(new Error('One moment, then try again.'));
         state.busy = true;
@@ -568,9 +575,9 @@
     if (story.questOneComplete) {
       var outer = (story.outerKnight || {}).name || 'your Outer Knight';
       if (story.outerNext === 'TRAINING') return { id: 'wildlands', text: 'Drive the raiders out of the Wildlands caves (' + (story.trainingCaves || 0) + '/' + (story.trainingCavesNeeded || 2) + ').' };
-      if (story.outerNext === 'MEET') return { id: 'sanctuary', text: 'Meet ' + outer + ' by the Sanctuary fountain.' };
+      if (story.outerNext === 'MEET') return { id: 'sanctuary', spot: 'fountain', text: 'Meet ' + outer + ' by the Sanctuary fountain.' };
       if (story.outerNext === 'SIEGE' || story.outerNext === 'ARENA') return { id: 'sanctuary', text: 'Pass the Outer trials in Sanctuary City (' + (story.outerTrials || 0) + '/' + ((story.outerTrialList || []).length || 4) + ').' };
-      if (story.outerNext === 'CEREMONY') return { id: 'sanctuary', text: 'Your knighting awaits at the Sanctuary Arena.' };
+      if (story.outerNext === 'CEREMONY') return { id: 'sanctuary', spot: 'arena', text: 'Your knighting awaits at the Sanctuary Arena.' };
       // Every Act 2 beat is held in Sanctuary City (CampaignService.advanceAct2).
       if (story.actOneComplete && (story.act2 || {}).next && story.act2.next !== 'DONE') return { id: 'sanctuary', text: 'Your next chapter waits in Sanctuary City.' };
       return run.akharUnlocked ? { id: 'sanctuary', text: 'Challenge Raidlord Akhar from the Sanctuary.' } : null;
@@ -1591,7 +1598,13 @@
     var city = run.area && run.area !== 'wildlands' && run.area !== 'sanctuary';
     show(city ? 'land' : 'world');
     releaseTitleSong();
-    if (!state.overworld) state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
+    if (!state.overworld) {
+      state.overworld = new window.CampaignAdventureMap(handleOverworldAct, syncActButton);
+      if (PaperMap) {   // the corner map is the same map: one goal for both, and a tap opens the page it was cut from
+        state.overworld.goalIn = function (id) { return PaperMap.goalIn(state.overworld.run, id); };
+        state.overworld.onMap = function (corner) { PaperMap.open(false, corner); };
+      }
+    }
     var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
     state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run), options);
     state.arrival = null;
@@ -2736,6 +2749,13 @@
         '</small></div><button class="siege-btn cm-menu-cta" type="button" data-room-buy="' + esc(def.id) + '"' +
         (run.gold < stock.price ? ' disabled' : '') + '>Buy · ' + stock.price + ' gold</button></div>';
     });
+    // Maps are not items: the server lists only the ones this counter may sell now, and the ones already bought.
+    (run.mapStock || []).forEach(function (map) {
+      var shows = map.areaId === 'wildlands' ? 'Every road, hamlet and meadow' : (CampaignRooms.doors[map.areaId] || {}).cave ? 'Every chamber and chest' : 'Every street and door';
+      rows.push('<div class="cm-room-action cm-room-map"><span class="cm-room-map-ico" aria-hidden="true">' + MAP_ICON + '</span><div><b>Map of ' + esc(map.name.replace(/^The /, 'the ')) + '</b><small>' + shows + '</small></div>' +
+        (map.owned ? '<strong class="cm-room-owned">Owned</strong>' : '<button class="siege-btn cm-menu-cta" type="button" data-room-map="' + esc(map.areaId) + '"' +
+          (run.gold < map.price ? ' disabled' : '') + '>Buy · ' + map.price + ' gold</button>') + '</div>');
+    });
     (run.placeQuests || []).filter(function (quest) { return quest.room === room.id; }).forEach(function (quest) {
       var action = quest.stage === 'AVAILABLE' ? 'accept' : quest.stage === 'FOUND' ? 'claim' : '';
       var text = quest.stage === 'COMPLETE' ? 'Completed' : quest.stage === 'FOUND' ? quest.found : quest.brief;
@@ -2889,6 +2909,11 @@
     }
     if (buy) {
       updatePlace('/api/campaign/room/buy', { itemId: buy.getAttribute('data-room-buy') }, state.menuPanel);
+      return;
+    }
+    var map = t.closest('[data-room-map]');
+    if (map) {
+      updatePlace('/api/campaign/room/buy-map', { areaId: map.getAttribute('data-room-map') }, state.menuPanel);
       return;
     }
     if (quest) {
