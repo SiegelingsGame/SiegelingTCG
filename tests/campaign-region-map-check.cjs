@@ -63,7 +63,10 @@ async function walk(browser, run, { size = [390, 844], motion = 'reduce', dpr = 
 }
 const table = (t, run, id) => t.page.evaluate(([run, id]) => CampaignRegionMap.points(run, id).map(p => ({ key: p.key, kind: p.kind, name: p.name, line: p.line, x: p.x, y: p.y, state: p.state })), [run, id]);
 /** The page laid out and shown with any save, without the server. */
-const show = (t, run, id) => t.page.evaluate(([run, id]) => { if (CampaignPaperMap.isOpen()) CampaignPaperMap.close(); CampaignPaperMap.init({ getRun: () => run, blocked: () => '', objective: () => ({ id, text: 'Go.' }), onOpen() {}, onClose() {}, banner() {} }); CampaignPaperMap.open(); document.querySelector(`[data-place=${id}]`).click(); }, [run, id]);
+let shown = 0;
+const show = (t, run, id, visited = []) => t.page.evaluate(([run, id, visited]) => { if (CampaignPaperMap.isOpen()) CampaignPaperMap.close(); localStorage.setItem('sieglingsPaperMap', JSON.stringify({ token: run.token, unfolded: true, visited })); CampaignPaperMap.init({ getRun: () => run, blocked: () => '', objective: () => ({ id, text: 'Go.' }), onOpen() {}, onClose() {}, banner() {} }); CampaignPaperMap.open(); document.querySelector(`[data-place=${id}]`).click(); }, [{ ...run, token: run.token + shown++ }, id, visited]);
+/** The four steps of a page that fills in, as saves: what is unlocked, where Bob has been, what is won. */
+const steps = { open: id => [all(), []], visited: id => [all(), [id]], full: id => [all({ rallied: [id] }), [id]] };
 
 const checks = {
   async 'the table lists what is really there, wherever Bob is'(b) {
@@ -127,13 +130,53 @@ const checks = {
     await t.done();
   },
 
+  async 'an Outer or Elder page fills in step by step'(b) {
+    const t = await walk(b, makeRun()), p = t.page;
+    const look = () => p.evaluate(() => { const d = document.querySelector('.crm'), M = CampaignRegionMap.plan(); let attrs = ''; d.querySelectorAll('*').forEach(e => { for (const a of e.attributes) attrs += ' ' + a.value; });
+      const whole = document.querySelector('#cpmDialog'); let every = whole.textContent; whole.querySelectorAll('*').forEach(e => { for (const a of e.attributes) every += ' ' + a.value; });
+      return { page: d.textContent + attrs + ' ' + __said.join(' '), all: every + __said.join(' '), plan: JSON.stringify([M.list, Object.keys(M.at)]), cast: CampaignRegionMapArt.cast(M).map(c => c.key + '/' + c.kind + '/' + c.landmark), keys: M.list.map(q => q.key), size: [...new Set([...document.querySelectorAll('[data-kind=blank]')].map(e => e.offsetWidth + 'x' + e.offsetHeight))], at: Object.fromEntries(M.list.map((q, n) => [n, [M.at[q.key].x, M.at[q.key].y]])), next: (document.querySelector('.crm-next') || {}).isConnected }; });
+    const open = async (save, id, been) => { await p.evaluate(() => { __said.length = 0; }); await show(t, save, id, been); return look(); };
+    const services = ['Siegeling Broker', 'Roadside Trader', 'House', 'Realm rival', 'SiegeKnight', 'Broker', 'Trader', 'Shop'];
+    for (const id of far) {
+      const town = await p.evaluate(([run, id]) => { const a = CampaignAdventureMap.describeArea({ ...run, area: id, rooms: [] }).atlas.names; return ['M', 'Q', 'R', 'X', 'B', 'T', 'U'].map(k => a[k]).filter(Boolean); }, [all(), id]);
+      const secret = [temples[id], 'Zzyzx', ...temples[id].split(' ').filter(w => w.length > 6), ...town];
+      const a = await open(...steps.open(id).toSpliced(1, 0, id)), v = await open(...steps.visited(id).toSpliced(1, 0, id)), f = await open(...steps.full(id).toSpliced(1, 0, id));
+      // From the road: a landmark under the town's own name, the way back, and six blanks that all look and say the same.
+      assert.deepEqual(a.keys.filter(k => !/^blank/.test(k)).sort(), ['gate', 'landmark'], id); assert.equal(a.keys.length, 8);
+      assert.deepEqual([...secret, ...services].filter(n => a.page.includes(n) || a.plan.includes(n)), [], id + ' from the road'); assert.deepEqual(secret.filter(n => a.all.includes(n)), []);
+      assert.deepEqual(a.cast.filter(c => !/^blank\d+\/blank/.test(c)).sort(), ['gate/gate/undefined', 'hero/undefined/' + id], id + ' draws only what is known');
+      assert.equal(a.size.length, 1, id + ': a blank gives nothing away by its size: ' + a.size);
+      // Walked: everything but the temple.
+      assert.deepEqual(v.keys.filter(k => !/^blank/.test(k)).sort(), ['broker', 'gate', 'home', 'knight', 'rival', 'shop', 'trader'], id); assert.equal(v.keys.length, 8);
+      assert.deepEqual(secret.filter(n => v.all.includes(n) || v.plan.includes(n)), [], id + ' visited'); assert.ok(!/temple/i.test(v.page + v.plan + v.cast), id + ' does not say what is missing'); assert.match(v.page, /It fills in when the realm is rallied/);
+      // Whole: the temple by name, and nothing already printed has moved.
+      assert.ok(f.keys.includes('temple') && f.page.includes(temples[id]) && !f.keys.some(k => /^blank/.test(k)), id); assert.deepEqual(town.filter(n => f.page.includes(n)), []);
+      Object.keys(f.at).forEach(n => [a, v].forEach(s => assert.ok(Math.hypot(f.at[n][0] - s.at[n][0], f.at[n][1] - s.at[n][1]) < 14, id + ' moves spot ' + n + ' as it fills in: ' + [f.at[n], s.at[n]])));
+      // The place slip and a tapped blank keep quiet too.
+      if (id === 'water') { await open(...steps.visited(id).toSpliced(1, 0, id)); await p.click('[data-kind=blank]'); assert.deepEqual([await t.title(), await p.textContent('.cpm-status')], ['Not printed yet', 'It fills in when the realm is rallied.']); }
+    }
+    // Each way to the next step, and the one switch for a bought map: it prints the temple, doors still shut.
+    const at = o => p.evaluate(([run, id, been]) => CampaignRegionMap.stage(run, id, been), o);
+    assert.deepEqual([await at([all(), 'water', false]), await at([all(), 'water', true]), await at([all({ area: 'water' }), 'water', false]), await at([all({ rival: ['water'] }), 'water', false]), await at([all({ rallied: ['water'] }), 'water', false])], ['open', 'visited', 'visited', 'visited', 'full']);
+    for (const id of [...core, 'sanctuary', 'wildlands']) assert.equal(await at([all(), id, false]), 'full', id + ' stays fully drawn');
+    assert.equal(await p.evaluate(run => CampaignRegionMap.mapBought(run, 'water'), all()), false, 'nobody sells a map yet');
+    await p.evaluate(() => { window.__was = CampaignRegionMap.mapBought; CampaignRegionMap.mapBought = (run, id) => id === 'metal'; });
+    const bought = await open(all(), 'metal', []); assert.ok(bought.keys.includes('temple') && bought.page.includes(temples.metal) && /The doors open once the realm is rallied/.test(bought.page), 'a bought map prints it all');
+    assert.ok(!(await open(all(), 'poison', [])).keys.includes('temple'), 'but only its own town');
+    await p.evaluate(() => { CampaignRegionMap.mapBought = window.__was; });
+    // Bob's own walk fills it in: the memory the world map keeps is the one the page reads.
+    const w = await walk(b, makeRun({ unlocked: [...core, 'water'] })); await w.world(); await w.region('water'); const n = () => w.page.evaluate(() => document.querySelectorAll('[data-kind=blank]').length);
+    assert.equal(await n(), 6); await w.page.click(GO); await w.page.waitForFunction(() => !CampaignPaperMap.isOpen(), null, { polling: 50 }); await w.page.waitForFunction(() => window.__walk.active && document.body.dataset.screen === 'land'); await w.world(); await w.region('water'); assert.equal(await n(), 1, 'he has been here now');
+    await w.done(); await t.done();
+  },
+
   async 'names, targets and compass at every size'(b) {
     const sizes = [[390, 844], [375, 553], [320, 568], [844, 390], [667, 375], [1920, 1080]];
     await Promise.all([0, 1, 2].map(async lane => {
       for (const size of sizes.filter((s, i) => i % 3 === lane)) {
         const t = await walk(b, makeRun(), { size });
-        for (const id of [...ids, 'sanctuary', 'wildlands']) {
-          await show(t, all(), id);
+        for (const [id, step] of [...core, 'sanctuary', 'wildlands'].map(i => [i, 'full']).concat(far.flatMap(i => Object.keys(steps).map(s => [i, s])))) {
+          { const [save, been] = steps[step](id); await show(t, save, id, been); }
           const r = await t.page.evaluate(() => {
             const box = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom, n: e.dataset.spot || e.textContent }; }, sheet = box(document.querySelector('.cpm-sheet')), M = CampaignRegionMap.plan();
             const spots = [...document.querySelectorAll('.crm-spot')], hit = (a, c) => a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1, B = spots.map(box), T = [...document.querySelectorAll('.crm-tag')].map(box), bad = [];
@@ -143,11 +186,13 @@ const checks = {
             M.list.forEach((p, i) => M.list.slice(i + 1).forEach(q => ['x', 'y'].forEach(k => { const d = p[k] - q[k]; if (Math.abs(d) >= 2 / 11 - 1e-6 && Math.sign(M.at[p.key][k] - M.at[q.key][k]) !== Math.sign(d)) bad.push('compass ' + k + ' ' + p.key + '/' + q.key); })));
             const d = document.scrollingElement, c = document.querySelector('#cpmDialog');
             if (d.scrollHeight > innerHeight || d.scrollWidth > innerWidth || c.scrollHeight > c.clientHeight) bad.push('scrolls');
-            const must = ['knight', 'temple', 'arena', 'gate'].filter(k => M.at[k] && !M.at[k].lines.length); if (must.length) bad.push('unnamed ' + must);
+            // With a name or without one, a spot can be tapped where it is drawn and it says what it is.
+            M.list.forEach(p => { const e = document.querySelector('.crm-spot[data-spot="' + p.key + '"]'), q = e.getBoundingClientRect(), top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (!e.getAttribute('aria-label').startsWith(p.name + '. ') || !e.contains(top)) bad.push('out of reach ' + p.key); });
+            const must = ['knight', 'landmark', 'temple', 'arena', 'gate'].filter(k => M.at[k] && !M.at[k].lines.length); if (must.length) bad.push('unnamed ' + must);
             if (M.mid) Object.keys(M.at).forEach(k => { const a = M.at[k], m = M.mid; if (Math.abs(a.x - m.x) < (a.bw + 84 * M.U) / 2 - 1 && a.y - a.up < m.y + m.down - 1 && m.y - m.up < a.y + a.down - 1) bad.push('signpost under ' + k); });
             return { bad, spots: B.length, list: M.list.length, lost: (M.hamlets || []).length };
           });
-          assert.deepEqual(r.bad, [], size.join('x') + ' ' + id); assert.equal(r.spots, r.list); assert.ok(!r.lost || id === 'wildlands' && Math.min(...size) < 400, 'only the smallest Wildlands page may leave hamlets as scenery: ' + size + ' ' + id);
+          assert.deepEqual(r.bad, [], size.join('x') + ' ' + id + ' ' + step); assert.equal(r.spots, r.list); assert.ok(!r.lost || id === 'wildlands' && Math.min(...size) < 400, 'only the smallest Wildlands page may leave hamlets as scenery: ' + size + ' ' + id);
         }
         await t.done();
       }
@@ -252,21 +297,20 @@ const checks = {
     await t.done();
   },
 
-  async 'the six finished pages are drawn, lit and different'(b) {
-    const t = await walk(b, makeRun(), { size: [390, 844] }), p = t.page, done = ['earth', 'fire', 'ice', 'wind', 'sanctuary', 'wildlands'], open = {};
-    const pic = async (run, id) => { await show(t, run, id); await p.waitForTimeout(250); return p.evaluate(() => { const c = document.createElement('canvas'); c.width = 24; c.height = 32; const g = c.getContext('2d'); document.querySelectorAll('.crm canvas').forEach(e => g.drawImage(e, 0, 0, 24, 32)); return [...g.getImageData(0, 0, 24, 32).data]; }); };
+  async 'every page is drawn, lit and different'(b) {
+    const t = await walk(b, makeRun(), { size: [390, 844] }), p = t.page, done = [...ids, 'sanctuary', 'wildlands'], open = {};
+    const pic = async (run, id) => { await show(t, run, id, [id]); await p.waitForTimeout(250); return p.evaluate(() => { const c = document.createElement('canvas'); c.width = 24; c.height = 32; const g = c.getContext('2d'); document.querySelectorAll('.crm canvas').forEach(e => g.drawImage(e, 0, 0, 24, 32)); return [...g.getImageData(0, 0, 24, 32).data]; }); };
     const apart = (a, c) => a.reduce((s, v, i) => s + Math.abs(v - c[i]), 0) / a.length;
     await p.evaluate(() => { const A = CampaignPaperMapArt, b = A.pieces.banner, l = A.landmark; window.__art = []; A.pieces.banner = function () { __art.push('banner'); return b.apply(this, arguments); }; A.landmark = function (id, px, mode) { __art.push(id + ' ' + mode); return l.apply(this, arguments); }; });
     const drawn = async () => { const a = await p.evaluate(() => { __art.length = 0; CampaignRegionMap.choose('knight'); CampaignRegionMap.shot('knight', 60, 60, 1); return __art; }); return a.sort().join(); };
     for (const id of done) {
-      open[id] = await pic(makeRun({ rival: [id] }), id);
-      if (!core.includes(id)) continue;
+      open[id] = await pic(all({ rival: [id] }), id);
+      if (!ids.includes(id)) continue;
       assert.equal(await drawn(), id + ' open', 'no banner before the realm is won');
-      const won = await pic(makeRun({ rallied: [id], rival: [id] }), id);
+      const won = await pic(all({ rallied: [id], rival: [id] }), id);
       assert.equal(await drawn(), 'banner,' + id + ' lit', 'lit windows and a banner after');
       assert.ok(apart(open[id], won) > .5, id + ' looks rallied: ' + apart(open[id], won));
     }
-    open.water = await pic(makeRun(), 'water');
     const pages = Object.keys(open);
     pages.forEach((a, i) => pages.slice(i + 1).forEach(c => assert.ok(apart(open[a], open[c]) > 15, a + ' and ' + c + ' look alike: ' + apart(open[a], open[c]))));
     assert.deepEqual(await p.evaluate(done => done.filter(id => !CampaignRegionMapArt.finished[id] || !['tall', 'wide'].every(s => Object.keys(CampaignRegionMapArt.seeds(id, s)).length >= 7)), done), [], 'each composed by hand, both ways up');
@@ -275,22 +319,23 @@ const checks = {
 
   async 'each realm builds in its own shapes'(b) {
     const t = await walk(b, makeRun(), { size: [390, 844] });
-    // Shapes only: a recoloured shed has the same black shadow. `water` still wears the shared kit, so it must differ too.
-    const r = await t.page.evaluate(run => {
+    // Shapes only: a recoloured shed has the same black shadow. All twelve towns, against each other.
+    const r = await t.page.evaluate(([run, ids]) => {
       const A = CampaignRegionMapArt, S = 40, mask = (M, c) => {
         const k = document.createElement('canvas'); k.width = k.height = S; const g = k.getContext('2d'), a = A.sprite(M, c, 2, true); g.drawImage(a.canvas, 0, 0, S, S);
         const d = g.getImageData(0, 0, S, S).data, o = []; for (let i = 3; i < d.length; i += 4) o.push(d[i] > 90 ? 1 : 0); return o; };
       const far = (a, c) => { let both = 0, any = 0; a.forEach((v, i) => { both += v & c[i]; any += v | c[i]; }); return 1 - both / any; }, out = [], plan = id => { const M = CampaignRegionMap.arrange(id, CampaignRegionMap.points(run, id), 364, 590, null); return [M, A.cast(M)]; };
-      const towns = ['earth', 'fire', 'ice', 'wind', 'water'].map(id => [id, ...plan(id)]);
+      const towns = ids.map(id => [id, ...plan(id)]);
       ['shop', 'broker', 'trader', 'home', 'gate', 'temple'].forEach(kind => { const m = towns.map(([id, M, C]) => [id, mask(M, C.find(c => c.key === kind))]); m.forEach((a, i) => m.slice(i + 1).forEach(c => out.push([far(a[1], c[1]), kind + ' ' + a[0] + '/' + c[0]]))); });
       const [M, C] = plan('wildlands'), caves = C.filter(c => c.kind === 'cave').map(c => { const k = document.createElement('canvas'); k.width = k.height = 12; const g = k.getContext('2d'); g.drawImage(A.sprite(M, c, 2, true).canvas, 0, 0, 12, 12); return [c.key, [...g.getImageData(0, 0, 12, 12).data]]; });
       const alike = []; caves.forEach((a, i) => caves.slice(i + 1).forEach(c => { const d = a[1].reduce((s, v, n) => s + Math.abs(v - c[1][n]), 0) / a[1].length; if (d < 9) alike.push(a[0] + '/' + c[0] + ' ' + d); }));
-      const moves = id => plan(id)[1].filter(c => c.pull || c.fold || c.fan || c.fly || c.slide).map(c => c.pull ? 'pull' : c.fold ? 'fold' : c.fan ? 'fan' : c.fly ? 'fly' : 'slide').filter((q, i, l) => l.indexOf(q) === i).sort().join();
-      return { near: out.filter(q => q[0] < .12), least: out.sort((a, c) => a[0] - c[0])[0], caves: caves.length, alike, flaps: C.filter(c => c.fold).map(c => c.key).sort(), moves: ['earth', 'fire', 'ice', 'wind', 'wildlands'].map(moves) };
-    }, makeRun());
+      const moves = id => { const n = {}; plan(id)[1].forEach(c => { const w = ['pull', 'fold', 'fan', 'fly', 'slide', 'turn', 'swing'].find(k => c[k]); if (w) n[w] = (n[w] || 0) + 1; }); return Object.keys(n).sort().map(k => k + ' x' + n[k]).join(); };
+      return { near: out.filter(q => q[0] < .12), pairs: out.length, least: out.sort((a, c) => a[0] - c[0]).slice(0, 5), caves: caves.length, alike, flaps: C.filter(c => c.fold).map(c => c.key).sort(), moves: [...ids, 'wildlands'].map(moves) };
+    }, [all({ rallied: ids }), ids]);
     assert.deepEqual(r.near, [], 'same cut-out, other paint'); assert.equal(r.caves, 5); assert.deepEqual(r.alike, []);
     assert.deepEqual(r.flaps, ['flap-earth', 'flap-fire', 'flap-ice', 'flap-sanctuary', 'flap-wind'], 'one neighbouring island folds out for each road');
-    assert.equal(new Set(r.moves).size, 5, 'every page moves its own way: ' + r.moves.join(' | '));
+    assert.equal(r.pairs, 6 * 66, 'every pair of towns, six buildings each'); if (process.env.SHAPES) console.log(r.least, r.moves);
+    assert.ok(r.moves.every(m => m) && new Set(r.moves).size === 13, 'every page moves its own way: ' + r.moves.join(' | '));
     await t.done();
   },
 
@@ -310,11 +355,12 @@ const checks = {
   },
 
   async 'every page is the same island as on the world map'(b) {
-    const all14 = [...ids, 'sanctuary', 'wildlands'];
+    const all14 = [...ids, 'sanctuary', 'wildlands'], neighbours = { 390: ['earth', 'ice', 'sanctuary'], 1920: ['earth', 'fire', 'wind'] };
     for (const size of [[390, 844], [320, 568], [844, 390], [1920, 1080]]) {
-      const t = await walk(b, makeRun({ unlocked: [...core, 'water', 'electric', 'metal', 'poison'] }), { size }); await t.world();
+      const t = await walk(b, makeRun(), { size }); await t.world();
       for (const id of all14) {
-        await t.region(id);
+        // Sealed at one size, seen from the road at another, whole at the rest: the coast is the same at every step.
+        const step = size[0] === 320 ? 'open' : size[0] === 844 ? 'sealed' : 'full', [save, been] = step === 'sealed' ? [makeRun(), []] : steps[step](id); await show(t, save, id, been);
         const r = await t.page.evaluate(id => {
           const A = CampaignPaperMapArt, M = CampaignRegionMap.plan(), c = document.querySelector('.crm-ground'), W = A.coasts(A.layout(M.w, M.h))[id], d = c.width / M.w, px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
           const norm = q => { const x = q.map(p => p[0]), y = q.map(p => p[1]), l = Math.min(...x), t = Math.min(...y), k = Math.max(Math.max(...x) - l, Math.max(...y) - t); return q.map(p => [(p[0] - l) / k, (p[1] - t) / k]); };
@@ -323,15 +369,16 @@ const checks = {
           const lum = (x, y) => { const i = (Math.round(y * d) * c.width + Math.round(x * d)) * 4; return px[i] + px[i + 1] + px[i + 2]; };
           const along = s => { let hit = 0, n = 0; M.land.forEach((p, i) => { const q = M.land[(i + 1) % M.land.length], x = M.c.x + ((p[0] + q[0]) / 2 - M.c.x) * s, y = M.c.y + ((p[1] + q[1]) / 2 - M.c.y) * s, r = Math.hypot(x - M.c.x, y - M.c.y), ux = (x - M.c.x) / r, uy = (y - M.c.y) / r; let best = 0; for (let e = -1.6; e <= 1.6; e += .4) best = Math.max(best, lum(x + ux * e * M.u, y + uy * e * M.u)); n++; if (best > lum(x + ux * 7 * M.u, y + uy * 7 * M.u) + 45) hit++; }); return hit / n; };
           const L = A.layout(M.w, M.h), sides = CampaignRegionMapArt.ways(M).map(w => { const from = L.at[w.from], me = W.c, u = Math.atan2(from.y - me.y, from.x - me.x), v = Math.atan2(w.shore[1] - M.c.y, w.shore[0] - M.c.x); return Math.abs(Math.atan2(Math.sin(u - v), Math.cos(u - v))); });
-          const feet = Object.keys(M.at).filter(k => !A.kit.inside(M.land, M.at[k].x, M.at[k].y));
-          return { off, edge: along(1), near: [along(.9), along(1.1)], sides, feet, box: [Math.max(...M.land.map(p => p[0])) - Math.min(...M.land.map(p => p[0])), M.sheet.w, Math.max(...M.land.map(p => p[1])) - Math.min(...M.land.map(p => p[1])), M.sheet.h] };
+          const own = Object.keys(M.at).filter(k => M.at[k].isle).sort(), feet = Object.keys(M.at).filter(k => !A.kit.inside(M.at[k].isle ? M.field.island(M.at[k].isle).pts : M.land, M.at[k].x, M.at[k].y));
+          return { own, off, edge: along(1), near: [along(.9), along(1.1)], sides, feet, box: [Math.max(...M.land.map(p => p[0])) - Math.min(...M.land.map(p => p[0])), M.sheet.w, Math.max(...M.land.map(p => p[1])) - Math.min(...M.land.map(p => p[1])), M.sheet.h] };
         }, id);
         // Just inside Sanctuary's coast runs its own pale wall, so only the line outside tells there.
         const at = size.join('x') + ' ' + id + ' ' + JSON.stringify(r); if (process.env.COASTS) console.log(at);
         assert.ok(r.off < .004, 'another shape: ' + at); assert.ok(r.edge > .6 && r.edge > Math.max(id === 'sanctuary' ? 0 : r.near[0], r.near[1]) + .2, 'the coast is not printed there: ' + at);
         assert.ok(r.sides.length >= 1 && r.sides.every(a => a < 1.05), 'a bridge on the wrong side: ' + at); assert.deepEqual(r.feet, [], 'in the sea: ' + at);
         assert.ok(r.box[0] / r.box[1] > .85 || r.box[2] / r.box[3] > .8, 'small on its page: ' + at);
-        await t.page.click(LEFT); await t.page.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 });
+        // The Wildlands' neighbours stand on their own coasts wherever enough of those is on the page.
+        if (id === 'wildlands' && neighbours[size[0]]) assert.deepEqual(r.own, neighbours[size[0]], at);
       }
       await t.done();
     }
@@ -369,8 +416,8 @@ const checks = {
   },
 
   async 'the ground is printed a step to a frame'(b) {
-    const t = await walk(b, makeRun(), { motion: 'no-preference' }), p = t.page; await t.world(); await p.waitForTimeout(500);
-    for (const id of ['earth', 'fire', 'ice', 'wind', 'wildlands', 'sanctuary', 'water']) {
+    const t = await walk(b, makeRun({ unlocked: [...core, ...far.slice(1)], rallied: far.slice(1) }), { motion: 'no-preference' }), p = t.page; await t.world(); await p.waitForTimeout(500);
+    for (const id of ['earth', 'fire', 'ice', 'wind', 'wildlands', 'sanctuary', 'water', ...far.slice(1)]) {
       const r = await p.evaluate(id => {
         const A = CampaignRegionMapArt, name = id === 'water' ? 'blankGround' : 'ground', was = A[name], real = window.requestAnimationFrame; let q = [], now = 5000, ran = 0, all = 0; const per = [];
         A[name] = function () { const s = was.apply(this, arguments); all = s.length; return s.map(f => () => { ran++; f(); }); }; window.requestAnimationFrame = f => q.push(f);
@@ -378,7 +425,7 @@ const checks = {
         for (let i = 0; i < 40 && ran < all; i++) { const b4 = ran; now += 17; const go = q; q = []; go.forEach(f => f(now)); per.push(ran - b4); }
         window.requestAnimationFrame = real; A[name] = was; q.forEach(f => real(f)); return { all, most: Math.max(...per), ran };
       }, id);
-      assert.ok(r.all >= (/water|wind/.test(id) ? 6 : 11) && r.ran === r.all && r.most === 1, id + ' ' + JSON.stringify(r));
+      assert.ok(r.all >= (/water|wind/.test(id) ? 6 : far.includes(id) ? 8 : 11) && r.ran === r.all && r.most === 1, id + ' ' + JSON.stringify(r));
       await p.waitForFunction(() => !CampaignRegionMap.moving(), null, { polling: 30 }); await p.click(LEFT); await p.waitForFunction(() => !CampaignRegionMap.isOpen(), null, { polling: 30 });
     }
     await t.done();

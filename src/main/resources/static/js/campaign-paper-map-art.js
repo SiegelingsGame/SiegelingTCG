@@ -577,13 +577,14 @@
   /**
    * One island brought up close: the world map seen through one camera that fills the page with `id`. Same coast, same
    * proportions, never stretched. to(p) carries any point of the world map to the page, so neighbours, roads and the
-   * opening all keep their true places round it. `room` is the sheet's margins: [sides, top, bottom].
+   * opening all keep their true places round it. `room` is the sheet's margins, [left, top, bottom, right], and last how
+   * much of the spare height goes above the island (a half unless told).
    */
   function closeUp(L, id, room) {
     var C = coasts(L), b = L.book, box = [1e9, 1e9, -1e9, -1e9];
     C[id].pts.forEach(function (p) { box = [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])]; });
-    var w = b.w - room[0] * 2, h = b.h - room[1] - room[2], s = Math.min(w / (box[2] - box[0]), h / (box[3] - box[1]));
-    var dx = b.x + room[0] + w / 2 - (box[0] + box[2]) / 2 * s, dy = b.y + room[1] + h / 2 - (box[1] + box[3]) / 2 * s;
+    var right = room[3] == null ? room[0] : room[3], above = room[4] == null ? .5 : room[4], w = b.w - room[0] - right, h = b.h - room[1] - room[2], s = Math.min(w / (box[2] - box[0]), h / (box[3] - box[1]));
+    var dx = b.x + room[0] + w / 2 - (box[0] + box[2]) / 2 * s, dy = b.y + room[1] + (h - (box[3] - box[1]) * s) * above - box[1] * s;
     function to(p) { return [p[0] * s + dx, p[1] * s + dy]; }
     function island(n) { var c = to([C[n].c.x, C[n].c.y]); return { id: n, pts: C[n].pts.map(to), c: { x: c[0], y: c[1] } }; }
     return { id: id, s: s, dx: dx, dy: dy, to: to, island: island, world: C[id], land: island(id), box: { x: box[0] * s + dx, y: box[1] * s + dy, w: (box[2] - box[0]) * s, h: (box[3] - box[1]) * s } };
@@ -1053,7 +1054,7 @@
     PLACES: PLACES, STOCK: STOCK, INK: INK, CARD: CARD, layout: layout, sizeOf: sizeOf, landmark: landmark, sticker: sticker, silhouette: silhouette,
     paintGround: paintGround, route: route, coasts: coasts, closeUp: closeUp, waysTo: waysTo, pieces: PIECES, canvas: canvas,
     /** The paper tools, shared with the regional pages so both are cut by the same hand. */
-    kit: { pen: pen, scenery: scenery, SCENERY: SCENERY, GROWS: GROWS, stock: stock, dress: dress, openBook: openBook, bookSteps: bookSteps, bookClip: bookClip, closeBook: closeBook, clouds: clouds, trace: trace, inside: inside, spline: spline, round: round,
+    kit: { pen: pen, scenery: scenery, SCENERY: SCENERY, GROWS: GROWS, stock: stock, dress: dress, openBook: openBook, bookSteps: bookSteps, bookClip: bookClip, closeBook: closeBook, clouds: clouds, whale: whale, trace: trace, inside: inside, spline: spline, round: round,
       cutout: cutout, unpaint: unpaint, glyph: glyph, mix: mix, alpha: alpha, hash: hash, clamp: clamp },
     /** Drop cached scenery; Safari holds canvas memory until the size goes to zero. */
     release: function () { Object.keys(sprites).forEach(function (k) { sprites[k].width = sprites[k].height = 1; }); sprites = {}; spriteScale = 0; }

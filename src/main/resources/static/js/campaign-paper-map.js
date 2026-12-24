@@ -76,6 +76,7 @@
     s.kind = hub ? 'open' : s.rallied ? 'rallied' : !(land && land.unlocked) ? 'sealed' : s.rival ? 'knight' : 'open';
     // A core realm is a walk the first time. A beaten rival proves nothing: the gate spar clears one from afar.
     s.known = hub || !CORE[id] || s.rallied || s.sigil || here || (visited || []).indexOf(id) >= 0;
+    s.visited = here || s.rallied || s.sigil || s.rival || (visited || []).indexOf(id) >= 0;   // how much of its page is printed
     s.go = here ? 'stay' : s.kind === 'sealed' ? 'none' : s.known ? 'travel' : 'road';
     return s;
   }
@@ -544,7 +545,7 @@
     // Sealed: the page is told its name and nothing else, so nothing of the run can end up on it.
     if (s.kind === 'sealed') Region.seal(o);
     else {
-      o.run = view.run; o.next = view.nextSpot = nextSpot(s); o.bob = bobSprite; o.where = hooks.where;
+      o.run = view.run; o.visited = s.visited; o.next = view.nextSpot = nextSpot(s); o.bob = bobSprite; o.where = hooks.where;
       o.pale = function (n) { return view.places[n].kind === 'sealed'; };   // which neighbours are still bare card: the world map shows as much
       o.onArt = function () { if (Region.chosen()) redrawShot(); };
       Region.enter(o);

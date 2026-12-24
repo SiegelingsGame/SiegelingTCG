@@ -494,4 +494,22 @@
       T.streets(M).main.forEach(function (r, n) { [.32, .68].forEach(function (t, m) { for (var i = 0; i < 14; i++) { var q = r[K.clamp(Math.floor(r.length * t) + (i % 2 ? -1 : 1) * (i >> 1), 0, r.length - 1)]; if (!T.clear(M, q[0], q[1] + 4 * k, 26 * k, 22 * k, taken)) continue; taken.push({ x: q[0] - 13 * k, y: q[1] - 20 * k, w: 26 * k, h: 26 * k }); add('cart' + n + m, 'cart', q[0], q[1] + 3 * k, [-34, -48, 36, 8], function (p) { T.KIT.trader(p, ['', '', '#a2643a', ['#e6a23c', '#5a9fd4', '#7fae55', '#e8744c', '#8c5fa8'][(n + m * 2) % 5]]); }, { spot: null, scale: .42, flip: (n + m) % 2 === 0, wait: .5 }); return; } }); });
     }
   });
+
+  /* Shared with the Outer and Elder pages, which load after this file. */
+  T.crag = crag; T.on = on; T.onLand = onLand; T.crossings = crossings; T.ribbon = ribbon;
+  /** Unnamed scenery at the town's real corners: finds room near `pin`, stands the drawing there and keeps the woods off it. */
+  T.lot = function (g, M, dpr) {
+    var k = M.U, b = M.book, W = T.warp(M), A = M.list.area, pins = A.atlas.pins, taken = T.boxes(M); M.kept = M.kept || [];
+    return function (pin, w, h, draw) {
+      var z = pins[pin], q = z && W(z[0] / A.width, z[1] / A.height), dx = [0, 14, -14, 26, -26, 0, 0, 38, -38, 20, -20], dy = [0, 0, 0, 0, 0, 15, -15, 9, 9, -24, 24]; if (!q) return null;
+      for (var i = 0; i < dx.length; i++) {
+        var x = K.clamp(q[0] + dx[i] * k, b.x + (w / 2 + 12) * k, b.x + b.w - (w / 2 + 12) * k), y = q[1] + dy[i] * k;
+        if (!T.clear(M, x, y, w * k, h * k, taken.concat(M.kept)) || !K.inside(M.land, x - w * .4 * k, y + 5 * k) || !K.inside(M.land, x + w * .4 * k, y + 5 * k)) continue;
+        M.kept.push({ x: x - w * k / 2, y: y - h * k, w: w * k, h: h * k + 3 }); g.save(); g.translate(x, y); g.scale(k, k); draw(K.pen(g, dpr * k, { edge: 1.1, lit: M.won })); g.restore(); return [x, y];
+      }
+      return null;
+    };
+  };
+  /** Draw something only on the island itself. */
+  T.onto = function (g, M, draw) { g.save(); K.trace(g, M.land); g.clip(); draw(); g.restore(); };
 })();

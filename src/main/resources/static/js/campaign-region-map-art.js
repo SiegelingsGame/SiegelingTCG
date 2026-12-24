@@ -258,7 +258,7 @@
     sanctuary: { tall: { arena: [.5, .40], broker: [.22, .42], trader: [.78, .42], provisions: [.2, .62], forge: [.8, .62], home: [.29, .80], lodge: [.71, .80], gate: [.5, .93] },
       wide: { arena: [.5, .50], broker: [.27, .36], trader: [.73, .36], provisions: [.13, .52], forge: [.87, .52], home: [.28, .70], lodge: [.72, .70], gate: [.5, .93] } }
   };
-  var PRINT = { temple: [94, 100], knight: [112, 170], arena: [142, 146], gate: [72, 60], shop: [64, 52], broker: [58, 54], trader: [62, 44], home: [56, 46], rival: [30, 40], provisions: [58, 52], forge: [58, 60], lodge: [62, 62], realm: [66, 64], sanctuary: [70, 64], cave: [46, 34], caravan: [60, 44], village: [30, 24] };
+  var PRINT = { temple: [94, 100], knight: [112, 170], arena: [142, 146], gate: [72, 60], shop: [64, 52], broker: [58, 54], trader: [62, 44], home: [56, 46], rival: [30, 40], blank: [48, 38], landmark: [112, 170], provisions: [58, 52], forge: [58, 60], lodge: [62, 62], realm: [66, 64], sanctuary: [70, 64], cave: [46, 34], caravan: [60, 44], village: [30, 24] };
   function footprint(id, kind) { return id === 'sanctuary' && kind === 'gate' ? [88, 78] : PRINT[kind] || [50, 50]; }
   function seeds(id, shape) { var s = SEEDS[id] || {}; return s[shape] || s.tall || {}; }
   function palette(id) { var s = Book.STOCK[id] || Book.STOCK.wildlands; return [mix(s[1], '#fff3d6', .5), mix(s[2], s[3], .3), mix(s[2], INK, .1), s[3]]; }
@@ -310,8 +310,13 @@
    * The island this page is about: its own coast from the world map, brought close (Book.closeUp). `book` is the ground a
    * page is composed on, the coast's box with a little sea, so a share of it means the same on every sheet.
    */
+  var ABOVE = { sanctuary: .70, ice: .56 };   // short islands: more of the page goes to the coast that has something to show
   function field(L, id) {
-    var u = L.u, b = L.book, wide = b.w / b.h > 1.16, F = Book.closeUp(L, id, [11 * u, (wide ? 30 : 22) * u, (wide ? 24 : 26) * u]), q = F.box, m = 5 * u;
+    var u = L.u, b = L.book, wide = b.w / b.h > 1.16, room = [8 * u, (wide ? 30 : 22) * u, ((wide ? 24 : 26) + (id === 'sanctuary' ? 8 : 0)) * u, 8 * u, ABOVE[id]], F, q, m = 5 * u;
+    // The crossroads stand back a little where that brings a neighbour's own coast onto the page: Rootwild's on a tall sheet,
+    // the sides on a big wide one. A small wide sheet needs every pixel for the caves.
+    if (id === 'wildlands' && !wide && b.w > 280) room[3] = 26 * u; else if (id === 'wildlands' && b.w > 900) room[0] = room[3] = b.w * .15;
+    F = Book.closeUp(L, id, room); q = F.box;
     F.book = { x: q.x - m, y: q.y - m, w: q.w + m * 2, h: q.h + m * 2 }; F.wide = q.w / q.h > 1.16;
     return F;
   }
@@ -356,7 +361,8 @@
   function pave(g, M, dpr, skin) {
     var S = streets(M), k = M.U;
     g.save(); g.lineCap = g.lineJoin = 'round';
-    S.lanes.forEach(function (r) { stroke(g, r, alpha(skin[0], .55), 6.4 * k); }); S.lanes.forEach(function (r) { stroke(g, r, skin[3], 4.6 * k); });
+    g.save(); K.trace(g, M.land); g.clip();   // a lane stops at the coast, wherever the town plan would have it end
+    S.lanes.forEach(function (r) { stroke(g, r, alpha(skin[0], .55), 6.4 * k); }); S.lanes.forEach(function (r) { stroke(g, r, skin[3], 4.6 * k); }); g.restore();
     g.save(); g.shadowColor = 'rgba(24,14,36,.4)'; g.shadowBlur = 3 * k * dpr; g.shadowOffsetY = 1.6 * k * dpr; S.main.forEach(function (r) { stroke(g, r, skin[0], 11.4 * k); }); g.restore();
     S.main.forEach(function (r) { stroke(g, r, '#fff3d6', 10 * k); }); S.main.forEach(function (r) { stroke(g, r, skin[1], 7.8 * k); }); S.main.forEach(function (r) { stroke(g, r, skin[2], 1.5 * k, [1.8 * k, 6.5 * k]); });
     g.restore();
@@ -405,7 +411,7 @@
     });
     g.restore();
   }
-  function boxes(M) { return Object.keys(M.at).map(function (k) { var a = M.at[k], hero = a.kind === 'knight'; return { x: a.x - a.bw / 2 - 2, y: a.y - a.up - (hero ? 0 : 2), w: a.bw + 4, h: a.up + a.down + 5 }; }); }
+  function boxes(M) { return Object.keys(M.at).map(function (k) { var a = M.at[k], hero = a.kind === 'knight' || a.kind === 'landmark'; return { x: a.x - a.bw / 2 - 2, y: a.y - a.up - (hero ? 0 : 2), w: a.bw + 4, h: a.up + a.down + 5 }; }); }
   function clear(M, x, y, w, h, list) { return !list.some(function (z) { return x + w / 2 > z.x && x - w / 2 < z.x + z.w && y > z.y && y - h < z.y + z.h; }); }
 
   /** Woods and hedges wherever nothing needs the room, back to front. */
@@ -429,21 +435,47 @@
 
   // ---- The still page, in steps -----------------------------------------------------------------------------------------------------
 
-  /** A boat or two where the water is open, so a short island does not leave a blank page. */
+  /** Company for open water, so a short island does not leave a blank page: boats, an islet, something large and friendly. */
   function sails(g, M, dpr) {
-    var b = M.sheet, k = Math.max(.8, M.u), near = nearby(M), taken = boxes(M), n = 0;
+    var b = M.sheet, k = Math.max(.8, M.u), near = nearby(M), mine = REALMS[M.id] || {}, taken = boxes(M).concat(mine.busy && M.step !== 'open' ? mine.busy(M) : []), n = 0, WHAT = ['boat', 'whale', 'boat', 'islet', 'boat', 'fish', 'islet'], at = 0;
     ways(M).forEach(function (w) { w.out.forEach(function (p) { taken.push({ x: p[0] - 16 * M.u, y: p[1] - 16 * M.u, w: 32 * M.u, h: 32 * M.u }); }); });
-    for (var i = 0; i < 160 && n < 3; i++) {
-      var x = b.x + (34 + hash(i * 1.7 + M.id.length) * (b.w / k - 68)) * k, y = b.y + (52 + hash(i * 2.9 + 3) * (b.h / k - 76)) * k;
-      if (!clear(M, x, y + 8 * k, 52 * k, 50 * k, taken) || [[-24, 6], [24, 6], [0, -34], [0, 14], [0, 0]].some(function (q) { var u = x + q[0] * k, v = y + q[1] * k; return K.inside(M.land, u, v) || K.inside(M.land, u, v - 20 * M.u) || near.some(function (o) { return K.inside(o.pts, u, v); }); })) continue;
-      taken.push({ x: x - 70 * k, y: y - 60 * k, w: 140 * k, h: 120 * k });
-      g.save(); g.translate(x, y); g.scale(k * (n % 2 ? -.95 : .95), k * .95); g.strokeStyle = 'rgba(236,252,250,.6)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-20, 7); g.quadraticCurveTo(-8, 3, 0, 7); g.quadraticCurveTo(8, 11, 22, 6); g.stroke();
-      K.pen(g, dpr * k, { edge: 1.1 }).poly([-13, -3, 13, -3, 8, 5, -8, 5], '#a5653a').poly([0, -5, 0, -30, 14, -5], '#fff8e8').poly([-2, -5, -2, -25, -10, -5], ['#e2704a', '#3f93a0', '#e6a23c'][n]).line([-1, -3, -1, -31], '#6b4a34', 1.4); g.restore(); n++;
+    for (var i = 0; i < 420 && at < WHAT.length; i++) {
+      if (i % 60 === 59) { at++; continue; }   // no room for this one: the next may be smaller
+      var what = WHAT[at], half = what === 'whale' ? 44 : 26, x = b.x + (half + 10 + hash(i * 1.7 + M.id.length) * (b.w / k - half * 2 - 20)) * k, y = b.y + (52 + hash(i * 2.9 + 3) * (b.h / k - 76)) * k;
+      if (!clear(M, x, y + 8 * k, half * 2 * k, 50 * k, taken) || [[-half, 6], [half, 6], [0, -34], [0, 14], [0, 0], [-half, -24], [half, -24], [0, 26], [-half, 24], [half, 24]].some(function (q) { var u = x + q[0] * k, v = y + q[1] * k; return K.inside(M.land, u, v) || K.inside(M.land, u, v - 20 * M.u) || near.some(function (o) { return K.inside(o.pts, u, v); }); })) continue;
+      taken.push({ x: x - 62 * k, y: y - 54 * k, w: 124 * k, h: 104 * k });
+      if (what === 'whale') K.whale(g, dpr, x, y, k * .8);
+      else if (what === 'islet') {
+        var pts = blob(x, y, 19 * k, 9 * k, i, 18); K.trace(g, pts, 0, 4 * k); g.strokeStyle = 'rgba(222,250,240,.45)'; g.lineWidth = 8 * k; g.stroke(); sheet(g, pts, 4, '#a5824f', '#cfd890', '#ecd9a4', k, dpr);
+        [['round', ['#6f9a45', '#9dc062'], -6, .56], ['fir', ['#4d7f4b', '#79a55e'], 5, .5]].forEach(function (q) { g.drawImage(K.scenery(q[0], q[1], 1, false, dpr * Math.min(2.6, Math.max(1, M.U * 1.2))), x + q[2] * k - 24 * q[3] * k, y + 1 * k - 47 * q[3] * k, 48 * q[3] * k, 52 * q[3] * k); });
+      } else {
+        g.save(); g.translate(x, y); g.scale(k * (n % 2 ? -.95 : .95), k * .95); g.strokeStyle = 'rgba(236,252,250,.6)'; g.lineWidth = 1.6; g.lineCap = 'round';
+        if (what === 'fish') { [[-9, 2, .5], [8, -4, .4]].forEach(function (q) { g.save(); g.translate(q[0], q[1]); g.scale(q[2] * 2, q[2] * 2); g.beginPath(); g.moveTo(-9, 5); g.quadraticCurveTo(0, 2, 10, 5); g.stroke(); g.rotate(-.5); K.pen(g, dpr * k, { edge: .9 }).path(function (c) { c.moveTo(8, 0); c.quadraticCurveTo(1, -6, -5, 0); c.lineTo(-10, -4); c.lineTo(-10, 4); c.lineTo(-5, 0); c.quadraticCurveTo(1, 6, 8, 0); }, '#f0a45a', [-10, -5, 8, 5]); g.restore(); }); }
+        else {
+          g.beginPath(); g.moveTo(-20, 7); g.quadraticCurveTo(-8, 3, 0, 7); g.quadraticCurveTo(8, 11, 22, 6); g.stroke();
+          K.pen(g, dpr * k, { edge: 1.1 }).poly([-13, -3, 13, -3, 8, 5, -8, 5], '#a5653a').poly([0, -5, 0, -30, 14, -5], '#fff8e8').poly([-2, -5, -2, -25, -10, -5], ['#e2704a', '#3f93a0', '#e6a23c'][n % 3]).line([-1, -3, -1, -31], '#6b4a34', 1.4); n++;
+        }
+        g.restore();
+      }
+      at++;
     }
+  }
+  /** A little growth on the neighbours' coasts. A realm that is still sealed stays bare card, as on the world map. */
+  function abroad(g, M, dpr) {
+    var b = M.sheet; g.save(); K.bookClip(g, M.L); g.clip(); g.globalAlpha = .8;
+    var taken = []; ways(M).forEach(function (w) { w.out.forEach(function (p, i) { if (i % 2 === 0) taken.push({ x: p[0] - 12 * M.u, y: p[1] - 10 * M.u, w: 24 * M.u, h: 30 * M.u }); }); });
+    var was = M.kept; M.kept = (was || []).concat(taken);
+    nearby(M).forEach(function (q, n) {
+      if (!M.pale || M.pale(q.id)) return;
+      var xs = q.pts.map(function (p) { return p[0]; }), ys = q.pts.map(function (p) { return p[1]; }), l = Math.max(b.x + 12 * M.u, Math.min.apply(0, xs)), t = Math.max(b.y + 30 * M.u, Math.min.apply(0, ys)), r = Math.min(b.x + b.w - 12 * M.u, Math.max.apply(0, xs)), d = Math.min(b.y + b.h - 10 * M.u, Math.max.apply(0, ys));
+      if (r - l < 24 * M.u || d - t < 14 * M.u) return;
+      grow(g, M, dpr, q.pts, K.GROWS[q.id].slice(0, 4), { seed: 19 + n * 13, cap: Math.round((r - l) * (d - t) / (1500 * M.u * M.u)) + 3, tries: 260, room: 15, size: .8 * M.u / M.U, area: { x: l, y: t, w: r - l, h: d - t } });
+    });
+    M.kept = was; g.restore();
   }
   /** The book and its sea, then the shallows round `pts`: several steps, because the waves are the dearest thing on the page. */
   function surf(g, M, dpr, pts, skip) {
-    return K.bookSteps(g, M.L, dpr).concat(function () { coasts(g, M, dpr, skip); shallows(g, M, dpr, pts); if (!skip) sails(g, M, dpr); });
+    return K.bookSteps(g, M.L, dpr).concat(function () { coasts(g, M, dpr, skip); shallows(g, M, dpr, pts); }, function () { if (!skip) { sails(g, M, dpr); abroad(g, M, dpr); } });
   }
   function shallows(g, M, dpr, pts) {
     var u = M.u; g.save(); K.bookClip(g, M.L); g.clip(); g.lineJoin = 'round';
@@ -455,8 +487,20 @@
     for (i = 0; i < 26; i++) { var x = b.x + hash(i * 3.3) * b.w, y = b.y + hash(i * 7.1) * b.h, w = (16 + hash(i * 9) * 30) * u; g.beginPath(); for (j = 0; j < 11; j++) { var t = j / 11 * TAU, r = w * (.74 + hash(i * 11 + j) * .36); g[j ? 'lineTo' : 'moveTo'](x + Math.cos(t) * r, y + Math.sin(t) * r * .55); } g.closePath(); g.fillStyle = alpha(i % 3 ? s[1] : s[2], i % 3 ? .42 : .15); g.fill(); }
     spots.forEach(function (q) { K.dress(g, M.L, id, { x: b.x + b.w * q[0], y: b.y + b.h * q[1] }); }); g.restore();
   }
-  function ground(g, M, dpr) { return ((REALMS[M.id] || {}).ground || GROUND[M.id] || GROUND.plain)(g, M, dpr); }
-  /** Pages drawn in another file: { kit, seeds, prints, ground, extras }. */
+  function ground(g, M, dpr) { return M.step === 'open' ? fromTheRoad(g, M, dpr) : ((REALMS[M.id] || {}).ground || GROUND[M.id] || GROUND.plain)(g, M, dpr); }
+  /** A realm Bob may walk to but has not seen: its coast and its colours, and the way in. No street, no terrain, no growth. */
+  function fromTheRoad(g, M, dpr) {
+    var s = Book.STOCK[M.id], u = M.u, k = M.U;
+    return surf(g, M, dpr, M.land).concat([function () {
+      sheet(g, M.land, 13, s[2], s[0], s[1], u, dpr);
+      g.save(); K.trace(g, M.land); g.clip(); K.trace(g, M.land, 0, -2 * u, .9, M.c); g.setLineDash([5 * u, 5 * u]); g.strokeStyle = 'rgba(43,25,58,.2)'; g.lineWidth = 1.4 * u; g.stroke();
+      M.list.forEach(function (p) { if (p.kind !== 'blank') return; var a = M.at[p.key]; g.beginPath(); g.ellipse(a.x, a.y, 27 * k, 9 * k, 0, 0, TAU); g.fillStyle = 'rgba(255,250,232,.3)'; g.fill(); g.stroke(); });
+      g.restore();
+    }, function () {
+      pier(g, M, dpr); g.save(); g.lineCap = g.lineJoin = 'round'; streets(M).off.forEach(function (r) { stroke(g, r, '#a9794a', 11.4 * k); stroke(g, r, '#fff3d6', 10 * k); stroke(g, r, '#e6bd82', 7.8 * k); }); g.restore();
+    }, function () { K.closeBook(g, M.L); }]);
+  }
+  /** Pages drawn in another file: { kit, seeds, ground, extras, busy }. busy(M) is the sea its moving paper needs. */
   var REALMS = {};
   function realm(id, page) { REALMS[id] = page; SEEDS[id] = page.seeds; api.finished[id] = 1; }
   var GROUND = {
@@ -543,10 +587,11 @@
     function add(key, kind, x, y, box, draw, o) { list.push(Object.assign({ key: key, spot: key, kind: kind, x: x, y: y, box: box, size: [box[2] - box[0], -box[1]], draw: draw, wait: K.clamp((foot - y) / b.h, 0, 1) }, o || {})); }
     M.list.forEach(function (p) {
       var a = M.at[p.key], f = footprint(id, p.kind), box = [-f[0] / 2 - 9, -f[1] - 14, f[0] / 2 + 9, 14], lit = M.won || id === 'sanctuary';
-      if (p.kind === 'knight') {
+      if (p.kind === 'knight' || p.kind === 'landmark') {
         var w = 138 * k, hy = a.y - 33 * k;
         M.hero = { x: a.x, y: hy, w: w };
-        list.push({ key: 'hero', spot: 'knight', hero: true, x: a.x, y: hy, landmark: id, px: 138, size: [138, 136], lit: M.won, wait: .3, after: M.won ? function (g, up) { Book.pieces.banner(g, a.x - w * .4, hy - w * .5, w * .2, P[3], 1); } : null });
+        list.push({ key: 'hero', spot: p.key, hero: true, x: a.x, y: hy, landmark: id, px: 138, size: [138, 136], lit: M.won, wait: .3, after: M.won ? function (g, up) { Book.pieces.banner(g, a.x - w * .4, hy - w * .5, w * .2, P[3], 1); } : null });
+        if (p.kind === 'landmark') return;   // who keeps it is not known from the road
         var face = PORTRAIT[id];
         if (face) list.push({ key: 'knight', spot: 'knight', x: a.x, y: a.y + 2 * k, image: face, tall: 47, size: [40, 47], wait: .35 }); else add('knight', 'knight', a.x, a.y, [-24, -50, 24, 8], function (q) { KIT.knight(q, P); }, { lit: M.won });
       } else if (p.kind === 'blank') add(p.key, 'blank', a.x, a.y, [-38, -60, 38, 14], function (q) { KIT.home(q, P); }, { blank: true });
@@ -562,7 +607,7 @@
       // Only where there is sea to spare: nothing may cover the coast a player knows the realm by.
       var s = M.sheet; (F.x - s.x > 44 * M.u ? [[-1, .13, .7, 0], [1, .17, .74, 0], [-1, .40, .8, 1], [1, .42, .78, 1], [-1, .68, .9, 2], [1, .70, .92, 2], [-1, .955, 1.1, 3], [1, .96, 1.06, 3]] : [[-1, .055, .56, 0], [1, .06, .6, 0], [-1, .965, .9, 3], [1, .97, .86, 3]]).forEach(function (t, n) { var d = t[0]; list.push({ key: 'leaf' + n, edge: true, x: d < 0 ? s.x + 2 * M.u : s.x + s.w - 2 * M.u, y: s.y + s.h * t[1], box: [0, -56, 52, 34], size: [0, 0], scale: t[2], flip: d > 0, draw: function (q) { bank(q, t[3], n); }, wait: (3 - t[3]) * .16 - .3, slide: d, order: t[3] === 3 ? 1e5 : 0 }); });
     }
-    if (mine.extras) mine.extras(M, list, add);
+    if (mine.extras && M.step !== 'open') mine.extras(M, list, add);
     if (id === 'sanctuary') {
       var R = ring(M), towers = [222, 252, 288, 318, 180, 0, 42, 138];
       list.push({ key: 'wall-back', x: R.x, y: R.t, page: [R.l - 14 * k, R.t - R.h * 2.1, R.r + 14 * k, R.y + 10 * k], size: [0, 0], draw: function (g) { wall(g, M, R, Math.PI, TAU, '#dcbd84'); }, wait: -.35, anchor: R.y });
@@ -623,6 +668,8 @@
     }
     if (c.fold) { g.scale(c.fold === 'x' ? up : 1, c.fold === 'y' ? up : 1); g.scale(big, big); }   // a flap turned out from its hinge
     else if (c.fan) { g.rotate(c.fan * up); g.scale(big, big * (.4 + .6 * up)); }   // a blade spread like a finger
+    else if (c.turn) { g.rotate(c.turn * (1 - up)); g.globalAlpha = K.clamp(up * 3, 0, 1); g.scale(big, big); }   // a wheel on its pin
+    else if (c.swing) { g.rotate(Math.sin(up * Math.PI * 2.5) * c.swing * K.clamp(1 - up, 0, 1) - tilt * 2); g.scale(big, big); }   // hung from its hook
     else if (c.fly) { g.translate(0, (1 - up) * c.fly); g.scale(big, big); g.rotate(tilt * 2); }
     else if (c.slide) { g.translate((1 - up) * c.slide * 60, 0); g.scale(big, big); } else { g.scale(big, big * up); g.transform(1, 0, -tilt, 1, 0, 0); }
     g.drawImage(art.canvas, -art.ax / d, -art.ay / d, art.w / d, art.h / d); g.restore();
