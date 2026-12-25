@@ -489,6 +489,24 @@ class CardDefinitionServiceTest {
     }
 
     @Test
+    void iternityAndCosmosisKeepTheDashboardNotchElements() {
+        SieglingCard iternity = cardDefinitions.getDeckBuilderCatalog().stream()
+                .filter(card -> "iternity".equals(card.getId()))
+                .map(SieglingCard.class::cast)
+                .findFirst()
+                .orElseThrow();
+        SieglingCard cosmosis = cardDefinitions.getDeckBuilderCatalog().stream()
+                .filter(card -> "cosmicoracle".equals(card.getId()))
+                .map(SieglingCard.class::cast)
+                .findFirst()
+                .orElseThrow();
+        assertEquals(List.of("PSYCHIC", "LIGHT", "UNDEAD", "SHADOW", "SHADOW", "UNDEAD", "LIGHT", "PSYCHIC"),
+                iternity.getNotches().stream().map(notch -> notch.element().name()).toList());
+        assertEquals(List.of("ELECTRIC", "EARTH", "METAL", "WIND", "FIRE", "POISON", "ICE", "WATER"),
+                cosmosis.getNotches().stream().map(notch -> notch.element().name()).toList());
+    }
+
+    @Test
     void neutralSieglingsReachTheCatalogWhateverElementsAreLive() throws Exception {
         // Neutral is not a gameplay element, so the roster loader skipped it and
         // dashboard-authored Neutral Siegelings (e.g. Cosmosis) never reached the

@@ -108,7 +108,7 @@ the action sheet (`actions.webp`: idle, walk, attack, cheer, hurt, fainted, 4 fr
 - **The Outer Knights** (Water, Metal, Electric, Poison). Today they are roster trainers (see the table above) and need names and art ❓.
 - **The Elder Knights** (Light, Shadow, Psychic, Undead): `trainer35`, `trainer07`, `trainer29`, `trainer26`. Their legendaries are Patience, Penitence, Gos and Mors.
 - **The twelve Siegelords**: one per element. They don't exist in campaign content yet. The name "Siegelord" is already used for Siege-mode bosses (`SiegeContentService`) ❓.
-- **Iternity**: the legendary of the Trials. No Lord has bonded with it in centuries. Needs a new card and art.
+- **Iternity**: the legendary of the Trials. No Lord has bonded with it in centuries. The dashboard card is Neutral, with Psychic, Light, Undead, and Shadow notches. Art in the scenes is `/swarm/art/iternity.webp`.
 - **Cosmosis**: the cosmic legendary whose arrival causes the cataclysm. It ends bonded to the foil rival. Its card is in the catalog as `cosmicoracle` (Psychic, Legendary), with card overlay art and sprite images (owner, 2026-12-08); the 1.8 scene uses that art.
 - **Raidlord Akhar** (`raidlord-akhar`): behind the raiders from the very first scene. He reveals himself in Act 3, once the world thinks it is safe.
 

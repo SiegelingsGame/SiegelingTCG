@@ -1368,6 +1368,7 @@ class CampaignServiceTest {
         assertEquals(CampaignContent.ITERNITY_NAME, stand.getName());
         assertEquals(CampaignContent.ITERNITY_ART, stand.getCardArtUrl());
         assertEquals(com.sieglings.model.enums.Element.NEUTRAL, stand.getElement());
+        assertEquals(CampaignContent.iternityNotches(), stand.getNotches());
         // The real card wins once the catalog has one.
         com.sieglings.model.SieglingCard real = new com.sieglings.model.SieglingCard();
         real.setId(CampaignContent.ITERNITY_ID); real.setName("Iternity");

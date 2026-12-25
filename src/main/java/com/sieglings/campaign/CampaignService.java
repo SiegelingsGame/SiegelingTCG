@@ -1951,6 +1951,7 @@ public class CampaignService {
         if (!(copy instanceof SieglingCard stand)) return Optional.empty();
         stand.setName(CampaignContent.ITERNITY_NAME);
         stand.setElement(Element.NEUTRAL);
+        stand.setNotches(CampaignContent.iternityNotches());
         stand.setCardArtUrl(CampaignContent.ITERNITY_ART);
         stand.setCardArtMode("OVERLAY");
         return Optional.of(stand);
