@@ -400,17 +400,22 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
 }
 .sn-fab-badge {
   position:absolute;
-  top:-4px;
-  right:-4px;
+  /* Alone at the foot of the FAB and larger than the energy counts on the rim
+     above, so actions never read as one more energy type. */
+  left:50%;
+  bottom:calc(var(--sn-fab-size) * -.16);
+  translate:-50% 0;
   z-index:2;
-  min-width:22px;
-  height:22px;
+  display:grid;
+  place-items:center;
+  min-width:calc(var(--sn-fab-size) * .5);
+  height:calc(var(--sn-fab-size) * .5);
   padding:0 6px;
   border-radius:999px;
-  border:1.5px solid rgba(226,183,20,.85);
+  border:2px solid #e2b714;
   background:linear-gradient(135deg, #2a3a62, #152038);
-  color:#f6e7bc;
-  font:800 11px/20px ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  color:#ffe9a8;
+  font:900 calc(var(--sn-fab-size) * .27)/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   font-variant-numeric:tabular-nums;
   letter-spacing:.02em;
   box-shadow:0 2px 8px rgba(0,0,0,.45);
@@ -426,8 +431,9 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
   color:rgba(220,225,235,.8);
 }
 .sn-fab-badge.is-draw {
-  min-width:38px;
-  font-size:9px;
+  min-width:46px;
+  height:22px;
+  font-size:10px;
   letter-spacing:.08em;
   text-transform:uppercase;
 }
@@ -439,13 +445,13 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
   position:absolute;
   display:grid;
   place-items:center;
-  min-width:20px;
-  height:20px;
+  min-width:calc(var(--sn-fab-size) * .35);
+  height:calc(var(--sn-fab-size) * .35);
   border-radius:999px;
   border:1.5px solid #0b1224;
   background:#2a3a62;
   color:#0b1020;
-  font:800 11px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  font:800 calc(var(--sn-fab-size) * .19)/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   font-variant-numeric:tabular-nums;
   box-shadow:0 0 0 1px rgba(255,240,190,.55), 0 2px 6px rgba(0,0,0,.45);
   transform:translate(-50%, -50%);
@@ -457,12 +463,13 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
 .sn-fab-energy-chip.is-combo b {
   display:grid;
   place-items:center;
-  min-width:12px;
-  height:12px;
+  min-width:60%;
+  height:60%;
+  aspect-ratio:1;
   border-radius:999px;
   background:#0b1224;
   color:#fff;
-  font-size:10px;
+  font-size:.88em;
 }
 /* One beat per point: green swell for a gain, red dip for a loss. */
 .sn-fab-energy-chip.is-up { z-index:1; animation:sn-fab-energy-up .3s ease-out; }

@@ -8516,10 +8516,9 @@ function renderEnergyTopBar(containerId, playerData) {
     el.innerHTML = html;
 }
 
-// The action badge sits at 45 degrees on the FAB rim; energy chips run
-// anticlockwise from it, 40 degrees apart. The two bottom slots fill last
-// because they reach the hint line under the FAB.
-const FAB_ENERGY_ANGLES = [5, -35, -75, -115, 85, 125, -155, 165];
+// Energy owns the top and sides of the FAB rim, filling outward from the top
+// centre 40 degrees apart. The bottom belongs to the action badge alone.
+const FAB_ENERGY_ANGLES = [0, -40, 40, -80, 80, -120, 120];
 const FAB_ENERGY_SLOTS = FAB_ENERGY_ANGLES.length;
 
 /** One entry per solid element and one per combo pairing, so the chip counts
