@@ -23602,7 +23602,9 @@ body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 26px; }
     filter: drop-shadow(0 0 2px var(--c));
 }
 .edx-link.is-dead { stroke: rgba(200, 210, 240, 0.35); stroke-width: 1.4; stroke-dasharray: 2 2.4; filter: none; }
+.edx-link.is-combo { stroke: var(--c2, var(--c)); stroke-dasharray: 5 2.2; }
 .edx-link-orb { fill: #fff8e0; stroke: var(--c); stroke-width: 1.6; filter: drop-shadow(0 0 2.5px var(--c)); }
+.edx-link-orb.is-combo { fill: var(--c); stroke: var(--c2, var(--c)); }
 .edx-well { fill: var(--c); stroke: #fff0c8; stroke-width: 1; filter: drop-shadow(0 0 2.5px var(--c)); }
 .edx-els { display: grid; gap: 6px; min-width: 0; }
 .edx-el {
@@ -23645,6 +23647,7 @@ body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 26px; }
 .edx-pip.is-passive { background: transparent; box-shadow: inset 0 0 0 2px var(--c, #ffc95a); }
 .edx-pip.is-surge { background: #ffe66f; box-shadow: 0 0 5px #ffe66f; }
 .edx-pip.is-extra { border-radius: 2px; background: #cbd6f5; box-shadow: none; }
+.edx-pip.is-combo { background: conic-gradient(var(--c, #ffc95a) 0 50%, #f4f0ff 50% 100%); }
 .edx-el.is-overcharged { border-color: rgba(255, 230, 111, 0.7); animation: overcharge-pulse 1.8s ease-in-out infinite; }
 .edx-empty { font-size: 12px; line-height: 1.35; color: rgba(230, 236, 255, 0.7); padding: 4px 2px; }
 .edx-combos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

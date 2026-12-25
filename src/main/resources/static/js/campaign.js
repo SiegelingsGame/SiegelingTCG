@@ -1846,6 +1846,7 @@
    * The formation's energy as the Arena's EnergyService counts it: 1 for each link whose two notches
    * share an element, 1 for each board-edge socket an elemental notch claims (neutral makes none),
    * and a combo where linked notches of two or more elements meet inside the board.
+   * A combo counts as 1 energy of each of its elements, and as 1 toward the total.
    * Passive energy_boost abilities add theirs in battle and are not counted here.
    */
   function formationEnergy() {
@@ -1854,13 +1855,18 @@
     var by = {}, total = 0;
     function add(e, kind) {
       if (!e || e === 'NEUTRAL') return;
-      var x = by[e] = by[e] || { links: 0, wells: 0 };
+      var x = by[e] = by[e] || { links: 0, wells: 0, combos: 0 };
       x[kind] += 1;
-      total += 1;
+      if (kind !== 'combos') total += 1;
     }
     links.forEach(function (l) { if (l.ea === l.eb) add(l.ea, 'links'); });
     wells.forEach(function (w) { add(w.element, 'wells'); });
-    return { links: links, wells: wells, by: by, total: total, combos: formationCombos(links) };
+    var combos = formationCombos(links);
+    combos.forEach(function (p) {
+      total += 1;
+      p.elements.forEach(function (e) { add(e, 'combos'); });
+    });
+    return { links: links, wells: wells, by: by, total: total, combos: combos };
   }
 
   /** Energy and combo energy counts under the board. */
@@ -1869,8 +1875,8 @@
     if (!host) return;
     var en = formationEnergy();
     var els = Object.keys(en.by).sort().map(function (e) {
-      var x = en.by[e], n = x.links + x.wells, k = e.toLowerCase();
-      var why = [x.links ? x.links + ' link' + (x.links > 1 ? 's' : '') : '', x.wells ? x.wells + ' edge socket' + (x.wells > 1 ? 's' : '') : '']
+      var x = en.by[e], n = x.links + x.wells + (x.combos || 0), k = e.toLowerCase();
+      var why = [x.links ? x.links + ' link' + (x.links > 1 ? 's' : '') : '', x.wells ? x.wells + ' edge socket' + (x.wells > 1 ? 's' : '') : '', x.combos ? x.combos + ' combo' + (x.combos > 1 ? 's' : '') : '']
         .filter(Boolean).join(' + ');
       return '<span class="cm-en-el" style="--c:' + elColor(k) + '" title="' + esc(titleCase(e) + ': ' + why) + '">' +
         '<img src="/img/notches/notch-' + esc(k) + '.webp" alt="">' + '<b>' + n + '</b>' +

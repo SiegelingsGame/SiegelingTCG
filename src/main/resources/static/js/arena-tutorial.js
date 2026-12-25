@@ -74,11 +74,20 @@
     try { return !!(b && b.mulliganRevealing && b.mulliganRevealing()); } catch (e) { return false; }
   }
 
-  /** One element's pool, by the serialized `<element>Energy` field. */
+  /** Combos not spent yet: each counts as 1 of every element in it, 1 in the total. */
+  function openCombos(side) { return (side && (side.spendableComboPoints || side.comboPoints)) || []; }
+  function comboCredit(side, element) {
+    var want = String(element).toUpperCase();
+    return openCombos(side).filter(function (p) {
+      return (p.elements || []).some(function (e) { return String(e).toUpperCase() === want; });
+    }).length;
+  }
+
+  /** What one element can pay: its `<element>Energy` field and the combos holding it. */
   function poolFor(element) {
     var g = gs();
     if (!g || !g.player || !element) return 0;
-    return Number(g.player[String(element).toLowerCase() + 'Energy']) || 0;
+    return (Number(g.player[String(element).toLowerCase() + 'Energy']) || 0) + comboCredit(g.player, element);
   }
 
   /**
@@ -141,7 +150,7 @@
     ENERGY_KEYS.forEach(function (key) {
       total += Number(g.player[key + 'Energy'] || 0);
     });
-    return total;
+    return total + openCombos(g.player).length;
   }
 
   function comboCount() {
@@ -323,8 +332,8 @@
         });
       });
       if (!mixed) return;
-      // A cell that also lights a socket pays energy on the very tap that is
-      // meant to show a mixed link pays none, so it is the second choice.
+      // A cell that also lights a socket pays 2 on the very tap that is meant to
+      // show a mixed link paying 1, so it is the second choice.
       var sockets = newSockets(card, p[0], p[1]);
       if (!best || sockets < best.sockets) best = { r: p[0], c: p[1], sockets: sockets };
     });
@@ -348,7 +357,7 @@
   /** Fire in the pool — the claim lesson is about reaching Ashfall's cost of 3. */
   function fireEnergy() {
     var g = gs();
-    return (g && g.player && Number(g.player.fireEnergy)) || 0;
+    return g && g.player ? poolFor('fire') : 0;
   }
 
   /** A hand card by id, so copy can name it without hard-coding the name. */
@@ -405,7 +414,7 @@
   function enemyPoolFor(element) {
     var g = gs();
     if (!g || !g.enemy || !element) return 0;
-    return Number(g.enemy[String(element).toLowerCase() + 'Energy']) || 0;
+    return (Number(g.enemy[String(element).toLowerCase() + 'Energy']) || 0) + comboCredit(g.enemy, element);
   }
 
   /** True when the opponent holds what the Deception in hand asks for. Mirrors
@@ -1344,8 +1353,8 @@
         lock: '#playerGrid .board-cell.legal',
         hint: 'Tap the <b>bright cell</b>',
         body: function () {
-          return 'A link between two <b>different</b> elements gives no energy. It gives a <b>combo point</b>, which some strong spells ask for.' +
-            (comboCellSocket() ? ' This cell also lights a <b>socket</b>: 1 energy.' : '');
+          return 'A link between two <b>different</b> elements makes a <b>combo</b>. It works as <b>1 energy of either element</b>. Some strong spells ask for one too.' +
+            (comboCellSocket() ? ' This cell also lights a <b>socket</b>: 1 more.' : '');
         },
         skipIf: function () { return !mySetup() || selectedType() !== 'SIEGLING' || comboCount() > 0; },
         until: function () { return comboCount() > 0 || selectedType() !== 'SIEGLING' || !mySetup(); } },
@@ -1437,7 +1446,7 @@
           return (won() ? 'You beat the Training Dummy.' : 'The Dummy got you this time. You still finished the tutorial, and you can play it again.') +
             '<ul class="tut-recap">' +
             '<li>0 HP loses. A fallen Siegeling costs its <b>owner</b> HP.</li>' +
-            '<li>Sockets and same-element links make energy.</li>' +
+            '<li>Sockets and links make energy. A mixed link counts as either element.</li>' +
             '<li>Actions each Setup: 1, plus 1 per energy.</li>' +
             '<li>Moves never use energy up. Spells do.</li>' +
             '<li>Keep a Siegeling on the board.</li></ul>';
@@ -1495,8 +1504,8 @@
 
       { id: 'adv-energy', chapter: SETUP, title: 'Read your energy', target: myEnergyTarget,
         body: function () {
-          return 'Your <b>links and sockets</b> make <b>' + playerEnergyTotal() + ' energy</b>, so <b>' + actsRemaining() + ' actions</b>.' +
-            (comboCount() ? ' You also have a combo point: <b>' + (comboNames() || 'mixed') + '</b>. Spells marked <b>Combo</b> need one like it instead of energy.' : '') +
+          return 'Your <b>links, combos and sockets</b> make <b>' + playerEnergyTotal() + ' energy</b>, so <b>' + actsRemaining() + ' actions</b>.' +
+            (comboCount() ? ' That includes a combo: <b>' + (comboNames() || 'mixed') + '</b>. It pays for either element, once. Spells marked <b>Combo</b> need one like it.' : '') +
             '<span class="tut-p">Lose a Siegeling and its links go dark. Its sockets stay lit.</span>';
         } },
 

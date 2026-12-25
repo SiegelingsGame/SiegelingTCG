@@ -114,8 +114,8 @@ class TutorialRuleParityTest {
 
         // Both link kinds, each in the round whose budget allows it.
         assertTrue(step(tutorial, "t2-notches").contains("<b>same element</b> gives <b>1 energy</b>")
-                        && step(tutorial, "t3-link-combo").contains("gives no energy"),
-                "A matching link makes energy and a mixed one makes only a combo point.");
+                        && step(tutorial, "t3-link-combo").contains("works as <b>1 energy of either element</b>"),
+                "A matching link makes energy, and a mixed one makes a combo that pays for either element.");
         assertTrue(tutorial.indexOf("{ id: 'gate-t3'") < tutorial.indexOf("{ id: 't3-link-combo'"),
                 "The combo needs a third Siegeling, so it belongs behind the round-three gate.");
     }

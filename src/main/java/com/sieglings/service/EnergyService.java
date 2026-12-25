@@ -29,6 +29,9 @@ import java.util.stream.Collectors;
  * Calculates energy from linked notches, persistent perimeter call wells, and
  * {@code energy_boost} passives.
  * Linked pairs grant connection energy once per connection.
+ * A mixed-element link makes one combo point. That point counts as 1 energy of
+ * each element in it when paying an ability, spell, or trap, and as 1 toward the
+ * total energy count. Spending it for one element uses it up for the others.
  * A dedicated outer socket becomes a call well the first time an elemental
  * notch touches it and contributes one baseline energy for the rest of the match.
  * An {@code energy_boost} passive generates its energy from the card itself, so it
@@ -184,10 +187,10 @@ public class EnergyService {
         }
     }
 
-    /** Spend NEUTRAL cost from whichever pools have energy, largest-first. */
+    /** Spend NEUTRAL cost from whichever pools have energy, largest-first, then from combos. */
     private void spendNeutral(com.sieglings.model.Player player, int amount) {
         int remaining = amount;
-        // Drain from largest pool first
+        // Drain from largest solid pool first. A combo is one energy, spent only after solids.
         while (remaining > 0) {
             int max = 0;
             String maxEl = null;
@@ -203,7 +206,13 @@ public class EnergyService {
             if (player.getPsychicEnergy() > max) { max = player.getPsychicEnergy(); maxEl = "PSYCHIC"; }
             if (player.getPoisonEnergy() > max) { max = player.getPoisonEnergy(); maxEl = "POISON"; }
             if (player.getLightEnergy() > max) { max = player.getLightEnergy(); maxEl = "LIGHT"; }
-            if (maxEl == null) break;
+            if (maxEl == null) {
+                if (!player.consumeCombo(Element.NEUTRAL)) {
+                    break;
+                }
+                remaining--;
+                continue;
+            }
             switch (maxEl) {
                 case "FIRE" -> consumeEnergy(player, Element.FIRE, 1);
                 case "EARTH" -> consumeEnergy(player, Element.EARTH, 1);
@@ -263,6 +272,7 @@ public class EnergyService {
     }
 
     private void applyEnergyTotals(com.sieglings.model.Player player, EnergyBreakdown breakdown) {
+        player.setSpendableCombos(breakdown.comboPoints().stream().map(ComboPoint::elements).toList());
         player.setFireEnergy(poolFor(player, breakdown.fireTotal(), Element.FIRE));
         player.setEarthEnergy(poolFor(player, breakdown.earthTotal(), Element.EARTH));
         player.setWindEnergy(poolFor(player, breakdown.windTotal(), Element.WIND));
@@ -285,9 +295,22 @@ public class EnergyService {
     }
 
     private void consumeEnergy(com.sieglings.model.Player player, Element element, int amount) {
-        if (player == null || element == null || amount <= 0) {
+        if (player == null || element == null || amount <= 0 || element == Element.NEUTRAL) {
             return;
         }
+        // Solid energy pays first so a combo stays available for its other element.
+        int solid = solidEnergy(player, element);
+        int fromSolid = Math.min(solid, amount);
+        int fromCombo = amount - fromSolid;
+        for (int i = 0; i < fromCombo; i++) {
+            if (!player.consumeCombo(element)) {
+                break;
+            }
+        }
+        if (fromSolid <= 0) {
+            return;
+        }
+        amount = fromSolid;
         switch (element) {
             case FIRE -> player.setFireEnergy(Math.max(0, player.getFireEnergy() - amount));
             case EARTH -> player.setEarthEnergy(Math.max(0, player.getEarthEnergy() - amount));
@@ -318,20 +341,43 @@ public class EnergyService {
     public boolean canAfford(GameState state, boolean isPlayer, Element costElement, int costAmount) {
         if (costElement == null || costAmount <= 0) return true;
         var player = isPlayer ? state.getPlayer() : state.getEnemy();
-        return switch (costElement) {
-            case FIRE -> player.getFireEnergy() >= costAmount;
-            case EARTH -> player.getEarthEnergy() >= costAmount;
-            case WIND -> player.getWindEnergy() >= costAmount;
-            case WATER -> player.getWaterEnergy() >= costAmount;
-            case ICE -> player.getIceEnergy() >= costAmount;
-            case SHADOW -> player.getShadowEnergy() >= costAmount;
-            case ELECTRIC -> player.getElectricEnergy() >= costAmount;
-            case METAL -> player.getMetalEnergy() >= costAmount;
-            case UNDEAD -> player.getUndeadEnergy() >= costAmount;
-            case PSYCHIC -> player.getPsychicEnergy() >= costAmount;
-            case POISON -> player.getPoisonEnergy() >= costAmount;
-            case LIGHT -> player.getLightEnergy() >= costAmount;
-            case NEUTRAL -> player.sumPooledEnergy() >= costAmount;
+        if (costElement == Element.NEUTRAL) {
+            return player.sumPooledEnergy() >= costAmount;
+        }
+        return payableEnergy(player, costElement) >= costAmount;
+    }
+
+    /** Solid pool for this element, plus each unspent combo that contains it. */
+    public int payableEnergy(GameState state, boolean isPlayer, Element costElement) {
+        if (state == null || costElement == null) {
+            return 0;
+        }
+        var player = isPlayer ? state.getPlayer() : state.getEnemy();
+        if (costElement == Element.NEUTRAL) {
+            return player.sumPooledEnergy();
+        }
+        return payableEnergy(player, costElement);
+    }
+
+    private int payableEnergy(com.sieglings.model.Player player, Element element) {
+        return solidEnergy(player, element) + player.comboCredit(element);
+    }
+
+    private int solidEnergy(com.sieglings.model.Player player, Element element) {
+        return switch (element) {
+            case FIRE -> player.getFireEnergy();
+            case EARTH -> player.getEarthEnergy();
+            case WIND -> player.getWindEnergy();
+            case WATER -> player.getWaterEnergy();
+            case ICE -> player.getIceEnergy();
+            case SHADOW -> player.getShadowEnergy();
+            case ELECTRIC -> player.getElectricEnergy();
+            case METAL -> player.getMetalEnergy();
+            case UNDEAD -> player.getUndeadEnergy();
+            case PSYCHIC -> player.getPsychicEnergy();
+            case POISON -> player.getPoisonEnergy();
+            case LIGHT -> player.getLightEnergy();
+            case NEUTRAL -> player.sumPooledEnergy();
         };
     }
 

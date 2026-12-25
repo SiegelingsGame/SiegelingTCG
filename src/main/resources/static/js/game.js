@@ -10121,19 +10121,49 @@ function isPlacementSelectionActive() {
     );
 }
 
+/** Combos still able to pay a cost. Falls back to board combo points on older snapshots. */
+function getSideSpendableCombos(playerData) {
+    if (Array.isArray(playerData?.spendableComboPoints)) {
+        return playerData.spendableComboPoints;
+    }
+    return Array.isArray(playerData?.comboPoints) ? playerData.comboPoints : [];
+}
+
+function getSideSolidEnergy(playerData) {
+    return ENERGY_ORDER.reduce((total, [key]) => total + Number(playerData?.[`${key}Energy`] || 0), 0);
+}
+
+/** Each unspent combo counts once, even though it can pay either of its elements. */
+function getSideTotalEnergy(playerData) {
+    return getSideSolidEnergy(playerData) + getSideSpendableCombos(playerData).length;
+}
+
+function getSideComboCredit(playerData, element) {
+    const want = String(element || '').toUpperCase();
+    if (!want) return 0;
+    const combos = getSideSpendableCombos(playerData);
+    if (want === 'NEUTRAL') return combos.length;
+    return combos.filter((combo) => (combo.elements || []).some((el) => String(el).toUpperCase() === want)).length;
+}
+
+function getSidePayableEnergy(playerData, element) {
+    const want = String(element || '').toUpperCase();
+    if (!want || want === 'NEUTRAL') return getSideTotalEnergy(playerData);
+    return Number(playerData?.[`${want.toLowerCase()}Energy`] || 0) + getSideComboCredit(playerData, want);
+}
+
 function getPlayerEnergyAmount(element) {
     if (!gameState?.player || !element) {
         return 0;
     }
-    const energyKey = `${String(element).toLowerCase()}Energy`;
-    return Number(gameState.player[energyKey] || 0);
+    return getSidePayableEnergy(gameState.player, element);
 }
 
 function getPlayerTotalSpendableEnergy() {
     if (!gameState?.player) {
         return 0;
     }
-    return ENERGY_ORDER.reduce((total, [key]) => total + Number(gameState.player[`${key}Energy`] || 0), 0);
+    return getSideTotalEnergy(gameState.player);
 }
 
 function canAffordCard(card) {
@@ -10142,11 +10172,7 @@ function canAffordCard(card) {
     }
     const costAmount = Number(card.costAmount);
     if (card.type === 'TRAP') {
-        const opponent = gameState?.enemy || {};
-        const available = String(card.costElement).toUpperCase() === 'NEUTRAL'
-            ? ENERGY_ORDER.reduce((total, [key]) => total + Number(opponent[`${key}Energy`] || 0), 0)
-            : Number(opponent[`${String(card.costElement).toLowerCase()}Energy`] || 0);
-        return available >= costAmount;
+        return getSidePayableEnergy(gameState?.enemy || {}, card.costElement) >= costAmount;
     }
     if (String(card.costElement).toUpperCase() === 'NEUTRAL') {
         return getPlayerTotalSpendableEnergy() >= costAmount;
@@ -15411,7 +15437,9 @@ function computeEnergyMapModel(board, isPlayer) {
                 seen.add(key);
                 const from = String(notch.element || '').toUpperCase();
                 const to = String(match.element || '').toUpperCase();
-                links.push({ r, c, nr, nc, from, to, live: from === to && from !== 'NEUTRAL' });
+                const same = from === to && from !== 'NEUTRAL';
+                const combo = from !== to && from !== 'NEUTRAL' && to !== 'NEUTRAL';
+                links.push({ r, c, nr, nc, from, to, live: same || combo, combo });
             }
         }
     }
@@ -15449,7 +15477,10 @@ function renderEnergyMiniMap(board, isPlayer, model) {
     model.links.forEach((link) => {
         const a = energyMapCenter(link.r, link.c, isPlayer);
         const b = energyMapCenter(link.nr, link.nc, isPlayer);
-        if (link.live) {
+        if (link.combo) {
+            svg += `<line class="edx-link is-combo" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="--c:${hex(link.from)};--c2:${hex(link.to)}"></line>`
+                + `<circle class="edx-link-orb is-combo" cx="${(a.x + b.x) / 2}" cy="${(a.y + b.y) / 2}" r="3.4" style="--c:${hex(link.from)};--c2:${hex(link.to)}"></circle>`;
+        } else if (link.live) {
             svg += `<line class="edx-link" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="--c:${hex(link.from)}"></line>`
                 + `<circle class="edx-link-orb" cx="${(a.x + b.x) / 2}" cy="${(a.y + b.y) / 2}" r="3.4" style="--c:${hex(link.from)}"></circle>`;
         } else {
@@ -15474,7 +15505,9 @@ function renderEnergyElementRows(playerData) {
     const PIP_CAP = 10;
     const rows = [];
     for (const [key, label] of ENERGY_ORDER) {
-        const total = Number(playerData[`${key}Energy`] || 0);
+        const solid = Number(playerData[`${key}Energy`] || 0);
+        const combo = getSideComboCredit(playerData, key);
+        const total = solid + combo;
         const passive = getPassiveEnergyAmount(playerData, key);
         const surge = getOverchargeEnergyAmount(playerData, key);
         let links = Number(playerData[`${key}Internal`]);
@@ -15484,13 +15517,13 @@ function renderEnergyElementRows(playerData) {
         if (total <= 0 && links + wells + passive <= 0) continue;
         // What links, sockets and passives do not explain is this round's own
         // coming and going: claims and gifts add, spells spend.
-        const loose = total - links - wells - passive - surge;
+        const loose = solid - links - wells - passive - surge;
         const other = Math.max(0, loose);
         const spent = Math.max(0, -loose);
         const hex = getElementHex(key.toUpperCase()) || '#9aa6c8';
         let pips = '';
         let left = PIP_CAP;
-        [[links, 'link'], [wells, 'well'], [passive, 'passive'], [surge, 'surge'], [other, 'extra']].forEach(([n, kind]) => {
+        [[links, 'link'], [wells, 'well'], [passive, 'passive'], [surge, 'surge'], [combo, 'combo'], [other, 'extra']].forEach(([n, kind]) => {
             pips += energyPips(n, kind, left);
             left -= Math.min(n, left);
         });
@@ -15500,6 +15533,7 @@ function renderEnergyElementRows(playerData) {
         if (wells > 0) src.push(`<span class="edx-src is-well"><i class="edx-pip is-well"></i>${wells} socket${wells === 1 ? '' : 's'}</span>`);
         if (passive > 0) src.push(`<span class="edx-src is-passive"><i class="edx-pip is-passive"></i>${passive} passive</span>`);
         if (surge > 0) src.push(`<span class="edx-src is-surge"><i class="edx-pip is-surge"></i>${surge} surge</span>`);
+        if (combo > 0) src.push(`<span class="edx-src is-combo"><i class="edx-pip is-combo"></i>${combo} combo</span>`);
         if (other > 0) src.push(`<span class="edx-src is-extra"><i class="edx-pip is-extra"></i>${other} extra</span>`);
         if (spent > 0) src.push(`<span class="edx-src is-spent">&minus;${spent} spent</span>`);
         rows.push(`<div class="edx-el${surge > 0 ? ' is-overcharged' : ''}" style="--c:${hex}">`
@@ -15511,11 +15545,11 @@ function renderEnergyElementRows(playerData) {
     }
     return rows.length
         ? rows.join('')
-        : '<div class="edx-empty">No energy yet. Face two matching notches at each other, or point a notch at a socket on the board edge.</div>';
+        : '<div class="edx-empty">No energy yet. Face two matching notches at each other, link two elements for a combo, or point a notch at a socket on the board edge.</div>';
 }
 
 function renderEnergyCombos(playerData) {
-    const pts = playerData.comboPoints || [];
+    const pts = getSideSpendableCombos(playerData);
     if (!pts.length) return '';
     const chips = pts.map((p) => {
         const dots = (p.elements || []).map((el) => `<i style="--c:${getElementHex(String(el).toUpperCase()) || '#9aa6c8'}"></i>`).join('');
@@ -15527,7 +15561,7 @@ function renderEnergyCombos(playerData) {
 
 function renderEnergySide(playerData, board, isPlayer, name, health) {
     const model = computeEnergyMapModel(board, isPlayer);
-    const total = ENERGY_ORDER.reduce((sum, [key]) => sum + Number(playerData[`${key}Energy`] || 0), 0);
+    const total = getSideTotalEnergy(playerData);
     return `<section class="edx-side ${isPlayer ? 'is-player' : 'is-enemy'}">`
         + `<header class="edx-head"><span class="edx-name">${escapeHtml(name)}</span>`
         + `<span class="edx-hp" aria-label="${health} health"><i aria-hidden="true">♥</i>${health}</span>`
@@ -15558,6 +15592,7 @@ function renderEnergyDetailPanel() {
     html += renderEnergySide(p, gameState.playerBoard, true, gameState.playerName || 'You', pHealth);
     html += '<div class="edx-key" aria-label="Legend">'
         + '<span><i class="edx-pip is-link"></i>Link: same-element notches face each other</span>'
+        + '<span><i class="edx-pip is-combo"></i>Combo: 1 of each element, 1 in the total</span>'
         + '<span><i class="edx-pip is-well"></i>Socket: a notch touched the board edge</span>'
         + (html.includes('is-extra')
             ? `<span><i class="edx-pip is-extra"></i>Extra: ${gameState.tutorialMode || tutorialMatchActive ? 'claims, or the Dummy’s 3 free Ice a round' : 'claims and card effects'}</span>` : '')
@@ -15622,7 +15657,7 @@ function applySafeAreaHpSide(side, data) {
 
     const energyFill = document.getElementById(`safeEnergyFill${cap}`);
     if (energyFill) {
-        const energyTotal = getEnergyRowsForPlayer(data).reduce((sum, entry) => sum + entry.val, 0);
+        const energyTotal = getSideTotalEnergy(data);
         const ePct = Math.max(0, Math.min(100, Math.round((energyTotal / SAFE_AREA_ENERGY_REF) * 100)));
         energyFill.style.width = `${ePct}%`;
         if (element) {
@@ -15833,7 +15868,7 @@ function updateMobileHudSide(label, playerData, ids) {
     const pct = Math.max(0, Math.min(100, Math.round((health / sideMaxHealth(playerData)) * 100)));
     const handSize = playerData?.handSize ?? (Array.isArray(playerData?.hand) ? playerData.hand.length : 0);
     const deckSize = playerData?.deckSize ?? 0;
-    const energyTotal = getEnergyRowsForPlayer(playerData).reduce((sum, entry) => sum + entry.val, 0);
+    const energyTotal = getSideTotalEnergy(playerData);
     const trainer = playerData?.trainer;
     const hpBar = document.getElementById(ids.hpBarId);
 
@@ -16021,7 +16056,7 @@ function setTrainerAbilityMarkup(id, trainer, options = {}) {
 function getEnergyRowsForPlayer(playerData) {
     return ENERGY_ORDER
         .map(([key, label]) => {
-            const val = Number(playerData?.[`${key}Energy`] ?? 0);
+            const val = getSidePayableEnergy(playerData, key);
             return { key, label, val, color: getElementCssVar(label.toUpperCase()) };
         })
         .filter((entry) => entry.val > 0);
@@ -16433,13 +16468,13 @@ function buildEnergyTokens(playerData) {
         }
     }
 
-    for (const comboPoint of (playerData.comboPoints || [])) {
+    for (const comboPoint of getSideSpendableCombos(playerData)) {
         const raw = comboPoint.elements || [];
         const distinct = [...new Set(raw)].sort((a, b) => String(a).localeCompare(String(b)));
         tokens.push({
             type: 'combo',
             elements: distinct,
-            label: `Combo-${comboPoint.size}: ${distinct.map(formatElementLabel).join(' + ')}`
+            label: `Combo-${comboPoint.size || distinct.length}: ${distinct.map(formatElementLabel).join(' + ')}`
         });
     }
 
