@@ -1331,6 +1331,27 @@ class CampaignServiceTest {
     }
 
     @Test
+    void cosmosisFightBenchesIternityOnlyWhenTheFormationLeavesItOut() {
+        CampaignRun run = runWith("cacty", "fawny", "breezee");
+        campaign.debugGrant(run.token, "cosmosis");
+        var F = com.sieglings.model.enums.Element.FIRE;
+        com.sieglings.model.SieglingCard big = new com.sieglings.model.SieglingCard();
+        big.setId("big-legend"); big.setName("Big"); big.setElement(F); big.setHealth(20);
+        big.setRarity(com.sieglings.model.enums.Rarity.LEGENDARY);
+        lenient().when(cardDefs.getDeckBuilderCatalog()).thenReturn(List.of(big));
+        lenient().when(cardDefs.findCardCopy("big-legend")).thenReturn(Optional.of(big));
+        assertEquals("COSMOSIS", ((Map<?, ?>) story(run).get("act2")).get("next"));
+        campaign.setPreset(run.token, List.of("sundile", "cacty", "big-legend"), Map.of(), true);
+        assertFalse(run.cosmosisIternityBenched);
+        campaign.setPreset(run.token, List.of("sundile", "cacty"), Map.of(), true);
+        assertTrue(run.cosmosisIternityBenched);
+        // An ordinary ArenaTeam save does not bench Iternity for the final fight.
+        campaign.setPreset(run.token, List.of("sundile", "cacty", "big-legend"), Map.of(), true);
+        campaign.setPreset(run.token, List.of("sundile"), Map.of());
+        assertFalse(run.cosmosisIternityBenched);
+    }
+
+    @Test
     void iternityStandsInWithTheStrongestLegendaryUntilTheCatalogHasIt() {
         var F = com.sieglings.model.enums.Element.FIRE;
         com.sieglings.model.SieglingCard big = new com.sieglings.model.SieglingCard();

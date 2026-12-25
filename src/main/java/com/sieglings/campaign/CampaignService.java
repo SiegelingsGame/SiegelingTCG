@@ -174,33 +174,51 @@ public class CampaignService {
      * the saved cells are where the units will really stand.
      */
     public CampaignRun setPreset(String token, List<String> cardIds, Map<String, Integer> cells) {
+        return setPreset(token, cardIds, cells, false);
+    }
+
+    public CampaignRun setPreset(String token, List<String> cardIds, Map<String, Integer> cells, boolean cosmosisFight) {
         CampaignRun run = require(token);
         synchronized (run) {
             if (cardIds == null || cardIds.isEmpty()) {
                 throw new IllegalArgumentException("Pick at least one Siegeling for your Arena preset.");
             }
+            String guestId = cosmosisFight ? iternityFightId(run) : null;
             List<String> clean = new ArrayList<>();
+            boolean fieldIternity = false;
             for (String id : cardIds) {
                 if (id == null || id.isBlank()) continue;
+                if (guestId != null && guestId.equals(id)) {
+                    fieldIternity = true;
+                    continue;
+                }
                 if (!run.roster.contains(id)) {
                     throw new IllegalArgumentException(id + " is not in your campaign roster.");
                 }
                 if (!clean.contains(id)) clean.add(id);
                 if (clean.size() >= CampaignRun.ARENA_PARTY_MAX) break;
             }
-            if (clean.isEmpty()) throw new IllegalArgumentException("Pick at least one Siegeling.");
-            Map<String, Integer> wanted = new LinkedHashMap<>();
-            Set<Integer> taken = new LinkedHashSet<>();
-            for (String id : clean) {
-                Integer cell = cells == null ? null : cells.get(id);
-                if (cell == null) cell = run.presetCells.get(id);
-                if (cell == null || cell < 0 || cell > 8 || taken.contains(cell)) cell = firstFreeCell(taken);
-                taken.add(cell);
-                wanted.put(id, cell);
+            if (fieldIternity && clean.size() > CampaignRun.ARENA_PARTY_MAX - 1) {
+                clean = new ArrayList<>(clean.subList(0, CampaignRun.ARENA_PARTY_MAX - 1));
             }
-            run.arenaPreset = clean;
-            run.presetCells = resolveCells(clean, wanted);
-            run.lastMessage = "Arena party set (" + clean.size() + ").";
+            if (cosmosisFight && "COSMOSIS".equals(act2Next(run))) run.cosmosisIternityBenched = !fieldIternity;
+            if (clean.isEmpty() && !fieldIternity) throw new IllegalArgumentException("Pick at least one Siegeling.");
+            if (!clean.isEmpty()) {
+                Map<String, Integer> wanted = new LinkedHashMap<>();
+                Set<Integer> taken = new LinkedHashSet<>();
+                for (String id : clean) {
+                    Integer cell = cells == null ? null : cells.get(id);
+                    if (cell == null) cell = run.presetCells.get(id);
+                    if (cell == null || cell < 0 || cell > 8 || taken.contains(cell)) cell = firstFreeCell(taken);
+                    taken.add(cell);
+                    wanted.put(id, cell);
+                }
+                run.arenaPreset = clean;
+                run.presetCells = resolveCells(clean, wanted);
+            }
+            run.lastMessage = fieldIternity
+                    ? "Iternity stands in the center. The team builds off its notches."
+                    : "Arena party set (" + run.arenaPreset.size() + ").";
             return persist(run);
         }
     }
@@ -916,8 +934,11 @@ public class CampaignService {
             }
 
             int n = Math.min(CampaignRun.ARENA_PARTY_MAX, run.arenaPreset.size());
-            List<String> playerIds = new ArrayList<>(run.arenaPreset.subList(0, n));
-            List<GameService.GauntletPlacement> playerBoard = presetPlacements(run, playerIds);
+            List<String> playerIds = new ArrayList<>(run.arenaPreset.subList(0, Math.min(n, run.arenaPreset.size())));
+            List<GameService.GauntletPlacement> playerBoard = kind == ArenaKind.COSMOSIS
+                    ? cosmosisPlayerBoard(run)
+                    : presetPlacements(run, playerIds);
+            n = Math.max(1, playerBoard.size());
             List<Card> playerDeck = playerStrategyDeck(run, n);
             addEvolutionCards(playerDeck, playerBoard);
 
@@ -1000,6 +1021,37 @@ public class CampaignService {
             persist(run);
             return handle.token();
         }
+    }
+
+    /** The Iternity card id used in the Cosmosis fight, including a stand-in when the catalog has no Iternity card. */
+    private String iternityFightId(CampaignRun run) {
+        if (run == null || !run.iternityBonded || !"COSMOSIS".equals(act2Next(run))) return null;
+        return iternityCard().map(SieglingCard::getId).orElse(null);
+    }
+
+    /**
+     * Cosmosis fight board: Iternity in the center and up to four ArenaTeam Siegelings built off its notches,
+     * unless Bob benched Iternity. A benched Iternity leaves the ordinary preset, which is the weaker team.
+     */
+    private List<GameService.GauntletPlacement> cosmosisPlayerBoard(CampaignRun run) {
+        SieglingCard iternity = run.cosmosisIternityBenched ? null : iternityCard().orElse(null);
+        if (iternity == null) {
+            int n = Math.min(CampaignRun.ARENA_PARTY_MAX, run.arenaPreset.size());
+            return presetPlacements(run, new ArrayList<>(run.arenaPreset.subList(0, n)));
+        }
+        List<SieglingCard> allies = new ArrayList<>();
+        for (String id : run.arenaPreset) {
+            if (allies.size() >= CampaignRun.ARENA_PARTY_MAX - 1) break;
+            if (id == null || id.equals(iternity.getId())) continue;
+            Card card = cardDefs.findCardCopy(id).orElse(null);
+            if (card instanceof SieglingCard siegling) allies.add(siegling);
+        }
+        List<GameService.GauntletPlacement> board = gameService.openingAroundCenter(iternity, allies, true);
+        if (board == null || board.isEmpty()) {
+            board = new ArrayList<>();
+            board.add(new GameService.GauntletPlacement(iternity, CampaignContent.ARENA_CENTER_ROW, CampaignContent.ARENA_CENTER_COL));
+        }
+        return board;
     }
 
     private List<GameService.GauntletPlacement> presetPlacements(CampaignRun run, List<String> ids) {
@@ -2020,13 +2072,16 @@ public class CampaignService {
         TrainerCard trainer = trainerId == null ? null : cardDefs.getActiveTrainerById(trainerId)
                 .map(t -> gameService.leveledTrainer(t, CampaignContent.FOIL_FINAL_LEVEL))
                 .orElse(null);
-        List<GameService.GauntletPlacement> board = new ArrayList<>();
-        int[][] slots = CampaignContent.ENEMY_SLOTS;
-        board.add(new GameService.GauntletPlacement(cosmosis, slots[0][0], slots[0][1]));
-        int escorts = Math.min(CampaignRun.ARENA_PARTY_MAX - 1,
-                Math.max(CampaignContent.COSMOSIS_MIN_ESCORTS, CampaignContent.legendaryEscorts(partySize)));
-        List<String> ids = elementPack(land == null ? null : land.elements().get(0), escorts);
-        for (GameService.GauntletPlacement p : placements(ids, java.util.Arrays.copyOfRange(slots, 1, slots.length))) board.add(p);
+        List<SieglingCard> escorts = new ArrayList<>();
+        for (String id : elementPack(land == null ? null : land.elements().get(0), CampaignContent.COSMOSIS_ESCORTS)) {
+            Card copy = cardDefs.findCardCopy(id).orElse(null);
+            if (copy instanceof SieglingCard siegling) escorts.add(siegling);
+        }
+        List<GameService.GauntletPlacement> board = gameService.openingAroundCenter(cosmosis, escorts, false);
+        if (board == null || board.isEmpty()) {
+            board = new ArrayList<>();
+            board.add(new GameService.GauntletPlacement(cosmosis, CampaignContent.ARENA_CENTER_ROW, CampaignContent.ARENA_CENTER_COL));
+        }
         String foil = foilName(run);
         String label = foil + " and " + CampaignContent.COSMOSIS_NAME;
         return new EncounterSpec(foil, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(board.size()), board);
@@ -2103,6 +2158,22 @@ public class CampaignService {
         }
         m.put("lordList", lords);
         m.put("iternityBonded", run.iternityBonded);
+        if ("COSMOSIS".equals(act2Next(run))) {
+            SieglingCard guest = iternityCard().orElse(null);
+            if (guest != null) {
+                m.put("iternityFightId", guest.getId());
+                m.put("cosmosisIternityBenched", run.cosmosisIternityBenched);
+                List<Map<String, Object>> board = new ArrayList<>();
+                for (GameService.GauntletPlacement p : cosmosisPlayerBoard(run)) {
+                    if (p == null || p.card() == null) continue;
+                    Map<String, Object> cell = new LinkedHashMap<>();
+                    cell.put("id", p.card().getId());
+                    cell.put("cell", p.row() * 3 + p.col());
+                    board.add(cell);
+                }
+                m.put("cosmosisBoard", board);
+            }
+        }
         m.put("iternityArt", CampaignContent.ITERNITY_ART);
         m.put("iternalLord", CampaignContent.ITERNAL_LORD);
         m.put("hunted", run.act2Hunted);
@@ -2307,6 +2378,7 @@ public class CampaignService {
         run.iternityBonded = rank >= 9;
         run.act2Hunted = rank >= 10;
         run.cosmosisDefeated = false;
+        run.cosmosisIternityBenched = false;
 
         run.ambushCleared.clear();
         // Outer trials stay shut until two caves are cleared after the oath.
@@ -2626,6 +2698,16 @@ public class CampaignService {
                     row.put("evolvesFromId", sc.getEvolvesFromId());
                 }
                 if (clientCardJson != null) row.put("card", clientCardJson.apply(card));
+                rosterCards.add(row);
+            });
+        }
+        // The Cosmosis fight fields Iternity even when the bond did not add its card to the roster.
+        if ("COSMOSIS".equals(act2Next(run))) {
+            iternityCard().ifPresent(guest -> {
+                boolean listed = rosterCards.stream().anyMatch(row -> guest.getId().equals(row.get("id")));
+                if (listed) return;
+                Map<String, Object> row = cardRow(guest);
+                if (clientCardJson != null) row.put("card", clientCardJson.apply(guest));
                 rosterCards.add(row);
             });
         }

@@ -76,7 +76,8 @@ public class CampaignController {
                     if (k != null && v instanceof Number n) cells.put(String.valueOf(k), n.intValue());
                 });
             }
-            return campaign.runView(campaign.setPreset(token, ids, cells));
+            boolean cosmosisFight = req != null && Boolean.TRUE.equals(req.get("cosmosisFight"));
+            return campaign.runView(campaign.setPreset(token, ids, cells, cosmosisFight));
         });
     }
 

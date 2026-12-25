@@ -266,7 +266,7 @@ starting to trust you." In the final battle, Iternity and Cosmosis both disappea
   glowing ritual ring, says why (everyone looked at Bob, nobody at them), Cosmosis opens the seam above them, and Bob
   says "Of course... I was starting to trust you." The final fight (`ArenaKind.COSMOSIS`): the foil as trainer (their
   road's trainer at level 7) with Cosmosis (the `cosmicoracle` card, fighting as "Cosmosis") and a pack of the foil's
-  element, warded like a Sigil fight plus 6 health. A loss keeps everything. A win (`CampaignRun.cosmosisDefeated`)
+  element, five Siegelings in all, with Cosmosis in the center and the escorts built off its notches. Iternity opens in the center of Bob's half and can be benched, which leaves the team weaker. Warded like a Sigil fight plus 6 health. A loss keeps everything. A win (`CampaignRun.cosmosisDefeated`)
   plays the ending on the map: Iternity rises to meet Cosmosis, the two lights fold into one and vanish, the seam closes,
   and an "Act 2 complete" card says Act 3 is still to come. Server: `CampaignService` "2.6 Cosmosis and the rival",
   `act2Next` HUNT / COSMOSIS / DONE; client: `CampaignStory.ACT2.hunt` / `reveal` / `finale`, `campaign.js`

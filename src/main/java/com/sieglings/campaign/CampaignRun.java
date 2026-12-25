@@ -168,6 +168,8 @@ public class CampaignRun {
     public boolean act2Hunted;
     /** 2.6: Bob beat the foil and Cosmosis at the Arena, and Iternity and Cosmosis are both gone: Act 2 is complete. */
     public boolean cosmosisDefeated;
+    /** 2.6: Bob benched Iternity before the Cosmosis fight. The default board puts Iternity in the center. */
+    public boolean cosmosisIternityBenched;
 
     public int gold;
     public String lastMessage = "";

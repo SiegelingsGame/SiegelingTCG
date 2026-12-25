@@ -198,8 +198,11 @@ public final class CampaignContent {
     public static final String COSMOSIS_NAME = "Cosmosis";
     /** Cosmosis's own ward on top of the Sigil fight tables, as Iternity's. */
     public static final int COSMOSIS_EXTRA_WARD = 6;
-    /** Siegelings of the foil's element beside Cosmosis: the Sigil fight's escort count, at least this many. */
-    public static final int COSMOSIS_MIN_ESCORTS = 2;
+    /** Siegelings of the foil's element beside Cosmosis. The final team is these four plus Cosmosis. */
+    public static final int COSMOSIS_ESCORTS = 4;
+    /** Middle square of a 3×3 half: Iternity and Cosmosis open the final fight here. */
+    public static final int ARENA_CENTER_ROW = 1;
+    public static final int ARENA_CENTER_COL = 1;
     /** The foil has grown since the road: their trainer fights at the Siegelords' level. */
     public static final int FOIL_FINAL_LEVEL = SIEGELORD_LEVEL;
 
