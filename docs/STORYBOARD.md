@@ -228,7 +228,7 @@ This is the knighting that counts.
   friends scene; then eight Arena duels at the Sanctuary Arena (each Elder Knight, then their Legendary, warded like a
   Sigil fight), each Legendary adding its realm's Sigil. After the fourth, "The Knighting That Counts" and an end card
   that says the Trial of Lords is still to come. Server: `CampaignService.act2Next` / `advanceAct2` / `ArenaKind.ELDER`;
-  client: `CampaignStory.ACT2`, `campaign.js` `talkToAct2` / `act2Arena`. Debug: the "act1" grant skips to here.
+  client: `CampaignStory.ACT2`, `campaign.js` `talkToAct2` / `act2Arena`. Debug (`?debug=1`): "sigils" lands on the Quest 1 send-off, "squire" on the Outer Knight's oath, "ceremony" on the knighting Cosmosis interrupts, "act1" starts Act 2, "elder" starts the Elder Trials.
 - Iternity is the Iternity card in the game's data (the Neutral Legendary, art `/swarm/art/iternity.webp`): the scenes
   show its art in the sky (`CampaignContent.ITERNITY_NAME`, `CampaignStory.ACT2.iternity`). Placeholder until decided:
   Bob's friends (open question 6: for now the two rival squires who are not the foil). The herald has no art yet (a blank
@@ -247,8 +247,8 @@ Iternity. He wins, bonds with it, and becomes the **Iternal Lord**.
   end card points Bob to his Outer Knight for 2.6. Scenes: the twelve gather (first time), each Lord's intro, a stinger
   per round, Iternity's descent, the bonding (the foil's seat is empty: a clue for 2.6). Server:
   `ArenaKind.LORD`, `CampaignService` "2.5 The Trial of Lords"; client: `CampaignStory.ACT2.lords*` /
-  `iternity*`, `campaign.js` `startLordTrial` / `lordTrialStinger`. Debug: the "elders" grant skips to the first
-  Lord, the "lords" grant to Iternity.
+  `iternity*`, `campaign.js` `startLordTrial` / `lordTrialStinger`. Debug (`?debug=1`): "elders" lands on the first
+  Lord, "lords" on the Iternity fight.
 - Placeholders until decided: the round names (`LORD_ROUND_NAMES`: The Core Lords, The Outer Lords, The Elder Lords),
   the Lords' lines, and the word "Siegelord" itself (open question 2). Iternity is not a Siegeling in the bundled
   catalog, so until it is, the strongest other Legendary fights in its place, renamed and wearing its art, and nothing
@@ -270,7 +270,7 @@ starting to trust you." In the final battle, Iternity and Cosmosis both disappea
   plays the ending on the map: Iternity rises to meet Cosmosis, the two lights fold into one and vanish, the seam closes,
   and an "Act 2 complete" card says Act 3 is still to come. Server: `CampaignService` "2.6 Cosmosis and the rival",
   `act2Next` HUNT / COSMOSIS / DONE; client: `CampaignStory.ACT2.hunt` / `reveal` / `finale`, `campaign.js`
-  `startCosmosisFight` / `cosmosisStinger`. Debug: the "iternity" grant skips to the hunt.
+  `startCosmosisFight` / `cosmosisStinger`. Debug (`?debug=1`): "iternity" lands on the hunt, "cosmosis" on the reveal and the final fight.
 - Placeholders until decided (open question 7): how the hunt plays (one scene by the fountain for now), where Bob finds
   the foil (the Sanctuary Arena at night), the ritual's details and the foil's lines, what happens to the foil after
   the fight (they are left kneeling in the ring), and whether Bob keeps Iternity's card and the Iternal Lord title once
@@ -316,6 +316,7 @@ Newest first. One line per change that moves a beat: date, beat, PR, what change
 
 | Date | Beat | PR | Change |
 |---|---|---|---|
+| 2026-12-25 | debug | (this PR) 🔶 | Debug jumps (`/campaign?debug=1`) land on the send-off, the Outer Knight's oath, the interrupted knighting, the twelve Lords, Iternity, and the Cosmosis fight, and a later save can jump back. |
 | 2026-12-15 | 1.2, 1.4 | Local 🛠 | Added 13 household conversations, from Wren’s Arena posters to the bells of Mirror Bay, and optional shop, broker and trader visits. |
 | 2026-12-15 | 2.6 | (this PR) 🔶 | Cosmosis and the rival: the hunt with the Outer Knight, the foil's reveal at the Arena at night, and the final fight (the foil with Cosmosis and their element, warded). A win ends Act 2: Iternity and Cosmosis vanish and the sky closes. Debug grant "iternity" skips to the hunt. |
 | 2026-12-14 | 2.5 | #1429 ✅ | The Trial of Lords: twelve Siegelord duels at the Sanctuary Arena in three rounds of four (a loss restarts the round), then Iternity, which bonds with Bob and makes him the Iternal Lord. Scenes for the gathering, each Lord, each round and the bonding; end card says Cosmosis is still to come. Debug grants "elders" and "lords" start at the first Lord and at Iternity. |

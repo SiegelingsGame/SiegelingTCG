@@ -282,7 +282,7 @@ public class CampaignController {
         return Map.of("enabled", debugGate.isEnabled());
     }
 
-    /** Password-locked playtest grants (see CampaignService#debugGrant). */
+    /** Password-locked playtest jumps (see CampaignService#debugGrant). */
     @PostMapping("/api/campaign/debug/grant")
     public Map<String, Object> debugGrant(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                           @RequestBody Map<String, Object> req) {

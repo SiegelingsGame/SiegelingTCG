@@ -70,8 +70,54 @@ class CampaignServiceTest {
         campaign.debugGrant(run.token, "sigils");
         assertEquals(Set.of("fire", "earth", "ice", "wind"), Set.copyOf(run.sigils));
         assertEquals("DONE", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId("fire")));
-        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e).contains("Debug: granted all four Sigils")));
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e).contains("all four Sigils")));
         assertThrows(IllegalArgumentException.class, () -> campaign.debugGrant(run.token, "gold"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void debugJumpsLandOnTheStoryBeatsAndCanRewind() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+
+        campaign.debugGrant(run.token, "sigils");
+        assertEquals("fire", run.area);
+        assertEquals(CampaignRun.Phase.LAND, run.phase);
+        assertEquals(Boolean.TRUE, story(run).get("ceremonyReady"));
+        assertNull(run.outerKnightId);
+
+        campaign.debugGrant(run.token, "squire");
+        assertEquals("sanctuary", run.area);
+        assertEquals("MEET", story(run).get("outerNext"));
+        campaign.swearSquire(run.token);
+        assertTrue(run.squireSworn);
+
+        campaign.debugGrant(run.token, "ceremony");
+        assertEquals("CEREMONY", story(run).get("outerNext"));
+        assertFalse(run.actOneComplete);
+        campaign.knightingCeremony(run.token);
+        assertTrue(run.actOneComplete);
+
+        campaign.debugGrant(run.token, "elders");
+        assertEquals("sanctuary", run.area);
+        assertEquals("LORD", ((Map<String, Object>) story(run).get("act2")).get("next"));
+        assertEquals(0, run.lordTrials);
+
+        campaign.debugGrant(run.token, "lords");
+        assertEquals("ITERNITY", ((Map<String, Object>) story(run).get("act2")).get("next"));
+
+        campaign.debugGrant(run.token, "cosmosis");
+        assertTrue(run.iternityBonded);
+        assertTrue(run.act2Hunted);
+        assertEquals("COSMOSIS", ((Map<String, Object>) story(run).get("act2")).get("next"));
+        assertEquals("sanctuary", run.area);
+
+        // A later save can jump back to the interrupted knighting.
+        campaign.debugGrant(run.token, "ceremony");
+        assertFalse(run.actOneComplete);
+        assertFalse(run.iternityBonded);
+        assertFalse(run.sigils.contains("light"));
+        assertEquals("CEREMONY", story(run).get("outerNext"));
+        assertEquals(4, run.sigils.size());
     }
 
     @Test

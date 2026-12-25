@@ -2780,7 +2780,8 @@
     var lands = run.lands || [];
     var quests = [];
     var rallies = (run.ralliedLandIds || []).length, need = run.ralliesToUnlockAkhar || 4;
-    var sigilsHeld = (run.sigils || []).filter(function (x) { return x.earned; }).length, sigNeed = run.sigilsToUnlockAkhar || 4;
+    // Elder Sigils are not the four core Legendaries this quest counts, so a later jump does not read "8/4".
+    var sigilsHeld = (run.sigils || []).filter(function (x) { return x.earned && KNIGHT_NAMES[x.landId]; }).length, sigNeed = run.sigilsToUnlockAkhar || 4;
     // The opening quest: the Knight who shared the starter's affinity invited you to
     // their Land. Rally more of that element, beat the Land's rival, then the Knight.
     var op = run.opening;
