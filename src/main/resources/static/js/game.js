@@ -7393,7 +7393,7 @@ function syncSetupActionsCounter() {
         el.removeAttribute('aria-haspopup');
         el.classList.remove('is-zero', 'is-decrement', 'is-increment', 'is-draw');
         lastSetupActionsRemaining = null;
-        closeSetupActionsBreakdown();
+        closeEnergyPeek(true);
         return;
     }
     if (gs.currentPhase === 'DRAW') {
@@ -7409,7 +7409,7 @@ function syncSetupActionsCounter() {
         if (valueEl) valueEl.textContent = onFab ? 'Draw' : '';
         if (onFab && labelEl) labelEl.hidden = true;
         lastSetupActionsRemaining = null;
-        closeSetupActionsBreakdown();
+        closeEnergyPeek(true);
         return;
     }
     el.disabled = false;
@@ -7422,7 +7422,7 @@ function syncSetupActionsCounter() {
     const used = gs.setupSieglingActionsUsed;
     if (budget == null || used == null) {
         el.hidden = true;
-        closeSetupActionsBreakdown();
+        closeEnergyPeek(true);
         if (valueEl) valueEl.textContent = '';
         lastSetupActionsRemaining = null;
         return;
@@ -7433,7 +7433,7 @@ function syncSetupActionsCounter() {
         // Compact badge on the FAB; full "remaining/budget" in the old aux strip.
         valueEl.textContent = onFab ? String(remaining) : `${remaining}/${budget}`;
     }
-    el.title = `${remaining} Siegeling setup action${remaining === 1 ? '' : 's'} left this turn (${used} of ${budget} used). Tap or hover for the breakdown.`;
+    el.title = `${remaining} Siegeling setup action${remaining === 1 ? '' : 's'} left this turn (${used} of ${budget} used). Tap to see where they come from.`;
     el.classList.toggle('is-zero', remaining === 0);
 
     const playerActive = gs.activeSide === 'PLAYER';
@@ -7460,7 +7460,7 @@ function syncSetupActionsCounter() {
 
 /**
  * Setup action budget = 1 base placement + 1 per pooled energy captured when Setup began.
- * Returns the breakdown the action counter popover explains, or null outside Setup.
+ * Returns the breakdown the energy peek explains, or null outside Setup.
  */
 function getSetupActionsBreakdown() {
     const gs = gameState;
@@ -7482,65 +7482,206 @@ function getSetupActionsBreakdown() {
     };
 }
 
-function closeSetupActionsBreakdown() {
-    const pop = document.getElementById('setupActionsBreakdown');
-    if (pop) pop.remove();
-    document.removeEventListener('pointerdown', handleSetupActionsBreakdownOutside, true);
-    window.removeEventListener('resize', closeSetupActionsBreakdown);
-    window.removeEventListener('scroll', closeSetupActionsBreakdown, true);
+/* ---- Energy peek -----------------------------------------------------------
+   Tapping the action count spins it and the energy chips off the Knight and
+   into the hint area, which becomes a short account of them: your half of the
+   Energy screen's map, how many actions you have and why, and where each
+   element comes from. Tapping it opens the full Energy screen. */
+let energyPeekFlight = null;
+
+function getEnergyPeek() {
+    return document.getElementById('arenaEnergyPeek');
 }
 
-function handleSetupActionsBreakdownOutside(event) {
-    const pop = document.getElementById('setupActionsBreakdown');
-    const counter = document.getElementById('setupActionsCounter');
-    if (!pop) return;
-    if (pop.contains(event.target) || (counter && counter.contains(event.target))) {
-        return;
-    }
-    closeSetupActionsBreakdown();
+function buildEnergyPeekHtml(data) {
+    const p = gameState.player;
+    const rows = ENERGY_ORDER.map(([key, label]) => ({ key, label, src: getEnergySources(p, key) })).filter((r) => r.src);
+    // Three elements fit with their sources spelled out; past that, amounts only.
+    const brief = rows.length > 3;
+    const shown = rows.slice(0, rows.length > 9 ? 8 : 9);
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const list = shown.map(({ key, label, src }) => {
+        const parts = [];
+        if (src.links) parts.push(plural(src.links, 'link'));
+        if (src.wells) parts.push(plural(src.wells, 'socket'));
+        if (src.combo) parts.push(plural(src.combo, 'combo'));
+        if (src.passive + src.surge + src.other) parts.push(`${src.passive + src.surge + src.other} extra`);
+        if (src.spent) parts.push(`${src.spent} spent`);
+        return `<span class="aep-row" data-el="${key.toUpperCase()}"><img src="/img/notches/notch-${key}.webp" alt=""><b>${src.total}</b> <span class="aep-name">${label}</span>`
+            + (brief ? '' : `<small>${parts.join(' · ')}</small>`) + '</span>';
+    }).join('') + (rows.length > shown.length ? `<span class="aep-row">+${rows.length - shown.length} more</span>` : '');
+    const count = data.used ? `${data.remaining} of ${data.budget} actions left` : `${data.budget} action${data.budget === 1 ? '' : 's'}`;
+    return `<span class="aep-map">${renderEnergyMiniMap(gameState.playerBoard, true, computeEnergyMapModel(gameState.playerBoard, true))}</span>`
+        + `<span class="aep-body"><span class="aep-title"><b>${count}</b> <small>1 + ${data.energyBonus} energy</small></span>`
+        + `<span class="aep-rows${brief ? ' is-brief' : ''}">${list
+            || '<span class="aep-row"><small>Link matching notches, or point one at a socket, to make energy.</small></span>'}</span></span>`
+        + '<span class="aep-go" aria-hidden="true">›</span>';
 }
 
-function toggleSetupActionsBreakdown(event) {
-    if (event) event.stopPropagation();
-    if (document.getElementById('setupActionsBreakdown')) {
-        closeSetupActionsBreakdown();
+/** The chips and the action count as they rest on the rim, whatever the dock's
+ *  lift is doing to them this instant. */
+function getEnergyPeekFlyers() {
+    const fab = arenaShieldNav?.fab;
+    if (!fab) return null;
+    const lift = parseFloat(String(getComputedStyle(fab).translate).split(' ')[1]) || 0;
+    const point = (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 - lift };
+    };
+    const counter = document.getElementById('setupActionsCounter');
+    const items = [...fab.querySelectorAll('.sn-fab-energy-chip')]
+        .map((el) => ({ el, at: point(el), elements: String(el.dataset.energy).split('+') }));
+    if (counter && !counter.hidden) items.push({ el: counter, at: point(counter), elements: null });
+    return { centre: point(fab), items };
+}
+
+/** Plays the spin between the rim and the panel; `back` runs it in reverse. */
+function flyEnergyPeek(peek, flyers, lift, back) {
+    energyPeekFlight?.cancel();
+    const layer = document.createElement('div');
+    layer.className = 'arena-energy-flight';
+    layer.setAttribute('aria-hidden', 'true');
+    const spin = document.createElement('i');
+    spin.className = 'aef-swirl';
+    spin.style.left = `${flyers.centre.x}px`;
+    spin.style.top = `${flyers.centre.y - (back ? 0 : lift)}px`;
+    layer.appendChild(spin);
+    document.body.classList.add('arena-energy-flying');
+    document.body.appendChild(layer);
+    const duration = back ? 480 : 820;
+    const middle = (sel) => {
+        const el = peek.querySelector(sel);
+        const r = el?.getBoundingClientRect();
+        return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    };
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const { centre, items } = flyers;
+    const animations = items.map((item, i) => {
+        const to = (item.elements
+            ? item.elements.map((el) => middle(`.aep-row[data-el="${el}"] img`)).find(Boolean)
+            : middle('.aep-title b')) || middle('.aep-map');
+        const dx = item.at.x - centre.x;
+        const dy = item.at.y - centre.y;
+        const radius = Math.hypot(dx, dy);
+        const from = Math.atan2(dy, dx);
+        // They circle as one ring and peel off in turn, so none overtakes another.
+        const leave = 0.36 + 0.22 * (i / Math.max(1, items.length - 1));
+        const frames = [];
+        for (let k = 0; k <= 24; k++) {
+            const t = k / 24;
+            // One turn around the Knight, swinging a little wide, while the
+            // pull towards the panel takes over in the second half.
+            const angle = from + smooth(t) * Math.PI * 2.4;
+            const r = radius * (1 + 0.28 * Math.sin(Math.PI * Math.min(1, t * 1.6)));
+            const pull = smooth(Math.min(1, Math.max(0, (t - leave) / 0.42)));
+            const cy = centre.y - lift * smooth(Math.min(1, t * 1.5));
+            const x = (centre.x + Math.cos(angle) * r) * (1 - pull) + to.x * pull;
+            const y = (cy + Math.sin(angle) * r) * (1 - pull) + to.y * pull;
+            frames.push({
+                transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${(1 - 0.35 * pull).toFixed(3)})`,
+                opacity: pull > 0.9 ? 1 - (pull - 0.9) * 8 : 1
+            });
+        }
+        if (back) frames.reverse();
+        const clone = item.el.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.removeAttribute('onclick');
+        clone.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+        clone.querySelector('.sn-fab-energy-delta')?.remove();
+        clone.classList.remove('is-up', 'is-down', 'is-leaving', 'is-decrement', 'is-increment');
+        clone.style.left = clone.style.top = '0';
+        layer.appendChild(clone);
+        return clone.animate(frames, { duration, fill: 'both', easing: 'linear' });
+    });
+    let done = false;
+    const finish = () => {
+        if (done) return;
+        done = true;
+        layer.remove();
+        energyPeekFlight = null;
+        document.body.classList.remove('arena-energy-flying');
+    };
+    energyPeekFlight = { cancel: () => { animations.forEach((a) => a.cancel()); finish(); } };
+    Promise.all(animations.map((a) => a.finished)).then(finish, finish);
+}
+
+function closeEnergyPeek(immediate = false) {
+    const peek = getEnergyPeek();
+    if (!peek) return;
+    document.removeEventListener('pointerdown', handleEnergyPeekOutside, true);
+    window.removeEventListener('resize', closeEnergyPeekNow);
+    document.getElementById('setupActionsCounter')?.setAttribute('aria-expanded', 'false');
+    const lift = parseFloat(getComputedStyle(document.body).getPropertyValue('--aep-lift')) || 0;
+    const flyers = immediate ? null : getEnergyPeekFlyers();
+    energyPeekFlight?.cancel();
+    peek.id = '';
+    if (!flyers || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        peek.remove();
+    } else {
+        flyEnergyPeek(peek, flyers, lift, true);
+        peek.style.pointerEvents = 'none';
+        peek.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 300, delay: 60, fill: 'both', easing: 'ease-in' })
+            .finished.then(() => peek.remove(), () => peek.remove());
+    }
+    document.body.classList.remove('arena-energy-peek');
+}
+
+function closeEnergyPeekNow() {
+    closeEnergyPeek(true);
+}
+
+function handleEnergyPeekOutside(event) {
+    if (event.target.closest?.('#arenaEnergyPeek, #setupActionsCounter')) return;
+    closeEnergyPeek();
+}
+
+function toggleEnergyPeek() {
+    if (getEnergyPeek()) {
+        closeEnergyPeek();
         return;
     }
-    const counter = document.getElementById('setupActionsCounter');
     const data = getSetupActionsBreakdown();
-    if (!counter || !data) return;
+    if (!data) return;
+    if (activeDrawer) closeDrawer(true);
+    const flyers = getEnergyPeekFlyers();
+    const peek = document.createElement('button');
+    peek.type = 'button';
+    peek.id = 'arenaEnergyPeek';
+    peek.className = 'arena-energy-peek-panel';
+    peek.dataset.source = peek.innerHTML = buildEnergyPeekHtml(data);
+    peek.addEventListener('click', () => {
+        closeEnergyPeek(true);
+        openMenuPanel('energy');
+    });
+    document.body.appendChild(peek);
+    document.body.classList.add('arena-energy-peek');
+    document.getElementById('setupActionsCounter')?.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', handleEnergyPeekOutside, true);
+    window.addEventListener('resize', closeEnergyPeekNow);
+    if (!flyers || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const lift = parseFloat(getComputedStyle(document.body).getPropertyValue('--aep-lift')) || 0;
+    // Measured inside before the entrance moves the panel.
+    flyEnergyPeek(peek, flyers, lift, false);
+    peek.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 160, fill: 'backwards', easing: 'cubic-bezier(.2,.85,.25,1)' });
+    // The words arrive as the counts land on them.
+    peek.querySelectorAll('.aep-title, .aep-row').forEach((row, i) => {
+        row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 620 + i * 50, fill: 'backwards' });
+    });
+}
 
-    const energyLine = data.energyBonus > 0
-        ? `<div class="sap-row"><span>Pooled energy</span><span class="sap-add">+${data.energyBonus}</span></div>`
-        : `<div class="sap-row sap-muted"><span>Pooled energy</span><span>+0</span></div>`;
-
-    const pop = document.createElement('div');
-    pop.id = 'setupActionsBreakdown';
-    pop.className = 'setup-actions-popover';
-    pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Where your setup actions come from');
-    pop.innerHTML = `
-        <div class="sap-title">Setup actions this turn</div>
-        <div class="sap-row"><span>Base placement</span><span class="sap-add">+1</span></div>
-        ${energyLine}
-        <div class="sap-row sap-total"><span>Total budget</span><span>${data.budget}</span></div>
-        <div class="sap-row sap-sub"><span>Used</span><span>${data.used}</span></div>
-        <div class="sap-row sap-sub"><span>Remaining</span><span>${data.remaining}</span></div>
-        <div class="sap-note">You always get 1 placement. Each unit of elemental energy pooled when Setup began adds one more Siegeling placement.</div>
-    `;
-    document.body.appendChild(pop);
-
-    const rect = counter.getBoundingClientRect();
-    const margin = 8;
-    const popRect = pop.getBoundingClientRect();
-    let left = rect.left + rect.width / 2 - popRect.width / 2;
-    left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
-    pop.style.left = `${Math.round(left)}px`;
-    pop.style.top = `${Math.round(rect.top - popRect.height - margin)}px`;
-
-    document.addEventListener('pointerdown', handleSetupActionsBreakdownOutside, true);
-    window.addEventListener('resize', closeSetupActionsBreakdown);
-    window.addEventListener('scroll', closeSetupActionsBreakdown, true);
+/** Keeps an open peek honest while the match moves on underneath it. */
+function syncEnergyPeek() {
+    const peek = getEnergyPeek();
+    if (!peek) return;
+    const data = getSetupActionsBreakdown();
+    if (!data || gameState.activeSide !== 'PLAYER') {
+        closeEnergyPeek(true);
+        return;
+    }
+    const html = buildEnergyPeekHtml(data);
+    if (peek.dataset.source === html) return;
+    peek.dataset.source = html;
+    peek.innerHTML = html;
 }
 
 function handleActionCounterClick(event) {
@@ -7553,29 +7694,7 @@ function handleActionCounterClick(event) {
         }
         return;
     }
-    toggleSetupActionsBreakdown(event);
-}
-
-function bindArenaFabActionBadgeHover() {
-    const el = document.getElementById('setupActionsCounter');
-    if (!el || el.dataset.fabHoverBound === '1') return;
-    el.dataset.fabHoverBound = '1';
-    let hoverTimer = null;
-    el.addEventListener('pointerenter', (event) => {
-        if (event.pointerType && event.pointerType !== 'mouse') return;
-        if (gameState?.currentPhase !== 'SETUP') return;
-        clearTimeout(hoverTimer);
-        hoverTimer = setTimeout(() => {
-            if (!document.getElementById('setupActionsBreakdown')) {
-                toggleSetupActionsBreakdown();
-            }
-        }, 280);
-    });
-    el.addEventListener('pointerleave', () => {
-        clearTimeout(hoverTimer);
-        // Leave the popover up until outside-click / resize, so a tap after
-        // hover still works; only auto-close when leaving via mouse.
-    });
+    toggleEnergyPeek();
 }
 
 let desktopInspectTab = 'card';
@@ -12421,7 +12540,6 @@ function ensureArenaFabHosts() {
         counter.classList.add('sn-fab-badge');
         fab.appendChild(counter);
     }
-    bindArenaFabActionBadgeHover();
 
     const optionLabels = {
         btnSelectedPreview: 'Card View',
@@ -12623,7 +12741,7 @@ function closeArenaFabMenu() {
     if (trayOpen) document.body.classList.remove('arena-fab-tray-open');
     const options = document.getElementById('arenaFabOptions');
     if (options) options.hidden = true;
-    closeSetupActionsBreakdown();
+    closeEnergyPeek(true);
     // Dismiss any docked utility tray with the FAB chrome, animated so it
     // irises back into the FAB (style.css .is-fab-tray).
     if (activeDrawer && isArenaFabDockedGameplay()) {
@@ -15409,6 +15527,7 @@ function renderDomLegacy() {
     renderEnergyTopBar('enemyEnergy', gameState.enemy);
     syncArenaFabEnergy();
     renderEnergyDetailPanel();
+    syncEnergyPeek();
     updateHudRails(gameState);
     updateMobileHud(gameState);
 
@@ -15717,25 +15836,29 @@ function energyPips(count, kind, max) {
     return html;
 }
 
+/** Where one element's energy comes from. Null when the side has none of it. */
+function getEnergySources(playerData, key) {
+    const solid = Number(playerData[`${key}Energy`] || 0);
+    const combo = getSideComboCredit(playerData, key);
+    const passive = getPassiveEnergyAmount(playerData, key);
+    const surge = getOverchargeEnergyAmount(playerData, key);
+    const links = Number(playerData[`${key}Internal`]) || 0;
+    const wells = Number(playerData[`${key}External`]) || 0;
+    const total = solid + combo;
+    if (total <= 0 && links + wells + passive <= 0) return null;
+    // What links, sockets and passives do not explain is this round's own
+    // coming and going: claims and gifts add, spells spend.
+    const loose = solid - links - wells - passive - surge;
+    return { total, combo, passive, surge, links, wells, other: Math.max(0, loose), spent: Math.max(0, -loose) };
+}
+
 function renderEnergyElementRows(playerData) {
     const PIP_CAP = 10;
     const rows = [];
     for (const [key, label] of ENERGY_ORDER) {
-        const solid = Number(playerData[`${key}Energy`] || 0);
-        const combo = getSideComboCredit(playerData, key);
-        const total = solid + combo;
-        const passive = getPassiveEnergyAmount(playerData, key);
-        const surge = getOverchargeEnergyAmount(playerData, key);
-        let links = Number(playerData[`${key}Internal`]);
-        let wells = Number(playerData[`${key}External`]);
-        if (!Number.isFinite(links)) links = 0;
-        if (!Number.isFinite(wells)) wells = 0;
-        if (total <= 0 && links + wells + passive <= 0) continue;
-        // What links, sockets and passives do not explain is this round's own
-        // coming and going: claims and gifts add, spells spend.
-        const loose = solid - links - wells - passive - surge;
-        const other = Math.max(0, loose);
-        const spent = Math.max(0, -loose);
+        const sources = getEnergySources(playerData, key);
+        if (!sources) continue;
+        const { total, combo, passive, surge, links, wells, other, spent } = sources;
         const hex = getElementHex(key.toUpperCase()) || '#9aa6c8';
         let pips = '';
         let left = PIP_CAP;

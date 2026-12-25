@@ -2466,9 +2466,11 @@ class GameJavaScriptRegressionTest {
         );
 
         String rows = extractFunction(gameScript, "function renderEnergyElementRows(playerData)");
+        String sources = extractFunction(gameScript, "function getEnergySources(playerData, key)");
         assertTrue(
-                rows.contains("getOverchargeEnergyAmount(playerData, key)")
-                        && rows.contains("is-overcharged"),
+                sources.contains("getOverchargeEnergyAmount(playerData, key)")
+                        && rows.contains("getEnergySources(playerData, key)")
+                        && rows.contains("surge > 0 ? ' is-overcharged'"),
                 "Overcharged element rows must be marked so the breakdown explains the bigger pool."
         );
 

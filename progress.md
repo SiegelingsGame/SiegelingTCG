@@ -9344,6 +9344,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## 2026-12-25 - Arena: action count opens an energy summary, Energy menu no longer scrolls sideways
+
+Tapping the action count on the Knight FAB spins it and the energy chips once round the Knight and into the hint area (`toggleEnergyPeek`, `flyEnergyPeek` in `game.js`), which becomes a short summary: the player's own map from the Energy dossier, the action total and why, and each element's sources (amounts only past three elements). Tapping it opens the full Energy screen; tapping the count again or anywhere else sends the counts back. It replaces the old `sap-*` popover and its hover opening. On a portrait phone the dock lifts 40px to make room and the board does not resize; elsewhere the panel floats above the dock. `getEnergySources` is now shared by both views. The dossier's grids used auto tracks that grew to their longest pip row, giving `#drawerKey` a sideways scroll on phones and clipping in the landscape inspector; they are `minmax(0, 1fr)` with container queries for narrow columns.
+
+Verified with `node --check` and headless Chromium in the running app at 390x844, 320x568, 844x390 and 1920x1080: open, close by badge, close by outside tap, three quick taps, eight elements, tap through to Energy; board box unchanged throughout. Flight checked frame by frame at 390x844. The dossier was measured with normal, many-pip and overcharged states: overflow before (up to 145px at 320x568), none after. Not tried on a real phone.
+
 ## 2026-12-06 — How to Play: versus splash, art-led chapters, search FAB
 
 The help screen (`/help`, `helpScreen` in `home-redesign.js`) now opens as a pitch for how simple the game is. An anime-style versus splash uses the shipped Siege sprite strips via `siegeAnimMarkup`: Sundile (Fire) vs Frostag (Ice) on split land art, with speed lines, a slammed VS burst and a "Fire beats Ice!" call. Below it are "Build. Link. Battle!" and three tilted beat panels with art: Build (5 on a 3×3, one a turn), Link (notches → energy, with animated notches) and Battle (speed order, 50 HP → 0). Then come a "Read the 3-minute guide" CTA and a battle link. Chapters show more art: gallery illustrations for the chapters that have a scene (`HELP_ART`, also used in the chapter popup header), lighter veils, element accent bars, and one wide tile leading each section. The title and chapter count moved into the top bar like the Binder. The jump-chip row is gone.
