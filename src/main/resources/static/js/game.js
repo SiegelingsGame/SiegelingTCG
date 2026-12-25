@@ -8536,7 +8536,8 @@ function getFabEnergyGroups(playerData) {
     return [...groups.values()];
 }
 
-/** The player's energy as coloured count chips around the Knight FAB. */
+/** The player's energy as coloured count chips around the Knight FAB. A change
+ *  counts up or down a point at a time on the chip it belongs to. */
 function syncArenaFabEnergy() {
     const fab = arenaShieldNav?.fab;
     if (!fab) return;
@@ -8549,14 +8550,17 @@ function syncArenaFabEnergy() {
         ring?.remove();
         return;
     }
+    // The state already leaves out a Siegeling whose defeat is still playing.
+    // Its energy goes when it falls: action-queue.js calls back on release.
+    if (ring && window.SieglingsActionQueue?.hasPendingLethalHold?.(true)) return;
     let groups = getFabEnergyGroups(gs.player);
     if (groups.length > FAB_ENERGY_SLOTS) {
         const rest = groups.slice(FAB_ENERGY_SLOTS - 1);
         groups = groups.slice(0, FAB_ENERGY_SLOTS - 1);
         groups.push({ id: 'more', elements: [], count: rest.reduce((sum, g) => sum + g.count, 0) });
     }
-    const signature = groups.map((g) => `${g.id}:${g.count}`).join('|');
-    if (ring?.dataset.signature === signature) return;
+    // The first paint of a match (or a resumed one) is a fact, not a change.
+    const announce = Boolean(ring);
     if (!ring) {
         ring = document.createElement('span');
         ring.className = 'sn-fab-energy';
@@ -8564,22 +8568,96 @@ function syncArenaFabEnergy() {
         ring.setAttribute('aria-hidden', 'true');
         fab.appendChild(ring);
     }
-    const before = new Map([...ring.children].map((chip) => [chip.dataset.energy, chip.dataset.count]));
-    ring.dataset.signature = signature;
-    ring.innerHTML = groups.map((g, i) => {
-        const rad = FAB_ENERGY_ANGLES[i] * Math.PI / 180;
-        const left = (50 + 53 * Math.sin(rad)).toFixed(2);
-        const top = (50 - 53 * Math.cos(rad)).toFixed(2);
-        const combo = g.elements.length > 1;
-        const fill = combo ? buildComboStyle(g.elements)
-            : g.elements.length ? `background:${getElementCssVar(g.elements[0])};` : '';
-        const classes = ['sn-fab-energy-chip'];
-        if (combo) classes.push('is-combo');
-        if (g.id === 'more') classes.push('is-more');
-        if (g.id === 'SHADOW') classes.push('is-dark');
-        if (before.get(g.id) !== String(g.count)) classes.push('is-changed');
-        return `<span class="${classes.join(' ')}" data-energy="${escapeHtml(g.id)}" data-count="${g.count}" style="left:${left}%;top:${top}%;${fill}"><b>${g.id === 'more' ? '+' : ''}${g.count}</b></span>`;
-    }).join('');
+    const wanted = new Map(groups.map((g) => [g.id, g]));
+    const chips = new Map([...ring.children].map((chip) => [chip.dataset.energy, chip]));
+    chips.forEach((chip, id) => {
+        if (!wanted.has(id)) tickFabEnergyChip(chip, 0, announce);
+    });
+    groups.forEach((g) => {
+        let chip = chips.get(g.id);
+        if (!chip) {
+            // A chip keeps its slot while it lives, so the numbers never swap
+            // places mid-count; a new type takes the first free one.
+            const used = new Set([...ring.children].map((el) => Number(el.dataset.slot)));
+            let slot = FAB_ENERGY_ANGLES.findIndex((_, i) => !used.has(i));
+            if (slot < 0) {
+                const leaving = [...ring.children].find((el) => el.dataset.count === '0');
+                slot = Number(leaving.dataset.slot);
+                leaving.remove();
+            }
+            chip = createFabEnergyChip(g, slot);
+            ring.appendChild(chip);
+        }
+        tickFabEnergyChip(chip, g.count, announce);
+    });
+}
+window.syncArenaFabEnergy = syncArenaFabEnergy;
+
+function createFabEnergyChip(group, slot) {
+    const chip = document.createElement('span');
+    const rad = FAB_ENERGY_ANGLES[slot] * Math.PI / 180;
+    const combo = group.elements.length > 1;
+    const fill = combo ? buildComboStyle(group.elements)
+        : group.elements.length ? `background:${getElementCssVar(group.elements[0])};` : '';
+    chip.className = 'sn-fab-energy-chip'
+        + (combo ? ' is-combo' : '')
+        + (group.id === 'more' ? ' is-more' : '')
+        + (group.id === 'SHADOW' ? ' is-dark' : '');
+    chip.style.cssText = `left:${(50 + 53 * Math.sin(rad)).toFixed(2)}%;top:${(50 - 53 * Math.cos(rad)).toFixed(2)}%;`
+        + `--out-x:${Math.sin(rad).toFixed(3)};--out-y:${(-Math.cos(rad)).toFixed(3)};${fill}`;
+    chip.dataset.energy = group.id;
+    chip.dataset.slot = String(slot);
+    chip.dataset.count = '0';
+    chip.innerHTML = '<b>0</b>';
+    return chip;
+}
+
+/** data-count is where the chip is heading; the text is where it has got to.
+ *  A new target mid-count simply redirects the count from the number shown. */
+function tickFabEnergyChip(chip, target, announce) {
+    const from = Number(chip.dataset.count);
+    if (from === target) return;
+    chip.dataset.count = String(target);
+    clearTimeout(chip.fabTickTimer);
+    const value = chip.querySelector('b');
+    const prefix = chip.dataset.energy === 'more' ? '+' : '';
+    let shown = Number(value.textContent);
+    const settle = () => {
+        if (target === 0) chip.remove();
+    };
+    if (!announce || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        value.textContent = prefix + target;
+        settle();
+        return;
+    }
+    const delta = document.createElement('i');
+    delta.className = `sn-fab-energy-delta ${target > from ? 'is-gain' : 'is-loss'}`;
+    delta.textContent = `${target > from ? '+' : '\u2212'}${Math.abs(target - from)}`;
+    chip.querySelector('.sn-fab-energy-delta')?.remove();
+    chip.appendChild(delta);
+    // Big swings (a full board refilling for battle) still finish in ~0.8s.
+    const gap = Math.max(60, Math.min(170, 800 / Math.max(1, Math.abs(target - shown))));
+    const step = () => {
+        if (!chip.isConnected) return;
+        if (shown === target) {
+            // Let the last beat and the +/- label play out before tidying up.
+            chip.classList.toggle('is-leaving', target === 0);
+            chip.fabTickTimer = setTimeout(() => {
+                delta.remove();
+                chip.classList.remove('is-up', 'is-down');
+                settle();
+            }, target === 0 ? 420 : 900);
+            return;
+        }
+        const up = target > shown;
+        shown += up ? 1 : -1;
+        value.textContent = prefix + shown;
+        chip.classList.remove('is-up', 'is-down', 'is-leaving');
+        void chip.offsetWidth; // restart the beat for each point
+        chip.classList.add(up ? 'is-up' : 'is-down');
+        chip.fabTickTimer = setTimeout(step, gap);
+    };
+    step();
 }
 
 function loadSavedMultiplayerSession() {

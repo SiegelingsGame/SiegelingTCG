@@ -2060,6 +2060,14 @@
                 const cellEl = findCellEl(entry.isPlayer, entry.row, entry.col);
                 if (cellEl) window.SieglingsBoardHold.unmountHeldBoardCell(cellEl);
             }
+            // The FAB's energy waits for the fall that costs it.
+            if (entry.isPlayer) window.syncArenaFabEnergy?.();
+        }
+        hasPendingLethalHold(isPlayer) {
+            for (const entry of this.pendingLethalHolds.values()) {
+                if (!!entry.isPlayer === !!isPlayer) return true;
+            }
+            return false;
         }
         releaseAllPendingLethalHolds() {
             for (const key of Array.from(this.pendingLethalHolds.keys())) {
@@ -4151,6 +4159,7 @@
         syncPendingPlacements: () => queue.syncPendingPlacements(),
         syncPendingDirectHealth: () => queue.syncPendingDirectHealth(),
         getDisplayedHealth: (isPlayer, fallbackHealth) => queue.getDisplayedHealth(isPlayer, fallbackHealth),
+        hasPendingLethalHold: (isPlayer) => queue.hasPendingLethalHold(isPlayer),
         showToast: (toast, holdMs) => queue.toasts.show(toast, holdMs)
     };
 
