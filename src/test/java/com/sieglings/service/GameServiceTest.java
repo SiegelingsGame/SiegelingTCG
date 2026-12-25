@@ -637,6 +637,88 @@ class GameServiceTest {
         assertEquals(0, player.getFireEnergy());
     }
 
+    @Test
+    void legalPlacementLookupDoesNotRefundASpentCombo() throws Exception {
+        GameService gameService = new GameService();
+        PlacementService placementService = new PlacementService();
+        EnergyService energyService = new EnergyService(placementService);
+        setField(gameService, "energyService", energyService);
+        setField(gameService, "placementService", placementService);
+        setField(gameService, "effectService", new EffectService());
+
+        SieglingCard left = new SieglingCard(
+                "pay-ice", "Pay Ice", Element.ICE, Rarity.COMMON, 10, 1,
+                List.of(new Notch(NotchDirection.RIGHT, Element.ICE)), Row.MIDDLE);
+        SieglingCard right = new SieglingCard(
+                "pay-fire", "Pay Fire", Element.FIRE, Rarity.COMMON, 10, 1,
+                List.of(new Notch(NotchDirection.LEFT, Element.FIRE)), Row.MIDDLE);
+        Player player = new Player("Player", true);
+        GameState state = new GameState();
+        state.setPlayer(player);
+        state.setEnemy(new Player("Enemy", false));
+        state.setCurrentPhase(Phase.SETUP);
+        state.setPlayerTurn(true);
+        state.setFirstTurn(false);
+        state.setAt(true, 1, 0, new CardInstance(left.copy(), 1, 0, true));
+        state.setAt(true, 1, 1, new CardInstance(right.copy(), 1, 1, true));
+        energyService.recalculateEnergy(state);
+        state.captureSieglingSetupPlacementBonusFromEnergy(true);
+
+        SpellCard spell = new SpellCard(
+                "combo-fire",
+                "Combo Fire",
+                Element.FIRE,
+                Rarity.COMMON,
+                0,
+                Ability.damage("Combo Fire", "Deal 1 damage to the enemy player", TargetType.ENEMY_PLAYER, null, 0, 1)
+        );
+        spell.setCostElement(Element.FIRE);
+        spell.setCostAmount(1);
+        player.getHand().add(spell);
+
+        gameService.castSpell(state, true, "combo-fire", -1, -1);
+        assertEquals(0, player.getSpendableCombos().size(), "The Fire spell should spend the only combo.");
+
+        gameService.getLegalPlacements(state, true);
+
+        assertEquals(0, player.getSpendableCombos().size(),
+                "Serializing legal placements must not refill a combo the spell already spent.");
+        assertFalse(energyService.canAfford(state, true, Element.ICE, 1),
+                "The same combo cannot pay Ice after it paid Fire.");
+    }
+
+    @Test
+    void battlePhaseKeepsASpentComboSpentLikeSolidEnergy() throws Exception {
+        GameService gameService = newGameServiceWithBattleStack();
+        EnergyService energyService = getField(gameService, "energyService");
+
+        SieglingCard left = new SieglingCard(
+                "pay-ice", "Pay Ice", Element.ICE, Rarity.COMMON, 10, 1,
+                List.of(new Notch(NotchDirection.RIGHT, Element.ICE)), Row.MIDDLE);
+        SieglingCard right = new SieglingCard(
+                "pay-fire", "Pay Fire", Element.FIRE, Rarity.COMMON, 10, 1,
+                List.of(new Notch(NotchDirection.LEFT, Element.FIRE)), Row.MIDDLE);
+        GameState state = new GameState();
+        state.setPlayer(new Player("Player", true));
+        state.setEnemy(new Player("Enemy", false));
+        state.setCurrentPhase(Phase.SETUP);
+        state.setPlayerTurn(true);
+        state.setAt(true, 1, 0, new CardInstance(left.copy(), 1, 0, true));
+        state.setAt(true, 1, 1, new CardInstance(right.copy(), 1, 1, true));
+        energyService.recalculateEnergy(state);
+        energyService.spendEnergy(state, true, Element.FIRE, 1);
+        assertEquals(0, state.getPlayer().getSpendableCombos().size());
+
+        Method startBattlePhase = GameService.class.getDeclaredMethod("startBattlePhase", GameState.class);
+        startBattlePhase.setAccessible(true);
+        startBattlePhase.invoke(gameService, state);
+
+        assertEquals(Phase.BATTLE, state.getCurrentPhase());
+        assertEquals(0, state.getPlayer().getSpendableCombos().size(),
+                "A combo spent in Setup stays spent in Battle, matching solid energy.");
+        assertFalse(energyService.canAfford(state, true, Element.ICE, 1));
+    }
+
     /** A trap's number is energy the opponent must hold. Playing one takes nothing from either pool. */
     @Test
     void trapsReadTheOpponentsEnergyAndSpendNobodys() throws Exception {
