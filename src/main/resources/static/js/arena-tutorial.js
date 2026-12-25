@@ -65,11 +65,13 @@
       document.body.classList.contains('arena-fab-tray-open') ||
       visible('.drawer:not(.hidden)') || visible('#mobileStatSheet.is-open') || visible('#cardInspector:not(.hidden)');
   }
-  /** ...and the step is about something else. A card or Knight preview is part
-   *  of playing a card, so its tip stays; so does the summary's own lesson. */
+  function knightTrayOpen() { return visible('#drawerKnight:not(.hidden)') || trainerOverlayOpen(); }
+  /** ...and the step is about something else. A card preview is part of playing
+   *  the card, so its tip stays; so do the Knight's and the summary's lessons. */
   function menuInTheWay(s) {
     if (!menuOpen() || !s || s.finish) return false;
-    if (visible('#drawerSelected:not(.hidden)') || visible('#drawerKnight:not(.hidden)') || trainerOverlayOpen()) return false;
+    if (knightTrayOpen()) return !/-knight$/.test(s.id);
+    if (visible('#drawerSelected:not(.hidden)')) return false;
     return !(s.id === 't2-peek' && peekOpen());
   }
 
@@ -937,7 +939,8 @@
     return best;
   }
   function playStage(card) {
-    if (castControlLive()) return CAST_FLANK;
+    // The Knight's own button rides the same wing, and it is not this card's.
+    if (castControlLive() && !knightTrayOpen()) return CAST_FLANK;
     if (visible(AIM_ENEMY)) return (speedAim(card) || {}).sel || AIM_ENEMY;
     if (visible(AIM_ALLY)) return AIM_ALLY;
     if (selectedCardIs(card)) { var btn = firstOf2([CAST_BTNS]); if (btn) return btn; }
@@ -964,6 +967,7 @@
   function claimStage() {
     if (claimTrayOpen()) return CAST_FLANK;
     if (visible('#btnConfirmClaim')) return '#btnConfirmClaim';
+    if (knightTrayOpen() && dockCloser()) return dockCloser();
     var p = claimPick();
     if (!p) return null;
     var cell = playerCellSel(p.r, p.c), flag = cell + ' .claim-prompt';
@@ -972,6 +976,7 @@
   function claimHint() {
     var sel = claimStage() || '', p = claimPick();
     if (sel === CAST_FLANK || sel === '#btnConfirmClaim') return 'Tap <b>Claim</b>';
+    if (sel && sel === dockCloser()) return 'Tap <b>' + esc(dockCloserLabel()) + '</b>';
     return / \.claim-prompt$/.test(sel) ? 'Tap the <b>green flag</b> on ' + b(p && p.card.name, 'your card') : 'Tap ' + b(p && p.card.name, 'the ringed card');
   }
   function selectedCardIs(card) {
@@ -1039,18 +1044,19 @@
       until: function () { return !knightUsableNow() || !mySetup(); } };
   }
   function knightStage() {
-    if (castControlLive()) return CAST_FLANK;
+    if (castControlLive() && knightTrayOpen()) return CAST_FLANK;
     if (visible('#playerGrid .board-cell.targetable')) {
       var hurt = hurtFriend();
       var sel = hurt && playerCellSel(hurt.r, hurt.c) + '.targetable';
       return sel && visible(sel) ? sel : '#playerGrid .board-cell.targetable';
     }
     if (visible('#btnUseTrainerAbility')) return '#btnUseTrainerAbility';
-    return '#btnTrainerAbility';
+    return dockCloser() || '#btnTrainerAbility';
   }
   function knightStageHint() {
     var sel = knightStage();
     if (sel === '#btnTrainerAbility') return 'Tap the <b>Knight</b> button';
+    if (sel === dockCloser() && sel !== CAST_FLANK) return 'Tap <b>' + esc(dockCloserLabel()) + '</b>';
     if (sel === CAST_FLANK || sel === '#btnUseTrainerAbility') {
       var n = document.querySelector(sel);
       return 'Tap <b>' + esc(String((n && n.textContent) || '').trim() || 'the gold button') + '</b>';
@@ -1411,7 +1417,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'A <b>Deception</b> works <b>right away</b> and costs <b>nobody</b> energy. The enemy only has to <b>have</b> the number on it. ' + b(t.name, 'This one') + ' asks for <b>' +
+          return 'A <b>Deception</b> works <b>right away</b>. It reads the <b>enemy’s</b> energy: they need to <b>have</b> the number on the card. ' + b(t.name, 'This one') + ' asks for <b>' +
             (Number(t.trapBucketAmount) || 0) + ' ' + word(t.trapBucketElement) + '</b>. They have <b>' + enemyPoolFor(t.trapBucketElement) + '</b>.';
         },
         // Not when it would eat the action Ashfall needs: that is this round's point.
@@ -1561,7 +1567,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'Deceptions read the <b>enemy’s</b> energy and cost nobody any, so they are always worth it. The Dummy holds <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this Deception') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
+          return 'Deceptions read the <b>enemy’s</b> energy. The Dummy holds <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this Deception') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
         },
         skipIf: function () { return !mySetup() || !trapTriggerMet(); },
         until: function () { return !trapCardInHand() || !mySetup(); } },

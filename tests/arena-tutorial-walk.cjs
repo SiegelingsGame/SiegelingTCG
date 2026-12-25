@@ -209,11 +209,11 @@ const ACCESSOR = `active: function () { return ACTIVE; },
     // A menu opened over a tip shows whole: no hand, tip, ring or shade on it.
     if ((c.id === 'endturn' || c.id === 'adv-shield') && !read.menus) {
       read.menus = true;
-      for (const how of ["(document.querySelector('.mobile-hud-player') || {}).offsetParent && toggleMobileHudSheet('player')", "openDrawer('energy')"]) {
+      for (const how of ["(document.querySelector('.mobile-hud-player') || {}).offsetParent && toggleMobileHudSheet('player')", "openDrawer('energy')", "openDrawer('knight')"]) {
         await p.evaluate(how);
         await p.waitForTimeout(700);
         const bad = await p.evaluate(() => {
-          const menu = document.querySelector('#mobileStatSheet.is-open, #drawerKey.visible');
+          const menu = document.querySelector('#mobileStatSheet.is-open, #drawerKey.visible, #drawerKnight.visible');
           if (!menu) return '';
           const on = (n) => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden';
           return [...document.querySelectorAll('.tut-lift, .tut-layer .tut-card, .tut-ring:not(.off), .tut-dim:not(.hidden)')].filter(on).map((n) => n.id || n.className).join(', ');

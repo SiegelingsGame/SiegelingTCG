@@ -102,8 +102,8 @@ class TutorialRuleParityTest {
 
         // A trap's number is read off the OTHER side, the way EnergyService.canTriggerTrap does.
         String trap = step(tutorial, "t3-trap");
-        assertTrue(trap.contains("works <b>right away</b>") && trap.contains("costs <b>nobody</b> energy") && trap.contains("The enemy only has to <b>have</b>"),
-                "A trap resolves when it is played, costs nobody energy, and only asks that the enemy has some.");
+        assertTrue(trap.contains("works <b>right away</b>") && trap.contains("It reads the <b>enemy’s</b> energy") && trap.contains("they need to <b>have</b>"),
+                "A trap resolves when it is played and reads the enemy's energy.");
         assertTrue(trap.contains("!trapTriggerMet()")
                         && tutorial.contains("return need <= 0 || enemyPoolFor(t.trapBucketElement) >= need;"),
                 "The trap step must be skipped when the server would refuse the trap.");
