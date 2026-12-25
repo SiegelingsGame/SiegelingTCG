@@ -7569,7 +7569,7 @@ function getEnergyPeekFlyers() {
     };
     const counter = document.getElementById('setupActionsCounter');
     const items = [...fab.querySelectorAll('.sn-fab-energy-chip')]
-        .map((el) => ({ el, at: point(el), elements: String(el.dataset.energy).split('+') }));
+        .map((el) => ({ el, at: point(el), elements: String(el.dataset.elements).split('+') }));
     if (counter && !counter.hidden) items.push({ el: counter, at: point(counter), elements: null });
     return { centre: point(fab), items };
 }
@@ -8679,17 +8679,24 @@ function renderEnergyTopBar(containerId, playerData) {
 const FAB_ENERGY_ANGLES = [0, -40, 40, -80, 80, -120, 120];
 const FAB_ENERGY_SLOTS = FAB_ENERGY_ANGLES.length;
 
-/** One entry per solid element and one per combo pairing, so the chip counts
- *  add up to the same total as the top bar's E: number. */
+/** One entry per solid element and one for every combo together, in all their
+ *  colours, so the chip counts add up to the same total as the top bar's E:
+ *  number. The Energy screen is where the pairings are told apart. */
 function getFabEnergyGroups(playerData) {
     const groups = new Map();
     buildEnergyTokens(playerData).forEach((token) => {
-        const elements = token.type === 'combo' ? token.elements : [token.key.toUpperCase()];
-        const id = elements.join('+');
-        const group = groups.get(id) || { id, elements, count: 0 };
+        const combo = token.type === 'combo';
+        const elements = combo ? token.elements : [token.key.toUpperCase()];
+        const id = combo ? 'combo' : elements[0];
+        const group = groups.get(id) || { id, elements: [], count: 0 };
         group.count += 1;
+        elements.forEach((el) => { if (!group.elements.includes(el)) group.elements.push(el); });
         groups.set(id, group);
     });
+    // One colour order whatever order the pairs formed in, so the ring only
+    // changes when an element joins or leaves.
+    const order = ENERGY_ORDER.map(([key]) => key.toUpperCase());
+    groups.get('combo')?.elements.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     return [...groups.values()];
 }
 
@@ -8712,8 +8719,12 @@ function syncArenaFabEnergy() {
     if (ring && window.SieglingsActionQueue?.hasPendingLethalHold?.(true)) return;
     let groups = getFabEnergyGroups(gs.player);
     if (groups.length > FAB_ENERGY_SLOTS) {
-        const rest = groups.slice(FAB_ENERGY_SLOTS - 1);
-        groups = groups.slice(0, FAB_ENERGY_SLOTS - 1);
+        // Combos already share a chip, so it is the solid tail that folds.
+        const combo = groups.filter((g) => g.id === 'combo');
+        const solid = groups.filter((g) => g.id !== 'combo');
+        const keep = FAB_ENERGY_SLOTS - 1 - combo.length;
+        const rest = solid.slice(keep);
+        groups = [...solid.slice(0, keep), ...combo];
         groups.push({ id: 'more', elements: [], count: rest.reduce((sum, g) => sum + g.count, 0) });
     }
     // The first paint of a match (or a resumed one) is a fact, not a change.
@@ -8745,6 +8756,9 @@ function syncArenaFabEnergy() {
             chip = createFabEnergyChip(g, slot);
             ring.appendChild(chip);
         }
+        const colours = g.elements.join('+');
+        if (g.id === 'combo' && chip.dataset.elements !== colours) chip.style.cssText += buildComboStyle(g.elements);
+        chip.dataset.elements = colours;
         tickFabEnergyChip(chip, g.count, announce);
     });
 }
@@ -8753,9 +8767,8 @@ window.syncArenaFabEnergy = syncArenaFabEnergy;
 function createFabEnergyChip(group, slot) {
     const chip = document.createElement('span');
     const rad = FAB_ENERGY_ANGLES[slot] * Math.PI / 180;
-    const combo = group.elements.length > 1;
-    const fill = combo ? buildComboStyle(group.elements)
-        : group.elements.length ? `background:${getElementCssVar(group.elements[0])};` : '';
+    const combo = group.id === 'combo';
+    const fill = combo ? '' : group.elements.length ? `background:${getElementCssVar(group.elements[0])};` : '';
     chip.className = 'sn-fab-energy-chip'
         + (combo ? ' is-combo' : '')
         + (group.id === 'more' ? ' is-more' : '')
