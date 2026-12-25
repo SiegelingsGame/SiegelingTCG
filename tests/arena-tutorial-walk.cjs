@@ -242,6 +242,8 @@ const ACCESSOR = `active: function () { return ACTIVE; },
   fs.writeFileSync(`${SHOTS}/copy.txt`, copy.join('\n'));
   console.log('SEEN', seen.length, seen.join(' '));
   console.log('FINALE', JSON.stringify(finale));
+  // A lesson that skips itself never stalls, so ask for it by name.
+  if (seen.includes('t3-link-combo') && !seen.includes('t3-combo-chip')) stalls.push('t3-combo-chip:skipped');
   console.log('RESULT', JSON.stringify({ W, H, ADV, stalls, covers, stale, errors, seconds: Math.round((Date.now() - t0) / 1000) }));
   await browser.close();
   process.exit(stalls.length || covers.length || stale.length || errors.length || !finale ? 1 : 0);
