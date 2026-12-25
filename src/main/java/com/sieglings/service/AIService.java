@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
@@ -60,6 +62,9 @@ public class AIService {
 
         energyService.recalculateEnergy(state);
         state.captureSieglingSetupPlacementBonusFromEnergy(false);
+        if (isTutorialBoardFill(state)) {
+            state.ensureEnemySetupActions(PlacementService.MAX_BOARD_SIEGLINGS - state.countBoardSieglings(false));
+        }
 
         state.log("AI Setup phase.");
         // Setup phase: try to place Siegelings and cast spells
@@ -82,7 +87,7 @@ public class AIService {
             }
 
             boolean placedOne = false;
-            for (Card card : new ArrayList<>(state.getEnemy().getHand())) {
+            for (Card card : placementOrder(state)) {
                 if (!(card instanceof SieglingCard siegling)) continue;
 
                 if (!energyService.canAfford(state, false, siegling.getCostElement(), siegling.getCostAmount())) {
@@ -92,7 +97,9 @@ public class AIService {
                 List<int[]> placements = placementService.getLegalPlacements(state, false, siegling);
                 if (placements.isEmpty()) continue;
 
-                int[] chosen = pickPlacement(placements, siegling);
+                int[] chosen = needsTutorialSocket(state)
+                        ? bestSocketPlacement(state, placements, siegling)
+                        : pickPlacement(placements, siegling);
 
                 CardInstance existing = state.getAt(false, chosen[0], chosen[1]);
                 boolean evolutionPlacement = placementService.isEvolutionPlacement(state, false, chosen[0], chosen[1], siegling);
@@ -228,6 +235,44 @@ public class AIService {
             state.removeDeadSieglings();
             break; // Spring 1 trap per turn max
         }
+    }
+
+    /** Sockets the Dummy lights before round three, whose Deception lesson reads its energy. */
+    static final int TUTORIAL_SOCKETS = 3;
+
+    /**
+     * Round two of the tutorial: the Dummy fills its board, so that round three's
+     * Deception has real energy to read. Sockets rather than links, because a lit
+     * socket outlives the Siegeling that lit it and the student fights in between.
+     */
+    private boolean isTutorialBoardFill(GameState state) {
+        return state.isTutorialMatch() && state.getTurnNumber() == 2;
+    }
+
+    private boolean needsTutorialSocket(GameState state) {
+        return isTutorialBoardFill(state)
+                && state.getExternalSocketActivations(false).size() < TUTORIAL_SOCKETS;
+    }
+
+    /** Hand order, except that a Dummy short of sockets leads with the card that lights the most. */
+    private List<Card> placementOrder(GameState state) {
+        List<Card> order = new ArrayList<>(state.getEnemy().getHand());
+        if (needsTutorialSocket(state)) {
+            order.sort(Comparator.comparingInt((Card card) -> -mostNewSockets(state, card)));
+        }
+        return order;
+    }
+
+    private int mostNewSockets(GameState state, Card card) {
+        if (!(card instanceof SieglingCard siegling)) return 0;
+        return placementService.getLegalPlacements(state, false, siegling).stream()
+                .mapToInt(pos -> placementService.countNewSockets(state, false, pos[0], pos[1], siegling))
+                .max().orElse(0);
+    }
+
+    private int[] bestSocketPlacement(GameState state, List<int[]> placements, SieglingCard card) {
+        return Collections.max(placements, Comparator.comparingInt(
+                (int[] pos) -> placementService.countNewSockets(state, false, pos[0], pos[1], card)));
     }
 
     private int[] pickPlacement(List<int[]> placements, SieglingCard card) {

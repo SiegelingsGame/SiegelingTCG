@@ -239,6 +239,11 @@ public class GameState {
         }
     }
 
+    /** Tutorial only: lets the Dummy fill its board on the round the script needs it full. */
+    public void ensureEnemySetupActions(int actions) {
+        enemySetupEnergyPlacementBonus = Math.max(enemySetupEnergyPlacementBonus, actions - 1);
+    }
+
     public int getSieglingSetupActionsUsed(boolean isPlayer) {
         return isPlayer ? playerPlacementsThisTurn : enemyPlacementsThisTurn;
     }

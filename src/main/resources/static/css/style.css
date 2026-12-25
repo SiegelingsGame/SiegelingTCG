@@ -21340,7 +21340,7 @@ body.has-custom-art::before {
    player was told to read, so the message goes behind it. */
 body.arena-tutorial:has(.tut-layer:not(.hidden) .tut-card:not(.is-quiet)) :is(.sgl-toast-stack, .match-notice-toast) { z-index: 198; }
 .tut-layer:has(.tut-card:is([data-step-id="t3-trap"], [data-step-id="t3-claim"], [data-step-id="t3-wipe"],
-    [data-step-id="t3-knight"], [data-step-id="t3-summon"], [data-step-id="adv-cast-deception"], [data-step-id="adv-spend"],
+    [data-step-id="t2-knight"], [data-step-id="t3-knight"], [data-step-id="t3-summon"], [data-step-id="adv-cast-deception"], [data-step-id="adv-spend"],
     [data-step-id="leave"])) {
     z-index: 1390;
 }

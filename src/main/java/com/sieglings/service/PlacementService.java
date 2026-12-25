@@ -4,6 +4,7 @@ import com.sieglings.model.CardInstance;
 import com.sieglings.model.GameState;
 import com.sieglings.model.Notch;
 import com.sieglings.model.SieglingCard;
+import com.sieglings.model.enums.Element;
 import com.sieglings.model.enums.NotchDirection;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +22,7 @@ import java.util.Set;
 @Service
 public class PlacementService {
 
-    private static final int MAX_BOARD_SIEGLINGS = 5;
+    static final int MAX_BOARD_SIEGLINGS = 5;
 
     /**
      * Get all legal placement positions for the given player.
@@ -253,6 +254,19 @@ public class PlacementService {
             case BOTTOM -> row == 0 ? "outer-" + col : null;
             default -> null;
         };
+    }
+
+    /** How many sockets this card would light on that cell that are still dark for its side. */
+    int countNewSockets(GameState state, boolean isPlayer, int row, int col, SieglingCard candidate) {
+        Set<String> fresh = new HashSet<>();
+        for (Notch notch : candidate.getNotches()) {
+            String key = resolveExternalSocketKey(row, col, isPlayer, notch.direction());
+            if (key != null && notch.element() != Element.NEUTRAL
+                    && !state.getExternalSocketActivations(isPlayer).containsKey(key)) {
+                fresh.add(key);
+            }
+        }
+        return fresh.size();
     }
 
     private List<NotchDirection> getExternalSocketDirections(int row, int col, boolean isPlayer) {
