@@ -72,9 +72,9 @@ class AdvancedTutorialGameTest {
         }
         assertTrue(state.getPlayer().getFireEnergy() > 0);
         assertTrue(state.getPlayer().getEarthEnergy() > 0);
-        // The Dummy is only ever topped up to the Deception's requirement, never past it.
+        // The Dummy's own board makes the Deception's Ice; none of it is a gift.
         assertTrue(state.getEnemy().getIceEnergy() >= 3);
-        assertTrue(state.getEnemy().getTemporaryEnergyAdjustment(com.sieglings.model.enums.Element.ICE) <= 3);
+        assertEquals(0, state.getEnemy().getTemporaryEnergyAdjustment(com.sieglings.model.enums.Element.ICE));
     }
 
     @Test

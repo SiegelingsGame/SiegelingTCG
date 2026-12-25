@@ -1269,7 +1269,7 @@
         target: actionsTarget, recommend: actionsTarget,
         hint: 'Tap the <b>number</b> on your Knight',
         body: 'You get <b>1 action, plus 1 for each energy</b> you start Setup with. Placing, evolving or playing a card uses one. The energy itself stays.' +
-          '<span class="tut-p">The enemy counts the same way, so expect it to place several cards.</span>',
+          '<span class="tut-p">This round the Dummy gets enough extra actions to fill its board.</span>',
         skipIf: function () { return !mySetup(); },
         until: function () { return peekOpen() || mine() >= 2 || !mySetup(); } },
 
@@ -1313,8 +1313,7 @@
         highlight: function () { var cells = linkedCellSelectors(); return cells.length ? cells : ['#playerGrid']; },
         body: function () {
           return 'A link between the <b>same element</b> gives <b>1 energy</b> while both cards stand. You now have <b>' + playerEnergyTotal() +
-            '</b>. It stays there until you add <b>links or sockets</b>.' +
-            '<span class="tut-p">In this practice match the Dummy also gets <b>3 free Ice</b> every round, so your Deceptions always work.</span>';
+            '</b>. It stays there until you add <b>links or sockets</b>.';
         },
         skipIf: function () { return sameElementLinkCount() < 1; } },
 
@@ -1344,7 +1343,7 @@
       { id: 't2-end', round: 2, chapter: R2, title: 'Finish Setup', target: endTurnTarget, recommend: endTurnTarget, hint: endTurnHint,
         // The card that has just evolved is the thing to look at.
         avoid: function () { return playerCells().filter(function (p) { return evolved(p.card); }).map(function (p) { return playerCellSel(p.r, p.c); }); },
-        body: 'Now the enemy takes its actions. Then both teams fight.',
+        body: 'Now the Dummy fills its board. Then both teams fight.',
         skipIf: function () { return !mySetup(); },
         until: function () { return !mySetup(); } },
 
