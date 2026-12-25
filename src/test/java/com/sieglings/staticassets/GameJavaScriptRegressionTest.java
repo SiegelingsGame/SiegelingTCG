@@ -680,7 +680,7 @@ class GameJavaScriptRegressionTest {
         );
         assertTrue(
                 actionQueueScript.contains("function parseEffectCardFromLog")
-                        && actionQueueScript.contains("springs\\s+trap")
+                        && actionQueueScript.contains("springs\\s+(?:trap|Deception)")
                         && actionQueueScript.contains("effectElementForTarget(t.name"),
                 "Trap and spell damage must colour its border from the card's own element."
         );
@@ -2466,9 +2466,11 @@ class GameJavaScriptRegressionTest {
         );
 
         String rows = extractFunction(gameScript, "function renderEnergyElementRows(playerData)");
+        String sources = extractFunction(gameScript, "function getEnergySources(playerData, key)");
         assertTrue(
-                rows.contains("getOverchargeEnergyAmount(playerData, key)")
-                        && rows.contains("is-overcharged"),
+                sources.contains("getOverchargeEnergyAmount(playerData, key)")
+                        && rows.contains("getEnergySources(playerData, key)")
+                        && rows.contains("surge > 0 ? ' is-overcharged'"),
                 "Overcharged element rows must be marked so the breakdown explains the bigger pool."
         );
 
