@@ -10966,6 +10966,8 @@
     exitTutorial: function () {
       state.run = null; state.party = []; state.knightId = null; state.landView = null;
       state.setupStep = 'mode';
+      // The practice is behind them: open on the real run, not on Start Tutorial.
+      state.modePick = 'STANDARD';
       state.interactionResult = null;
       state.campMenu = null;
       updateRunMenu(false);

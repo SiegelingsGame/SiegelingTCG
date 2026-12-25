@@ -103,23 +103,25 @@ class SiegeAdvantageTutorialJavaScriptTest {
     }
 
     @Test
-    void speedLessonShipsTeamSpeedAdvantageAndACompleteKeyUnderFreshPins() throws IOException {
+    void speedLessonShipsTeamSpeedAndAdvantageUnderFreshPins() throws IOException {
         String tutorial = Files.readString(TUTORIAL_JS);
         String html = Files.readString(ADVENTURE_HTML);
 
         assertTrue(tutorial.contains("<b>Team Speed</b>"));
-        assertTrue(tutorial.contains("<b>Advantage key</b>"));
+        // The ten-row key is gone: each card prints its own rider while it is live,
+        // so the lesson points at the card instead of asking for memory work.
+        assertTrue(tutorial.contains("printed <b>on the card</b>"));
         assertTrue(tutorial.contains("fastest to slowest"));
 
         // The SiegeKnight lesson told the player to tap the plate and then walked
         // straight on, so the sheet it was describing never opened and the two
         // effects it named were never seen. It waits for the tap, and the lesson
         // that explains them rings the effect cards inside the sheet.
-        int passiveStart = tutorial.indexOf("{ id: 'passive', title: 'Passive and Ultimate',");
+        int passiveStart = tutorial.indexOf("{ id: 'passive', fight: true,");
         assertTrue(passiveStart >= 0, "The knight step must still exist.");
         int passiveEnd = tutorial.indexOf("{ id: 'passive-cards'", passiveStart);
         String passiveStep = tutorial.substring(passiveStart, passiveEnd);
-        int passiveCardsEnd = tutorial.indexOf("{ id: 'ap'", passiveEnd);
+        int passiveCardsEnd = tutorial.indexOf("{ id: '", passiveEnd + 8);
         String passiveCardsStep = tutorial.substring(passiveEnd, passiveCardsEnd);
         assertTrue(passiveStep.contains("'Tap your <b>SiegeKnight</b>'")
                         && passiveStep.contains("'Tap your <b>Knight</b>, then <b>SiegeKnight</b>'"),
@@ -141,6 +143,10 @@ class SiegeAdvantageTutorialJavaScriptTest {
                         && passiveCardsStep.contains("the <b>Ultimate</b>"),
                 "Both effects must be named from the knight data the sheet itself renders from, so the "
                         + "copy cannot name something the player is not looking at.");
+        // How a run is lost is part of meeting the Knight. The old practice run
+        // never said it, and its foes could not hurt him.
+        assertTrue(passiveStep.contains("At 0 HP the run ends") && tutorial.contains("function hitKnight("),
+                "The practice rules must match the engine: fallen Siegelings and direct hits cost the Knight HP.");
         // .um-effects is what adventure.js actually emits; a rename there would
         // leave the coach ringing nothing, silently.
         String adventureJs = Files.readString(Path.of("src/main/resources/static/js/adventure.js"));

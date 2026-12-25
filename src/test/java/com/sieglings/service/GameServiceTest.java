@@ -637,6 +637,50 @@ class GameServiceTest {
         assertEquals(0, player.getFireEnergy());
     }
 
+    /** A trap's number is energy the opponent must hold. Playing one takes nothing from either pool. */
+    @Test
+    void trapsReadTheOpponentsEnergyAndSpendNobodys() throws Exception {
+        TrapCard trap = new TrapCard("free-trap", "Free Trap", Element.FIRE, Rarity.COMMON, Element.FIRE, 3,
+                Ability.damage("Free Trap", "Deal 4 damage to the enemy player", TargetType.ENEMY_PLAYER, null, 0, 4));
+        PlacementService placementService = new PlacementService();
+        EnergyService energyService = new EnergyService(placementService);
+
+        for (boolean playerCasts : new boolean[] { true, false }) {
+            Player player = new Player("Player", true);
+            Player enemy = new Player("Enemy", false);
+            GameState state = new GameState();
+            state.setPlayer(player);
+            state.setEnemy(enemy);
+            state.setCurrentPhase(Phase.SETUP);
+            state.setPlayerTurn(playerCasts);
+            state.setFirstTurn(false);
+            player.setFireEnergy(4);
+            enemy.setFireEnergy(4);
+            Player caster = playerCasts ? player : enemy;
+            caster.getHand().add(trap);
+
+            if (playerCasts) {
+                GameService gameService = new GameService();
+                setField(gameService, "placementService", placementService);
+                setField(gameService, "energyService", energyService);
+                setField(gameService, "effectService", new EffectService());
+                gameService.castSpell(state, true, "free-trap", -1, -1);
+            } else {
+                AIService aiService = new AIService();
+                setField(aiService, "placementService", placementService);
+                setField(aiService, "energyService", energyService);
+                setField(aiService, "effectService", new EffectService());
+                var useTraps = AIService.class.getDeclaredMethod("aiUseTraps", GameState.class);
+                useTraps.setAccessible(true);
+                useTraps.invoke(aiService, state);
+            }
+
+            assertTrue(caster.getDiscard().contains(trap), "The trap should have been played.");
+            assertEquals(4, player.getFireEnergy(), "The trap must not spend the player's energy.");
+            assertEquals(4, enemy.getFireEnergy(), "The trap must not spend the opponent's energy.");
+        }
+    }
+
     @Test
     void aiActionCardsSpendSetupBudgetBeforeTryingTrap() throws Exception {
         AIService aiService = new AIService();

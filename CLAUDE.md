@@ -15,10 +15,10 @@ Siegelings TCG is a tactical elemental card game with two playable modes:
    *reciprocal link*), they connect and generate **elemental energy**; board-edge
    cells can instead anchor to perimeter **sockets** (left column LEFT, right
    column RIGHT, outer row TOP/BOTTOM). A mixed-element link makes one **combo**:
-   it counts as 1 energy of each of its elements for abilities, spells, and traps,
-   and as 1 toward the total energy count. Energy pays for spells, traps, and
-   battle abilities. Turn loop: DRAW → SETUP (place 1 Siegling max, cast
-   spells/traps, claim surviving Sieglings for temp energy) → BATTLE (all
+   it counts as 1 energy of each of its elements, and as 1 toward the total energy
+   count. Spells use energy up; battle abilities only need it to be there; traps
+   need the opponent to have it and cost nothing. Turn loop: DRAW → SETUP (place 1
+   Siegling max, cast spells/traps, claim surviving Sieglings for temp energy) → BATTLE (all
    Sieglings act in Speed order using per-ability energy-cost moves) → next
    round. Players have direct HP (50); defeated Sieglings deal rarity-based
    "bounty" damage to their owner. Sieglings have only Health, Speed, notches,

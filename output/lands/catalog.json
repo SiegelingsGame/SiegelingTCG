@@ -14,7 +14,7 @@
   "featureType" : "SMITH",
   "terrain" : "Cinder heat",
   "effect" : "FIRE Siegelings start battles with +1 Attack.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Fire Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Cinder Smith"
 }, {
   "id" : "ice",
@@ -32,7 +32,7 @@
   "featureType" : "REST",
   "terrain" : "Glacial cover",
   "effect" : "ICE Siegelings start battles with +5 Shield.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Ice Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Frozen Waystation"
 }, {
   "id" : "wind",
@@ -50,7 +50,7 @@
   "featureType" : "CARAVAN",
   "terrain" : "Tailwinds",
   "effect" : "WIND Siegelings gain +2 Speed for each battle.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Wind Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Sky Courier"
 }, {
   "id" : "earth",
@@ -68,7 +68,7 @@
   "featureType" : "REST",
   "terrain" : "Living roots",
   "effect" : "EARTH Siegelings recover 4 HP at battle start.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Earth Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Root Tender"
 }, {
   "id" : "water",
@@ -86,7 +86,7 @@
   "featureType" : "CARAVAN",
   "terrain" : "Healing tides",
   "effect" : "WATER Siegelings recover 4 HP at battle start.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Water Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Tide Salvager"
 }, {
   "id" : "electric",
@@ -104,7 +104,7 @@
   "featureType" : "EVENT",
   "terrain" : "Charged air",
   "effect" : "ELECTRIC Siegelings gain +2 Speed for each battle.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Electric Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Storm Chaser"
 }, {
   "id" : "metal",
@@ -122,7 +122,7 @@
   "featureType" : "SMITH",
   "terrain" : "Iron cover",
   "effect" : "METAL Siegelings start battles with +5 Shield.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Metal Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Foundry Keeper"
 }, {
   "id" : "shadow",
@@ -140,7 +140,7 @@
   "featureType" : "BROKER",
   "terrain" : "Hidden blades",
   "effect" : "SHADOW Siegelings start battles with +1 Attack.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Shadow Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Veiled Dealer"
 }, {
   "id" : "undead",
@@ -158,7 +158,7 @@
   "featureType" : "EVENT",
   "terrain" : "Grave shelter",
   "effect" : "UNDEAD Siegelings start battles with +5 Shield.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Undead Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Lantern Bearer"
 }, {
   "id" : "psychic",
@@ -176,7 +176,7 @@
   "featureType" : "EVENT",
   "terrain" : "Foresight",
   "effect" : "PSYCHIC Siegelings gain +2 Speed for each battle.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Psychic Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Dream Weaver"
 }, {
   "id" : "poison",
@@ -194,7 +194,7 @@
   "featureType" : "BROKER",
   "terrain" : "Venomous edge",
   "effect" : "POISON Siegelings start battles with +1 Attack.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Poison Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Fen Herbalist"
 }, {
   "id" : "light",
@@ -212,7 +212,7 @@
   "featureType" : "REST",
   "terrain" : "Restoring light",
   "effect" : "LIGHT Siegelings recover 4 HP at battle start.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Light Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Dawn Pilgrim"
 }, {
   "id" : "obsidian",
@@ -230,7 +230,7 @@
   "featureType" : "SMITH",
   "terrain" : "Rootfire",
   "effect" : "FIRE / EARTH Siegelings start battles with +1 Attack.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Fire and Earth Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Rootfire Artisan"
 }, {
   "id" : "aurora",
@@ -248,7 +248,7 @@
   "featureType" : "EVENT",
   "terrain" : "Aurora winds",
   "effect" : "ICE / WIND Siegelings gain +2 Speed for each battle.",
-  "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+  "encounters" : "Ice and Wind Siegelings turn up far more often as recruits, at brokers and as card prizes.",
   "eventTitle" : "The Aurora Watcher"
 }, {
   "id" : "relic",

@@ -86,7 +86,8 @@ Every Siegling has **notches** — directional colored dots on the card perimete
 When two adjacent cards' notches point at each other, they form a **reciprocal
 link** and generate **elemental energy**. Board-edge cells can instead anchor to
 perimeter **sockets** (left column LEFT, right column RIGHT, outer row TOP/BOTTOM).
-Energy pays for spells, traps and battle abilities. Handled by `EnergyService`
+Spells use energy up, battle abilities only need it to be there, and a trap needs the
+opponent to have it and costs its player nothing. Handled by `EnergyService`
 (links, sockets, combos) and `PlacementService` (legal cells, foundation network).
 
 ### Turn loop

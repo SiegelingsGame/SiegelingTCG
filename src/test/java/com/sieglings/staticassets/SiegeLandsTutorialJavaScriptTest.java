@@ -20,22 +20,32 @@ class SiegeLandsTutorialJavaScriptTest {
                         && tutorial.contains("effect: 'FIRE Siegelings start battles with +1 Attack.'"),
                 "the tutorial Land must use the same wire shape and production art as a real run");
 
+        // The first fight comes before the Land: a new player met seven panels about
+        // places before playing a card. The Land is taught before the first choice
+        // of road, which is where it starts to matter.
         int welcome = tutorial.indexOf("{ id: 'welcome'");
-        int land = tutorial.indexOf("{ id: 'land'");
+        int map = tutorial.indexOf("{ id: 'map'");
+        int fight = tutorial.indexOf("{ id: 'targeting'");
         int open = tutorial.indexOf("{ id: 'land-open'");
         int rules = tutorial.indexOf("{ id: 'land-rules'");
-        int change = tutorial.indexOf("{ id: 'land-change'");
-        int map = tutorial.indexOf("{ id: 'map'");
-        assertTrue(welcome < land && land < open && open < rules && rules < change && change < map,
-                "Lands must be taught before ordinary route navigation");
+        int fork = tutorial.indexOf("{ id: 'branch-1'");
+        assertTrue(welcome >= 0 && welcome < map && map < fight && fight < open && open < rules && rules < fork,
+                "Fight first, then the Land, then the first choice of road");
 
         assertTrue(tutorial.contains("target: '#mapLand'")
                         && tutorial.contains("until: function () { return !hidden('landModal'); }")
-                        && tutorial.contains("target: '.land-modal-card', avoid: '#landClose'")
+                        && tutorial.contains("target: '#landDetails .land-rule', avoid: '#landClose'")
                         && tutorial.contains("until: function () { return hidden('landModal'); }"),
                 "the coach must open and close the actual Land details panel instead of describing a mockup");
-        assertTrue(tutorial.contains("<b>Rare Lands</b>") && tutorial.contains("<b>Badlands</b>"),
-                "the boss transition lesson must name both later Land categories");
+        String panel = Files.readString(Path.of("src/main/resources/static/js/adventure.js"));
+        assertTrue(panel.contains("Rare lands and Badlands"),
+                "the Land panel the lesson opens must name both later Land categories (the Rift tip no longer does)");
+        assertTrue(tutorial.contains("avoid: ['#eventScreen .location-copy', '#eventChoices button']")
+                        && tutorial.contains("avoid: ['.inv-target-action', '#invParty > *']"),
+                "the event tip must stay off the story, and the bag tip off the Equip buttons");
+        assertTrue(tutorial.contains("['_draw', '_discard'].forEach")
+                        && tutorial.contains("['_hand'].forEach"),
+                "evolving swaps the cards in hand only, as SiegeContentService.upgradeHandCards does");
         assertTrue(tutorial.contains("type: 'RIFT'") && tutorial.contains("label: 'Rift'"),
                 "the tutorial map must place a Rift beside the cache");
         assertTrue(tutorial.contains("label: 'Buried Cache', next: [11]")
@@ -64,6 +74,21 @@ class SiegeLandsTutorialJavaScriptTest {
                 "the Rift location screen must offer step-through and travel-past");
         assertTrue(assetPin(html, "/js/adventure.js") >= 100,
                 "adventure.js must be cache-bumped with the Rift pass handler");
+    }
+
+    /** The practice run ends at a boss that is really fought, not at a closing slide. */
+    @Test
+    void practiceEndsWithARealBossFight() throws Exception {
+        String tutorial = Files.readString(Path.of("src/main/resources/static/js/siege-tutorial.js"));
+        int fight = tutorial.indexOf("{ id: 'boss-fight'");
+        int play = tutorial.indexOf("{ id: 'boss-play'");
+        int done = tutorial.indexOf("{ id: 'done'");
+        assertTrue(tutorial.contains("'The Siegelord'") && fight > 0 && fight < play && play < done,
+                "the boss is played, then the tutorial closes");
+        assertTrue(tutorial.substring(play, done).contains("flags.bossWon"),
+                "the end must wait for the boss to fall");
+        assertTrue(tutorial.contains("phase = 'LOST'"),
+                "a Knight at 0 HP must lose the fight here as it does in a real run");
     }
 
     /**

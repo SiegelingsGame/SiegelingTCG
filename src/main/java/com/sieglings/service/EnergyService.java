@@ -165,7 +165,7 @@ public class EnergyService {
 
     /**
      * Subtract energy from the player's current pool (does NOT recalculate from board).
-     * Used when casting spells/traps so the cost is deducted until the next phase restore.
+     * Used when casting spells so the cost is deducted until the next phase restore.
      */
     public void spendEnergy(GameState state, boolean isPlayer, Element costElement, int costAmount) {
         if (costElement == null || costAmount <= 0) return;

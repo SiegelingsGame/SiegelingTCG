@@ -1,33 +1,28 @@
+// Fast copy gate for the tutorials: no browser, no server.
+//   node tests/arena-tutorial-copy-check.cjs
 const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..', 'src', 'main');
+const read = (p) => readFileSync(path.join(root, p), 'utf8');
 
-const arenaSrc = readFileSync('/workspace/src/main/resources/static/js/arena-tutorial.js', 'utf8');
-const coachSrc = readFileSync('/workspace/src/main/resources/static/js/coach.js', 'utf8');
-const playHtml = readFileSync('/workspace/src/main/resources/static/play.html', 'utf8');
-const gameSrc = readFileSync('/workspace/src/main/java/com/sieglings/service/GameService.java', 'utf8');
-
+const arena = read('resources/static/js/arena-tutorial.js');
+const siege = read('resources/static/js/siege-tutorial.js');
+const coach = read('resources/static/js/coach.js');
+const engine = read('java/com/sieglings/service/GameService.java');
 const failures = [];
-if (!arenaSrc.includes('Advanced Tutorial')) failures.push('missing Advanced Tutorial offer');
-if (!arenaSrc.includes('buildAdvancedSteps')) failures.push('missing advanced steps builder');
-if (!arenaSrc.includes('Ashen Ward')) failures.push('advanced steps missing shield lesson');
-if (!arenaSrc.includes('Elemental afflictions')) failures.push('missing affliction lesson');
-if (!arenaSrc.includes('altLabel')) failures.push('finale missing altLabel');
-if (!coachSrc.includes('continueWith')) failures.push('coach missing continueWith');
-if (!coachSrc.includes('tut-alt')) failures.push('coach missing alt button');
-if (!coachSrc.includes('onAlt')) failures.push('coach missing onAlt');
-if (!gameSrc.includes('tutorial_ashen_ward')) failures.push('deck missing Ashen Ward injection');
-if (!gameSrc.includes('spell_fire_09')) failures.push('deck missing damage-boost Strategy');
-if (!gameSrc.includes('spell_earth_02')) failures.push('deck missing health-boost Strategy');
-if (!playHtml.includes('arena-tutorial.js?v=7')) failures.push('arena-tutorial pin not v=7');
-if (!playHtml.includes('coach.js?v=3')) failures.push('coach.js pin not v=3');
-if (!playHtml.includes('game.js?v=258')) failures.push('game.js pin not v=258');
-if (!arenaSrc.includes('scripted')) failures.push('mulligan tip missing scripted copy');
-if (!arenaSrc.includes('Pylook')) failures.push('mulligan tip missing Pylook practice card');
-if (!gameSrc.includes('TUTORIAL_SCRIPTED_MULLIGAN_INDEX')) failures.push('missing scripted mulligan index');
-if (!gameSrc.includes('ensureTutorialLessonOpeningHand')) failures.push('missing lesson-hand restore');
-if (arenaSrc.includes('face-down')) failures.push('still says face-down');
+const need = (ok, what) => { if (!ok) failures.push(what); };
 
-if (failures.length) {
-  console.error('CHECK FAILED', failures);
-  process.exit(1);
+// The Advanced match still exists, and the coach can chain and pause scripts.
+need(arena.includes('buildAdvancedSteps'), 'missing advanced steps builder');
+need(coach.includes('continueWith') && coach.includes('tut-alt') && coach.includes('onAlt'), 'coach lost its second-chapter button');
+need(coach.includes('askToLeave') && coach.includes('resume'), 'closing the coach must ask, and be reversible');
+// What the server deals into the tutorial match for these lessons.
+for (const id of ['tutorial_ashen_ward', 'spell_fire_09', 'spell_earth_02', 'TUTORIAL_SCRIPTED_MULLIGAN_INDEX', 'ensureTutorialLessonOpeningHand']) need(engine.includes(id), 'engine lost ' + id);
+// One name per thing: the words the cards and buttons use, not the old ones.
+const copy = (src) => src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+for (const [name, src] of [['arena', copy(arena)], ['siege', copy(siege)]]) {
+  for (const word of [/<b>Deception/, /<b>Strategy/, /bounty/i, /face-down/]) need(!word.test(src), `${name} copy still says ${word}`);
 }
-console.log('advanced tutorial checks passed');
+
+if (failures.length) { console.error('CHECK FAILED', failures); process.exit(1); }
+console.log('tutorial copy checks passed');

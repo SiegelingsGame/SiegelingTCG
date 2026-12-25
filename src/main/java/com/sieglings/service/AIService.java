@@ -223,8 +223,7 @@ public class AIService {
             state.getEnemy().getDiscard().add(card);
             state.log("AI springs trap " + trap.getName() + "!");
 
-            // Spend energy from pool (restores at next phase)
-            energyService.spendEnergy(state, false, trap.getCostElement(), trap.getCostAmount());
+            // The number is a trigger read off the player, not a price: nothing is spent.
             state.recordSieglingSetupActionConsumed(false);
             state.removeDeadSieglings();
             break; // Spring 1 trap per turn max

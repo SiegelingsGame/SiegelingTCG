@@ -33,7 +33,9 @@ ids.landingPlayBack.click();assert.equal(menuOpened,1);assert.equal(ids.landingS
 ids.ctaPlay.click();ids.landingPlayClose.click();assert.equal(ids.landingPlayTray.hidden,true);assert.ok(!classes.has('landing-play-open'));
 const tray=html.slice(html.indexOf('id="landingPlayTray"'),html.indexOf('<!-- ── Trailer modal'));
 assert.equal((tray.match(/class="landing-play-card /g)||[]).length,3);
-assert.equal((tray.match(/aria-label="[^"]+ tutorial"/g)||[]).length,3);
+assert.equal((tray.match(/aria-label="(Arena|Siege) tutorial"/g)||[]).length,2);
+// Adventure's button opens a short how-to-begin list, so it no longer says Tutorial.
+assert.equal((tray.match(/aria-label="Adventure first steps"/g)||[]).length,1);
 assert.ok(!/href="\/dominion"|href="\/home"/.test(tray));
 assert.match(tray,/href="\/siege\?tutorial=1"/);
 assert.match(css,/landing-play-open \.landing-play-tray/);

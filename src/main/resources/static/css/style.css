@@ -21399,49 +21399,29 @@ body.has-custom-art::before {
 .knight-tour-tip [data-next] { background: #80ffc1; color: #112238; font-weight: 700; }
 .knight-tour-tip .knight-tour-dismiss { position: absolute; top: 8px; right: 8px; padding: 0 6px; font-size: 20px; border: 0; background: transparent; }
 
-/* Cost lesson: separate highlights instead of one ring around the whole hand.
-   No blanket grey over the hand and board here — the coach's own `shade` marks
-   the cards that are out of play for the step and leaves the costed card lit,
-   where this rule darkened every card including the one being taught. */
-body:has(.tut-layer:not(.hidden) .tut-card[data-step-id="t2-cost"]) .tutorial-cost-card .hand-cost-badge {
-    filter: none;
-    opacity: 1;
-    box-shadow: 0 0 0 3px #80ffc1;
-}
-body:has(.tut-layer:not(.hidden) .tut-card[data-step-id="t2-cost"]) :is(#mobilePlayerEnergySummary, #playerEnergy) {
-    outline: 2px solid #80ffc1;
-    outline-offset: 4px;
-    border-radius: 4px;
-    background: #18382a;
-}
-
-/* Card-preview and Burn-sheet lessons stay above the drawer / effect sheet they
-   explain. Coach default z-index (200) sits under #drawerSelected (510) and under
-   .trainer-ability-overlay (1250), which buried the Burn / All Effects / damage tips
-   on phone portrait. */
-.tut-layer:has(.tut-card[data-step-id^="ashfall-"]),
-.tut-layer:has(.tut-card[data-step-id^="badge-"]),
-/* The Deception chapter runs with a card preview open: the close prompt points
-   AT the drawer, and the energy/set tips sit over it while the trap is up. */
-.tut-layer:has(.tut-card[data-step-id="t3-strategy-close"]),
-.tut-layer:has(.tut-card[data-step-id="t3-deception-energy"]),
-.tut-layer:has(.tut-card[data-step-id="t3-deception-set"]),
-.tut-layer:has(.tut-card[data-step-id="first-stack"]),
-.tut-layer:has(.tut-card[data-step-id="status"]),
-.tut-layer:has(.tut-card[data-step-id="preview-close"]),
-.tut-layer:has(.tut-card[data-step-id="damage"]),
-.tut-layer:has(.tut-card[data-step-id="kill"]) {
+/* Steps played through an open tray, and the two finales (which arrive with the
+   end screen), stay above what they explain. The coach's own z-index (200) sits
+   under #drawerSelected (510) and the end screen, which buried the tip. */
+/* A message lands where a tip may stand on a small phone. The tip is what the
+   player was told to read, so the message goes behind it. */
+body.arena-tutorial:has(.tut-layer:not(.hidden) .tut-card:not(.is-quiet)) :is(.sgl-toast-stack, .match-notice-toast) { z-index: 198; }
+.tut-layer:has(.tut-card:is([data-step-id="t3-trap"], [data-step-id="t3-claim"], [data-step-id="t3-wipe"],
+    [data-step-id="t3-knight"], [data-step-id="t3-summon"], [data-step-id="adv-cast-deception"], [data-step-id="adv-spend"],
+    [data-step-id="leave"])) {
     z-index: 1390;
 }
-
-/* Prefer the upper half for tips that teach a bottom sheet, so the card is not
-   crushed into the drawer / modal footer. */
-.tut-layer:has(.tut-card[data-step-id="badge-burn-sheet"]) .tut-card,
-.tut-layer:has(.tut-card[data-step-id="badge-all"]) .tut-card,
-.tut-layer:has(.tut-card[data-step-id="badge-all-browse"]) .tut-card,
-.tut-layer:has(.tut-card[data-step-id="badge-close"]) .tut-card {
-    top: max(12px, env(safe-area-inset-top, 0px) + 12px) !important;
-    bottom: auto !important;
+.tut-layer:has(.tut-card:is([data-step-id="done"], [data-step-id="adv-done"])) { z-index: 2010; }
+/* The opening hand stacks just under --sn-z, above everything here: the leave
+   prompt and the resume button were behind it, with the tutorial waiting on them. */
+body.mulligan-active .tut-layer:has(.tut-card[data-step-id="leave"]),
+body.mulligan-active .tut-resume { z-index: calc(var(--sn-z, 75) + 6); }
+/* A tray already covers the board, so a second shade only greys the card the
+   player was sent there to read. */
+body.arena-tutorial.arena-fab-tray-open .tut-dim { opacity: 0; }
+/* A phone on its side: messages go right under the bar, so a tip has the rest. */
+@media (orientation: landscape) and (max-height: 600px) {
+    body.arena-tutorial .sgl-toast-stack,
+    body.arena-tutorial .match-notice-toast { top: 46px; }
 }
 
 /* Active player-owned scenery replaces the legacy flat arena treatment.
@@ -23666,6 +23646,7 @@ body.arena-fab-tray-action #drawerMusic.is-fab-tray .hm-controls { gap: 26px; }
 .edx-pip.is-well { border-radius: 1.5px; transform: rotate(45deg) scale(0.85); }
 .edx-pip.is-passive { background: transparent; box-shadow: inset 0 0 0 2px var(--c, #ffc95a); }
 .edx-pip.is-surge { background: #ffe66f; box-shadow: 0 0 5px #ffe66f; }
+.edx-pip.is-extra { border-radius: 2px; background: #cbd6f5; box-shadow: none; }
 .edx-pip.is-combo { background: conic-gradient(var(--c, #ffc95a) 0 50%, #f4f0ff 50% 100%); }
 .edx-el.is-overcharged { border-color: rgba(255, 230, 111, 0.7); animation: overcharge-pulse 1.8s ease-in-out infinite; }
 .edx-empty { font-size: 12px; line-height: 1.35; color: rgba(230, 236, 255, 0.7); padding: 4px 2px; }
