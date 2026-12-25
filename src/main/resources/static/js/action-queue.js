@@ -1143,12 +1143,12 @@
         if (m) return { target: m[1].trim(), amount: null, affliction: 'WITHER' };
         return null;
     }
-    // "<Player> casts Fireball!" / "<Player> springs trap Snare!" — the only
+    // "<Player> casts Fireball!" / "<Player> springs Deception Snare!" — the only
     // place a spell or trap names itself. The damage line that follows names the
     // *ability*, so both are fed to the catalog lookup below.
     function parseEffectCardFromLog(line) {
         const text = stripLogPrefix(line);
-        let m = text.match(/^(.+?)\s+springs\s+trap\s+(.+?)[!.]?$/i);
+        let m = text.match(/^(.+?)\s+springs\s+(?:trap|Deception)\s+(.+?)[!.]?$/i);
         if (m) return { actor: m[1].trim(), name: m[2].trim(), kind: 'TRAP' };
         m = text.match(/^(.+?)\s+casts\s+(.+?)[!.]?$/i);
         if (m) return { actor: m[1].trim(), name: m[2].trim(), kind: 'SPELL' };

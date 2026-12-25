@@ -755,7 +755,7 @@ const STATUS_EFFECT_KEY = {
 };
 
 const STATUS_EFFECT_GROUPS = [
-    { id: 'buff', title: 'Buffs', blurb: 'Granted by abilities, spells and SiegeKnights.' },
+    { id: 'buff', title: 'Buffs', blurb: 'Granted by abilities, Strategies and SiegeKnights.' },
     { id: 'control', title: 'Control', blurb: 'Statuses that take a turn away.' },
     { id: 'matchup', title: 'Elemental Matchup', blurb: 'Shown while targeting an attack.' },
     { id: 'affliction', title: 'Elemental Afflictions', blurb: 'Stacking badges inflicted by elemental damage.' }
@@ -6393,8 +6393,8 @@ function openMatchDetail(index) {
             ${statRow('Turns', entry.turnNumber ?? '—')}
             ${statRow('SiegeKnight', entry.trainerName || '—')}
             ${statRow('Match Type', entry.matchType || '—')}
-            ${statRow('Spells Used', entry.spellsCast ?? 0)}
-            ${statRow('Traps Used', entry.trapsSprung ?? 0)}
+            ${statRow('Strategies Used', entry.spellsCast ?? 0)}
+            ${statRow('Deceptions Used', entry.trapsSprung ?? 0)}
             ${statRow('Siegelings Defeated', entry.siegelingsDefeated ?? 0)}
         </div>
         <div class="match-detail-log-title">Game Breakdown</div>
@@ -7262,7 +7262,7 @@ function getFocusedCardHints(card) {
             hints.push(`Open the Battle View (⚔) to preview the ${moveCount} move${moveCount === 1 ? '' : 's'} it can make once placed.`);
         }
     } else if (card.type === 'TRAP') {
-        hints.push('A trap works right away. Its number is energy your opponent must have, not you.');
+        hints.push('A Deception works right away. Its number is energy your opponent must have, not you.');
     } else if (card.costElement && card.costAmount > 0) {
         hints.push(`This costs ${card.costAmount} ${formatElementLabel(card.costElement)} to play.`);
     }
@@ -7690,7 +7690,7 @@ function getDesktopPreviewNote(card, lockReason) {
         return 'Siegeling battle actions resolve automatically in speed order during battle.';
     }
     if (card.type === 'TRAP') {
-        return 'A trap works right away. Its number is energy your opponent must have, not you.';
+        return 'A Deception works right away. Its number is energy your opponent must have, not you.';
     }
     if (card.requiredComboSize) {
         const comboLabel = card.requiredComboSignature
@@ -7987,7 +7987,7 @@ function renderLandscapeSpellUsePopup(card) {
 
     return `
         <section class="landscape-spell-use-popup" aria-label="Use ${escapeHtmlAttribute(card.name)}">
-            <div class="landscape-spell-use-kicker">${escapeHtml(playVerb)} ${escapeHtml(card.type || 'Spell')}</div>
+            <div class="landscape-spell-use-kicker">${escapeHtml(playVerb)} ${escapeHtml(card.type === 'TRAP' ? 'Deception' : 'Strategy')}</div>
             <div class="landscape-spell-use-title">${escapeHtml(card.name)}</div>
             <div class="landscape-spell-use-copy">${escapeHtml(summary)}</div>
             ${renderSpellPreviewConfirmation(card, 'landscape-spell-confirm')}
@@ -9125,8 +9125,8 @@ function renderGameOverOverlay() {
             <div class="game-over-tiles">
                 ${tile('⌛', endScreen.turns ?? gameState.turnNumber ?? 0, 'Turns')}
                 ${tile('⚔', stats.siegelingsDefeated, 'Defeated')}
-                ${tile('✦', stats.spellsCast, 'Spells')}
-                ${tile('◈', stats.trapsSprung, 'Traps')}
+                ${tile('✦', stats.spellsCast, 'Strategies')}
+                ${tile('◈', stats.trapsSprung, 'Deceptions')}
                 ${tile('⚡', stats.yourInternalEnergy, 'Internal')}
                 ${tile('✺', stats.yourExternalEnergy, 'External')}
             </div>`;
@@ -10697,19 +10697,88 @@ function getUsefulClaim(hand) {
     return null;
 }
 
+/** What the Knight's ability would do for the board right now, as "strike an
+ *  enemy" or "heal Cozycub". Empty when it cannot be used, or when it would do
+ *  nothing (healing a side with no wounds). */
+function getKnightHintAction() {
+    const ability = gameState?.player?.trainer?.active;
+    if (!canUseTrainerAbility() || !abilityHasAvailableTarget(ability)) return '';
+    const effect = String(ability.effectType || '').toLowerCase().replace(/^connected_allies_/, '');
+    const target = String(ability.targetType || '').toUpperCase();
+    // abilityHasAvailableTarget only checks targets the player picks.
+    if (/_ENEM(Y|IES)$/.test(target) && !boardHasTargets('enemy')) return '';
+    if (/_ALL(Y|IES)$/.test(target) && !boardHasTargets('ally')) return '';
+    const single = /^(SINGLE|RANDOM)_/.test(target);
+    const ally = single ? 'an ally' : 'your allies';
+    const enemy = single ? 'an enemy' : 'the enemy';
+    switch (effect) {
+        case 'damage':
+        case 'chain_damage':
+        case 'drain':
+            return `strike ${enemy}`;
+        case 'player_damage':
+            return 'strike your opponent';
+        case 'destroy':
+            return `destroy ${enemy}`;
+        case 'freeze':
+            return `freeze ${enemy}`;
+        case 'slow':
+        case 'speed_zero':
+            return `slow ${enemy}`;
+        case 'heal': {
+            const hurt = (gameState.playerBoard || []).flat().filter((c) => c && Number(c.hp) < Number(c.maxHp))
+                .sort((l, r) => l.hp / l.maxHp - r.hp / r.maxHp);
+            if (!hurt.length) return '';
+            return `heal ${single ? hurt[0].name : 'your allies'}`;
+        }
+        case 'shield':
+            return `shield ${ally}`;
+        case 'damage_boost':
+            return `power up ${ally}`;
+        case 'speed_boost':
+            return `speed up ${ally}`;
+        case 'overheal':
+        case 'health_boost':
+            return `toughen ${ally}`;
+        case 'draw':
+            return 'draw cards';
+        case 'energy_boost':
+            return 'gain energy';
+        default:
+            return ability.name ? `cast ${ability.name}` : '';
+    }
+}
+
+/** Setup's next step, most valuable first: grow the board (evolve, then
+ *  summon), then the free Knight ability, then cards that may be worth keeping. */
 function getSetupHint(left) {
     const hand = (gameState.player?.hand || []).filter(Boolean);
     const playable = hand.filter((card) => !getHandCardLockReason(card));
-    const evolution = playable.find((c) => c.type === 'SIEGLING' && c.evolvesFromId);
-    if (evolution) return { text: `Evolve ${evolution.evolvesFromName || 'your Siegeling'}: tap ${evolution.name}.` };
+    // Copies of one card are one choice, so they are named rather than counted.
+    const oneName = (cards) => (new Set(cards.map((c) => c.name)).size === 1 ? cards[0].name : '');
+
+    const evolutions = playable.filter((c) => c.type === 'SIEGLING' && c.evolvesFromId);
+    if (evolutions.length) {
+        const name = oneName(evolutions);
+        return { text: name
+            ? `Evolve ${evolutions[0].evolvesFromName || 'your Siegeling'} into ${name}. Tap its card.`
+            : `${evolutions.length} Siegelings ready to evolve. Tap one.` };
+    }
     const siegelings = playable.filter((c) => c.type === 'SIEGLING');
     if (left > 0 && siegelings.length) {
-        const which = siegelings.length === 1 ? siegelings[0].name : 'a Siegeling';
-        return { text: countBoardSieglings() ? `Place ${which} by a socket or a matching ally for energy.` : `Tap ${which} in your hand to place it.` };
+        const name = oneName(siegelings);
+        return { text: name ? `Summon ${name}. Tap its card.` : `${siegelings.length} Siegelings ready to summon. Tap one.` };
     }
-    const spells = playable.filter((c) => c.type !== 'SIEGLING');
-    if (spells.length) return { text: spells.length === 1 ? `Tap ${spells[0].name} to play it.` : `${spells.length} spells or traps ready. Tap one.` };
-    if (canUseTrainerAbility()) return { text: 'Use your Knight, or End Turn.', endTurn: true };
+    const knight = getKnightHintAction();
+    if (knight) return { text: `Use your Knight ability to ${knight}.` };
+    const cards = playable.filter((c) => c.type !== 'SIEGLING');
+    if (cards.length) {
+        const deceptions = cards.filter((c) => c.type === 'TRAP').length;
+        const kind = deceptions === 0 ? 'Strategies' : deceptions === cards.length ? 'Deceptions' : 'cards';
+        return { text: cards.length === 1
+            ? `1 ${deceptions ? 'Deception' : 'Strategy'} playable. Tap it or End Turn.`
+            : `${cards.length} ${kind} playable. Tap one or End Turn.` };
+    }
     const claim = getUsefulClaim(hand);
     if (claim) return { text: `Claim ${claim.cell.name} for energy to play ${claim.card.name}.` };
     // The second setup of a round leads straight into the fight.
@@ -10770,8 +10839,9 @@ function getArenaDockHint() {
             const left = Math.max(1, getRemainingBattleCards().filter((e) => e.mine && !e.frozen).length);
             return { lead: `${left} move${left === 1 ? '' : 's'} left`, text: getBattleMoveHint(gameState.pendingBattle) };
         }
-        return canUseTrainerAbility()
-            ? { lead: 'Knight ready', text: 'Use your Knight before the next move.' }
+        const knight = getKnightHintAction();
+        return knight
+            ? { lead: 'Knight ready', text: `Use your Knight ability to ${knight}.` }
             : { lead: '', text: 'Resolving battle in Speed order…' };
     }
     if (phase !== 'SETUP') return null;
@@ -10782,7 +10852,7 @@ function getArenaDockHint() {
 
     if (selectedHandIndex != null && selectedCard) {
         if (selectedCard.type === 'SIEGLING' && isPlacementBudgetLockedForCard(selectedCard)) {
-            return { lead, text: 'You can place more next turn. End Turn.' };
+            return { lead, text: 'You can summon more next turn. End Turn.' };
         }
         const lockReason = getHandCardLockReason(selectedCard);
         if (lockReason) return { lead, text: lockReason };
@@ -10791,7 +10861,7 @@ function getArenaDockHint() {
                 lead,
                 text: selectedCard.evolvesFromId
                     ? `Tap the glowing ${selectedCard.evolvesFromName || 'base'} to evolve it.`
-                    : `Tap a glowing slot to place ${selectedCard.name}.`
+                    : `Tap a glowing slot to summon ${selectedCard.name}.`
             };
         }
         // The preview no longer prints its own targeting note; it reads here.
@@ -20360,7 +20430,7 @@ function trayPreviewElementSigil(element, extraClass = '') {
 
 function renderTrayPreviewNameplate(card) {
     const element = trayPreviewElementKey(card);
-    const typeLabel = card.type === 'SIEGLING' ? 'Siegeling' : (card.type === 'TRAP' ? 'Trap' : 'Spell');
+    const typeLabel = card.type === 'SIEGLING' ? 'Siegeling' : (card.type === 'TRAP' ? 'Deception' : 'Strategy');
     const rarity = String(card.rarity || '').trim();
     const rarityCls = rarity ? ` rarity-${escapeHtmlAttribute(rarity.toLowerCase())}` : '';
     let html = `<div class="pv-nameplate pv-tray-only" style="--pv-el:${getElementColorForCard(element)}">`;

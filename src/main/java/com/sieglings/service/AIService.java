@@ -221,7 +221,7 @@ public class AIService {
             effectService.resolveAbility(state, trap.getAbility(), null, false, ttr, ttc, tdr, tdc);
             state.getEnemy().removeFromHand(card);
             state.getEnemy().getDiscard().add(card);
-            state.log("AI springs trap " + trap.getName() + "!");
+            state.log("AI springs Deception " + trap.getName() + "!");
 
             // The number is a trigger read off the player, not a price: nothing is spent.
             state.recordSieglingSetupActionConsumed(false);

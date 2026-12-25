@@ -680,7 +680,7 @@ class GameJavaScriptRegressionTest {
         );
         assertTrue(
                 actionQueueScript.contains("function parseEffectCardFromLog")
-                        && actionQueueScript.contains("springs\\s+trap")
+                        && actionQueueScript.contains("springs\\s+(?:trap|Deception)")
                         && actionQueueScript.contains("effectElementForTarget(t.name"),
                 "Trap and spell damage must colour its border from the card's own element."
         );

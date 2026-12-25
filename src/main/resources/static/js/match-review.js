@@ -33,7 +33,7 @@
     HIDDEN: ['#8f8ab8', '·', 'Never seen']
   };
   // Lines worth a star in the move list: the swings a player scrubs back to.
-  var KEY_LINE = /defeated|bounty|wins|win!|springs trap|fell in battle|forfeit|evolv|ultimate/i;
+  var KEY_LINE = /defeated|bounty|wins|win!|springs (?:trap|deception)|fell in battle|forfeit|evolv|ultimate/i;
 
   var overlay = null;
   var keyHandler = null;
