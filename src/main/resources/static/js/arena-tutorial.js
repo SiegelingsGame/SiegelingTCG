@@ -25,8 +25,6 @@
   /** Latched observations a single state snapshot cannot show, such as "round
    *  one's battle has been fought". */
   var seen = null;
-  /** Names that have stood on the player's side, to read the log by. */
-  var hadCard = {};
   var watchRaf = 0;
 
   /** game.js declares its state with `let`, which in a classic script is
@@ -114,6 +112,14 @@
   function splashUp() {
     var gate = window.SieglingsLoadingGate;
     try { return !!(gate && gate.isVisible && gate.isVisible()); } catch (e) { return false; }
+  }
+
+  /** A step whose tap has landed waits for the screen to finish showing it. The
+   *  coach reads `met` and stops asking in the meantime. */
+  function played(landed) {
+    var fn = function () { return (landed() && !presentationBusy()) || !mySetup(); };
+    fn.met = landed;
+    return fn;
   }
 
   function mine() { var g = gs(); return g ? boardCount(g.playerBoard) : 0; }
@@ -293,37 +299,51 @@
    *  prefers matching elements, so it would steer this lesson the wrong way,
    *  and with no mark at all the player had to work out the notch geometry
    *  alone (round two's Pylook is often gone by now, leaving one partner). */
-  function comboCell() {
+  function comboSpot() {
     var b = bridge();
     var card = b && b.selected ? b.selected() : null;
     var cells = (b && b.legalPlacements) ? (b.legalPlacements() || []) : [];
     var g = gs();
     var board = (g && g.playerBoard) || [];
     if (!card || !cells.length) return null;
-    var hit = null;
+    var best = null;
     cells.forEach(function (p) {
-      if (hit) return;
-      (card.notches || []).forEach(function (notch) {
-        if (hit || !notch || !notch.direction || !notch.element) return;
+      var mixed = (card.notches || []).some(function (notch) {
+        if (!notch || !notch.direction || !notch.element) return false;
         var mine = String(notch.element).toUpperCase();
-        if (mine === 'NEUTRAL') return;
+        if (mine === 'NEUTRAL') return false;
         var d = playerDelta(notch.direction);
         var nr = p[0] + d[0], nc = p[1] + d[1];
-        if (nr < 0 || nr > 2 || nc < 0 || nc > 2) return;
+        if (nr < 0 || nr > 2 || nc < 0 || nc > 2) return false;
         var neighbour = board[nr] && board[nr][nc];
-        if (!neighbour) return;
-        var wanted = OPPOSITE_DIR[notch.direction];
-        (neighbour.notches || []).forEach(function (n) {
-          if (hit || !n || n.direction !== wanted || !n.element) return;
+        return !!neighbour && (neighbour.notches || []).some(function (n) {
+          if (!n || n.direction !== OPPOSITE_DIR[notch.direction] || !n.element) return false;
           var theirs = String(n.element).toUpperCase();
-          if (theirs !== 'NEUTRAL' && theirs !== mine) hit = p;
+          return theirs !== 'NEUTRAL' && theirs !== mine;
         });
       });
+      if (!mixed) return;
+      // A cell that also lights a socket pays energy on the very tap that is
+      // meant to show a mixed link pays none, so it is the second choice.
+      var sockets = newSockets(card, p[0], p[1]);
+      if (!best || sockets < best.sockets) best = { r: p[0], c: p[1], sockets: sockets };
     });
-    if (!hit) return null;
-    var sel = '#playerGrid .board-cell[data-row="' + hit[0] + '"][data-col="' + hit[1] + '"]';
-    return visible(sel) ? sel : null;
+    return best;
   }
+  /** Sockets this card would light here that are not lit already. */
+  function newSockets(card, r, c) {
+    var g = gs(), lit = (g && g.playerCallWells) || {};
+    var key = { LEFT: 'left-' + r, RIGHT: 'right-' + r, BOTTOM: 'outer-' + c };
+    return (card.notches || []).filter(function (n) {
+      return n && socketScore({ notches: [n] }, r, c) > 0 && !lit[key[n.direction]];
+    }).length;
+  }
+  function comboCell() {
+    var p = comboSpot();
+    var sel = p && '#playerGrid .board-cell[data-row="' + p.r + '"][data-col="' + p.c + '"]';
+    return sel && visible(sel) ? sel : null;
+  }
+  function comboCellSocket() { var p = comboSpot(); return !!p && p.sockets > 0; }
 
   /** Fire in the pool — the claim lesson is about reaching Ashfall's cost of 3. */
   function fireEnergy() {
@@ -815,7 +835,13 @@
     // The enemy can finish a round before a frame ever samples its battle.
     if (turn() >= 2) seen.sawBattle = true;
     if (turn() >= 3) seen.sawBattle2 = true;
-    playerCells().forEach(function (p) { hadCard[p.card.name] = true; });
+    hand().forEach(function (c) { if (c && c.evolvesFromId) seen.evolutions[c.id] = true; });
+    // The board as it went into battle, for the tip that says who fell. Kept up
+    // through Setup: the first BATTLE snapshot can already hold a fast enemy's kill.
+    if (phase() === 'SETUP') {
+      seen.before = { turn: turn(), energy: playerEnergyTotal(),
+        cards: playerCells().map(function (p) { return { id: p.card.instanceId, name: p.card.name }; }) };
+    }
     // The bottom line quotes the open tip, which changes without a new state.
     var line = window.ArenaTutorial.dockHint();
     line = line ? line.text : '';
@@ -842,6 +868,8 @@
     });
     return out;
   }
+  /** Board cells do not say they are evolutions; the hand card did. */
+  function evolved(card) { return !!(seen && seen.evolutions[card.cardId]); }
   function playerCellSel(r, c) { return '#playerGrid .board-cell[data-row="' + r + '"][data-col="' + c + '"]'; }
 
   /** Your HP bar and theirs, whichever HUD is up. */
@@ -860,9 +888,24 @@
    * tap used to be its own step, or worse, no step — the ring stayed on a hand
    * card hidden behind the tray while the game waited for Choose Target.
    */
+  /** The enemy worth aiming a speed trick at is the fastest one. The ring used
+   *  to sit on whichever came first in the page, often the slowest. */
+  function speedAim(card) {
+    var kind = String((card && card.ability && card.ability.effectType) || '');
+    if (!/speed|slow|stun|freeze|root/i.test(kind)) return null;
+    var g = gs(), best = null;
+    ((g && g.enemyBoard) || []).forEach(function (row, r) {
+      (row || []).forEach(function (c, col) {
+        if (!c) return;
+        var sel = '#enemyGrid .board-cell.targetable[data-row="' + r + '"][data-col="' + col + '"]';
+        if (visible(sel) && (!best || Number(c.spd) > Number(best.card.spd))) best = { sel: sel, card: c };
+      });
+    });
+    return best;
+  }
   function playStage(card) {
     if (castControlLive()) return CAST_FLANK;
-    if (visible(AIM_ENEMY)) return AIM_ENEMY;
+    if (visible(AIM_ENEMY)) return (speedAim(card) || {}).sel || AIM_ENEMY;
     if (visible(AIM_ALLY)) return AIM_ALLY;
     if (selectedCardIs(card)) { var btn = firstOf2([CAST_BTNS]); if (btn) return btn; }
     // Some other tray (an empty preview, the menu) lies over the hand.
@@ -871,6 +914,8 @@
   function playStageHint(card) {
     var sel = playStage(card);
     if (sel === AIM_ENEMY) return 'Tap an <b>enemy</b>';
+    var fast = visible(AIM_ENEMY) && speedAim(card);
+    if (fast && sel === fast.sel) return 'Tap ' + b(fast.card.name) + ', the fastest';
     if (sel === AIM_ALLY) return 'Tap a <b>friend</b>';
     if (sel === CAST_FLANK || sel === CAST_BTNS) {
       var n = document.querySelector(sel);
@@ -925,7 +970,7 @@
     return playerCells().filter(function (p) {
       return p.card.element === 'FIRE' && visible(playerCellSel(p.r, p.c) + '.claimable') &&
         fire - linksAt(p.r, p.c) + 1 >= need;
-    }).sort(function (x, y) { return (x.card.evolvesFromId ? 1 : 0) - (y.card.evolvesFromId ? 1 : 0); })[0] || null;
+    }).sort(function (x, y) { return (evolved(x.card) ? 1 : 0) - (evolved(y.card) ? 1 : 0); })[0] || null;
   }
 
   /** A friend the Knight's heal would do something for. Asking for a heal on a
@@ -934,11 +979,31 @@
     return playerCells().filter(function (p) { return Number(p.card.hp) < Number(p.card.maxHp); })
       .sort(function (x, y) { return (y.card.maxHp - y.card.hp) - (x.card.maxHp - x.card.hp); })[0] || null;
   }
+  function knightHeal() {
+    var g = gs(), active = g && g.player && g.player.trainer && g.player.trainer.active;
+    return active && String(active.effectType || '').toLowerCase() === 'heal' ? Number(active.effectValue) || 0 : 0;
+  }
+  /** Not for a scratch either: a heal of 2 on a card missing 1 is half wasted. */
   function knightWorthUsing() {
     var g = gs();
-    var active = g && g.player && g.player.trainer && g.player.trainer.active;
-    if (!knightUsableNow() || !active) return false;
-    return String(active.effectType || '').toLowerCase() !== 'heal' || !!hurtFriend();
+    if (!knightUsableNow() || !(g.player.trainer.active)) return false;
+    var heal = knightHeal(), h = hurtFriend();
+    return !heal || (!!h && Number(h.card.maxHp) - Number(h.card.hp) >= heal);
+  }
+  /** The whole rule in two sentences, wherever it is first needed. */
+  function knightRule() {
+    var g = gs(), tr = (g && g.player && g.player.trainer) || {};
+    var heal = knightHeal();
+    return '<b>Knight ready</b> means ' + b(tr.name, 'your Knight') + ' can ' + (heal ? 'heal a friend for <b>' + heal + ' HP</b>' : 'use a power') +
+      ', ' + (tr.oncePerGame ? 'once per match' : 'once a round') + '. It uses <b>no action</b>.';
+  }
+  /** Taught once, in the first Setup where the help would not be wasted. */
+  function knightStep(id, round, chapter) {
+    return { id: id, round: round, chapter: chapter, title: 'Ask your Knight for help',
+      target: knightStage, recommend: knightStage, hint: knightStageHint,
+      body: function () { seen.knightTaught = true; return knightRule(); },
+      skipIf: function () { return !mySetup() || seen.knightTaught || !knightWorthUsing(); },
+      until: function () { return !knightUsableNow() || !mySetup(); } };
   }
   function knightStage() {
     if (castControlLive()) return CAST_FLANK;
@@ -988,10 +1053,19 @@
     var g = gs();
     var names = [];
     ((g && g.gameLog) || []).forEach(function (line) {
-      var m = /^(?:\[[^\]]*\]\s*)?(.+?) cannot find an ability it can afford/i.exec(String(line));
-      if (m) names.push(m[1]);
+      var m = /^\[Turn (\d+)[^\]]*\]\s*(.+?) cannot find an ability it can afford/i.exec(String(line));
+      if (m && Number(m[1]) === turn() - 1) names.push(m[2]);
     });
-    return names.filter(function (n) { return hadCard[n]; })[0] || '';
+    // Still standing: its notches are what the tip goes on to talk about.
+    var up = playerCells().map(function (p) { return p.card.name; });
+    return names.filter(function (n) { return up.indexOf(n) >= 0; })[0] || '';
+  }
+  /** One of yours that went into the last battle and did not come out. */
+  function fallenName() {
+    var was = seen.before;
+    if (!was || was.turn !== turn() - 1) return '';
+    var up = playerCells().map(function (p) { return p.card.instanceId; });
+    return (was.cards.filter(function (c) { return up.indexOf(c.id) < 0; })[0] || {}).name || '';
   }
 
   /** The placed Siegeling's socket and the notch in hand that will reach it, so
@@ -1085,7 +1159,7 @@
         highlight: ['#playerHand .hand-card.selected'],
         tags: notchTags,
         hint: 'Tap the <b>bright cell</b>',
-        body: 'The coloured gem on a card’s edge is a <b>notch</b>. The dots round the board are <b>sockets</b>. A notch that points at a socket gives you <b>1 energy</b>.',
+        body: 'A dot <b>with a symbol</b> on a card’s edge is a <b>notch</b>. Plain dots do nothing. The dots round the board are <b>sockets</b>. A notch that points at a socket gives you <b>1 energy</b>.',
         until: function () { return mine() > 0 || !mySetup(); } },
 
       { id: 'energy', chapter: R1, title: function () { return playerEnergyTotal() > 0 ? 'You made energy' : 'No energy yet'; },
@@ -1114,9 +1188,14 @@
 
       { id: 'first-choose', round: 1, chapter: R1, title: function () { return ((actingCard() || {}).name || 'Your Siegeling') + ' is up'; },
         target: movesTarget, recommend: firstHitButton,
-        lock: function () { return firstHitButton() ? MOVE_BTNS : null; },
+        // Ringed, not locked: a locked plate turns grey, which reads as "not enough energy".
         hint: function () { var m = firstHit(); return 'Tap ' + b(m && m.name, 'a move'); },
-        body: 'In battle the <b>fastest</b> Siegeling acts first, whoever owns it. These are its moves. A <b>grey</b> move needs more energy than you have. <b>Moves never use energy up</b>, so use your best one every round.',
+        body: function () {
+          var g = gs(), moves = (g && g.pendingBattle && g.pendingBattle.abilities) || [];
+          var grey = moves.some(function (a) { return a && !a.affordable && !a.fromPrintedPassive; });
+          return 'In battle the <b>fastest</b> Siegeling acts first, whoever owns it. You win ties.' +
+            (grey ? ' A <b>grey</b> move needs more energy than you have.' : '') + ' <b>Moves never use energy up</b>, so use your best one every round.';
+        },
         skipIf: function () { return !actingCard(); },
         until: function () { return battleTargeting() || !actingCard() || phase() !== 'BATTLE'; } },
 
@@ -1182,7 +1261,8 @@
         highlight: function () { var cells = linkedCellSelectors(); return cells.length ? cells : ['#playerGrid']; },
         body: function () {
           return 'A link between the <b>same element</b> gives <b>1 energy</b> while both cards stand. You now have <b>' + playerEnergyTotal() +
-            '</b>. It does not grow by itself each round: <b>more links and sockets</b> make more energy.';
+            '</b>. It stays there until you add <b>links or sockets</b>.' +
+            '<span class="tut-p">In this practice match the Dummy also gets <b>3 free Ice</b> every round, so your traps always work.</span>';
         },
         skipIf: function () { return sameElementLinkCount() < 1; } },
 
@@ -1207,8 +1287,12 @@
         skipIf: function () { return !evolutionPlayable() || !selectedIsEvolution(); },
         until: function () { return !evolutionInHand() || !selectedIsEvolution() || !mySetup(); } },
 
+      knightStep('t2-knight', 2, R2),
+
       { id: 't2-end', round: 2, chapter: R2, title: 'Finish Setup', target: endTurnTarget, recommend: endTurnTarget, hint: endTurnHint,
-        body: 'That is your Setup. Now the enemy takes its actions. Then both teams fight, fastest first.',
+        // The card that has just evolved is the thing to look at.
+        avoid: function () { return playerCells().filter(function (p) { return evolved(p.card); }).map(function (p) { return playerCellSel(p.r, p.c); }); },
+        body: 'Now the enemy takes its actions. Then both teams fight.',
         skipIf: function () { return !mySetup(); },
         until: function () { return !mySetup(); } },
 
@@ -1223,11 +1307,18 @@
       { id: 'gate-t3', hint: battleLine,
         gate: function () { return turn() >= 3 && seen.sawBattle2; } },
 
-      { id: 'skipped', chapter: R3, title: function () { return 'Why ' + skippedName() + ' did not act'; },
+      // What the last battle did to the player's own side, whichever it was. A
+      // fallen Siegeling matters more than a skipped turn, and saying that a
+      // dead one's notches still make energy was simply wrong.
+      { id: 'after-battle', chapter: R3,
+        title: function () { var f = fallenName(); return f ? f + ' fell' : 'Why ' + skippedName() + ' did not act'; },
         body: function () {
-          return b(skippedName()) + ' had no move it could use, so its turn was <b>skipped</b>. That is normal for some Siegelings. Its notches still make energy for the rest.';
+          var f = fallenName(), now = playerEnergyTotal(), was = seen.before ? seen.before.energy : now;
+          if (!f) return b(skippedName()) + ' had no move it could use, so its turn was <b>skipped</b>. Its notches still make energy for the rest.';
+          return 'It cost you Siege damage, so you are at <b>' + hp('player') + ' HP</b>.' +
+            (now < was ? ' Its links went dark too: your energy fell from <b>' + was + '</b> to <b>' + now + '</b>. Sockets it touched stay lit.' : '');
         },
-        skipIf: function () { return !skippedName(); } },
+        skipIf: function () { return !fallenName() && !skippedName(); } },
 
       // ---- Round 3 ---------------------------------------------------------
       { id: 't3-draw', round: 3, chapter: R3, title: 'Round 3', target: '#btnDraw', recommend: '#btnDraw', hint: 'Tap <b>Draw</b>',
@@ -1252,7 +1343,10 @@
         recommend: function () { return comboCell() || linkCell(); },
         lock: '#playerGrid .board-cell.legal',
         hint: 'Tap the <b>bright cell</b>',
-        body: 'Linking two <b>different</b> elements gives no energy. It gives a <b>combo point</b> instead. Some strong spells ask for combo points, and say so on the card.',
+        body: function () {
+          return 'A link between two <b>different</b> elements gives no energy. It gives a <b>combo point</b>, which some strong spells ask for.' +
+            (comboCellSocket() ? ' This cell also lights a <b>socket</b>: 1 energy.' : '');
+        },
         skipIf: function () { return !mySetup() || selectedType() !== 'SIEGLING' || comboCount() > 0; },
         until: function () { return comboCount() > 0 || selectedType() !== 'SIEGLING' || !mySetup(); } },
 
@@ -1264,7 +1358,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'A <b>trap</b> works <b>right away</b>. Its number is energy the <b>enemy</b> must have, not you. ' + b(t.name, 'This one') + ' needs them to have <b>' +
+          return 'A <b>trap</b> works <b>right away</b> and costs <b>nobody</b> energy. The enemy only has to <b>have</b> the number on it. ' + b(t.name, 'This one') + ' asks for <b>' +
             (Number(t.trapBucketAmount) || 0) + ' ' + word(t.trapBucketElement) + '</b>. They have <b>' + enemyPoolFor(t.trapBucketElement) + '</b>.';
         },
         // Not when it would eat the action Ashfall needs: that is this round's point.
@@ -1295,7 +1389,9 @@
         skipIf: function () { return !mySetup() || !ashfallCard() || fireEnergy() < ashfallCost() || actsRemaining() < 1 || theirs() === 0; },
         // The board emptying is the SERVER's answer; the knockouts and the Siege
         // Damage are still playing out on screen for a second or two after it.
-        until: function () { return ((theirs() === 0 || !ashfallCard()) && !presentationBusy()) || !mySetup(); } },
+        // `met` turns the tip into "Watch" for those seconds: it used to go on
+        // asking for a card that had left the hand.
+        until: played(function () { return theirs() === 0 || !ashfallCard(); }) },
 
       // An empty board takes every hit on the player's HP, and a claim plus a
       // spell can leave exactly that.
@@ -1309,23 +1405,12 @@
         skipIf: function () { return !mySetup() || mine() >= 3 || actsRemaining() < 1 || !placeableSieglingInHand(); },
         until: function () { return actsRemaining() < 1 || !placeableSieglingInHand() || !mySetup(); } },
 
-      // The active comes back each round for this Knight, costs no action, and
-      // cannot be used in round one by whoever goes first.
-      { id: 't3-knight', round: 3, chapter: R3, title: 'Ask your Knight for help',
-        target: knightStage, recommend: knightStage, hint: knightStageHint,
-        body: function () {
-          var h = hurtFriend(), g = gs();
-          var tr = (g && g.player && g.player.trainer) || {};
-          return b(tr.name, 'Your Knight') + (tr.oncePerGame ? ' can help <b>once per match</b>' : ' can help <b>once each round</b>, from round 2 on') +
-            '. It uses <b>no action</b>. ' + (h ? b(h.card.name) + ' is hurt, so now is a good time.' : '');
-        },
-        skipIf: function () { return !mySetup() || !knightWorthUsing(); },
-        until: function () { return !knightUsableNow() || !mySetup(); } },
+      knightStep('t3-knight', 3, R3),
 
       { id: 't3-end', round: 3, chapter: R3, title: 'Finish Setup', target: endTurnTarget, recommend: endTurnTarget, hint: endTurnHint,
         body: function () {
           return theirs() === 0
-            ? 'Their board is empty. Every enemy that is still missing when you attack means your hits land on <b>their HP</b>.'
+            ? 'Their board is empty. If they cannot refill it, your hits land on <b>their HP</b>.'
             : 'End your turn, then fight the battle.';
         },
         skipIf: function () { return !mySetup(); },
@@ -1338,8 +1423,8 @@
       { id: 'free', chapter: 'Your turn', title: 'Now win it yourself',
         target: function () { return firstOf2(['#arenaDockHint']); },
         body: function () {
-          return 'Enemy: <b>' + hp('enemy') + ' HP</b>. You: <b>' + hp('player') + ' HP</b>. You know all the rules you need. The ' + adviceWord() + ' keeps suggesting a next move. Follow it, or try your own plan.' +
-            '<span class="tut-p">Want more? Tap your <b>Knight’s round face</b> for Hints, Energy and the Log.</span>';
+          return 'Enemy: <b>' + hp('enemy') + ' HP</b>. You: <b>' + hp('player') + ' HP</b>. The ' + adviceWord() + ' keeps suggesting a next move. Follow it, or try your own plan.' +
+            '<span class="tut-p">' + (seen.knightTaught ? '' : knightRule() + ' ') + 'Tap your <b>Knight’s round face</b> for Hints, Energy and the Log.</span>';
         },
         skipIf: ended },
       { id: 'free-play', quiet: true, title: 'Your match',
@@ -1404,15 +1489,15 @@
 
       { id: 'adv-shield', chapter: SETUP, title: 'Shields and badges',
         target: function () { var p = shieldCell(); return p ? playerCellSel(p.r, p.c) : '#playerGrid'; },
-        body: 'The small badges on a card are its <b>effects</b>. This one has a <b>Shield</b>: it takes the damage before HP does. <b>Burn</b> costs 1 HP a stack when its owner’s next Setup starts, then it is gone.' +
+        body: 'The small badges on a card are its <b>effects</b>. This one has a <b>Shield</b>: it takes the damage before HP does. <b>Burn</b> costs 1 HP a stack at its owner’s next Setup. <b>Chill</b> slows a card, and enough of it <b>freezes</b> the card for a battle.' +
           '<span class="tut-p">Tap any card to read its badges.</span>',
         skipIf: function () { return !shieldCell(); } },
 
       { id: 'adv-energy', chapter: SETUP, title: 'Read your energy', target: myEnergyTarget,
         body: function () {
-          return 'Five linked Siegelings give you <b>' + playerEnergyTotal() + ' energy</b>, so <b>' + actsRemaining() + ' actions</b>.' +
-            (comboCount() ? ' You also have a <b>' + (comboNames() || 'mixed') + '</b> combo point. Spells marked <b>Combo</b> need one like it instead of energy.' : '') +
-            '<span class="tut-p">Lose a linked Siegeling and its links go dark. Its sockets stay lit.</span>';
+          return 'Your <b>links and sockets</b> make <b>' + playerEnergyTotal() + ' energy</b>, so <b>' + actsRemaining() + ' actions</b>.' +
+            (comboCount() ? ' You also have a combo point: <b>' + (comboNames() || 'mixed') + '</b>. Spells marked <b>Combo</b> need one like it instead of energy.' : '') +
+            '<span class="tut-p">Lose a Siegeling and its links go dark. Its sockets stay lit.</span>';
         } },
 
       { id: 'adv-cast-deception', chapter: SETUP, title: 'Open with the trap', live: true,
@@ -1423,7 +1508,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'Traps read the <b>enemy’s</b> energy, so they get better as the enemy grows. They hold <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this trap') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
+          return 'Traps read the <b>enemy’s</b> energy and cost nobody any, so they are always worth it. The Dummy holds <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this trap') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
         },
         skipIf: function () { return !mySetup() || !trapTriggerMet(); },
         until: function () { return !trapCardInHand() || !mySetup(); } },
@@ -1431,7 +1516,10 @@
       { id: 'adv-spend', chapter: SETUP, title: 'Use what you have', live: true, noshade: true,
         target: function () { var c = readyCard(); return c ? playStage(c) || '#playerHand' : endTurnTarget(); },
         recommend: function () { var c = readyCard(); return c ? playStage(c) : endTurnTarget(); },
-        highlight: function () { var c = readyCard(); return c && playStage(c) === handCardTarget(c) ? ['#playerHand', '#handTray'] : null; },
+        highlight: function () { var c = readyCard(); return visible(AIM_ENEMY) ? targetableHighlight() : c && playStage(c) === handCardTarget(c) ? ['#playerHand', '#handTray'] : null; },
+        // A card opened while the last one is still resolving shows no Play
+        // button at all, only a way to close it again.
+        wait: function () { return presentationBusy() && !visible(AIM_ENEMY) && !visible(AIM_ALLY); }, waitLock: HAND_CARDS,
         hint: function () { var c = readyCard(); return c ? playStage(c) === handCardTarget(c) ? adviceFor(c) + ', or <b>End Turn</b>' : playStageHint(c) : endTurnHint(); },
         body: function () {
           return readyCard()
@@ -1446,7 +1534,7 @@
 
       { id: 'adv-moves', chapter: FIGHT, title: 'Pick your fights', target: movesTarget,
         body: 'Finish a hurt enemy before starting on a fresh one: a fallen Siegeling cannot hit back, costs its owner HP and breaks its links. Go for <b>Weak</b> enemies, and hit a <b>row</b> when it is full.' +
-          '<span class="tut-p">Never leave energy “for later”. Moves do not use it up.</span>',
+          '<span class="tut-p">Moves do not use energy up, so use the strongest one you can.</span>',
         skipIf: function () { return !actingCard(); } },
 
       { id: 'adv-free', chapter: 'Your turn', title: 'Finish the match', target: FAB,
@@ -1462,7 +1550,7 @@
         title: function () { return won() ? 'You won!' : 'Good fight'; },
         body: function () {
           return (won() ? 'That was a full match, played your way.' : 'The Dummy got you this time. The plan still holds:') +
-            '<ul class="tut-recap"><li>Play your cheap cards, keep energy for strong moves.</li><li>Finish hurt enemies first.</li>' +
+            '<ul class="tut-recap"><li>Play free cards first. Pay for a spell only if it beats the moves it weakens.</li><li>Finish hurt enemies first.</li>' +
             '<li>Protect the Siegelings that hold your links.</li></ul>You are ready for a real match.';
         } }
     ];
@@ -1500,8 +1588,7 @@
     if (ACTIVE || !window.TutorialCoach) return;
     if (window.TutorialCoach.active()) return;
     ACTIVE = true;
-    seen = { sawBattle: false, sawBattle2: false };
-    hadCard = {};
+    seen = { sawBattle: false, sawBattle2: false, evolutions: {} };
     watchRaf = window.requestAnimationFrame(watch);
     steps = stepsFn();
     window.TutorialCoach.start({

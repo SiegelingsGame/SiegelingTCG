@@ -37,8 +37,15 @@ class SiegeLandsTutorialJavaScriptTest {
                         && tutorial.contains("target: '#landDetails .land-rule', avoid: '#landClose'")
                         && tutorial.contains("until: function () { return hidden('landModal'); }"),
                 "the coach must open and close the actual Land details panel instead of describing a mockup");
-        assertTrue(tutorial.contains("<b>Rare Lands</b>") && tutorial.contains("<b>Badlands</b>"),
-                "the Land-changing lesson must name both later Land categories");
+        String panel = Files.readString(Path.of("src/main/resources/static/js/adventure.js"));
+        assertTrue(panel.contains("Rare lands and Badlands"),
+                "the Land panel the lesson opens must name both later Land categories (the Rift tip no longer does)");
+        assertTrue(tutorial.contains("avoid: ['#eventScreen .location-copy', '#eventChoices button']")
+                        && tutorial.contains("avoid: ['.inv-target-action', '#invParty > *']"),
+                "the event tip must stay off the story, and the bag tip off the Equip buttons");
+        assertTrue(tutorial.contains("['_draw', '_discard'].forEach")
+                        && tutorial.contains("['_hand'].forEach"),
+                "evolving swaps the cards in hand only, as SiegeContentService.upgradeHandCards does");
         assertTrue(tutorial.contains("type: 'RIFT'") && tutorial.contains("label: 'Rift'"),
                 "the tutorial map must place a Rift beside the cache");
         assertTrue(tutorial.contains("label: 'Buried Cache', next: [11]")

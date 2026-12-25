@@ -392,3 +392,21 @@ Every half, wrong and unknown answer now has a tip, except the trap taking your 
 5. The practice Shellpack shows "3 dmg" and, below it, "Deal 1 damage to 1 enemy".
 6. `SiegeLandTest` fails at random, about one run in seven.
 7. `CLAUDE.md` is out of date on evolving (it costs an action) and on weaknesses.
+
+---
+
+## Round 3 (built, not scored)
+
+Written by the loop's coordinator from the diff and the check results, because the owner stopped the loop before Sundile reported.
+
+| Cacty's "needed" point | What changed |
+|---|---|
+| Enemy energy grows | Cause: `GameService` gives the practice Dummy 3 Ice every round from round 2, in tutorial matches only, so the trap lesson works. The "Linked" tip says so and the Energy screen lists it as "extra" |
+| Knight never taught | One step, in round 2 or 3 when the help is not wasted, or a line in "Now win it yourself" |
+| "Why Pylook did not act" after Pylook fell | The tip now says the Siegeling fell, the HP it cost and the energy lost |
+| "Cast Ashfall" stale after casting | Tips switch to "Watch what happens" once the tap has landed |
+| Which dots are notches | "A dot with a symbol is a notch. Plain dots do nothing" |
+| Combo step also gave energy | Prefers a cell without a socket; if there is none, says the socket gives 1 |
+| Event tip covers the story | Shorter, and kept off the story |
+| Evolving replaced an upgraded card | The boss tip warns of it, and the smith tip names a Siegeling that never evolves |
+| Bag tip covers Equip buttons | Kept off them, and the next one is outlined |

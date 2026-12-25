@@ -185,6 +185,15 @@
   .tut-body{font-size:12.5px;}
   .tut-adv-key{font-size:9.5px; gap:2px 6px;}
 }
+/* The smallest upright phones: the chapter line goes, so a tip can stand clear
+   of the card or panel it is about. */
+@media (orientation: portrait) and (max-height: 600px){
+  .tut-card:not(.is-finale) .tut-kicker{display:none;}
+  .tut-card:not(.is-hint) .tut-head{position:absolute; top:11px; right:13px;}
+  .tut-title{margin:0 28px 4px 0;}
+  .tut-body{line-height:1.42;}
+  .tut-foot{margin-top:7px;}
+}
 /* Phone landscape — the same breakpoint isPhoneLandscape() uses, so the coach
    agrees with the map and battle screens about when the phone is on its side.
    A 420px card in a ~400px-tall viewport is half the screen; here there is
@@ -196,6 +205,8 @@
     width:min(330px, 36vw);
     padding:9px 14px 8px; border-radius:10px;
   }
+  /* These two are read beside their tip, and only this much room is beside them. */
+  .tut-card[data-step-id="land-rules"]:not(.is-hint), .tut-card[data-step-id="smith-a"]:not(.is-hint){width:198px;}
   .tut-kicker{font-size:9.5px;}
   .tut-title{font-size:14.5px; margin:1px 0 3px;}
   .tut-body{font-size:12px; line-height:1.4;}

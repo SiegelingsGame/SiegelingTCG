@@ -102,8 +102,8 @@ class TutorialRuleParityTest {
 
         // A trap's number is read off the OTHER side, the way EnergyService.canTriggerTrap does.
         String trap = step(tutorial, "t3-trap");
-        assertTrue(trap.contains("works <b>right away</b>") && trap.contains("energy the <b>enemy</b> must have, not you"),
-                "A trap resolves when it is played and asks for the enemy's energy.");
+        assertTrue(trap.contains("works <b>right away</b>") && trap.contains("costs <b>nobody</b> energy") && trap.contains("The enemy only has to <b>have</b>"),
+                "A trap resolves when it is played, costs nobody energy, and only asks that the enemy has some.");
         assertTrue(trap.contains("!trapTriggerMet()")
                         && tutorial.contains("return need <= 0 || enemyPoolFor(t.trapBucketElement) >= need;"),
                 "The trap step must be skipped when the server would refuse the trap.");
@@ -190,7 +190,9 @@ class TutorialRuleParityTest {
         String wipe = step(tutorial, "t3-wipe");
         assertTrue(wipe.contains("lock: HAND_CARDS, lockAll: true,") && !wipe.contains("CAST_BTNS") && !wipe.contains("HAND_LOCKED"),
                 "The cast step shuts the hand but never the Cast control.");
-        assertTrue(wipe.contains("theirs() === 0") && wipe.contains("!presentationBusy()")
+        assertTrue(wipe.contains("theirs() === 0") && wipe.contains("until: played(")
+                        && tutorial.contains("(landed() && !presentationBusy()) || !mySetup()")
+                        && tutorial.contains("fn.met = landed;")
                         && tutorial.contains("q.isPresentationBusy && q.isPresentationBusy()"),
                 "The cast step must outlast the knockouts, not just the state change that starts them.");
         assertTrue(step(tutorial, "t3-summon").contains("!placeableSieglingInHand()")
@@ -221,11 +223,20 @@ class TutorialRuleParityTest {
                 "Each round's steps must wait for that round.");
         // Every step that waits inside Setup gives the wait up when Setup ends.
         for (String id : new String[]{"pick", "place", "endturn", "t2-pick", "t2-place", "t2-evolve", "t2-evolve-place", "t2-end",
-                "t3-pick", "t3-link-combo", "t3-trap", "t3-claim", "t3-wipe", "t3-summon", "t3-knight", "t3-end"}) {
+                "t3-pick", "t3-link-combo", "t3-trap", "t3-claim", "t3-wipe", "t3-summon", "t3-end"}) {
             String body = step(tutorial, id);
-            assertTrue(body.contains("until:") && body.substring(body.indexOf("until:")).contains("!mySetup()"),
+            String until = body.contains("until:") ? body.substring(body.indexOf("until:")) : "";
+            // played() ends in "|| !mySetup()" itself, asserted with the cast step above.
+            assertTrue(until.contains("!mySetup()") || until.startsWith("until: played("),
                     id + " must let go when Setup ends, or it holds the match hostage.");
         }
+        // The Knight is taught once, in whichever round the help would not be wasted,
+        // or else in a line of the hand-over: its button glows from round two on.
+        assertTrue(tutorial.contains("knightStep('t2-knight', 2, R2)") && tutorial.contains("knightStep('t3-knight', 3, R3)")
+                        && tutorial.contains("until: function () { return !knightUsableNow() || !mySetup(); } };")
+                        && tutorial.contains("!mySetup() || seen.knightTaught || !knightWorthUsing()")
+                        && step(tutorial, "free").contains("seen.knightTaught ? '' : knightRule()"),
+                "The Knight must be taught exactly once.");
         // Finishing Setup with an empty board leaves the script nothing to teach on.
         String end = step(tutorial, "endturn");
         assertTrue(end.contains("requires: function () { return mine() > 0; }")
@@ -233,8 +244,9 @@ class TutorialRuleParityTest {
                 "endturn must send a player with an empty board back to the placement.");
 
         // Skipped turns look like a fault unless the game says so.
-        assertTrue(game.contains("function announceSkippedMoves(") && step(tutorial, "skipped").contains("had no move it could use"),
-                "A Siegeling with no usable move must be announced, and explained once.");
+        assertTrue(game.contains("function announceSkippedMoves(") && step(tutorial, "after-battle").contains("had no move it could use")
+                        && step(tutorial, "after-battle").contains("var f = fallenName()"),
+                "A skipped turn must be announced and explained once, and never said of a Siegeling that fell.");
     }
 
     @Test
@@ -242,10 +254,11 @@ class TutorialRuleParityTest {
         String tutorial = tutorial();
         String game = read("src/main/resources/static/js/game.js");
         assertTrue(game.contains("async function startAdvancedTutorialMatch()")
-                        && game.contains("setMatchMode('tutorial')"),
+                        && game.contains("setMatchMode('tutorial')")
+                        && game.contains("advancedTutorialActive = wantsAdvanced;"),
                 "The end screen must be able to deal a fresh tutorial match for the advanced run.");
-        assertTrue(game.contains("btnAdvanced.hidden = !(tutorialMatchActive && result === 'WIN');"),
-                "The advanced offer belongs on a tutorial WIN only.");
+        assertTrue(game.contains("btnAdvanced.hidden = !(tutorialMatchActive && result === 'WIN') || advancedTutorialActive;"),
+                "The advanced offer belongs on a tutorial WIN only, and not on the advanced match's own.");
         assertTrue(game.contains("sessionStorage.getItem(ADVANCED_TUTORIAL_KEY)"),
                 "The request must survive the match restart, which rebuilds this page state.");
         assertTrue(tutorial.contains("startAdvanced: startAdvancedFromFreshMatch,"),

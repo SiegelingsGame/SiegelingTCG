@@ -8781,7 +8781,11 @@ function showMatchNoticeToast(message) {
     toast.textContent = message;
     // Below the phone HUD's names and HP bars, wherever the inset puts them.
     const hudBottom = window.SieglingsTopHudBottom?.() || 0;
-    if (hudBottom > 0) toast.style.top = `${Math.round(hudBottom + 8)}px`;
+    // Battle toasts share the spot: this one goes under any already showing.
+    const stack = document.getElementById('sieglingsToastStack');
+    const below = stack?.childElementCount ? stack.getBoundingClientRect().bottom : 0;
+    const top = Math.max(hudBottom, below);
+    if (top > 0) toast.style.top = `${Math.round(top + 8)}px`;
     else toast.style.removeProperty('top');
     toast.hidden = false;
     toast.classList.add('visible');
@@ -9060,7 +9064,7 @@ function renderGameOverOverlay() {
     // as a taunt.
     const btnAdvanced = document.getElementById('btnGameOverAdvanced');
     if (btnAdvanced) {
-        btnAdvanced.hidden = !(tutorialMatchActive && result === 'WIN');
+        btnAdvanced.hidden = !(tutorialMatchActive && result === 'WIN') || advancedTutorialActive;
     }
 
     if (btnPlayAgain) {
@@ -10532,7 +10536,7 @@ function getSetupHint(left) {
     const siegelings = playable.filter((c) => c.type === 'SIEGLING');
     if (left > 0 && siegelings.length) {
         const which = siegelings.length === 1 ? siegelings[0].name : 'a Siegeling';
-        return { text: countBoardSieglings() ? `Link ${which} to an ally for energy.` : `Tap ${which} in your hand to place it.` };
+        return { text: countBoardSieglings() ? `Place ${which} by a socket or a matching ally for energy.` : `Tap ${which} in your hand to place it.` };
     }
     const spells = playable.filter((c) => c.type !== 'SIEGLING');
     if (spells.length) return { text: spells.length === 1 ? `Tap ${spells[0].name} to play it.` : `${spells.length} spells or traps ready. Tap one.` };
@@ -11474,6 +11478,7 @@ async function newGame() {
             wantsAdvanced = sessionStorage.getItem(ADVANCED_TUTORIAL_KEY) === '1';
             if (wantsAdvanced) sessionStorage.removeItem(ADVANCED_TUTORIAL_KEY);
         } catch (e) { wantsAdvanced = false; }
+        advancedTutorialActive = wantsAdvanced;
         if (wantsAdvanced && window.ArenaTutorial?.startAdvanced) {
             window.ArenaTutorial.startAdvanced();
         } else {
@@ -11485,6 +11490,8 @@ async function newGame() {
 }
 
 const ADVANCED_TUTORIAL_KEY = 'sieglingsAdvancedTutorialPending';
+/** This match IS the advanced one, so its end screen must not offer it again. */
+let advancedTutorialActive = false;
 
 /**
  * Deal a fresh tutorial match and open it on the ADVANCED script. The advanced
@@ -11600,7 +11607,12 @@ function wireArenaBattleFab(nav) {
             action.confirm();
             return;
         }
+        // A spell or trap is only ever picked to be read or played from the tray,
+        // so closing it puts the card down. Left picked, the next tap on it only
+        // unpicked it and the one after opened it.
+        const putDown = activeDrawer === 'selected' && selectedHandIndex != null && isActionCard(selectedCard) && !targetMode;
         closeArenaFabMenu();
+        if (putDown) resetInteractionState();
     });
     const selectedDrawer = document.getElementById('drawerSelected');
     if (selectedDrawer) {
@@ -15463,19 +15475,22 @@ function renderEnergyElementRows(playerData) {
     const rows = [];
     for (const [key, label] of ENERGY_ORDER) {
         const total = Number(playerData[`${key}Energy`] || 0);
-        if (total <= 0) continue;
         const passive = getPassiveEnergyAmount(playerData, key);
         const surge = getOverchargeEnergyAmount(playerData, key);
         let links = Number(playerData[`${key}Internal`]);
         let wells = Number(playerData[`${key}External`]);
         if (!Number.isFinite(links)) links = 0;
         if (!Number.isFinite(wells)) wells = 0;
-        // Anything the parts don't explain still shows as a plain pip.
-        const other = Math.max(0, total - links - wells - passive - surge);
+        if (total <= 0 && links + wells + passive <= 0) continue;
+        // What links, sockets and passives do not explain is this round's own
+        // coming and going: claims and gifts add, spells spend.
+        const loose = total - links - wells - passive - surge;
+        const other = Math.max(0, loose);
+        const spent = Math.max(0, -loose);
         const hex = getElementHex(key.toUpperCase()) || '#9aa6c8';
         let pips = '';
         let left = PIP_CAP;
-        [[links, 'link'], [wells, 'well'], [passive, 'passive'], [surge, 'surge'], [other, 'link']].forEach(([n, kind]) => {
+        [[links, 'link'], [wells, 'well'], [passive, 'passive'], [surge, 'surge'], [other, 'extra']].forEach(([n, kind]) => {
             pips += energyPips(n, kind, left);
             left -= Math.min(n, left);
         });
@@ -15485,6 +15500,8 @@ function renderEnergyElementRows(playerData) {
         if (wells > 0) src.push(`<span class="edx-src is-well"><i class="edx-pip is-well"></i>${wells} socket${wells === 1 ? '' : 's'}</span>`);
         if (passive > 0) src.push(`<span class="edx-src is-passive"><i class="edx-pip is-passive"></i>${passive} passive</span>`);
         if (surge > 0) src.push(`<span class="edx-src is-surge"><i class="edx-pip is-surge"></i>${surge} surge</span>`);
+        if (other > 0) src.push(`<span class="edx-src is-extra"><i class="edx-pip is-extra"></i>${other} extra</span>`);
+        if (spent > 0) src.push(`<span class="edx-src is-spent">&minus;${spent} spent</span>`);
         rows.push(`<div class="edx-el${surge > 0 ? ' is-overcharged' : ''}" style="--c:${hex}">`
             + `<img class="edx-el-orb" src="/img/notches/notch-${key}.webp" alt="" decoding="async">`
             + `<div class="edx-el-body"><div class="edx-el-top"><span class="edx-el-name">${label}</span>`
@@ -15542,6 +15559,8 @@ function renderEnergyDetailPanel() {
     html += '<div class="edx-key" aria-label="Legend">'
         + '<span><i class="edx-pip is-link"></i>Link: same-element notches face each other</span>'
         + '<span><i class="edx-pip is-well"></i>Socket: a notch touched the board edge</span>'
+        + (html.includes('is-extra')
+            ? `<span><i class="edx-pip is-extra"></i>Extra: ${gameState.tutorialMode || tutorialMatchActive ? 'claims, or the Dummy’s 3 free Ice a round' : 'claims and card effects'}</span>` : '')
         + '</div></div>';
 
     const anyOvercharged = isSideOvercharged(p) || isSideOvercharged(e);

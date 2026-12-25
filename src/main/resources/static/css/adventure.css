@@ -3084,6 +3084,9 @@ body[data-screen="minigameScreen"] #mgActions{ margin-top:12px; }
   .location-smith .location-npc{bottom:65%;}
   .location-copy h1{font-size:18px;}
   .location-copy p{display:none;}
+  /* An event is its story: without it the choices mean nothing. */
+  .location-copy #eventTitle{font-size:19px; line-height:1.1;}
+  .location-copy #eventPrompt{display:block; font-size:11px; line-height:1.3;}
   .location-overlay .camp-card{min-height:96px; padding:7px 9px;}
   .location-overlay .camp-art{height:36px;}
   .location-overlay .camp-card-desc{font-size:9px;}

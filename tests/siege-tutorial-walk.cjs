@@ -7,7 +7,8 @@
 //   LANE=1       takes the other road at each fork
 //   W=320 H=568  another viewport (over 1000 wide is a mouse desktop)
 //
-// Exits 1 on a stall, a page error, a covered target or no finale.
+// Exits 1 on a stall, a page error, a covered target, a tip lying on what it says
+// to read (READ), a tip still asking for a tap that has landed, or no finale.
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 const fs = require('fs');
 const BASE = process.env.BASE || 'http://localhost:8080';
@@ -27,7 +28,7 @@ const ACCESSOR = `active: function () { return ACTIVE; },
   const browser = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: !DESK, isMobile: !DESK });
   const p = await ctx.newPage();
-  const errors = [], stalls = [], covers = [], seen = [], copy = [];
+  const errors = [], stalls = [], covers = [], stale = [], seen = [], copy = [];
   await p.route('**/js/coach.js*', async (r) => {
     const res = await r.fetch();
     r.fulfill({ response: res, body: (await res.text()).replace('active: function () { return ACTIVE; },', ACCESSOR) });
@@ -41,9 +42,55 @@ const ACCESSOR = `active: function () { return ACTIVE; },
     if (!c) return null;
     const box = (sel) => { try { const n = sel && document.querySelector(sel); const r = n && n.getBoundingClientRect(); return r && r.width > 0 ? [r.left, r.top, r.right, r.bottom] : null; } catch (e) { return null; } };
     const card = document.querySelector('.tut-layer:not(.hidden) .tut-card');
-    return { ...c, targetBox: box(c.target), cardBox: box('.tut-layer:not(.hidden) .tut-card'), next: !!(card && card.querySelector('.tut-next')),
+    return { ...c, targetBox: box(c.target), cardBox: box('.tut-layer:not(.hidden) .tut-card'), next: !!(card && card.querySelector('.tut-next')), asking: !!(card && card.querySelector('.tut-do')),
       text: card ? card.innerText.replace(/\s+/g, ' ') : '', screen: document.body.dataset.screen, busy: SiegeClient.presentationBusy() };
   });
+  // What a tip tells the player to read or tap beyond its ring. Neither the tip
+  // nor the one line it folds to may lie on any of it.
+  const READ = {
+    'event-a': ['#eventTitle', '#eventPrompt', '#eventChoices button'], 'equip-b': ['.inv-target-action'], levelup: ['#ampGrid > *'],
+    'land-rules': ['#landDetails .land-rule:nth-of-type(1)', '#landDetails .land-rule:nth-of-type(2)'], 'smith-a': ['#smithGrid .camp-card'],
+    'rift-a': ['#riftCrossBtn', '#riftPassBtn'], 'broker-a': ['#brokerGrid .hire'], 'boss-play': ['#speedTrack']
+  };
+  const readCover = (sels) => p.evaluate((sels) => {
+    const card = document.querySelector('.tut-layer:not(.hidden) .tut-card');
+    const a = card && card.getClientRects().length && card.getBoundingClientRect();
+    let worst = null;
+    if (a) sels.forEach((sel) => document.querySelectorAll(sel).forEach((n) => {
+      const q = n.getBoundingClientRect();
+      const l = Math.max(0, q.left), r = Math.min(innerWidth, q.right), t = Math.max(0, q.top), b = Math.min(innerHeight, q.bottom);
+      if (r - l < 12 || b - t < 6) return;
+      const part = Math.max(0, Math.min(a.right, r) - Math.max(a.left, l)) * Math.max(0, Math.min(a.bottom, b) - Math.max(a.top, t)) / ((r - l) * (b - t));
+      if (part > 0.05 && (!worst || part > worst.part)) worst = { sel, part };
+    }));
+    return worst;
+  }, sels);
+  const readCheck = async (id, tag) => {
+    const w = await readCover(READ[id]);
+    if (w) { covers.push(`${id}${tag}:${w.sel}:${Math.round(w.part * 100)}%`); console.log('  READ-COVERED', id + tag, w.sel, Math.round(w.part * 100) + '%'); await p.screenshot({ path: `${SHOTS}/read-${id}${tag}.png` }); }
+    if (tag) return;
+    const hide = p.locator('.tut-layer .tut-hide');
+    if (!(await hide.count())) return;
+    await hide.click({ timeout: 1500 }).catch(() => {});
+    await p.waitForTimeout(250);
+    await readCheck(id, '(folded)');
+    await p.screenshot({ path: `${SHOTS}/fold-${id}.png` });
+    await p.locator('.tut-layer .tut-hint').click({ timeout: 1500 }).catch(() => {});
+    await p.waitForTimeout(200);
+  };
+  // A tip that still asks for its tap while the screen plays out what that tap
+  // did, or whose marked card has gone.
+  const asked = {};
+  const staleCheck = async (c) => {
+    if (!c.asking || !c.text || c.held || c.quiet || !(c.busy || c.recGone)) { asked[c.id] = 0; return; }
+    asked[c.id] = (asked[c.id] || 0) + 1;
+    if (asked[c.id] !== 2 || stale.includes(c.id)) return;
+    stale.push(c.id);
+    console.log('  STALE', c.id, '|', c.text);
+    await p.screenshot({ path: `${SHOTS}/stale-${c.id}.png` });
+  };
+  // These go on asking after a card on purpose: the turn is not over.
+  const REPEATS = /^(endturn|finish)$/;
   const click = async (sel, nth = 0) => { try { await p.locator(sel).locator('visible=true').nth(nth).click({ timeout: 900 }); return true; } catch (e) { return false; } };
 
   // One attack card dragged onto the first living foe, or End Turn.
@@ -73,13 +120,20 @@ const ACCESSOR = `active: function () { return ACTIVE; },
     levelup: ['#ampPick > *', '#ampConfirmBtn', '.sn-flank.is-gold'], reward: ['#rewardPick > *', '#rewardTakeBtn', '.sn-flank.is-gold'],
     'equip-b': ['#invBag > *', '.inv-target-action'], 'event-a': ['#eventChoices button', '#eventChoices > *']
   };
+  const read = {};
   let shot = 0, last = null, tries = 0, settled = false, finale = null, fights = 0;
   const t0 = Date.now();
   while (Date.now() - t0 < MAXMS) {
     await p.waitForTimeout(400);
     let c;
     try { c = await look(); } catch (e) { console.log('EVALERR', e.message.slice(0, 100)); continue; }
-    if (!c) { console.log('COACH ENDED on', await p.evaluate(() => document.body.dataset.screen)); break; }
+    if (!c) {
+      await p.waitForTimeout(600);
+      await p.screenshot({ path: `${SHOTS}/901-after.png` });
+      const again = await p.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.getClientRects().length && /start tutorial/i.test(b.textContent)));
+      if (again && finale) { errors.push('after Finish the page offers Start Tutorial'); }
+      console.log('COACH ENDED on', await p.evaluate(() => document.body.dataset.screen)); break;
+    }
     if (c.parked) continue;
     // One step can span two screens (travel, then the stop itself): look at both.
     const key = c.id + '@' + c.screen;
@@ -123,7 +177,29 @@ const ACCESSOR = `active: function () { return ACTIVE; },
       });
       if (!land.text.includes('FIRE Siegelings start battles with +1 Attack.') || !land.ringed) errors.push('land panel: ' + JSON.stringify(land));
     }
+    if (!REPEATS.test(c.id)) await staleCheck(c);
     if (c.busy) continue;
+    if (READ[c.id] && !c.detour && !c.quiet) {
+      // Each stage of the step once: the event before and after travel, the bag
+      // with an item picked, and the second item after the first is worn.
+      const stage = await p.evaluate((sels) => sels.some((s) => [...document.querySelectorAll(s)].some((n) => n.getClientRects().length)), READ[c.id]) && c.id + '|' + c.text;
+      if (stage && !read[stage]) { read[stage] = true; await readCheck(c.id, ''); }
+    } else if (c.detour && !c.quiet && c.screen === 'interactionResultScreen' && !read.result) {
+      read.result = true;
+      const w = await readCover(['#interactionResultTitle', '#interactionResultText']);
+      if (w) { covers.push(`result:${w.sel}:${Math.round(w.part * 100)}%`); console.log('  READ-COVERED result', w.sel, Math.round(w.part * 100) + '%'); }
+    } else if (c.id === 'boss-play' && !read.boss) { read.boss = true; await readCheck(c.id, '(quiet)'); }
+    // The story itself must be on screen: a phone on its side used to hide it.
+    if (c.id === 'event-a' && c.screen === 'eventScreen' && !read.story) {
+      read.story = true;
+      const shown = await p.evaluate(() => { const q = document.querySelector('#eventPrompt').getBoundingClientRect(), d = document.querySelector('.sn-dock:not([hidden])'); return q.height > 0 && q.bottom <= (d && d.getClientRects().length ? d.getBoundingClientRect().top : innerHeight) + 2; });
+      if (!shown) { covers.push('event-a:story cut off'); console.log('  STORY CUT OFF'); }
+    }
+    if (c.id === 'equip-b' && /Done/.test(c.text) && !read.second) {
+      read.second = true;
+      await click('#invBag > *'); await p.waitForTimeout(500);
+      await readCheck('equip-b', '(second item)'); continue;
+    }
     if (c.quiet && c.detour) { await click('#interactionResultBtn'); continue; }
     if (c.id === 'targeting' || c.id === 'finish' || c.id === 'boss-play' || (c.id === 'endturn' && !tries)) {
       const did = await fight();
@@ -146,7 +222,7 @@ const ACCESSOR = `active: function () { return ACTIVE; },
   fs.writeFileSync(`${SHOTS}/copy.txt`, copy.join('\n'));
   console.log('SEEN', seen.length, seen.join(' '));
   console.log('FINALE', finale);
-  console.log('RESULT', JSON.stringify({ W, H, LANE, stalls, covers, errors, seconds: Math.round((Date.now() - t0) / 1000) }));
+  console.log('RESULT', JSON.stringify({ W, H, LANE, stalls, covers, stale, errors, seconds: Math.round((Date.now() - t0) / 1000) }));
   await browser.close();
-  process.exit(stalls.length || covers.length || errors.length || !finale ? 1 : 0);
+  process.exit(stalls.length || covers.length || stale.length || errors.length || !finale ? 1 : 0);
 })();

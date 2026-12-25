@@ -181,7 +181,11 @@
         // installed app's blur band), so a fixed top put the toasts over the
         // names and HP bars. Measured each time, they start just under it.
         _clearTopHud() {
-            const bottom = topHudBottom();
+            // The page's own notice uses this spot too; go under it while it shows.
+            const notice = document.getElementById('matchNoticeToast');
+            const under = notice?.classList.contains('visible') && !this.container.childElementCount
+                ? notice.getBoundingClientRect().bottom : 0;
+            const bottom = Math.max(topHudBottom(), under);
             if (bottom > 0) this.container.style.top = `${Math.round(bottom + 8)}px`;
             else this.container.style.removeProperty('top');
         }

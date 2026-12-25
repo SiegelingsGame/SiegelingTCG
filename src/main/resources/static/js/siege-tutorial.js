@@ -330,7 +330,7 @@
       id: 'fire', name: 'Emberfall', kind: 'ELEMENTAL', elements: ['FIRE'],
       background: '/img/lands/fire.webp', feature: 'Ember Forge', featureType: 'SMITH',
       terrain: 'Cinder heat', effect: 'FIRE Siegelings start battles with +1 Attack.',
-      encounters: 'Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.',
+      encounters: 'Fire Siegelings turn up far more often as recruits, at brokers and as card prizes.',
       eventTitle: 'The Cinder Smith'
     };
     var dracoSrc = card('draco');
@@ -702,11 +702,13 @@
    * successor's tip over the projectile it just asked the player to fire, so a
    * battle wait also holds until the presentation has finished playing. */
   function settled(condition) {
-    return function () {
+    var fn = function () {
       if (!condition()) return false;
       return !(window.SiegeClient && window.SiegeClient.presentationBusy
         && window.SiegeClient.presentationBusy());
     };
+    fn.met = condition;   // coach.js stops asking for the tap once it has landed
+    return fn;
   }
 
   function riderTextFor(spec) {
@@ -919,18 +921,21 @@
   }
 
   /**
-   * An evolved Siegeling fights with its OWN cards. This used to be skipped —
-   * the comment said the lesson was "what evolving is" — and the result was a
-   * board showing Chilldoe while the hand still held a card labelled Fawny,
-   * which reads as a bug rather than a simplification. Every card this unit
-   * owns, in hand, draw pile and discard, is rebuilt from the evolved form's
-   * moves; a card mid-flight keeps its instanceId so the DOM node it is
-   * animating survives the swap.
+   * What evolving does to the deck, as SiegeContentService does it: the cards
+   * IN HAND turn into the new form's moves (upgradeHandCards), the new moves
+   * join the deck (addNewStageCards), and cards in the other piles stay what
+   * they were, upgrades included. Practice used to rewrite every pile, so a
+   * card the player had paid to improve was gone for the whole fight. A card
+   * keeps its instanceId so the DOM node it is animating survives the swap.
    */
   function swapCardsForEvolution(unit, evo) {
     var b = M.battle;
     var moves = (evo.moves && evo.moves.length) ? evo.moves : null;
-    ['_hand', '_draw', '_discard'].forEach(function (pile) {
+    ['_draw', '_discard'].forEach(function (pile) {
+      (b[pile] || []).forEach(function (c) { if (c && c.ownerId === unit.id) c.ownerName = evo.name; });
+    });
+    if (moves) b._draw = (b._draw || []).concat(deckCardsFor(unit.id, evo.name, moves, unit.id + '-evo'));
+    ['_hand'].forEach(function (pile) {
       b[pile] = (b[pile] || []).map(function (c) {
         if (!c || c.ownerId !== unit.id || c.effect === 'EVOLVE') return c;
         if (!moves) {
@@ -1254,7 +1259,9 @@
     var node = nodeById(nodeId);
     if (!node) return;
     M.lastReward = '';
-    var lead = M.party[0];
+    // Upgrades for sale here go to a Siegeling that will not evolve: evolving
+    // swaps the cards in hand, and the boss fight opens with the Ultimate ready.
+    var lead = M.party.filter(function (p) { return !EVOLUTIONS[p.sourceCardId]; })[0] || M.party[0];
     if (node.type === 'BATTLE') { startBattle(); return; }
     if (node.type === 'REST') {
       M.camp = {
@@ -1305,12 +1312,19 @@
         seen[key] = true;
         return true;
       });
+      var lasting = cards.filter(function (c) { return c.ownerId === lead.id; });
+      if (lasting.length) cards = lasting;
       M.smith = {
         options: cards.slice(0, 3).map(function (c, i) {
           var o = campOpt('sm-' + i, 'UPGRADE', 'Upgrade ' + c.name,
-            c.ownerName + ': power ' + c.value + ' → ' + (c.value + 3), 0);
+            c.name + ' → ' + c.name + '+ (' + c.name + ': +3 power)', 0);
           o.ownerId = c.ownerId;
           o.moveName = c.name;
+          // The two card faces a real smith shows, so the card is named.
+          var after = clone(c);
+          addPower(3)(after);
+          o.upgradeFrom = handCard(c, MAX_AP);
+          o.upgradeTo = handCard(after, MAX_AP);
           return o;
         })
       };
@@ -1548,7 +1562,7 @@
           id: 'ice', name: 'Frostveil', kind: 'ELEMENTAL', elements: ['ICE'],
           background: '/img/lands/ice.webp', feature: 'Frost Shelter', featureType: 'REST',
           terrain: 'Glacial cover', effect: 'ICE Siegelings start battles with +5 Shield.',
-          encounters: 'Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.',
+          encounters: 'Ice Siegelings turn up far more often as recruits, at brokers and as card prizes.',
           eventTitle: 'The Frozen Waystation'
         };
         M.land = frost;
@@ -1664,6 +1678,13 @@
     M.map.forEach(function (x) { if (x.reachable && !n) n = x; });
     return n ? 'the <b>' + STOP_WORD[n.type] + '</b> card' : 'the <b>open card</b>';
   }
+  /** The walk to the next stop plays before its screen opens. The tap has landed
+   *  by then, so the tip must not go on asking for it. */
+  function travelling(there) {
+    var fn = function () { return there(); };
+    fn.met = function () { return onMap() && !M.map.some(function (n) { return n.reachable; }); };
+    return fn;
+  }
   function onMap() { return screenIs('mapScreen'); }
   function knightHp() {
     var k = (M.battle && M.battle.knight) || M.knight;
@@ -1683,7 +1704,7 @@
       { id: 'map', chapter: P1, hint: function () { return travelHint('the <b>Battle</b> card'); }, title: 'Travel to the first stop',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'Each card is a stop. A <b>gold edge</b> means you can go there. You never walk back, and the boss waits at the far end. This first stop is a fight.',
-        until: function () { return screenIs('battleScreen'); } },
+        until: travelling(function () { return screenIs('battleScreen'); }) },
 
       // ---- the first fight -------------------------------------------------
       { id: 'intents', fight: true, chapter: P1, title: 'Beat every foe', target: '#enemyRow', highlight: ['#enemyRow', '#allyRow'],
@@ -1743,12 +1764,12 @@
         until: settled(function () { return flags.ulted; }),
         skipIf: function () { return !M.battle || M.battle.knight.charge < ULT_COST; } },
       { id: 'evolved', fight: true, chapter: P1, title: 'They evolved', target: '#allyRow',
-        body: 'More HP and stronger cards, <b>until this fight ends</b>. You can also evolve without the Ultimate: spend <b>' + EVOLVE_GAUGE +
-          ' AP</b> on one Siegeling’s own cards to fill its <b>🌟</b> gauge, then play its <b>Evolve</b> card.',
+        body: 'More HP, and <b>new cards</b> in your hand, <b>until this fight ends</b>. You can also evolve without the Ultimate: spend <b>' + EVOLVE_GAUGE +
+          ' AP</b> on one Siegeling’s cards to fill its <b>🌟</b> gauge, then play its <b>Evolve</b> card.',
         skipIf: function () { return !flags.ulted; } },
       { id: 'speed', fight: true, chapter: P1, title: 'Speed and Advantage', target: '#speedTrack',
         body: '<b>Team Speed</b> adds up your Siegelings’ Speed. The faster team goes first each round.' +
-          '<span class="tut-p">One Siegeling at a time holds <b>Advantage</b>, fastest to slowest. Its cards get a bonus, printed <b>on the card</b>. Foes can hold it too.</span>' },
+          '<span class="tut-p">One Siegeling at a time holds <b>Advantage</b>, fastest to slowest. Its cards get a bonus, printed <b>on the card</b>. It passes on after that team’s turn, and foes can hold it too.</span>' },
       { id: 'finish', fight: true, chapter: P1, hint: 'Attack, <b>End Turn</b>, repeat until both foes fall', title: 'Finish the fight', nodim: true, target: '#handRow', highlight: ['#handRow', '#enemyRow'],
         body: 'Now you do it. Unlike in the Arena, <b>no element is weak</b> to another here, so hit whoever is the bigger threat.',
         until: settled(function () { return !M.battle || M.battle.phase === 'WON'; }) },
@@ -1763,7 +1784,12 @@
         until: function () { return flags.claimed; },
         skipIf: function () { return !M.recruit && !flags.claimed; } },
       { id: 'levelup', chapter: P1, hint: 'Tap a card, then <b>Amplify</b>', title: 'Level up', target: '#ampPick > *',
-        body: function () { return b(M.ampChoice && M.ampChoice.unitName) + ' is level 2. Choose <b>one card</b> to make better for this run.'; },
+        avoid: ['#ampGrid > *', '#ampConfirmBtn'],
+        body: function () {
+          var row = document.getElementById('ampGrid');
+          return b(M.ampChoice && M.ampChoice.unitName) + ' is level 2. Choose <b>one of three</b> upgrades.' +
+            (row && row.scrollWidth > row.clientWidth + 8 ? ' <b>Swipe</b> to see them all.' : '');
+        },
         until: function () { return !M.ampChoice; },
         skipIf: function () { return !M.ampChoice; } },
       { id: 'reward', chapter: P1, hint: 'Tap the <b>Emberheart Charm</b>, then <b>Take</b>', title: 'Choose a reward', target: '#rewardPick > *',
@@ -1778,12 +1804,12 @@
       { id: 'land-rules', chapter: P2, hint: 'Tap <b>Close</b>', title: 'What the Land changes', target: '#landDetails .land-rule', avoid: '#landClose',
         // The first two boxes are the lesson; a card over the footnote is fine.
         highlight: ['#landDetails .land-rule:nth-of-type(1)', '#landDetails .land-rule:nth-of-type(2)'],
-        body: '<b>Terrain</b> is a bonus in every fight here. <b>Encounters</b> says which Siegelings you are likely to meet. The bonus counts for foes too.',
+        body: '<b>Terrain</b> is a bonus in every fight here, for foes too. <b>Encounters</b> says who you will meet most.',
         until: function () { return hidden('landModal'); } },
       { id: 'branch-1', chapter: P2, hint: function () { return travelHint('<b>either</b> card'); }, title: 'Choose a road',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'The map splits, and you can only take one road. In this practice both roads hold the <b>same two stops</b>. In a real run they differ, and stops further ahead are <b>face down</b>. Choosing is the game.',
-        until: function () { return screenIs('campScreen') || screenIs('caravanScreen'); } },
+        until: travelling(function () { return screenIs('campScreen') || screenIs('caravanScreen'); }) },
       { id: 'branch-1-route', route: function () { return lane1(); } },
 
       { id: 'camp-a', chapter: P2, title: 'Camp: rest', live: true,
@@ -1811,11 +1837,14 @@
         body: 'An item does nothing while it is in the bag. A Siegeling has to wear it.',
         until: function () { return !hidden('invOverlay'); }, next: 'equip-b' },
       { id: 'equip-b', chapter: P2, title: 'One item each', live: true,
-        hint: function () { return !flags.equipped ? (onScreen('.inv-target-action') ? 'Tap <b>Equip</b> on a Siegeling' : 'Tap an <b>item</b>') : fab() ? 'Tap <b>Close</b>' : 'Tap <b>✕</b> to close the bag'; },
-        target: function () { return !flags.equipped ? (onScreen('.inv-target-action') ? '#invParty' : '#invBag') : fab() && onScreen('#detailCloseBtn') ? '#detailCloseBtn' : '#invClose'; },
-        highlight: function () { return !flags.equipped && onScreen('.inv-target-action') ? ['#invBag', '#invParty'] : null; },
+        hint: function () { return onScreen('.inv-target-action') ? 'Tap <b>Equip</b> on a Siegeling' : !flags.equipped ? 'Tap an <b>item</b>' : fab() ? 'Tap <b>Close</b>' : 'Tap <b>✕</b> to close the bag'; },
+        target: function () { return onScreen('.inv-target-action') ? '#invParty' : !flags.equipped ? '#invBag > *' : fab() && onScreen('#detailCloseBtn') ? '#detailCloseBtn' : '#invClose'; },
+        highlight: function () { return !flags.equipped && !onScreen('.inv-target-action') ? '#invBag > *' : null; },
+        avoid: ['.inv-target-action', '#invParty > *'],
+        // Marked so that the bag scrolls to it: on a phone on its side it starts out of sight.
+        recommend: function () { return onScreen('.inv-target-action') ? '.inv-target-action' : !flags.equipped ? '#invBag > *' : null; },
         body: function () {
-          return flags.equipped ? 'Done. You can put on the other item too, then close the bag.'
+          return flags.equipped ? (onScreen('.inv-target-action') ? 'Now <b>Equip</b> it on someone else.' : 'Done. Put the other item on too, or close the bag.')
             : 'Tap an item, then <b>Equip</b> on the Siegeling that should wear it. Each can wear <b>one</b>.';
         },
         until: function () { return flags.equipped && hidden('invOverlay'); }, next: 'stop-1-done' },
@@ -1826,7 +1855,7 @@
       { id: 'other-lane-1', chapter: P2, hint: function () { return travelHint(openStopName()); }, title: 'Keep going',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: function () { return 'Your road leads on to ' + openStopName() + '.'; },
-        until: function () { return screenIs('campScreen') || screenIs('caravanScreen'); },
+        until: travelling(function () { return screenIs('campScreen') || screenIs('caravanScreen'); }),
         next: 'other-lane-1-route' },
       { id: 'other-lane-1-route', route: function () { return lane1(); } },
 
@@ -1834,7 +1863,7 @@
       { id: 'branch-2', chapter: P3, hint: function () { return travelHint('<b>either</b> card'); }, title: 'Broker or smith',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'A <b>broker</b> trades Siegelings. A <b>smith</b> makes a card stronger. Your road visits both. Pick which comes first.',
-        until: function () { return screenIs('brokerScreen') || screenIs('smithScreen'); } },
+        until: travelling(function () { return screenIs('brokerScreen') || screenIs('smithScreen'); }) },
       { id: 'branch-2-route', route: function () { return lane2(); } },
 
       { id: 'broker-a', chapter: P3, title: 'Broker: hire help', live: true,
@@ -1847,7 +1876,11 @@
         until: function () { return flags.rented && onMap(); }, next: 'stop-2-done' },
 
       { id: 'smith-a', chapter: P3, hint: 'Pick a card to <b>upgrade</b>', title: 'Smith: upgrade a card', target: '#smithGrid',
-        body: 'The smith makes one card stronger for the rest of the run, for free. Upgrade one you play often.',
+        body: function () {
+          var o = ((M.smith && M.smith.options) || [])[0], who = o && o.upgradeFrom && o.upgradeFrom.ownerName;
+          return 'One card gets stronger, for free.' +
+            (who ? ' ' + b(who) + ' never evolves, so it keeps its cards.' : '');
+        },
         until: function () { return onMap(); }, next: 'stop-2-done' },
 
       { id: 'stop-2-done', route: function () {
@@ -1856,7 +1889,7 @@
       { id: 'other-lane-2', chapter: P3, hint: function () { return travelHint(openStopName()); }, title: 'Keep going',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: function () { return 'Next on this road: ' + openStopName() + '.'; },
-        until: function () { return screenIs('brokerScreen') || screenIs('smithScreen'); },
+        until: travelling(function () { return screenIs('brokerScreen') || screenIs('smithScreen'); }),
         next: 'other-lane-2-route' },
       { id: 'other-lane-2-route', route: function () { return lane2(); } },
 
@@ -1864,7 +1897,7 @@
       { id: 'branch-3', chapter: P4, hint: function () { return travelHint('<b>either</b> card'); }, title: 'Treasure or a Rift',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: 'A <b>cache</b> holds gold, if your luck lasts. A <b>Rift</b> leads to another Land. Your road visits both.',
-        until: function () { return screenIs('cacheScreen') || screenIs('riftScreen'); } },
+        until: travelling(function () { return screenIs('cacheScreen') || screenIs('riftScreen'); }) },
       { id: 'branch-3-route', route: function () { return lane3(); } },
 
       { id: 'cache-a', chapter: P4, title: 'Cache: push your luck', live: true,
@@ -1878,8 +1911,7 @@
         until: function () { return flags.dug > 0 && onMap(); }, next: 'stop-3-done' },
 
       { id: 'rift-a', chapter: P4, hint: 'Tap <b>Step through the Rift</b>', title: 'Rift: change the Land', target: '#riftCrossBtn', avoid: '#riftPassBtn',
-        body: 'A Rift takes you to a <b>random</b> Land with other rules, or you can <b>travel past</b> it. Beating a boss also moves you to a new Land. Later ones can be <b>Rare Lands</b>, or the harder <b>Badlands</b>.' +
-          '<span class="tut-p">Step through. This one leads to <b>Frostveil</b>.</span>',
+        body: 'A Rift takes you to a <b>random</b> Land with other rules. You may also <b>travel past</b> it. Step through this one: it leads to <b>Frostveil</b>.',
         until: function () { return onMap() && flags.rifted; }, next: 'stop-3-done' },
 
       { id: 'stop-3-done', route: function () {
@@ -1888,7 +1920,7 @@
       { id: 'other-lane-3', chapter: P4, hint: function () { return travelHint(openStopName()); }, title: 'Keep going',
         target: travelTarget('.map-node-g.reachable'), highlight: TRAVEL_LIT,
         body: function () { return 'Next on this road: ' + openStopName() + '.'; },
-        until: function () { return screenIs('cacheScreen') || screenIs('riftScreen'); },
+        until: travelling(function () { return screenIs('cacheScreen') || screenIs('riftScreen'); }),
         next: 'other-lane-3-route' },
       { id: 'other-lane-3-route', route: function () { return lane3(); } },
 
@@ -1896,13 +1928,15 @@
       { id: 'event-a', chapter: P4, title: 'An event', live: true,
         hint: function () { return screenIs('eventScreen') ? 'Choose an <b>option</b>' : travelHint('the <b>Event</b> card'); },
         target: function () { return screenIs('eventScreen') ? '#eventChoices' : travelTarget('.map-node-g.reachable')(); },
-        highlight: function () { return screenIs('eventScreen') ? null : TRAVEL_LIT; },
+        highlight: function () { return screenIs('eventScreen') ? '#eventScreen .location-copy' : TRAVEL_LIT; },
+        // The tip says to read it, so neither the tip nor its folded line may lie on it.
+        avoid: ['#eventScreen .location-copy', '#eventChoices button'],
         body: function () {
           return screenIs('eventScreen')
-            ? 'Read the story, then choose. An event never tells you the result first. Some choices cost HP and some pay gold, and leaving is always safe.'
+            ? 'Read the story, then choose. The result is never shown first. Leaving is always safe.'
             : 'The roads meet again here. An <b>event</b> is a short story with a choice.';
         },
-        until: function () { return flags.evented && onMap(); } },
+        until: travelling(function () { return flags.evented && onMap(); }) },
 
       { id: 'boss', chapter: P4, title: 'Fight the boss', hint: function () { return travelHint('the <b>Boss</b> card'); },
         target: travelTarget('.map-node-g.type-BOSS'), highlight: TRAVEL_LIT,
@@ -1910,11 +1944,11 @@
           return 'Everything you gained was for this. Your warband has <b>' + M.party.length + ' Siegelings</b>' + (M.mercenary ? ' and a rented ally' : '') +
             ', and your Knight has <b>' + M.knight.hp + ' HP</b>. Beat the boss to win.';
         },
-        until: function () { return screenIs('battleScreen') || flags.bossWon; } },
+        until: travelling(function () { return screenIs('battleScreen') || flags.bossWon; }) },
       { id: 'boss-fight', chapter: P4, title: 'Beat the boss on your own', target: '#enemyRow',
-        body: 'I will stay quiet now. Look at who the boss aims at, use your new cards, and use the <b>Ultimate</b> when your Knight glows.',
+        body: 'I will stay quiet now. Watch who the boss aims at. Your Knight glows, so the <b>Ultimate</b> is ready: it heals and evolves, but swaps those Siegelings’ cards in your hand. Play your upgraded ones first.',
         skipIf: function () { return !M.battle; } },
-      { id: 'boss-play', quiet: true, title: 'Beat the boss', hint: function () { return 'Boss fight · your Knight has <b>' + knightHp() + ' HP</b>'; },
+      { id: 'boss-play', quiet: true, avoid: ['#speedTrack', '#allyRow', '#enemyRow'], title: 'Beat the boss', hint: function () { return 'Boss fight · your Knight has <b>' + knightHp() + ' HP</b>'; },
         skipIf: function () { return !M.battle; },
         until: settled(function () { return flags.bossWon || !M.battle || M.battle.phase === 'WON'; }) },
       { id: 'boss-spoils', chapter: P4, hint: function () { return 'Tap <b>' + claimWord() + '</b>'; }, title: 'The boss is down!',
@@ -1928,7 +1962,7 @@
           '<li>You beat <b>three bosses</b>, one map each, to win.</li>' +
           '<li>Your Knight at 0 HP ends the run. Guard your Siegelings to guard him.</li>' +
           '<li>A fallen Siegeling stays down until you pay a camp to revive it.</li>' +
-          '<li>Most stops are <b>face down</b>. Your lantern burns oil to show the ones ahead.</li>' +
+          '<li>Most stops are <b>face down</b>. The <b>lantern</b> button on the map shows some early.</li>' +
           '<li>Win, and you keep the team you built.</li></ul>' }
     ];
   }
@@ -1998,7 +2032,7 @@
     return {
       title: 'What you got', kicker: 'Result',
       body: 'Every stop ends with this panel. It says what changed.',
-      target: '#interactionResultBtn'
+      target: '#interactionResultBtn', avoid: ['#interactionResultTitle', '#interactionResultText']
     };
   }
 

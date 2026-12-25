@@ -86,6 +86,7 @@
   var chipEl = null, tagBox = null, lastTags = '';
   /** An animation that never reports its end must not strand the script. */
   var PARK_MAX_MS = 15000;
+  var WATCH = 'Watch what happens';
 
   var layer = null, ringEl = null, cardEl = null, safeProbe = null;
   // The shade lives on its own element, one z-index step BELOW the layer, so a
@@ -305,9 +306,18 @@
     renderStep();
   }
 
+  /** The tap this step asked for has landed and the screen is still playing it
+   *  out (`until.met`), or the page is not taking taps yet (`wait`). The tip
+   *  used to stand there asking for a card that had already been played. */
+  function watching(s) {
+    if (!s || !s.until || s.quiet || s.gate) return false;
+    try { return !!((s.until.met && s.until.met()) || (s.wait && s.wait())); } catch (e) { return false; }
+  }
+
   /** Everything the card prints, so a change to any of it repaints. */
   function keyOf(s) {
     var det = detour();
+    if (!det && watching(s)) return idx + '|watch';
     var key = idx + (det ? '|detour' : '|step') + (collapsed ? '|c' : '');
     if (det || !s) return key;
     if (typeof s.hint === 'function') key += '|' + text(s.hint);
@@ -375,7 +385,16 @@
     var s = det || current();
     if (!s) return;
     var waits = !!s.until && !det;
+    layer.classList.remove('tut-parked');
     if (s.quiet) { quietCard(s, false); applyRecommendation(s); return; }
+    if (!det && watching(s)) {
+      quietCard({ id: s.id, title: s.title, hint: WATCH }, false);
+      // Two seconds need no options button, and it would sit on the toasts.
+      if (!chipEl.classList.contains('hidden')) { showChip(false); layer.classList.add('tut-parked'); }
+      // Nothing is asked for, so nothing is ringed; a locked hand stays locked.
+      applyRecommendation({ lock: s.waitLock || s.lock, lockAll: true });
+      return;
+    }
     // A free-play step ("carry on until you win") has no one control to point
     // at, and shading the board it is inviting you to use is the same
     // misleading grey-out as a dimmed choice. Drop the shade for those.
@@ -743,7 +762,7 @@
     // not the screen edge: measured to the edge, a card that "fit" below its
     // target slid under the shield dock and hid its own button there.
     var maxTop = Math.max(minTop, Math.min(vh - safe.bottom, floorTop(vh)) - h - 8);
-    var quiet = held || confirming || !!(s && s.quiet);
+    var quiet = held || confirming || !!(s && s.quiet) || (!detour() && watching(s));
     var r = quiet ? null : spotlightRect(s);
     if (r && !r.width && !r.height) r = null;
     ringEl.classList.toggle('off', !r);
@@ -764,7 +783,7 @@
       walls.push({ r: rect, price: price });
     }
     if (!confirming) {
-      if (s && s.avoid) rectsOf(typeof s.avoid === 'function' ? s.avoid() : s.avoid).forEach(function (x) { wall(x, 900); });
+      avoided(detour() || s).forEach(function (x) { wall(x, 900); });
       if (!quiet) spotlightRects(s).forEach(function (x) { wall(x, 500); });
       if (recommended) wall(rectOfNode(recommended), 900);
       if (cfg.keepOut) { try { (cfg.keepOut() || []).forEach(function (x) { wall(x, 30); }); } catch (e) { /* no strip to keep clear */ } }
@@ -841,6 +860,13 @@
       }
     });
     return top;
+  }
+
+  /** What the step's copy is about beyond its ring: read it, so stay off it. */
+  function avoided(s) {
+    var sel = s && s.avoid;
+    if (typeof sel === 'function') { try { sel = sel(); } catch (e) { sel = null; } }
+    return sel ? rectsOf(sel) : [];
   }
 
   /** The regions a player touches to actually play, which a read hint must clear. */
@@ -925,6 +951,7 @@
     // text is part of the key.
     var key = keyOf(s);
     if (key !== renderedKey) { renderedKey = key; lastRect = ''; renderStep(); return; }
+    if (!det && watching(s)) return;
     // Watch the whole spotlight, not just the target: a step highlighting the
     // legal cells has to re-light when the set of lit cells changes.
     var r = spotlightRect(det || s);
@@ -933,7 +960,7 @@
     if (recommended) { var rr = recommended.getBoundingClientRect(); rect += '|' + rr.left + ',' + rr.top; }
     // A tray sliding up under the card is not the target, so it has to be
     // watched too: the tip was left lying across the card preview.
-    playAreas().forEach(function (x) { rect += '|' + Math.round(x.top) + ',' + Math.round(x.left); });
+    avoided(det || s).concat(playAreas()).forEach(function (x) { rect += '|' + Math.round(x.top) + ',' + Math.round(x.left); });
     if (rect !== lastRect) { lastRect = rect; position(); }
     if ((det || s).quiet) return;
     applyShade(det || s);
@@ -1098,6 +1125,7 @@
     ask: function () {
       var s = current();
       if (!ACTIVE || paused || confirming || parked || held || !s || !s.until || s.quiet || detour()) return '';
+      if (watching(s)) return WATCH;
       return String(text(s.hint) || '').replace(/<[^>]+>/g, '');
     },
     /** Which step ids have actually been shown — fork routing keys off this. */

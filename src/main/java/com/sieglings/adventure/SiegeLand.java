@@ -109,7 +109,9 @@ public record SiegeLand(String id, String name, String kind, List<Element> eleme
         m.put("feature", featureName); m.put("featureType", feature.name());
         m.put("terrain", terrain); m.put("effect", effectText());
         m.put("encounters", elements.isEmpty() ? (badlands() ? "More elite encounters" : "More caches and relic rewards")
-                : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.");
+                : elements.stream().map(e -> e.name().charAt(0) + e.name().substring(1).toLowerCase(java.util.Locale.ROOT))
+                        .collect(java.util.stream.Collectors.joining(" and "))
+                        + " Siegelings turn up far more often as recruits, at brokers and as card prizes.");
         m.put("eventTitle", eventTitle);
         return m;
     }

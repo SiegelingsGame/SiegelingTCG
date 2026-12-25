@@ -6,7 +6,8 @@
 //   ADV=1        walks the advanced match instead
 //   W=320 H=568  another viewport (over 1000 wide is a mouse desktop)
 //
-// It exits 1 on a stall, a page error, a covered target, or no finale. Taps are
+// It exits 1 on a stall, a page error, a covered target, a tip lying on what it
+// says to read (READ), a tip still asking for a tap that has landed, or no finale. Taps are
 // real touches on the control the step marks. Only the free play after the
 // guided rounds is a bot, and that also taps the board.
 // Locally the card data is the classpath catalog unless Firestore credentials
@@ -25,13 +26,13 @@ const ACCESSOR = `active: function () { return ACTIVE; },
   __cur: function () { var s = current(); if (!s) return null;
     function v(x) { try { return typeof x === 'function' ? x() : x; } catch (e) { return null; } }
     return { id: s.id, title: v(s.title), until: !!s.until, held: held, parked: !!parked, quiet: !!s.quiet, finish: !!s.finish,
-      collapsed: collapsed, target: v(s.target) || null, rec: v(s.recommend) || null }; },`;
+      collapsed: collapsed, asks: !!s.recommend, target: v(s.target) || null, rec: v(s.recommend) || null }; },`;
 
 (async () => {
   const browser = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: !DESK, isMobile: !DESK, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
-  const errors = [], stalls = [], covers = [], seen = [], copy = [];
+  const errors = [], stalls = [], covers = [], stale = [], seen = [], copy = [];
   await p.route('**/js/coach.js*', async (r) => {
     const res = await r.fetch();
     r.fulfill({ response: res, body: (await res.text()).replace('active: function () { return ACTIVE; },', ACCESSOR) });
@@ -58,13 +59,72 @@ const ACCESSOR = `active: function () { return ACTIVE; },
     const c = TutorialCoach.__cur();
     const g = (typeof gameState !== 'undefined' && gameState) || {};
     if (!c) return null;
+    window.__evos = window.__evos || {};
+    ((g.player && g.player.hand) || []).forEach((h) => { if (h && h.evolvesFromId) window.__evos[h.id] = true; });
     const box = (sel) => { try { const n = sel && document.querySelector(sel); const r = n && n.getBoundingClientRect(); return r && r.width > 0 ? [r.left, r.top, r.right, r.bottom] : null; } catch (e) { return null; } };
     const card = document.querySelector('.tut-layer:not(.hidden) .tut-card');
     return { ...c, tapBox: box(c.rec || c.target), targetBox: box(c.target), cardBox: box('.tut-layer:not(.hidden) .tut-card'),
+      asking: !!(card && card.querySelector('.tut-do')), recGone: !!c.asks && !box(c.rec),
       text: card ? card.innerText.replace(/\s+/g, ' ') : '', bar: (document.querySelector('#arenaDockHint') || {}).innerText || '',
       ph: g.currentPhase, turn: g.turnNumber, side: g.activeSide, winner: g.winner, hp: [g.player && g.player.health, g.enemy && g.enemy.health],
       busy: !!(window.SieglingsActionQueue && SieglingsActionQueue.isPresentationBusy()) };
   });
+  // What a tip tells the player to read or tap beyond its ring. Neither the tip
+  // nor the one line it folds to may lie on any of it.
+  const READ = { 't2-end': ['[data-walk-evolved]'] };
+  const readCover = (sels) => p.evaluate((sels) => {
+    const card = document.querySelector('.tut-layer:not(.hidden) .tut-card');
+    const a = card && card.getClientRects().length && card.getBoundingClientRect();
+    let worst = null;
+    if (a) sels.forEach((sel) => document.querySelectorAll(sel).forEach((n) => {
+      const q = n.getBoundingClientRect();
+      const l = Math.max(0, q.left), r = Math.min(innerWidth, q.right), t = Math.max(0, q.top), b = Math.min(innerHeight, q.bottom);
+      if (r - l < 12 || b - t < 6) return;
+      const part = Math.max(0, Math.min(a.right, r) - Math.max(a.left, l)) * Math.max(0, Math.min(a.bottom, b) - Math.max(a.top, t)) / ((r - l) * (b - t));
+      if (part > 0.05 && (!worst || part > worst.part)) worst = { sel, part };
+    }));
+    return worst;
+  }, sels);
+  // The page's own messages must not lie over an open tip: it is there to be read.
+  const toastCheck = async (id) => {
+    const part = await p.evaluate(() => {
+      const card = document.querySelector('.tut-layer:not(.hidden) .tut-card:not(.is-quiet)');
+      if (!card || !card.getClientRects().length) return 0;
+      const a = card.getBoundingClientRect(), tz = +getComputedStyle(card.closest('.tut-layer')).zIndex || 0;
+      let worst = 0;
+      document.querySelectorAll('.sgl-toast, #matchNoticeToast.visible').forEach((n) => {
+        if ((+getComputedStyle(n.closest('.sgl-toast-stack') || n).zIndex || 0) < tz) return;
+        const q = n.getBoundingClientRect();
+        worst = Math.max(worst, Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top));
+      });
+      return Math.round(worst);
+    });
+    if (part > 14 && !covers.some((x) => x.startsWith(id + ':toast'))) { covers.push(`${id}:toast over tip ${part}px`); console.log('  TOAST OVER TIP', id, part); }
+  };
+  const readCheck = async (id, tag) => {
+    const w = await readCover(READ[id]);
+    if (w) { covers.push(`${id}${tag}:${w.sel}:${Math.round(w.part * 100)}%`); console.log('  READ-COVERED', id + tag, w.sel, Math.round(w.part * 100) + '%'); await p.screenshot({ path: `${SHOTS}/read-${id}${tag}.png` }); }
+    if (tag) return;
+    const hide = p.locator('.tut-layer .tut-hide');
+    if (!(await hide.count())) return;
+    await hide.click({ timeout: 1500 }).catch(() => {});
+    await p.waitForTimeout(250);
+    await readCheck(id, '(folded)');
+    await p.screenshot({ path: `${SHOTS}/fold-${id}.png` });
+    await p.locator('.tut-layer .tut-hint').click({ timeout: 1500 }).catch(() => {});
+    await p.waitForTimeout(200);
+  };
+  // A tip that still asks for its tap while the screen plays out what that tap
+  // did, or whose marked card has gone.
+  const asked = {};
+  const staleCheck = async (c) => {
+    if (!c.asking || !c.text || c.held || c.quiet || !(c.busy || c.recGone)) { asked[c.id] = 0; return; }
+    asked[c.id] = (asked[c.id] || 0) + 1;
+    if (asked[c.id] !== 2 || stale.includes(c.id)) return;
+    stale.push(c.id);
+    console.log('  STALE', c.id, '|', c.text);
+    await p.screenshot({ path: `${SHOTS}/stale-${c.id}.png` });
+  };
   const hit = (x, y) => p.evaluate(([x, y]) => {
     const out = [];
     for (let n = document.elementFromPoint(x, y); n && n !== document.body && out.length < 4; n = n.parentElement) out.push(n.id ? '#' + n.id : '.' + String(n.className).split(' ')[0]);
@@ -102,6 +162,7 @@ const ACCESSOR = `active: function () { return ACTIVE; },
     return '';
   });
 
+  const read = {};
   let last = null, tries = 0, since = Date.now(), settled = false, finale = null;
   const t0 = Date.now();
   while (Date.now() - t0 < MAXMS) {
@@ -127,7 +188,18 @@ const ACCESSOR = `active: function () { return ACTIVE; },
       if (c.cardBox && (c.cardBox[0] < 0 || c.cardBox[1] < 0 || c.cardBox[2] > W + 1 || c.cardBox[3] > H + 1)) { covers.push(c.id + ':offscreen'); console.log('  OFFSCREEN', c.id, c.cardBox); }
     }
     if (c.finish) { finale = { id: c.id, winner: c.winner, hp: c.hp, text: c.text }; await p.waitForTimeout(1200); await p.screenshot({ path: `${SHOTS}/900-finale.png` }); }
+    await staleCheck(c);
     if (c.busy) continue;
+    if (READ[c.id] && c.asking && !read[c.id]) {
+      read[c.id] = true;
+      // The card that evolved this Setup: the tip that follows must leave it in view.
+      await p.evaluate(() => (gameState.playerBoard || []).forEach((row, r) => row.forEach((card, k) => {
+        const n = document.querySelector(`#playerGrid .board-cell[data-row="${r}"][data-col="${k}"]`);
+        if (n && card && (window.__evos || {})[card.cardId]) n.setAttribute('data-walk-evolved', '');
+      })));
+      await readCheck(c.id, '');
+    }
+    await toastCheck(c.id);
     if (c.held || c.quiet) {
       if (Date.now() - since < 1200) continue;
       const did = await bot();
@@ -170,7 +242,7 @@ const ACCESSOR = `active: function () { return ACTIVE; },
   fs.writeFileSync(`${SHOTS}/copy.txt`, copy.join('\n'));
   console.log('SEEN', seen.length, seen.join(' '));
   console.log('FINALE', JSON.stringify(finale));
-  console.log('RESULT', JSON.stringify({ W, H, ADV, stalls, covers, errors, seconds: Math.round((Date.now() - t0) / 1000) }));
+  console.log('RESULT', JSON.stringify({ W, H, ADV, stalls, covers, stale, errors, seconds: Math.round((Date.now() - t0) / 1000) }));
   await browser.close();
-  process.exit(stalls.length || covers.length || errors.length || !finale ? 1 : 0);
+  process.exit(stalls.length || covers.length || stale.length || errors.length || !finale ? 1 : 0);
 })();
