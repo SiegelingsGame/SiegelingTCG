@@ -8516,6 +8516,72 @@ function renderEnergyTopBar(containerId, playerData) {
     el.innerHTML = html;
 }
 
+// The action badge sits at 45 degrees on the FAB rim; energy chips run
+// anticlockwise from it, 40 degrees apart. The two bottom slots fill last
+// because they reach the hint line under the FAB.
+const FAB_ENERGY_ANGLES = [5, -35, -75, -115, 85, 125, -155, 165];
+const FAB_ENERGY_SLOTS = FAB_ENERGY_ANGLES.length;
+
+/** One entry per solid element and one per combo pairing, so the chip counts
+ *  add up to the same total as the top bar's E: number. */
+function getFabEnergyGroups(playerData) {
+    const groups = new Map();
+    buildEnergyTokens(playerData).forEach((token) => {
+        const elements = token.type === 'combo' ? token.elements : [token.key.toUpperCase()];
+        const id = elements.join('+');
+        const group = groups.get(id) || { id, elements, count: 0 };
+        group.count += 1;
+        groups.set(id, group);
+    });
+    return [...groups.values()];
+}
+
+/** The player's energy as coloured count chips around the Knight FAB. */
+function syncArenaFabEnergy() {
+    const fab = arenaShieldNav?.fab;
+    if (!fab) return;
+    let ring = fab.querySelector('.sn-fab-energy');
+    const gs = gameState;
+    const show = Boolean(gs?.player) && !gs.gameOver && !gs.mulligan?.active
+        && document.body.classList.contains('gameplay-active')
+        && document.body.classList.contains('arena-fab-docked');
+    if (!show) {
+        ring?.remove();
+        return;
+    }
+    let groups = getFabEnergyGroups(gs.player);
+    if (groups.length > FAB_ENERGY_SLOTS) {
+        const rest = groups.slice(FAB_ENERGY_SLOTS - 1);
+        groups = groups.slice(0, FAB_ENERGY_SLOTS - 1);
+        groups.push({ id: 'more', elements: [], count: rest.reduce((sum, g) => sum + g.count, 0) });
+    }
+    const signature = groups.map((g) => `${g.id}:${g.count}`).join('|');
+    if (ring?.dataset.signature === signature) return;
+    if (!ring) {
+        ring = document.createElement('span');
+        ring.className = 'sn-fab-energy';
+        // The top bar and the Energy tray already read these out.
+        ring.setAttribute('aria-hidden', 'true');
+        fab.appendChild(ring);
+    }
+    const before = new Map([...ring.children].map((chip) => [chip.dataset.energy, chip.dataset.count]));
+    ring.dataset.signature = signature;
+    ring.innerHTML = groups.map((g, i) => {
+        const rad = FAB_ENERGY_ANGLES[i] * Math.PI / 180;
+        const left = (50 + 53 * Math.sin(rad)).toFixed(2);
+        const top = (50 - 53 * Math.cos(rad)).toFixed(2);
+        const combo = g.elements.length > 1;
+        const fill = combo ? buildComboStyle(g.elements)
+            : g.elements.length ? `background:${getElementCssVar(g.elements[0])};` : '';
+        const classes = ['sn-fab-energy-chip'];
+        if (combo) classes.push('is-combo');
+        if (g.id === 'more') classes.push('is-more');
+        if (g.id === 'SHADOW') classes.push('is-dark');
+        if (before.get(g.id) !== String(g.count)) classes.push('is-changed');
+        return `<span class="${classes.join(' ')}" data-energy="${escapeHtml(g.id)}" data-count="${g.count}" style="left:${left}%;top:${top}%;${fill}"><b>${g.id === 'more' ? '+' : ''}${g.count}</b></span>`;
+    }).join('');
+}
+
 function loadSavedMultiplayerSession() {
     try {
         const raw = localStorage.getItem('sieglingsMultiplayerSession');
@@ -12485,6 +12551,7 @@ function syncArenaBattleFab() {
     if (!gameplay) {
         closeArenaFabMenu();
         restoreArenaFabHostsToActionBar();
+        syncArenaFabEnergy();
         if (loadoutVisible) {
             arenaShieldNav?.setFabFace?.({ mode: 'siegelings' });
         } else {
@@ -12497,6 +12564,7 @@ function syncArenaBattleFab() {
     ensureArenaFabHosts();
     syncArenaBattleFabFace();
     syncSetupActionsCounter();
+    syncArenaFabEnergy();
 }
 
 function selectDeckOption(deckId) {
@@ -15192,6 +15260,7 @@ function renderDomLegacy() {
 
     renderEnergyTopBar('playerEnergy', gameState.player);
     renderEnergyTopBar('enemyEnergy', gameState.enemy);
+    syncArenaFabEnergy();
     renderEnergyDetailPanel();
     updateHudRails(gameState);
     updateMobileHud(gameState);
