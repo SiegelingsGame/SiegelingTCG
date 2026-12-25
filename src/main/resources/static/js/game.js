@@ -3759,13 +3759,14 @@ function clearBattleTargetPick() {
 
 /** The 3x3 board read as one golden glyph, with the target's cell lit. The grid
  *  is drawn the way that half is drawn on screen — renderBoard walks the
- *  player's rows [2, 1, 0] — so the glyph matches where the eye finds the card. */
+ *  player's rows [2, 1, 0] — so the glyph matches where the eye finds the card.
+ *  A col below 0 lights the whole row. */
 function renderBoardPositionMarkerSvg(row, col, isPlayer = false) {
     const litRow = isPlayer ? 2 - row : row;
     let cells = '';
     for (let r = 0; r < 3; r++) {
         for (let c = 0; c < 3; c++) {
-            const on = r === litRow && c === col;
+            const on = r === litRow && (col < 0 || c === col);
             cells += `<rect x="${1.5 + c * 7}" y="${1.5 + r * 7}" width="5.5" height="5.5" rx="1.4"`
                 + ` class="tp-marker-cell${on ? ' is-on' : ''}"></rect>`;
         }
@@ -3786,9 +3787,48 @@ function battleTargetBadgeCount(cell) {
     return statuses + afflictions + shield;
 }
 
+/** The same list for a row move: one entry per row that can be hit, in the order
+ *  the board shows them, naming everyone in it. */
+function renderRowPickerList() {
+    const isPlayer = targetContext.side === 'row-ally';
+    const ability = getActiveBattleTargetAbility();
+    const attacker = String(gameState?.pendingBattle?.element || '').toUpperCase();
+    const selected = getRowSelectSelectedRow();
+    const rows = getRowSelectViableRows();
+    if (isPlayer) rows.reverse();
+    return '<div class="tp-list" role="listbox" aria-label="Rows">' + rows.map((row, i) => {
+        const isPicked = row === selected;
+        const cells = getRowSelectTargets(row).map((cell) => {
+            const matchup = !isPlayer && isBattleDamageAbility(ability)
+                ? getMatchupKindForTarget(attacker, String(cell.element || '').toUpperCase()) : null;
+            return `<span class="tp-stat is-hp">${escapeHtml(String(cell.hp ?? cell.maxHp ?? '?'))} <em>${escapeHtml(cell.name || 'Siegeling')}</em>`
+                + `${matchup ? `<b class="is-${matchup.toLowerCase()}">${matchup === 'WEAK' ? '+1' : '−1'}</b>` : ''}</span>`;
+        }).join('');
+        return `<button type="button" class="tp-row${isPicked ? ' is-picked' : ''}" role="option"`
+            + ` aria-selected="${isPicked ? 'true' : 'false'}" style="--i:${i}" onclick="pickBattleRow(${row})">`
+            + `<span class="tp-marker-wrap">${renderBoardPositionMarkerSvg(row, -1, isPlayer)}</span>`
+            + `<span class="tp-copy"><span class="tp-name">${escapeHtml(ROW_NAMES[row] || `Row ${row + 1}`)} Row</span>`
+            + `<span class="tp-stats">${cells}</span></span></button>`;
+    }).join('') + '</div>';
+}
+
+/** Marks a row the way a tap on one of its cards would. */
+function pickBattleRow(row) {
+    if (!isRowSelectBattleTargetContext() || targetContext.confirming) return;
+    // A second tap on a card in the marked row strikes; in the list it must not.
+    if (getRowSelectSelectedRow() === row) return;
+    const isPlayer = targetContext.side === 'row-ally';
+    const col = ((isPlayer ? gameState.playerBoard : gameState.enemyBoard)?.[row] || []).findIndex(Boolean);
+    if (col >= 0) onTargetSelected(row, col, isPlayer);
+}
+
 function renderTargetPickerTray() {
     const panel = document.getElementById('targetPickerPanel');
     if (!panel) return;
+    if (isRowSelectBattleTargetContext()) {
+        panel.innerHTML = renderRowPickerList();
+        return;
+    }
     const candidates = getBattleTargetCandidates();
     if (candidates.length === 0) {
         panel.innerHTML = '<div class="tp-empty">No targets on the board.</div>';
@@ -3887,11 +3927,11 @@ function onBattleTargetPickFlank() {
             confirmRowSelectBattleTarget();
             return;
         }
-        // Mark the row the way a tap on one of its cards would.
-        const isPlayer = targetContext.side === 'row-ally';
-        const board = isPlayer ? gameState.playerBoard : gameState.enemyBoard;
-        const col = (board?.[action.row] || []).findIndex(Boolean);
-        if (col >= 0) onTargetSelected(action.row, col, isPlayer);
+        if (action.list) {
+            openBattleTargetPicker();
+            return;
+        }
+        pickBattleRow(action.row);
         return;
     }
     if (getBattleTargetPick()) {
@@ -3912,15 +3952,14 @@ function getRowSelectViableRows(context = targetContext) {
 }
 
 /** What the right flank offers while a row move is aimed: Confirm once a row is
- *  marked, or Target when only one row can be hit (a single tap instead of
- *  hunting for it on the board). Null when several rows are open: the board is
- *  the picker then. */
+ *  marked, Target when only one row can be hit (a single tap instead of hunting
+ *  for it on the board), or Select, which lists the rows, when several can. */
 function getRowSelectFlankAction() {
     if (!isRowSelectBattleTargetContext()) return null;
     const selected = getRowSelectSelectedRow();
     const viable = getRowSelectViableRows();
     const row = selected >= 0 ? selected : (viable.length === 1 ? viable[0] : -1);
-    if (row < 0) return null;
+    if (row < 0) return viable.length ? { row, list: true, title: 'Select', sub: '' } : null;
     const names = getRowSelectTargets(row).map((cell) => cell?.name).filter(Boolean).join(', ');
     const rowLabel = `${ROW_NAMES[row] || `Row ${row + 1}`} Row`;
     // "Confirm Middle Row" outgrows a phone flank, so Confirm moves the row
@@ -3947,11 +3986,11 @@ function syncBattleTargetPickFlank() {
         const action = getRowSelectFlankAction();
         btn.hidden = !action;
         btn.classList.toggle('hidden', !action);
-        btn.classList.toggle('is-armed', Boolean(action));
+        btn.classList.toggle('is-armed', Boolean(action && !action.list));
         if (!action) return;
         btn.disabled = Boolean(targetContext?.confirming);
         setTargetPickFlankText(btn, targetContext?.confirming ? 'Confirming…' : action.title, action.sub);
-        const label = action.sub ? `${action.title}: ${action.sub}` : action.title;
+        const label = action.list ? 'Choose a row from a list' : action.sub ? `${action.title}: ${action.sub}` : action.title;
         btn.setAttribute('aria-label', label);
         btn.title = label;
         return;
@@ -6576,7 +6615,7 @@ function renderTrainerAbilityPopup() {
         useBtn.textContent = !trainer.active
             ? 'No Active Ability'
             : (canUse
-                ? (abilityNeedsTarget(trainer.active) ? 'Choose Target' : 'Use Ability')
+                ? (abilityNeedsTarget(trainer.active) && !getOnlyEnemyTarget(getAbilityTargetSide(trainer.active)) ? 'Choose Target' : 'Use Ability')
                 : 'Unavailable');
     }
 }
@@ -6605,7 +6644,7 @@ function renderKnightTray() {
         : 'No active SiegeKnight ability is available right now.';
     const useLabel = !trainer.active
         ? 'No Active Ability'
-        : (canUse ? (abilityNeedsTarget(trainer.active) ? 'Choose Target' : 'Use Ability') : 'Unavailable');
+        : (canUse ? (abilityNeedsTarget(trainer.active) && !getOnlyEnemyTarget(getAbilityTargetSide(trainer.active)) ? 'Choose Target' : 'Use Ability') : 'Unavailable');
 
     let html = `<div class="knight-tray" style="--pv-el:${accent}">`;
     html += `<div class="pv-nameplate">`;
@@ -12216,6 +12255,17 @@ function getArenaFabTrayAction() {
             cancel: () => closeClaimPopup()
         };
     }
+    if (activeDrawer === 'targets' && isRowSelectBattleTargetContext()) {
+        const row = getRowSelectSelectedRow();
+        return {
+            title: row >= 0 ? `Target ${ROW_NAMES[row] || `Row ${row + 1}`} Row` : 'Select',
+            sub: '',
+            disabled: row < 0 || Boolean(targetContext.confirming),
+            cancelLabel: 'Cancel Move',
+            confirm: () => confirmRowSelectBattleTarget(),
+            cancel: () => cancelBattleTargetSelection()
+        };
+    }
     if (activeDrawer === 'targets') {
         const picked = getBattleTargetPick();
         return {
@@ -12266,7 +12316,7 @@ function getArenaFabTrayAction() {
         const side = battleMoveTargetSide(move);
         return {
             // No sub: the lit row and the dock line both name the move.
-            title: !side ? 'Use Move' : isRowSelectTargetSide(side) ? 'Choose Row' : 'Choose Target',
+            title: !side || getOnlyEnemyTarget(side) ? 'Use Move' : isRowSelectTargetSide(side) ? 'Choose Row' : 'Choose Target',
             sub: '',
             confirm: () => playCardViewMove(),
             cancel: () => { clearCardViewMove(); refreshCardViewMoves(); }
@@ -19760,6 +19810,11 @@ function chooseBattleAbility(index) {
         submitBattleAction(index, -1, -1);
         return;
     }
+    const only = getOnlyEnemyTarget(targetSide);
+    if (only) {
+        submitBattleAction(index, only.row, isRowSelectTargetSide(targetSide) ? -1 : only.col);
+        return;
+    }
 
     targetMode = true;
     targetContext = {
@@ -19797,6 +19852,7 @@ function confirmRowSelectBattleTarget() {
     const abilityIndex = targetContext.abilityIndex;
     const context = targetContext;
     context.confirming = true;
+    if (activeDrawer === 'targets') closeDrawer(true);
     renderRowSelectBattleOverlay();
     const action = submitBattleAction(abilityIndex, selectedRow, -1);
     action?.finally?.(() => {
@@ -20051,6 +20107,23 @@ function boardHasTargets(side) {
             ? gameState.playerBoard
             : null;
     return (board || []).some(row => row.some(cell => cell));
+}
+
+/** The one enemy an attack could land on, or null when there is a choice to make.
+ *  The Arena tutorial's first battle keeps the choice: picking a target is the lesson. */
+function getOnlyEnemyTarget(side) {
+    if (side !== 'enemy' && side !== 'row-enemy') return null;
+    if ((gameState?.tutorialMode || tutorialMatchActive) && Number(gameState?.turnNumber) <= 1) return null;
+    let only = null;
+    const board = gameState?.enemyBoard || [];
+    for (let row = 0; row < board.length; row++) {
+        for (let col = 0; col < (board[row] || []).length; col++) {
+            if (!board[row][col]) continue;
+            if (only) return null;
+            only = { row, col, cell: board[row][col] };
+        }
+    }
+    return only;
 }
 
 function enemyBoardHasEmptyCell() {
@@ -20395,6 +20468,10 @@ function onTargetSelected(row, col, fromPlayerBoard) {
             }
             renderMobileTargetingHud();
             syncMobileTargetingArenaScale();
+            if (activeDrawer === 'targets') {
+                renderTargetPickerTray();
+                syncArenaFabPlayFlanks();
+            }
             return;
         }
         if (targetContext.side === 'enemy' && fromPlayerBoard) {
@@ -20442,7 +20519,10 @@ function onTrainerUse() {
 
     const targetSide = getAbilityTargetSide(trainer.active);
     const needsExplicitTarget = targetSide && boardHasTargets(targetSide);
-    if (needsExplicitTarget) {
+    const only = getOnlyEnemyTarget(targetSide);
+    if (only) {
+        useTrainer(only.row, only.col);
+    } else if (needsExplicitTarget) {
         targetMode = true;
         targetContext = {
             mode: 'trainer',

@@ -22414,6 +22414,9 @@ body.mobile-battle-targeting-camera #drawerTargets {
     color: rgba(246, 231, 188, 0.9);
 }
 .tp-stat i { font-style: normal; opacity: 0.6; font-weight: 600; }
+.tp-stat em { font-style: normal; color: #fff6dc; }
+.tp-stat b.is-weak { color: #ff9d9d; }
+.tp-stat b.is-strong { color: #ffeab0; }
 .tp-stat::before {
     font-size: 0.95em;
     line-height: 1;
