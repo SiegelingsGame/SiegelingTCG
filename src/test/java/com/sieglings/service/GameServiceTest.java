@@ -35,6 +35,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GameServiceTest {
 
     @Test
+    void openingAroundCenterPutsTheLeadInTheMiddleAndLinksAlliesOffItsNotches() throws Exception {
+        GameService service = new GameService();
+        setField(service, "placementService", new PlacementService());
+        SieglingCard center = fighter("center", NotchDirection.RIGHT, NotchDirection.LEFT, NotchDirection.TOP, NotchDirection.BOTTOM);
+        // Every ally can answer any of the center's notches, so all four fit on squares that touch it.
+        List<SieglingCard> allies = List.of(
+                fighter("east", NotchDirection.LEFT, NotchDirection.RIGHT, NotchDirection.TOP, NotchDirection.BOTTOM),
+                fighter("west", NotchDirection.LEFT, NotchDirection.RIGHT, NotchDirection.TOP, NotchDirection.BOTTOM),
+                fighter("back", NotchDirection.LEFT, NotchDirection.RIGHT, NotchDirection.TOP, NotchDirection.BOTTOM),
+                fighter("front", NotchDirection.LEFT, NotchDirection.RIGHT, NotchDirection.TOP, NotchDirection.BOTTOM));
+        List<GameService.GauntletPlacement> board = service.openingAroundCenter(center, allies, true);
+        assertEquals(5, board.size());
+        assertEquals(1, board.get(0).row());
+        assertEquals(1, board.get(0).col());
+        assertEquals("center", board.get(0).card().getId());
+        for (int i = 1; i < board.size(); i++) {
+            int row = board.get(i).row(), col = board.get(i).col();
+            assertEquals(1, Math.max(Math.abs(row - 1), Math.abs(col - 1)), board.get(i).card().getId());
+        }
+    }
+
+    private static SieglingCard fighter(String id, NotchDirection... dirs) {
+        SieglingCard card = new SieglingCard();
+        card.setId(id);
+        card.setName(id);
+        card.setHealth(10);
+        card.setSpeed(5);
+        List<Notch> notches = new ArrayList<>();
+        for (NotchDirection dir : dirs) notches.add(new Notch(dir, Element.FIRE));
+        card.setNotches(notches);
+        return card;
+    }
+
+    @Test
     void fireShieldPassiveGrantsAbsorbsAndRefreshesWithoutStacking() throws Exception {
         GameService service = new GameService();
         setField(service, "energyService", new EnergyService(new PlacementService()));

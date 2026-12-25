@@ -152,6 +152,7 @@ body[data-screen="loading"] .cm-home { background: #100f1ecc; color: #ffe9c1; mi
 .cm-screen-center { align-items: center; justify-content: center; text-align: center; }
 .cm-lede { margin: 0 0 14px; color: var(--cm-muted); font-size: 14px; line-height: 1.45; max-width: 42rem; }
 .cm-h2 { margin: 0; font-family: var(--cm-serif); font-size: 18px; font-weight: 600; color: var(--cm-gold); }
+.cm-pre-note { display: block; margin-top: 4px; font: 13px/1.35 var(--cm-sans, system-ui, sans-serif); color: var(--cm-ink, #f4f1e8); font-weight: 400; }
 /* Element chip: tinted by its own text colour, set inline per element. */
 .cm-el {
   align-self: flex-start;

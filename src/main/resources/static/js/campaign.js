@@ -1724,7 +1724,13 @@
   function renderPreset(run) {
     var max = run.arenaPartyMax || 5;
     state.formation = {};
-    (run.arenaPreset || []).slice(0, max).forEach(function (id) {
+    var act2 = (run.story && run.story.act2) || {};
+    var cosmosis = state.preBattle && state.preBattle.kind === 'cosmosis' && act2.cosmosisBoard;
+    if (cosmosis) {
+      act2.cosmosisBoard.forEach(function (spot) {
+        if (spot && spot.id != null && spot.cell != null) state.formation[spot.id] = spot.cell;
+      });
+    } else (run.arenaPreset || []).slice(0, max).forEach(function (id) {
       var cell = run.presetCells && run.presetCells[id];
       if (cell == null) return;
       state.formation[id] = cell;
@@ -2218,6 +2224,9 @@
     $('cmPreEyebrow').textContent = battle ? 'Before the duel' : 'ArenaTeam formation';
     $('cmPreTitle').innerHTML = battle ? 'Your ArenaTeam vs <b>' + esc(foeName || 'the foe') + '</b>'
       : 'Place up to ' + (state.run.arenaPartyMax || 5) + ' Siegelings';
+    if (battle && battle.kind === 'cosmosis') {
+      $('cmPreTitle').innerHTML += '<small class="cm-pre-note">Iternity stands in the center. Bench it and the team fights weaker.</small>';
+    }
     var intro = $('cmPreOpponent');
     if (intro) {
       intro.hidden = !(battle && battle.intro);
@@ -2780,7 +2789,8 @@
     var lands = run.lands || [];
     var quests = [];
     var rallies = (run.ralliedLandIds || []).length, need = run.ralliesToUnlockAkhar || 4;
-    var sigilsHeld = (run.sigils || []).filter(function (x) { return x.earned; }).length, sigNeed = run.sigilsToUnlockAkhar || 4;
+    // Elder Sigils are not the four core Legendaries this quest counts, so a later jump does not read "8/4".
+    var sigilsHeld = (run.sigils || []).filter(function (x) { return x.earned && KNIGHT_NAMES[x.landId]; }).length, sigNeed = run.sigilsToUnlockAkhar || 4;
     // The opening quest: the Knight who shared the starter's affinity invited you to
     // their Land. Rally more of that element, beat the Land's rival, then the Knight.
     var op = run.opening;
@@ -3156,7 +3166,8 @@
       var cells = {};
       ids.forEach(function (id) { cells[id] = state.formation[id]; });
       busy(function () {
-        return api('/api/campaign/preset', { method: 'POST', body: { cardIds: ids, cells: cells } })
+        return api('/api/campaign/preset', { method: 'POST', body: { cardIds: ids, cells: cells,
+          cosmosisFight: !!(state.preBattle && state.preBattle.kind === 'cosmosis') } })
           .then(function (run) {
             state.run = run;
             // The battle's placement rules may move a unit to the nearest linked square.

@@ -6787,23 +6787,29 @@
     "health" : 18,
     "speed" : 7,
     "notches" : [ {
-      "direction" : "BOTTOM_RIGHT",
-      "element" : "PSYCHIC"
-    }, {
-      "direction" : "BOTTOM_LEFT",
-      "element" : "PSYCHIC"
-    }, {
       "direction" : "TOP_LEFT",
-      "element" : "PSYCHIC"
+      "element" : "ELECTRIC"
     }, {
       "direction" : "TOP",
-      "element" : "PSYCHIC"
+      "element" : "EARTH"
     }, {
       "direction" : "TOP_RIGHT",
-      "element" : "PSYCHIC"
+      "element" : "METAL"
+    }, {
+      "direction" : "LEFT",
+      "element" : "WIND"
     }, {
       "direction" : "RIGHT",
-      "element" : "PSYCHIC"
+      "element" : "FIRE"
+    }, {
+      "direction" : "BOTTOM_LEFT",
+      "element" : "POISON"
+    }, {
+      "direction" : "BOTTOM",
+      "element" : "ICE"
+    }, {
+      "direction" : "BOTTOM_RIGHT",
+      "element" : "WATER"
     } ],
     "preferredRow" : "BACK",
     "evolvesFromId" : null,
@@ -6848,6 +6854,71 @@
       "requiredEnergy" : 5,
       "requiredReaction" : null
     } ]
+  }, {
+    "id" : "iternity",
+    "name" : "Iternity",
+    "element" : "NEUTRAL",
+    "rarity" : "LEGENDARY",
+    "health" : 30,
+    "speed" : 20,
+    "notches" : [ {
+      "direction" : "TOP_LEFT",
+      "element" : "PSYCHIC"
+    }, {
+      "direction" : "TOP",
+      "element" : "LIGHT"
+    }, {
+      "direction" : "TOP_RIGHT",
+      "element" : "UNDEAD"
+    }, {
+      "direction" : "LEFT",
+      "element" : "SHADOW"
+    }, {
+      "direction" : "RIGHT",
+      "element" : "SHADOW"
+    }, {
+      "direction" : "BOTTOM_LEFT",
+      "element" : "UNDEAD"
+    }, {
+      "direction" : "BOTTOM",
+      "element" : "LIGHT"
+    }, {
+      "direction" : "BOTTOM_RIGHT",
+      "element" : "PSYCHIC"
+    } ],
+    "preferredRow" : "MIDDLE",
+    "evolvesFromId" : null,
+    "evolvesFromName" : null,
+    "costElement" : "NEUTRAL",
+    "costAmount" : 10,
+    "ability" : null,
+    "abilities" : [ {
+      "name" : "Everdawn",
+      "description" : "Deal 4 damage to 1 enemy",
+      "targetType" : "SINGLE_ENEMY",
+      "targetRow" : null,
+      "targetCount" : 1,
+      "effectType" : "damage",
+      "effectValue" : 4,
+      "passive" : false,
+      "requiredElement" : "LIGHT",
+      "requiredEnergy" : 1,
+      "requiredReaction" : null
+    }, {
+      "name" : "Astral Cataclysm",
+      "description" : "Deal 5 damage to all enemies in Front Row",
+      "targetType" : "ROW_ENEMIES",
+      "targetRow" : "FRONT",
+      "targetCount" : 0,
+      "effectType" : "damage",
+      "effectValue" : 5,
+      "passive" : false,
+      "requiredElement" : "PSYCHIC",
+      "requiredEnergy" : 3,
+      "requiredReaction" : null
+    } ],
+    "cardArtUrl" : "/swarm/art/iternity.webp",
+    "cardArtMode" : "OVERLAY"
   }, {
     "id" : "glimmer",
     "name" : "Glimmer",

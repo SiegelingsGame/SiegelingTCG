@@ -70,8 +70,54 @@ class CampaignServiceTest {
         campaign.debugGrant(run.token, "sigils");
         assertEquals(Set.of("fire", "earth", "ice", "wind"), Set.copyOf(run.sigils));
         assertEquals("DONE", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId("fire")));
-        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e).contains("Debug: granted all four Sigils")));
+        assertTrue(run.journal.stream().anyMatch(e -> String.valueOf(e).contains("all four Sigils")));
         assertThrows(IllegalArgumentException.class, () -> campaign.debugGrant(run.token, "gold"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void debugJumpsLandOnTheStoryBeatsAndCanRewind() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+
+        campaign.debugGrant(run.token, "sigils");
+        assertEquals("fire", run.area);
+        assertEquals(CampaignRun.Phase.LAND, run.phase);
+        assertEquals(Boolean.TRUE, story(run).get("ceremonyReady"));
+        assertNull(run.outerKnightId);
+
+        campaign.debugGrant(run.token, "squire");
+        assertEquals("sanctuary", run.area);
+        assertEquals("MEET", story(run).get("outerNext"));
+        campaign.swearSquire(run.token);
+        assertTrue(run.squireSworn);
+
+        campaign.debugGrant(run.token, "ceremony");
+        assertEquals("CEREMONY", story(run).get("outerNext"));
+        assertFalse(run.actOneComplete);
+        campaign.knightingCeremony(run.token);
+        assertTrue(run.actOneComplete);
+
+        campaign.debugGrant(run.token, "elders");
+        assertEquals("sanctuary", run.area);
+        assertEquals("LORD", ((Map<String, Object>) story(run).get("act2")).get("next"));
+        assertEquals(0, run.lordTrials);
+
+        campaign.debugGrant(run.token, "lords");
+        assertEquals("ITERNITY", ((Map<String, Object>) story(run).get("act2")).get("next"));
+
+        campaign.debugGrant(run.token, "cosmosis");
+        assertTrue(run.iternityBonded);
+        assertTrue(run.act2Hunted);
+        assertEquals("COSMOSIS", ((Map<String, Object>) story(run).get("act2")).get("next"));
+        assertEquals("sanctuary", run.area);
+
+        // A later save can jump back to the interrupted knighting.
+        campaign.debugGrant(run.token, "ceremony");
+        assertFalse(run.actOneComplete);
+        assertFalse(run.iternityBonded);
+        assertFalse(run.sigils.contains("light"));
+        assertEquals("CEREMONY", story(run).get("outerNext"));
+        assertEquals(4, run.sigils.size());
     }
 
     @Test
@@ -1285,6 +1331,27 @@ class CampaignServiceTest {
     }
 
     @Test
+    void cosmosisFightBenchesIternityOnlyWhenTheFormationLeavesItOut() {
+        CampaignRun run = runWith("cacty", "fawny", "breezee");
+        campaign.debugGrant(run.token, "cosmosis");
+        var F = com.sieglings.model.enums.Element.FIRE;
+        com.sieglings.model.SieglingCard big = new com.sieglings.model.SieglingCard();
+        big.setId("big-legend"); big.setName("Big"); big.setElement(F); big.setHealth(20);
+        big.setRarity(com.sieglings.model.enums.Rarity.LEGENDARY);
+        lenient().when(cardDefs.getDeckBuilderCatalog()).thenReturn(List.of(big));
+        lenient().when(cardDefs.findCardCopy("big-legend")).thenReturn(Optional.of(big));
+        assertEquals("COSMOSIS", ((Map<?, ?>) story(run).get("act2")).get("next"));
+        campaign.setPreset(run.token, List.of("sundile", "cacty", "big-legend"), Map.of(), true);
+        assertFalse(run.cosmosisIternityBenched);
+        campaign.setPreset(run.token, List.of("sundile", "cacty"), Map.of(), true);
+        assertTrue(run.cosmosisIternityBenched);
+        // An ordinary ArenaTeam save does not bench Iternity for the final fight.
+        campaign.setPreset(run.token, List.of("sundile", "cacty", "big-legend"), Map.of(), true);
+        campaign.setPreset(run.token, List.of("sundile"), Map.of());
+        assertFalse(run.cosmosisIternityBenched);
+    }
+
+    @Test
     void iternityStandsInWithTheStrongestLegendaryUntilTheCatalogHasIt() {
         var F = com.sieglings.model.enums.Element.FIRE;
         com.sieglings.model.SieglingCard big = new com.sieglings.model.SieglingCard();
@@ -1301,6 +1368,7 @@ class CampaignServiceTest {
         assertEquals(CampaignContent.ITERNITY_NAME, stand.getName());
         assertEquals(CampaignContent.ITERNITY_ART, stand.getCardArtUrl());
         assertEquals(com.sieglings.model.enums.Element.NEUTRAL, stand.getElement());
+        assertEquals(CampaignContent.iternityNotches(), stand.getNotches());
         // The real card wins once the catalog has one.
         com.sieglings.model.SieglingCard real = new com.sieglings.model.SieglingCard();
         real.setId(CampaignContent.ITERNITY_ID); real.setName("Iternity");

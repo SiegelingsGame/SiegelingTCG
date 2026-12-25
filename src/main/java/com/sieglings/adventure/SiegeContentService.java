@@ -1138,7 +1138,9 @@ public class SiegeContentService {
         for (Card card : cardDefs.getDeckBuilderCatalog()) {
             if (card instanceof SieglingCard s
                     && s.getCardArtUrl() != null && !s.getCardArtUrl().isBlank()
-                    && !playableMoves(s).isEmpty()) {
+                    && !playableMoves(s).isEmpty()
+                    && s.getElement() != Element.NEUTRAL) {
+                // Neutral legendaries such as Iternity are not elemental shades.
                 withArt.add(s);
             }
         }

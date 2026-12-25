@@ -147,6 +147,20 @@ public final class CampaignContent {
     public static final String ITERNITY_ART = "/swarm/art/iternity.webp";
     /** The catalog card id used for the Iternity fight when the live catalog has it; otherwise a stand-in Legendary is renamed. */
     public static final String ITERNITY_ID = "iternity";
+
+    /** Dashboard notches for Iternity: Light, Shadow, Undead, and Psychic, one or two on each side. */
+    public static java.util.List<com.sieglings.model.Notch> iternityNotches() {
+        return java.util.List.of(
+                notch("TOP_LEFT", "PSYCHIC"), notch("TOP", "LIGHT"), notch("TOP_RIGHT", "UNDEAD"),
+                notch("LEFT", "SHADOW"), notch("RIGHT", "SHADOW"),
+                notch("BOTTOM_LEFT", "UNDEAD"), notch("BOTTOM", "LIGHT"), notch("BOTTOM_RIGHT", "PSYCHIC"));
+    }
+
+    private static com.sieglings.model.Notch notch(String direction, String element) {
+        return new com.sieglings.model.Notch(
+                com.sieglings.model.enums.NotchDirection.valueOf(direction),
+                com.sieglings.model.enums.Element.valueOf(element));
+    }
     /** The title Bob earns by bonding with Iternity (docs/STORYBOARD.md 2.5). */
     public static final String ITERNAL_LORD = "Iternal Lord";
 
@@ -198,8 +212,11 @@ public final class CampaignContent {
     public static final String COSMOSIS_NAME = "Cosmosis";
     /** Cosmosis's own ward on top of the Sigil fight tables, as Iternity's. */
     public static final int COSMOSIS_EXTRA_WARD = 6;
-    /** Siegelings of the foil's element beside Cosmosis: the Sigil fight's escort count, at least this many. */
-    public static final int COSMOSIS_MIN_ESCORTS = 2;
+    /** Siegelings of the foil's element beside Cosmosis. The final team is these four plus Cosmosis. */
+    public static final int COSMOSIS_ESCORTS = 4;
+    /** Middle square of a 3×3 half: Iternity and Cosmosis open the final fight here. */
+    public static final int ARENA_CENTER_ROW = 1;
+    public static final int ARENA_CENTER_COL = 1;
     /** The foil has grown since the road: their trainer fights at the Siegelords' level. */
     public static final int FOIL_FINAL_LEVEL = SIEGELORD_LEVEL;
 

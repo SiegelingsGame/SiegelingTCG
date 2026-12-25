@@ -174,33 +174,51 @@ public class CampaignService {
      * the saved cells are where the units will really stand.
      */
     public CampaignRun setPreset(String token, List<String> cardIds, Map<String, Integer> cells) {
+        return setPreset(token, cardIds, cells, false);
+    }
+
+    public CampaignRun setPreset(String token, List<String> cardIds, Map<String, Integer> cells, boolean cosmosisFight) {
         CampaignRun run = require(token);
         synchronized (run) {
             if (cardIds == null || cardIds.isEmpty()) {
                 throw new IllegalArgumentException("Pick at least one Siegeling for your Arena preset.");
             }
+            String guestId = cosmosisFight ? iternityFightId(run) : null;
             List<String> clean = new ArrayList<>();
+            boolean fieldIternity = false;
             for (String id : cardIds) {
                 if (id == null || id.isBlank()) continue;
+                if (guestId != null && guestId.equals(id)) {
+                    fieldIternity = true;
+                    continue;
+                }
                 if (!run.roster.contains(id)) {
                     throw new IllegalArgumentException(id + " is not in your campaign roster.");
                 }
                 if (!clean.contains(id)) clean.add(id);
                 if (clean.size() >= CampaignRun.ARENA_PARTY_MAX) break;
             }
-            if (clean.isEmpty()) throw new IllegalArgumentException("Pick at least one Siegeling.");
-            Map<String, Integer> wanted = new LinkedHashMap<>();
-            Set<Integer> taken = new LinkedHashSet<>();
-            for (String id : clean) {
-                Integer cell = cells == null ? null : cells.get(id);
-                if (cell == null) cell = run.presetCells.get(id);
-                if (cell == null || cell < 0 || cell > 8 || taken.contains(cell)) cell = firstFreeCell(taken);
-                taken.add(cell);
-                wanted.put(id, cell);
+            if (fieldIternity && clean.size() > CampaignRun.ARENA_PARTY_MAX - 1) {
+                clean = new ArrayList<>(clean.subList(0, CampaignRun.ARENA_PARTY_MAX - 1));
             }
-            run.arenaPreset = clean;
-            run.presetCells = resolveCells(clean, wanted);
-            run.lastMessage = "Arena party set (" + clean.size() + ").";
+            if (cosmosisFight && "COSMOSIS".equals(act2Next(run))) run.cosmosisIternityBenched = !fieldIternity;
+            if (clean.isEmpty() && !fieldIternity) throw new IllegalArgumentException("Pick at least one Siegeling.");
+            if (!clean.isEmpty()) {
+                Map<String, Integer> wanted = new LinkedHashMap<>();
+                Set<Integer> taken = new LinkedHashSet<>();
+                for (String id : clean) {
+                    Integer cell = cells == null ? null : cells.get(id);
+                    if (cell == null) cell = run.presetCells.get(id);
+                    if (cell == null || cell < 0 || cell > 8 || taken.contains(cell)) cell = firstFreeCell(taken);
+                    taken.add(cell);
+                    wanted.put(id, cell);
+                }
+                run.arenaPreset = clean;
+                run.presetCells = resolveCells(clean, wanted);
+            }
+            run.lastMessage = fieldIternity
+                    ? "Iternity stands in the center. The team builds off its notches."
+                    : "Arena party set (" + run.arenaPreset.size() + ").";
             return persist(run);
         }
     }
@@ -916,8 +934,11 @@ public class CampaignService {
             }
 
             int n = Math.min(CampaignRun.ARENA_PARTY_MAX, run.arenaPreset.size());
-            List<String> playerIds = new ArrayList<>(run.arenaPreset.subList(0, n));
-            List<GameService.GauntletPlacement> playerBoard = presetPlacements(run, playerIds);
+            List<String> playerIds = new ArrayList<>(run.arenaPreset.subList(0, Math.min(n, run.arenaPreset.size())));
+            List<GameService.GauntletPlacement> playerBoard = kind == ArenaKind.COSMOSIS
+                    ? cosmosisPlayerBoard(run)
+                    : presetPlacements(run, playerIds);
+            n = Math.max(1, playerBoard.size());
             List<Card> playerDeck = playerStrategyDeck(run, n);
             addEvolutionCards(playerDeck, playerBoard);
 
@@ -1000,6 +1021,37 @@ public class CampaignService {
             persist(run);
             return handle.token();
         }
+    }
+
+    /** The Iternity card id used in the Cosmosis fight, including a stand-in when the catalog has no Iternity card. */
+    private String iternityFightId(CampaignRun run) {
+        if (run == null || !run.iternityBonded || !"COSMOSIS".equals(act2Next(run))) return null;
+        return iternityCard().map(SieglingCard::getId).orElse(null);
+    }
+
+    /**
+     * Cosmosis fight board: Iternity in the center and up to four ArenaTeam Siegelings built off its notches,
+     * unless Bob benched Iternity. A benched Iternity leaves the ordinary preset, which is the weaker team.
+     */
+    private List<GameService.GauntletPlacement> cosmosisPlayerBoard(CampaignRun run) {
+        SieglingCard iternity = run.cosmosisIternityBenched ? null : iternityCard().orElse(null);
+        if (iternity == null) {
+            int n = Math.min(CampaignRun.ARENA_PARTY_MAX, run.arenaPreset.size());
+            return presetPlacements(run, new ArrayList<>(run.arenaPreset.subList(0, n)));
+        }
+        List<SieglingCard> allies = new ArrayList<>();
+        for (String id : run.arenaPreset) {
+            if (allies.size() >= CampaignRun.ARENA_PARTY_MAX - 1) break;
+            if (id == null || id.equals(iternity.getId())) continue;
+            Card card = cardDefs.findCardCopy(id).orElse(null);
+            if (card instanceof SieglingCard siegling) allies.add(siegling);
+        }
+        List<GameService.GauntletPlacement> board = gameService.openingAroundCenter(iternity, allies, true);
+        if (board == null || board.isEmpty()) {
+            board = new ArrayList<>();
+            board.add(new GameService.GauntletPlacement(iternity, CampaignContent.ARENA_CENTER_ROW, CampaignContent.ARENA_CENTER_COL));
+        }
+        return board;
     }
 
     private List<GameService.GauntletPlacement> presetPlacements(CampaignRun run, List<String> ids) {
@@ -1899,6 +1951,7 @@ public class CampaignService {
         if (!(copy instanceof SieglingCard stand)) return Optional.empty();
         stand.setName(CampaignContent.ITERNITY_NAME);
         stand.setElement(Element.NEUTRAL);
+        stand.setNotches(CampaignContent.iternityNotches());
         stand.setCardArtUrl(CampaignContent.ITERNITY_ART);
         stand.setCardArtMode("OVERLAY");
         return Optional.of(stand);
@@ -2020,13 +2073,16 @@ public class CampaignService {
         TrainerCard trainer = trainerId == null ? null : cardDefs.getActiveTrainerById(trainerId)
                 .map(t -> gameService.leveledTrainer(t, CampaignContent.FOIL_FINAL_LEVEL))
                 .orElse(null);
-        List<GameService.GauntletPlacement> board = new ArrayList<>();
-        int[][] slots = CampaignContent.ENEMY_SLOTS;
-        board.add(new GameService.GauntletPlacement(cosmosis, slots[0][0], slots[0][1]));
-        int escorts = Math.min(CampaignRun.ARENA_PARTY_MAX - 1,
-                Math.max(CampaignContent.COSMOSIS_MIN_ESCORTS, CampaignContent.legendaryEscorts(partySize)));
-        List<String> ids = elementPack(land == null ? null : land.elements().get(0), escorts);
-        for (GameService.GauntletPlacement p : placements(ids, java.util.Arrays.copyOfRange(slots, 1, slots.length))) board.add(p);
+        List<SieglingCard> escorts = new ArrayList<>();
+        for (String id : elementPack(land == null ? null : land.elements().get(0), CampaignContent.COSMOSIS_ESCORTS)) {
+            Card copy = cardDefs.findCardCopy(id).orElse(null);
+            if (copy instanceof SieglingCard siegling) escorts.add(siegling);
+        }
+        List<GameService.GauntletPlacement> board = gameService.openingAroundCenter(cosmosis, escorts, false);
+        if (board == null || board.isEmpty()) {
+            board = new ArrayList<>();
+            board.add(new GameService.GauntletPlacement(cosmosis, CampaignContent.ARENA_CENTER_ROW, CampaignContent.ARENA_CENTER_COL));
+        }
         String foil = foilName(run);
         String label = foil + " and " + CampaignContent.COSMOSIS_NAME;
         return new EncounterSpec(foil, label, CampaignContent.OFFICIAL_HP, trainer, strategyDeck(board.size()), board);
@@ -2103,6 +2159,22 @@ public class CampaignService {
         }
         m.put("lordList", lords);
         m.put("iternityBonded", run.iternityBonded);
+        if ("COSMOSIS".equals(act2Next(run))) {
+            SieglingCard guest = iternityCard().orElse(null);
+            if (guest != null) {
+                m.put("iternityFightId", guest.getId());
+                m.put("cosmosisIternityBenched", run.cosmosisIternityBenched);
+                List<Map<String, Object>> board = new ArrayList<>();
+                for (GameService.GauntletPlacement p : cosmosisPlayerBoard(run)) {
+                    if (p == null || p.card() == null) continue;
+                    Map<String, Object> cell = new LinkedHashMap<>();
+                    cell.put("id", p.card().getId());
+                    cell.put("cell", p.row() * 3 + p.col());
+                    board.add(cell);
+                }
+                m.put("cosmosisBoard", board);
+            }
+        }
         m.put("iternityArt", CampaignContent.ITERNITY_ART);
         m.put("iternalLord", CampaignContent.ITERNAL_LORD);
         m.put("hunted", run.act2Hunted);
@@ -2226,76 +2298,219 @@ public class CampaignService {
     static final List<String> DEBUG_CORE_LANDS = List.of("fire", "earth", "ice", "wind");
 
     /**
-     * Playtest shortcut, only reachable through the password-locked debug endpoint.
-     * {@code legendaries}: rally all four core realms and clear their temple trials, so each Legendary (Sigil) fight is next.
-     * {@code sigils}: the same, plus all four Sigils, so the Quest 1 ending and Quest 2 can be played.
-     * {@code act1}: the same as sigils, plus Quest 2 done and the knighting played, so Act 2 starts in Sanctuary City.
-     * {@code elders}: the same as act1, plus Act 2's scenes and all four Elder Trials, so the Trial of Lords is next.
-     * {@code lords}: the same as elders, plus all twelve Siegelords, so the Iternity fight is next.
-     * {@code iternity}: the same as lords, plus Iternity beaten and bonded, so 2.6 (the hunt for Cosmosis) is next.
+     * Playtest jump, only reachable through the password-locked debug endpoint.
+     * Each grant sets the run to the moment that beat is ready to play, and a later save can jump back:
+     * {@code legendaries} opens the four core Legendary fights; {@code sigils} gives the four Sigils so the home Knight
+     * can send Bob to an Outer Knight; {@code squire} leaves the Outer Knight waiting by the fountain;
+     * {@code trials} opens the first Outer trial; {@code ceremony} readies the knighting Cosmosis interrupts;
+     * {@code act1} starts Act 2; {@code elder} starts the Elder Trials; {@code elders} starts the Trial of Lords;
+     * {@code lords} starts the Iternity fight; {@code iternity} starts the hunt; {@code cosmosis} starts the reveal and the final fight.
      */
     public CampaignRun debugGrant(String token, String grant) {
         CampaignRun run = require(token);
         synchronized (run) {
             settleArenaIfNeeded(run);
-            requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
+            dropOpenFight(run);
             String g = grant == null ? "" : grant.trim().toLowerCase();
-            boolean bonded = "iternity".equals(g);
-            boolean lords = bonded || "lords".equals(g);
-            boolean elders = lords || "elders".equals(g);
-            boolean actOne = elders || "act1".equals(g);
-            boolean sigils = actOne || "sigils".equals(g);
-            if (!sigils && !"legendaries".equals(g)) throw new IllegalArgumentException("Unknown debug grant.");
+            int rank = debugRank(g);
+            if (rank < 0) throw new IllegalArgumentException("Unknown debug grant.");
+            applyDebugRank(run, rank);
+            placeForDebug(run, rank);
+            kitForDebug(run, rank);
+            run.lastMessage = debugMessage(run, g);
+            journal(run, "story", run.lastMessage);
+            return persist(run);
+        }
+    }
+
+    /** Story order of the debug jumps. -1 when the name is not a jump. */
+    private static int debugRank(String grant) {
+        return switch (grant) {
+            case "legendaries" -> 0;
+            case "sigils" -> 1;
+            case "squire" -> 2;
+            case "trials" -> 3;
+            case "ceremony" -> 4;
+            case "act1" -> 5;
+            case "elder" -> 6;
+            case "elders" -> 7;
+            case "lords" -> 8;
+            case "iternity" -> 9;
+            case "cosmosis" -> 10;
+            default -> -1;
+        };
+    }
+
+    /**
+     * Writes the whole story state for one rank, so a jump does not keep flags from a later beat.
+     * Rank 0 clears the Sigils; every later rank keeps the four core Sigils and adds the Elder Sigils from rank 7.
+     */
+    private void applyDebugRank(CampaignRun run, int rank) {
+        for (String landId : DEBUG_CORE_LANDS) {
+            SiegeLand land = SiegeLand.byId(landId);
+            if (land == null) continue;
+            unlockNeighbors(run, landId);
+            run.clearedRivalLandIds.add(landId);
+            run.ralliedLandIds.add(landId);
+            run.templeTrials.put(landId, CampaignContent.TEMPLE_TRIALS.size());
+        }
+        run.sigils.removeIf(el -> DEBUG_CORE_LANDS.contains(el) || CampaignContent.ELDER_TRIAL_LANDS.contains(el));
+        if (rank >= 1) {
             for (String landId : DEBUG_CORE_LANDS) {
                 SiegeLand land = SiegeLand.byId(landId);
-                if (land == null) continue;
-                unlockNeighbors(run, landId);
-                run.clearedRivalLandIds.add(landId);
-                run.ralliedLandIds.add(landId);
-                run.templeTrials.put(landId, Math.max(templeStep(run, landId), CampaignContent.TEMPLE_TRIALS.size()));
-                if (sigils) run.sigils.add(land.elements().get(0).name().toLowerCase());
+                if (land != null) run.sigils.add(land.elements().get(0).name().toLowerCase());
             }
-            if (actOne) {
-                String home = homeLandId(run);
-                if (run.outerKnightId == null) run.outerKnightId = CampaignContent.OUTER_KNIGHT_BY_STARTER_LAND.get(home);
-                run.knightingsSeen.addAll(DEBUG_CORE_LANDS);
-                run.squireSworn = true;
-                run.outerTrials = CampaignContent.OUTER_TRIAL_LANDS.size();
-                run.actOneComplete = true;
-                run.lastMessage = "Debug: Act 1 complete. Your Outer Knight waits by the Sanctuary fountain.";
-                journal(run, "story", "Debug: skipped to the end of Act 1 (Sigils, Quest 2 and the knighting).");
-                if (elders) {
-                    run.act2Notice = true;
-                    run.act2Watched = true;
-                    run.act2Resolved = true;
-                    run.elderTrials = CampaignContent.ELDER_TRIAL_STEPS;
-                    for (String landId : CampaignContent.ELDER_TRIAL_LANDS) run.sigils.add(landId);
-                    run.lastMessage = "Debug: the Elder Trials are passed. The Trial of Lords waits at the Sanctuary Arena.";
-                    journal(run, "story", "Debug: skipped Act 2's scenes and the four Elder Trials. The Trial of Lords is next.");
-                }
-                if (lords) {
-                    run.lordTrials = CampaignContent.LORD_TRIAL_STEPS;
-                    run.lastMessage = "Debug: all twelve Siegelords are beaten. " + CampaignContent.ITERNITY_NAME + " waits at the Sanctuary Arena.";
-                    journal(run, "story", "Debug: skipped the twelve Siegelords. " + CampaignContent.ITERNITY_NAME + " is next.");
-                }
-                if (bonded) {
-                    run.iternityBonded = true;
-                    run.lastMessage = "Debug: you have bonded with " + CampaignContent.ITERNITY_NAME + ". Talk to your Outer Knight to go after "
-                            + CampaignContent.COSMOSIS_NAME + ".";
-                    journal(run, "story", "Debug: skipped the Iternity fight. You are the " + CampaignContent.ITERNAL_LORD + ".");
-                }
-            } else if (sigils) {
-                String home = homeLandId(run);
-                SiegeLand homeLand = SiegeLand.byId(home);
-                String affinity = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(home, "your Knight");
-                run.lastMessage = "Debug: all four Sigils granted. Show them to " + affinity + ".";
-                journal(run, "story", "Debug: granted all four Sigils. " + affinity + " awaits you in "
-                        + (homeLand != null ? homeLand.name() : "their realm") + ".");
-            } else {
-                run.lastMessage = "Debug: the four core temples are cleared. Each Legendary awaits.";
-                journal(run, "story", "Debug: rallied the four core realms and cleared their temple trials.");
+        }
+        if (rank >= 1) run.sparDone = true;
+        run.knightingsSeen.removeAll(DEBUG_CORE_LANDS);
+        if (rank >= 2) run.knightingsSeen.addAll(DEBUG_CORE_LANDS);
+
+        String home = homeLandId(run);
+        run.outerKnightId = rank >= 2 ? CampaignContent.OUTER_KNIGHT_BY_STARTER_LAND.get(home) : null;
+        run.squireSworn = rank >= 3;
+        run.outerTrials = rank >= 4 ? CampaignContent.OUTER_TRIAL_LANDS.size() : 0;
+        run.actOneComplete = rank >= 5;
+        run.act2Notice = rank >= 6;
+        run.act2Watched = rank >= 6;
+        run.act2Resolved = rank >= 6;
+        run.elderTrials = rank >= 7 ? CampaignContent.ELDER_TRIAL_STEPS : 0;
+        if (rank >= 7) run.sigils.addAll(CampaignContent.ELDER_TRIAL_LANDS);
+        run.lordTrials = rank >= 8 ? CampaignContent.LORD_TRIAL_STEPS : 0;
+        run.iternityBonded = rank >= 9;
+        run.act2Hunted = rank >= 10;
+        run.cosmosisDefeated = false;
+        run.cosmosisIternityBenched = false;
+
+        run.ambushCleared.clear();
+        // Outer trials stay shut until two caves are cleared after the oath.
+        if (rank >= 3) run.ambushCleared.addAll(List.of("cinder-maw", "hollow-gaze"));
+    }
+
+    /** Puts Bob where the beat is played: the home realm for the Quest 1 send-off, Sanctuary for every later story beat. */
+    private void placeForDebug(CampaignRun run, int rank) {
+        run.interior = null;
+        run.villageSave = null;
+        run.cityKnights.clear();
+        if (rank == 1) {
+            String home = homeLandId(run);
+            run.area = home;
+            run.currentLandId = home;
+            run.phase = Phase.LAND;
+            return;
+        }
+        if (rank >= 2) {
+            run.area = "sanctuary";
+            run.phase = Phase.WORLD;
+            return;
+        }
+        if (SiegeLand.byId(run.area) != null) run.phase = Phase.LAND;
+        else if (run.phase != Phase.LAND) run.phase = Phase.WORLD;
+    }
+
+    /**
+     * Late fights are written for a grown party. A jump raises Bob to that fight's level when he is below it
+     * and fills empty party slots from base-form commons, without taking Siegelings the run already caught.
+     */
+    private void kitForDebug(CampaignRun run, int rank) {
+        int floor = rank >= 7 ? CampaignContent.SIEGELORD_LEVEL
+                : rank >= 5 ? CampaignContent.ELDER_KNIGHT_LEVEL
+                : rank >= 3 ? CampaignContent.OUTER_KNIGHT_LEVEL
+                : 0;
+        if (floor > 0 && run.level < floor) {
+            run.level = floor;
+            run.xp = 0;
+        }
+        if (rank < 3 && rank != 0) return;
+        List<Card> catalog;
+        try {
+            catalog = cardDefs.getDeckBuilderCatalog();
+        } catch (RuntimeException ex) {
+            catalog = List.of();
+        }
+        if (catalog != null) {
+            for (Card card : catalog) {
+                if (run.roster.size() >= CampaignRun.ARENA_PARTY_MAX) break;
+                if (!(card instanceof SieglingCard siegling)) continue;
+                if (siegling.getEvolvesFromId() != null && !siegling.getEvolvesFromId().isBlank()) continue;
+                Rarity rarity = card.getRarity();
+                if (rarity != Rarity.COMMON && rarity != Rarity.UNCOMMON) continue;
+                if (run.roster.contains(card.getId())) continue;
+                run.roster.add(card.getId());
+                run.seen.add(card.getId());
             }
-            return persist(run);
+        }
+        List<String> preset = new ArrayList<>();
+        for (String id : run.arenaPreset) if (run.roster.contains(id) && !preset.contains(id)) preset.add(id);
+        for (String id : run.roster) {
+            if (preset.size() >= CampaignRun.ARENA_PARTY_MAX) break;
+            if (!preset.contains(id)) preset.add(id);
+        }
+        run.arenaPreset = preset;
+        Set<Integer> taken = new LinkedHashSet<>();
+        Map<String, Integer> cells = new LinkedHashMap<>();
+        for (String id : preset) {
+            Integer cell = run.presetCells.get(id);
+            if (cell == null || cell < 0 || cell > 8 || taken.contains(cell)) cell = firstFreeCell(taken);
+            taken.add(cell);
+            cells.put(id, cell);
+        }
+        run.presetCells = cells;
+        List<String> squad = new ArrayList<>(java.util.Arrays.asList(null, null, null));
+        int slot = 1;
+        for (String id : preset) {
+            if (slot > CampaignRun.SIEGE_SQUAD_MAX) break;
+            // Center first, then left, then right, matching a one-Siegeling start.
+            int at = slot == 1 ? 1 : slot == 2 ? 0 : 2;
+            squad.set(at, id);
+            slot++;
+        }
+        run.siegeSquad = squad;
+        if (run.followerId == null || !run.roster.contains(run.followerId)) run.followerId = run.starterId;
+    }
+
+    private String debugMessage(CampaignRun run, String grant) {
+        String home = homeLandId(run);
+        SiegeLand homeLand = SiegeLand.byId(home);
+        String affinity = CampaignContent.AFFINITY_KNIGHT_NAME.getOrDefault(home, "your Knight");
+        String realm = homeLand != null ? homeLand.name() : "their realm";
+        String outer = outerKnightName(run);
+        if (outer == null) outer = "your Outer Knight";
+        return switch (grant) {
+            case "legendaries" -> "Debug: the four core temples are cleared. Each Legendary awaits.";
+            case "sigils" -> "Debug: all four Sigils. Talk to " + affinity + " in " + realm
+                    + ". The knighting sends you off as a squire to an Outer Knight.";
+            case "squire" -> "Debug: " + outer + " is waiting by the Sanctuary fountain to take you as a squire.";
+            case "trials" -> "Debug: training is done. The first Outer trial is ready in Sanctuary City.";
+            case "ceremony" -> "Debug: your knighting is ready at the Sanctuary Arena. Cosmosis interrupts it.";
+            case "act1" -> "Debug: Act 1 complete. Your Outer Knight waits by the Sanctuary fountain.";
+            case "elder" -> "Debug: the Elder Trials are ready at the Sanctuary Arena.";
+            case "elders" -> "Debug: the Trial of Lords is ready. Twelve Siegelords wait at the Sanctuary Arena.";
+            case "lords" -> "Debug: all twelve Siegelords are beaten. " + CampaignContent.ITERNITY_NAME + " waits at the Sanctuary Arena.";
+            case "iternity" -> "Debug: you have bonded with " + CampaignContent.ITERNITY_NAME
+                    + ". Talk to your Outer Knight to go after " + CampaignContent.COSMOSIS_NAME + ".";
+            case "cosmosis" -> "Debug: the reveal and the fight with " + CampaignContent.COSMOSIS_NAME
+                    + " are ready at the Sanctuary Arena.";
+            default -> "Debug: jumped.";
+        };
+    }
+
+    /** A jump leaves any unfinished fight behind without counting it as a win or a loss. */
+    private static void dropOpenFight(CampaignRun run) {
+        run.battleToken = null;
+        run.pendingArenaKind = null;
+        run.pendingArenaLandId = null;
+        run.pendingArenaArea = null;
+        run.pendingWildCardId = null;
+        run.pendingChallengerId = null;
+        run.pendingCaptureCardId = null;
+        run.pendingCaptureName = null;
+        run.pendingTempleLandId = null;
+        run.pendingSpar = false;
+        run.pendingRaider = false;
+        run.pendingOuterTrial = false;
+        if (run.phase == Phase.WILD_BATTLE || run.phase == Phase.ARENA_BATTLE
+                || run.phase == Phase.VICTORY || run.phase == Phase.DEFEAT) {
+            run.phase = Phase.WORLD;
         }
     }
 
@@ -2484,6 +2699,16 @@ public class CampaignService {
                     row.put("evolvesFromId", sc.getEvolvesFromId());
                 }
                 if (clientCardJson != null) row.put("card", clientCardJson.apply(card));
+                rosterCards.add(row);
+            });
+        }
+        // The Cosmosis fight fields Iternity even when the bond did not add its card to the roster.
+        if ("COSMOSIS".equals(act2Next(run))) {
+            iternityCard().ifPresent(guest -> {
+                boolean listed = rosterCards.stream().anyMatch(row -> guest.getId().equals(row.get("id")));
+                if (listed) return;
+                Map<String, Object> row = cardRow(guest);
+                if (clientCardJson != null) row.put("card", clientCardJson.apply(guest));
                 rosterCards.add(row);
             });
         }

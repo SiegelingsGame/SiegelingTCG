@@ -436,6 +436,36 @@ public class GameService {
     }
 
     /**
+     * Opening board for the Cosmosis fight: {@code center} stands on the middle square, then each ally takes a legal
+     * square, preferring one that touches the center so the team builds off its notches. Allies that cannot link or
+     * anchor are left off. The board holds five.
+     */
+    public List<GauntletPlacement> openingAroundCenter(SieglingCard center, List<SieglingCard> allies, boolean player) {
+        List<GauntletPlacement> out = new ArrayList<>();
+        if (center == null) return out;
+        GameState state = new GameState();
+        state.setPlayer(new Player("Preview", true));
+        state.setEnemy(new Player("Preview", false));
+        state.setAt(player, 1, 1, new CardInstance(center, 1, 1, player));
+        out.add(new GauntletPlacement(center, 1, 1));
+        for (SieglingCard ally : allies == null ? List.<SieglingCard>of() : allies) {
+            if (ally == null || out.size() >= 5) break;
+            List<int[]> legal = placementService.getLegalOpeningPlacements(state, player, ally);
+            if (legal.isEmpty()) continue;
+            int[] cell = legal.get(0);
+            for (int[] pos : legal) {
+                if (Math.max(Math.abs(pos[0] - 1), Math.abs(pos[1] - 1)) == 1) {
+                    cell = pos;
+                    break;
+                }
+            }
+            state.setAt(player, cell[0], cell[1], new CardInstance(ally, cell[0], cell[1], player));
+            out.add(new GauntletPlacement(ally, cell[0], cell[1]));
+        }
+        return out;
+    }
+
+    /**
      * Where a campaign preset would actually stand: runs the same opening-placement pass
      * the battle uses on an empty board, so the preset screen shows real (legal) cells
      * rather than re-implementing notch and socket rules in the browser. Returns
