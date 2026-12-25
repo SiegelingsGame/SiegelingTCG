@@ -48,6 +48,11 @@
 .tut-layer.tut-parked .tut-ring,
 .tut-layer.tut-parked .tut-tags,
 .tut-layer.tut-parked .tut-card{visibility:hidden; pointer-events:none;}
+/* A menu the step is not about is open: out of its way until it closes. */
+.tut-layer.tut-aside .tut-ring,
+.tut-layer.tut-aside .tut-tags,
+.tut-layer.tut-aside .tut-card{visibility:hidden; pointer-events:none;}
+.tut-dim.tut-aside{visibility:hidden;}
 /* A free-play step hands the whole screen back: no shade, so nothing on the
    board reads as disabled while the player is being told to carry on. */
 .tut-layer.tut-nodim .tut-ring,

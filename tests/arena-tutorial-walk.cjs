@@ -206,6 +206,24 @@ const ACCESSOR = `active: function () { return ACTIVE; },
       if (did && did !== 'over') { console.log('   play', did, c.hp.join('v')); await p.waitForTimeout(700); }
       continue;
     }
+    // A menu opened over a tip shows whole: no hand, tip, ring or shade on it.
+    if ((c.id === 'endturn' || c.id === 'adv-shield') && !read.menus) {
+      read.menus = true;
+      for (const how of ["(document.querySelector('.mobile-hud-player') || {}).offsetParent && toggleMobileHudSheet('player')", "openDrawer('energy')"]) {
+        await p.evaluate(how);
+        await p.waitForTimeout(700);
+        const bad = await p.evaluate(() => {
+          const menu = document.querySelector('#mobileStatSheet.is-open, #drawerKey.visible');
+          if (!menu) return '';
+          const on = (n) => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden';
+          return [...document.querySelectorAll('.tut-lift, .tut-layer .tut-card, .tut-ring:not(.off), .tut-dim:not(.hidden)')].filter(on).map((n) => n.id || n.className).join(', ');
+        });
+        if (bad) { covers.push(`${c.id}:menu under ${bad}`); console.log('  MENU COVERED', c.id, bad); }
+        await p.evaluate(() => { closeMobileHudSheet(); if (activeDrawer) closeDrawer(); });
+        await p.waitForTimeout(500);
+      }
+      continue;
+    }
     if (!c.until) {
       try { await p.click('.tut-layer .tut-next', { timeout: 2500 }); } catch (e) { stalls.push(c.id + ':next'); console.log('  NEXT-BLOCKED', c.id); await p.evaluate(() => document.querySelector('.tut-layer .tut-next')?.click()); }
       if (c.finish) { await p.waitForTimeout(1200); await p.screenshot({ path: `${SHOTS}/901-after.png` }); }

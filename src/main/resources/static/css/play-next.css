@@ -1638,6 +1638,13 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
         --sn-fab-bottom: calc(var(--adh-bottom) + var(--adh-h) + 12px);
     }
 
+    /* The player sheet predates the docked FAB: pinned to the screen's foot, it
+       opened behind the wings with half of it out of sight. */
+    body.gameplay-active.arena-fab-docked .mobile-stat-sheet {
+        bottom: var(--sn-dock-h, 88px);
+        padding-bottom: 0;
+    }
+
     /* Shown with a docked tray too: the Card Preview's guidance reads here. */
     body.gameplay-active:not(.arena-fab-menu-open) .arena-dock-hint:not([hidden]),
     body.gameplay-active.arena-fab-tray-open .arena-dock-hint:not([hidden]) {

@@ -52,18 +52,25 @@
     return null;
   }
 
-  /** Phone card-preview drawer is open — tips that sit on the board hide under it. */
-  function selectedDrawerOpen() {
-    var n = null;
-    try { n = document.getElementById('drawerSelected'); } catch (e) { return false; }
-    return !!n && n.classList && n.classList.contains('visible')
-      && !!n.getClientRects && n.getClientRects().length > 0;
-  }
-
   /** Any full-screen ability/affliction modal. Like the drawer, it is meant to
    *  cover the hand, so the shade-lift has to stay out of its way. */
   function trainerOverlayOpen() {
     return visible('.trainer-ability-overlay:not(.hidden)');
+  }
+
+  /** Any menu, tray or sheet over the match. `:not(.hidden)` rather than
+   *  `.visible`, so a tray still sliding shut counts. */
+  function menuOpen() {
+    return fabMenuOpen() || peekOpen() || trainerOverlayOpen() ||
+      document.body.classList.contains('arena-fab-tray-open') ||
+      visible('.drawer:not(.hidden)') || visible('#mobileStatSheet.is-open') || visible('#cardInspector:not(.hidden)');
+  }
+  /** ...and the step is about something else. A card or Knight preview is part
+   *  of playing a card, so its tip stays; so does the summary's own lesson. */
+  function menuInTheWay(s) {
+    if (!menuOpen() || !s || s.finish) return false;
+    if (visible('#drawerSelected:not(.hidden)') || visible('#drawerKnight:not(.hidden)') || trainerOverlayOpen()) return false;
+    return !(s.id === 't2-peek' && peekOpen());
   }
 
   /** True while the mulligan's redraw reveal is still playing. The server ends
@@ -1647,11 +1654,10 @@
       // them) stop taking taps while they sit under it; a step that wants them
       // back lights them with `highlight`, as the picking steps do.
       shade: ['#playerHand .hand-card', '#drawAbilityRevealCards .hand-card'],
-      // Drop the hand from the lift while a tray is deliberately covering it:
-      // those steps are about the tray, and the lift would punch the hand
-      // straight through it.
+      // Drop the hand from the lift while a menu is covering it: the lift would
+      // punch the hand straight through it.
       shadeHost: function () {
-        if (selectedDrawerOpen() || trainerOverlayOpen()) return ['#drawAbilityReveal'];
+        if (menuOpen()) return ['#drawAbilityReveal'];
         return ['#handTray', '#playerHand', '#drawAbilityReveal'];
       },
       // No tip opens under a phase banner, a flying hit or a card turning over.
@@ -1668,6 +1674,7 @@
         var top = hud.top + 40;
         return [{ left: 0, right: window.innerWidth, top: 0, bottom: top + 56, width: window.innerWidth, height: top + 56 }];
       },
+      aside: menuInTheWay,
       quietChip: function () { return visible('#arenaDockHint'); },
       jump: overtaken,
       resumeAt: overtaken,
