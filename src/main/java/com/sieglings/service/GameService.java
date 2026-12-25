@@ -132,7 +132,7 @@ public class GameService {
         state.getEnemy().setHealth(50);
         String[][] teams = {
                 {"dracoil", "raydile", "pylook", "floraknight", "generoot"},
-                {"cozycub", "falcool", "frostfly", "icewee", "fawny"}
+                {"cozycub", "fawny", "frostfly", "falcool", "icewee"}
         };
         int[][] positions = {{0, 0}, {1, 0}, {1, 1}, {1, 2}, {2, 0}};
         for (int side = 0; side < teams.length; side++) {
@@ -174,31 +174,31 @@ public class GameService {
         // scripted plays need (Shatter Seal only checks the Dummy's Ice).
         recalculateTrainerPassiveStatBuffs(state);
         energyService.recalculateEnergy(state);
-        ensureAdvancedTutorialDeceptionIsCastable(state);
+        ensureDummyIce(state);
         state.resetPlacementsForTurn(true);
         state.captureSieglingSetupPlacementBonusFromEnergy(true);
         state.log("Advanced tutorial: five creatures per side, board-generated energy, and a Deception ready to practice.");
         return handle;
     }
 
-    /** Ice the Dummy must hold for the chapter's Shatter Seal lesson to be castable. */
-    private static final int ADVANCED_TUTORIAL_ENEMY_ICE = 3;
+    /** Ice the Dummy must hold for either match's Shatter Seal lesson to be castable. */
+    private static final int TUTORIAL_ENEMY_ICE = 3;
 
     /**
-     * Last-resort top-up for the Dummy's Ice. The preset enemy board normally links
-     * into enough Ice on its own, but notches are live dashboard data: if an edit
+     * Last-resort top-up for the Dummy's Ice. The Dummy's board normally makes
+     * enough Ice on its own, but notches are live dashboard data: if an edit
      * leaves the Dummy short, the scripted Deception step asks for a cast the player
      * cannot make. Only the shortfall is added, so on healthy data nothing is
      * synthesized and every number on the rail traces back to a link or socket.
      */
-    private void ensureAdvancedTutorialDeceptionIsCastable(GameState state) {
-        int shortfall = ADVANCED_TUTORIAL_ENEMY_ICE - state.getEnemy().getIceEnergy();
+    private void ensureDummyIce(GameState state) {
+        int shortfall = TUTORIAL_ENEMY_ICE - state.getEnemy().getIceEnergy();
         if (shortfall <= 0) {
             return;
         }
         state.getEnemy().adjustTemporaryEnergy(Element.ICE, shortfall);
         energyService.recalculateEnergy(state);
-        state.log("Advanced tutorial: topped the Dummy up to " + ADVANCED_TUTORIAL_ENEMY_ICE
+        state.log("Tutorial: topped the Dummy up to " + TUTORIAL_ENEMY_ICE
                 + " Ice so the Deception lesson can be cast.");
     }
 
@@ -638,12 +638,13 @@ public class GameService {
         if (elementalAfflictionService != null) {
             elementalAfflictionService.tickOwnerSetup(state, isPlayerSide);
         }
-        // Turn-2 Setup is when the coach teaches Deceptions (keyed to opponent Ice).
-        // Guarantee the Dummy holds enough Ice so Shatter Seal is actually playable.
-        if (state.isTutorialMatch() && isPlayerSide && state.getTurnNumber() >= 2) {
-            state.getEnemy().adjustTemporaryEnergy(Element.ICE, 3);
-        }
         energyService.recalculateEnergy(state);
+        // Round three teaches Deceptions, which read the Dummy's Ice. Its round-two
+        // summons light enough sockets for that (AIService), so this adds nothing
+        // unless an edit to the live cards leaves it short.
+        if (state.isTutorialMatch() && isPlayerSide && state.getTurnNumber() == 3) {
+            ensureDummyIce(state);
+        }
         state.captureSieglingSetupPlacementBonusFromEnergy(isPlayerSide);
         return state;
     }
@@ -1222,7 +1223,7 @@ public class GameService {
         return ashfall;
     }
 
-    /** Dummy opens on Cozycub so turn-1 Ice sockets are reliable for the Deception lesson. */
+    /** The Dummy's five Siegelings come first, so it has a full board to summon in round two. */
     private void prepareTutorialEnemyDeck(Player enemy) {
         if (enemy == null) {
             return;

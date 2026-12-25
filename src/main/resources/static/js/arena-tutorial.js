@@ -52,18 +52,27 @@
     return null;
   }
 
-  /** Phone card-preview drawer is open — tips that sit on the board hide under it. */
-  function selectedDrawerOpen() {
-    var n = null;
-    try { n = document.getElementById('drawerSelected'); } catch (e) { return false; }
-    return !!n && n.classList && n.classList.contains('visible')
-      && !!n.getClientRects && n.getClientRects().length > 0;
-  }
-
   /** Any full-screen ability/affliction modal. Like the drawer, it is meant to
    *  cover the hand, so the shade-lift has to stay out of its way. */
   function trainerOverlayOpen() {
     return visible('.trainer-ability-overlay:not(.hidden)');
+  }
+
+  /** Any menu, tray or sheet over the match. `:not(.hidden)` rather than
+   *  `.visible`, so a tray still sliding shut counts. */
+  function menuOpen() {
+    return fabMenuOpen() || peekOpen() || trainerOverlayOpen() ||
+      document.body.classList.contains('arena-fab-tray-open') ||
+      visible('.drawer:not(.hidden)') || visible('#mobileStatSheet.is-open') || visible('#cardInspector:not(.hidden)');
+  }
+  function knightTrayOpen() { return visible('#drawerKnight:not(.hidden)') || trainerOverlayOpen(); }
+  /** ...and the step is about something else. A card preview is part of playing
+   *  the card, so its tip stays; so do the Knight's and the summary's lessons. */
+  function menuInTheWay(s) {
+    if (!menuOpen() || !s || s.finish) return false;
+    if (knightTrayOpen()) return !/-knight$/.test(s.id);
+    if (visible('#drawerSelected:not(.hidden)')) return false;
+    return !(s.id === 't2-peek' && peekOpen());
   }
 
   /** True while the mulligan's redraw reveal is still playing. The server ends
@@ -139,6 +148,15 @@
     var b = bridge();
     var card = b ? b.selected() : null;
     return card ? card.type : null;
+  }
+
+  /** The player put the card back. Placing one clears the selection too, a beat
+   *  before the server answers, so a drop only counts once it has lasted. */
+  var droppedAt = 0;
+  function putBack() {
+    if (selectedType() === 'SIEGLING') { droppedAt = 0; return false; }
+    if (!droppedAt) droppedAt = Date.now();
+    return Date.now() - droppedAt > 2500;
   }
 
   var ENERGY_KEYS = ['fire', 'earth', 'wind', 'water', 'ice', 'shadow', 'poison', 'electric', 'metal', 'psychic', 'light', 'undead'];
@@ -889,6 +907,14 @@
   function myEnergyTarget() { return firstOf(['#mobilePlayerEnergySummary', '#playerEnergy', '#playerGrid']); }
   /** The action count: the badge on the Knight, or the desktop counter. */
   function actionsTarget() { return firstOf(['#setupActionsCounter', FAB]); }
+  /** The coloured counts on the Knight, once there is energy to count. */
+  function energyRing() { return visible('.sn-fab-energy-chip') ? '.sn-fab-energy' : null; }
+  var ENERGY_PEEK = '#arenaEnergyPeek';
+  function peekOpen() { return !!document.querySelector(ENERGY_PEEK); }
+  /** The combo chip, so the lesson can point at it rather than describe it. */
+  function comboChip() { return visible('.sn-fab-energy-chip.is-combo') ? '.sn-fab-energy-chip.is-combo' : null; }
+  /** The landscape phone aims on the board alone; everywhere else has Select. */
+  function hasSelectList() { return !(window.usesLandscapeInspectorMenuDock && window.usesLandscapeInspectorMenuDock()); }
 
   var AIM_ENEMY = '#enemyGrid .board-cell.targetable', AIM_ALLY = '#playerGrid .board-cell.targetable';
   /**
@@ -913,7 +939,8 @@
     return best;
   }
   function playStage(card) {
-    if (castControlLive()) return CAST_FLANK;
+    // The Knight's own button rides the same wing, and it is not this card's.
+    if (castControlLive() && !knightTrayOpen()) return CAST_FLANK;
     if (visible(AIM_ENEMY)) return (speedAim(card) || {}).sel || AIM_ENEMY;
     if (visible(AIM_ALLY)) return AIM_ALLY;
     if (selectedCardIs(card)) { var btn = firstOf2([CAST_BTNS]); if (btn) return btn; }
@@ -940,6 +967,7 @@
   function claimStage() {
     if (claimTrayOpen()) return CAST_FLANK;
     if (visible('#btnConfirmClaim')) return '#btnConfirmClaim';
+    if (knightTrayOpen() && dockCloser()) return dockCloser();
     var p = claimPick();
     if (!p) return null;
     var cell = playerCellSel(p.r, p.c), flag = cell + ' .claim-prompt';
@@ -948,6 +976,7 @@
   function claimHint() {
     var sel = claimStage() || '', p = claimPick();
     if (sel === CAST_FLANK || sel === '#btnConfirmClaim') return 'Tap <b>Claim</b>';
+    if (sel && sel === dockCloser()) return 'Tap <b>' + esc(dockCloserLabel()) + '</b>';
     return / \.claim-prompt$/.test(sel) ? 'Tap the <b>green flag</b> on ' + b(p && p.card.name, 'your card') : 'Tap ' + b(p && p.card.name, 'the ringed card');
   }
   function selectedCardIs(card) {
@@ -1015,18 +1044,19 @@
       until: function () { return !knightUsableNow() || !mySetup(); } };
   }
   function knightStage() {
-    if (castControlLive()) return CAST_FLANK;
+    if (castControlLive() && knightTrayOpen()) return CAST_FLANK;
     if (visible('#playerGrid .board-cell.targetable')) {
       var hurt = hurtFriend();
       var sel = hurt && playerCellSel(hurt.r, hurt.c) + '.targetable';
       return sel && visible(sel) ? sel : '#playerGrid .board-cell.targetable';
     }
     if (visible('#btnUseTrainerAbility')) return '#btnUseTrainerAbility';
-    return '#btnTrainerAbility';
+    return dockCloser() || '#btnTrainerAbility';
   }
   function knightStageHint() {
     var sel = knightStage();
     if (sel === '#btnTrainerAbility') return 'Tap the <b>Knight</b> button';
+    if (sel === dockCloser() && sel !== CAST_FLANK) return 'Tap <b>' + esc(dockCloserLabel()) + '</b>';
     if (sel === CAST_FLANK || sel === '#btnUseTrainerAbility') {
       var n = document.querySelector(sel);
       return 'Tap <b>' + esc(String((n && n.textContent) || '').trim() || 'the gold button') + '</b>';
@@ -1172,11 +1202,11 @@
         until: function () { return mine() > 0 || !mySetup(); } },
 
       { id: 'energy', chapter: R1, title: function () { return playerEnergyTotal() > 0 ? 'You made energy' : 'No energy yet'; },
-        target: myEnergyTarget,
+        target: function () { return energyRing() || myEnergyTarget(); },
         body: function () {
           var n = playerEnergyTotal();
           return n > 0
-            ? 'It worked: you have <b>' + n + ' energy</b>. A socket stays lit for the <b>whole match</b>. Energy powers better moves, Strategies and stronger Siegelings.'
+            ? 'It worked: you have <b>' + n + ' energy</b>. ' + (energyRing() ? 'Your <b>Knight</b> counts it in the element’s colour. ' : '') + 'A socket stays lit for the <b>whole match</b>. Energy powers better moves, Strategies and stronger Siegelings.'
             : 'No notch met a socket this time, so you have <b>0 energy</b>. Energy powers better moves, Strategies and stronger Siegelings.';
         },
         skipIf: function () { return mine() === 0; } },
@@ -1235,11 +1265,24 @@
 
       // Before the enemy visibly does it: it puts four cards down at once in
       // round two, and with no count explained that looked like cheating.
-      { id: 't2-actions', chapter: R2, title: function () { var n = actsRemaining(); return 'You have ' + n + ' action' + (n === 1 ? '' : 's'); },
-        target: actionsTarget,
+      { id: 't2-actions', round: 2, chapter: R2, title: function () { var n = actsRemaining(); return 'You have ' + n + ' action' + (n === 1 ? '' : 's'); },
+        target: actionsTarget, recommend: actionsTarget,
+        hint: 'Tap the <b>number</b> on your Knight',
         body: 'You get <b>1 action, plus 1 for each energy</b> you start Setup with. Placing, evolving or playing a card uses one. The energy itself stays.' +
-          '<span class="tut-p">The enemy counts the same way, so expect it to place several cards.</span>',
-        skipIf: function () { return !mySetup(); } },
+          '<span class="tut-p">This round the Dummy gets enough extra actions to fill its board.</span>',
+        skipIf: function () { return !mySetup(); },
+        until: function () { return peekOpen() || mine() >= 2 || !mySetup(); } },
+
+      // Waits on the closing rather than on Got it: a tap on the summary opens
+      // the Energy tray, which covers the tip and the hand the next one needs.
+      { id: 't2-peek', round: 2, chapter: R2, title: 'Where it comes from',
+        target: function () { return peekOpen() ? ENERGY_PEEK : dockCloser() || actionsTarget(); },
+        recommend: function () { return dockCloser() || actionsTarget(); },
+        hint: function () { return dockCloser() ? 'Tap <b>' + esc(dockCloserLabel()) + '</b>' : 'Tap the <b>number</b> again to close it'; },
+        body: 'The small map is <b>your board</b>. Beside it is each element you have, and the links and sockets that make it.' +
+          '<span class="tut-p">Open it whenever you like. Tap the summary itself for the full Energy screen.</span>',
+        skipIf: function () { return !peekOpen(); },
+        until: function () { return (!peekOpen() && !dockCloser()) || !mySetup(); } },
 
       { id: 't2-pick', round: 2, chapter: R2, title: 'Add a partner', target: '#playerHand',
         highlight: ['#playerHand', '#handTray'],
@@ -1270,8 +1313,7 @@
         highlight: function () { var cells = linkedCellSelectors(); return cells.length ? cells : ['#playerGrid']; },
         body: function () {
           return 'A link between the <b>same element</b> gives <b>1 energy</b> while both cards stand. You now have <b>' + playerEnergyTotal() +
-            '</b>. It stays there until you add <b>links or sockets</b>.' +
-            '<span class="tut-p">In this practice match the Dummy also gets <b>3 free Ice</b> every round, so your Deceptions always work.</span>';
+            '</b>. It stays there until you add <b>links or sockets</b>.';
         },
         skipIf: function () { return sameElementLinkCount() < 1; } },
 
@@ -1301,7 +1343,7 @@
       { id: 't2-end', round: 2, chapter: R2, title: 'Finish Setup', target: endTurnTarget, recommend: endTurnTarget, hint: endTurnHint,
         // The card that has just evolved is the thing to look at.
         avoid: function () { return playerCells().filter(function (p) { return evolved(p.card); }).map(function (p) { return playerCellSel(p.r, p.c); }); },
-        body: 'Now the enemy takes its actions. Then both teams fight.',
+        body: 'Now the Dummy fills its board. Then both teams fight.',
         skipIf: function () { return !mySetup(); },
         until: function () { return !mySetup(); } },
 
@@ -1310,7 +1352,8 @@
 
       { id: 't2-battle', chapter: R2, title: 'Your battle',
         target: movesTarget,
-        body: function () { return 'Pick a move for each of your Siegelings as it comes up. The ' + adviceWord() + ' suggests a good one and says why. If every move is grey, tap <b>Pass</b>.'; },
+        body: function () { return 'Pick a move for each of your Siegelings as it comes up. The ' + adviceWord() + ' suggests a good one and says why. If every move is grey, tap <b>Pass</b>.' +
+          '<span class="tut-p">With <b>one enemy</b> left, your attack hits it by itself. With more, tap the one you want' + (hasSelectList() ? ', or tap <b>Select</b> for a list' : '') + '. A <b>row</b> attack asks for a row instead.</span>'; },
         skipIf: function () { return !actingCard(); } },
 
       { id: 'gate-t3', hint: battleLine,
@@ -1357,7 +1400,13 @@
             (comboCellSocket() ? ' This cell also lights a <b>socket</b>: 1 more.' : '');
         },
         skipIf: function () { return !mySetup() || selectedType() !== 'SIEGLING' || comboCount() > 0; },
-        until: function () { return comboCount() > 0 || selectedType() !== 'SIEGLING' || !mySetup(); } },
+        until: function () { return comboCount() > 0 || putBack() || !mySetup(); } },
+
+      { id: 't3-combo-chip', chapter: R3, title: 'Your combo',
+        target: function () { return comboChip() || myEnergyTarget(); },
+        body: 'This chip is your <b>combo</b>. Its colours are the elements in it. All your combos share this <b>one chip</b>, and the number says how many you have.',
+        // Asks the match, not the screen: the chip is drawn a beat after the combo.
+        skipIf: function () { return comboCount() < 1 || !mySetup(); } },
 
       { id: 't3-trap', round: 3, chapter: R3, title: 'Play a Deception', live: true,
         target: function () { return playStage(trapCardInHand()) || '#playerHand'; },
@@ -1367,7 +1416,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'A <b>Deception</b> works <b>right away</b> and costs <b>nobody</b> energy. The enemy only has to <b>have</b> the number on it. ' + b(t.name, 'This one') + ' asks for <b>' +
+          return 'A <b>Deception</b> works <b>right away</b>. It reads the <b>enemy’s</b> energy: they need to <b>have</b> the number on the card. ' + b(t.name, 'This one') + ' asks for <b>' +
             (Number(t.trapBucketAmount) || 0) + ' ' + word(t.trapBucketElement) + '</b>. They have <b>' + enemyPoolFor(t.trapBucketElement) + '</b>.';
         },
         // Not when it would eat the action Ashfall needs: that is this round's point.
@@ -1433,7 +1482,7 @@
         target: function () { return firstOf2(['#arenaDockHint']); },
         body: function () {
           return 'Enemy: <b>' + hp('enemy') + ' HP</b>. You: <b>' + hp('player') + ' HP</b>. The ' + adviceWord() + ' keeps suggesting a next move. Follow it, or try your own plan.' +
-            '<span class="tut-p">' + (seen.knightTaught ? '' : knightRule() + ' ') + 'Tap your <b>Knight’s round face</b> for Hints, Energy and the Log.</span>';
+            '<span class="tut-p">' + (seen.knightTaught ? '' : knightRule() + ' ') + 'Tap your <b>Knight’s round face</b> for Hints, Energy and the Log, or its <b>number</b> for your actions and energy.</span>';
         },
         skipIf: ended },
       { id: 'free-play', quiet: true, title: 'Your match',
@@ -1502,10 +1551,10 @@
           '<span class="tut-p">Tap any card to read its badges.</span>',
         skipIf: function () { return !shieldCell(); } },
 
-      { id: 'adv-energy', chapter: SETUP, title: 'Read your energy', target: myEnergyTarget,
+      { id: 'adv-energy', chapter: SETUP, title: 'Read your energy', target: function () { return energyRing() || myEnergyTarget(); },
         body: function () {
           return 'Your <b>links, combos and sockets</b> make <b>' + playerEnergyTotal() + ' energy</b>, so <b>' + actsRemaining() + ' actions</b>.' +
-            (comboCount() ? ' That includes a combo: <b>' + (comboNames() || 'mixed') + '</b>. It pays for either element, once. Strategies marked <b>Combo</b> need one like it.' : '') +
+            (comboCount() ? ' The <b>many-coloured chip</b> is your combo: <b>' + (comboNames() || 'mixed') + '</b>. It pays for either element, once. Strategies marked <b>Combo</b> need one like it.' : '') +
             '<span class="tut-p">Lose a Siegeling and its links go dark. Its sockets stay lit.</span>';
         } },
 
@@ -1517,7 +1566,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'Deceptions read the <b>enemy’s</b> energy and cost nobody any, so they are always worth it. The Dummy holds <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this Deception') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
+          return 'Deceptions read the <b>enemy’s</b> energy. The Dummy holds <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this Deception') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
         },
         skipIf: function () { return !mySetup() || !trapTriggerMet(); },
         until: function () { return !trapCardInHand() || !mySetup(); } },
@@ -1542,8 +1591,8 @@
         gate: function () { return !!actingCard() || ended() || turn() > 6; } },
 
       { id: 'adv-moves', chapter: FIGHT, title: 'Pick your fights', target: movesTarget,
-        body: 'Finish a hurt enemy before starting on a fresh one: a fallen Siegeling cannot hit back, costs its owner HP and breaks its links. Go for <b>Weak</b> enemies, and hit a <b>row</b> when it is full.' +
-          '<span class="tut-p">Moves do not use energy up, so use the strongest one you can.</span>',
+        body: function () { return 'Finish a hurt enemy before starting on a fresh one: a fallen Siegeling cannot hit back, costs its owner HP and breaks its links. Go for <b>Weak</b> enemies, and hit a <b>row</b> when it is full' + (hasSelectList() ? ': tap <b>Select</b> to see who is in each' : '') + '.' +
+          '<span class="tut-p">Moves do not use energy up, so use the strongest one you can.</span>'; },
         skipIf: function () { return !actingCard(); } },
 
       { id: 'adv-free', chapter: 'Your turn', title: 'Finish the match', target: FAB,
@@ -1571,7 +1620,7 @@
   var PLAY_AREAS = ['#handTray', '#mulliganActions', '#mulliganHandPreview',
     '#playerGrid .board-cell.legal', '#playerGrid .board-cell.claimable',
     '#enemyGrid .board-cell.targetable', '#playerGrid .board-cell.targetable',
-    '#mobileTargetingHud .bc-fan', '#drawerSelected.visible', '#drawerKnight.visible', '#arenaDockHint'];
+    '#mobileTargetingHud .bc-fan', '#drawerSelected.visible', '#drawerKnight.visible', '#arenaDockHint', '#arenaEnergyPeek'];
 
   // ---- lifecycle ----------------------------------------------------------
 
@@ -1610,11 +1659,10 @@
       // them) stop taking taps while they sit under it; a step that wants them
       // back lights them with `highlight`, as the picking steps do.
       shade: ['#playerHand .hand-card', '#drawAbilityRevealCards .hand-card'],
-      // Drop the hand from the lift while a tray is deliberately covering it:
-      // those steps are about the tray, and the lift would punch the hand
-      // straight through it.
+      // Drop the hand from the lift while a menu is covering it: the lift would
+      // punch the hand straight through it.
       shadeHost: function () {
-        if (selectedDrawerOpen() || trainerOverlayOpen()) return ['#drawAbilityReveal'];
+        if (menuOpen()) return ['#drawAbilityReveal'];
         return ['#handTray', '#playerHand', '#drawAbilityReveal'];
       },
       // No tip opens under a phase banner, a flying hit or a card turning over.
@@ -1631,6 +1679,7 @@
         var top = hud.top + 40;
         return [{ left: 0, right: window.innerWidth, top: 0, bottom: top + 56, width: window.innerWidth, height: top + 56 }];
       },
+      aside: menuInTheWay,
       quietChip: function () { return visible('#arenaDockHint'); },
       jump: overtaken,
       resumeAt: overtaken,

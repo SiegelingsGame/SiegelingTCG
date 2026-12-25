@@ -547,6 +547,21 @@
   var lifted = [];
   var liftZ = 199;
 
+  /** The player has opened a menu the current step is not about (`cfg.aside`).
+   *  The whole coach stands above the page, so its tip, ring and lifted hand
+   *  covered what they had just asked to see. Synced before anything in tick()
+   *  can return early: a lift left on by a parked step would do the same. */
+  var aside = false;
+  function syncAside() {
+    var on = false;
+    try { on = !confirming && !!(cfg && cfg.aside && cfg.aside(current())); } catch (e) { on = false; }
+    if (on) liftHosts(false);
+    if (on === aside) return;
+    aside = on;
+    layer.classList.toggle('tut-aside', on);
+    dimEl.classList.toggle('tut-aside', on);
+  }
+
   /**
    * Raises the containers named by `shadeHost` (the hand tray, the draw
    * reveal) between the shade and the layer, so their cards keep their own
@@ -556,7 +571,7 @@
    */
   function liftHosts(on) {
     var want = [];
-    if (on) {
+    if (on && !aside) {
       var sel = cfg && cfg.shadeHost;
       if (typeof sel === 'function') { try { sel = sel(); } catch (e) { sel = null; } }
       if (sel) {
@@ -919,6 +934,7 @@
       if (cfg.autoResume && cfg.autoResume()) resume();
       return;
     }
+    syncAside();
     if (confirming) return;
     if (parked) { enter(idx); return; }
     var s = current();

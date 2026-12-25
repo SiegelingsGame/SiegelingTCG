@@ -15997,7 +15997,7 @@ function renderEnergyDetailPanel() {
         + '<span><i class="edx-pip is-combo"></i>Combo: 1 of each element, 1 in the total</span>'
         + '<span><i class="edx-pip is-well"></i>Socket: a notch touched the board edge</span>'
         + (html.includes('is-extra')
-            ? `<span><i class="edx-pip is-extra"></i>Extra: ${gameState.tutorialMode || tutorialMatchActive ? 'claims, or the Dummy’s 3 free Ice a round' : 'claims and card effects'}</span>` : '')
+            ? '<span><i class="edx-pip is-extra"></i>Extra: claims and card effects</span>' : '')
         + '</div></div>';
 
     const anyOvercharged = isSideOvercharged(p) || isSideOvercharged(e);
