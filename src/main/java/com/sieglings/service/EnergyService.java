@@ -272,7 +272,9 @@ public class EnergyService {
     }
 
     private void applyEnergyTotals(com.sieglings.model.Player player, EnergyBreakdown breakdown) {
-        player.setSpendableCombos(breakdown.comboPoints().stream().map(ComboPoint::elements).toList());
+        player.refillSpendableCombos(
+                breakdown.comboPoints().stream().map(point -> point.x() + ":" + point.y()).toList(),
+                breakdown.comboPoints().stream().map(ComboPoint::elements).toList());
         player.setFireEnergy(poolFor(player, breakdown.fireTotal(), Element.FIRE));
         player.setEarthEnergy(poolFor(player, breakdown.earthTotal(), Element.EARTH));
         player.setWindEnergy(poolFor(player, breakdown.windTotal(), Element.WIND));

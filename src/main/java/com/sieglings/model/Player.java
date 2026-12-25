@@ -45,12 +45,14 @@ public class Player {
     /**
      * Combo points still able to pay a cost this phase. Each one counts as 1 energy
      * of every element it contains, and as 1 toward {@link #sumPooledEnergy()}.
-     * Spending a spell or trap removes the combo it paid with, so the same point
-     * cannot also pay the other element. Refilled from the board on the next
-     * energy recalculation. Board {@code comboPoints} stay put: combo requirements
-     * still read the live links.
+     * Spending a spell removes the combo it paid with, so the same point cannot
+     * also pay the other element. Mid-phase recalculation rebuilds the list from
+     * the board but leaves spent lattice points out, matching solid-energy debt.
+     * Board {@code comboPoints} stay put: combo requirements still read the live links.
      */
     private final List<List<Element>> spendableCombos = new ArrayList<>();
+    private final List<String> spendableComboKeys = new ArrayList<>();
+    private final LinkedHashSet<String> spentComboKeys = new LinkedHashSet<>();
     private final Map<Element, Integer> temporaryEnergyAdjustments = new EnumMap<>(Element.class);
     /**
      * Energy from an active {@code energy_boost}. Live from the moment the card resolves,
@@ -186,6 +188,12 @@ public class Player {
 
     public void clearTemporaryEnergyAdjustments() {
         temporaryEnergyAdjustments.clear();
+        clearSpentCombos();
+    }
+
+    /** Spent combos come back at the same time solid spell spends restore: the owner's next Draw. */
+    public void clearSpentCombos() {
+        spentComboKeys.clear();
     }
 
     /** Turns on an active energy buff. It counts from right now. */
@@ -248,15 +256,37 @@ public class Player {
     }
 
     public void setSpendableCombos(List<List<Element>> combos) {
+        refillSpendableCombos(null, combos);
+    }
+
+    /**
+     * Rebuilds unspent combos from the live board. A lattice point spent this phase
+     * stays spent even if energy is recalculated after a placement, claim, or state poll.
+     */
+    public void refillSpendableCombos(List<String> keys, List<List<Element>> combos) {
         spendableCombos.clear();
+        spendableComboKeys.clear();
         if (combos == null) {
+            spentComboKeys.clear();
             return;
         }
-        for (List<Element> combo : combos) {
-            if (combo != null && !combo.isEmpty()) {
-                spendableCombos.add(List.copyOf(combo));
+        LinkedHashSet<String> liveKeys = new LinkedHashSet<>();
+        for (int i = 0; i < combos.size(); i++) {
+            List<Element> combo = combos.get(i);
+            if (combo == null || combo.isEmpty()) {
+                continue;
             }
+            String key = (keys != null && i < keys.size() && keys.get(i) != null && !keys.get(i).isBlank())
+                    ? keys.get(i)
+                    : "anon:" + i;
+            liveKeys.add(key);
+            if (spentComboKeys.contains(key)) {
+                continue;
+            }
+            spendableComboKeys.add(key);
+            spendableCombos.add(List.copyOf(combo));
         }
+        spentComboKeys.retainAll(liveKeys);
     }
 
     public List<List<Element>> getSpendableCombos() {
@@ -300,6 +330,9 @@ public class Player {
         }
         if (best < 0) {
             return false;
+        }
+        if (best < spendableComboKeys.size()) {
+            spentComboKeys.add(spendableComboKeys.remove(best));
         }
         spendableCombos.remove(best);
         return true;

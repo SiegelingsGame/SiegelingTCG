@@ -328,6 +328,29 @@ class EnergyServiceTest {
                 "Setup budget is 1 plus the total energy count, and the combo counts as 1.");
     }
 
+    @Test
+    void spentComboStaysSpentWhenEnergyIsRecalculated() {
+        GameState state = mismatchedFireIcePair();
+        energyService.recalculateEnergy(state);
+        energyService.spendEnergy(state, true, Element.FIRE, 1);
+
+        assertEquals(0, state.getPlayer().sumPooledEnergy());
+        energyService.recalculateEnergy(state);
+
+        assertEquals(0, state.getPlayer().sumPooledEnergy(),
+                "A mid-setup recalculation must not refill a combo a spell already spent.");
+        assertFalse(energyService.canAfford(state, true, Element.FIRE, 1));
+        assertFalse(energyService.canAfford(state, true, Element.ICE, 1));
+        assertEquals(1, energyService.getBreakdown(state, true).comboPoints().size(),
+                "The board link stays, so a combo requirement still sees it.");
+
+        state.getPlayer().clearTemporaryEnergyAdjustments();
+        energyService.recalculateEnergy(state);
+        assertEquals(1, state.getPlayer().sumPooledEnergy(),
+                "The owner's next Draw restores a combo spent last phase.");
+        assertTrue(energyService.canAfford(state, true, Element.ICE, 1));
+    }
+
     private GameState mismatchedFireIcePair() {
         SieglingCard left = new SieglingCard(
                 "pay-ice", "Pay Ice", Element.ICE, Rarity.COMMON, 10, 1,

@@ -41,6 +41,9 @@ public class AIService {
         }
 
         state.log("AI Draw phase.");
+        // Combo spends restore on the owner's next Draw, matching solid energy. Do not clear
+        // temporary adjustments here: tutorial Ice and claim energy still ride on the enemy.
+        state.getEnemy().clearSpentCombos();
         // Draw phase: draw 1 card
         Card drawn = state.getEnemy().drawCard();
         if (drawn != null) {
