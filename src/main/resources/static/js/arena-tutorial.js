@@ -1176,8 +1176,8 @@
         body: function () {
           var n = playerEnergyTotal();
           return n > 0
-            ? 'It worked: you have <b>' + n + ' energy</b>. A socket stays lit for the <b>whole match</b>. Energy powers better moves, spells and stronger Siegelings.'
-            : 'No notch met a socket this time, so you have <b>0 energy</b>. Energy powers better moves, spells and stronger Siegelings.';
+            ? 'It worked: you have <b>' + n + ' energy</b>. A socket stays lit for the <b>whole match</b>. Energy powers better moves, Strategies and stronger Siegelings.'
+            : 'No notch met a socket this time, so you have <b>0 energy</b>. Energy powers better moves, Strategies and stronger Siegelings.';
         },
         skipIf: function () { return mine() === 0; } },
 
@@ -1271,7 +1271,7 @@
         body: function () {
           return 'A link between the <b>same element</b> gives <b>1 energy</b> while both cards stand. You now have <b>' + playerEnergyTotal() +
             '</b>. It stays there until you add <b>links or sockets</b>.' +
-            '<span class="tut-p">In this practice match the Dummy also gets <b>3 free Ice</b> every round, so your traps always work.</span>';
+            '<span class="tut-p">In this practice match the Dummy also gets <b>3 free Ice</b> every round, so your Deceptions always work.</span>';
         },
         skipIf: function () { return sameElementLinkCount() < 1; } },
 
@@ -1331,7 +1331,7 @@
 
       // ---- Round 3 ---------------------------------------------------------
       { id: 't3-draw', round: 3, chapter: R3, title: 'Round 3', target: '#btnDraw', recommend: '#btnDraw', hint: 'Tap <b>Draw</b>',
-        body: function () { return 'Now the big plays: a combo, a trap, and a spell that ' + (ashfallCard() ? 'clears the enemy board.' : 'hits hard.'); },
+        body: function () { return 'Now the big plays: a combo, a Deception, and a Strategy that ' + (ashfallCard() ? 'clears the enemy board.' : 'hits hard.'); },
         skipIf: function () { return phase() !== 'DRAW'; },
         until: function () { return phase() !== 'DRAW'; } },
 
@@ -1353,13 +1353,13 @@
         lock: '#playerGrid .board-cell.legal',
         hint: 'Tap the <b>bright cell</b>',
         body: function () {
-          return 'A link between two <b>different</b> elements makes a <b>combo</b>. It works as <b>1 energy of either element</b>. Some strong spells ask for one too.' +
+          return 'A link between two <b>different</b> elements makes a <b>combo</b>. It works as <b>1 energy of either element</b>. Some strong Strategies ask for one too.' +
             (comboCellSocket() ? ' This cell also lights a <b>socket</b>: 1 more.' : '');
         },
         skipIf: function () { return !mySetup() || selectedType() !== 'SIEGLING' || comboCount() > 0; },
         until: function () { return comboCount() > 0 || selectedType() !== 'SIEGLING' || !mySetup(); } },
 
-      { id: 't3-trap', round: 3, chapter: R3, title: 'Play a trap', live: true,
+      { id: 't3-trap', round: 3, chapter: R3, title: 'Play a Deception', live: true,
         target: function () { return playStage(trapCardInHand()) || '#playerHand'; },
         recommend: function () { return playStage(trapCardInHand()); },
         highlight: function () { return visible('#enemyGrid .board-cell.targetable') ? targetableHighlight() : null; },
@@ -1367,7 +1367,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'A <b>trap</b> works <b>right away</b> and costs <b>nobody</b> energy. The enemy only has to <b>have</b> the number on it. ' + b(t.name, 'This one') + ' asks for <b>' +
+          return 'A <b>Deception</b> works <b>right away</b> and costs <b>nobody</b> energy. The enemy only has to <b>have</b> the number on it. ' + b(t.name, 'This one') + ' asks for <b>' +
             (Number(t.trapBucketAmount) || 0) + ' ' + word(t.trapBucketElement) + '</b>. They have <b>' + enemyPoolFor(t.trapBucketElement) + '</b>.';
         },
         // Not when it would eat the action Ashfall needs: that is this round's point.
@@ -1394,7 +1394,7 @@
         // would drop and hand the player a stray card while the wipe animates.
         lock: HAND_CARDS, lockAll: true,
         hint: function () { return playStageHint(ashfallCard()); },
-        body: 'A <b>spell</b> <b>spends</b> its energy. You get it back next round. Until then your moves have less to work with.',
+        body: 'A <b>Strategy</b> <b>spends</b> its energy. You get it back next round. Until then your moves have less to work with.',
         skipIf: function () { return !mySetup() || !ashfallCard() || fireEnergy() < ashfallCost() || actsRemaining() < 1 || theirs() === 0; },
         // The board emptying is the SERVER's answer; the knockouts and the Siege
         // Damage are still playing out on screen for a second or two after it.
@@ -1448,7 +1448,7 @@
             '<li>0 HP loses. A fallen Siegeling costs its <b>owner</b> HP.</li>' +
             '<li>Sockets and links make energy. A mixed link counts as either element.</li>' +
             '<li>Actions each Setup: 1, plus 1 per energy.</li>' +
-            '<li>Moves never use energy up. Spells do.</li>' +
+            '<li>Moves never use energy up. Strategies do.</li>' +
             '<li>Keep a Siegeling on the board.</li></ul>';
         } }
     ];
@@ -1505,11 +1505,11 @@
       { id: 'adv-energy', chapter: SETUP, title: 'Read your energy', target: myEnergyTarget,
         body: function () {
           return 'Your <b>links, combos and sockets</b> make <b>' + playerEnergyTotal() + ' energy</b>, so <b>' + actsRemaining() + ' actions</b>.' +
-            (comboCount() ? ' That includes a combo: <b>' + (comboNames() || 'mixed') + '</b>. It pays for either element, once. Spells marked <b>Combo</b> need one like it.' : '') +
+            (comboCount() ? ' That includes a combo: <b>' + (comboNames() || 'mixed') + '</b>. It pays for either element, once. Strategies marked <b>Combo</b> need one like it.' : '') +
             '<span class="tut-p">Lose a Siegeling and its links go dark. Its sockets stay lit.</span>';
         } },
 
-      { id: 'adv-cast-deception', chapter: SETUP, title: 'Open with the trap', live: true,
+      { id: 'adv-cast-deception', chapter: SETUP, title: 'Open with the Deception', live: true,
         target: function () { return playStage(trapCardInHand()) || '#playerHand'; },
         recommend: function () { return playStage(trapCardInHand()); },
         highlight: function () { return visible('#enemyGrid .board-cell.targetable') ? targetableHighlight() : null; },
@@ -1517,7 +1517,7 @@
         hint: function () { return playStageHint(trapCardInHand()); },
         body: function () {
           var t = trapCardInHand() || {};
-          return 'Traps read the <b>enemy’s</b> energy and cost nobody any, so they are always worth it. The Dummy holds <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this trap') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
+          return 'Deceptions read the <b>enemy’s</b> energy and cost nobody any, so they are always worth it. The Dummy holds <b>' + enemyPoolFor(t.trapBucketElement) + ' ' + word(t.trapBucketElement) + '</b>, and ' + b(t.name, 'this Deception') + ' needs ' + (Number(t.trapBucketAmount) || 0) + '.';
         },
         skipIf: function () { return !mySetup() || !trapTriggerMet(); },
         until: function () { return !trapCardInHand() || !mySetup(); } },
@@ -1559,7 +1559,7 @@
         title: function () { return won() ? 'You won!' : 'Good fight'; },
         body: function () {
           return (won() ? 'That was a full match, played your way.' : 'The Dummy got you this time. The plan still holds:') +
-            '<ul class="tut-recap"><li>Play free cards first. Pay for a spell only if it beats the moves it weakens.</li><li>Finish hurt enemies first.</li>' +
+            '<ul class="tut-recap"><li>Play free cards first. Pay for a Strategy only if it beats the moves it weakens.</li><li>Finish hurt enemies first.</li>' +
             '<li>Protect the Siegelings that hold your links.</li></ul>You are ready for a real match.';
         } }
     ];

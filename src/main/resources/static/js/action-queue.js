@@ -1143,12 +1143,12 @@
         if (m) return { target: m[1].trim(), amount: null, affliction: 'WITHER' };
         return null;
     }
-    // "<Player> casts Fireball!" / "<Player> springs trap Snare!" — the only
+    // "<Player> casts Fireball!" / "<Player> springs Deception Snare!" — the only
     // place a spell or trap names itself. The damage line that follows names the
     // *ability*, so both are fed to the catalog lookup below.
     function parseEffectCardFromLog(line) {
         const text = stripLogPrefix(line);
-        let m = text.match(/^(.+?)\s+springs\s+trap\s+(.+?)[!.]?$/i);
+        let m = text.match(/^(.+?)\s+springs\s+(?:trap|Deception)\s+(.+?)[!.]?$/i);
         if (m) return { actor: m[1].trim(), name: m[2].trim(), kind: 'TRAP' };
         m = text.match(/^(.+?)\s+casts\s+(.+?)[!.]?$/i);
         if (m) return { actor: m[1].trim(), name: m[2].trim(), kind: 'SPELL' };
@@ -2060,6 +2060,14 @@
                 const cellEl = findCellEl(entry.isPlayer, entry.row, entry.col);
                 if (cellEl) window.SieglingsBoardHold.unmountHeldBoardCell(cellEl);
             }
+            // The FAB's energy waits for the fall that costs it.
+            if (entry.isPlayer) window.syncArenaFabEnergy?.();
+        }
+        hasPendingLethalHold(isPlayer) {
+            for (const entry of this.pendingLethalHolds.values()) {
+                if (!!entry.isPlayer === !!isPlayer) return true;
+            }
+            return false;
         }
         releaseAllPendingLethalHolds() {
             for (const key of Array.from(this.pendingLethalHolds.keys())) {
@@ -4151,6 +4159,7 @@
         syncPendingPlacements: () => queue.syncPendingPlacements(),
         syncPendingDirectHealth: () => queue.syncPendingDirectHealth(),
         getDisplayedHealth: (isPlayer, fallbackHealth) => queue.getDisplayedHealth(isPlayer, fallbackHealth),
+        hasPendingLethalHold: (isPlayer) => queue.hasPendingLethalHold(isPlayer),
         showToast: (toast, holdMs) => queue.toasts.show(toast, holdMs)
     };
 

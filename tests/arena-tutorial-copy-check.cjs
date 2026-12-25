@@ -21,7 +21,10 @@ for (const id of ['tutorial_ashen_ward', 'spell_fire_09', 'spell_earth_02', 'TUT
 // One name per thing: the words the cards and buttons use, not the old ones.
 const copy = (src) => src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 for (const [name, src] of [['arena', copy(arena)], ['siege', copy(siege)]]) {
-  for (const word of [/<b>Deception/, /<b>Strategy/, /bounty/i, /face-down/]) need(!word.test(src), `${name} copy still says ${word}`);
+  // Players know the card types as Strategies and Deceptions. "Spell" and "trap"
+  // are internal names; the Arena copy may use them only inside identifiers.
+  const old = name === 'arena' ? [/[\s>](spells?|traps?)[\s<.,:]/i] : [/<b>Deception/, /<b>Strategy/];
+  for (const word of [...old, /bounty/i, /face-down/]) need(!word.test(src), `${name} copy still says ${word}`);
 }
 
 if (failures.length) { console.error('CHECK FAILED', failures); process.exit(1); }

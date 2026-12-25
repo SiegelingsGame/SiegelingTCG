@@ -400,17 +400,22 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
 }
 .sn-fab-badge {
   position:absolute;
-  top:-4px;
-  right:-4px;
+  /* Alone at the foot of the FAB and larger than the energy counts on the rim
+     above, so actions never read as one more energy type. */
+  left:50%;
+  bottom:calc(var(--sn-fab-size) * -.16);
+  translate:-50% 0;
   z-index:2;
-  min-width:22px;
-  height:22px;
+  display:grid;
+  place-items:center;
+  min-width:calc(var(--sn-fab-size) * .5);
+  height:calc(var(--sn-fab-size) * .5);
   padding:0 6px;
   border-radius:999px;
-  border:1.5px solid rgba(226,183,20,.85);
+  border:2px solid #e2b714;
   background:linear-gradient(135deg, #2a3a62, #152038);
-  color:#f6e7bc;
-  font:800 11px/20px ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  color:#ffe9a8;
+  font:900 calc(var(--sn-fab-size) * .27)/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   font-variant-numeric:tabular-nums;
   letter-spacing:.02em;
   box-shadow:0 2px 8px rgba(0,0,0,.45);
@@ -426,10 +431,154 @@ html:not(.sn-settled) :is(.sn-dock, .sn-fab) {
   color:rgba(220,225,235,.8);
 }
 .sn-fab-badge.is-draw {
-  min-width:38px;
-  font-size:9px;
+  min-width:46px;
+  height:22px;
+  font-size:10px;
   letter-spacing:.08em;
   text-transform:uppercase;
+}
+/* Arena energy: one element-coloured count per energy type around the rim,
+   anticlockwise from the action badge (positions set by syncArenaFabEnergy).
+   Display only, so taps fall through to the FAB. */
+.sn-fab-energy { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.sn-fab-energy-chip {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  min-width:calc(var(--sn-fab-size) * .35);
+  height:calc(var(--sn-fab-size) * .35);
+  border-radius:999px;
+  border:1.5px solid #0b1224;
+  background:#2a3a62;
+  color:#0b1020;
+  font:800 calc(var(--sn-fab-size) * .19)/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 1px rgba(255,240,190,.55), 0 2px 6px rgba(0,0,0,.45);
+  transform:translate(-50%, -50%);
+}
+.sn-fab-energy-chip b { font-weight:inherit; }
+.sn-fab-energy-chip.is-dark, .sn-fab-energy-chip.is-more { color:#fff; }
+/* A combo is split between its elements; the dark centre keeps its count
+   readable over any pair of colours. */
+.sn-fab-energy-chip.is-combo b {
+  display:grid;
+  place-items:center;
+  min-width:60%;
+  height:60%;
+  aspect-ratio:1;
+  border-radius:999px;
+  background:#0b1224;
+  color:#fff;
+  font-size:.88em;
+}
+/* One beat per point: green swell for a gain, red dip for a loss. */
+.sn-fab-energy-chip.is-up { z-index:1; animation:sn-fab-energy-up .3s ease-out; }
+.sn-fab-energy-chip.is-down { z-index:1; animation:sn-fab-energy-down .3s ease-out; }
+.sn-fab-energy-chip.is-leaving { opacity:0; scale:.4; transition:opacity .3s ease .1s, scale .3s ease .1s; }
+@keyframes sn-fab-energy-up {
+  35% { transform:translate(-50%, -50%) scale(1.3); box-shadow:0 0 0 3px rgba(46,204,113,.75), 0 0 14px rgba(46,204,113,.8); }
+}
+@keyframes sn-fab-energy-down {
+  35% { transform:translate(-50%, -50%) scale(.8); box-shadow:0 0 0 3px rgba(231,76,60,.8), 0 0 14px rgba(231,76,60,.8); }
+}
+/* The size of the change floats outward from the rim, clear of the count. */
+.sn-fab-energy-delta {
+  position:absolute;
+  left:50%;
+  top:50%;
+  font:900 13px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  text-shadow:0 0 3px #050914, 0 1px 3px #050914, 0 0 6px #050914;
+  white-space:nowrap;
+  animation:sn-fab-energy-delta .95s ease-out both;
+}
+.sn-fab-energy-delta.is-gain { color:#6dffa5; }
+.sn-fab-energy-delta.is-loss { color:#ff8d80; }
+@keyframes sn-fab-energy-delta {
+  from { opacity:0; transform:translate(-50%, -50%) translate(calc(var(--out-x) * 14px), calc(var(--out-y) * 14px)); }
+  20%, 70% { opacity:1; }
+  to { opacity:0; transform:translate(-50%, -50%) translate(calc(var(--out-x) * 32px), calc(var(--out-y) * 32px)); }
+}
+/* Energy peek: the counts spin off the Knight into this panel (toggleEnergyPeek
+   in game.js). It floats above the dock; on a portrait phone it takes over the
+   hint area instead, and the dock steps up by --aep-lift to make the room, so
+   the board never resizes. */
+body { --aep-lift:0px; }
+.arena-energy-peek-panel {
+  position:fixed;
+  z-index:calc(var(--sn-z, 75) - 1);
+  left:50%;
+  bottom:calc(var(--sn-dock-h) + 10px);
+  width:min(420px, calc(100vw - 24px));
+  margin-left:calc(min(420px, 100vw - 24px) / -2);
+  height:78px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:5px 12px 5px 8px;
+  border:1.5px solid rgba(226,183,20,.75);
+  border-radius:14px;
+  background:linear-gradient(180deg, #1c2650, #0c1228);
+  box-shadow:0 8px 24px rgba(0,0,0,.55);
+  color:#eef3ff;
+  font:600 12px/1.25 system-ui, sans-serif;
+  text-align:left;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+body.arena-desk .arena-energy-peek-panel { left:var(--sn-desk-center); }
+.arena-energy-peek-panel:focus-visible { outline:2px solid #ffd873; outline-offset:-4px; }
+.aep-map { flex:0 0 auto; width:66px; padding:2px; border:1px solid rgba(217,180,95,.45); border-radius:8px; background:#0a1024; }
+.aep-body { flex:1 1 auto; min-width:0; }
+.aep-title { display:block; color:#ffd873; font-size:14px; font-weight:800; white-space:nowrap; }
+.aep-title small { color:#b9c4e4; font-size:12px; font-weight:600; }
+.aep-rows { display:grid; gap:1px; margin-top:1px; }
+.aep-rows.is-brief { grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:6px; }
+.aep-row { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.aep-row img { display:inline-block; width:14px; height:14px; margin-right:4px; vertical-align:-2.5px; }
+.aep-row small { margin-left:6px; color:#b9c4e4; font-size:11px; font-weight:500; }
+.aep-row small:only-child { margin-left:0; white-space:normal; }
+.aep-row:has(> small:only-child) { white-space:normal; }
+@media (max-width: 359px) { .aep-rows.is-brief .aep-name { display:none; } }
+.aep-go { flex:0 0 auto; color:#ffd873; font-size:24px; line-height:1; }
+/* The originals wait, unseen, while their copies are in the air or landed. */
+body:is(.arena-energy-peek, .arena-energy-flying) .sn-fab :is(.sn-fab-energy, .sn-fab-badge) { opacity:0; }
+body.arena-energy-peek .arena-dock-hint { visibility:hidden; }
+.arena-energy-flight { position:fixed; inset:0; z-index:calc(var(--sn-z, 75) + 1); pointer-events:none; }
+.arena-energy-flight > :is(.sn-fab-energy-chip, .sn-fab-badge) { position:absolute; right:auto; bottom:auto; translate:none; animation:none; pointer-events:none; will-change:transform; }
+.aef-swirl {
+  position:absolute;
+  width:calc(var(--sn-fab-size) * 1.45);
+  height:calc(var(--sn-fab-size) * 1.45);
+  margin:calc(var(--sn-fab-size) * -.725);
+  border-radius:50%;
+  background:conic-gradient(transparent 40%, rgba(255,216,115,.15) 55%, #ffe9a8 98%, transparent);
+  -webkit-mask:radial-gradient(circle closest-side, transparent 84%, #000 88% 96%, transparent);
+  mask:radial-gradient(circle closest-side, transparent 84%, #000 88% 96%, transparent);
+  animation:aef-swirl .8s cubic-bezier(.4,0,.3,1) both;
+}
+@keyframes aef-swirl {
+  from { rotate:0deg; opacity:0; }
+  25%, 60% { opacity:1; }
+  to { rotate:520deg; opacity:0; }
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  body.arena-energy-peek { --aep-lift:40px; }
+  body.arena-energy-peek :is(.sn-fab, .arena-fab-dock) { translate:0 calc(var(--aep-lift) * -1); transition-duration:.4s; transition-delay:0s; }
+  /* Carries the dock's floor down with it, so no bare strip shows under the lift. */
+  .arena-fab-dock { box-shadow:0 40px 0 #080a16; }
+  .arena-energy-peek-panel {
+    z-index:var(--sn-z, 75);
+    left:0;
+    bottom:0;
+    width:100%;
+    margin:0;
+    height:calc(var(--adh-h) + var(--adh-bottom) + 40px);
+    padding:4px max(14px, var(--device-safe-right)) var(--adh-bottom) max(12px, var(--device-safe-left));
+    border-width:1.5px 0 0;
+    border-radius:0;
+    box-shadow:none;
+  }
 }
 .arena-fab-dock {
   --sn-dock-fill:rgba(8,10,24,.72);

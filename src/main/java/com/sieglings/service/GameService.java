@@ -769,11 +769,11 @@ public class GameService {
             return state;
         }
         if (state.getCurrentPhase() != Phase.SETUP) {
-            state.log("Can only cast spells during Setup phase!");
+            state.log("Strategies and Deceptions can only be played during Setup!");
             return state;
         }
         if (isOpeningTurnRestricted(state, isPlayerSide)) {
-            state.log("Player 1 cannot cast spells on turn 1.");
+            state.log("Player 1 cannot play Strategies or Deceptions on turn 1.");
             return state;
         }
         if (state.isSieglingSetupBudgetExhausted(isPlayerSide)) {
@@ -839,7 +839,7 @@ public class GameService {
             actor.removeFromHand(card);
             actor.getDiscard().add(card);
             actor.incrementTrapsSprungThisMatch();
-            state.log(sideName(state, isPlayerSide) + " springs trap " + trap.getName() + "!");
+            state.log(sideName(state, isPlayerSide) + " springs Deception " + trap.getName() + "!");
             // A trap's number is a trigger read off the opponent (canTriggerTrap), so nobody pays it.
             state.recordSieglingSetupActionConsumed(isPlayerSide);
         } else {

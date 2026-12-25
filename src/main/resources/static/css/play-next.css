@@ -1634,8 +1634,8 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
            bar they use most of its inset, so the board gives up no height. */
         --adh-h: 36px;
         --adh-bottom: max(2px, calc(var(--device-safe-bottom) - 20px));
-        /* 5px clears the ring the FAB draws outside its circle. */
-        --sn-fab-bottom: calc(var(--adh-bottom) + var(--adh-h) + 5px);
+        /* 12px clears the action badge, which hangs 10px below the FAB. */
+        --sn-fab-bottom: calc(var(--adh-bottom) + var(--adh-h) + 12px);
     }
 
     /* Shown with a docked tray too: the Card Preview's guidance reads here. */
