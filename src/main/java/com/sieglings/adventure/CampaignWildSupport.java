@@ -286,6 +286,47 @@ public class CampaignWildSupport {
         return siegeService.serialize(require(campaignToken));
     }
 
+    /** Compact read-only snapshot for the campaign resume screen; null when no live battle is open. */
+    public Map<String, Object> summary(String campaignToken) {
+        SiegeRun siege = byCampaignToken.get(campaignToken);
+        if (siege == null || siege.getBattle() == null) return null;
+        SiegeBattle battle = siege.getBattle();
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("turn", Math.max(1, battle.getRoundNumber()));
+        if (siege.getLand() != null && !siege.getLand().elements().isEmpty()) {
+            out.put("element", siege.getLand().elements().get(0).name().toLowerCase());
+        }
+        List<Map<String, Object>> playerUnits = new ArrayList<>();
+        List<Map<String, Object>> enemyUnits = new ArrayList<>();
+        int playerHp = 0, playerMaxHp = 0, enemyHp = 0, enemyMaxHp = 0;
+        for (Combatant c : battle.getCombatants()) {
+            if (c == null || c.isKnight()) continue;
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("id", c.getDisplayCardId() != null ? c.getDisplayCardId() : c.getId());
+            row.put("name", c.getName());
+            row.put("element", c.getElement() == null ? "NEUTRAL" : c.getElement().name());
+            row.put("hp", Math.max(0, c.getHp()));
+            row.put("maxHp", Math.max(1, c.getMaxHp()));
+            if (c.getArtUrl() != null) row.put("artUrl", c.getArtUrl());
+            if (c.getSide() == Side.PLAYER) {
+                playerHp += Math.max(0, c.getHp());
+                playerMaxHp += Math.max(1, c.getMaxHp());
+                if (c.isAlive()) playerUnits.add(row);
+            } else {
+                enemyHp += Math.max(0, c.getHp());
+                enemyMaxHp += Math.max(1, c.getMaxHp());
+                if (c.isAlive()) enemyUnits.add(row);
+            }
+        }
+        out.put("playerHp", playerHp);
+        out.put("playerMaxHp", Math.max(1, playerMaxHp));
+        out.put("enemyHp", enemyHp);
+        out.put("enemyMaxHp", Math.max(1, enemyMaxHp));
+        out.put("playerUnits", playerUnits);
+        out.put("enemyUnits", enemyUnits);
+        return out;
+    }
+
     private SiegeRun require(String campaignToken) {
         SiegeRun siege = byCampaignToken.get(campaignToken);
         if (siege == null || siege.getBattle() == null) {

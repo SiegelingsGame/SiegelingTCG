@@ -2667,6 +2667,10 @@ public class CampaignService {
         if (run.phase == Phase.ARENA_BATTLE && run.battleToken != null) {
             m.put("soloToken", run.battleToken);
         }
+        Map<String, Object> activeBattle = activeBattleView(run);
+        if (activeBattle != null) {
+            m.put("activeBattle", activeBattle);
+        }
 
         List<Map<String, Object>> lands = new ArrayList<>();
         for (SiegeLand land : CampaignContent.elementalLands()) {
@@ -3220,6 +3224,99 @@ public class CampaignService {
 
     private GameState.AdventureCompanion adventureCompanion(Card card) {
         return new GameState.AdventureCompanion(card.getId(), card.getName(), card.getCardArtUrl());
+    }
+
+    /** Live battle snapshot for the resume screen so returning players see stakes, HP, and both boards. */
+    private Map<String, Object> activeBattleView(CampaignRun run) {
+        if (run.phase == Phase.ARENA_BATTLE) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("mode", "ARENA");
+            if (run.pendingArenaKind != null) out.put("kind", run.pendingArenaKind.name());
+            if (run.lastBattleEncounter != null) out.put("encounter", run.lastBattleEncounter);
+            String landId = run.pendingArenaLandId != null ? run.pendingArenaLandId
+                    : (run.currentLandId != null ? run.currentLandId
+                    : (SiegeLand.byId(run.pendingArenaArea) != null ? run.pendingArenaArea : null));
+            if (landId != null) out.put("landId", landId);
+            String area = run.pendingArenaArea != null ? run.pendingArenaArea : run.area;
+            if (area != null) out.put("area", area);
+            if (run.pendingWildCardId != null) out.put("wildCardId", run.pendingWildCardId);
+
+            GameState gs = run.battleToken == null ? null : gameService.getSoloGame(run.battleToken);
+            if (gs != null && !gs.isGameOver()) {
+                out.put("turn", Math.max(1, gs.getTurnNumber()));
+                if (gs.getCurrentPhase() != null) out.put("battlePhase", gs.getCurrentPhase().name());
+                out.put("official", gs.isCampaignOfficial());
+                out.put("wipeWin", gs.isCampaignWipeWin());
+                String el = null;
+                if (gs.getAdventureArenaResults() != null && gs.getAdventureArenaResults().element() != null) {
+                    el = gs.getAdventureArenaResults().element().name().toLowerCase();
+                } else if (landId != null && SiegeLand.byId(landId) != null && !SiegeLand.byId(landId).elements().isEmpty()) {
+                    el = SiegeLand.byId(landId).elements().get(0).name().toLowerCase();
+                }
+                if (el != null) out.put("element", el);
+                if (gs.getPlayer() != null) {
+                    out.put("playerHp", gs.getPlayer().getHealth());
+                    out.put("playerMaxHp", Math.max(1, gs.getPlayer().getMaxHealth()));
+                    out.put("playerEnergy", gs.getPlayer().sumPooledEnergy());
+                }
+                if (gs.getEnemy() != null) {
+                    out.put("enemyName", gs.getEnemy().getName());
+                    out.put("enemyHp", gs.getEnemy().getHealth());
+                    out.put("enemyMaxHp", Math.max(1, gs.getEnemy().getMaxHealth()));
+                    out.put("enemyEnergy", gs.getEnemy().sumPooledEnergy());
+                    TrainerCard enemyTrainer = gs.getEnemy().getActiveTrainer();
+                    if (enemyTrainer != null) {
+                        Map<String, Object> tr = new LinkedHashMap<>();
+                        tr.put("id", enemyTrainer.getId());
+                        tr.put("name", enemyTrainer.getName());
+                        if (enemyTrainer.getCardArtUrl() != null) tr.put("artUrl", enemyTrainer.getCardArtUrl());
+                        out.put("enemyTrainer", tr);
+                    }
+                }
+                out.put("playerUnits", battleUnitRows(gs.getBoardSieglings(true)));
+                out.put("enemyUnits", battleUnitRows(gs.getBoardSieglings(false)));
+            } else if (landId != null && SiegeLand.byId(landId) != null && !SiegeLand.byId(landId).elements().isEmpty()) {
+                out.put("element", SiegeLand.byId(landId).elements().get(0).name().toLowerCase());
+            }
+            return out;
+        }
+        if (run.phase == Phase.WILD_BATTLE) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("mode", "SIEGE");
+            String kind = run.pendingSpar ? "SPAR"
+                    : run.pendingRaider ? "RAIDER"
+                    : run.pendingOuterTrial ? "OUTER_SIEGE"
+                    : run.pendingTempleLandId != null ? "TEMPLE_SIEGE"
+                    : "WILD";
+            out.put("kind", kind);
+            String landId = run.pendingTempleLandId != null ? run.pendingTempleLandId
+                    : (SiegeLand.byId(run.pendingArenaArea) != null ? run.pendingArenaArea : run.currentLandId);
+            if (landId != null) out.put("landId", landId);
+            String area = run.pendingArenaArea != null ? run.pendingArenaArea : run.area;
+            if (area != null) out.put("area", area);
+            if (run.pendingCaptureName != null) out.put("encounter", run.pendingCaptureName);
+            Map<String, Object> live = wildSupport == null ? null : wildSupport.summary(run.token);
+            if (live != null && !live.isEmpty()) out.putAll(live);
+            if (!out.containsKey("element") && landId != null && SiegeLand.byId(landId) != null
+                    && !SiegeLand.byId(landId).elements().isEmpty()) {
+                out.put("element", SiegeLand.byId(landId).elements().get(0).name().toLowerCase());
+            }
+            return out;
+        }
+        return null;
+    }
+
+    private List<Map<String, Object>> battleUnitRows(List<CardInstance> units) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (units == null) return rows;
+        for (CardInstance ci : units) {
+            if (ci == null || !ci.isAlive() || ci.getCard() == null) continue;
+            Map<String, Object> row = cardRow(ci.getCard());
+            row.put("hp", Math.max(0, ci.getCurrentHealth()));
+            row.put("maxHp", Math.max(1, ci.getEffectiveMaxHealth()));
+            rows.add(row);
+        }
+        return rows;
     }
 
     private Map<String, Object> cardRow(Card card) {
