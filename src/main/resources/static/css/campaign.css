@@ -2954,11 +2954,39 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 @media (prefers-reduced-motion: reduce) { .cm-ambush *, .cm-ambush { animation-duration: .01s !important; animation-delay: 0s !important; } }
 
 /* ---- Encounter continue / resume screen (#screenArenaResume): paper pop-up theme ---- */
+body[data-screen="arenaResume"] {
+  background:
+    radial-gradient(115% 60% at 50% 0%, color-mix(in srgb, var(--cm-res-el, #76e6ff) 42%, rgba(255, 224, 150, .42)), transparent 60%),
+    radial-gradient(130% 110% at 50% 50%, transparent 44%, rgba(26, 12, 26, .52)),
+    repeating-linear-gradient(92deg, rgba(40, 18, 14, .14) 0 2px, transparent 2px 7px, rgba(255, 220, 170, .05) 7px 9px, transparent 9px 23px),
+    linear-gradient(180deg, #8b5f42, #653e2d);
+}
 body[data-screen="arenaResume"] .cm-shell { max-width: none; }
 body[data-screen="arenaResume"] .cm-top {
-  background: linear-gradient(180deg, rgba(43, 26, 52, .96), rgba(43, 26, 52, .86));
-  border-bottom: 2.5px solid #2b203a;
-  box-shadow: 0 3px 0 rgba(43, 20, 48, .35);
+  background: linear-gradient(180deg, rgba(58, 30, 18, .44), rgba(58, 30, 18, .12) 72%, transparent);
+  border-bottom: 0;
+  box-shadow: none;
+}
+body[data-screen="arenaResume"] .cm-home {
+  background: #fffdf6; color: #2b203a; font-weight: 800;
+  border: 2px solid #2b203a; box-shadow: 0 2.5px 0 #2b203a;
+}
+body[data-screen="arenaResume"] .cm-eyebrow {
+  color: #ffe8ad; font-weight: 800; text-shadow: 0 1px 0 #2b203a;
+}
+body[data-screen="arenaResume"] .cm-title h1 {
+  color: #fff6dc; font-weight: 700;
+  text-shadow: 0 2px 0 #2b203a, 0 3px 8px rgba(0, 0, 0, .38);
+}
+body[data-screen="arenaResume"] .cm-stat {
+  border: 2px solid #2b203a; box-shadow: 0 2px 0 #2b203a;
+  background: #fff8e6; color: #2b203a; font-weight: 800;
+}
+body[data-screen="arenaResume"] #cmGold {
+  background: #ffd84a; color: #2b203a;
+}
+body[data-screen="arenaResume"] .cm-end {
+  background: #ffd9e0; color: #a31934; border-color: #2b203a;
 }
 .cm-screen-resume {
   --res-ink: #2b203a;
@@ -2966,14 +2994,10 @@ body[data-screen="arenaResume"] .cm-top {
   --res-kraft: #f1e3c0;
   --res-yellow: #ffd84a;
   --res-pink: #ff628c;
-  gap: 0; padding-top: 10px;
+  gap: 0; padding-top: 6px;
   color: var(--res-ink);
   font-family: ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background:
-    radial-gradient(115% 65% at 50% 0%, color-mix(in srgb, var(--cm-el-c, #76e6ff) 42%, rgba(255, 224, 150, .42)), transparent 64%),
-    radial-gradient(130% 110% at 50% 50%, transparent 44%, rgba(26, 12, 26, .52)),
-    repeating-linear-gradient(92deg, rgba(40, 18, 14, .14) 0 2px, transparent 2px 7px, rgba(255, 220, 170, .05) 7px 9px, transparent 9px 23px),
-    linear-gradient(180deg, #8b5f42, #653e2d);
+  background: transparent;
 }
 .cm-res-scroll {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;

@@ -3220,6 +3220,7 @@
     var placeLabel = land ? land.name : landName;
     var screenEl = $('screenArenaResume');
     if (screenEl) screenEl.style.setProperty('--cm-el-c', elColor(el));
+    document.body.style.setProperty('--cm-res-el', elColor(el));
     var host = $('cmArenaResumeBody');
     if (host) {
       host.innerHTML =
