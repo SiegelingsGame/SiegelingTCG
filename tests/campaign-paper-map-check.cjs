@@ -262,7 +262,7 @@ const checks = {
     assert.equal(await t.isOpen(), false);
     assert.equal(await p.isVisible('.cm-fan'), true, 'Menu is the fan');
     assert.equal(await p.evaluate(() => document.activeElement.className), 'cm-fan-btn is-map');
-    await p.click(FAB);
+    await p.click(LEFT);
     assert.deepEqual(await t.flanks(), walking);
     // From the keyboard shortcut there is no fan behind it, so the left flank closes.
     await p.keyboard.press('m');
@@ -359,7 +359,7 @@ const checks = {
 
   async 'the 3D world: open, dock and close'(b) {
     const t = await walk(b, makeRun(), { hd: true });
-    await t.open(); await t.page.click(LEFT); await t.page.click(FAB);
+    await t.open(); await t.page.click(LEFT); await t.page.click(LEFT);
     assert.equal(await t.page.evaluate(() => window.__walk.active), true);
     await t.done();
   }

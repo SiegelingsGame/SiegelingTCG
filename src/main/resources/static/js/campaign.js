@@ -50,7 +50,11 @@
     });
   }
   function show(screen) {
+    var prev = document.body.dataset.screen;
     document.body.dataset.screen = screen;
+    var anim = !!state.introJustEnded || (!!prev && prev !== 'loading');
+    state.introJustEnded = false;
+    syncFabFace(anim);
   }
   function esc(s) {
     return String(s == null ? '' : s)
@@ -316,7 +320,7 @@
     if (mode === 'new') state.recap = [];
     // The centre FAB opens the Adventure options for the whole intro (title, welcome, prologue); applyRun hands it back.
     state.introFab = true;
-    if (state.nav) state.nav.setFabFace({ mode: 'icon', src: TITLE_OPTIONS_FACE, alt: '', label: 'Adventure options' });
+    syncFabFace(false);
     state.intro = window.CampaignIntro.play(function (result) {
       state.intro = null;
       // The prologue's opening line was painted under the intro; it is said now, so it joins the Recap.
@@ -339,11 +343,53 @@
   function introOn() {
     return !!state.titleOn || (!state.run && (!!state.intro || document.body.dataset.screen === 'start'));
   }
-  /** Once a run is loaded, the FAB goes back to the Siegelings face (the SiegelinQ menu). */
+  var BOB_FAB_FACE = '/img/sprites/squire-bob/stage.webp';
+
+  /** Once a run is loaded, the intro options face hands off to the adventure FAB (Bob while walking, Siegelings S for menus). */
   function endIntroFab() {
     if (!state.introFab) return;
     state.introFab = false;
-    if (state.nav) state.nav.setFabFace({ mode: 'siegelings', animate: true });
+    state.introJustEnded = true;
+  }
+
+  /** Keeps the centre FAB on Bob while walking and morphs it to the Siegelings S whenever a menu, map, or site shield is open. */
+  function syncFabFace(animate) {
+    if (!state.nav || !state.nav.setFabFace) return;
+    if (state.introFab) {
+      state.nav.setFabFace({ mode: 'icon', src: TITLE_OPTIONS_FACE, alt: '', label: 'Adventure options', animate: !!animate });
+      return;
+    }
+    var shieldOpen = !!(state.nav.isShieldOpen && state.nav.isShieldOpen());
+    if (shieldOpen) {
+      state.nav.setFabFace({ mode: 'siegelings', label: 'Recall navigation', animate: !!animate });
+      return;
+    }
+    if (mapOpen()) {
+      state.nav.setFabFace({ mode: 'siegelings', label: 'Close map', animate: !!animate });
+      return;
+    }
+    if (menuOpen()) {
+      var panel = state.menuPanel || 'home';
+      state.nav.setFabFace({
+        mode: 'siegelings',
+        label: panel === 'home' ? 'Siegelings menu' : 'Close menu',
+        animate: !!animate
+      });
+      return;
+    }
+    var screen = document.body.dataset.screen;
+    if (state.run && (screen === 'world' || screen === 'land')) {
+      var name = squireName(state.run);
+      state.nav.setFabFace({
+        mode: 'knight',
+        src: BOB_FAB_FACE,
+        alt: name,
+        label: name + ': Adventure menu',
+        animate: !!animate
+      });
+      return;
+    }
+    state.nav.setFabFace({ mode: 'siegelings', label: 'Summon navigation', animate: !!animate });
   }
 
   /* Recap: every line said in the intro, in order, as a log in the options tray. The left flank of the intro's
@@ -543,18 +589,15 @@
       openFan: function () { openMenu('home'); var b = document.querySelector('.cm-fan-btn.is-map'); if (b) b.focus({ preventScroll: true }); },
       onOpen: function () {
         setOverworldActive(false);
-        if (state.nav) state.nav.setFabFace({ label: 'Close map' });
+        syncFabFace(true);
       },
       onClose: function () {
         var screen = document.body.dataset.screen;
         setOverworldActive(!menuOpen() && (screen === 'world' || screen === 'land'));
+        syncFabFace(true);
       },
       banner: function (text) { if (state.overworld) state.overworld.setBanner(text); }
     });
-    // The site shield, held open over the map, leaves its own label on the button when it shuts.
-    if (state.nav) new MutationObserver(function () {
-      if (mapOpen() && !state.nav.isShieldOpen()) state.nav.setFabFace({ label: 'Close map' });
-    }).observe(state.nav.element, { attributes: true, attributeFilter: ['data-state'] });
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'm' && ev.key !== 'M' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       var el = ev.target;
@@ -1519,7 +1562,6 @@
       btn.setAttribute('aria-expanded', String(recapOpen));
     });
     var map = mapOpen() ? PaperMap.flanks() : null;
-    if (!map && state.nav && state.nav.fab.getAttribute('aria-label') === 'Close map') state.nav.setFabFace({});
     document.querySelectorAll('.cm-walk-dock').forEach(function (dock) {
       var left = dock.querySelector('[data-dock-left]');
       var right = dock.querySelector('[data-act-btn]');
@@ -1576,7 +1618,7 @@
     if (mapOpen()) { PaperMap.act(); return; }
     if (!menuOpen()) { pressAct(); return; }
     var panel = state.menuPanel || 'home';
-    if (panel === 'home') { closeMenu(); if (state.nav) state.nav.openShield(); return; }
+    if (panel === 'home') { closeMenu({ keepFabFace: true }); if (state.nav) state.nav.openShield(); return; }
     if (panel === 'squad') { saveSquad(); return; }
     if (panel === 'music' && window.SiegelingsHubMusic && window.SiegelingsHubMusic.toggle) {
       window.SiegelingsHubMusic.toggle();
@@ -2218,7 +2260,7 @@
 
   function openPresetFrom(battle, foeName) {
     state.preBattle = battle || null;
-    closeMenu();
+    closeMenu({ keepFabFace: true });
     setOverworldActive(false);
     renderPreset(state.run);
     $('cmPreEyebrow').textContent = battle ? 'Before the duel' : 'ArenaTeam formation';
@@ -2304,7 +2346,7 @@
     return true;
   }
 
-  function closeMenu() {
+  function closeMenu(opts) {
     var m = $('cmMenu');
     if (!m || m.hidden) return;
     m.hidden = true;
@@ -2315,6 +2357,7 @@
     var screen = document.body.dataset.screen;
     if (screen === 'world' || screen === 'land') setOverworldActive(true);
     syncDock();
+    if (!(opts && opts.keepFabFace)) syncFabFace(true);
   }
 
   function menuPanel(id) {
@@ -2398,6 +2441,7 @@
       try { window.SiegelingsHubMusic.mountPanel($('cmMusicHost')); } catch (e) { $('cmMusicHost').textContent = 'Music is unavailable.'; }
     }
     syncDock();
+    syncFabFace(true);
   }
 
   function tabsHtml(list, active) {
@@ -2956,12 +3000,12 @@
         return;
       }
       if (id === 'map') {
-        closeMenu();
+        closeMenu({ keepFabFace: true });
         if (PaperMap) PaperMap.open(true);
         return;
       }
       if (id === 'site') {
-        closeMenu();
+        closeMenu({ keepFabFace: true });
         if (state.nav) state.nav.openShield();
         return;
       }
@@ -3310,12 +3354,20 @@
 
   function mountShieldNavigation() {
     if (!window.SiegelingsShieldNavigation) return;
-    // While walking, the FAB opens the SiegelinQ fan (and closes it again); its Hub
-    // button, or the fan's Main Menu flank, opens the site shield.
+    // While walking, the FAB wears Bob and opens the Adventure menu (morphing to the
+    // Siegelings S); tapping the S while the Adventure menu is open summons the site shield.
     var nav = state.nav = window.SiegelingsShieldNavigation.mountLinks();
+    if (nav.fab) nav.fab.classList.add('sn-fab-bob');
     nav.setPrimaryClickHandler(function (info) {
       if (info && info.shieldOpen) return false;
-      if (menuOpen()) { closeMenu(); return true; }
+      if (menuOpen()) {
+        if (state.run && (state.menuPanel || 'home') === 'home') {
+          closeMenu({ keepFabFace: true });
+          return false;
+        }
+        closeMenu();
+        return true;
+      }
       // The map is one of the shield's trays, so the shield puts it away too (or hurries a journey under way).
       if (mapOpen()) { if (PaperMap.travelling()) PaperMap.act(); PaperMap.close(); return true; }
       if (!state.run && introOn()) return openMenu('title');
@@ -3323,6 +3375,10 @@
       if (state.run && (screen === 'world' || screen === 'land')) return openMenu('home');
       return false;
     });
+    // When the site shield finishes closing, return the FAB to Bob (or Close map over an open map).
+    new MutationObserver(function () {
+      if (nav.element.dataset.state === 'closed') syncFabFace(true);
+    }).observe(nav.element, { attributes: true, attributeFilter: ['data-state'] });
     document.addEventListener('sg-hub-music-change', function () {
       if (menuOpen() && state.menuPanel === 'music') syncDock();
       if (state.overworld && state.overworld.root) renderHudMusic(state.overworld.root);
