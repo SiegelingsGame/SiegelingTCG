@@ -3218,54 +3218,59 @@
       : '<p class="cm-res-empty">You and <b>' + esc(starterName(run.starterId)) + '</b> are forging your legend across the realms.</p>';
 
     var placeLabel = land ? land.name : landName;
+    var screenEl = $('screenArenaResume');
+    if (screenEl) screenEl.style.setProperty('--cm-el-c', elColor(el));
     var host = $('cmArenaResumeBody');
     if (host) {
       host.innerHTML =
-        '<div class="cm-res-wrap" style="--cm-el-c:' + elColor(el) + '">' +
+        '<div class="cm-res-wrap" style="--cm-el-c:' + elColor(el) + ';--cm-hero-el:' + elColor(run.starterElement || el) + '">' +
           '<article class="cm-res-hero">' +
-            '<div class="cm-res-hero-bg" style="background-image:url(' + esc(bgUrl) + ')" aria-hidden="true"></div>' +
-            '<div class="cm-res-hero-top">' +
-              '<span class="cm-res-live"><i aria-hidden="true"></i>' + esc(wild ? 'Siege live' : 'Duel live') + ' · ' + esc(turnText) + '</span>' +
-              '<span class="cm-res-place"><img src="' + elementIcon(el) + '" alt="">' + esc(placeLabel) + '</span>' +
-            '</div>' +
-            '<div class="cm-res-hero-head">' +
-              '<span class="cm-res-kicker">' + esc(kicker) + '</span>' +
-              '<h2 class="cm-res-title">' + esc(label) + '</h2>' +
-              '<p class="cm-res-stakes" id="cmArenaResumeMsg">' + esc(stakes) + '</p>' +
-            '</div>' +
-            '<div class="cm-res-vs">' +
-              '<div class="cm-res-side is-player">' +
-                '<div class="cm-res-fighter">' +
-                  '<div class="cm-res-avatar"><img class="cm-res-sprite" src="/img/sprites/squire-bob/stage.webp" alt=""></div>' +
-                  '<div class="cm-res-who"><b>' + esc(run.playerName || 'Squire Bob') + '</b><small>Lv. ' + (run.level || 1) + ' · ' + playerUnits.length + ' alive</small></div>' +
-                '</div>' +
-                resumeHpBar(ab.playerHp, ab.playerMaxHp, ab.playerEnergy, false) +
-                resumeUnitStrip(playerUnits, 'player') +
+            '<div class="cm-res-banner" style="background-image:url(' + esc(bgUrl) + ')">' +
+              '<div class="cm-res-hero-top">' +
+                '<span class="cm-res-live"><i aria-hidden="true"></i>' + esc(wild ? 'Siege live' : 'Duel live') + ' · ' + esc(turnText) + '</span>' +
+                '<span class="cm-res-place"><img src="' + elementIcon(el) + '" alt="">' + esc(placeLabel) + '</span>' +
               '</div>' +
-              '<div class="cm-res-mid" aria-hidden="true"><span class="cm-res-badge">VS</span></div>' +
-              '<div class="cm-res-side is-foe">' +
-                '<div class="cm-res-fighter">' +
-                  '<div class="cm-res-avatar">' + resumeFoeAvatar(ab, enemyUnits, kind, landId) + '</div>' +
-                  '<div class="cm-res-who"><b>' + esc(resumeShortFoe(label, ab)) + '</b><small>' +
-                    (enemyUnits.length ? enemyUnits.length + ' alive' : esc(elLabel + ' team')) + '</small></div>' +
+              '<div class="cm-res-hero-head">' +
+                '<span class="cm-res-kicker">' + esc(kicker) + '</span>' +
+                '<h2 class="cm-res-title">' + esc(label) + '</h2>' +
+              '</div>' +
+            '</div>' +
+            '<div class="cm-res-hero-body">' +
+              '<p class="cm-res-stakes" id="cmArenaResumeMsg">' + esc(stakes) + '</p>' +
+              '<div class="cm-res-vs">' +
+                '<div class="cm-res-side is-player">' +
+                  '<div class="cm-res-fighter">' +
+                    '<div class="cm-res-avatar"><img class="cm-res-sprite" src="/img/sprites/squire-bob/stage.webp" alt=""></div>' +
+                    '<div class="cm-res-who"><b>' + esc(run.playerName || 'Squire Bob') + '</b><small>Lv. ' + (run.level || 1) + ' · ' + playerUnits.length + ' alive</small></div>' +
+                  '</div>' +
+                  resumeHpBar(ab.playerHp, ab.playerMaxHp, ab.playerEnergy, false) +
+                  resumeUnitStrip(playerUnits, 'player') +
                 '</div>' +
-                resumeHpBar(ab.enemyHp, ab.enemyMaxHp, ab.enemyEnergy, true) +
-                resumeUnitStrip(enemyUnits, 'foe') +
+                '<div class="cm-res-mid" aria-hidden="true"><span class="cm-res-badge">VS</span></div>' +
+                '<div class="cm-res-side is-foe">' +
+                  '<div class="cm-res-fighter">' +
+                    '<div class="cm-res-avatar">' + resumeFoeAvatar(ab, enemyUnits, kind, landId) + '</div>' +
+                    '<div class="cm-res-who"><b>' + esc(resumeShortFoe(label, ab)) + '</b><small>' +
+                      (enemyUnits.length ? enemyUnits.length + ' alive' : esc(elLabel + ' team')) + '</small></div>' +
+                  '</div>' +
+                  resumeHpBar(ab.enemyHp, ab.enemyMaxHp, ab.enemyEnergy, true) +
+                  resumeUnitStrip(enemyUnits, 'foe') +
+                '</div>' +
               '</div>' +
             '</div>' +
           '</article>' +
           '<div class="cm-res-grid">' +
             '<section class="cm-res-card is-story">' +
               '<div class="cm-res-card-head">' +
-                '<span class="cm-eyebrow">' + esc(chapter) + '</span>' +
+                '<span class="cm-res-tag">' + esc(chapter) + '</span>' +
                 '<span class="cm-res-reward">' + esc(reward) + '</span>' +
               '</div>' +
-              '<p class="cm-res-obj"><i aria-hidden="true">&#x2691;</i>' + esc(objText) + '</p>' +
+              '<p class="cm-res-obj"><b>Next</b><span>' + esc(objText) + '</span></p>' +
               resumeProgressBlock(run, kind, sigil, el) +
             '</section>' +
             '<section class="cm-res-card is-recap">' +
               '<div class="cm-res-card-head">' +
-                '<span class="cm-eyebrow">Previously in your story</span>' +
+                '<span class="cm-res-tag is-recap">Story so far</span>' +
                 '<span class="cm-res-roster">' + (run.roster || []).length + ' Siegelings</span>' +
               '</div>' +
               recapHtml +
