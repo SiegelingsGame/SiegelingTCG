@@ -338,20 +338,7 @@ public class GameService {
     }
 
     void placeCampaignPlayerBoard(GameState state, List<GauntletPlacement> openingBoard) {
-        for (GauntletPlacement placement : openingBoard == null ? List.<GauntletPlacement>of() : openingBoard) {
-            if (placement == null || placement.card() == null) continue;
-            List<int[]> legal = placementService.getLegalOpeningPlacements(state, true, placement.card());
-            if (legal.isEmpty()) {
-                state.getPlayer().getDeck().add(placement.card());
-                continue;
-            }
-            int[] cell = legal.stream()
-                    .filter(pos -> pos[0] == placement.row() && pos[1] == placement.col())
-                    .findFirst().orElse(legal.get(0));
-            CardInstance placed = new CardInstance(placement.card(), cell[0], cell[1], true);
-            placed.setPlacementOrder(state.consumePlacementOrder());
-            state.setAt(true, cell[0], cell[1], placed);
-        }
+        placeOpeningBoard(state, true, openingBoard);
     }
 
     /**
@@ -419,20 +406,68 @@ public class GameService {
     }
 
     void placeGauntletOpeningBoard(GameState state, List<GauntletPlacement> openingBoard) {
-        for (GauntletPlacement placement : openingBoard == null ? List.<GauntletPlacement>of() : openingBoard) {
-            if (placement == null || placement.card() == null) continue;
-            List<int[]> legal = placementService.getLegalOpeningPlacements(state, false, placement.card());
-            if (legal.isEmpty()) {
-                state.getEnemy().getDeck().add(placement.card());
-                continue;
+        placeOpeningBoard(state, false, openingBoard);
+    }
+
+    /**
+     * Places a pre-built opening formation using multi-pass exact-cell resolution so a unit whose
+     * only reciprocal link (orthogonal or diagonal) points to a card listed later in cell order
+     * waits for its partner to land instead of being relocated or dropped into the deck.
+     */
+    private void placeOpeningBoard(GameState state, boolean isPlayer, List<GauntletPlacement> openingBoard) {
+        List<GauntletPlacement> remaining = new ArrayList<>();
+        if (openingBoard != null) {
+            for (GauntletPlacement placement : openingBoard) {
+                if (placement != null && placement.card() != null) remaining.add(placement);
             }
-            int[] cell = legal.stream()
-                    .filter(pos -> pos[0] == placement.row() && pos[1] == placement.col())
-                    .findFirst().orElse(legal.get(0));
-            CardInstance placed = new CardInstance(placement.card(), cell[0], cell[1], false);
-            placed.setPlacementOrder(state.consumePlacementOrder());
-            state.setAt(false, cell[0], cell[1], placed);
         }
+        while (!remaining.isEmpty()) {
+            boolean placedAnyExact = false;
+            boolean progress = true;
+            while (progress && !remaining.isEmpty()) {
+                progress = false;
+                for (int i = 0; i < remaining.size(); ) {
+                    GauntletPlacement placement = remaining.get(i);
+                    List<int[]> legal = placementService.getLegalOpeningPlacements(state, isPlayer, placement.card());
+                    int[] exact = legal.stream()
+                            .filter(pos -> pos[0] == placement.row() && pos[1] == placement.col())
+                            .findFirst().orElse(null);
+                    if (exact != null) {
+                        placeOpeningUnit(state, isPlayer, placement.card(), exact[0], exact[1]);
+                        remaining.remove(i);
+                        progress = true;
+                        placedAnyExact = true;
+                    } else {
+                        i++;
+                    }
+                }
+            }
+            if (placedAnyExact || remaining.isEmpty()) continue;
+
+            boolean placedFallback = false;
+            for (int i = 0; i < remaining.size(); i++) {
+                GauntletPlacement placement = remaining.get(i);
+                List<int[]> legal = placementService.getLegalOpeningPlacements(state, isPlayer, placement.card());
+                if (!legal.isEmpty()) {
+                    int[] cell = legal.get(0);
+                    placeOpeningUnit(state, isPlayer, placement.card(), cell[0], cell[1]);
+                    remaining.remove(i);
+                    placedFallback = true;
+                    break;
+                }
+            }
+            if (!placedFallback) break;
+        }
+        Player owner = isPlayer ? state.getPlayer() : state.getEnemy();
+        for (GauntletPlacement stranded : remaining) {
+            owner.getDeck().add(stranded.card());
+        }
+    }
+
+    private void placeOpeningUnit(GameState state, boolean isPlayer, SieglingCard card, int row, int col) {
+        CardInstance placed = new CardInstance(card, row, col, isPlayer);
+        placed.setPlacementOrder(state.consumePlacementOrder());
+        state.setAt(isPlayer, row, col, placed);
     }
 
     /**
