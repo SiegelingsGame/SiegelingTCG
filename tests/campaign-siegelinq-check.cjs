@@ -53,6 +53,30 @@ async function walk(b, run, [width, height]) {
 }
 
 const cases = {
+  async 'the walking FAB wears Bob and morphs to the Siegelings S for menu use'(b) {
+    const t = await walk(b, makeRun(), [390, 844]), p = t.page;
+    const fabState = () => p.evaluate(() => {
+      const f = document.querySelector('.sn-fab');
+      const img = f.querySelector('.sn-emblem > img:not(.sn-face-outgoing):not(.sn-hold-s)');
+      return { face: f.dataset.face, knight: f.classList.contains('sn-fab-knight'), bob: f.classList.contains('sn-fab-bob'), src: img && img.getAttribute('src'), label: f.getAttribute('aria-label') };
+    });
+    assert.deepEqual(await fabState(), { face: 'knight', knight: true, bob: true, src: '/img/sprites/squire-bob/stage.webp', label: 'Squire Bob: Adventure menu' });
+    await t.fan();
+    assert.deepEqual(await fabState(), { face: 'siegelings', knight: false, bob: true, src: '/img/siegelings-icon-256.webp', label: 'Siegelings menu' });
+    // Tapping the S while the Adventure menu is open summons the site shield, then closing it returns Bob.
+    await p.click(FAB);
+    await p.waitForFunction(() => document.querySelector('.sn-root').dataset.state === 'open');
+    assert.equal(await p.isVisible('.cm-fan'), false);
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => document.querySelector('.sn-root').dataset.state === 'closed');
+    assert.deepEqual(await fabState(), { face: 'knight', knight: true, bob: true, src: '/img/sprites/squire-bob/stage.webp', label: 'Squire Bob: Adventure menu' });
+    // Closing the Adventure menu with Close also restores Bob.
+    await t.fan();
+    await p.click(LEFT);
+    assert.equal(await p.isVisible('.cm-fan'), false);
+    assert.deepEqual(await fabState(), { face: 'knight', knight: true, bob: true, src: '/img/sprites/squire-bob/stage.webp', label: 'Squire Bob: Adventure menu' });
+    await t.done();
+  },
   async 'the menu is the map and eight buttons'(b) {
     const t = await walk(b, makeRun(), [390, 844]); await t.fan(); await t.shot('menu');
     assert.deepEqual(await t.page.$$eval('.cm-fan-btn b', l => l.map(e => e.textContent)), ['World Map', 'SiegelinQ', 'ArenaTeam', 'SiegeSquad', 'Squire', 'CoDex', 'Journal', 'Music', 'Settings']);

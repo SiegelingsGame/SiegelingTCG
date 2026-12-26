@@ -1572,6 +1572,18 @@ body.cm-menu-open { overflow: hidden; }
 /* The FAB wears a lit rim while its fan or a tray is open. */
 body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
 
+/* Adventure walking FAB: frame Squire Bob's bust cleanly inside the medallion
+   and match the outgoing/incoming morph endpoints in shield-navigation.css. */
+.sn-fab.sn-fab-bob.sn-fab-knight .sn-emblem > img:not(.sn-face-outgoing):not(.sn-hold-s),
+.sn-fab.sn-fab-bob.sn-fab-knight .sn-emblem > img.sn-face-incoming.is-in,
+.sn-fab.sn-fab-bob .sn-face-outgoing.is-knight:not(.is-out) {
+  object-position: center 10%;
+  transform: scale(1.14);
+}
+.sn-fab.sn-fab-bob.sn-fab-knight .sn-emblem > img.sn-face-incoming {
+  transform: scale(1.36) rotate(-10deg);
+}
+
 /* Tray-sized panels: two Siegeling tiles a row with the role badge under the text,
    a compact three-up Sigil grid, so the common trays fit without scrolling. */
 .cm-tray .cm-mon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

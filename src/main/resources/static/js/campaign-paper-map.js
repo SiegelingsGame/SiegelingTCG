@@ -927,9 +927,9 @@
     if (trip) { hurry(); if (trip && trip.slow) close(); return; }
     if (near()) { nearBack(); return; }
     if (inside()) { turnBack(); return; }
-    var fan = viaFan;
-    close();
-    if (fan && hooks.openFan) hooks.openFan();
+    var toFan = !!(viaFan && hooks.openFan);
+    close(toFan);
+    if (toFan) hooks.openFan();
   }
 
   /** Right flank. */
