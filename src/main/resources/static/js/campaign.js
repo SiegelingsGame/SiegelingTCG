@@ -3005,18 +3005,288 @@
     else menuPanel(state.run ? 'home' : 'title');
   }
 
+  var RESUME_ELEMENTS = {
+    fire: 1, earth: 1, wind: 1, water: 1, ice: 1, shadow: 1,
+    electric: 1, metal: 1, undead: 1, psychic: 1, poison: 1, light: 1
+  };
+  var RESUME_SPRITES = {
+    pyla: '/img/sprites/pyla/stage.webp',
+    tweeg: '/img/sprites/tweeg/stage.webp',
+    glacia: '/img/sprites/glacia/stage.webp',
+    'ser-airek': '/img/sprites/ser-airek/stage.webp',
+    tessa: '/img/sprites/tessa/stage.webp',
+    kellan: '/img/sprites/kellan/stage.webp',
+    milo: '/img/sprites/milo/stage.webp',
+    nia: '/img/sprites/nia/stage.webp'
+  };
+
+  function resumeShortFoe(label, ab) {
+    if (ab && ab.enemyTrainer && ab.enemyTrainer.name) return ab.enemyTrainer.name;
+    var s = String(label || 'Opponent');
+    var ofIdx = s.indexOf(' of ');
+    return ofIdx > 0 && s.length > 22 ? s.slice(0, ofIdx) : s;
+  }
+
+  function resumeFoeAvatar(ab, enemyUnits, kind, landId) {
+    var tid = ab && ab.enemyTrainer && ab.enemyTrainer.id ? String(ab.enemyTrainer.id).toLowerCase() : '';
+    if (tid && RESUME_SPRITES[tid]) return '<img class="cm-res-sprite" src="' + RESUME_SPRITES[tid] + '" alt="">';
+    if (ab && ab.enemyTrainer && ab.enemyTrainer.artUrl) {
+      return '<img class="cm-res-sprite is-card" src="' + esc(ab.enemyTrainer.artUrl) + '" alt="">';
+    }
+    if (kind === 'KNIGHT' && landId) {
+      var byLand = { fire: 'pyla', earth: 'tweeg', ice: 'glacia', wind: 'ser-airek' }[landId];
+      if (byLand && RESUME_SPRITES[byLand]) return '<img class="cm-res-sprite" src="' + RESUME_SPRITES[byLand] + '" alt="">';
+    }
+    var lead = enemyUnits && enemyUnits[0];
+    if (lead) return '<span class="cm-fig">' + figureHtml(lead, 180, true) + '</span>';
+    return '<span class="cm-res-crest" aria-hidden="true">&#x2694;&#xFE0E;</span>';
+  }
+
+  function resumeUnitStrip(units, side) {
+    if (!units || !units.length) return '';
+    return '<div class="cm-res-units is-' + side + '">' + units.slice(0, 5).map(function (u) {
+      var hp = u.hp != null ? u.hp : u.health;
+      var max = u.maxHp != null ? u.maxHp : (u.health || hp || 1);
+      var pct = max > 0 && hp != null ? Math.max(0, Math.min(100, Math.round(hp * 100 / max))) : 100;
+      return '<div class="cm-res-unit" style="--cm-el-c:' + elColor(u.element) + '" title="' + esc(u.name || u.id) +
+        (hp != null ? ' (' + hp + '/' + max + ' HP)' : '') + '">' +
+        '<span class="cm-fig">' + figureHtml(u, 110, true) + '</span>' +
+        (hp != null ? '<span class="cm-res-uhp"><i style="width:' + pct + '%"></i></span>' : '') +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  function resumeHpBar(hp, maxHp, energy, isEnemy) {
+    if (hp == null || maxHp == null) return '';
+    var safeMax = Math.max(1, maxHp);
+    var pct = Math.max(0, Math.min(100, Math.round(hp * 100 / safeMax)));
+    var tone = isEnemy ? 'is-foe' : (pct <= 30 ? 'is-low' : pct <= 60 ? 'is-mid' : 'is-high');
+    return '<div class="cm-res-vitals">' +
+      '<div class="cm-res-hp-meta"><b>' + hp + ' / ' + safeMax + ' HP</b>' +
+        (energy != null ? '<span class="cm-res-en" title="Board energy">&#x26A1;&#xFE0E; ' + energy + '</span>' : '') +
+      '</div>' +
+      '<span class="cm-res-hpbar ' + tone + '"><i style="width:' + pct + '%"></i></span>' +
+    '</div>';
+  }
+
+  function resumeProgressBlock(run, kind, sigil, el) {
+    var inTemple = (kind === 'TEMPLE' || kind === 'TEMPLE_SIEGE' || kind === 'LEGENDARY') && sigil;
+    if (inTemple) {
+      var steps = sigil.templeSteps || 4;
+      var cleared = Math.min(steps, sigil.templeStep || 0);
+      var lg = sigil.legendary || { id: '', name: 'Legendary', element: el };
+      var nodes = [];
+      for (var i = 0; i < steps; i++) {
+        var done = i < cleared;
+        var active = kind !== 'LEGENDARY' && i === cleared;
+        nodes.push('<span class="cm-res-step' + (done ? ' is-done' : active ? ' is-now' : '') + '">' +
+          '<b>' + (done ? '&#x2713;' : (i + 1)) + '</b><small>' + (active ? 'Now' : 'Trial ' + (i + 1)) + '</small></span>');
+      }
+      var bossActive = kind === 'LEGENDARY';
+      nodes.push('<span class="cm-res-step is-boss' + (sigil.earned ? ' is-done' : bossActive ? ' is-now' : '') +
+        '" title="' + esc((lg.name || 'Legendary') + ' · ' + titleCase(el) + ' Sigil') + '">' +
+        '<b><img src="' + elementIcon(el) + '" alt=""></b><small>' + esc(titleCase(el) + ' Sigil') + '</small></span>');
+      return '<div class="cm-res-ladder" style="--cm-el-c:' + elColor(el) + '">' + nodes.join('') + '</div>';
+    }
+    var core = ['fire', 'earth', 'ice', 'wind'];
+    var byLand = {};
+    (run.sigils || []).forEach(function (s) { byLand[s.landId] = s; });
+    var rallied = run.ralliedLandIds || [];
+    var medals = core.map(function (id) {
+      var s = byLand[id] || { element: id, landName: titleCase(id), earned: false };
+      var isRallied = rallied.indexOf(id) >= 0;
+      return '<span class="cm-res-medal' + (s.earned ? ' is-earned' : isRallied ? ' is-rallied' : '') +
+        '" style="--cm-el-c:' + elColor(id) + '" title="' + esc(s.landName + (s.earned ? ' · Sigil earned' : isRallied ? ' · Rallied' : '')) + '">' +
+        '<img src="' + elementIcon(id) + '" alt=""><small>' + esc(titleCase(id)) + '</small></span>';
+    }).join('');
+    var lvl = run.level || 1;
+    var xp = run.xp || 0;
+    var need = run.xpToNext || 0;
+    var xpPct = need > 0 ? Math.min(100, Math.round(xp * 100 / need)) : 100;
+    return '<div class="cm-res-medals">' + medals + '</div>' +
+      '<div class="cm-res-xp"><span>Squire Lv. ' + lvl + '</span><span class="cm-res-xpbar"><i style="width:' + xpPct + '%"></i></span>' +
+      '<small>' + (need > 0 ? xp + ' / ' + need + ' XP' : 'MAX') + '</small></div>';
+  }
+
   function renderEncounterResume(run) {
     state.run = run;
     var wild = run.phase === 'WILD_BATTLE';
+    var ab = run.activeBattle || {};
+    var kind = String(ab.kind || run.pendingArenaKind || (wild ? 'WILD' : 'DUEL')).toUpperCase();
+    var label = ab.encounter || run.lastBattleEncounter || (wild ? (run.pendingCaptureName || 'Wild Pack') : 'Arena Opponent');
+    var landId = ab.landId || run.currentLandId || (run.area && run.area !== 'sanctuary' && run.area !== 'wildlands' ? run.area : null);
+    var land = (run.lands || []).filter(function (l) { return l.id === landId; })[0] || null;
+    var sigil = (run.sigils || []).filter(function (s) { return s.landId === landId; })[0] || null;
+    var el = String(ab.element || (land && land.elements && land.elements[0]) || run.starterElement || 'ice').toLowerCase();
+    if (!RESUME_ELEMENTS[el]) el = 'ice';
+    var elLabel = titleCase(el);
+    var landName = (land && land.name) || (ab.area === 'sanctuary' ? 'Sanctuary City' : ab.area === 'wildlands' ? 'The Wildlands' : titleCase(ab.area || run.area || 'the Realms'));
+    var templeName = (sigil && sigil.templeName) || (elLabel + ' Temple');
+    var legendName = (sigil && sigil.legendary && sigil.legendary.name) || ('the ' + elLabel + ' Legendary');
+    var story = run.story || {};
+    var chapter = (story.actOneComplete && story.act2 && story.act2.next && story.act2.next !== 'DONE')
+      ? 'Act 2 · The Seam'
+      : story.questOneComplete ? 'Quest 2 · The Outer Knight' : 'Act 1 · Rally of the Realms';
+
+    var kicker = wild ? 'Siege in progress' : 'Arena duel in progress';
+    var stakes = wild
+      ? (run.lastMessage || 'Your Siege encounter is still underway. Jump back in to finish the round.')
+      : 'Your Arena fight with ' + label + ' is still open on the table.';
+    var reward = 'Gold & XP';
+    var isBossScene = false;
+
+    if (kind === 'TEMPLE' || kind === 'TEMPLE_SIEGE') {
+      var tSteps = (sigil && sigil.templeSteps) || 4;
+      var tNow = Math.min(tSteps, ((sigil && sigil.templeStep) || 0) + 1);
+      kicker = templeName + ' · Trial ' + tNow + ' of ' + tSteps;
+      stakes = 'Break the Warden’s line to push deeper into ' + templeName + ' toward ' + legendName + '’s ' + elLabel + ' Sigil.';
+      reward = tNow >= tSteps ? 'Opens ' + legendName + '’s Sanctum' : 'Unlocks Trial ' + (tNow + 1);
+      isBossScene = true;
+    } else if (kind === 'LEGENDARY') {
+      kicker = templeName + ' · Sigil Boss Duel';
+      stakes = 'Bring down ' + legendName + ' to claim the ' + elLabel + ' Sigil and seal ' + landName + '’s oath.';
+      reward = elLabel + ' Sigil';
+      isBossScene = true;
+    } else if (kind === 'KNIGHT') {
+      kicker = landName + ' · Realm SiegeKnight';
+      stakes = 'Defeat ' + label + ' to rally ' + landName + ' and unlock ' + templeName + '.';
+      reward = 'Rally ' + landName;
+      isBossScene = true;
+    } else if (kind === 'RIVAL') {
+      kicker = landName + ' · Rival Duel';
+      stakes = 'Win this duel to clear the path toward ' + (land ? knightName(land.id) : 'the realm’s SiegeKnight') + '.';
+      reward = 'Path to SiegeKnight';
+    } else if (kind === 'AMBUSH' || kind === 'RAIDER') {
+      kicker = landName + ' · Raider Ambush';
+      stakes = 'Drive the raiders back before they scatter your warband and claim the road.';
+      reward = 'Road Cleared';
+    } else if (kind === 'OUTER' || kind === 'OUTER_SIEGE') {
+      var oNow = Math.min(4, (story.outerTrials || 0) + 1);
+      kicker = 'Outer Trial ' + oNow + ' of 4';
+      stakes = 'Prove yourself before the Outer Knights to earn Bob’s knighting ceremony in Sanctuary.';
+      reward = 'Outer Trial ' + oNow + '/4';
+      isBossScene = true;
+    } else if (kind === 'ELDER') {
+      kicker = landName + ' · Elder Trial';
+      stakes = 'Stand against the ancient order to earn an Elder Sigil before the seam tears wider.';
+      reward = 'Elder Sigil';
+      isBossScene = true;
+    } else if (kind === 'LORD') {
+      kicker = 'Act 2 · Siegelord Trial';
+      stakes = 'Every Siegelord you best draws Bob closer to bonding with Iternity.';
+      reward = 'Siegelord Trial';
+      isBossScene = true;
+    } else if (kind === 'COSMOSIS') {
+      kicker = 'Final Clash · The Seam';
+      stakes = 'Hold the line against Cosmosis and decide the fate of every realm.';
+      reward = 'Save the Realms';
+      isBossScene = true;
+    } else if (kind === 'AKHAR') {
+      kicker = 'Final Duel · Raidlord Akhar';
+      stakes = 'Your rallied realms fortify the line. End Akhar’s raid on Sanctuary once and for all.';
+      reward = 'Campaign Victory';
+      isBossScene = true;
+    } else if (kind === 'SPAR') {
+      kicker = 'Sanctuary Gate · Friendly Siege';
+      stakes = 'Trade blows with ' + (story.foil || 'your rival') + ' to sharpen your SiegeSquad before hitting the road.';
+      reward = 'Gate Opened';
+    } else if (kind === 'WILD') {
+      kicker = landName + ' · Wild Encounter';
+      stakes = 'Subdue ' + label + ' to bond with it and add a new ally to your warband.';
+      reward = 'Recruit Ally';
+    }
+
+    var turnText = ab.turn
+      ? (wild ? 'Round ' + ab.turn : 'Turn ' + ab.turn + (ab.battlePhase ? ' · ' + titleCase(ab.battlePhase) : ''))
+      : (wild ? 'Siege open' : 'Table open');
+
+    var playerUnits = (ab.playerUnits && ab.playerUnits.length)
+      ? ab.playerUnits
+      : (run.arenaPreset || []).map(rosterCard).filter(Boolean);
+    var enemyUnits = ab.enemyUnits || [];
+
+    var bgUrl = isBossScene ? '/img/lands/locations/' + el + '-boss.webp' : '/img/lands/' + el + '.webp';
+    var obj = mapObjective(run);
+    var objText = (obj && obj.text) || ('Continue your journey through ' + landName + '.');
+    var recent = (run.journal || []).slice(-3).reverse();
+    var recapHtml = recent.length
+      ? '<ol class="cm-res-log">' + recent.map(function (entry) {
+          var d = entry.at ? new Date(entry.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+          return '<li class="is-' + esc(entry.kind || 'story') + '"><span>' + esc(entry.text) + '</span>' +
+            (d ? '<time>' + esc(d) + '</time>' : '') + '</li>';
+        }).join('') + '</ol>'
+      : '<p class="cm-res-empty">You and <b>' + esc(starterName(run.starterId)) + '</b> are forging your legend across the realms.</p>';
+
+    var placeLabel = land ? land.name : landName;
+    var screenEl = $('screenArenaResume');
+    if (screenEl) screenEl.style.setProperty('--cm-el-c', elColor(el));
+    document.body.style.setProperty('--cm-res-el', elColor(el));
+    var host = $('cmArenaResumeBody');
+    if (host) {
+      host.innerHTML =
+        '<div class="cm-res-wrap" style="--cm-el-c:' + elColor(el) + ';--cm-hero-el:' + elColor(run.starterElement || el) + '">' +
+          '<article class="cm-res-hero">' +
+            '<div class="cm-res-banner" style="background-image:url(' + esc(bgUrl) + ')">' +
+              '<div class="cm-res-hero-top">' +
+                '<span class="cm-res-live"><i aria-hidden="true"></i>' + esc(wild ? 'Siege live' : 'Duel live') + ' · ' + esc(turnText) + '</span>' +
+                '<span class="cm-res-place"><img src="' + elementIcon(el) + '" alt="">' + esc(placeLabel) + '</span>' +
+              '</div>' +
+              '<div class="cm-res-hero-head">' +
+                '<span class="cm-res-kicker">' + esc(kicker) + '</span>' +
+                '<h2 class="cm-res-title">' + esc(label) + '</h2>' +
+              '</div>' +
+            '</div>' +
+            '<div class="cm-res-hero-body">' +
+              '<p class="cm-res-stakes" id="cmArenaResumeMsg">' + esc(stakes) + '</p>' +
+              '<div class="cm-res-vs">' +
+                '<div class="cm-res-side is-player">' +
+                  '<div class="cm-res-fighter">' +
+                    '<div class="cm-res-avatar"><img class="cm-res-sprite" src="/img/sprites/squire-bob/stage.webp" alt=""></div>' +
+                    '<div class="cm-res-who"><b>' + esc(run.playerName || 'Squire Bob') + '</b><small>Lv. ' + (run.level || 1) + ' · ' + playerUnits.length + ' alive</small></div>' +
+                  '</div>' +
+                  resumeHpBar(ab.playerHp, ab.playerMaxHp, ab.playerEnergy, false) +
+                  resumeUnitStrip(playerUnits, 'player') +
+                '</div>' +
+                '<div class="cm-res-mid" aria-hidden="true"><span class="cm-res-badge">VS</span></div>' +
+                '<div class="cm-res-side is-foe">' +
+                  '<div class="cm-res-fighter">' +
+                    '<div class="cm-res-avatar">' + resumeFoeAvatar(ab, enemyUnits, kind, landId) + '</div>' +
+                    '<div class="cm-res-who"><b>' + esc(resumeShortFoe(label, ab)) + '</b><small>' +
+                      (enemyUnits.length ? enemyUnits.length + ' alive' : esc(elLabel + ' team')) + '</small></div>' +
+                  '</div>' +
+                  resumeHpBar(ab.enemyHp, ab.enemyMaxHp, ab.enemyEnergy, true) +
+                  resumeUnitStrip(enemyUnits, 'foe') +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</article>' +
+          '<div class="cm-res-grid">' +
+            '<section class="cm-res-card is-story">' +
+              '<div class="cm-res-card-head">' +
+                '<span class="cm-res-tag">' + esc(chapter) + '</span>' +
+                '<span class="cm-res-reward">' + esc(reward) + '</span>' +
+              '</div>' +
+              '<p class="cm-res-obj"><b>Next</b><span>' + esc(objText) + '</span></p>' +
+              resumeProgressBlock(run, kind, sigil, el) +
+            '</section>' +
+            '<section class="cm-res-card is-recap">' +
+              '<div class="cm-res-card-head">' +
+                '<span class="cm-res-tag is-recap">Story so far</span>' +
+                '<span class="cm-res-roster">' + (run.roster || []).length + ' Siegelings</span>' +
+              '</div>' +
+              recapHtml +
+            '</section>' +
+          '</div>' +
+          '<p class="cm-res-note">' + (wild
+            ? 'Jump straight back into your active Siege round.'
+            : 'Return to duel drops you back on the table. Withdraw steps back to ' + esc(placeLabel) + ' so you can tune your ArenaTeam.') +
+          '</p>' +
+        '</div>';
+      fitCutouts(host);
+    }
+
     $('cmArenaRetreat').hidden = wild;
     $('cmArenaResume').textContent = wild ? 'Return to Battle' : 'Return to duel';
-    if (wild) {
-      $('cmArenaResumeMsg').textContent = run.lastMessage || 'Your wild encounter is still underway.';
-      return;
-    }
-    var kind = run.pendingArenaKind || 'duel';
-    var label = run.lastBattleEncounter || kind;
-    $('cmArenaResumeMsg').textContent = 'Your Arena fight with ' + label + ' is still open. Return to the table, or withdraw to the Land.';
   }
 
   function goToArena(soloToken) {

@@ -1469,4 +1469,71 @@ class CampaignServiceTest {
         assertEquals(36, CampaignService.sideHealth(board, 50));
         assertEquals(50, CampaignService.sideHealth(List.of(), 50));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void runViewIncludesLiveActiveBattleSummaryForOpenArenaDuel() {
+        CampaignRun run = runWith("fawny");
+        run.phase = CampaignRun.Phase.ARENA_BATTLE;
+        run.battleToken = "solo-resume-1";
+        run.pendingArenaKind = CampaignRun.ArenaKind.TEMPLE;
+        run.pendingArenaLandId = "ice";
+        run.pendingArenaArea = "ice";
+        run.currentLandId = "ice";
+        run.lastBattleEncounter = "Temple Warden of the Glacier Temple";
+
+        com.sieglings.model.GameState gs = new com.sieglings.model.GameState();
+        com.sieglings.model.Player p = new com.sieglings.model.Player("Squire", true);
+        p.setMaxHealthAndRefill(42);
+        p.setHealth(36);
+        p.setIceEnergy(7);
+        com.sieglings.model.Player e = new com.sieglings.model.Player("Temple Warden", false);
+        e.setMaxHealthAndRefill(42);
+        e.setHealth(30);
+        e.setIceEnergy(6);
+        gs.setPlayer(p);
+        gs.setEnemy(e);
+        gs.setTurnNumber(2);
+        gs.setCurrentPhase(com.sieglings.model.enums.Phase.SETUP);
+        var fawny = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("fawny").orElseThrow();
+        fawny.setHealth(7);
+        gs.setAt(true, 1, 0, new com.sieglings.model.CardInstance(fawny, 1, 0, true));
+        gs.setAt(false, 1, 0, new com.sieglings.model.CardInstance(fawny, 1, 0, false));
+        when(gameService.getSoloGame("solo-resume-1")).thenReturn(gs);
+
+        Map<String, Object> view = campaign.runView(run);
+        Map<String, Object> ab = (Map<String, Object>) view.get("activeBattle");
+        assertNotNull(ab);
+        assertEquals("ARENA", ab.get("mode"));
+        assertEquals("TEMPLE", ab.get("kind"));
+        assertEquals("ice", ab.get("landId"));
+        assertEquals("ice", ab.get("element"));
+        assertEquals(2, ab.get("turn"));
+        assertEquals("SETUP", ab.get("battlePhase"));
+        assertEquals(36, ab.get("playerHp"));
+        assertEquals(42, ab.get("playerMaxHp"));
+        assertEquals(7, ab.get("playerEnergy"));
+        assertEquals(30, ab.get("enemyHp"));
+        assertEquals(1, ((List<?>) ab.get("playerUnits")).size());
+        assertEquals(1, ((List<?>) ab.get("enemyUnits")).size());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void runViewIncludesActiveBattleFallbackForWildBattle() {
+        CampaignRun run = runWith();
+        run.phase = CampaignRun.Phase.WILD_BATTLE;
+        run.pendingTempleLandId = "ice";
+        run.pendingArenaArea = "ice";
+        run.pendingCaptureName = "Shade of Frostfly";
+
+        Map<String, Object> view = campaign.runView(run);
+        Map<String, Object> ab = (Map<String, Object>) view.get("activeBattle");
+        assertNotNull(ab);
+        assertEquals("SIEGE", ab.get("mode"));
+        assertEquals("TEMPLE_SIEGE", ab.get("kind"));
+        assertEquals("ice", ab.get("landId"));
+        assertEquals("ice", ab.get("element"));
+        assertEquals("Shade of Frostfly", ab.get("encounter"));
+    }
 }
