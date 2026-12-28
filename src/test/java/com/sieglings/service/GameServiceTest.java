@@ -156,6 +156,42 @@ class GameServiceTest {
     }
 
     @Test
+    void knightOverchargePaysMoveApPerLivingAllyOnly() throws Exception {
+        GameService service = new GameService();
+        setField(service, "energyService", new EnergyService(new PlacementService()));
+        setField(service, "placementService", new PlacementService());
+        setField(service, "effectService", new EffectService());
+        for (int ap : List.of(1, 2)) {
+            for (int count = 0; count <= 3; count++) {
+                GameState state = new GameState();
+                Player player = new Player("Player", true);
+                state.setPlayer(player);
+                state.setEnemy(new Player("Enemy", false));
+                state.setCurrentPhase(Phase.SETUP);
+                state.setPlayerTurn(true);
+                state.setFirstTurn(false);
+                Ability boost = new Ability("Surge", "", TargetType.ALL_ALLIES, null, 0,
+                        AbilityEffectKeys.ENERGY_BOOST, ap, false);
+                boost.setTargetElement(Element.WATER);
+                player.setActiveTrainer(new TrainerCard("knight", "Knight", Element.FIRE, Rarity.RARE,
+                        null, boost, false));
+                for (int i = 0; i < 4; i++) {
+                    SieglingCard card = new SieglingCard("earth" + i, "Earth", Element.EARTH,
+                            Rarity.COMMON, 15, 3, List.of(), Row.BACK);
+                    CardInstance ally = new CardInstance(card, i / 3, i % 3, true);
+                    if (i >= count) ally.setCurrentHealth(0);
+                    state.setAt(true, i / 3, i % 3, ally);
+                }
+                service.useTrainerAbility(state, true, -1, -1);
+                assertEquals(ap * count, player.getWaterEnergy());
+                assertEquals(ap * count, player.getOverchargeEnergy(Element.WATER));
+                assertEquals(0, player.getFireEnergy());
+                assertEquals(0, state.getEnemy().getWaterEnergy());
+            }
+        }
+    }
+
+    @Test
     void trainerHealthPassiveUpdatesPlacedSieglingDuringSetupWithoutRehealing() throws Exception {
         GameService gameService = new GameService();
         setField(gameService, "energyService", new EnergyService(new PlacementService()));

@@ -1,6 +1,7 @@
 package com.sieglings.service;
 
 import com.sieglings.model.Ability;
+import com.sieglings.model.AbilityEffectKeys;
 import com.sieglings.model.Card;
 import com.sieglings.model.SieglingCard;
 import com.sieglings.model.SpellCard;
@@ -1144,6 +1145,9 @@ public class CardDefinitionService {
                 definition.effectValue() == null ? 0 : definition.effectValue(),
                 definition.passive() != null && definition.passive()
         );
+        if (AbilityEffectKeys.ENERGY_BOOST.equals(ability.getEffectType())) {
+            ability.setTargetElement(definition.targetElement());
+        }
         ability.setEffectValueMode(definition.effectValueMode());
         ability.setEffectValueMax(definition.effectValueMax() == null ? ability.getEffectValue() : definition.effectValueMax());
         ability.setRequiredElement(definition.requiredElement());

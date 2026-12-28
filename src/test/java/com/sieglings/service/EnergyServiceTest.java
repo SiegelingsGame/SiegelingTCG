@@ -9,6 +9,7 @@ import com.sieglings.model.Notch;
 import com.sieglings.model.Player;
 import com.sieglings.model.SieglingCard;
 import com.sieglings.model.SpellCard;
+import com.sieglings.model.TrainerCard;
 import com.sieglings.model.enums.Element;
 import com.sieglings.model.enums.NotchDirection;
 import com.sieglings.model.enums.Rarity;
@@ -661,6 +662,29 @@ class EnergyServiceTest {
 
         assertEquals(2, state.getPlayer().getFireEnergy());
         assertEquals(0, state.getEnemy().getFireEnergy());
+    }
+
+    @Test
+    void knightPassiveTracksTheLivingBoardWithoutAccumulatingOrPayingForAnEmptyBoard() {
+        GameState state = new GameState();
+        state.setPlayer(new Player("Player", true));
+        state.setEnemy(new Player("AI", false));
+        Ability boost = new Ability("Surge", "", TargetType.ALL_ALLIES, null, 0,
+                AbilityEffectKeys.ENERGY_BOOST, 2, true);
+        boost.setTargetElement(Element.WATER);
+        state.getPlayer().setActiveTrainer(new TrainerCard("knight", "Knight", Element.FIRE,
+                Rarity.RARE, boost, null, false));
+        assertEquals(0, energyService.getBreakdown(state, true).passiveEnergyFor(Element.WATER));
+        SieglingCard ally = new SieglingCard("ice", "Ice", Element.ICE, Rarity.COMMON, 10, 1,
+                List.of(), Row.MIDDLE);
+        state.setAt(true, 1, 0, new CardInstance(ally, 1, 0, true));
+        state.setAt(true, 1, 1, new CardInstance(ally.copy(), 1, 1, true));
+        energyService.recalculateEnergy(state);
+        energyService.recalculateEnergy(state);
+        assertEquals(4, state.getPlayer().getWaterEnergy());
+        state.getAt(true, 1, 0).setCurrentHealth(0);
+        energyService.recalculateEnergy(state);
+        assertEquals(2, state.getPlayer().getWaterEnergy());
     }
 
     @Test

@@ -328,6 +328,21 @@ class CardDefinitionServiceTest {
     }
 
     @Test
+    void trainerEnergyMoveKeepsItsChosenPoolAndApSeparateFromCost() {
+        var surge = new ManualSieglingCatalog.ManualAbilityDefinition(
+                "Surge", "", TargetType.ALL_ALLIES, Element.WATER, null, 0,
+                "energy_boost", 2, "SCALE", 4, false, Element.FIRE, 1, null);
+        var service = serviceWithTrainerDefinitions(List.of(new TrainerCatalogService.TrainerDefinition(
+                "surge", "Surge", Element.FIRE, Rarity.RARE, "SiegeKnight", true, false, null, surge)));
+        var move = service.getTrainerById("surge").getActiveAbility();
+        assertEquals(Element.WATER, move.getTargetElement());
+        assertEquals(2, move.getEffectValue());
+        assertEquals(4, move.getEffectValueMax());
+        assertEquals("SCALE", move.getEffectValueMode());
+        assertEquals(1, move.getRequiredEnergy());
+    }
+
+    @Test
     void trainerArtCropKeepsDashboardPercentageOffsetsInGameCatalog() {
         CardDefinitionService service = serviceWithTrainerDefinitions(List.of(
                 new TrainerCatalogService.TrainerDefinition(

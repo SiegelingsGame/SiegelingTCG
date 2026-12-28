@@ -2386,7 +2386,7 @@
             element,
             category: normalizedAbility.passive ? "UTILITY" : "STANDARD",
             targetType: normalizedAbility.targetType,
-            targetElement: null,
+            targetElement: normalizedAbility.targetElement || null,
             targetRow: normalizedAbility.targetRow || null,
             targetCount: normalizedAbility.targetCount,
             effectType: normalizedAbility.effectType,
@@ -2862,6 +2862,7 @@
             description: String(ability?.description || ""),
             targetType: ability?.targetType || firstMetaValue("targetTypes", "SINGLE_ENEMY"),
             targetRow: ability?.targetRow || "",
+            targetElement: ability?.targetElement || "",
             targetCount: toNumber(ability?.targetCount, 0),
             effectType: ability?.effectType || firstEffectKey(),
             effectValue: toNumber(ability?.effectValue, 0),
@@ -3787,7 +3788,7 @@
     function buildAutoAbilityDescription(ability) {
         return buildAutoMoveDescription({
             targetType: ability?.targetType || "",
-            targetElement: "",
+            targetElement: ability?.effectType === "energy_boost" ? ability.targetElement : "",
             targetRow: ability?.targetRow || "",
             effectType: ability?.effectType || "",
             effectValue: ability?.effectValue,
@@ -3818,7 +3819,7 @@
             case "slow":
                 return `${scope.subject} ${scope.single ? "loses" : "lose"} ${value} Speed`;
             case "energy_boost":
-                return buildEnergyBoostDescription(value, ability?.targetElement || trainer?.element || "", Boolean(ability?.passive), ability?.targetType);
+                return buildEnergyBoostDescription(value, ability?.targetElement || "", Boolean(ability?.passive), ability?.targetType);
             case "connected_allies_damage_boost":
                 return `Connected allies gain ${signedValue} Attack Damage`;
             case "connected_allies_health_boost":
@@ -3853,7 +3854,7 @@
     function buildAutoTrainerActiveDescription(ability) {
         return buildAutoMoveDescription({
             targetType: ability?.targetType || "",
-            targetElement: "",
+            targetElement: ability?.effectType === "energy_boost" ? ability.targetElement : "",
             targetRow: ability?.targetRow || "",
             effectType: ability?.effectType || "",
             effectValue: ability?.effectValue,
@@ -5812,6 +5813,9 @@
             requiredEnergy: toNumber(ability.requiredEnergy, 0)
         };
 
+        if (ability.effectType === "energy_boost" && ability.targetElement) {
+            exported.targetElement = ability.targetElement;
+        }
         if (rule.requiresRow && ability.targetRow) {
             exported.targetRow = ability.targetRow;
         }
@@ -6761,7 +6765,7 @@
             case "connected_allies_speed_boost":
                 return `Connected allies gain ${signedValue} Speed`;
             case "energy_boost":
-                return buildEnergyBoostDescription(value, targetElement, isPassive, targetType);
+                return buildEnergyBoostDescription(isPassive ? value : valueLabel, targetElement, isPassive, targetType);
             case "destroy":
                 return target && !target.player ? `Destroy ${target.object}` : "";
             case "move_link":
@@ -6823,12 +6827,15 @@
      */
     function buildEnergyBoostDescription(value, targetElement, isPassive, targetType) {
         const chosen = String(targetElement || "").trim();
-        const amount = Math.max(1, value);
+        const amount = value;
+        const perTarget = targetType === "ALL_ALLIES" ? " per living ally"
+            : targetType === "ROW_ALLIES" || (targetType === "ROW_SELECT_ALLIES" && !isPassive)
+                ? " per living ally in the row" : "";
         if (chosen && chosen !== "ALL") {
             const elementText = `${formatEnumLabel(chosen)} `;
             return isPassive
-                ? `Passively generates ${amount} ${elementText}energy each turn`
-                : `Generate ${amount} ${elementText}energy`;
+                ? `Passively generates ${amount} ${elementText}energy${perTarget} each turn`
+                : `Generate ${amount} ${elementText}energy${perTarget}`;
         }
         const source = energyBoostElementSource(targetType, isPassive);
         return isPassive
@@ -6850,7 +6857,7 @@
             case "ROW_ALLIES":
                 return "each ally in the row's element";
             case "ROW_SELECT_ALLIES":
-                return "each ally in the selected row's element";
+                return isPassive ? "this card's element" : "each ally in the selected row's element";
             default:
                 return "this card's element";
         }

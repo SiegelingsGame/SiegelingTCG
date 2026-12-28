@@ -282,7 +282,7 @@ public class BattleService {
         state.log(attacker.getName() + " uses " + ability.getName() + ".");
 
         if (enemyBoardEmpty && isDirectDamageEffect(ability.getEffectType())) {
-            int directDamage = ability.getEffectValue();
+            int directDamage = EffectService.resolveEffectValue(ability);
             if (elementalAfflictionService != null) {
                 directDamage = elementalAfflictionService.applyBlindToValue(attacker, directDamage);
             }

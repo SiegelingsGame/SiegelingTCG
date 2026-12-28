@@ -1280,6 +1280,39 @@ class EffectServiceTest {
         assertEquals(1, state.getPlayer().getElectricEnergy());
     }
 
+    @Test
+    void selectedRowPaysOncePerLivingAllyAndNeverFallsBackToCaster() {
+        GameState state = battleState();
+        CardInstance caster = instance("caster", Element.FIRE, 0, 0, true);
+        state.setAt(true, 0, 0, caster);
+        state.setAt(true, 1, 0, instance("ice", Element.ICE, 1, 0, true));
+        state.setAt(true, 1, 1, instance("water", Element.WATER, 1, 1, true));
+        Ability boost = new Ability("Surge", "", TargetType.ROW_SELECT_ALLIES,
+                null, 0, AbilityEffectKeys.ENERGY_BOOST, 2, false);
+        effectService.resolveAbility(state, boost, caster, true, 2, -1);
+        assertFalse(state.getPlayer().isOvercharged());
+        effectService.resolveAbility(state, boost, caster, true, 1, -1);
+        assertEquals(2, state.getPlayer().getIceEnergy());
+        assertEquals(2, state.getPlayer().getWaterEnergy());
+        assertEquals(0, state.getPlayer().getFireEnergy());
+    }
+
+    @Test
+    void zeroEnergyAndTwoApDirectHitRespectPrintedValues() {
+        GameState state = battleState();
+        CardInstance caster = instance("caster", Element.FIRE, 0, 0, true);
+        state.setAt(true, 0, 0, caster);
+        Ability boost = new Ability("Surge", "", TargetType.SELF, null, 0,
+                AbilityEffectKeys.ENERGY_BOOST, 0, false);
+        effectService.resolveAbility(state, boost, caster, true, -1, -1);
+        assertFalse(state.getPlayer().isOvercharged());
+        int before = state.getEnemy().getHealth();
+        Ability hit = new Ability("Hit", "", TargetType.ENEMY_PLAYER, null, 0,
+                AbilityEffectKeys.PLAYER_DAMAGE, 2, false);
+        effectService.resolveAbility(state, hit, caster, true, -1, -1);
+        assertEquals(before - 2, state.getEnemy().getHealth());
+    }
+
     private GameState battleState() {
         GameState state = new GameState();
         state.setPlayer(new Player("Player", true));

@@ -1577,11 +1577,7 @@ public class GameController {
         appendCardArt(m, trainer);
 
         if (trainer.getAbility() != null) {
-            m.put("passive", Map.of(
-                    "name", trainer.getAbility().getName(),
-                    "description", trainer.getAbility().getDescription(),
-                    "targetType", trainer.getAbility().getTargetType().name()
-            ));
+            m.put("passive", serializeAbility(trainer.getAbility()));
         }
         if (trainer.getActiveAbility() != null) {
             m.put("active", serializeAbility(trainer.getActiveAbility()));
@@ -1797,6 +1793,9 @@ public class GameController {
         serialized.put("targetType", ability.getTargetType() == null ? null : ability.getTargetType().name());
         serialized.put("targetRow", ability.getTargetRow() == null ? null : ability.getTargetRow().name());
         serialized.put("targetCount", ability.getTargetCount());
+        if (ability.getTargetElement() != null) {
+            serialized.put("targetElement", ability.getTargetElement().name());
+        }
         serialized.put("effectType", ability.getEffectType());
         serialized.put("effectValue", ability.getEffectValue());
         serialized.put("effectValueMode", ability.getEffectValueMode());
@@ -1942,9 +1941,13 @@ public class GameController {
             ability.put("targetType", option.getTargetType().name());
             ability.put("targetRow", option.getAbility().getTargetRow() == null ? null : option.getAbility().getTargetRow().name());
             ability.put("effectType", option.getAbility().getEffectType());
+            if (option.getAbility().getTargetElement() != null) {
+                ability.put("targetElement", option.getAbility().getTargetElement().name());
+            }
+            boolean energyBoost = AbilityEffectKeys.ENERGY_BOOST.equals(option.getAbility().getEffectType());
             int effectValue = option.getAbility().getEffectValue();
             // Blind is already reflected in resolution; surface the reduced value in the panel too.
-            if (com.sieglings.model.ElementalAfflictions.isEnabled()
+            if (!energyBoost && com.sieglings.model.ElementalAfflictions.isEnabled()
                     && attacker.getAfflictionStacks(ElementalAffliction.BLIND) > 0 && effectValue > 0) {
                 effectValue = Math.max(0, effectValue - attacker.getAfflictionStacks(ElementalAffliction.BLIND));
                 if (AbilityEffectKeys.DAMAGE.equals(option.getAbility().getEffectType())) {
@@ -1954,7 +1957,7 @@ public class GameController {
             ability.put("effectValue", effectValue);
             ability.put("effectValueMode", option.getAbility().getEffectValueMode());
             int effectValueMax = option.getAbility().getEffectValueMax();
-            if (com.sieglings.model.ElementalAfflictions.isEnabled()
+            if (!energyBoost && com.sieglings.model.ElementalAfflictions.isEnabled()
                     && attacker.getAfflictionStacks(ElementalAffliction.BLIND) > 0 && effectValueMax > 0) {
                 effectValueMax = Math.max(0, effectValueMax - attacker.getAfflictionStacks(ElementalAffliction.BLIND));
                 if (AbilityEffectKeys.DAMAGE.equals(option.getAbility().getEffectType())) {
