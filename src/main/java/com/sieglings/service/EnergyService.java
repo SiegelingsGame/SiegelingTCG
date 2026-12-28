@@ -10,6 +10,7 @@ import com.sieglings.model.SpellCard;
 import com.sieglings.model.TrainerCard;
 import com.sieglings.model.TrapCard;
 import com.sieglings.model.enums.Element;
+import com.sieglings.model.enums.TargetType;
 import com.sieglings.model.enums.NotchDirection;
 import org.springframework.stereotype.Service;
 
@@ -622,6 +623,10 @@ public class EnergyService {
                                      CardInstance source, boolean isPlayer, Element fallbackElement) {
         List<CardInstance> named = passiveTargets(state, ability, source, isPlayer);
         if (named.isEmpty()) {
+            if (ability.getTargetType() == TargetType.ALL_ALLIES
+                    || ability.getTargetType() == TargetType.ROW_ALLIES) {
+                return;
+            }
             addPassiveEnergy(totals, resolveEnergyElement(ability, fallbackElement), ability.getEffectValue());
             return;
         }

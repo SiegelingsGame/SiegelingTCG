@@ -91,7 +91,7 @@ public class EffectService {
         }
 
         if (AbilityEffectKeys.DRAW.equals(ability.getEffectType())) {
-            applyDrawEffect(state, ability, isPlayerSource, Math.max(0, ability.getEffectValue()));
+            applyDrawEffect(state, ability, isPlayerSource, Math.max(0, resolveEffectValue(ability)));
             return;
         }
 
@@ -347,7 +347,7 @@ public class EffectService {
         }
     }
 
-    private int resolveEffectValue(Ability ability) {
+    static int resolveEffectValue(Ability ability) {
         if ("SCALE".equalsIgnoreCase(ability.getEffectValueMode())) {
             int min = Math.max(0, ability.getEffectValue());
             int max = Math.max(min, ability.getEffectValueMax());
@@ -591,7 +591,7 @@ public class EffectService {
 
     private void applyPlayerEffect(GameState state, Ability ability, boolean isPlayerSource) {
         var targetPlayer = isPlayerSource ? state.getEnemy() : state.getPlayer();
-        int value = ability.getEffectValue();
+        int value = resolveEffectValue(ability);
 
         switch (ability.getEffectType()) {
             case AbilityEffectKeys.DAMAGE, AbilityEffectKeys.PLAYER_DAMAGE -> {
@@ -634,13 +634,13 @@ public class EffectService {
     private void applyEnergyBoostEffect(GameState state, Ability ability, CardInstance source,
                                         boolean isPlayerSource, List<CardInstance> targets) {
         var actor = isPlayerSource ? state.getPlayer() : state.getEnemy();
-        int value = Math.max(1, ability.getEffectValue());
+        int value = resolveEffectValue(ability);
+        if (value <= 0) return;
 
         // Pointed at cards, the boost reads each card it names: with no energy type chosen it
         // generates that card's own element, once per card. A SELF ability resolves to the source
         // through this same path, so it keeps generating the source's element.
         if (targets != null && !targets.isEmpty()) {
-            boolean grantedAny = false;
             for (CardInstance target : targets) {
                 Element element = EnergyService.resolveEnergyElement(ability, target.getElement());
                 if (element == null) {
@@ -648,16 +648,17 @@ public class EffectService {
                     continue;
                 }
                 EnergyService.grantOverchargeEnergy(actor, element, value);
-                grantedAny = true;
                 state.log(ability.getName() + " overcharges " + actor.getName() + " with " + value + " "
                         + element.name().toLowerCase() + " energy from " + target.getName()
                         + " until the battle phase begins.");
             }
-            if (grantedAny) {
-                return;
-            }
-            // Every named card was poolless; fall through to the source so the card still does
-            // something rather than silently fizzling.
+            return;
+        }
+
+        // Only a source-based move can pay out without a named live card.
+        if (ability.getTargetType() != TargetType.PASSIVE
+                && !(ability.getTargetType() == TargetType.SELF && source == null)) {
+            return;
         }
 
         Element sourceElement = source != null ? source.getElement()

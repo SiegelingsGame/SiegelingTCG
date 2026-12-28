@@ -2239,6 +2239,17 @@ function formatAbilityEffectLabel(ability) {
     const max = Number(ability?.effectValueMax);
     const valueLabel = String(ability?.effectValueMode || 'FIXED').toUpperCase() === 'SCALE'
         && Number.isFinite(max) && max >= value ? `${value}-${max}` : `${value}`;
+    if (effectType === 'energy_boost') {
+        const row = ability.targetType === 'ROW_ALLIES'
+            || (!ability.passive && ability.targetType === 'ROW_SELECT_ALLIES');
+        const each = row || ability.targetType === 'ALL_ALLIES';
+        const scope = each ? (row ? ' per living ally in the row' : ' per living ally') : '';
+        const named = each || (!ability.passive && ability.targetType === 'SINGLE_ALLY');
+        const element = ability.targetElement ? ` ${ability.targetElement.toLowerCase()}`
+            : '';
+        const type = !element && named ? " (ally's element)" : '';
+        return `Gain ${ability.passive ? value : valueLabel}${element} energy${scope}${type}`;
+    }
     return Number.isFinite(value) && value > 0 ? `${label} ${valueLabel}` : label;
 }
 
@@ -3259,7 +3270,12 @@ function getBattleAbilityDisplayName(ability) {
     return String(ability?.name || 'Move').trim() || 'Move';
 }
 
+function arenaAbilityDescription(ability) {
+    return ability?.effectType === 'energy_boost' ? formatAbilityEffectLabel(ability) : ability?.description;
+}
+
 function getBattleAbilityEffectLine(ability) {
+    if (ability?.effectType === 'energy_boost') return formatAbilityEffectLabel(ability);
     const name = getBattleAbilityDisplayName(ability);
     let desc = String(ability?.description || '').trim();
     if (desc && name && desc.toLowerCase().startsWith(name.toLowerCase())) {
@@ -6592,13 +6608,13 @@ function renderTrainerAbilityPopup() {
             `<span id="${id}">${escapeHtml(value)}</span>`).join(' • ');
     }
     if (description) {
-        description.textContent = trainer.passive?.description
-            ? `Passive: ${trainer.passive.description}`
+        description.textContent = arenaAbilityDescription(trainer.passive)
+            ? `Passive: ${arenaAbilityDescription(trainer.passive)}`
             : 'No passive effect listed.';
     }
     if (copy) {
-        copy.textContent = trainer.active?.description
-            ? `Active: ${trainer.active.description}`
+        copy.textContent = arenaAbilityDescription(trainer.active)
+            ? `Active: ${arenaAbilityDescription(trainer.active)}`
             : 'No active ability listed.';
     }
     if (status) {
@@ -6657,11 +6673,11 @@ function renderKnightTray() {
         + knightHudCardInnerHtml(trainer) + `</div>`;
     html += `<div class="knight-tray-copy">`;
     html += `<div class="pv-move is-passive"><div class="pv-move-head"><span class="pv-move-name">Passive</span></div>`
-        + `<div class="pv-move-desc">${escapeHtml(trainer.passive?.description || 'No passive effect listed.')}</div></div>`;
+        + `<div class="pv-move-desc">${escapeHtml(arenaAbilityDescription(trainer.passive) || 'No passive effect listed.')}</div></div>`;
     html += `<div class="pv-move"><div class="pv-move-head"><span class="pv-move-name">`
         + escapeHtml(trainer.active?.name || (trainer.oncePerGame ? 'Ultimate' : 'Active'))
         + `</span>${trainer.oncePerGame ? '<span class="pv-move-tag">Ultimate</span>' : ''}</div>`
-        + `<div class="pv-move-desc">${escapeHtml(trainer.active?.description || 'No active ability listed.')}</div></div>`;
+        + `<div class="pv-move-desc">${escapeHtml(arenaAbilityDescription(trainer.active) || 'No active ability listed.')}</div></div>`;
     html += `</div></div>`;
     if (status) {
         html += `<div class="knight-tray-status${canUse ? '' : ' is-locked'}" role="status">${escapeHtml(status)}</div>`;
@@ -14227,7 +14243,7 @@ function getRecommendedTrainerIdsForDeck(deck) {
 function readTrainerAbilityText(ability) {
     if (!ability) return 'None';
     if (typeof ability === 'string') return ability;
-    return ability.description || ability.name || 'None';
+    return arenaAbilityDescription(ability) || ability.name || 'None';
 }
 
 function getRarityClass(rarity) {
@@ -17315,10 +17331,10 @@ function renderTrainer(containerId, trainer, isPlayer) {
     html += `<div class="trainer-tier">${formatTrainerTier(trainer.tier)}</div>`;
     html += `<div class="name">${trainer.name}</div>`;
     if (trainer.passive) {
-        html += `<div class="effect">Passive: ${trainer.passive.description}</div>`;
+        html += `<div class="effect">Passive: ${arenaAbilityDescription(trainer.passive)}</div>`;
     }
     if (trainer.active) {
-        html += `<div class="effect">${trainer.oncePerGame ? 'Ultimate' : 'Active'}: ${trainer.active.description}</div>`;
+        html += `<div class="effect">${trainer.oncePerGame ? 'Ultimate' : 'Active'}: ${arenaAbilityDescription(trainer.active)}</div>`;
         if (isPlayer) {
             const canUseTrainer = canUseTrainerAbility(trainer);
             html += `<button class="trainer-btn" ${canUseTrainer ? '' : 'disabled'} onclick="onTrainerUse()">Use ${trainer.active.name}</button>`;

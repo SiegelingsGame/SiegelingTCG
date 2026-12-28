@@ -59,7 +59,9 @@ These are the effect keys the rules engine currently understands.
   silently paying into another element's pool.
 - **Whose element it generates.** With `targetElement` unset, the boost reads the card the ability
   names: aim it at an ally and it generates *that ally's* element, once per named card
-  (`ALL_ALLIES` on a Fire + Ice + Earth board generates one of each). `SELF`/`PASSIVE` name the
+  (`ALL_ALLIES` at 2 AP on a Fire + Ice + Earth board generates two of each). A chosen Water
+  type instead gives six Water. Empty target sets give nothing. An active SCALE move rolls
+  once and uses the same amount for each living target. `SELF`/`PASSIVE` name the
   carrier, so those keep generating the source's element. A continuous passive can only resolve
   board-wide shapes without a player choice, so `SINGLE_ALLY` on a passive stays on the carrier.
   An explicitly picked `targetElement` always wins — and it is the *energy type*, never a target
