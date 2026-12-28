@@ -577,15 +577,15 @@
     }
 
     .loadout-overlay[data-loadout-step="review"] .loadout-swap-field {
-        gap: 4px;
-        font-size: 0.62rem;
+        gap: 3px;
+        font-size: 0.6rem;
     }
 
     .loadout-overlay[data-loadout-step="review"] .loadout-swap-field select {
         width: 100%;
         min-width: 0;
-        padding: 8px 10px;
-        font-size: 0.85rem;
+        padding: 8px 26px 8px 10px;
+        font-size: 0.84rem;
         text-overflow: ellipsis;
     }
 
@@ -594,8 +594,8 @@
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
-        padding: 14px 14px 12px;
-        border-radius: 20px;
+        padding: 13px 13px 14px;
+        border-radius: 7px 20px 7px 20px;
     }
 
     .loadout-overlay[data-loadout-step="review"] #savedDecksSection {
@@ -608,7 +608,7 @@
     }
 
     .loadout-overlay[data-loadout-step="review"] .selected-loadout-title-row h3 {
-        font-size: 1.35rem;
+        font-size: 1.24rem;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -616,13 +616,13 @@
     }
 
     .loadout-overlay[data-loadout-step="review"] .selected-loadout-description {
-        margin: 8px 0 0;
-        font-size: 0.82rem;
-        line-height: 1.4;
+        margin: 7px 0 0;
+        font-size: 0.8rem;
+        line-height: 1.38;
     }
 
     .loadout-overlay[data-loadout-step="review"] .selected-loadout-section {
-        margin-top: 10px;
+        margin-top: 0;
     }
 
     .loadout-overlay[data-loadout-step="review"] :is(.selected-loadout-traits, .selected-loadout-recs, .selected-loadout-opening-cards, .selected-loadout-evolutions) {
@@ -633,36 +633,23 @@
         overflow-x: auto;
         touch-action: pan-x;
         scrollbar-width: none;
+        padding-bottom: 2px;
+        padding-right: 10px;
     }
 
     .loadout-overlay[data-loadout-step="review"] :is(.selected-loadout-traits, .selected-loadout-recs, .selected-loadout-opening-cards, .selected-loadout-evolutions)::-webkit-scrollbar {
         display: none;
     }
 
-    .loadout-overlay[data-loadout-step="review"] :is(.selected-loadout-traits span, .selected-loadout-recs span, .loadout-opening-card, .loadout-evolution) {
+    .loadout-overlay[data-loadout-step="review"] :is(.selected-loadout-traits span, .selected-loadout-recs span, .selected-loadout-recs .sl-rec-btn, .loadout-opening-card, .loadout-evolution) {
         flex: 0 0 auto;
         white-space: nowrap;
-        padding: 5px 9px;
-        font-size: 0.72rem;
-    }
-
-    .loadout-overlay[data-loadout-step="review"] .loadout-evolution {
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        background: rgba(255, 255, 255, 0.045);
     }
 
     .loadout-overlay[data-loadout-step="review"] .preview-knight-card {
         margin-top: 6px;
-        padding: 8px;
+        padding: 9px;
         gap: 10px;
-    }
-
-    .loadout-overlay[data-loadout-step="review"] .preview-knight-ability {
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
     }
 
     .loadout-overlay[data-loadout-step="review"] .loadout-nav {
@@ -680,39 +667,885 @@
     }
 }
 
-/* Element and playstyle side by side under any width; the playstyle chip is
-   the old Playstyle row folded into the title. */
+/* ---- Gamified Battle Dossier (Loadout Review Step) ----
+   Forged gold-and-indigo crest styling matching shield-navigation.css and the
+   beveled bottom dock so Step 4 feels like a warband ready-plate rather than
+   a plain form summary. */
+.loadout-step[data-step="review"] .loadout-swap-bar {
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.loadout-step[data-step="review"] .loadout-swap-field {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--lo-gold);
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.loadout-step[data-step="review"] .loadout-swap-field > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 2px;
+}
+
+.loadout-step[data-step="review"] .loadout-swap-field > span::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg);
+    background: var(--loadout-accent, #e6cd8c);
+    box-shadow: 0 0 8px var(--loadout-accent, #e6cd8c);
+    flex: 0 0 auto;
+}
+
+.loadout-step[data-step="review"] .loadout-swap-field:nth-child(2) > span::before {
+    background: var(--knight-accent, #e6cd8c);
+    box-shadow: 0 0 8px var(--knight-accent, #e6cd8c);
+}
+
+.loadout-step[data-step="review"] .loadout-swap-field select {
+    appearance: none;
+    -webkit-appearance: none;
+    border-radius: 5px 12px 5px 12px;
+    border: 1px solid rgba(230, 205, 140, 0.44);
+    border-left: 3px solid var(--loadout-accent, #e6cd8c);
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' fill='none' stroke='%23e6cd8c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center / 11px 7px no-repeat,
+        linear-gradient(180deg, rgba(31, 24, 74, 0.94), rgba(11, 9, 34, 0.97));
+    color: #fff6df;
+    font-weight: 700;
+    padding: 9px 28px 9px 11px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 240, 196, 0.16),
+        inset 0 0 0 1px rgba(8, 12, 28, 0.65),
+        0 6px 16px rgba(0, 0, 0, 0.36);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.loadout-step[data-step="review"] .loadout-swap-field:nth-child(2) select {
+    border-left-color: var(--knight-accent, #e6cd8c);
+}
+
+.loadout-step[data-step="review"] .loadout-swap-field select:focus-visible {
+    outline: 2px solid #ffe49c;
+    outline-offset: 2px;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-panel {
+    border-radius: 8px 22px 8px 22px;
+    border: 1.5px solid color-mix(in srgb, var(--loadout-accent) 52%, rgba(230, 205, 140, 0.72));
+    background:
+        radial-gradient(ellipse 68% 46% at 92% 4%, var(--loadout-accent-glow), transparent 62%),
+        radial-gradient(ellipse 52% 44% at 4% 96%, color-mix(in srgb, var(--knight-accent, var(--loadout-accent)) 22%, transparent), transparent 64%),
+        linear-gradient(168deg, rgba(25, 19, 68, 0.93) 0%, rgba(11, 13, 38, 0.96) 52%, rgba(7, 9, 25, 0.98) 100%);
+    box-shadow:
+        0 24px 56px rgba(0, 0, 0, 0.54),
+        inset 0 0 0 1px rgba(230, 205, 140, 0.2),
+        inset 0 1px 0 rgba(255, 240, 196, 0.3),
+        inset 0 0 36px var(--loadout-accent-soft);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+/* Atmospheric deck card-back art washed into the top-right crest so every
+   element's illustrated identity carries into Step 4 without hurting legibility. */
+.loadout-step[data-step="review"] .selected-loadout-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(115deg, rgba(13, 11, 38, 0.94) 18%, rgba(13, 11, 38, 0.62) 56%, rgba(13, 11, 38, 0.22) 100%),
+        linear-gradient(180deg, rgba(13, 11, 38, 0.08) 0%, rgba(10, 10, 32, 0.78) 54%, rgba(7, 9, 25, 0.98) 100%),
+        var(--loadout-deck-art, none) right -16px top -20px / 62% auto no-repeat;
+    opacity: 0.78;
+}
+
+/* Forged gold top-edge sheen and subtle filigree glint. */
+.loadout-step[data-step="review"] .selected-loadout-panel::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 28px;
+    height: 2px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 232, 158, 0.75) 28%, var(--loadout-accent) 62%, transparent);
+    opacity: 0.85;
+}
+
+.sl-dossier {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+
+.sl-deck-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(230, 205, 140, 0.18);
+}
+
+.sl-title-cluster {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.sl-element-orbs {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+}
+
+.sl-element-orb {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1.5px solid rgba(246, 224, 160, 0.78);
+    background: rgba(8, 12, 28, 0.9);
+    box-shadow: 0 0 12px var(--loadout-accent-glow), 0 2px 5px rgba(0, 0, 0, 0.65);
+}
+
+.sl-element-orb + .sl-element-orb {
+    margin-left: -8px;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-title-row {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin-top: 0;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-title-row h3 {
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+    color: #fff6dc;
+    letter-spacing: 0.01em;
+    line-height: 1.08;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72), 0 0 20px var(--loadout-accent-glow);
+}
+
+/* Element and playstyle side by side under any width; chamfered crests
+   echoing the Shield FAB buttons instead of plain rounded pills. */
 .selected-loadout-tags {
     display: flex;
     flex: 0 0 auto;
-    gap: 6px;
+    gap: 5px;
 }
 
 .selected-loadout-tags > span {
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--loadout-accent) 56%, rgba(255, 255, 255, 0.12));
-    background: var(--loadout-accent-soft);
-    color: #f9f7ef;
-    padding: 6px 9px;
-    font-size: 0.72em;
+    border-radius: 4px 10px 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--loadout-accent) 68%, rgba(255, 255, 255, 0.2));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--loadout-accent) 34%, rgba(16, 22, 52, 0.85)), rgba(10, 14, 34, 0.9));
+    color: #fff9ec;
+    padding: 4px 8px;
+    font-size: 0.64rem;
     font-weight: 800;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .selected-loadout-tags > span.is-playstyle {
-    border-color: rgba(255, 233, 145, 0.4);
-    background: rgba(255, 233, 145, 0.08);
-    color: #ffe991;
+    border-color: rgba(246, 212, 122, 0.68);
+    background: linear-gradient(180deg, rgba(242, 180, 65, 0.28), rgba(138, 86, 18, 0.24));
+    color: #ffe99d;
 }
 
-.selected-loadout-recs span.is-picked {
-    border-color: rgba(255, 233, 145, 0.6);
-    color: #ffe991;
+.loadout-step[data-step="review"] .selected-loadout-description {
+    margin: 0;
+    padding-left: 9px;
+    border-left: 2px solid color-mix(in srgb, var(--loadout-accent) 72%, #e6cd8c);
+    color: #dde6fb;
+    font-size: 0.82rem;
+    line-height: 1.4;
 }
 
-/* Short phones (SE-class and below): the hero keeps only its kicker and close
-   button, the commander art shrinks, and the recommended-knight row (advice
-   the knight step already acted on) gives way so the commander stays in view. */
+.loadout-step[data-step="review"] .selected-loadout-traits {
+    margin-top: 2px;
+    gap: 6px;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-traits span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 4px 9px 4px 9px;
+    border: 1px solid color-mix(in srgb, var(--loadout-accent) 34%, rgba(230, 205, 140, 0.24));
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(10, 12, 32, 0.55));
+    color: #f3ecff;
+    padding: 3px 8px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-traits span::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    transform: rotate(45deg);
+    background: #e6cd8c;
+    opacity: 0.85;
+}
+
+/* Deck Arsenal Bar: visual 20/10/10 ratio meter + compact tactical counts. */
+.sl-arsenal-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 2px;
+    padding: 7px 9px;
+    border-radius: 5px 11px 5px 11px;
+    background: rgba(6, 9, 24, 0.62);
+    border: 1px solid rgba(230, 205, 140, 0.16);
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.sl-arsenal-meter {
+    display: flex;
+    height: 5px;
+    width: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.sl-arsenal-meter > i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+}
+
+.sl-arsenal-meter > i.is-sieglings {
+    background: linear-gradient(90deg, #e5a93c, #ffe084);
+}
+
+.sl-arsenal-meter > i.is-strategies {
+    background: linear-gradient(90deg, #2d95e8, #7be2ff);
+}
+
+.sl-arsenal-meter > i.is-deceptions {
+    background: linear-gradient(90deg, #9855e8, #e09aff);
+}
+
+.sl-arsenal-counts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 7px;
+    font-size: 0.63rem;
+    color: #c5d1ec;
+}
+
+.sl-arsenal-total {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(230, 205, 140, 0.14);
+    border: 1px solid rgba(230, 205, 140, 0.34);
+    color: #ffe8a3;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    font-size: 0.59rem;
+    white-space: nowrap;
+}
+
+.sl-arsenal-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+
+.sl-arsenal-stat::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+
+.sl-arsenal-stat.is-sieglings::before { background: #ffd76a; }
+.sl-arsenal-stat.is-strategies::before { background: #64d2ff; }
+.sl-arsenal-stat.is-deceptions::before { background: #cf87ff; }
+
+.sl-arsenal-stat b {
+    color: #ffffff;
+    font-weight: 800;
+}
+
+/* Section headers with gilded kicker and right-aligned tactical badge. */
+.sl-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--lo-gold);
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-label::before {
+    content: '';
+    width: 3px;
+    height: 10px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #ffe294, var(--loadout-accent));
+}
+
+.sl-section-badge {
+    padding: 2px 7px;
+    border-radius: 4px 8px 4px 8px;
+    border: 1px solid rgba(180, 140, 255, 0.25);
+    background: rgba(255, 255, 255, 0.05);
+    color: #b7c6e4;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.sl-section-badge.is-action {
+    border-color: rgba(242, 180, 65, 0.48);
+    background: rgba(242, 180, 65, 0.14);
+    color: #ffe59c;
+}
+
+.sl-synergy-pill {
+    padding: 2px 8px;
+    border-radius: 4px 9px 4px 9px;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.sl-synergy-pill.is-matched {
+    border: 1px solid rgba(255, 224, 122, 0.72);
+    background: linear-gradient(180deg, rgba(255, 214, 96, 0.28), rgba(184, 118, 22, 0.22));
+    color: #ffefaa;
+    box-shadow: 0 0 12px rgba(242, 180, 65, 0.28);
+}
+
+/* Commander Battle Plate: rarity-framed SiegeKnight showcase with Passive + Active. */
+.sl-commander-col,
+.sl-tactical-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.loadout-step[data-step="review"] .preview-knight-card {
+    --rarity-rim: rgba(230, 205, 140, 0.42);
+    --rarity-glow: rgba(230, 205, 140, 0.18);
+    position: relative;
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 11px;
+    align-items: center;
+    margin-top: 6px;
+    padding: 10px;
+    border-radius: 6px 16px 6px 16px;
+    border: 1px solid var(--rarity-rim);
+    background:
+        radial-gradient(circle at 14% 50%, var(--knight-glow, rgba(230, 205, 140, 0.2)), transparent 54%),
+        linear-gradient(135deg, rgba(26, 20, 68, 0.88), rgba(8, 10, 28, 0.94) 72%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 240, 196, 0.16),
+        inset 0 0 0 1px rgba(6, 9, 22, 0.72),
+        0 10px 24px rgba(0, 0, 0, 0.42),
+        0 0 18px var(--rarity-glow);
+}
+
+.loadout-step[data-step="review"] .preview-knight-card.rarity-uncommon {
+    --rarity-rim: rgba(100, 217, 140, 0.56);
+    --rarity-glow: rgba(66, 196, 114, 0.2);
+}
+
+.loadout-step[data-step="review"] .preview-knight-card.rarity-rare {
+    --rarity-rim: rgba(94, 184, 255, 0.56);
+    --rarity-glow: rgba(60, 152, 240, 0.2);
+}
+
+.loadout-step[data-step="review"] .preview-knight-card.rarity-epic {
+    --rarity-rim: rgba(196, 134, 255, 0.62);
+    --rarity-glow: rgba(164, 96, 245, 0.22);
+}
+
+.loadout-step[data-step="review"] .preview-knight-card.rarity-legendary {
+    --rarity-rim: rgba(255, 215, 104, 0.78);
+    --rarity-glow: rgba(242, 174, 48, 0.28);
+}
+
+.loadout-step[data-step="review"] .preview-knight-icon.has-knight-art {
+    width: 74px;
+    border-radius: 7px;
+    border: 1.5px solid var(--rarity-rim);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.62), 0 0 12px var(--rarity-glow);
+}
+
+.sl-knight-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.sl-knight-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+}
+
+.loadout-step[data-step="review"] .preview-knight-name {
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+    font-size: 1rem;
+    color: #fff6dc;
+    line-height: 1.15;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sl-rarity-badge {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    border-radius: 4px 8px 4px 8px;
+    font-size: 0.56rem;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: #e4ecff;
+}
+
+.sl-rarity-badge.rarity-uncommon {
+    border-color: rgba(100, 217, 140, 0.65);
+    background: rgba(34, 148, 78, 0.28);
+    color: #b4f7c8;
+}
+
+.sl-rarity-badge.rarity-rare {
+    border-color: rgba(110, 198, 255, 0.65);
+    background: rgba(45, 134, 224, 0.26);
+    color: #b7e4ff;
+}
+
+.sl-rarity-badge.rarity-epic {
+    border-color: rgba(206, 150, 255, 0.68);
+    background: rgba(138, 66, 220, 0.28);
+    color: #ebd0ff;
+}
+
+.sl-rarity-badge.rarity-legendary {
+    border-color: rgba(255, 218, 108, 0.78);
+    background: linear-gradient(180deg, rgba(255, 206, 84, 0.34), rgba(188, 114, 18, 0.28));
+    color: #fff0a8;
+}
+
+.loadout-step[data-step="review"] .preview-knight-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    color: #b8c6e4;
+    font-weight: 600;
+}
+
+.sl-inline-orb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid rgba(230, 205, 140, 0.6);
+    flex: 0 0 auto;
+}
+
+.sl-meta-dot {
+    opacity: 0.55;
+}
+
+.sl-knight-abilities {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.loadout-step[data-step="review"] .preview-knight-ability {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    background: rgba(4, 7, 20, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 0.71rem;
+    line-height: 1.32;
+    color: #e6eefc;
+}
+
+.loadout-step[data-step="review"] .preview-knight-ability.is-active-skill {
+    border-color: rgba(242, 180, 65, 0.22);
+    background: rgba(34, 22, 12, 0.36);
+}
+
+.sl-ability-tag {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 5px;
+    margin-top: 1px;
+    border-radius: 3px;
+    background: rgba(120, 178, 255, 0.16);
+    border: 1px solid rgba(120, 178, 255, 0.36);
+    color: #a9d5ff;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.sl-ability-tag.is-active {
+    background: rgba(242, 172, 60, 0.2);
+    border-color: rgba(242, 186, 86, 0.5);
+    color: #ffdf8a;
+}
+
+.sl-energy-cost {
+    padding: 0 3px;
+    border-radius: 2px;
+    background: rgba(255, 224, 128, 0.22);
+    color: #fff6c9;
+    font-weight: 900;
+}
+
+.sl-ability-copy {
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* Recommended SiegeKnights: interactive quick-equip crests when owned. */
+.loadout-step[data-step="review"] .selected-loadout-recs {
+    margin-top: 6px;
+    gap: 6px;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-recs > span,
+.loadout-step[data-step="review"] .selected-loadout-recs > .sl-rec-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 5px;
+    border-radius: 5px 11px 5px 11px;
+    border: 1px solid color-mix(in srgb, var(--rec-el, #e6cd8c) 44%, rgba(255, 255, 255, 0.14));
+    background: linear-gradient(180deg, rgba(24, 20, 62, 0.85), rgba(10, 12, 32, 0.92));
+    color: #f3f0ff;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-recs > .sl-rec-btn {
+    cursor: pointer;
+    border-color: rgba(242, 192, 92, 0.56);
+    box-shadow: inset 0 1px 0 rgba(255, 236, 174, 0.18), 0 3px 8px rgba(0, 0, 0, 0.35);
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-recs > .sl-rec-btn:hover {
+    border-color: #ffe391;
+    box-shadow: 0 0 12px rgba(242, 180, 65, 0.34);
+    transform: translateY(-1px);
+}
+
+.loadout-step[data-step="review"] .selected-loadout-recs > .sl-rec-btn:active {
+    transform: scale(0.97);
+}
+
+.loadout-step[data-step="review"] .selected-loadout-recs > .sl-rec-btn em,
+.loadout-step[data-step="review"] .selected-loadout-recs > span.is-picked em {
+    font-style: normal;
+    font-size: 0.58rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 1px 5px;
+    border-radius: 3px;
+}
+
+.loadout-step[data-step="review"] .selected-loadout-recs > .sl-rec-btn em {
+    background: linear-gradient(180deg, #ffe08a, #d8962a);
+    color: #1f1406;
+}
+
+.selected-loadout-recs span.is-picked,
+.loadout-step[data-step="review"] .selected-loadout-recs > span.is-picked {
+    border-color: rgba(255, 224, 122, 0.78);
+    background: linear-gradient(180deg, rgba(242, 180, 65, 0.24), rgba(82, 54, 14, 0.34));
+    color: #ffefaa;
+    box-shadow: 0 0 12px rgba(242, 180, 65, 0.22);
+}
+
+.loadout-step[data-step="review"] .selected-loadout-recs > span.is-picked em {
+    background: rgba(255, 232, 148, 0.22);
+    color: #fff2b3;
+}
+
+.sl-rec-name {
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.sl-rec-orb {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid rgba(230, 205, 140, 0.55);
+    flex: 0 0 auto;
+}
+
+/* Opening Keeps: mini illustrated Siegeling vanguard tiles with real art + HP/SPD. */
+.selected-loadout-opening-cards,
+.selected-loadout-evolutions {
+    margin-top: 6px;
+}
+
+.loadout-step[data-step="review"] .loadout-opening-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 9px 5px 5px;
+    border-radius: 5px 12px 5px 12px;
+    border: 1px solid color-mix(in srgb, var(--opening-el, #e6cd8c) 54%, rgba(255, 255, 255, 0.14));
+    border-top: 2px solid var(--opening-el, #e6cd8c);
+    background:
+        radial-gradient(circle at 0% 50%, color-mix(in srgb, var(--opening-el, #e6cd8c) 24%, transparent), transparent 64%),
+        linear-gradient(180deg, rgba(23, 21, 58, 0.92), rgba(9, 12, 30, 0.96));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 10px rgba(0, 0, 0, 0.34);
+    color: #f8f6ff;
+    font-size: 0.74rem;
+    line-height: 1.15;
+}
+
+.sl-keep-thumb {
+    position: relative;
+    width: 34px;
+    height: 40px;
+    flex: 0 0 auto;
+    border-radius: 4px 8px 4px 8px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--opening-el, #e6cd8c) 65%, rgba(255, 240, 196, 0.35));
+    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--opening-el, #e6cd8c) 38%, #101632), #080c1e);
+}
+
+.sl-mini-art {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.sl-mini-art.has-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    display: block;
+}
+
+.sl-mini-fallback-orb {
+    width: 68%;
+    height: 68%;
+    object-fit: contain;
+    opacity: 0.92;
+}
+
+.sl-thumb-orb {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 236, 174, 0.85);
+    background: #080c1e;
+}
+
+.sl-keep-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.sl-keep-info strong {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #fff6dc;
+}
+
+.sl-keep-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.65rem;
+    font-weight: 800;
+}
+
+.sl-keep-stats .is-hp {
+    color: #ff98a8;
+}
+
+.sl-keep-stats .is-spd {
+    color: #ffe078;
+}
+
+/* Evolution Forge Paths: Precursor -> Evolved with mini portrait. */
+.selected-loadout-evolutions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.loadout-step[data-step="review"] .loadout-evolution {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px 4px 5px;
+    border-radius: 5px 11px 5px 11px;
+    border: 1px solid color-mix(in srgb, var(--evo-el, #e6cd8c) 44%, rgba(230, 205, 140, 0.28));
+    background: linear-gradient(180deg, rgba(24, 19, 58, 0.88), rgba(10, 11, 28, 0.94));
+    box-shadow: inset 0 1px 0 rgba(255, 240, 196, 0.12), 0 3px 8px rgba(0, 0, 0, 0.3);
+    font-size: 0.73rem;
+    line-height: 1.2;
+}
+
+.loadout-step[data-step="review"] .loadout-evolution .sl-mini-art {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--evo-el, #e6cd8c) 70%, #ffe094);
+    background: radial-gradient(circle, color-mix(in srgb, var(--evo-el, #e6cd8c) 35%, #12183a), #080c1e);
+}
+
+.sl-evo-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.sl-evo-from {
+    color: #aab8d6;
+    font-weight: 600;
+}
+
+.sl-evo-arrow {
+    color: #ffd670;
+    font-weight: 900;
+    text-shadow: 0 0 8px rgba(242, 180, 65, 0.55);
+}
+
+.loadout-step[data-step="review"] .loadout-evolution strong {
+    color: #fff5d4;
+    font-weight: 800;
+}
+
+/* Desktop wide screen: balanced 2-column Warband Briefing inside the panel
+   (Deck Crest + Opening Vanguard + Evolutions on the left; Heroic Commander
+   Battle Plate + Synergy Recommendations on the right). */
+@media (min-width: 901px) and (min-height: 601px) {
+    .loadout-step[data-step="review"] .selected-loadout-panel {
+        position: relative;
+        top: auto;
+        margin-bottom: 16px;
+        padding: 20px 22px;
+    }
+
+    .sl-dossier {
+        display: grid;
+        grid-template-columns: minmax(0, 1.28fr) minmax(300px, 0.92fr);
+        grid-template-rows: auto auto;
+        gap: 16px 22px;
+        align-items: start;
+    }
+
+    .sl-deck-banner {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .sl-tactical-col {
+        grid-column: 1;
+        grid-row: 2;
+        gap: 14px;
+    }
+
+    .sl-commander-col {
+        grid-column: 2;
+        grid-row: 1 / -1;
+        padding-left: 20px;
+        border-left: 1px solid rgba(230, 205, 140, 0.2);
+        gap: 14px;
+    }
+
+    .loadout-step[data-step="review"] .preview-knight-card {
+        grid-template-columns: 92px minmax(0, 1fr);
+        padding: 13px;
+        gap: 14px;
+    }
+
+    .loadout-step[data-step="review"] .preview-knight-icon.has-knight-art {
+        width: 92px;
+    }
+
+    .sl-keep-thumb {
+        width: 40px;
+        height: 46px;
+    }
+}
+
+/* Short phones (SE-class and below): tighten spacing and art thumbs so the
+   entire dossier stays crisp and readable with smooth inner scroll. */
 @media (max-width: 900px) and (orientation: portrait) and (max-height: 760px) {
     .loadout-overlay[data-loadout-step="review"] .loadout-hero {
         padding-top: 10px;
@@ -724,35 +1557,33 @@
         display: none;
     }
 
-    .loadout-overlay[data-loadout-step="review"] .selected-loadout-section.is-recs {
-        display: none;
+    .loadout-overlay[data-loadout-step="review"] .selected-loadout-description {
+        font-size: 0.76rem;
     }
 
-    .loadout-overlay[data-loadout-step="review"] .selected-loadout-description {
-        font-size: 0.78rem;
+    .loadout-overlay[data-loadout-step="review"] .sl-dossier {
+        gap: 8px;
+    }
+
+    .loadout-overlay[data-loadout-step="review"] .sl-deck-banner {
+        padding-bottom: 8px;
+        gap: 5px;
     }
 
     .loadout-overlay[data-loadout-step="review"] .preview-knight-card {
-        grid-template-columns: 52px minmax(0, 1fr);
-        padding: 6px 8px;
+        grid-template-columns: 56px minmax(0, 1fr);
+        padding: 7px 8px;
+        gap: 8px;
     }
 
     .loadout-overlay[data-loadout-step="review"] .preview-knight-card .preview-knight-icon.has-knight-art {
-        width: 52px;
+        width: 56px;
     }
-}
 
-/* Wider screens: the rows under a label need a gap below it, and the evolution
-   pairs read as one wrapped row rather than a five-line column. */
-.selected-loadout-opening-cards,
-.selected-loadout-evolutions {
-    margin-top: 8px;
-}
-
-.selected-loadout-evolutions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px 16px;
+    .loadout-overlay[data-loadout-step="review"] .sl-keep-thumb {
+        width: 30px;
+        height: 36px;
+    }
 }
 
 /* ---- Landscape phone: the whole loadout is one screen that scrolls sideways ----
@@ -1331,7 +2162,7 @@
         overscroll-behavior: contain;
     }
 
-    /* ---- Loadout review: the summary's sections as sideways columns ---- */
+    /* ---- Loadout review: the dossier's three zones as sideways columns ---- */
     .loadout-overlay[data-loadout-step="review"] .loadout-swap-bar {
         flex: 0 0 auto;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1349,7 +2180,7 @@
     .loadout-overlay[data-loadout-step="review"] .loadout-swap-field select {
         flex: 1 1 auto;
         min-width: 0;
-        padding: 7px 10px;
+        padding: 7px 26px 7px 10px;
         font-size: 0.82rem;
     }
 
@@ -1369,53 +2200,81 @@
     .loadout-overlay[data-loadout-step="review"] #selectedLoadoutPreview {
         flex: 1 1 auto;
         min-width: 0;
+        min-height: 0;
+        display: flex;
+    }
+
+    .loadout-overlay[data-loadout-step="review"] .sl-dossier {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
         display: grid;
-        grid-auto-flow: column;
-        grid-template-rows: auto auto minmax(0, 1fr);
-        grid-auto-columns: minmax(230px, 30%);
-        column-gap: 18px;
+        grid-template-columns: minmax(235px, 1.05fr) minmax(245px, 1.08fr) minmax(220px, 0.92fr);
+        column-gap: 14px;
         overflow-x: auto;
         overflow-y: hidden;
-        padding: 14px 16px;
+        padding: 12px 14px;
         touch-action: pan-x;
         overscroll-behavior-x: contain;
         scrollbar-width: none;
     }
 
-    .loadout-overlay[data-loadout-step="review"] #selectedLoadoutPreview::-webkit-scrollbar {
+    .loadout-overlay[data-loadout-step="review"] .sl-dossier::-webkit-scrollbar {
         display: none;
     }
 
-    /* Column 1 is the deck: title, blurb and traits stacked. */
-    .loadout-overlay[data-loadout-step="review"] #selectedLoadoutPreview > .selected-loadout-title-row { grid-column: 1; grid-row: 1; margin: 0; flex-wrap: wrap; gap: 6px; }
-    .loadout-overlay[data-loadout-step="review"] #selectedLoadoutPreview > .selected-loadout-description {
-        grid-column: 1; grid-row: 2; margin: 8px 0 0; font-size: 0.78rem; line-height: 1.4;
-        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
-    }
-    .loadout-overlay[data-loadout-step="review"] #selectedLoadoutPreview > .selected-loadout-traits { grid-column: 1; grid-row: 3; align-self: start; margin-top: 8px; flex-wrap: wrap; }
-    .loadout-overlay[data-loadout-step="review"] .selected-loadout-title-row h3 { font-size: 1.2rem; margin: 0; }
-
-    /* Every later section is its own full-height column. */
-    .loadout-overlay[data-loadout-step="review"] #selectedLoadoutPreview > .selected-loadout-section {
-        grid-row: 1 / -1;
-        margin: 0;
-        padding-left: 16px;
-        border-left: 1px solid rgba(180, 140, 255, 0.22);
+    .loadout-overlay[data-loadout-step="review"] .sl-deck-banner {
+        border-bottom: 0;
+        padding-bottom: 0;
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
     }
 
-    .loadout-overlay[data-loadout-step="review"] :is(.selected-loadout-opening-cards, .selected-loadout-evolutions, .selected-loadout-recs) {
-        display: flex;
-        flex-direction: column;
-        flex-wrap: nowrap;
-        align-items: flex-start;
+    .loadout-overlay[data-loadout-step="review"] .sl-commander-col,
+    .loadout-overlay[data-loadout-step="review"] .sl-tactical-col {
+        padding-left: 14px;
+        border-left: 1px solid rgba(230, 205, 140, 0.2);
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .loadout-overlay[data-loadout-step="review"] .selected-loadout-title-row {
+        flex-wrap: wrap;
         gap: 6px;
     }
 
-    .loadout-overlay[data-loadout-step="review"] :is(.loadout-opening-card, .loadout-evolution, .selected-loadout-recs span) {
+    .loadout-overlay[data-loadout-step="review"] .selected-loadout-title-row h3 {
+        font-size: 1.12rem;
+        margin: 0;
+    }
+
+    .loadout-overlay[data-loadout-step="review"] .selected-loadout-description {
         font-size: 0.74rem;
+        line-height: 1.35;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
+    }
+
+    .loadout-overlay[data-loadout-step="review"] .preview-knight-card {
+        grid-template-columns: 54px minmax(0, 1fr);
+        padding: 8px;
+        gap: 8px;
+    }
+
+    .loadout-overlay[data-loadout-step="review"] .preview-knight-icon.has-knight-art {
+        width: 54px;
+    }
+
+    .loadout-overlay[data-loadout-step="review"] :is(.selected-loadout-opening-cards, .selected-loadout-evolutions, .selected-loadout-recs) {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 6px;
     }
 
     .loadout-overlay[data-loadout-step="review"] .loadout-nav .loadout-summary {

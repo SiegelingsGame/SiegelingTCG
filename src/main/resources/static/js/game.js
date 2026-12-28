@@ -13730,24 +13730,68 @@ function onLoadoutKnightSwap(value) {
     updateLoadoutSummary();
 }
 
-// Card ids in the currently selected deck, used to surface evolution lines on
-// the review step. Returns [] when the source has no resolvable list.
-function getDeckLoadoutCardIds() {
+// Card entries ({ id, count }) in the currently selected deck. Returns [] when
+// the source has no resolvable list.
+function getDeckLoadoutCardCounts() {
     if (!gameOptions) return [];
     if (loadoutMode === 'builder') {
-        return Object.keys(builderCounts);
+        return Object.entries(builderCounts)
+            .filter(([, count]) => Number(count) > 0)
+            .map(([id, count]) => ({ id, count: Number(count) }));
     }
     if (loadoutMode === 'saved') {
         const savedDeck = getSelectedSavedDeck();
         if (!savedDeck) return [];
         if (savedDeck.custom) {
-            return Array.from(new Set(savedDeck.customDeckCards || []));
+            const counts = new Map();
+            (savedDeck.customDeckCards || []).forEach(id => {
+                if (!id) return;
+                counts.set(id, (counts.get(id) || 0) + 1);
+            });
+            return Array.from(counts.entries()).map(([id, count]) => ({ id, count }));
         }
         const deck = gameOptions.decks.find(item => item.id === savedDeck.deckId);
-        return (deck?.cards || []).map(entry => entry.id);
+        return (deck?.cards || []).map(entry => ({ id: entry.id, count: Number(entry.count || 1) }));
     }
     const deck = gameOptions.decks.find(item => item.id === selectedDeckId);
-    return (deck?.cards || []).map(entry => entry.id);
+    return (deck?.cards || []).map(entry => ({ id: entry.id, count: Number(entry.count || 1) }));
+}
+
+// Card ids in the currently selected deck, used to surface evolution lines on
+// the review step. Returns [] when the source has no resolvable list.
+function getDeckLoadoutCardIds() {
+    return getDeckLoadoutCardCounts().map(entry => entry.id);
+}
+
+// Card type breakdown (Siegelings / Strategies / Deceptions) for the review
+// dossier's arsenal bar. Falls back to id-prefix inference (matching
+// ManualSieglingCatalog.definitionType) when a card isn't in cardCatalog
+// (e.g. options-lite or dashboard-filtered local catalogs).
+function getDeckLoadoutComposition() {
+    const entries = getDeckLoadoutCardCounts();
+    if (!entries.length) return null;
+    const catalog = Array.isArray(gameOptions?.cardCatalog) ? gameOptions.cardCatalog : [];
+    const byId = new Map(catalog.map(card => [card.id, card]));
+    let total = 0;
+    let sieglings = 0;
+    let spells = 0;
+    let traps = 0;
+    entries.forEach(({ id, count }) => {
+        if (!id || count <= 0) return;
+        const card = byId.get(id);
+        let type = String(card?.type || '').toUpperCase();
+        if (!type) {
+            const lower = String(id).trim().toLowerCase();
+            if (lower.startsWith('spell')) type = 'SPELL';
+            else if (lower.startsWith('trap')) type = 'TRAP';
+            else type = 'SIEGLING';
+        }
+        total += count;
+        if (type === 'SIEGLING') sieglings += count;
+        else if (type === 'SPELL') spells += count;
+        else if (type === 'TRAP') traps += count;
+    });
+    return total > 0 ? { total, sieglings, spells, traps } : null;
 }
 
 // Evolution cards present in the selected deck. Empty when the full card
@@ -13762,7 +13806,13 @@ function getDeckEvolutionLines() {
         const card = byId.get(id);
         if (card && card.evolvesFromName && !seen.has(card.id)) {
             seen.add(card.id);
-            lines.push({ name: card.name, from: card.evolvesFromName });
+            lines.push({
+                id: card.id,
+                name: card.name,
+                from: card.evolvesFromName,
+                element: card.element,
+                card
+            });
         }
     });
     return lines;
@@ -13791,9 +13841,13 @@ function getDeckOpeningHandHints() {
         if (!isZeroCostStarter) return;
         seen.add(card.id);
         hints.push({
+            id: card.id,
             name: card.name,
             element: card.element,
             type,
+            health: card.health,
+            speed: card.speed,
+            card,
             reason: formatOpeningHandHintReason(card, true)
         });
     });
@@ -14200,9 +14254,43 @@ function renderLoadoutCommanderArt(trainer) {
     </div>`;
 }
 
+function renderLoadoutMiniArt(card, fallbackElement) {
+    const artMeta = getCardArtMeta(card);
+    const el = card?.element || fallbackElement || 'NEUTRAL';
+    if (artMeta?.url) {
+        const cropClass = artMeta.crop && artMeta.crop !== 'default'
+            ? ` card-art-crop-${artMeta.crop}`
+            : '';
+        const styleAttr = artMeta.transformStyle ? ` style="${escapeHtmlAttribute(artMeta.transformStyle)}"` : '';
+        return `<span class="sl-mini-art has-art${cropClass}"><img ${webpImgAttrs(artMeta.url, SG_CARD_ART_WIDTH)} alt="" decoding="async"${styleAttr}></span>`;
+    }
+    return `<span class="sl-mini-art is-fallback"><img class="sl-mini-fallback-orb" src="${escapeHtmlAttribute(notchIconPath(el))}" alt="" decoding="async"></span>`;
+}
+
+function getDeckLoadoutElements(savedDeck, deck, fallbackElement) {
+    if (loadoutMode === 'builder') {
+        const catalog = gameOptions?.cardCatalog || [];
+        const byId = new Map(catalog.map(card => [card.id, card]));
+        const found = [];
+        getDeckLoadoutCardIds().forEach(id => {
+            const el = byId.get(id)?.element;
+            if (el && el !== 'NEUTRAL' && !found.includes(el)) {
+                found.push(el);
+            }
+        });
+        return found.length ? found.slice(0, 4) : [fallbackElement || 'NEUTRAL'];
+    }
+    if (loadoutMode === 'saved') {
+        return getSavedDeckElements(savedDeck).slice(0, 4);
+    }
+    const list = Array.isArray(deck?.elements) && deck.elements.length ? deck.elements : [fallbackElement || 'NEUTRAL'];
+    return list.slice(0, 4);
+}
+
 function renderSelectedLoadoutPreview() {
     const previewEl = document.getElementById('selectedLoadoutPreview');
     const panel = document.getElementById('selectedLoadoutPanel');
+    const reviewStep = document.getElementById('loadoutStepReview');
     if (!previewEl || !panel) return;
 
     if (!gameOptions) {
@@ -14219,10 +14307,19 @@ function renderSelectedLoadoutPreview() {
         ? getDeckLoadoutTheme(null)
         : getDeckLoadoutTheme(deck);
     const element = theme.element || deck?.elements?.[0] || trainer?.element || 'NEUTRAL';
+    const deckElements = getDeckLoadoutElements(savedDeck, deck, element);
     const accent = getElementHex(element);
-    panel.style.setProperty('--loadout-accent', accent);
-    panel.style.setProperty('--loadout-accent-soft', hexToRgba(accent, 0.18));
-    panel.style.setProperty('--loadout-accent-glow', hexToRgba(accent, 0.32));
+    const knightAccent = getElementHex(trainer?.element || 'NEUTRAL');
+    const deckArt = deckArtAssetForElements(deckElements);
+
+    [panel, reviewStep].filter(Boolean).forEach(target => {
+        target.style.setProperty('--loadout-accent', accent);
+        target.style.setProperty('--loadout-accent-soft', hexToRgba(accent, 0.18));
+        target.style.setProperty('--loadout-accent-glow', hexToRgba(accent, 0.34));
+        target.style.setProperty('--knight-accent', knightAccent);
+        target.style.setProperty('--knight-accent-soft', hexToRgba(knightAccent, 0.22));
+    });
+    panel.style.setProperty('--loadout-deck-art', deckArt?.back ? `url('${deckArt.back}')` : 'none');
 
     // Title reflects what the player actually selected: the premade deck's
     // own name in preset mode, or the custom/saved loadout name otherwise.
@@ -14239,72 +14336,182 @@ function renderSelectedLoadoutPreview() {
             ? getSavedDeckElements(savedDeck).map(formatElementLabel).join(' / ')
             : (deck?.elements || []).map(formatElementLabel).join(' / ');
     const traits = theme.traits?.length ? theme.traits : ['Build', 'Adapt', 'Plan'];
+    const visibleTrainerIds = new Set(getVisibleLoadoutTrainers().map(item => item.id));
     const recommendedIds = (loadoutMode === 'builder' || savedDeck?.custom) ? [] : getRecommendedTrainerIdsForDeck(deck);
-    const recommendedNames = recommendedIds
-        .map(id => gameOptions.trainers.find(item => item.id === id)?.name)
+    const recommendedTrainers = recommendedIds
+        .map(id => gameOptions.trainers.find(item => item.id === id))
         .filter(Boolean)
         .slice(0, 4);
+    const isRecommendedPicked = Boolean(trainer && recommendedTrainers.some(item => item.id === trainer.id));
+    const hasQuickEquipRec = recommendedTrainers.some(item => item.id !== trainer?.id && visibleTrainerIds.has(item.id));
 
+    const composition = getDeckLoadoutComposition();
     const evolutionLines = getDeckEvolutionLines();
     const openingHints = getDeckOpeningHandHints();
-    // The deck blurb is shown once. It used to render twice (as the description
-    // and again as "Strategy"), under a "Selected Loadout" kicker and above a
-    // Playstyle row, while the swap dropdowns above and the nav summary below
-    // both repeated the deck and SiegeKnight names; on a phone that pushed
-    // the commander below the fold. What remains is only what the dropdowns
-    // don't already say, sized to fit one screen.
     const description = theme.description || deck?.description || 'Pick a deck to preview its battle plan.';
+
+    const elementOrbsHtml = deckElements
+        .map(el => `<img class="sl-element-orb" src="${escapeHtmlAttribute(notchIconPath(el))}" alt="" decoding="async">`)
+        .join('');
+
+    const arsenalBlock = composition
+        ? (() => {
+            const pctS = Math.round((composition.sieglings / composition.total) * 100);
+            const pctSp = Math.round((composition.spells / composition.total) * 100);
+            const pctT = Math.max(0, 100 - pctS - pctSp);
+            return `<div class="sl-arsenal-bar" aria-label="Deck breakdown">
+                <div class="sl-arsenal-meter" aria-hidden="true">
+                    <i class="is-sieglings" style="width:${pctS}%"></i>
+                    <i class="is-strategies" style="width:${pctSp}%"></i>
+                    <i class="is-deceptions" style="width:${pctT}%"></i>
+                </div>
+                <div class="sl-arsenal-counts">
+                    <span class="sl-arsenal-total">${composition.total} Cards</span>
+                    <span class="sl-arsenal-stat is-sieglings"><b>${composition.sieglings}</b> Siegelings</span>
+                    <span class="sl-arsenal-stat is-strategies"><b>${composition.spells}</b> Strategies</span>
+                    <span class="sl-arsenal-stat is-deceptions"><b>${composition.traps}</b> Deceptions</span>
+                </div>
+            </div>`;
+        })()
+        : '';
+
     const openingBlock = openingHints.length
-        ? `<div class="selected-loadout-section">
-                <div class="selected-loadout-label">Opening Keeps</div>
+        ? `<div class="selected-loadout-section sl-keeps-section">
+                <div class="sl-section-head">
+                    <div class="selected-loadout-label">Opening Keeps</div>
+                    <span class="sl-section-badge">0-Cost Starters</span>
+                </div>
                 <div class="selected-loadout-opening-cards">
-                    ${openingHints.map(card => `<span class="loadout-opening-card" style="--opening-el:${getElementHex(card.element)}"><strong>${escapeHtml(card.name)}</strong><em>${escapeHtml(card.reason)}</em></span>`).join('')}
+                    ${openingHints.map(card => {
+                        const hasStats = Number.isFinite(Number(card.health)) && Number(card.health) > 0;
+                        const statsHtml = hasStats
+                            ? `<span class="sl-keep-stats"><b class="is-hp" title="Health">&#9829; ${Number(card.health)}</b><b class="is-spd" title="Speed">&#9889; ${Number(card.speed || 0)}</b></span>`
+                            : `<em>${escapeHtml(card.reason)}</em>`;
+                        const hasArt = Boolean(getCardArtMeta(card.card)?.url);
+                        const thumbOrbHtml = hasArt
+                            ? `<img class="sl-thumb-orb" src="${escapeHtmlAttribute(notchIconPath(card.element))}" alt="" decoding="async">`
+                            : '';
+                        return `<div class="loadout-opening-card" style="--opening-el:${getElementHex(card.element)}">
+                            <div class="sl-keep-thumb">
+                                ${renderLoadoutMiniArt(card.card, card.element)}
+                                ${thumbOrbHtml}
+                            </div>
+                            <div class="sl-keep-info">
+                                <strong>${escapeHtml(card.name)}</strong>
+                                ${statsHtml}
+                            </div>
+                        </div>`;
+                    }).join('')}
                 </div>
             </div>`
         : '';
+
     const evolutionBlock = evolutionLines.length
-        ? `<div class="selected-loadout-section">
-                <div class="selected-loadout-label">Evolves</div>
+        ? `<div class="selected-loadout-section sl-evo-section">
+                <div class="sl-section-head">
+                    <div class="selected-loadout-label">Evolves</div>
+                    <span class="sl-section-badge">${evolutionLines.length} ${evolutionLines.length === 1 ? 'Path' : 'Paths'}</span>
+                </div>
                 <div class="selected-loadout-evolutions">
-                    ${evolutionLines.map(line => `<span class="loadout-evolution"><strong>${escapeHtml(line.name)}</strong> &#9666; ${escapeHtml(line.from)}</span>`).join('')}
+                    ${evolutionLines.map(line => `<span class="loadout-evolution" style="--evo-el:${getElementHex(line.element)}">
+                        ${renderLoadoutMiniArt(line.card, line.element)}
+                        <span class="sl-evo-track">
+                            <span class="sl-evo-from">${escapeHtml(line.from)}</span>
+                            <span class="sl-evo-arrow" aria-hidden="true">&#8594;</span>
+                            <strong>${escapeHtml(line.name)}</strong>
+                        </span>
+                    </span>`).join('')}
                 </div>
             </div>`
+        : '';
+
+    const recsContent = recommendedTrainers.length
+        ? recommendedTrainers.map(rec => {
+            const recElHex = getElementHex(rec.element);
+            const recOrb = `<img class="sl-rec-orb" src="${escapeHtmlAttribute(notchIconPath(rec.element))}" alt="" decoding="async">`;
+            if (rec.id === trainer?.id) {
+                return `<span class="is-picked" style="--rec-el:${recElHex}">${recOrb}<b class="sl-rec-name">${escapeHtml(rec.name)}</b><em>Equipped</em></span>`;
+            }
+            if (visibleTrainerIds.has(rec.id)) {
+                return `<button type="button" class="sl-rec-btn" style="--rec-el:${recElHex}" onclick="onLoadoutKnightSwap('${escapeHtmlAttribute(rec.id)}')">${recOrb}<b class="sl-rec-name">${escapeHtml(rec.name)}</b><em>Equip</em></button>`;
+            }
+            return `<span class="is-locked" style="--rec-el:${recElHex}">${recOrb}<b class="sl-rec-name">${escapeHtml(rec.name)}</b></span>`;
+        }).join('')
+        : '<span>Any commander that matches your custom plan</span>';
+
+    const rarityClass = getRarityClass(trainer?.rarity);
+    const passiveText = readTrainerAbilityText(trainer?.passive);
+    const activeText = readTrainerAbilityText(trainer?.active);
+    const activeLabel = trainer?.oncePerGame ? 'Ultimate' : 'Active';
+    const activeEnergy = Number(trainer?.activeEnergy || trainer?.active?.requiredEnergy || 0);
+    const activeEnergyHtml = activeEnergy > 0 ? `<b class="sl-energy-cost">${activeEnergy}E</b>` : '';
+    const activeRowHtml = activeText && activeText !== 'None'
+        ? `<div class="preview-knight-ability is-active-skill"><span class="sl-ability-tag is-active">${escapeHtml(activeLabel)}${activeEnergyHtml}</span><span class="sl-ability-copy">${escapeHtml(activeText)}</span></div>`
         : '';
 
     const trainerSummary = trainer
-        ? `<div class="preview-knight-card">
+        ? `<div class="preview-knight-card rarity-${rarityClass}" style="--knight-color:${knightAccent};--knight-glow:${hexToRgba(knightAccent, 0.34)}">
                 ${renderLoadoutCommanderArt(trainer)}
-                <div>
-                    <div class="preview-knight-name">${escapeHtml(trainer.name)}</div>
-                    <div class="preview-knight-meta">${escapeHtml(formatElementLabel(trainer.element))} | ${escapeHtml(formatTrainerTier(trainer.tier))} | ${escapeHtml(trainer.rarity || 'Common')}</div>
-                    <div class="preview-knight-ability">${escapeHtml(readTrainerAbilityText(trainer.passive))}</div>
+                <div class="sl-knight-body">
+                    <div class="sl-knight-head">
+                        <div class="preview-knight-name">${escapeHtml(trainer.name)}</div>
+                        <span class="sl-rarity-badge rarity-${rarityClass}">${escapeHtml(trainer.rarity || 'Common')}</span>
+                    </div>
+                    <div class="preview-knight-meta">
+                        <img class="sl-inline-orb" src="${escapeHtmlAttribute(notchIconPath(trainer.element))}" alt="" decoding="async">
+                        <span>${escapeHtml(formatElementLabel(trainer.element))}</span>
+                        <span class="sl-meta-dot" aria-hidden="true">&middot;</span>
+                        <span>${escapeHtml(formatTrainerTier(trainer.tier))}</span>
+                    </div>
+                    <div class="sl-knight-abilities">
+                        <div class="preview-knight-ability is-passive"><span class="sl-ability-tag">Passive</span><span class="sl-ability-copy">${escapeHtml(passiveText)}</span></div>
+                        ${activeRowHtml}
+                    </div>
                 </div>
             </div>`
         : `<div class="selected-loadout-empty">Choose a SiegeKnight to complete the loadout.</div>`;
 
     previewEl.innerHTML = `
-        <div class="selected-loadout-title-row">
-            <h3>${escapeHtml(deckName)}</h3>
-            <div class="selected-loadout-tags">
-                <span>${escapeHtml(elementLabel || formatElementLabel(element))}</span>
-                <span class="is-playstyle">${escapeHtml(theme.playstyle || 'Balanced')}</span>
+        <div class="sl-dossier">
+            <div class="sl-deck-banner">
+                <div class="selected-loadout-title-row">
+                    <div class="sl-title-cluster">
+                        <div class="sl-element-orbs" aria-hidden="true">${elementOrbsHtml}</div>
+                        <h3>${escapeHtml(deckName)}</h3>
+                    </div>
+                    <div class="selected-loadout-tags">
+                        <span>${escapeHtml(elementLabel || formatElementLabel(element))}</span>
+                        <span class="is-playstyle">${escapeHtml(theme.playstyle || 'Balanced')}</span>
+                    </div>
+                </div>
+                <p class="selected-loadout-description">${escapeHtml(description)}</p>
+                <div class="selected-loadout-traits">
+                    ${traits.map(trait => `<span>${escapeHtml(trait)}</span>`).join('')}
+                </div>
+                ${arsenalBlock}
             </div>
-        </div>
-        <p class="selected-loadout-description">${escapeHtml(description)}</p>
-        <div class="selected-loadout-traits">
-            ${traits.map(trait => `<span>${escapeHtml(trait)}</span>`).join('')}
-        </div>
-        ${openingBlock}
-        ${evolutionBlock}
-        <div class="selected-loadout-section is-recs">
-            <div class="selected-loadout-label">Recommended SiegeKnights</div>
-            <div class="selected-loadout-recs">
-                ${recommendedNames.length ? recommendedNames.map(name => `<span${name === trainer?.name ? ' class="is-picked"' : ''}>${escapeHtml(name)}</span>`).join('') : '<span>Any commander that matches your custom plan</span>'}
+            <div class="sl-commander-col">
+                <div class="selected-loadout-section sl-commander-section">
+                    <div class="sl-section-head">
+                        <div class="selected-loadout-label">Commander</div>
+                        ${isRecommendedPicked ? '<span class="sl-synergy-pill is-matched">&#9733; Deck Synergy</span>' : ''}
+                    </div>
+                    ${trainerSummary}
+                </div>
+                <div class="selected-loadout-section is-recs">
+                    <div class="sl-section-head">
+                        <div class="selected-loadout-label">Recommended SiegeKnights</div>
+                        ${hasQuickEquipRec ? '<span class="sl-section-badge is-action">Tap to Equip</span>' : ''}
+                    </div>
+                    <div class="selected-loadout-recs">
+                        ${recsContent}
+                    </div>
+                </div>
             </div>
-        </div>
-        <div class="selected-loadout-section">
-            <div class="selected-loadout-label">Commander</div>
-            ${trainerSummary}
+            <div class="sl-tactical-col">
+                ${openingBlock}
+                ${evolutionBlock}
+            </div>
         </div>
     `;
 
