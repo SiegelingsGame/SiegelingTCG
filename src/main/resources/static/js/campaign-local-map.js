@@ -16,7 +16,7 @@
 
   /* The least CSS px per map px at which a place can still be read, and the most that is any use. */
   var READ = { town: [.18, .46], city: [.25, .52], wild: [.135, .26], cave: [.34, .9] };
-  var RANK = { landmark: 10, arena: 10, mouth: 10, signpost: 10, temple: 9, sign: 9, gate: 8, caravan: 8, shop: 7, provisions: 7, person: 7, wild: 6, thing: 7, chest: 6, broker: 6, trader: 6, forge: 6, cave: 6, lodge: 5, meadow: 5, pond: 5, village: 4, home: 3 };
+  var RANK = { landmark: 10, arena: 10, mouth: 10, signpost: 10, temple: 9, sign: 9, gate: 8, caravan: 8, shop: 7, provisions: 7, person: 7, wild: 6, thing: 7, chest: 6, broker: 6, trader: 6, forge: 6, cave: 6, hovel: 5, lodge: 5, meadow: 5, pond: 5, village: 4, home: 3 };
   var REACH = 30;   // a finger this close to a drawing or its name means it
   var dom = null, page = null, jobs = [], frame = 0;
   /* While the camera moves between two local maps (the Wildlands' and a cave's) the one it leaves, or could turn back to. */

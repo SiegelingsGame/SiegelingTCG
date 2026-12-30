@@ -37,10 +37,17 @@
   function ambushes(run) {
     return CAMPS.map(function (c) { return { id: c[0], x: c[1], y: c[2], r: CAMP_R, land: c[3], beaten: has(run.ambushPointsBeaten, c[0]), camp: true }; });
   }
+  /** The hovels' outsides, from the doors table: the door ring stands just in front of each. */
+  function hovels() {
+    var doors = root.CampaignRooms.doors;
+    return Object.keys(doors).filter(function (id) { return doors[id].hovel; }).map(function (id) {
+      var d = doors[id]; return { x: d.x, y: d.y - 24, rect: [-62, -84, 110, 0], art: 'wayside', kind: 'hovel', to: d.element + '-' + d.den, roomId: id, w: 130, h: 130 };
+    });
+  }
   function props(run) {
-    return CAMPS.map(function (c) {
+    return hovels().concat(CAMPS.map(function (c) {
       return { x: c[1], y: c[2] - 44, r: 26, art: 'wayside', kind: 'camp', to: c[3] + (has(run.ambushPointsBeaten, c[0]) ? '-beaten' : ''), w: 90, h: 130 };
-    }).concat(WELLS.map(function (w) {
+    })).concat(WELLS.map(function (w) {
       return { x: w[1], y: w[2], r: 30, art: 'wayside', kind: 'spring', to: w[3] + (has(run.wells, w[0]) ? '-awake' : ''), wellId: w[0], w: 100, h: 130 };
     }));
   }
@@ -141,11 +148,32 @@
     if (awake) { P.can(0.05, 0.3, 0.42, 0, 1.15, 0, c[0], 5, null, { glow: 1.2 }); P.can(0.3, 0.02, 0.7, 0, 1.57, 0, c[1] || c[0], 5, null, { glow: 1.25 }); }
     else { P.can(0.24, 0.02, 0.5, 0, 0.56, 0, '#8d8798', 5, [0, 0, 0.35]); P.ball(0.07, 0.24, 0.66, 0.2, c[0], null, { glow: 1.1 }); }
   }
-  if (root.CampaignWayside && root.CampaignWayside.DRAW) { root.CampaignWayside.DRAW.camp = camp; root.CampaignWayside.DRAW.spring = spring; }
+  /** A hovel: one crooked room under a patched roof. Raiders hang out a torn flag and bar the window; a nest spills straw. */
+  function hovel(P, o) {
+    var bits = String(o.to || 'earth').split('-'), c = glow(bits[0]), raiders = bits[1] === 'raiders', W = root.CampaignWayside, S = W.hamletStyle('none'), i;
+    S.house = 'plain'; S.wall = '#b99c74'; S.dado = '#6b4c34'; S.roof = ['#8a6a44', '#a5824f']; S.cloth = raiders ? '#7a1f2c' : c[0];
+    P.can(2.3, 2.3, 0.02, 0.1, 0, -0.6, '#a98d60', 11, null, { ink: false, scale: [1, 1, 0.8] });
+    P.join(W.cottage(S, 2.7, 1.9, 1.2, 0, P.fresh ? P.fresh() : new P.constructor()), 0.54, 0, -1.05, 0.05);
+    // patches on the roof, a propped chimney pot, logs along one side and a barrel by the door
+    P.box(0.6, 0.05, 0.5, 1.15, 1.72, -0.5, '#c9a468', [0.55, 0, 0.12]); P.box(0.5, 0.05, 0.42, 0.0, 1.62, -0.42, '#7a5a3a', [0.55, 0, -0.1]);
+    for (i = 0; i < 6; i++) P.can(0.14, 0.14, 0.62, 2.12 + (i % 3) * 0.27 - (i > 2 ? -0.13 : 0), i > 2 ? 0.36 : 0.14, -0.7, i % 2 ? '#9a6e44' : '#b58657', 7, [1.57, 0, 0]);
+    P.can(0.25, 0.22, 0.5, -1.05, 0, 0.12, '#7c5236', 9); P.can(0.27, 0.27, 0.05, -1.05, 0.4, 0.12, '#c9b48a', 9);
+    P.box(0.07, 0.9, 0.07, -0.62, 0.9, 0.02, '#5a3a2a', [0, 0, -0.5]); P.ball(0.13, -0.42, 0.98, 0.12, c[1] || c[0], null, { glow: 1.2 });
+    if (raiders) {
+      P.box(0.1, 2.7, 0.1, -1.3, 0, -0.35, '#5a3a2a', [0, 0, 0.06]); P.poly([[0, 0], [1.0, -0.12], [0.72, -0.36], [1.02, -0.6], [0, -0.74]], 0.04, '#7a1f2c', -1.38, 2.62, -0.3); P.poly([[0, 0.16], [0.14, 0], [0, -0.16], [-0.14, 0]], 0.03, c[0], -1.0, 2.27, -0.25, null, { ink: false, glow: 1.1 });
+      [0.14, -0.14].forEach(function (t) { P.box(0.62, 0.09, 0.05, 1.2, 0.56, 0.0, '#6b4a34', [0, 0, t * 3]); });
+    } else {
+      P.can(0.5, 0.36, 0.16, 1.5, 0, 0.42, '#d9b45e', 9); P.can(0.36, 0.3, 0.05, 1.5, 0.12, 0.42, '#b88f42', 9, null, { ink: false });
+      [[-0.12, 0], [0.13, 0.06], [0.0, -0.13]].forEach(function (q, k) { P.ball(0.12, 1.5 + q[0], 0.23, 0.42 + q[1], k ? '#fff6e0' : c[0], [0.85, 1.15, 0.85], { fine: 1 }); });
+      [[-0.35, 0.5], [-0.15, 0.68], [0.1, 0.54]].forEach(function (q) { P.can(0.07, 0.07, 0.015, q[0], 0.02, q[1], '#7a5f3c', 6, null, { ink: false }); });
+    }
+  }
+  if (root.CampaignWayside && root.CampaignWayside.DRAW) { root.CampaignWayside.DRAW.hovel = hovel; root.CampaignWayside.DRAW.camp = camp; root.CampaignWayside.DRAW.spring = spring; }
 
   /** What a camp or well adds in 3D besides its card: light, and for a well the element rising out of it. x, z are tiles. */
   function dress(world, p, x, z) {
     var bits = String(p.to || '').split('-'), c = glow(bits[0]), awake = bits[1] === 'awake';
+    if (p.kind === 'hovel') { world.lampSpots.push({ x: x - 0.4, y: 1.1, z: z + 0.7, color: c[1] || c[0], i: 0.8, d: 5 }); return; }
     if (p.kind === 'camp') { world.lampSpots.push({ x: x, y: 1.1, z: z + 1.1, color: c[0], i: 0.9, d: 6 }); return; }
     if (p.kind !== 'spring') return;
     world.lampSpots.push({ x: x, y: 1.6, z: z + 0.5, color: c[0], i: awake ? 1.5 : 0.45, d: awake ? 8 : 4 });

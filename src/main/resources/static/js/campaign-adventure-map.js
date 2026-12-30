@@ -16,11 +16,12 @@
   const BOB_COLUMNS = { down: 0, up: 1, left: 2, right: 3 };
   const cleanBobFrames = new WeakMap();
   const SCENERY = '/img/campaign/overworld/';
+  // rival: where the realm's squire stands, on the road itself, so nobody walks round them (SENTRY_R).
   const ROADS = [
-    { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 2500, y: 320, rival: [2390, 700] },
-    { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 330, y: 2100, rival: [1000, 2090] },
-    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 4670, y: 2100, rival: [3950, 2100] },
-    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 4200, y: 3520, rival: [3640, 3440] }
+    { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 2500, y: 320, rival: [2470, 700] },
+    { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 330, y: 2100, rival: [1000, 2140] },
+    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 4670, y: 2100, rival: [3950, 2150] },
+    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 4200, y: 3520, rival: [3600, 3500] }
   ];
   const PALETTES = {
     city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],
@@ -517,13 +518,17 @@
     return list;
   }
 
+  // Where Bob first stands: well inside, by the square. The gate's reach is 100 px, and a start within it put "The
+  // Wildlands" under the very thumb that had just pressed "Enter the city".
+  const SANCTUARY_START = [720, 700], SANCTUARY_GATE = [720, 808];
+
   function sanctuary(run) {
     const gate = { ...prop(720, 996, 'sanctuary-gate', 394, 180), passage: 64 };
     const knights = (run.cityKnights || []).filter(id => CITY_KNIGHT_SPOTS[id])
       .map(id => trainer(CITY_KNIGHT_SPOTS[id][0], CITY_KNIGHT_SPOTS[id][1], CITY_KNIGHT_SPOTS[id][2], 'city-knight', { person: id }));
     return {
       id: 'sanctuary', name: 'Sanctuary City', palette: 'city', width: 1440, height: 1120,
-      spawn: [720, 905], citizens: SANCTUARY_TOWNSFOLK,
+      spawn: SANCTUARY_START, citizens: SANCTUARY_TOWNSFOLK,
       // City wall (map px): from the south gate's posts, round the sides and across the back.
       walls: { x0: 30, y0: -40, x1: 1410, y1: 972, gate: [720, 118] },
       actors: [
@@ -578,6 +583,13 @@
     ['v-meadow-0', 1620, 3440], ['v-meadow-1', 3420, 2680], ['v-meadow-2', 1520, 1130],
     ['v-road-0', 2560, 3500], ['v-road-1', 1800, 2200], ['v-road-2', 3300, 2150], ['v-road-3', 2560, 1900], ['v-road-4', 3000, 1300]
   ];
+
+  /** The squires on the Wildlands roads: crossing in front of one is a fight, so each circle covers the whole road there. */
+  const SENTRY_R = 130;
+  function sentries(actors) {
+    return actors.filter(a => a.act === 'road-rival' || a.act === 'spar-rival')
+      .map(a => ({ id: 'squire-' + (a.landId || a.act), x: a.x, y: a.y, r: a.act === 'spar-rival' ? 150 : SENTRY_R, actor: a }));
+  }
 
   function challengerActors(run) {
     return (run.challengers || []).flatMap(c => c.members.map(member =>
@@ -659,7 +671,7 @@
           'villager', { person: tree, sprite: VILLAGER_VISUALS[tree] }));
       return {
         id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, challengerActors(run), wilds, window.CampaignSpots.wellActors(run)),
-        ambushes: window.CampaignSpots.ambushes(run), sights: window.CampaignSpots.sights({ id }, run.sights),
+        ambushes: window.CampaignSpots.ambushes(run), sentries: sentries(entrants), sights: window.CampaignSpots.sights({ id }, run.sights),
         roads: WILD_ROADS,
         lanes: CampaignRooms.villages.map(v => v.lane.map(([x, y], i, all) => {
           // drawn over the road, so it stops at the road's edge; the 3D ground merges the two by itself
@@ -999,12 +1011,18 @@
     /** How far Bob is from the whole of a place, not only its front step. The 3D view knows how big each one is. */
     sideReach() { return Infinity; }
 
-    /** A raider's post, in a cave or out in the Wildlands: reaching it springs them, every time (the page runs the fight). */
+    /** A raider's post or a squire on the road: reaching one starts the fight, every time (the page runs it). */
     checkAmbush() {
+      const squire = this.area.sentries && window.CampaignSpots.sprung(this.ambushArmed, this.area.sentries, this.player.x, this.player.y);
+      if (squire) {
+        const met = this.onInteract(squire.actor.act, squire.actor);
+        if (met === false) this.ambushArmed[squire.id] = true;
+        return met !== false;
+      }
       const zone = this.area.ambushes && window.CampaignSpots.sprung(this.ambushArmed, this.area.ambushes, this.player.x, this.player.y);
       if (!zone) return false;
       const started = this.onInteract('cave-ambush', { act: 'cave-ambush', label: zone.cave ? 'Cave raider' : 'Raider', x: zone.x, y: zone.y,
-        ambushPoint: zone.cave ? null : zone.id, beaten: zone.beaten });
+        ambushPoint: zone.cave || zone.inside ? null : zone.id, beaten: zone.beaten });
       if (started === false) this.ambushArmed[zone.id] = true;   // the page was busy: this visit still counts as unmet
       return started !== false;
     }
@@ -1633,5 +1651,7 @@
   // Where the doors stand, for the paper map's regional pages: the server names a town's rooms only while Bob is in it.
   AdventureMap.doorPlan = { services, cityLots, sanctuary: SANCTUARY_DOORS, atlasCenter };
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
+  AdventureMap.sanctuaryGate = { x: SANCTUARY_GATE[0], y: SANCTUARY_GATE[1], atlas: 1 };
+  AdventureMap.sentryReach = SENTRY_R;
   window.CampaignAdventureMap = AdventureMap;
 })();

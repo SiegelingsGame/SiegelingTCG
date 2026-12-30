@@ -7,7 +7,7 @@ const origin = process.env.CAMPAIGN_TEST_URL || 'http://127.0.0.1:8789';
 const serverRooms = require('./campaign-server-rooms.cjs');
 const names = { fire: 'Emberfall', ice: 'Frostveil', wind: 'Zephyr Reach', earth: 'Rootwild', water: 'Tideglass', electric: 'Stormspire',
   metal: 'Ironhold', poison: 'Venomfen', light: 'Dawnhaven', shadow: 'Gloamwood', psychic: 'Dreamfold', undead: 'Hollow March' };
-const lands = Object.keys(names), core = ['fire', 'ice', 'wind', 'earth'], caves = ['hollow-gaze', 'cinder-maw', 'frozen-gullet', 'mossroot', 'whisper-hollow'];
+const lands = Object.keys(names), core = ['fire', 'ice', 'wind', 'earth'], caves = ['hollow-gaze', 'cinder-maw', 'frozen-gullet', 'mossroot', 'whisper-hollow', 'tidewell', 'ironvein', 'thunderburrow', 'mirefall', 'dawnlit'];
 const places = ['sanctuary', 'wildlands', ...lands, ...caves], STORE = 'sieglingsCampaignWalked:local-map';
 
 function makeRun({ unlocked = lands, ...rest } = {}) {
@@ -207,7 +207,7 @@ const checks = {
     for (const id of lands) { await lay(t, makeRun({ maps: [id] }), id); assert.deepEqual((await t.spots()).slice().sort(), ['Shop', 'Roadside Trader', 'Siegeling Broker', 'The Wildlands', 'House', 'Zztemple ' + id, names[id]].sort(), id); }
     await lay(t, makeRun({ maps: ['wildlands'] }), 'wildlands');
     const kinds = await t.page.evaluate(() => CampaignLocalMap.model().spots.reduce((n, s) => { n[s.kind] = (n[s.kind] || 0) + 1; return n; }, {}));
-    assert.deepEqual([kinds.cave, kinds.sign, kinds.realm, kinds.sanctuary, kinds.village, kinds.signpost], [5, 5, undefined, undefined, 12, 1]); assert.ok(kinds.meadow >= 3);
+    assert.deepEqual([kinds.cave, kinds.sign, kinds.realm, kinds.sanctuary, kinds.village, kinds.signpost], [10, 5, undefined, undefined, 12, 1]); assert.equal(kinds.hovel, 8); assert.ok(kinds.meadow >= 3);
     for (const id of caves) {
       const C = await t.page.evaluate(id => CampaignRooms.caveLayout(id), id), draw = async loot => { await lay(t, makeRun({ maps: [id], lootedChests: loot }), id); return [await t.spots(), await patch(t, C.chests[1].x, C.chests[1].y, 8)]; };
       const [shut, a] = await draw([]), [open, z] = await draw([C.chests[1].id]);

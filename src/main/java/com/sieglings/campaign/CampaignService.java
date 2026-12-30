@@ -619,13 +619,13 @@ public class CampaignService {
     public CampaignRun startWild(String token, String leadCardId, String area) {
         CampaignRun run = require(token);
         synchronized (run) {
-            String caveLand = CampaignPlaces.caveLand(run.interior);
-            if (run.interior != null && caveLand == null) throw new IllegalArgumentException("Leave the room before starting an encounter.");
+            String denLand = CampaignPlaces.denLand(run.interior);
+            if (run.interior != null && !CampaignPlaces.wildInside(run.interior)) throw new IllegalArgumentException("Leave the room before starting an encounter.");
             settleArenaIfNeeded(run);
             requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
             String fightArea = area == null || area.isBlank() ? run.area : area.trim().toLowerCase();
             // Inside a cave the roamers come from the cave's own element, even if that Land is not open yet.
-            String poolArea = caveLand != null ? caveLand : fightArea;
+            String poolArea = denLand != null ? denLand : fightArea;
             if (leadCardId != null && !leadCardId.isBlank() && !wildPoolIds(run, poolArea).contains(leadCardId)) {
                 throw new IllegalArgumentException("That Siegeling does not roam here.");
             }
@@ -959,13 +959,13 @@ public class CampaignService {
                 battleLandId = roadLandId;
             } else if (kind == ArenaKind.AMBUSH) {
                 requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
-                String caveLand = CampaignPlaces.caveLand(run.interior);
+                String denLand = CampaignPlaces.denLand(run.interior);
                 // A cave's raider, or one who springs out on the open Wildlands (who prefers an Arena duel).
-                if (!"wildlands".equals(run.area) || (run.interior != null && caveLand == null)) {
+                if (!"wildlands".equals(run.area) || (run.interior != null && !CampaignPlaces.raidersInside(run.interior))) {
                     throw new IllegalArgumentException("Nobody ambushes you here.");
                 }
                 // A beaten raider comes back: every visit to their post is another fight, for less loot (raiderHaul).
-                battleLandId = raiderLand(run, caveLand, ambushPoint).id();
+                battleLandId = raiderLand(run, denLand, ambushPoint).id();
             } else if (kind == ArenaKind.AKHAR) {
                 requirePhase(run, Phase.AKHAR_READY, Phase.WORLD, Phase.LAND, Phase.RALLY);
                 if (!akharOpen(run)) {
@@ -1346,7 +1346,7 @@ public class CampaignService {
             journal(run, "story", lore != null ? lore : "The way into the " + temple + " is open.");
         } else if (kind == ArenaKind.AMBUSH) {
             boolean newCave = haul == RaiderHaul.FIRST_CAVE;
-            boolean inCave = run.interior != null;
+            boolean inCave = CampaignPlaces.isCave(run.interior);
             run.lastMessage = "You drove off the " + (inCave ? "cave " : "") + "raider and took "
                     + (repeat ? REPEAT_RAIDER_GOLD : haul == RaiderHaul.FIRST_CAMP ? 20 : 25) + " gold." + trainingNote(run, newCave);
             journal(run, "rival", (inCave ? "Beat a trainer who ambushed you in a Wildlands cave."
@@ -1533,15 +1533,16 @@ public class CampaignService {
     /** Marks the raider's post as beaten and says what this win is worth. Call once per win. */
     private static RaiderHaul raiderHaul(CampaignRun run, String ambushPoint) {
         if (CampaignPlaces.isCave(run.interior)) return run.ambushCleared.add(run.interior) ? RaiderHaul.FIRST_CAVE : RaiderHaul.REPEAT;
+        if (CampaignPlaces.isHovel(run.interior)) ambushPoint = run.interior;   // a hovel is a camp with a roof
         if (ambushPoint != null) return run.ambushPointsBeaten.add(ambushPoint) ? RaiderHaul.FIRST_CAMP : RaiderHaul.REPEAT;
         return RaiderHaul.ROAMING;
     }
 
     /** The Land a raider's team comes from: their cave's, their camp's, or one Bob knows. A camp stands only outdoors. */
-    private SiegeLand raiderLand(CampaignRun run, String caveLand, String ambushPoint) {
-        if (ambushPoint == null) return caveLand != null ? SiegeLand.byId(caveLand) : landFor(run, run.area, null);
+    private SiegeLand raiderLand(CampaignRun run, String denLand, String ambushPoint) {
+        if (ambushPoint == null) return denLand != null ? SiegeLand.byId(denLand) : landFor(run, run.area, null);
         SiegeLand camp = SiegeLand.byId(CampaignPlaces.ambushLand(ambushPoint));
-        if (camp == null || caveLand != null) throw new IllegalArgumentException("No raiders camp here.");
+        if (camp == null || denLand != null) throw new IllegalArgumentException("No raiders camp here.");
         return camp;
     }
 
@@ -1550,11 +1551,11 @@ public class CampaignService {
         synchronized (run) {
             settleArenaIfNeeded(run);
             requirePhase(run, Phase.WORLD, Phase.LAND, Phase.RALLY, Phase.AKHAR_READY);
-            String caveLand = CampaignPlaces.caveLand(run.interior);
-            if (!"wildlands".equals(run.area) || (run.interior != null && caveLand == null)) {
+            String denLand = CampaignPlaces.denLand(run.interior);
+            if (!"wildlands".equals(run.area) || (run.interior != null && !CampaignPlaces.raidersInside(run.interior))) {
                 throw new IllegalArgumentException("No raiders lurk here.");
             }
-            SiegeLand land = raiderLand(run, caveLand, ambushPoint);
+            SiegeLand land = raiderLand(run, denLand, ambushPoint);
             TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
                     .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
             List<String> partyIds = run.squadInOrder();
@@ -2661,6 +2662,7 @@ public class CampaignService {
         m.put("lastMessage", run.lastMessage);
         m.put("currentLandId", run.currentLandId);
         m.put("cityKnights", new ArrayList<>(run.cityKnights));
+        m.put("cityKnightsTotal", CITY_KNIGHTS.size());
         m.put("story", storyView(run));
         m.put("roster", new ArrayList<>(run.roster));
         m.put("arenaPreset", new ArrayList<>(run.arenaPreset));
@@ -2749,10 +2751,10 @@ public class CampaignService {
             wilds.put(area, rows);
         }
         // Inside a cave: the wild Siegelings of the cave's element, whose Land need not be open yet.
-        String caveLand = CampaignPlaces.caveLand(run.interior);
-        if (caveLand != null) {
+        String denLand = CampaignPlaces.denLand(run.interior);
+        if (CampaignPlaces.wildInside(run.interior)) {
             List<Map<String, Object>> rows = new ArrayList<>();
-            for (String id : roamers(run, caveLand)) {
+            for (String id : roamers(run, denLand)) {
                 cardDefs.findCardCopy(id).ifPresent(c -> {
                     Map<String, Object> row = cardRow(c);
                     row.put("caught", run.roster.contains(id));

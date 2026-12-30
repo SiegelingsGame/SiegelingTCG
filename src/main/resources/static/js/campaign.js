@@ -534,6 +534,9 @@
       flat: function () { return !(state.overworld && state.overworld.hd); },
       travel: function (id) {
         if (state.busy) return Promise.reject(new Error('One moment, then try again.'));
+        // The foil's fight is on the way out of the city, by road or by map.
+        var tale = state.run.story || {};
+        if (tale.sparOpen && state.run.area === 'sanctuary' && !isHub(id)) return Promise.reject(new Error((tale.foil || 'A squire') + ' is waiting outside the south gate. Go to the Wildlands first.'));
         state.busy = true;
         // Realms go through enter-land only: /area takes a realm id without checking its seal.
         return (isHub(id) ? requestArea(id) : requestLand(id)).finally(function () { state.busy = false; });
@@ -592,6 +595,16 @@
     return { id: null, text: 'Earn the four core Sigils (' + held + '/4). Choose your next realm.' };
   }
 
+  /**
+   * The side goal of the first visit to Sanctuary City: the four Knights are about town until Bob leaves (the server lets
+   * the rest go then). Nothing waits on it. { met, of, text }, or null.
+   */
+  function knightsToFind(run) {
+    var left = (run.cityKnights || []).length, of = run.cityKnightsTotal || 4;
+    if (!left || run.area !== 'sanctuary') return null;
+    return { met: of - left, of: of, text: 'They are about Sanctuary City until you leave: one by the Arena, three in the shops (' + (of - left) + '/' + of + ').' };
+  }
+
   /** The opening quest in words, shared by the Quests tray and the world map. */
   function openingText(run, op, opLand) {
     var target = op.rallyTarget || 2, have = Math.min(openingRallied(run, op), target);
@@ -623,9 +636,9 @@
 
   function startArena(body) {
     coverBattle('arena', body && body.label);
-    return api('/api/campaign/arena/start', { method: 'POST', body: body }).then(function (data) {
+    return api('/api/campaign/arena/start', { method: 'POST', body: Object.assign({}, body, { stand: undefined }) }).then(function (data) {
       if (!data.soloToken) throw new Error('No battle token.');
-      rememberBattleLocation();
+      rememberBattleLocation('', body && body.stand);
       goToArena(data.soloToken);
     }).catch(function (e) { uncoverBattle(); throw e; });
   }
@@ -633,13 +646,14 @@
   var BATTLE_LOCATION_KEY = 'sieglingsAdventureBattleLocation';
 
   // kind: 'spar' for the foil's friendly Siege, whose return reopens the talk with the foil (sparReturn).
-  function rememberBattleLocation(kind) {
+  // stand: where he should be put down instead of where he stands now.
+  function rememberBattleLocation(kind, stand) {
     var ow = state.overworld;
     if (!ow) return;
     var position = ow.snapshot();
     try {
       sessionStorage.setItem(BATTLE_LOCATION_KEY, JSON.stringify({
-        token: state.run.token, area: position.area, player: position.player, kind: kind || '', at: Date.now()
+        token: state.run.token, area: position.area, player: stand || position.player, kind: kind || '', at: Date.now()
       }));
     } catch (e) {}
   }
@@ -765,7 +779,8 @@
   function arriveInArea(area, run) {
     var from = state.run.area;
     var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
-    state.arrival = area === 'wildlands' ? gates[from] : null;
+    // Back through Sanctuary's gate he stands inside it, out of its reach; the first arrival uses the map's own start.
+    state.arrival = area === 'wildlands' ? gates[from] : area === 'sanctuary' && from !== 'sanctuary' ? window.CampaignAdventureMap.sanctuaryGate : null;
     state.gateExit = area === 'wildlands' && from === 'sanctuary';
     applyRun(run);
   }
@@ -901,13 +916,15 @@
         partner: partner ? partner.name : '', followup: partner ? partner.line : '',
         cleared: c.cleared, firstSolo: !partner && !c.cleared, repeatSolo: !partner && c.cleared });
     } else if (act === 'road-rival') {
-      var fightRival = function () { openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label); };
+      var fightRival = function () { openPreBattle({ kind: 'rival', roadLandId: actor.landId, stand: standBack(actor) }, actor.label); };
       var story = window.CampaignStory, rival = story && story.RIVALS[actor.person];
       if (!rival) { fightRival(); return; }
+      if (metSquire(rival.id)) { squareUp(actor, 'road-' + rival.id, fightRival); return; }
       // A first chat with the rival squire; "Let's battle!" starts the road duel.
       var foil = story.foilFor(state.run && state.run.starterElement), tale = (state.run && state.run.story) || {};
       talkTo('road-' + rival.id, actor, fightRival, { starter: starterName(state.run && state.run.starterId), foil: !!(foil && foil.id === rival.id),
-        sparred: !!tale.sparDone && !(foil && foil.id === rival.id), foilName: tale.foil || '' });
+        sparred: !!tale.sparDone && !(foil && foil.id === rival.id), foilName: tale.foil || '' },
+        function (act) { if (act !== 'battle') squareUp(actor, 'road-' + rival.id, fightRival); });
     } else if (act === 'spar-rival') {
       talkToFoil(actor);
     } else if (act === 'knighted') {
@@ -953,7 +970,9 @@
 
   /** The foil at the Sanctuary gate: a friendly chat, then "Ready!" starts Bob's first battle, a Siege. */
   function talkToFoil(actor) {
-    talkTo('spar-' + actor.person, actor, startSpar, { starter: starterName(state.run && state.run.starterId) });
+    if (metSquire(actor.person)) { squareUp(actor, 'spar-' + actor.person, startSpar); return; }
+    talkTo('spar-' + actor.person, actor, startSpar, { starter: starterName(state.run && state.run.starterId) },
+      function (act) { if (act !== 'battle') squareUp(actor, 'spar-' + actor.person, startSpar); });
   }
 
   function startSpar() {
@@ -974,31 +993,50 @@
     });
   }
 
-  /** Walking out of the Sanctuary gate while the foil waits there: they call Bob over (once per visit to the page). */
+  /** The short way to a squire's fight, for one Bob has met. Escape shuts any talk, so this one simply starts again. */
+  function squareUp(actor, tree, fight) {
+    var t = window.CampaignDialogue && window.CampaignDialogue.trees[tree];
+    talkTo('squire-again', actor, fight, { speaker: t && t.speaker, role: t && t.role }, function (act) { if (act !== 'battle') squareUp(actor, tree, fight); });
+  }
+  /** Whether Bob has already heard this squire's whole hello in this campaign; asking counts as hearing it. */
+  function metSquire(id) {
+    try {
+      var key = 'sieglingsSquiresMet', all = JSON.parse(sessionStorage.getItem(key) || '{}'), k = state.run.token + ':' + id, met = !!all[k];
+      if (!met) { all[k] = 1; sessionStorage.setItem(key, JSON.stringify(all)); }
+      return met;
+    } catch (e) { return false; }
+  }
+  /** Where Bob stands after a road duel: on the side he came from, just out of the squire's sight, so a loss does not carry him past. */
+  function standBack(actor) {
+    var ow = state.overworld, p = ow.player, d = Math.hypot(p.x - actor.x, p.y - actor.y) || 1, far = window.CampaignAdventureMap.sentryReach + 70;
+    return { x: actor.x + (p.x - actor.x) / d * far, y: actor.y + (p.y - actor.y) / d * far, facing: p.facing, atlas: 1 };
+  }
+
+  /** Walking out of the Sanctuary gate while the foil waits there: they stop Bob, on every way out until they are beaten. */
   function greetFoilAtGate() {
     var story = state.run && state.run.story, ow = state.overworld;
-    if (!story || !story.sparOpen || state.foilGreeted || !ow || !ow.area) return;
+    if (!story || !story.sparOpen || !ow || !ow.area) return;
     var foil = (ow.area.actors || []).filter(function (a) { return a.act === 'spar-rival'; })[0];
     if (!foil) return;
-    state.foilGreeted = true;
     ow.setBanner(foil.label + ': “Hey! Bob! Over here!”');
-    setTimeout(function () {
-      if (state.busy || menuOpen() || document.body.dataset.screen !== 'world' || (state.run && state.run.area) !== 'wildlands') return;
-      if (ow.clearInput) ow.clearInput();
+    if (ow.clearInput) ow.clearInput();
+    setOverworldActive(false);   // nobody walks off while being called
+    setTimeout(function call() {
+      if (document.body.dataset.screen !== 'world' || (state.run && state.run.area) !== 'wildlands') return;
+      if (state.busy || menuOpen() || mapOpen()) { setTimeout(call, 400); return; }
       talkToFoil(foil);
-    }, 1400);
+    }, 900);
   }
 
   /**
    * Back from the foil's friendly Siege: Bob is still at the gate, talking to them. The foil's own words come from the
-   * server (finishSpar's lastMessage); a loss offers a rematch on the spot.
+   * server (finishSpar's lastMessage). A loss offers a rematch or the way back inside: the road stays shut until they are beaten.
    */
   function sparReturn(run) {
     if (!state.sparReturn) return false;
     state.sparReturn = false;
     var story = run.story || {}, S = window.CampaignStory, foil = S && S.rivalByName(story.foil);
     if (!foil || run.area !== 'wildlands' || run.interior) return false;
-    state.foilGreeted = true;   // already talking: the gate's own hello stays quiet
     var won = !!story.sparDone, name = story.foil;
     var line = run.lastMessage && run.lastMessage.indexOf(name) === 0 ? run.lastMessage
       : (won ? name + ' grins. “You can really fight!”' : name + ' helps you up. “Again whenever you are ready.”');
@@ -1007,7 +1045,8 @@
     if (state.overworld && state.overworld.hideSay) state.overworld.hideSay();
     var D = window.CampaignDialogue, sparTree = D && D.trees['spar-' + foil.id];
     talkTo('spar-after', { person: foil.id }, won ? null : startSpar,
-      { speaker: name, role: (sparTree && sparTree.role) || 'Squire', line: line, won: won, lost: !won });
+      { speaker: name, role: (sparTree && sparTree.role) || 'Squire', line: line, won: won, lost: !won },
+      function (act) { if (!won && act !== 'battle') busy(function () { return walkToArea('sanctuary'); }); });
     return true;
   }
 
@@ -1520,6 +1559,7 @@
       api('/api/campaign/city-knight', { method: 'POST', body: { knightId: id } }).then(function (run) {
         // Keep the scene as it is (the Knight is already walking away); the next load leaves them out.
         state.run = run;
+        if (ow && ow.root) renderHudGoal(ow.root, run);
         if (ow && ow.setBanner && run.lastMessage) ow.setBanner(run.lastMessage);
       }).catch(function (e) { toast(e.message); });
     });
@@ -1610,6 +1650,7 @@
           if (near.act === 'temple') label = !near.altar ? 'Enter temple' : near.done ? 'Look at altar' : 'Begin trial';
           else if (near.act === 'temple-shut') label = 'Try the doors';
           else if (hole && hole.cave) label = 'Enter cave';
+          else if (hole && hole.hovel) label = 'Enter hovel';
           setFlank(right, ACT_ICONS[near.act] || '\u25C8', label,
             { gold: !near.disabled, live: true, aria: state.actText });
         } else {
@@ -1710,6 +1751,19 @@
     pill.setAttribute('data-el', (track && track.el) || 'NEUTRAL');
   }
 
+  /** The side goal, one line under the location pill while it is open; a tap opens the Quests tray. */
+  function renderHudGoal(root, run) {
+    var goal = knightsToFind(run), el = root.querySelector('.cm-hud-goal');
+    if (!goal) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button'; el.className = 'cm-hud-goal';
+      el.addEventListener('click', function () { if (!state.busy) openMenu('journal'); });
+      var top = root.querySelector('.cm-hud-top') || root; top.insertBefore(el, top.querySelector('.cm-hud-party'));
+    }
+    el.innerHTML = '<i>Optional</i> Find the Knights <b>' + goal.met + '/' + goal.of + '</b>';
+  }
+
   /** Party cards under the location pill: the three SiegeSquad Siegelings with element colour and HP. */
   function renderHudParty(run) {
     var ow = state.overworld, root = ow && ow.root;
@@ -1717,6 +1771,7 @@
     var box = root.querySelector('.cm-hud-party');
     // Party cards sit in the HUD column under the location bar, so a long message pushes them down instead of overlapping.
     if (!box) { box = document.createElement('div'); box.className = 'cm-hud-party'; (root.querySelector('.cm-hud-top') || root).appendChild(box); }
+    renderHudGoal(root, run);
     renderHudMusic(root);
     var ids = (run.siegeSquad || []).filter(Boolean).slice(0, 3);
     box.hidden = !ids.length || !!run.interior;
@@ -2304,6 +2359,7 @@
       else intro.src = battle.intro;
     }
     $('cmPresetSave').textContent = battle ? 'Fight!' : 'Save ArenaTeam';
+    $('cmPresetBack').style.visibility = battle && battle.kind === 'rival' && battle.roadLandId ? 'hidden' : '';   // a squire on the road is not walked away from
     show('preset');
     requestAnimationFrame(function () { requestAnimationFrame(drawLinks); });   // links need the shown board's size
   }
@@ -2872,6 +2928,8 @@
       quests.push({ main: true, done: !!opLand.rallied, title: op.knight + '’s invitation', text: opText, el: op.element,
         pct: opLand.rallied ? 1 : (have / target + (opLand.rivalCleared ? 1 : 0)) / 3 });
     }
+    var knights = knightsToFind(run);
+    if (knights) quests.push({ title: 'Find the Knights (optional)', text: knights.text, pct: knights.met / knights.of });
     quests.push({ main: true, done: run.phase === 'VICTORY', title: 'Rally of the Realms',
       text: run.phase === 'VICTORY' ? 'Raidlord Akhar has fallen.' : run.akharUnlocked ? 'Challenge Raidlord Akhar from the Sanctuary.'
         : 'Beat Glacia, Tweeg, Pyla and Airek, then defeat the Legendary in each of their temples (' + sigilsHeld + '/' + sigNeed + ' Legendaries).',

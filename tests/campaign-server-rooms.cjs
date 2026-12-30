@@ -1,9 +1,10 @@
-// The `rooms` of a run exactly as CampaignPlaces.roomsView sends them: the three Sanctuary rooms, the five caves and the twelve
+// The `rooms` of a run exactly as CampaignPlaces.roomsView sends them: the three Sanctuary rooms, the ten caves, the eight hovels and the twelve
 // hamlets always, plus the four doors of the town Bob is in. Checks and screenshots use this, so a page is never laid out with
 // fewer places than a player sees.
 const fixed = [['provisions', 'sanctuary', 'Sunleaf Provisions', 'Mira', [['vital-seed', 12], ['swift-feather', 16]]], ['forge', 'sanctuary', 'Ember & Anvil', 'Smith Rowan', [['oak-charm', 10], ['ironbark-plate', 30]]],
   ['lodge', 'sanctuary', 'Scout Lodge', 'Scout Iona', []], ['hollow-gaze', 'wildlands', 'Hollow Gaze Cave', '', []], ['cinder-maw', 'wildlands', 'Cinder Maw', '', []], ['frozen-gullet', 'wildlands', 'Frozen Gullet', '', []],
   ['mossroot', 'wildlands', 'Mossroot Cavern', '', []], ['whisper-hollow', 'wildlands', 'Whisper Hollow', '', []],
+  ...[['tidewell', 'Tidewell Grotto'], ['ironvein', 'Ironvein Dig'], ['thunderburrow', 'Thunder Burrow'], ['mirefall', 'Mirefall Sink'], ['dawnlit', 'Dawnlit Hollow'], ['charcoal-hovel', 'Charcoal Burner’s Hovel'], ['trapper-hovel', 'Trapper’s Hovel'], ['goatherd-hovel', 'Goatherd’s Hovel'], ['woodcutter-hovel', 'Woodcutter’s Hovel'], ['forager-hovel', 'Forager’s Hovel'], ['kitemaker-hovel', 'Kitemaker’s Hovel'], ['ferryman-hovel', 'Ferryman’s Hovel'], ['potter-hovel', 'Potter’s Hovel']].map(([id, name]) => [id, 'wildlands', name, '', []]),
   ...[['dewmoor', 'Dewmoor'], ['fernhollow', 'Fernhollow'], ['crossgate', 'Crossgate Stop'], ['windrow', 'Windrow'], ['pinecrest', 'Pinecrest'], ['ashgrove', 'Ashgrove'], ['tinker', 'Tinker Wagons'], ['harrow', 'Harrow Rest'],
     ['mossbank', 'Mossbank'], ['galemoor', 'Galemoor'], ['cinderrest', 'Cinder Rest'], ['frostpine', 'Frostpine']].map(([id, name]) => [id, 'wildlands', name, 'Host', [['vital-seed', 12], ['oak-charm', 10]]])];
 const row = ([id, area, name, keeper, stock, kind = '']) => ({ id, area, name, keeper, kind, stock: stock.map(([itemId, price]) => ({ itemId, price })) });

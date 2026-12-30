@@ -413,6 +413,41 @@ class CampaignServiceTest {
     }
 
     @Test
+    void raidersInAHovelPayInFullOnceAndAreNoTraining() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.outerKnightId = "outer-knight";
+        run.squireSworn = true;
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "trapper-hovel");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startWild(run.token), "raiders live here, not Siegelings");
+
+        int gold = run.gold;
+        raiderSiege(run, null, true);
+        int first = run.gold - gold;
+        assertTrue(first > CampaignService.REPEAT_RAIDER_GOLD, "the first win pays as a camp does");
+        assertEquals(Set.of("trapper-hovel"), run.ambushPointsBeaten);
+        assertTrue(run.ambushCleared.isEmpty(), "a hovel is not one of the training caves");
+        gold = run.gold;
+        raiderSiege(run, null, true);
+        assertEquals(gold + CampaignService.REPEAT_RAIDER_GOLD, run.gold);
+
+        gold = run.gold;
+        campaign.lootChest(run.token, "trapper-hovel-a");
+        assertEquals(gold + 18, run.gold);
+        assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "trapper-hovel-a"));
+    }
+
+    @Test
+    void aNestHovelHasWildSiegelingsAndNoRaiders() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "goatherd-hovel");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+        assertTrue(((Map<?, ?>) campaign.runView(run).get("wilds")).containsKey("cave"));
+        assertFalse(run.visitedAreas.contains("goatherd-hovel"), "it has no map of its own");
+    }
+
+    @Test
     void aCaveRaidersArenaRematchPaysLessToo() {
         CampaignRun run = runWith();
         campaign.setArea(run.token, "wildlands");

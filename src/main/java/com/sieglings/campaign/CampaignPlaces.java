@@ -92,7 +92,21 @@ final class CampaignPlaces {
             new Room("cinder-maw", "wildlands", "Cinder Maw", "", List.of()),
             new Room("frozen-gullet", "wildlands", "Frozen Gullet", "", List.of()),
             new Room("mossroot", "wildlands", "Mossroot Cavern", "", List.of()),
-            new Room("whisper-hollow", "wildlands", "Whisper Hollow", "", List.of())
+            new Room("whisper-hollow", "wildlands", "Whisper Hollow", "", List.of()),
+            new Room("tidewell", "wildlands", "Tidewell Grotto", "", List.of()),
+            new Room("ironvein", "wildlands", "Ironvein Dig", "", List.of()),
+            new Room("thunderburrow", "wildlands", "Thunder Burrow", "", List.of()),
+            new Room("mirefall", "wildlands", "Mirefall Sink", "", List.of()),
+            new Room("dawnlit", "wildlands", "Dawnlit Hollow", "", List.of()),
+            // Hovels off the roads: one room each, with a nest of wild Siegelings or raiders squatting in it.
+            new Room("charcoal-hovel", "wildlands", "Charcoal Burner’s Hovel", "", List.of()),
+            new Room("trapper-hovel", "wildlands", "Trapper’s Hovel", "", List.of()),
+            new Room("goatherd-hovel", "wildlands", "Goatherd’s Hovel", "", List.of()),
+            new Room("woodcutter-hovel", "wildlands", "Woodcutter’s Hovel", "", List.of()),
+            new Room("forager-hovel", "wildlands", "Forager’s Hovel", "", List.of()),
+            new Room("kitemaker-hovel", "wildlands", "Kitemaker’s Hovel", "", List.of()),
+            new Room("ferryman-hovel", "wildlands", "Ferryman’s Hovel", "", List.of()),
+            new Room("potter-hovel", "wildlands", "Potter’s Hovel", "", List.of())
     ), Stream.concat(VILLAGES.stream().map(Village::room), CITIES.stream().flatMap(City::rooms))).toList();
 
     /** Three chests per cave: two in side chambers and a richer one at the far end. */
@@ -111,13 +125,54 @@ final class CampaignPlaces {
             new Chest("mossroot-c", "mossroot", 25, "ironbark-plate"),
             new Chest("whisper-hollow-a", "whisper-hollow", 18, null),
             new Chest("whisper-hollow-b", "whisper-hollow", 0, "oak-charm"),
-            new Chest("whisper-hollow-c", "whisper-hollow", 40, "sigil-aegis")
+            new Chest("whisper-hollow-c", "whisper-hollow", 40, "sigil-aegis"),
+            new Chest("tidewell-a", "tidewell", 14, null),
+            new Chest("tidewell-b", "tidewell", 0, "vital-seed"),
+            new Chest("tidewell-c", "tidewell", 28, "heart-ember"),
+            new Chest("ironvein-a", "ironvein", 16, null),
+            new Chest("ironvein-b", "ironvein", 0, "oak-charm"),
+            new Chest("ironvein-c", "ironvein", 28, "ironbark-plate"),
+            new Chest("thunderburrow-a", "thunderburrow", 16, null),
+            new Chest("thunderburrow-b", "thunderburrow", 0, "swift-feather"),
+            new Chest("thunderburrow-c", "thunderburrow", 30, "gale-spur"),
+            new Chest("mirefall-a", "mirefall", 14, null),
+            new Chest("mirefall-b", "mirefall", 0, "vital-seed"),
+            new Chest("mirefall-c", "mirefall", 28, "heart-ember"),
+            new Chest("dawnlit-a", "dawnlit", 18, null),
+            new Chest("dawnlit-b", "dawnlit", 0, "oak-charm"),
+            new Chest("dawnlit-c", "dawnlit", 35, "sigil-aegis"),
+            // a hovel has one
+            new Chest("charcoal-hovel-a", "charcoal-hovel", 18, "heart-ember"),
+            new Chest("trapper-hovel-a", "trapper-hovel", 18, "ironbark-plate"),
+            new Chest("goatherd-hovel-a", "goatherd-hovel", 12, "swift-feather"),
+            new Chest("woodcutter-hovel-a", "woodcutter-hovel", 16, "oak-charm"),
+            new Chest("forager-hovel-a", "forager-hovel", 12, "vital-seed"),
+            new Chest("kitemaker-hovel-a", "kitemaker-hovel", 18, "gale-spur"),
+            new Chest("ferryman-hovel-a", "ferryman-hovel", 14, "vital-seed"),
+            new Chest("potter-hovel-a", "potter-hovel", 14, "oak-charm")
     );
 
     /** The element Land each cave belongs to: its wild Siegelings and its ambushing trainers draw from it. */
-    private static final Map<String, String> CAVE_LANDS = Map.of(
-            "hollow-gaze", "wind", "cinder-maw", "fire", "frozen-gullet", "ice",
-            "mossroot", "earth", "whisper-hollow", "wind");
+    private static final Map<String, String> CAVE_LANDS = Map.ofEntries(
+            Map.entry("hollow-gaze", "wind"), Map.entry("cinder-maw", "fire"), Map.entry("frozen-gullet", "ice"),
+            Map.entry("mossroot", "earth"), Map.entry("whisper-hollow", "wind"),
+            Map.entry("tidewell", "water"),
+            Map.entry("ironvein", "metal"),
+            Map.entry("thunderburrow", "electric"),
+            Map.entry("mirefall", "poison"),
+            Map.entry("dawnlit", "light"));
+    /** The hovels, and the element of what lives in each now. Not caves: they have no map and are no part of the Outer training. */
+    private static final Map<String, String> HOVEL_LANDS = Map.ofEntries(
+            Map.entry("charcoal-hovel", "fire"),
+            Map.entry("trapper-hovel", "ice"),
+            Map.entry("goatherd-hovel", "wind"),
+            Map.entry("woodcutter-hovel", "earth"),
+            Map.entry("forager-hovel", "earth"),
+            Map.entry("kitemaker-hovel", "wind"),
+            Map.entry("ferryman-hovel", "water"),
+            Map.entry("potter-hovel", "fire"));
+    /** The hovels raiders squat in; wild Siegelings nest in the others. */
+    private static final java.util.Set<String> RAIDER_HOVELS = java.util.Set.of("charcoal-hovel", "trapper-hovel", "woodcutter-hovel", "kitemaker-hovel");
 
     // Three lists the page draws and the server pays for. Where each stands is in campaign-spots.js and
     // campaign-wayside.js; CampaignSpotsTest reads those files, so neither side can add one the other does not know.
@@ -186,7 +241,7 @@ final class CampaignPlaces {
     private static final int TOWN_MAP = 10, CAVE_MAP = 15, WILDLANDS_MAP = 25;
 
     /**
-     * Who sells which map. Each realm's own shop has its town and the cave of its element. Two caves draw from Wind:
+     * Who sells which map. Each realm's own shop has its town and the cave of its element, if it has one. Two caves draw from Wind:
      * Zephyr Reach has Whisper Hollow, and Hollow Gaze, just outside the city gate, is at Sunleaf Provisions.
      * Hamlets, brokers and traders sell none.
      */
@@ -225,8 +280,26 @@ final class CampaignPlaces {
         return out;
     }
 
-    static String caveLand(String roomId) {
-        return roomId == null ? null : CAVE_LANDS.get(roomId);
+    static boolean isHovel(String id) {
+        return id != null && HOVEL_LANDS.containsKey(id);
+    }
+
+    static java.util.Set<String> caves() { return CAVE_LANDS.keySet(); }
+
+    static java.util.Set<String> hovels() { return HOVEL_LANDS.keySet(); }
+
+    /** The Land whose Siegelings live in a cave or hovel, and whose raiders hide there; null anywhere else. */
+    static String denLand(String roomId) {
+        return roomId == null ? null : CAVE_LANDS.getOrDefault(roomId, HOVEL_LANDS.get(roomId));
+    }
+
+    /** Whether raiders hold this place: every cave, and the hovels they have moved into. */
+    static boolean raidersInside(String roomId) {
+        return isCave(roomId) || roomId != null && RAIDER_HOVELS.contains(roomId);
+    }
+
+    static boolean wildInside(String roomId) {
+        return denLand(roomId) != null && !(roomId != null && RAIDER_HOVELS.contains(roomId));
     }
 
     static Chest chest(String id) {

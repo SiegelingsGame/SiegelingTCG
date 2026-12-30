@@ -1,5 +1,5 @@
 /**
- * The five Wildlands caves, for both views. A cave is one smooth outline (a winding passage, five chambers and the way
+ * The ten Wildlands caves, for both views. A cave is one smooth outline (a winding passage, five chambers and the way
  * out) measured by field(): how far a point lies inside the rock, in map px. The flat view and the 3D one draw their rock
  * from that measure and ask blocked() the same question of it, so neither can let Bob stand where the other would not.
  * The rock is stacked sheets of cut card, each set back from the one below.
@@ -18,7 +18,12 @@
     'cinder-maw': { sheets: ['#b0705a', '#8f5247', '#703d3a', '#532e30'], floor: '#a8826c', worn: '#c8a283', glow: '#ffa04a', glow2: '#5fc8b8', cut: '#f2cfae', sky: '#3c2226', mark: 'lava' },
     'frozen-gullet': { sheets: ['#c3dcee', '#97bbd8', '#6e97bd', '#4d7299'], floor: '#b4c9da', worn: '#d8e6ef', glow: '#a8ecff', glow2: '#ffc470', cut: '#ffffff', sky: '#33506e', mark: 'ice' },
     mossroot: { sheets: ['#93a862', '#728a4c', '#577040', '#405735'], floor: '#a3946c', worn: '#c2b186', glow: '#a4ff9a', glow2: '#ffb8d0', cut: '#e6ecc0', sky: '#2c3d28', mark: 'roots' },
-    'whisper-hollow': { sheets: ['#a68cc6', '#8569aa', '#684f8c', '#4d3a6e'], floor: '#a190b4', worn: '#c4b4d0', glow: '#e0a0ff', glow2: '#8fe0c8', cut: '#eadcf4', sky: '#382a52', mark: 'chimes' }
+    'whisper-hollow': { sheets: ['#a68cc6', '#8569aa', '#684f8c', '#4d3a6e'], floor: '#a190b4', worn: '#c4b4d0', glow: '#e0a0ff', glow2: '#8fe0c8', cut: '#eadcf4', sky: '#382a52', mark: 'chimes' },
+    tidewell: { sheets: ['#7fb8c4', '#5a96a8', '#41758c', '#2f556e'], floor: '#8fb0b0', worn: '#c4cfb8', glow: '#7aecff', glow2: '#ffc79a', cut: '#d8f2f0', sky: '#1f3f54', mark: 'shells' },
+    ironvein: { sheets: ['#a5a29c', '#827f7e', '#625f64', '#46444c'], floor: '#97908a', worn: '#b9ab98', glow: '#ffb050', glow2: '#a8d4f0', cut: '#e6e2d8', sky: '#2c2b33', mark: 'cogs' },
+    thunderburrow: { sheets: ['#8d92bc', '#6c70a2', '#525587', '#3b3d68'], floor: '#9292ae', worn: '#b9b5c2', glow: '#ffe650', glow2: '#8fc4ff', cut: '#dfe2f8', sky: '#282a50', mark: 'bolts' },
+    mirefall: { sheets: ['#a3a65e', '#7f8447', '#616838', '#484f2e'], floor: '#8f8a5e', worn: '#b3a877', glow: '#c6f55a', glow2: '#dc98f0', cut: '#e8e6ba', sky: '#2f3420', mark: 'bubbles' },
+    dawnlit: { sheets: ['#f0d898', '#d8b86c', '#b9934e', '#8f6c3c'], floor: '#d6bd88', worn: '#eedbae', glow: '#fff0a0', glow2: '#ffc06a', cut: '#fffae0', sky: '#6a4e2c', mark: 'suns' }
   };
 
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h; }
@@ -154,6 +159,14 @@
     chimes: function (P, L, x, z, r) { P.box(1.0, 0.07, 0.07, x, 2.05, z, '#5a4478'); [-0.46, 0.46].forEach(function (o) { P.box(0.07, 1.2, 0.07, x + o, 0.9, z, '#5a4478'); }); [0.62, 0.8, 0.5, 0.7].forEach(function (h, i) { P.can(0.055, 0.055, h, x - 0.3 + i * 0.2, 2.03 - h, z + 0.02, i % 2 ? L.glow2 : '#f0e2ff', 6, null, { glow: 0.85, ink: false }); }); }
   };
 
+  Object.assign(MARKS, {
+    shells: function (P, L, x, z, r) { P.poly([[-0.42, 0], [0.42, 0], [0.62, 0.44], [0.34, 0.8], [0, 0.92], [-0.34, 0.8], [-0.62, 0.44]], 0.16, r > 0.5 ? '#ffb8a0' : '#ffe2c0', x, 0.92, z); [-0.36, 0, 0.36].forEach(function (o) { P.box(0.05, 0.66, 0.04, x + o * 0.7, 0.98, z + 0.1, '#d0776a', [0, 0, -o * 0.8], { ink: false }); }); P.ball(0.12, x + 0.5, 1.0, z + 0.2, '#ffffff', null, { glow: 0.9 }); },
+    cogs: function (P, L, x, z, r) { P.can(0.46, 0.46, 0.13, x, 1.4, z, '#c08a4a', 12, [1.57, 0, 0]); for (var i = 0; i < 8; i++) { var a = i / 8 * 6.283; P.box(0.16, 0.16, 0.12, x + Math.cos(a) * 0.5, 1.34 + Math.sin(a) * 0.5, z + 0.06, '#c08a4a', [0, 0, a]); } P.can(0.17, 0.17, 0.05, x, 1.4, z + 0.13, '#ffcf70', 8, [1.57, 0, 0], { glow: 1.1, ink: false }); },
+    bolts: function (P, L, x, z, r) { P.poly([[0.1, 1.15 + r * 0.25], [-0.34, 0.5], [-0.06, 0.5], [-0.2, 0], [0.34, 0.66], [0.06, 0.66], [0.32, 1.15 + r * 0.25]], 0.1, '#ffe650', x, 0.9, z, null, { glow: 1.1 }); },
+    bubbles: function (P, L, x, z, r) { P.can(0.5, 0.36, 0.34, x, 0.92, z, '#5d6236', 9); P.can(0.38, 0.38, 0.03, x, 1.25, z, '#c6f55a', 9, null, { glow: 1.05, ink: false }); [[-0.16, 0.16, 0.13], [0.14, 0.34, 0.17], [0, 0.66 + r * 0.2, 0.1]].forEach(function (q) { P.ball(q[2], x + q[0], 1.26 + q[1], z, '#dff79a', null, { glow: 1.05, fine: 1 }); }); },
+    suns: function (P, L, x, z, r) { P.ball(0.3, x, 1.5, z, '#fff3b0', [1, 1, 0.4], { glow: 1.2, fine: 1 }); for (var i = 0; i < 8; i++) { var a = i / 8 * 6.283; P.box(0.08, 0.26 + (i % 2) * 0.12, 0.05, x + Math.cos(a) * 0.5, 1.4 + Math.sin(a) * 0.5, z, '#ffc85a', [0, 0, a - 1.57], { glow: 1.05 }); } P.box(0.1, 0.5, 0.1, x, 0.9, z, '#b9934e'); }
+  });
+
   /** The whole cave for World3D.loadCave, on the scene it has just made. */
   function build(world, area) {
     var THREE = root.THREE, City = root.CampaignCity, C = area.cave, L = LOOK[area.id], P = new City.Card(), r = rng(hash(area.id) + 77), n = 0, i;
@@ -191,5 +204,5 @@
     }
   }
 
-  root.CampaignCaves = { LOOK: LOOK, field: field, things: things, blocked: blocked, ground: ground, props: props, prop: prop, build: build, MARKS: MARKS };
+  root.CampaignCaves = { LOOK: LOOK, field: field, things: things, blocked: blocked, ground: ground, props: props, prop: prop, build: build, chest: chest, MARKS: MARKS };
 })(window);

@@ -1758,6 +1758,12 @@ html.cm-no-minimap .cm-road-map { --hud-mini-w: 0px; }
 }
 .cm-hud-top .cm-hud-party { position: static; align-self: stretch; }
 .cm-hud-top .cm-hud-party[hidden] { display: none; }
+.cm-hud-goal {
+  align-self: flex-start; min-height: 32px; margin: 0; padding: 5px 12px; border: 2px solid #2b193a; border-radius: 999px; cursor: pointer;
+  background: #fff6df; color: #2b193a; font: 800 13px/1.2 ui-rounded, system-ui, -apple-system, sans-serif; box-shadow: 0 3px 0 rgba(43, 25, 58, .55); pointer-events: auto;
+}
+.cm-hud-goal i { margin-right: 5px; padding: 2px 7px; border-radius: 999px; background: #e9d9ff; font-style: normal; font-size: 12px; }
+.cm-hud-goal b { margin-left: 3px; }
 .cm-hud-top .cm-hud-card { flex: 0 1 72px; width: auto; min-width: 0; box-sizing: border-box; border: 2px solid #2b193a; border-top: 4px solid var(--cm-el-c, #95a5a6); border-radius: 7px 10px 8px 9px; background: #fff8e6; box-shadow: 0 2px 0 #2b193a, 0 6px 12px rgba(20, 8, 30, .3); }
 .cm-hud-top .cm-hud-card .cm-fig { width: 62px; margin-left: calc(50% - 31px); }   /* the figure keeps its size where the card has to give */
 .cm-road-map .cm-hud-mini { top: var(--hud-top); }
@@ -2734,7 +2740,8 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 @keyframes pp-walk-in { from { translate: -90cqw 0; } }
 
 /* Into the city: the prologue screen stays up as a fixed layer over the loading city, then flies through the gate. */
-#screenStart.is-exiting { display: flex !important; position: fixed; inset: 0; z-index: 9000; pointer-events: none; }
+/* It keeps every tap: let through, a second press of "Enter the city" landed on the city's own buttons behind it. */
+#screenStart.is-exiting { display: flex !important; position: fixed; inset: 0; z-index: 9000; }
 #screenStart.is-exiting :is(.cm-prologue-dialogue, .cm-starters, .cm-cta) { visibility: hidden; }
 /* Bob and his partner walk up to the arch first, so the zoom goes through the gate rather than into them. */
 #screenStart.is-exiting[data-prologue="arrive"] .pp-story :is(.pp-bob, .pp-critter.is-on) {

@@ -1,11 +1,12 @@
 // Serve src/main/resources/static locally, then run with CAMPAIGN_TEST_URL and Playwright.
-// Each of the five Wildlands caves, played in both views: in from the Wildlands, to every chest and wild Siegeling by the
+// Each of the ten Wildlands caves, played in both views: in from the Wildlands, to every chest and wild Siegeling by the
 // real movement code, a chest opened, a battle left for and come back from, and out again. The two views must agree on
 // every step of the floor.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.env.CAMPAIGN_TEST_URL || 'http://127.0.0.1:8789';
-const CAVES = ['hollow-gaze', 'cinder-maw', 'frozen-gullet', 'mossroot', 'whisper-hollow'];
+const CAVES = ['hollow-gaze', 'cinder-maw', 'frozen-gullet', 'mossroot', 'whisper-hollow', 'tidewell', 'ironvein', 'thunderburrow', 'mirefall', 'dawnlit'];
+const ONLY = (process.env.CAVES || CAVES.join()).split(',');   // a few at a time
 const PAGE = { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' };
 
 async function agree(browser) {
@@ -58,20 +59,22 @@ async function play(browser, id, flat) {
   });
   const ready = where => p.waitForFunction(w => window.__m?.active && __m.area?.id === w, where, { timeout: 30000 }).catch(async e => { throw new Error(id + ' never reached ' + where + ': ' + await p.evaluate(() => [window.__m?.active, window.__m?.area?.id, document.body.innerText.slice(0, 300)].join(' / '))); });
   /** Walks there with the real step(), round everything that blocks; says what Bob is then offered. */
-  const walk = (act, key) => p.evaluate(([act, key]) => {
+  const walk = async (act, key) => { const said = await walkBy(act, key, 0); return said.startsWith('stopped short') ? walkBy(act, key, 3) : said; };   // round a chink, not through it
+  const walkBy = (act, key, room) => p.evaluate(([act, key, room]) => {
     const m = __m, to = m.area.actors.find(a => a.act === act && (!key || a.chestId === key || a.cardId === key || a.roomId === key)); if (!to) return 'nothing here: ' + act;
     const D = 8, from = [m.player.x, m.player.y], q = [[from[0], from[1], -1]], seen = new Set(['0,0']); let end = -1;
     for (let i = 0; i < q.length && end < 0; i++) for (const [dx, dy] of [[D, 0], [-D, 0], [0, D], [0, -D]]) {
       const x = q[i][0] + dx, y = q[i][1] + dy, k = Math.round((x - from[0]) / D) + ',' + Math.round((y - from[1]) / D);
-      if (seen.has(k) || m.blocked(x, y)) continue; seen.add(k); q.push([x, y, i]); if (Math.hypot(x - to.x, y - to.y) < 12) { end = q.length - 1; break; }
+      if (seen.has(k) || [[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].some(o => m.blocked(x + o[0], y + o[1]))) continue; seen.add(k); q.push([x, y, i]);
+      if (Math.hypot(x - to.x, y - to.y) < 12) { end = q.length - 1; break; }
     }
     if (end < 0) return 'no way to ' + act + ' ' + (key || '');
     const way = []; for (let i = end; i > 0; i = q[i][2]) way.unshift(q[i]);
     m.encounterDistance = 1e9;
     m.area.ambushes = [];   // the raider springs on every visit now (campaign-ambush-check.cjs); this walk is about everything else
-    for (const [x, y] of way) { for (let n = 0; n < 30 && Math.hypot(x - m.player.x, y - m.player.y) > 1.5; n++) { const d = Math.hypot(x - m.player.x, y - m.player.y); m.stick = [(x - m.player.x) / d, (y - m.player.y) / d]; m.step(Math.min(.02, d / 215)); } if (Math.hypot(x - m.player.x, y - m.player.y) > 4) return 'stopped short of ' + act + ' at ' + [m.player.x, m.player.y].map(Math.round); }
+    for (const [x, y] of way) { for (let n = 0; n < 30 && Math.hypot(x - m.player.x, y - m.player.y) > .3; n++) { const d = Math.hypot(x - m.player.x, y - m.player.y); m.stick = [(x - m.player.x) / d, (y - m.player.y) / d]; m.step(Math.min(.02, d / 215)); } if (Math.hypot(x - m.player.x, y - m.player.y) > 4) return 'stopped short of ' + act + ' at ' + [m.player.x, m.player.y].map(Math.round); }
     m.stick = [0, 0]; m.step(.001); return m.near ? m.near.act + (m.near.chestId || m.near.cardId || m.near.roomId || '') : 'no prompt';
-  }, [act, key]);
+  }, [act, key, room]);
   const use = () => p.evaluate(() => __m.tryInteract());
 
   await p.goto(origin + '/campaign.html' + (flat ? '?hd=0' : ''), { waitUntil: 'domcontentloaded' }); await ready('wildlands');
@@ -107,7 +110,7 @@ async function play(browser, id, flat) {
   try {
     const part = process.argv[2] || '';   // 'agree', 'flat' or '3D' runs that part alone
     if ('agree'.includes(part)) await agree(browser);
-    if ('flat'.includes(part)) for (const id of CAVES) await play(browser, id, true);
+    if ('flat'.includes(part)) for (const id of ONLY) await play(browser, id, true);
     if ('3D'.includes(part)) for (const id of [CAVES[0], CAVES[3]]) await play(browser, id, false);   // the 3D page is slow to draw here, and shares every rule checked above
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

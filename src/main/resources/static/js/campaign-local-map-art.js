@@ -1,5 +1,5 @@
 /**
- * The local maps of Bob's atlas: every town, the Wildlands and the five caves, seen from above on their own paper.
+ * The local maps of Bob's atlas: every town, the Wildlands and its caves, seen from above on their own paper.
  *
  * model(run, id, o)   one place read from the walk itself (describeArea, CampaignWorld3D.planFor, CampaignCaves.field):
  *                     its streets, doors and chamber walls, and what Bob knows of them. What he does not know never
@@ -114,6 +114,10 @@
     }
     if (M.kind === 'wild') {
       out.push({ key: 'signpost', kind: 'signpost', name: 'Signpost', what: 'The crossroads', line: 'Where the four roads of the Wildlands meet.', x: 2598 + pad.l, y: 2012 + pad.t, main: true });
+      Object.keys(window.CampaignRooms.doors).forEach(function (id) {
+        var d = window.CampaignRooms.doors[id];
+        if (d.hovel) out.push({ key: id, kind: 'hovel', name: d.name, what: 'Hovel', line: 'Nobody lives here now. Somebody may have moved in.', x: d.x + pad.l, y: d.y - 24 + pad.t, at: [d.x + pad.l, d.y + pad.t] });
+      });
       var say = { meadow: ['Meadow', 'Wild Siegelings gather here.'], pond: ['Water', 'Deep, and quite still.'], ruin: ['Old stones', 'Somebody built this, long ago.'], stones: ['Old stones', 'Nobody remembers who stood them up.'], camp: ['Camp', 'Travellers stop here for a night.'] };
       A.ex.pois.forEach(function (p, i) { if (say[p.kind]) out.push({ key: 'place' + i, kind: p.kind, name: p.name, what: say[p.kind][0], line: say[p.kind][1], x: p.x, y: p.y }); });
     }
@@ -352,7 +356,12 @@
     lava: function (g, L, r) { poly(g, L.sheets[1], [[-24, 16], [-11, -22 - r * 9], [11, -22 - r * 9], [24, 16]], '#2b2233'); poly(g, '#ff9a3c', [[-11, -22 - r * 9], [11, -22 - r * 9], [6, -8], [11, 15], [-3, 15], [-4, -6]]); poly(g, '#ffd35a', [[-5, -21 - r * 9], [5, -21 - r * 9], [2, -6]]); },
     ice: function (g, L, r) { [[-15, 26], [0, 42], [14, 22]].forEach(function (q, i) { poly(g, i % 2 ? '#f2fbff' : '#a9d8f2', [[q[0] - 9, 16], [q[0], 16 - q[1] - r * 10], [q[0] + 9, 16]], '#3f6690'); }); },
     roots: function (g, L, r) { g.fillStyle = '#f3e6c8'; g.fillRect(-6, -6, 12, 24); g.beginPath(); g.ellipse(0, -7, 24 + r * 5, 17, 0, Math.PI, TAU); g.closePath(); g.fillStyle = r > .5 ? '#d8452f' : '#e8a43a'; g.fill(); g.strokeStyle = '#2b2233'; g.lineWidth = 2.4; g.stroke(); disc(g, -9, -14, 3.6, '#fff8e6'); disc(g, 7, -17, 3, '#fff8e6'); },
-    chimes: function (g, L, r) { g.fillStyle = '#e6d3f2'; g.fillRect(-26, -24, 52, 6); [24, 34, 20, 29].forEach(function (h, i) { g.fillStyle = i % 2 ? L.glow : L.glow2; g.fillRect(-21 + i * 12, -17, 6, h * (.9 + r * .3)); }); }
+    chimes: function (g, L, r) { g.fillStyle = '#e6d3f2'; g.fillRect(-26, -24, 52, 6); [24, 34, 20, 29].forEach(function (h, i) { g.fillStyle = i % 2 ? L.glow : L.glow2; g.fillRect(-21 + i * 12, -17, 6, h * (.9 + r * .3)); }); },
+    shells: function (g, L, r) { poly(g, r > .5 ? '#ffb8a0' : '#ffe2c0', [[-10, 16], [10, 16], [23, -4], [14, -20], [0, -26], [-14, -20], [-23, -4]], '#2b2233'); g.strokeStyle = '#d0776a'; g.lineWidth = 2; [-12, 0, 12].forEach(function (x) { g.beginPath(); g.moveTo(x * .5, 14); g.lineTo(x, -17); g.stroke(); }); },
+    cogs: function (g, L, r) { for (var i = 0; i < 8; i++) { g.save(); g.rotate(i / 8 * TAU); g.fillStyle = '#2b2233'; g.fillRect(-6, -26, 12, 12); g.fillStyle = '#c08a4a'; g.fillRect(-4, -24, 8, 10); g.restore(); } disc(g, 0, 0, 18, '#2b2233'); disc(g, 0, 0, 16, '#c08a4a'); disc(g, 0, 0, 7, '#ffcf70'); },
+    bolts: function (g, L, r) { poly(g, '#ffe650', [[4, -30 - r * 8], [-15, 0], [-3, 0], [-9, 22], [15, -8], [3, -8], [14, -30 - r * 8]], '#2b2233'); },
+    bubbles: function (g, L, r) { g.fillStyle = '#c6f55a'; g.strokeStyle = '#2b2233'; g.lineWidth = 2.4; g.beginPath(); g.ellipse(0, 10, 23, 10, 0, 0, TAU); g.fill(); g.stroke(); [[-8, -4, 6], [7, -13, 8], [0, -28 - r * 6, 5]].forEach(function (q) { disc(g, q[0], q[1], q[2] + 1.6, '#2b2233'); disc(g, q[0], q[1], q[2], '#e2f79a'); }); },
+    suns: function (g, L, r) { for (var i = 0; i < 8; i++) { g.save(); g.rotate(i / 8 * TAU); g.fillStyle = '#ffb84a'; g.fillRect(-2.6, -28 - (i % 2) * 5, 5.2, 12); g.restore(); } disc(g, 0, 0, 14, '#2b2233'); disc(g, 0, 0, 12, '#fff3b0'); }
   };
 
   // ---- What stands on the ground ---------------------------------------------------------------------------------------
@@ -391,7 +400,7 @@
   }
 
   /* How wide each named piece stands, in map px, and never smaller than so many CSS px. */
-  var WIDE = { landmark: [330, 58], arena: [330, 62], temple: [215, 40], shop: [205, 32], broker: [205, 32], trader: [205, 32], home: [190, 28], provisions: [215, 32], forge: [215, 32], lodge: [215, 32], gate: [200, 36], sign: [170, 32], caravan: [330, 40], cave: [290, 34], village: [230, 28], signpost: [130, 30], chest: [62, 26], mouth: [140, 46], person: [80, 22], wild: [80, 22], thing: [80, 22], ruin: [150, 22], stones: [150, 22], camp: [150, 22], meadow: [0, 0], pond: [0, 0] };
+  var WIDE = { landmark: [330, 58], arena: [330, 62], temple: [215, 40], shop: [205, 32], broker: [205, 32], trader: [205, 32], home: [190, 28], provisions: [215, 32], forge: [215, 32], lodge: [215, 32], gate: [200, 36], sign: [170, 32], caravan: [330, 40], hovel: [230, 30], cave: [290, 34], village: [230, 28], signpost: [130, 30], chest: [62, 26], mouth: [140, 46], person: [80, 22], wild: [80, 22], thing: [80, 22], ruin: [150, 22], stones: [150, 22], camp: [150, 22], meadow: [0, 0], pond: [0, 0] };
   function wide(p, s, least) { var w = WIDE[p.kind] || [160, 28]; return Math.max(w[0] * s, w[1] * (least || 1)); }
   /** One named piece for Art.sprite: units in its own drawing, `k` CSS px to the unit. */
   function piece(M, p) {
@@ -417,6 +426,7 @@
     person: function (p) { p.path(function (g) { g.moveTo(-10, 4); g.quadraticCurveTo(-11, -18, 0, -19); g.quadraticCurveTo(11, -18, 10, 4); g.closePath(); }, '#3f6fa8', [-11, -19, 11, 4], { edge: 1.4 }).circ(0, -26, 9, '#f2c89a', { edge: 1.4 }); },
     wild: function (p) { p.circ(0, -13, 15, '#fff8e6', { edge: 1.4 }); T.paw(p, 0, -13, 9.5, '#b0503a'); },
     thing: function (p) { p.rect(-13, -20, 26, 22, '#c98d52', { edge: 1.4 }).rect(-2.4, -20, 4.8, 22, '#cf3f38', { edge: 0, flat: 1 }); p.line([13, 0, 13, -42], '#6b4a34', 2).poly([13, -42, 27, -37, 13, -31], '#ffcc3c', { edge: 1 }); },
+    hovel: function (p) { p.rect(-17, -19, 32, 22, '#cbb083', { edge: 1.3 }).poly([-23, -17, -15, -34, 15, -36, 21, -18], '#8a6a44', { edge: 1.3 }).poly([-4, -20, -1, -30, 7, -30, 8, -20], '#c9a468', { edge: .5 }).rect(-10, -13, 9, 16, '#4b3632', { edge: .8 }).rect(4, -12, 7, 7, '#ffd98a', { edge: .8 }); },
     ruin: function (p) { [-15, 15].forEach(function (x) { p.rect(x - 5, -30, 10, 32, '#cfc4a8').bricks(x - 5, 2, 10, 30); }); p.poly([-22, -37, 22, -31, 20, -25, -22, -29], '#e2d8bd').poly([4, 4, 20, 2, 16, 9, 6, 9], '#b5a88b'); },
     stones: function (p) { [[-17, 25, 9], [0, 34, 11], [17, 22, 9]].forEach(function (q) { p.poly([q[0] - q[2] / 2 - 2, 4, q[0] - q[2] / 2, -q[1], q[0] + q[2] / 2, -q[1] + 5, q[0] + q[2] / 2 + 2, 4], '#a79b84', { edge: 1.2 }); }); },
     camp: function (p) { p.poly([-23, 4, -6, -28, 12, 4], '#e0803a', { edge: 1.3 }).poly([-10, 4, -6, -18, -1, 4], '#5a3a26', { edge: 0, flat: 1 }); p.path(function (g) { g.moveTo(12, 4); g.quadraticCurveTo(10, -9, 18, -15); g.quadraticCurveTo(26, -6, 24, 4); g.closePath(); }, '#ff9a3c', [10, -15, 26, 4], { edge: 1 }); }

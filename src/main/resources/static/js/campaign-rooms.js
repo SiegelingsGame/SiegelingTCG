@@ -48,8 +48,25 @@
     'cinder-maw': { x: 4450, y: 870, name: 'Cinder Maw', area: 'wildlands', cave: true },
     'frozen-gullet': { x: 3100, y: 400, name: 'Frozen Gullet', area: 'wildlands', cave: true },
     mossroot: { x: 4600, y: 2870, name: 'Mossroot Cavern', area: 'wildlands', cave: true },
-    'whisper-hollow': { x: 800, y: 1170, name: 'Whisper Hollow', area: 'wildlands', cave: true }
+    'whisper-hollow': { x: 800, y: 1170, name: 'Whisper Hollow', area: 'wildlands', cave: true },
+    tidewell: { x: 1600, y: 3960, name: 'Tidewell Grotto', area: 'wildlands', cave: true },
+    ironvein: { x: 3280, y: 1520, name: 'Ironvein Dig', area: 'wildlands', cave: true },
+    thunderburrow: { x: 4720, y: 1240, name: 'Thunder Burrow', area: 'wildlands', cave: true },
+    mirefall: { x: 300, y: 3800, name: 'Mirefall Sink', area: 'wildlands', cave: true },
+    dawnlit: { x: 1440, y: 1480, name: 'Dawnlit Hollow', area: 'wildlands', cave: true }
   };
+  // Hovels: one room each, well off the roads. den: who has moved in, raiders or a nest of wild Siegelings of that element.
+  const HOVELS = [
+    ['charcoal-hovel', 'Charcoal Burner’s Hovel', 'fire', 'raiders', 4440, 344],
+    ['trapper-hovel', 'Trapper’s Hovel', 'ice', 'raiders', 1520, 664],
+    ['goatherd-hovel', 'Goatherd’s Hovel', 'wind', 'nest', 1560, 2424],
+    ['woodcutter-hovel', 'Woodcutter’s Hovel', 'earth', 'raiders', 2880, 2544],
+    ['forager-hovel', 'Forager’s Hovel', 'earth', 'nest', 3640, 4024],
+    ['kitemaker-hovel', 'Kitemaker’s Hovel', 'wind', 'raiders', 600, 1664],
+    ['ferryman-hovel', 'Ferryman’s Hovel', 'water', 'nest', 1080, 3224],
+    ['potter-hovel', 'Potter’s Hovel', 'fire', 'nest', 4400, 1504]
+  ];
+  HOVELS.forEach(([id, name, element, den, x, y]) => { doors[id] = { x, y, name, area: 'wildlands', hovel: true, element, den }; });
   villages.forEach(village => {
     doors[village.id] = { x: village.x, y: village.y + 96, name: village.name, area: 'wildlands', village: true };
   });
@@ -85,7 +102,12 @@
     'cinder-maw': { floor: '#4e3a34', rock: '#7a4a3a', glow: '#ff9a4a', glow2: '#ffd070', sky: '#1c0e0a', fog: '#2e1812' },
     'frozen-gullet': { floor: '#5a6c7c', rock: '#8ea6bc', glow: '#a8e8ff', glow2: '#ffffff', sky: '#0e1a26', fog: '#1c2e3e' },
     mossroot: { floor: '#3a4636', rock: '#58704a', glow: '#8aff9a', glow2: '#e8ff8a', sky: '#0c160e', fog: '#16261a' },
-    'whisper-hollow': { floor: '#46385a', rock: '#6c5a88', glow: '#d08aff', glow2: '#ff8ad0', sky: '#160c24', fog: '#261638' }
+    'whisper-hollow': { floor: '#46385a', rock: '#6c5a88', glow: '#d08aff', glow2: '#ff8ad0', sky: '#160c24', fog: '#261638' },
+    tidewell: { floor: '#3c5666', rock: '#4f7f92', glow: '#7ae8ff', glow2: '#ffd9a0', sky: '#0a1c26', fog: '#123040' },
+    ironvein: { floor: '#4a4a50', rock: '#70727c', glow: '#ffb45a', glow2: '#c8dcf0', sky: '#121318', fog: '#1e2028' },
+    thunderburrow: { floor: '#46465e', rock: '#62648a', glow: '#ffe45a', glow2: '#9ab8ff', sky: '#0e1024', fog: '#1a1c38' },
+    mirefall: { floor: '#40462e', rock: '#646c3e', glow: '#c8ff5a', glow2: '#d88aff', sky: '#10140a', fog: '#1c2212' },
+    dawnlit: { floor: '#6a5a3a', rock: '#a08a54', glow: '#ffeca0', glow2: '#ffffff', sky: '#2a2010', fog: '#3a2e18' }
   };
 
   /**
@@ -207,11 +229,34 @@
     };
   }
 
+  // A hovel's one room. The way from the door to the middle stays clear, and so does the chest's front.
+  const hovelPlan = [
+    spot(196, 187, 130, 78, 'hearth'), spot(490, 424, 88, 142, 'bed'), spot(330, 176, 92, 46, 'crate'), spot(146, 430, 56, 48, 'stack'),
+    spot(118, 556, 34, 34, 'barrel'), spot(160, 566, 48, 40, 'sack'), spot(536, 238, 34, 34, 'barrel'), spot(526, 566, 48, 40, 'sack')
+  ];
+  const CHEST = [446, 196];
+  function hovelRoom(run) {
+    const id = run.interior, door = doors[id], chestId = id + '-a', opened = (run.lootedChests || []).includes(chestId), raiders = door.den === 'raiders';
+    const lit = window.CampaignElements?.FLOW[door.element]?.c || ['#d9a441'];
+    return {
+      id, realm: 'hovel', name: door.name, palette: 'city', indoor: true, width: 640, height: 620, spawn: [320, 500], roads: [],
+      theme: { kind: 'hovel', keeper: '', rug: raiders ? '#7a1f2c' : '#a98a52', trim: lit[2] || lit[0], floor: '#6d5138', wall: '#a98a66' },
+      props: hovelPlan.concat({ x: CHEST[0], y: CHEST[1], w: 44, d: 26, art: 'treasure', opened }),
+      // inside: the server knows the place by where Bob is, not by a camp's name
+      ambushes: raiders ? [{ id, x: 320, y: 318, r: 95, inside: true, beaten: (run.ambushPointsBeaten || []).includes(id) }] : [],
+      actors: [{ x: 320, y: 558, label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true, kind: 'hovel' }]
+        .concat(opened ? [] : [{ x: CHEST[0], y: CHEST[1] + 34, label: 'Treasure chest', act: 'cave-chest', chestId, portal: false }])
+        .concat(raiders ? [] : ((run.wilds || {}).cave || []).slice(0, 2).map((card, i) =>
+          ({ x: [250, 380][i], y: [340, 390][i], label: card.name, act: 'wild-foe', card, cardId: card.id, roam: i + 1 })))
+    };
+  }
+
   function room(run) {
     const id = run.interior;
     const village = villages.find(entry => entry.id === id);
     if (village) return villageRoom(run, village);
     if (doors[id] && doors[id].cave) return caveRoom(run);
+    if (doors[id] && doors[id].hovel) return hovelRoom(run);
     const local = (run.rooms || []).find(entry => entry.id === id && entry.kind);
     if (local?.kind === 'temple') return templeRoom(run, local);
     const home = local?.kind === 'home';
@@ -371,6 +416,14 @@
       fill(ctx, wood, x - 14, y - 7, 28, 6);
       warmPool(ctx, x, y - 8, 32, 32);
       fire(ctx, x, y - 4, time, 3);
+      return;
+    }
+    if (obj.art === 'treasure') {
+      const opened = obj.opened;
+      fill(ctx, dark, x - 25, y - 21, 50, 23); fill(ctx, '#8a5a2b', x - 23, y - 19, 46, 19);
+      fill(ctx, dark, x - 25, y - (opened ? 42 : 36), 50, 17); fill(ctx, '#a8713a', x - 23, y - (opened ? 40 : 34), 46, 14);
+      if (opened) fill(ctx, '#3a2c1a', x - 21, y - 25, 42, 6); else fill(ctx, '#ffe08a', x - 4, y - 24, 8, 10);
+      [-13, 13].forEach(at => fill(ctx, '#d9b24a', x + at - 2, y - (opened ? 19 : 33), 4, opened ? 19 : 33));
       return;
     }
     if (obj.art === 'teaTable') {

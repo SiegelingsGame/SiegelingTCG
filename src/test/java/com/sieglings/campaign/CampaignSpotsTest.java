@@ -52,6 +52,24 @@ class CampaignSpotsTest {
     }
 
     @Test
+    void thePageAndTheServerAgreeOnCavesAndHovels() throws IOException {
+        String js = script("campaign-rooms.js");
+        Set<String> caves = new LinkedHashSet<>();
+        Pattern.compile("'?([a-z-]+)'?: \\{ x: [^}]*cave: true }").matcher(js).results().forEach(m -> caves.add(m.group(1)));
+        assertEquals(CampaignPlaces.caves(), caves);
+        Matcher table = Pattern.compile("const HOVELS = \\[(.*?)\\n  ];", Pattern.DOTALL).matcher(js);
+        assertTrue(table.find());
+        Set<String> hovels = new LinkedHashSet<>();
+        Pattern.compile("\\['([a-z-]+)', '[^']+', '([a-z]+)', '(raiders|nest)'").matcher(table.group(1)).results().forEach(m -> {
+            hovels.add(m.group(1));
+            assertEquals(CampaignPlaces.denLand(m.group(1)), m.group(2), m.group(1));
+            assertEquals(CampaignPlaces.raidersInside(m.group(1)), "raiders".equals(m.group(3)), m.group(1));
+            assertEquals(CampaignPlaces.wildInside(m.group(1)), "nest".equals(m.group(3)), m.group(1));
+        });
+        assertEquals(CampaignPlaces.hovels(), hovels);
+    }
+
+    @Test
     void thePageAndTheServerAgreeOnSights() throws IOException {
         Set<String> wild = new LinkedHashSet<>();
         String js = script("campaign-spots.js");

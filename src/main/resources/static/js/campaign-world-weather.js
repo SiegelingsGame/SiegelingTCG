@@ -34,7 +34,7 @@
   };
 
   // The element of each cave (CAVE_LANDS on the server).
-  var CAVES = { 'hollow-gaze': 'wind', 'cinder-maw': 'fire', 'frozen-gullet': 'ice', mossroot: 'earth', 'whisper-hollow': 'wind' };
+  var CAVES = { 'hollow-gaze': 'wind', 'cinder-maw': 'fire', 'frozen-gullet': 'ice', mossroot: 'earth', 'whisper-hollow': 'wind', tidewell: 'water', ironvein: 'metal', thunderburrow: 'electric', mirefall: 'poison', dawnlit: 'light' };
 
   /** Eight little paper shapes on one sheet, four across: ember, snowflake, streak, leaf, ring, bolt, spark, seed. */
   var sheet = null;

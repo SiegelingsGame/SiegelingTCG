@@ -332,7 +332,7 @@ const checks = {
       const moves = id => { const n = {}; plan(id)[1].forEach(c => { const w = ['pull', 'fold', 'fan', 'fly', 'slide', 'turn', 'swing'].find(k => c[k]); if (w) { const way = w + (c[w] < 0 ? '-' : ''); n[way] = (n[way] || 0) + 1; } }); return Object.keys(n).sort().map(k => k + ' x' + n[k]).join(); };
       return { near: out.filter(q => q[0] < .12), pairs: out.length, least: out.sort((a, c) => a[0] - c[0]).slice(0, 5), caves: caves.length, alike, flaps: C.filter(c => c.fold).map(c => c.key).sort(), moves: [...ids, 'wildlands'].map(moves) };
     }, [all({ rallied: ids }), ids]);
-    assert.deepEqual(r.near, [], 'same cut-out, other paint'); assert.equal(r.caves, 5); assert.deepEqual(r.alike, []);
+    assert.deepEqual(r.near, [], 'same cut-out, other paint'); assert.equal(r.caves, 10); assert.deepEqual(r.alike, []);
     assert.deepEqual(r.flaps, ['flap-earth', 'flap-fire', 'flap-ice', 'flap-sanctuary', 'flap-wind'], 'one neighbouring island folds out for each road');
     assert.equal(r.pairs, 5 * 66, 'every pair of towns, five buildings each (the temple is the landmark)'); if (process.env.SHAPES) console.log(r.least, r.moves);
     assert.ok(r.moves.every(m => m) && new Set(r.moves).size === 13, 'every page moves its own way: ' + r.moves.join(' | '));

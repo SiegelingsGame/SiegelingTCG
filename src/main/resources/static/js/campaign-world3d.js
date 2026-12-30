@@ -3720,6 +3720,14 @@
     var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(x - a[0] - f * dx, y - a[1] - f * dy);
   }
+  /** The caves and hovels of the Wildlands as named places, from the doors table (CampaignRooms). A cave's hill stands behind its door. */
+  function wildDoors() {
+    var doors = root.CampaignRooms ? root.CampaignRooms.doors : {};
+    return Object.keys(doors).filter(function (id) { return doors[id].cave || doors[id].hovel; }).map(function (id) {
+      var d = doors[id]; return { kind: d.cave ? 'cave' : 'hovel', id: id, x: d.x, y: d.y - (d.cave ? 70 : 24), name: d.name };
+    });
+  }
+
   /**
    * Outskirts the HD-2D world adds around every outdoor area (map pixels, may be negative). The original area stays where
    * it is for gameplay; the 3D world is just larger, so the player can walk out of town along the roads. Plain data.
@@ -3743,13 +3751,8 @@
           { kind: 'pond', x: 700, y: 2800, name: 'Hidden Pool' },
           { kind: 'meadow', x: 1500, y: 3320, name: 'Sunpetal Meadow' },
           { kind: 'meadow', x: 3300, y: 2560, name: 'Breezeway Meadow' },
-          { kind: 'meadow', x: 1400, y: 1010, name: 'Frostmoss Meadow' },
-          { kind: 'cave', x: 600, y: 3300, name: 'Hollow Gaze Cave' },
-          { kind: 'cave', x: 4450, y: 800, name: 'Cinder Maw' },
-          { kind: 'cave', x: 3100, y: 330, name: 'Frozen Gullet' },
-          { kind: 'cave', x: 4600, y: 2800, name: 'Mossroot Cavern' },
-          { kind: 'cave', x: 800, y: 1100, name: 'Whisper Hollow' }
-        ].concat(root.CampaignRooms ? root.CampaignRooms.villages : []),
+          { kind: 'meadow', x: 1400, y: 1010, name: 'Frostmoss Meadow' }
+        ].concat(wildDoors(), root.CampaignRooms ? root.CampaignRooms.villages : []),
         groves: [[4000, 300, 14, 190], [300, 600, 12, 170], [4700, 1600, 10, 160], [2000, 2800, 12, 200], [700, 3900, 12, 190]]
       };
     }
@@ -3965,7 +3968,7 @@
     // Build the roadside villages before scattering trees.
     ex.pois.forEach(function (o) {
       if (o.kind === 'hamlet') root.CampaignWayside.hamlet(self, { village: o.id, seed: hash('hamlet-' + o.name) + 5, x: o.x / S, z: o.y / S });
-      else if (o.kind === 'cave') root.CampaignWayside.caveFront(self, Object.keys(root.CampaignRooms.doors).filter(function (k) { return root.CampaignRooms.doors[k].name === o.name; })[0], o.x / S, o.y / S);
+      else if (o.kind === 'cave') root.CampaignWayside.caveFront(self, o.id, o.x / S, o.y / S);
     });
     var theme = L.cityStyle ? L.cityStyle.house : area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     aprops.forEach(function (p, i) {
@@ -4245,7 +4248,7 @@
       }
       if (a.landmark) return;   // built into the landmark itself, above
       if (a.doorway) {
-        var caveDoor = !!(root.CampaignRooms && root.CampaignRooms.doors[a.roomId] && root.CampaignRooms.doors[a.roomId].cave);
+        var hole = root.CampaignRooms && root.CampaignRooms.doors[a.roomId], caveDoor = !!(hole && (hole.cave || hole.hovel));
         if (L.paperHouses && !caveDoor) self._shopDress(a.roomId, x, z);   // redesign phase 3: each shop dressed as itself
         self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z, snap: true, noDoor: caveDoor,
           glow: a.act === 'temple' || a.act === 'ceremony' || a.act === 'act2-arena' ? '#ffe08a' : undefined });
@@ -4636,14 +4639,28 @@
       } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
         // A Knight waiting in the shop: the same walking sprite as on the street, with a Talk hotspot
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: 'SiegeKnight', r: 0.6 }]);
+      } else if (a.act === 'cave-chest') {
+        self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [x - 0.7, z - 1.0, x + 0.7, z - 0.1, 1.2], [x, z]);
+      } else if (a.act === 'wild-foe') {
+        return;   // below, with the raiders
       } else if (a.act === 'temple') {   // the altar
         self._register({ id: id, act: a.act, label: a.label, sub: a.sub }, [], [x - 1.7, z - 2.2, x + 1.7, z - 0.9, 1.6], [x, z]);
       } else {
         self._doorMark({ id: id, act: a.act, label: a.label, sub: a.sub, x: x, z: z });
       }
     });
+    // A hovel: its chest, and whoever has moved in, as in a cave.
+    (area.props || []).forEach(function (p) { if (p.art === 'treasure') root.CampaignCaves.chest(self, { x: p.x, y: p.y - p.d / 2, opened: p.opened }); });
+    this._denizens(area);
     this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
     this.setFollower(cfg.followerId, cfg.follower);
+  };
+
+  /** Who lives in a cave or hovel: the raiders at their post, and wild Siegelings that wander about their spots. */
+  World3D.prototype._denizens = function (area) {
+    this._raiderPosts(area);
+    var wilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
+    if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / AREA_PX, a.y / AREA_PX, area.cave ? 2.0 : 1.2]; }));
   };
 
   /**
@@ -4667,9 +4684,7 @@
       if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8', out: true, noDoor: true });
       else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
     });
-    this._raiderPosts(area);
-    var cwilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
-    if (cwilds.length) this._wildRoamers(cwilds.map(function (a) { return a.card; }), cwilds.map(function (a) { return [a.x / S, a.y / S, 2.0]; }));
+    this._denizens(area);
     this._motes(root.CampaignWeather && root.CampaignWeather.CAVES[area.id]);
     this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
     this.setFollower(cfg.followerId, cfg.follower);

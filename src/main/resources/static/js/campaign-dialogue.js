@@ -375,8 +375,7 @@
             { text: 'What do you make of {starter}?', next: 'warm', if: 'foil' },
             { text: 'What do you make of {starter}?', next: 'cold', if: '!foil' },
             { text: '{foilName} and I had a Siege by the gate. One of those?', next: 'arena', if: 'sparred' },
-            { text: 'Let’s battle!', act: 'battle' },
-            { text: 'Not yet.', next: 'later' }
+            { text: 'Let’s battle!', act: 'battle' }
           ]
         },
         who: { say: lines.who, choices: [{ text: 'Back.', next: 'start' }] },
@@ -384,15 +383,14 @@
         warm: { say: lines.warm, choices: [{ text: 'Thanks. Really.', next: 'start' }] },
         cold: { say: lines.cold, choices: [{ text: 'We will see.', next: 'start' }] },
         // The clue: squires duel in the Arena. The foil's Siege at the gate was not how squires fight.
-        arena: { say: lines.arena, choices: [{ text: 'Huh. The Arena it is.', act: 'battle' }, { text: 'Back.', next: 'start' }] },
-        later: { say: lines.later, choices: [{ text: 'Bye.', act: 'end' }] }
+        arena: { say: lines.arena, choices: [{ text: 'Huh. The Arena it is.', act: 'battle' }, { text: 'Back.', next: 'start' }] }
       }
     };
   }
 
   /* The foil waiting just outside the Sanctuary gate (CampaignService.startSpar): friendly from the first word, and
-   * the one who offers Bob his first battle, a Siege, which is the Siege tutorial. lines: { hello, who, siege, ready,
-   * later } */
+   * the one who offers Bob his first battle, a Siege, which is the Siege tutorial. lines: { hello, who, siege, ready }.
+   * None of the squires can be put off: their fight is on the way (owner, 2026-12-30). */
   function sparRival(name, role, lines) {
     return {
       speaker: name, role: role,
@@ -402,14 +400,12 @@
           choices: [
             { text: 'Who are you?', next: 'who' },
             { text: 'A friendly battle?', next: 'siege' },
-            { text: 'Let’s battle!', next: 'ready' },
-            { text: 'Not yet.', next: 'later' }
+            { text: 'Let’s battle!', next: 'ready' }
           ]
         },
         who: { say: lines.who, choices: [{ text: 'Back.', next: 'start' }] },
         siege: { say: lines.siege, choices: [{ text: 'Show me.', next: 'ready' }, { text: 'Back.', next: 'start' }] },
-        ready: { say: lines.ready, choices: [{ text: 'Ready!', act: 'battle' }, { text: 'Give me a minute.', next: 'later' }] },
-        later: { say: lines.later, choices: [{ text: 'See you soon.', act: 'end' }] }
+        ready: { say: lines.ready, choices: [{ text: 'Ready!', act: 'battle' }] }
       }
     };
   }
@@ -462,29 +458,25 @@
     hello: '“Hey! You! The one {starter} picked!” A girl with a copper bob jogs up to the gate. “You are heading out? Perfect. Nobody should walk into the Wildlands without warming up first.”',
     who: '“Tessa, Lady Pyla’s squire. I was supposed to be guarding the Cinderwood Road, but this is more fun. Pyla will never know.”',
     siege: '“Not one of those stiff Arena duels. A Siege! ' + SIEGE_HOW + '”',
-    ready: '“Wooden swords out! I go easy on nobody, but I explain everything. Deal?”',
-    later: '“I will be right here by the gate. Do not make me come find you!”'
+    ready: '“Wooden swords out! I go easy on nobody, but I explain everything. Deal?”'
   });
   TREES['spar-kellan'] = sparRival('Kellan', 'Squire · Tweeg', {
     hello: 'A boy in a plum hoodie is leaning on the gate post, buckler on his arm. “There you are. I waited. You are the squire {starter} chose, right? First time out?”',
     who: '“Kellan. Tweeg’s squire. I am meant to be on the Rootwild road, but you looked like you could use a friend more than the road needs a guard.”',
     siege: '“A Siege, the way the old garrisons trained. ' + SIEGE_HOW + '”',
-    ready: '“Shield up. I will tell you what I am doing as I do it. That is how Tweeg taught me.”',
-    later: '“No rush. I am very good at staying put.”'
+    ready: '“Shield up. I will tell you what I am doing as I do it. That is how Tweeg taught me.”'
   });
   TREES['spar-milo'] = sparRival('Milo', 'Squire · Glacia', {
     hello: 'A boy with silver hair and amber goggles drops down from the gate arch. “Gotcha! You are Bob. {starter}’s Bob. I have been waiting ages. Want to see a trick?”',
     who: '“Milo, Glacia’s squire. Officially I guard the Frostpine Trail. Unofficially, I wanted to meet you first.”',
     siege: '“A Siege! Way better than a duel. ' + SIEGE_HOW + '”',
-    ready: '“I will call every move before I make it. Mostly. Okay, always. Today.”',
-    later: '“Sure. I will be here, being patient. Glacia would be so proud.”'
+    ready: '“I will call every move before I make it. Mostly. Okay, always. Today.”'
   });
   TREES['spar-nia'] = sparRival('Nia', 'Squire · Ser Airek', {
     hello: 'A girl with a white headband closes her notebook at the gate. “Squire Bob. I hoped you would come this way. You have not had a real battle yet, have you?”',
     who: '“Nia, Ser Airek’s squire. I am supposed to be on the road to Zephyr Reach, testing travellers. I would rather test you here, where it is safe.”',
     siege: '“A Siege. It teaches more than any duel. ' + SIEGE_HOW + '”',
-    ready: '“I will explain each turn as we go. Take notes if you like. I always do.”',
-    later: '“Of course. I will wait. I am patient about the things that matter.”'
+    ready: '“I will explain each turn as we go. Take notes if you like. I always do.”'
   });
   // Back from the friendly Siege (Return to Adventure): the foil picks the talk up where it left off. The speaker,
   // role and {line} come from the caller (the server's own words for how the Siege went).
@@ -496,10 +488,15 @@
         choices: [
           { text: 'Rematch!', act: 'battle', if: 'lost' },
           { text: 'See you on the road!', act: 'end', if: 'won' },
-          { text: 'Later.', act: 'end', if: 'lost' }
+          { text: 'Back inside first.', act: 'end', if: 'lost' }
         ]
       }
     }
+  };
+  // A squire Bob has met but not beaten: they know each other by now, so one line and straight to it. ctx: speaker, role.
+  TREES['squire-again'] = {
+    speaker: 'Squire', role: 'Squire',
+    nodes: { start: { say: '“There you are, Bob. You know how this goes: nobody gets past me without a fight.”', choices: [{ text: 'Let’s battle!', act: 'battle' }] } }
   };
 
   /* A rival knighted ahead of Bob, standing beside their new Knight after the reveal. ctx: knight. */
@@ -523,8 +520,7 @@
     why: '“Pyla says a squire who cannot pass me is not ready for Emberfall. I say I just like a good fight. We are both right.”',
     warm: '“{starter}? It looks at you like you hung the sun. Honestly, I am a little jealous. Someone has to keep up with me, though, so I am glad it is you.”',
     cold: '“{starter}, huh. A Siegeling does not make the squire, you know. Show me you can fight with it.”',
-    arena: '“A Siege? With {foilName}? Ha! Squires do not battle like that. We settle it in the Arena, face to face, the way the Charter says. Whatever {foilName} was playing at, that was not a squire’s duel.”',
-    later: '“Go on, then. And practise! I want a real fight when you come back.”'
+    arena: '“A Siege? With {foilName}? Ha! Squires do not battle like that. We settle it in the Arena, face to face, the way the Charter says. Whatever {foilName} was playing at, that was not a squire’s duel.”'
   });
   TREES['road-kellan'] = roadRival('Kellan', 'Squire · Tweeg', {
     hello: 'A boy in a plum hoodie is sitting on a crate in the road, buckler on his arm. “Hey. Rootwild is that way. You have to get past me first. Sorry. Tweeg’s rules.”',
@@ -532,8 +528,7 @@
     why: '“Tweeg says the mud in Rootwild eats squires who are not ready. Better I stop you here than the mud does.”',
     warm: '“{starter} trusts you, I can tell. That does not happen to people who grab. Stick close to people like that. People like you, I mean.”',
     cold: '“Nice partner. Luck runs out, though. Steady work does not.”',
-    arena: '“A Siege. Huh. We do not battle like that, Bob. Squires meet in the Arena. {foilName} knows that as well as I do. Strange.”',
-    later: '“Watch your footing. I will still be here. I am very good at staying put.”'
+    arena: '“A Siege. Huh. We do not battle like that, Bob. Squires meet in the Arena. {foilName} knows that as well as I do. Strange.”'
   });
   TREES['road-milo'] = roadRival('Milo', 'Squire · Glacia', {
     hello: 'A boy with silver hair and amber goggles steps out from behind a pine. “Gotcha! Okay, not really. But I could have. The road to Frostveil is closed until you beat me.”',
@@ -541,8 +536,7 @@
     why: '“Glacia says patience wins in the cold. I say a good sidestep wins faster. She sent me to find out which one you are.”',
     warm: '“{starter} picked you because you were the only one not showing off. I noticed. I notice everything. We are going to get along, Bob.”',
     cold: '“{starter}? Cute. I would have picked something flashier. Then again, nobody asked me. Yet.”',
-    arena: '“{foilName} took you for a Siege? Sneaky. Squires duel in the Arena, everyone knows that. Wonder what {foilName} wanted to see.”',
-    later: '“Catch you later, Bob. Or I will catch you. One of the two.”'
+    arena: '“{foilName} took you for a Siege? Sneaky. Squires duel in the Arena, everyone knows that. Wonder what {foilName} wanted to see.”'
   });
   TREES['road-nia'] = roadRival('Nia', 'Squire · Ser Airek', {
     hello: 'A girl with a white headband looks up from a notebook. “Squire Bob. Good. You are next on my list. Nobody reaches Zephyr Reach without a test.”',
@@ -550,8 +544,7 @@
     why: '“Ser Airek says the wind tests you before he does. I am the wind today. Metaphorically.”',
     warm: '“For what it is worth, I wrote down that you were the calmest one I have met. That is a compliment. I do not give many.”',
     cold: '“{starter}: one bond, no training, no team. You are on page two. You will have to earn page one.”',
-    arena: '“A Siege. Noted. Squires do not battle like that: we duel in the Arena, by the Charter. {foilName} broke form. I am writing that down.”',
-    later: '“Go. I will update my notes when you come back stronger. Or weaker.”'
+    arena: '“A Siege. Noted. Squires do not battle like that: we duel in the Arena, by the Charter. {foilName} broke form. I am writing that down.”'
   });
 
   /*

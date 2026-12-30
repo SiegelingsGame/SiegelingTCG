@@ -206,7 +206,8 @@
     var THREE = root.THREE, P = new root.CampaignCity.Card(), g = new THREE.Group(), t = TURNS[p.kind]; draw(P, p);
     g.position.set(x, 0, z); g.name = 'wayside'; g.userData.kind = p.kind; world.scene.add(g); P.mesh(g);
     if (t) { var Q = new root.CampaignCity.Card(), hub = new THREE.Group(); blades(Q, t, 0, 0, 0); hub.position.set(t.at[0], t.at[1], t.at[2]); g.add(hub); Q.mesh(hub); world.paperSpin.push({ mesh: hub, axis: 'z', speed: t.speed }); }
-    world.circles.push({ x: x, z: z, r: p.r / S0 });
+    if (p.rect) world._solidRect(x + p.rect[0] / S0, z + p.rect[1] / S0, x + p.rect[2] / S0, z + p.rect[3] / S0); else world.circles.push({ x: x, z: z, r: p.r / S0 });
+    if (p.kind === 'hovel') hides(world, g.children[0], 'hovel-' + p.roomId, x, z, 2.2, -2.2, 0.2, 2.0);
     if (root.CampaignSpots) root.CampaignSpots.dress(world, p, x, z);
     if (/^(brazier|lanterns|lamp|kiln|rootarch|basalt)$/.test(p.kind)) world.lampSpots.push({ x: x, y: 1.2, z: z + 0.3, color: '#ffc070', i: 0.7, d: 5 });
   }
@@ -312,12 +313,12 @@
   function caveFront(world, id, x, z) {
     var THREE = root.THREE, P = new root.CampaignCity.Card(), L = caveCard(P, id), g = new THREE.Group();
     g.position.set(x, 0, z); g.name = 'cave-front'; world.scene.add(g);
-    // the cave's own mark beside its mouth, so the five can be told apart from the road
+    // the cave's own mark beside its mouth, so they can be told apart from the road
     [[-1.35, 0.42, -0.25], [1.4, 0.5, -0.3]].forEach(function (m, i) { var Q = new root.CampaignCity.Card(); root.CampaignCaves.MARKS[L.mark](Q, L, 0, 0, 0.5); P.join(Q, m[0], 0.3, m[2] + 0.35, 0, 0.72); });
     hides(world, P.mesh(g), 'cave-' + id, x, z, 3.3, -2.8, 0.7, 2.4); world.lampSpots.push({ x: x, y: 1.0, z: z + 1.6, color: L.glow, i: 0.9, d: 7 });
     world._solidRect(x - 3.4, z - 2.8, x + 3.4, z + 0.7); world.circles.push({ x: x - 3, z: z + 0.8, r: 0.5 }, { x: x + 3, z: z + 0.9, r: 0.5 });
   }
 
   if (root.CampaignCity) root.CampaignCity.ROOF.plain = function (P, S, w, d, y) { roof(P, { roof: S.roof, dado: S.dado }, w, d, y); };
-  root.CampaignWayside = { DRAW: DRAW, HAMLETS: HAMLETS, WONDERS: WONDERS, hamletStyle: hamletStyle, wildProps: wildProps, hamletProps: hamletProps, blocks: blocks, flat: flat, build: build, hamlet: hamlet, caravan: caravan, green: green, caveFront: caveFront, roof: roof };
+  root.CampaignWayside = { cottage: cottage, DRAW: DRAW, HAMLETS: HAMLETS, WONDERS: WONDERS, hamletStyle: hamletStyle, wildProps: wildProps, hamletProps: hamletProps, blocks: blocks, flat: flat, build: build, hamlet: hamlet, caravan: caravan, green: green, caveFront: caveFront, roof: roof };
 })(window);

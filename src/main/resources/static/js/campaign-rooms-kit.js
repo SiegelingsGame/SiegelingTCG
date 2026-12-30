@@ -16,6 +16,9 @@
   // floor: [pattern, base, dark, light]; wall: [pattern, base, dado]; wood/cut: furniture and its lighter top; win: window
   // shape and the view in it [sky, land]; yard, leaf: what stands outside; day: daylight colour; lamp: the counter's glow.
   var KITS = {
+    // nobody's realm: rough boards, daub and whatever was left behind (the Wildlands' hovels)
+    hovel: { floor: ['boards', '#7d5f42', '#523a28', '#93724f'], wall: ['panels', '#b59a74', '#6b4c34'], wood: '#5e4230', cut: '#a37c50', cloth: '#8a6a44', trim: '#c9a468',
+      win: ['cross', '#9fc0c4', '#7f9a52'], yard: '#8f9a58', leaf: ['#7fa246', '#97b656', '#668a3a'], tree: 'round', day: '#f4dcb0', lamp: '#ffb866', goods: ['#8a4a3a', '#b98a3c', '#5f7a48', '#5a6a7c', '#7a5f78', '#d8c49a'] },
     sanctuary: { floor: ['boards', '#a8794f', '#7c5437', '#c39468'], wall: ['panels', '#e6d2a6', '#8a5f3e'], wood: '#7c5236', cut: '#c8995f', cloth: '#2f4f86', trim: '#e2bd62',
       win: ['cross', '#a9d3e2', '#8fb35c'], yard: '#a9b566', leaf: ['#7fa246', '#97b656', '#668a3a'], tree: 'round', day: '#fff0cf', lamp: '#ffcf86', goods: ['#b0483a', '#d9a441', '#5c8a4a', '#40658f', '#8a5f96', '#eadfbd'] },
     fire: { floor: ['brick', '#94634e', '#663c34', '#b98263'], wall: ['brick', '#d3a680', '#6f4438'], wood: '#5e3a30', cut: '#c07a4c', cloth: '#96402a', trim: '#f0b878',
@@ -322,6 +325,7 @@
       [[-0.7, 0.1], [0.7, -0.05]].forEach(function (d) { P.can(x + d[0], z + d[1], 0.2, 0.22, 0.03, '#f7ecd2', 0.75, 8, true); P.can(x + d[0], z + d[1], 0.09, 0.11, 0.16, k.goods[1], 0.78, 8, true); });
       P.can(x, z, 0.16, 0.12, 0.26, k.goods[0], 0.77, 8); P.can(x, z, 0.05, 0.05, 0.08, k.trim, 1.03, 6, true);
     },
+    treasure: function () {},   // World3D builds it, as in a cave
     stool: function (P, k, x0, z0, x1, z1) { var x = (x0 + x1) / 2, z = (z0 + z1) / 2; P.can(x, z, 0.24, 0.2, 0.42, k.wood, 0, 7); P.can(x, z, 0.33, 0.33, 0.1, k.cloth, 0.42, 9); },
     bed: function (P, k, x0, z0, x1, z1) {
       P.box(x0, z0, x1, z1, 0.4, k.wood); P.box(x0 - 0.05, z0, x1 + 0.05, z0 + 0.14, 1.25, k.wood); P.box(x0 - 0.09, z0 - 0.03, x1 + 0.09, z0 + 0.17, 0.09, k.cut, 1.25); P.box(x0 - 0.04, z1 - 0.1, x1 + 0.04, z1 + 0.02, 0.62, k.wood);

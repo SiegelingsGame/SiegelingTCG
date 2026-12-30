@@ -62,7 +62,8 @@
         if (a.act === 'travel') sign(a.landId, a.label, rival[a.landId] && !row(run.lands, a.landId).rivalCleared ? rival[a.landId] + ' waits on this road.' : 'Over the bridge to ' + a.label + '.', a.x, a.y);
         else if (a.act === 'exit') sign('sanctuary', a.label, 'Over the bridge to the city’s south gate.', a.x, a.y);
         else if (a.act === 'realms') add('caravan', 'caravan', a.label, 'Caravan', 'Roads to the far realms start here.', a.x, a.y);
-        else if (a.act === 'enter-room') { var v = !!a.villageGate; add(a.roomId, v ? 'village' : 'cave', a.label, v ? 'Hamlet' : 'Cave', v ? 'A fire to rest by and a waystone to save at.' : 'Dark inside, with chests for the brave.', a.x, a.y); }
+        else if (a.act === 'enter-room') { if (window.CampaignRooms.doors[a.roomId].hovel) return;   // too small for this page; the local map has them
+          var v = !!a.villageGate; add(a.roomId, v ? 'village' : 'cave', a.label, v ? 'Hamlet' : 'Cave', v ? 'A fire to rest by and a waystone to save at.' : 'Dark inside, with chests for the brave.', a.x, a.y); }
       });
       out.area = A; return out;
     }
