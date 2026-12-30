@@ -263,6 +263,25 @@ class CampaignServiceTest {
     }
 
     @Test
+    void everyHomeOnATownsBlocksOpensButSellsNothing() {
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "sanctuary-house-1"));
+        for (var land : CampaignContent.elementalLands()) {
+            run.unlockedLandIds.add(land.id());
+            campaign.enterLand(run.token, land.id());
+            campaign.visitRoom(run.token, land.id() + "-house-12");
+            assertEquals(land.id() + "-house-12", run.interior);
+            assertThrows(IllegalArgumentException.class, () -> campaign.buyRoomItem(run.token, "vital-seed"));
+            campaign.runView(run);
+            campaign.visitRoom(run.token, null);
+            assertNull(run.interior);
+        }
+        for (String bad : List.of("fire-house-0", "fire-house-100", "fire-house-", "nowhere-house-1", "sanctuary-house-3")) assertNull(CampaignPlaces.room(bad), bad);
+        campaign.enterLand(run.token, "fire");
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "ice-house-1"));
+    }
+
+    @Test
     void aTempleTrialStartsAtTheAltarAndLeavesBobInTheHall() {
         CampaignRun run = campaign.start(null, "sundile", "Bob");
         run.unlockedLandIds.add("fire");

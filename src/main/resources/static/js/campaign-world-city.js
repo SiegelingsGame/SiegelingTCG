@@ -167,7 +167,10 @@
     P.slab(arch(w + 0.34, h + 0.2), 0.16, frame, x, y, z);
     P.slab(arch(w, h), 0.02, glow, x, y, z + 0.16, null, { glow: 0.95, ink: false });
   }
-  function stairs(P, w, z0, z1, h, n, a, b, x) { for (var i = 0; i < n; i++) { var d = (z0 - z1) / n; P.box(w, h * (i + 1) / n, d, x || 0, 0, z0 - d * (i + 0.5), i % 2 ? a : b); } }
+  function stairs(P, w, z0, z1, h, n, a, b, x) {
+    P.flight = { w: w, x: x || 0, steps: [] }; for (var j = 0; j < n; j++) P.flight.steps.push([z0 - (z0 - z1) / n * j, h * (j + 1) / n]);   // what Bob climbs (landmark)
+    for (var i = 0; i < n; i++) { var d = (z0 - z1) / n; P.box(w, h * (i + 1) / n, d, x || 0, 0, z0 - d * (i + 0.5), i % 2 ? a : b); }
+  }
   function mushroom(P, x, z, r, h, cap, stem) {
     P.can(r * 0.28, r * 0.2, h, x, 0, z, stem || '#f2e3c6', 7);
     P.add(new THREE.SphereGeometry(r, 9, 4, 0, 6.2832, 0, 1.5708), cap, x, h * 0.86, z, null, { scale: [1, 0.72, 1], ink: false });
@@ -195,7 +198,7 @@
         });
       });
       P.can(0.72, 0.66, 0.14, 0, y - 0.06, -0.35, '#ffb347', 9, null, { glow: 1.3 }); P.can(0.5, 0.4, 0.1, 0, y + 0.03, -0.35, '#fff0b0', 9, null, { glow: 1.2, ink: false });
-      stairs(P, 1.5, 2.45, 1.15, 1.3, 7, '#f1d9ae', '#dfbf92'); [-1, 1].forEach(function (s) { P.box(0.24, 1.42, 1.3, s * 0.87, 0, 1.72, '#8f4a38'); torch(P, s * 0.87, 1.42, 2.2, S.glow); torch(P, s * 1.45, 0.85, 1.35, S.glow); });
+      stairs(P, 1.5, 2.75, 1.62, 1.44, 8, '#f1d9ae', '#dfbf92'); P.box(1.5, 1.44, 0.5, 0, 0, 1.37, '#f1d9ae'); [-1, 1].forEach(function (s) { P.box(0.24, 1.42, 1.3, s * 0.87, 0, 1.72, '#8f4a38'); P.box(0.24, 0.7, 0.42, s * 0.87, 0, 2.58, '#8f4a38'); torch(P, s * 0.87, 1.42, 2.2, S.glow); torch(P, s * 1.45, 0.85, 1.35, S.glow); });
       P.box(2.3, 0.14, 1.3, 0, 1.3, 0.85, CREAM); P.box(1.9, 1.15, 1.0, 0, 1.44, 0.75, '#efcf9f');
       [-0.92, -0.62, 0.62, 0.92].forEach(function (x) { P.can(0.1, 0.09, 1.15, x, 1.44, 1.32, '#fbeccb', 7); });
       P.add(new THREE.CylinderGeometry(0.5, 1.75, 0.7, 4, 1, false, Math.PI / 4), '#a8332a', 0, 2.94, 0.8, null, { scale: [1, 1, 0.72] }); P.box(2.62, 0.1, 1.9, 0, 2.55, 0.8, CREAM); P.box(0.9, 0.16, 0.5, 0, 3.26, 0.8, '#c8452f');
@@ -217,7 +220,7 @@
       win(P, 0, 2.52, 0.92, 0.34, 0.5, S.glow); [-1, 1].forEach(function (s) { win(P, s * 0.98, 1.25, 0.83, 0.3, 0.42, S.glow, [0, s * 0.72, 0]); });
       doorway(P, 0, 0.12, 1.26, 0.86, 1.36, CREAM, '#ffcf7a'); P.box(1.5, 0.12, 0.6, 0, 0, 1.75, '#c9a06a');
       mushroom(P, -1.75, 1.6, 0.4, 0.5, '#d8452f'); mushroom(P, 1.85, 1.45, 0.34, 0.42, '#e8a43a'); mushroom(P, 2.2, 1.0, 0.22, 0.28, '#d8452f');
-      return { door: [0, 0.12, 1.44, 0.86, 1.3], leaf: '#a85f34', crest: [0, 1.96, 1.36, 0.28], moves: [{ at: [-1.15, 2.3, 1.05], make: function (Q) { Q.box(0.02, 0.35, 0.02, 0, -0.35, 0, dark, null, { ink: false }); Q.can(0.12, 0.12, 0.26, 0, -0.6, 0, '#ffd98a', 6, null, { glow: 1.25 }); Q.can(0.17, 0.05, 0.1, 0, -0.35, 0, '#c9482f', 6); },
+      return { walk: { w: 1.5, steps: [[2.05, 0.12]] }, door: [0, 0.12, 1.44, 0.86, 1.3], leaf: '#a85f34', crest: [0, 1.96, 1.36, 0.28], moves: [{ at: [-1.15, 2.3, 1.05], make: function (Q) { Q.box(0.02, 0.35, 0.02, 0, -0.35, 0, dark, null, { ink: false }); Q.can(0.12, 0.12, 0.26, 0, -0.6, 0, '#ffd98a', 6, null, { glow: 1.25 }); Q.can(0.17, 0.05, 0.1, 0, -0.35, 0, '#c9482f', 6); },
         step: function (g, t) { g.rotation.z = Math.sin(t * 1.3) * 0.16; } }] };
     },
     ice: function (P, S) {
@@ -265,7 +268,7 @@
       [-1.55, 1.55].forEach(function (x) { [-0.24, 0.24].forEach(function (o) { P.box(0.36, 0.62, 0.06, x + o, 0.85, 1.0, CREAM); P.box(0.27, 0.5, 0.08, x + o, 0.91, 1.0, '#ffb45a', null, { glow: 1.15 }); }); });
       P.poly([[-0.95, 0], [0.95, 0], [0.95, 1.75], [0, 2.35], [-0.95, 1.75]], 0.5, '#aab5b4', 0, 0.2, 0.72); doorway(P, 0, 0.22, 1.2, 0.96, 1.3, '#d8803c', '#ff9a3c'); P.box(1.6, 0.14, 0.7, 0, 0, 1.75, '#c9cfc9');
       P.can(0.14, 0.14, 1.5, -2.32, 0.15, 0.7, '#d08048', 8); P.can(0.2, 0.2, 0.14, -2.32, 1.1, 0.7, '#e8a868', 8); P.add(new THREE.CylinderGeometry(0.14, 0.14, 0.5, 8), '#d08048', -2.14, 1.62, 0.7, [0, 0, 1.5708]); P.can(0.2, 0.2, 0.5, 2.25, 0.2, 0.9, '#d08048', 8); P.can(0.24, 0.1, 0.16, 2.25, 0.7, 0.9, '#e8a868', 8);
-      return { door: [0, 0.22, 1.38, 0.96, 1.24], leaf: '#46545a', crest: [0, 1.98, 1.26, 0.28], moves: [{ at: [0, 2.35, -0.15], make: function (Q) {
+      return { walk: { w: 1.6, steps: [[2.1, 0.14], [1.4, 0.22]] }, door: [0, 0.22, 1.38, 0.96, 1.24], leaf: '#46545a', crest: [0, 1.98, 1.26, 0.28], moves: [{ at: [0, 2.35, -0.15], make: function (Q) {
         for (var k = 0; k < 14; k++) { var a = k / 14 * 6.2832; Q.add(new THREE.BoxGeometry(0.3, 0.4, 0.26), '#c4cccb', Math.cos(a) * 1.42, Math.sin(a) * 1.42, 0, [0, 0, a + 1.5708]); } Q.add(new THREE.CylinderGeometry(1.36, 1.36, 0.24, 20), '#d3d9d6', 0, 0, 0, [1.5708, 0, 0]); Q.add(new THREE.CylinderGeometry(0.98, 0.98, 0.28, 20), '#7f8c90', 0, 0, 0, [1.5708, 0, 0]); Q.add(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12), '#e08a44', 0, 0, 0, [1.5708, 0, 0]);
         [0, 1, 2].forEach(function (n) { Q.add(new THREE.BoxGeometry(1.9, 0.18, 0.3), '#b4bebd', 0, 0, 0, [0, 0, n * 1.0472]); }); }, step: function (g, t) { g.rotation.z = t * 0.16; } }] };
     },
@@ -296,7 +299,7 @@
       P.add(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 18), '#ffd84a', 0, 2.3, 0.78, [1.5708, 0, 0], { glow: 1.15 }); for (var i = 0; i < 10; i++) { var a = i / 10 * 6.2832; P.add(new THREE.BoxGeometry(0.1, 0.24, 0.07), '#ffe894', Math.sin(a) * 0.74, 2.3 + Math.cos(a) * 0.74, 0.74, [0, 0, -a], { glow: 1.1, ink: false }); }
       [-1, 1].forEach(function (s) { P.can(0.5, 0.45, 1.7, s * 1.95, 0.44, 0.35, '#fffaea', 8); P.can(0.52, 0.52, 0.12, s * 1.95, 1.2, 0.35, '#3f93c8', 8); P.can(0.68, 0.02, 0.8, s * 1.95, 2.14, 0.35, '#e08a2e', 8); win(P, s * 1.95, 1.42, 0.78, 0.2, 0.4, '#ffd46a'); });
       doorway(P, 0, 0.66, 0.68, 0.72, 1.02, '#fffaea', '#fff0b0'); P.box(1.1, 0.24, 0.3, 0, 0, 2.05, '#3f93c8'); P.box(1.1, 0.46, 0.3, 0, 0, 1.78, '#4fa3d4');
-      return { door: [0, 0.66, 0.86, 0.72, 0.98], leaf: '#e0a03c', crest: [0, 2.3, 0.84, 0.4], moves: [{ at: [0, 2.15, -0.95], make: function (Q) { for (var k = 0; k < 13; k++) { var a = -1.75 + k * 3.5 / 12, L = k % 2 ? 2.45 : 3.05; Q.poly([[-0.2, 1.2], [0.2, 1.2], [0, L]], 0.1, k % 2 ? '#fff0b8' : '#f6b83c', 0, 0, k % 2 ? 0.02 : 0.08, [0, 0, -a], { glow: 1.08 }); } }, step: function (g, t) { g.rotation.z = Math.sin(t * 0.35) * 0.09; } }] };
+      return { walk: { w: 1.1, steps: [[2.2, 0.24], [1.93, 0.46], [1.4, 0.66]] }, door: [0, 0.66, 0.86, 0.72, 0.98], leaf: '#e0a03c', crest: [0, 2.3, 0.84, 0.4], moves: [{ at: [0, 2.15, -0.95], make: function (Q) { for (var k = 0; k < 13; k++) { var a = -1.75 + k * 3.5 / 12, L = k % 2 ? 2.45 : 3.05; Q.poly([[-0.2, 1.2], [0.2, 1.2], [0, L]], 0.1, k % 2 ? '#fff0b8' : '#f6b83c', 0, 0, k % 2 ? 0.02 : 0.08, [0, 0, -a], { glow: 1.08 }); } }, step: function (g, t) { g.rotation.z = Math.sin(t * 0.35) * 0.09; } }] };
     },
     shadow: function (P, S) {
       P.can(2.4, 2.3, 0.2, 0, 0, 0, '#8d80bc', 10); P.can(1.5, 1.4, 0.16, 0, 0.2, 0.9, '#c9bfe6', 10); P.can(1.1, 1.0, 0.14, 0, 0.36, 0.95, '#f0e8fb', 10); P.can(2.52, 2.52, 0.07, 0, 0, 0, '#ffd79a', 10, null, { glow: 1.05 });   // lamplight on the ground round the foot
@@ -311,6 +314,7 @@
       P.can(0.95, 0.78, 1.85, 0, 0.3, -0.05, '#54427f', 8); hood(0, -0.05, 1.85, 1.02, ['#c4b2f0', '#c4b2f0', '#8f79cc', '#8f79cc', '#6d57ae']);
       doorway(P, 0, 0.42, 0.7, 0.76, 1.12, '#d9cdf2', '#ffb648'); [-1, 1].forEach(function (s) { win(P, s * 1.6, 0.62, 0.32, 0.22, 0.4, S.glow); P.box(0.08, 1.15, 0.08, s * 1.12, 0.1, 1.45, '#3a2c56'); P.can(0.16, 0.16, 0.32, s * 1.12, 1.2, 1.45, '#ffb648', 6, null, { glow: 1.25 }); P.can(0.24, 0.03, 0.16, s * 1.12, 1.52, 1.45, '#3a2c56', 6); });
       P.slab(crescent(0.62), 0.12, '#ffd67a', 1.65, 4.3, -1.1, [0, 0, 0.3], { glow: 2 });
+      stairs(P, 1.3, 2.3, 1.6, 0.42, 3, '#8f79cc', '#7b64b8'); P.box(1.3, 0.42, 0.85, 0, 0, 1.18, '#8f79cc');
       return { door: [0, 0.42, 0.88, 0.76, 1.08], leaf: '#3a2c60', crest: [0, 2.2, 1.06, 0.3], moves: [{ at: [0.72, 2.0, 0.95], make: function (Q) { Q.box(0.03, 0.4, 0.03, 0, -0.4, 0, '#e0a53c', null, { ink: false }); Q.box(0.3, 0.42, 0.3, 0, -0.82, 0, '#ffb23c', null, { glow: 1.3 }); Q.can(0.28, 0.05, 0.16, 0, -0.42, 0, '#d8963a', 4, [0, 0.785, 0]); }, step: function (g, t) { g.rotation.z = Math.sin(t * 1.2) * 0.18; } }].concat([[-1.12, 1.36, 1.45], [1.12, 1.36, 1.45], [0.72, 1.42, 0.95]].map(function (at, i) {   // the lanterns swell in turn and stay lit while he is there
         return { at: at, glow: true, make: function (Q) { Q.ball(0.27, 0, 0, 0, '#ffd070', null, { fine: 1, glow: 1.5 }); Q.ball(0.4, 0, 0, -0.1, '#ff9f3a', null, { fine: 1, glow: 1 }); }, step: function (g, t, k, near, still) {
           var m = g.userData; if (near && m.since == null) m.since = t; if (!near) m.since = null; var u = !near ? 0 : still ? 1 : Math.max(0, Math.min(1, (t - m.since - i * 0.25) / 0.5)); g.visible = u > 0; g.scale.setScalar(0.4 + 0.6 * u * (2 - u) + (still ? 0 : Math.sin(u * 3.1416) * 0.3)); } };
@@ -322,6 +326,7 @@
       P.can(0.07, 0.05, 0.55, 0, 2.72, -0.05, '#d8b04a', 6); P.slab(crescent(0.5), 0.12, '#ffd36a', 0, 3.75, -0.1, [0, 0, 0.35], { glow: 1.1 });
       P.box(1.35, 1.35, 0.8, 0, 0.2, 1.5, '#f3e2f7'); P.poly([[-0.85, 0], [0.85, 0], [0, 0.7]], 0.95, '#7f8ee6', 0, 1.55, 1.05);
       doorway(P, 0, 0.22, 1.86, 0.7, 1.08, '#ffffff', '#ffdf9a'); [-1, 1].forEach(function (s) { win(P, s * 1.2, 0.4, 1.62, 0.22, 0.36, S.glow, [0, s * 0.62, 0]); P.add(new THREE.OctahedronGeometry(0.3), '#fff', s * 1.95, 0.75, 1.35, null, { scale: [0.8, 1.4, 0.8], tones: ['#2faea4', '#6fd4c8', '#a6ece2', '#2faea4'] }); P.can(0.2, 0.26, 0.3, s * 1.95, 0.1, 1.35, '#d9b8ea', 6); });
+      stairs(P, 1.2, 2.75, 2.3, 0.22, 2, '#ffffff', '#e9d2f0'); P.box(1.2, 0.22, 0.4, 0, 0, 2.1, '#ffffff');
       return { door: [0, 0.22, 2.04, 0.7, 1.04], leaf: '#8a4fb4', crest: [0, 1.82, 2.02, 0.22], moves: [{ at: [0, 3.1, 0], make: function (Q) { [[-1.75, 0.35, 0.3, 0.4], [1.8, 0.1, 0.3, 0.46], [-1.3, 1.15, -0.3, 0.3], [1.25, 1.1, -0.3, 0.32]].forEach(function (d, i) { Q.add(new THREE.OctahedronGeometry(d[3]), '#fff', d[0], d[1], d[2], [0, i, 0.2], { scale: [0.68, 1.2, 0.68], tones: i % 2 ? ['#9a8cf0', '#c3b8fa', '#7f70e0', '#b0a4f6'] : ['#f3a6d6', '#fbd3ec', '#e07ebc', '#f7bce0'] }); }); }, step: function (g, t) { g.position.y = Math.sin(t * 0.9) * 0.16; g.rotation.y = Math.sin(t * 0.25) * 0.35; } }] };
     },
     undead: function (P, S) {
@@ -334,7 +339,7 @@
       [[-1.85, 1.35, 0.42, 0.75], [-1.4, 1.75, 0.34, 0.55], [1.5, 1.7, 0.36, 0.6], [1.95, 1.2, 0.44, 0.8], [2.1, 0.5, 0.36, 0.6], [2.0, -0.5, 0.4, 0.7]].forEach(function (s, i) { P.slab(arch(s[2], s[3]), 0.18, i % 2 ? '#e2dae6' : '#c9bfd0', s[0], 0.12, s[1], [0, i * 0.4 - 0.8, i % 2 ? 0.08 : -0.06]); P.can(0.07, 0.1, 0.06, s[0] + 0.05, 0.12, s[1] + 0.32, '#e08a3c', 6, null, { glow: 1.2, ink: false }); });
       P.can(0.26, 0.14, 2.3, -1.95, 0.1, -0.4, '#7a6c80', 6, [0, 0, 0.05]); [[-0.6, 0.3, 1.0, 1.95], [0.55, -0.25, 0.9, 2.1], [-0.25, 0.1, 1.0, 2.3], [-0.9, 0.35, 0.6, 1.6]].forEach(function (b) { P.can(0.09, 0.03, b[2], -1.95 - b[1], b[3], -0.4, '#7a6c80', 5, [0, 0, -b[0] * 1.15]); });
       [[-1.55, 3.0], [-2.35, 2.95], [-1.9, 3.35]].forEach(function (l) { P.ball(0.2, l[0], l[1], -0.35, '#e0a05a'); });
-      return { door: [0, 0.36, 1.48, 0.72, 0.98], leaf: '#4d5f68', crest: [0, 1.62, 1.44, 0.26], moves: [{ at: [0, 3.05, 0.45], make: function (Q) { Q.box(0.1, 0.25, 0.1, 0, -0.25, 0, '#54465f'); Q.add(lathe([[0.02, 0.98], [0.34, 0.94], [0.44, 0.7], [0.5, 0.35], [0.74, 0]], 12), '#e6b648', 0, -1.2, 0, null, { tones: ['#f0c65c', '#f0c65c', '#d8a03c', '#d8a03c'] }); Q.can(0.78, 0.78, 0.09, 0, -1.26, 0, '#f6d880', 12); Q.ball(0.15, 0, -1.34, 0, '#8a5a2c'); }, notice: 1.6, shown: true, step: function (g, t, k) { g.rotation.z = Math.sin(t * 1.0) * 0.13 + (k < 0 ? 0 : Math.sin(k * 12.566) * 0.42 * (1 - k)); } }] };
+      return { walk: { w: 1.3, steps: [[2.4, 0.24], [1.72, 0.36]] }, door: [0, 0.36, 1.48, 0.72, 0.98], leaf: '#4d5f68', crest: [0, 1.62, 1.44, 0.26], moves: [{ at: [0, 3.05, 0.45], make: function (Q) { Q.box(0.1, 0.25, 0.1, 0, -0.25, 0, '#54465f'); Q.add(lathe([[0.02, 0.98], [0.34, 0.94], [0.44, 0.7], [0.5, 0.35], [0.74, 0]], 12), '#e6b648', 0, -1.2, 0, null, { tones: ['#f0c65c', '#f0c65c', '#d8a03c', '#d8a03c'] }); Q.can(0.78, 0.78, 0.09, 0, -1.26, 0, '#f6d880', 12); Q.ball(0.15, 0, -1.34, 0, '#8a5a2c'); }, notice: 1.6, shown: true, step: function (g, t, k) { g.rotation.z = Math.sin(t * 1.0) * 0.13 + (k < 0 ? 0 : Math.sin(k * 12.566) * 0.42 * (1 - k)); } }] };
     }
   };
 
@@ -370,10 +375,15 @@
     world.circles.push({ x: x, z: z, r: 2.4 });
     var e = world._register({ id: defId }, parts, [x - 2.4, z - 2.3, x + 2.4, z + 2.3, 5.1], [x, z + 3.1]);
     e.landmark = id;
-    if (step) {   // the temple's door: the first spot straight out from the leaves where Bob can stand
-      var dir = new THREE.Vector3(Math.sin(yaw || 0), 0, Math.cos(yaw || 0)), sill = new THREE.Vector3(dr[0], 0, dr[2]).applyMatrix4(g.matrixWorld), out = 0.3, px, pz;
-      do { out += 0.1; px = sill.x + dir.x * out; pz = sill.z + dir.z * out; } while (out < 3 && world.isBlocked(px, pz));
-      var way = world._register(step, [], [sill.x - 0.6, sill.z - 0.2, sill.x + 0.6, sill.z + 0.4, 1.9], [px, pz]);
+    if (step) {   // the temple's door, at the head of its steps, and the steps themselves (campaign-hd-map.js walks Bob up them)
+      var sill = new THREE.Vector3(dr[0], 0, dr[2]).applyMatrix4(g.matrixWorld), F = made.walk || P.flight, sin = Math.sin(yaw || 0), cos = Math.cos(yaw || 0);
+      var ramp = { host: e, x: x, z: z, sin: sin, cos: cos, k: g.scale.x, mid: dr[0], half: F.w / 2 - 0.14, top: dr[2], foot: F.steps[0][0], steps: F.steps.concat([[dr[2] + 0.2, dr[1]]]) };
+      // The path at their foot runs on to ground he can already stand on: a town on the water has none right by the steps.
+      for (ramp.end = ramp.foot + 0.45; ramp.end < ramp.foot + 2.4; ramp.end += 0.15) { var q = world.rampSpot(ramp, 0, ramp.end); if (!world.isBlocked(q[0], q[1])) break; }
+      ramp.end += 0.3;
+      world.ramps.push(ramp);
+      var way = world._register(step, [], [sill.x - 0.6, sill.z - 0.2, sill.x + 0.6, sill.z + 0.4, 1.9], [sill.x + sin * 0.3, sill.z + cos * 0.3]);
+      way.approachX = sill.x + sin * 0.3; way.approachZ = sill.z + cos * 0.3; way.ramp = ramp;   // at the head of the steps, inside the walls' own circle
       way.host = e; way.walkIn = true; way.disabled = !!step.shut; way.door = leaves; way.halfW = dr[3] / 2;
     }
     return e;

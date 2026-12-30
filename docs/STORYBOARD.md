@@ -316,6 +316,7 @@ The game ends with no more divided kingdoms: one world, and a world to rebuild.
 
 Newest first. One line per change that moves a beat: date, beat, PR, what changed.
 
+- 2026-12-30 · the realm cities · #1482 · 108 households to visit behind the city doors, with small talk of their own (`campaign-homes.js`). Everyday life only: no beat, clue or quest is in them.
 - 2026-12-30 · all of Act 1 · #1481 · Everyone Bob can talk to remembers him: new greetings, reactions to cleared caves, beaten squires and won Knights, and questions about what somebody else told him (Pyla and Bram's ladle, Glacia's lantern for Aldous). No beat changed. Lines in `campaign-dialogue-voices.js`.
 | Date | Beat | PR | Change |
 |---|---|---|---|

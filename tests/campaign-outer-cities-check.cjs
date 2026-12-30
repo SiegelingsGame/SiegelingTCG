@@ -96,7 +96,16 @@ const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
             Object.assign(m.player, start);
             m.step(0);
             const candidates = act === 'talk' || act === 'rival' ? [points[act], [points[act][0], points[act][1]+32], [points[act][0]-32, points[act][1]+32]] : [points[act]];
-            const ok = candidates.some(route);
+            const ramp = act === 'temple' && m.hd && m.doorFor(actors.temple).ramp;
+            // Up a temple's steps a push is steered, so he goes to their foot and pushes on until he is at the door.
+            const climb = () => {
+              const pad = m.padFor(m.area), foot = m.world3d.rampSpot(ramp, 0, ramp.foot + .45);
+              if (!route([foot[0] * 40 - pad.l, foot[1] * 40 - pad.t])) return false;
+              m.stick = [0, -1]; for (let i = 0; i < 80 && Math.hypot(m.player.x - points.temple[0], m.player.y - points.temple[1]) > 14; i++) { m.step(.03); m.walkThroughDoors(); }
+              m.stick = [0, 0]; m.step(0);
+              return Math.hypot(m.player.x - points.temple[0], m.player.y - points.temple[1]) < 16;
+            };
+            const ok = ramp ? climb() : candidates.some(route);
             reached.push([act, ok, m.near?.act]);
             if (flat && ok && (m.near?.act === act || act === 'temple' && m.near?.landmark) && act !== 'rival') m.tryInteract();
           }

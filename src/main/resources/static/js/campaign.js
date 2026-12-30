@@ -793,15 +793,17 @@
   function visitRoom(roomId) {
     var inside = state.run.interior;
     var leaving = inside && (CampaignRooms.doors[inside] ||
-      window.CampaignAdventureMap.cityDoors(state.run).find(function (door) { return door.roomId === inside; }));
+      window.CampaignAdventureMap.cityDoors(state.run).concat(window.CampaignAdventureMap.homesOf(state.run.area)).find(function (door) { return door.roomId === inside; }));
     setOverworldActive(false);
     busy(function () {
       return api('/api/campaign/room', { method: 'POST', body: { roomId: roomId } }).then(function (run) {
         if (leaving && !run.interior) state.arrival = {
-          x: leaving.x, y: leaving.y + (leaving.village ? 56 : 28), atlas: 1
+          x: leaving.x, y: leaving.y + (leaving.village ? 56 : leaving.house ? 16 : 28), atlas: 1
         };
         applyRun(run);
+        if (leaving && !run.interior && state.overworld && state.overworld.comeOut) state.overworld.comeOut(leaving);
       }).catch(function (error) {
+        if (state.overworld && state.overworld.backOut) state.overworld.backOut();
         setOverworldActive(true);
         throw error;
       });
@@ -894,7 +896,12 @@
     if (act === 'sights') { findSights(actor.found.map(function (s) { return s.id; })); return; }
     if (state.busy) return false;
     if (act === 'enter-room' || act === 'leave-room') {
-      visitRoom(act === 'enter-room' ? actor.roomId : null);
+      if (act === 'enter-room' && state.overworld && state.overworld.goIn) state.overworld.goIn(actor, function () { visitRoom(actor.roomId); });
+      else visitRoom(act === 'enter-room' ? actor.roomId : null);
+    } else if (act === 'home-note') {
+      talkTo(actor.tree, actor, null, { who: actor.roomId });
+    } else if (act === 'room-keeper' && actor.tree) {   // at home on one of a town's blocks
+      talkTo(actor.tree, actor, null, { who: actor.roomId, speaker: actor.speaker, role: actor.role, portraitSprite: actor.sprite });
     } else if (act === 'room-keeper') {
       if (actor.kind) {
         talkTo(actor.kind === 'home' ? actor.roomId : 'city-' + actor.kind, actor, null,
@@ -1633,7 +1640,7 @@
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', 'raider-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     'challenger': '\u2694', 'spar-rival': '\u275D', knighted: '\u275D',
     legendary: '\u2726', temple: '\u2726', 'temple-shut': '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
-    talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
+    talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'home-note': '\u2756', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726', 'act2-arena': '\u2726',
     'village-rest': '\u2668', 'village-save': '\u25C7',
     well: '\u2726', look: '\u25CE'
@@ -1686,7 +1693,7 @@
           var label = state.actText || 'Interact';
           if (near.kind && near.act === 'leave-room') label = 'Go outside';
           if (near.kind && near.act === 'enter-room') label = { shop: 'Enter shop', trader: 'Visit trader',
-            broker: 'Visit broker', home: 'Enter home', temple: 'Enter temple' }[near.kind] || label;
+            broker: 'Visit broker', home: 'Enter home', house: 'Enter home', temple: 'Enter temple' }[near.kind] || label;
           // The name stands over the door; the button is two short lines on a phone and would only show half of it.
           var hole = near.act === 'enter-room' && CampaignRooms.doors[near.roomId];
           if (near.act === 'temple') label = !near.altar ? 'Enter temple' : near.done ? 'Look at altar' : 'Begin trial';

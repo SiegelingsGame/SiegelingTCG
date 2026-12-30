@@ -87,7 +87,7 @@
    * meets shut ground. The street plan itself (grid, pins) is untouched, so the paper maps still match the walk.
    */
   function townGround(id, grid, pins, lots, sea) {
-    const open = new Set(), blocks = [], edges = [], P = ATLAS_PITCH, at = (r, c) => grid[r]?.[c];
+    const open = new Set(), blocks = [], edges = [], decks = [], P = ATLAS_PITCH, at = (r, c) => grid[r]?.[c];
     const river = (r, c) => id === 'ice' && c === 6 && r >= 3 && r <= 8 || id === 'wind' && c === 8 && r >= 4 && r <= 9;
     // The sealed pocket: X and every lane behind its two gates. No ground beside any of it may open, or Bob walks round the gates.
     const sealed = new Set(), lanes = [[Math.floor(pins.X[1] / P), Math.floor(pins.X[0] / P)]];
@@ -107,6 +107,8 @@
       if ((r * 5 + c * 3) % 7 === 0) continue;   // a green here and there
       // Whole tiles, so the 3D collision (a tile grid) and the flat one agree: four wide, two deep, lanes all round.
       const west = c * P + ((r + c) % 2 ? 40 : 0);
+      // A town on the water has no open ground, so its blocks that touch a lane stand on boardwalks (campaign-city-scape.js decks).
+      if (sea && !pocket(r, c) && [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].some(([y, x]) => atlasWalk(at(y, x)))) { open.add(r + ',' + c); decks.push([c * P, r * P]); }
       blocks.push({ ...prop(west + 80, r * P + 120, 'block', 160, 120), rect: [-80, -80, 80, 0], seed: r * 7 + c * 3 });
     }
     open.forEach(key => {
@@ -116,7 +118,31 @@
       if (shut(r, c - 1)) edges.push([c * P, r * P, c * P, (r + 1) * P, -1, 0]);
       if (shut(r, c + 1)) edges.push([(c + 1) * P, r * P, (c + 1) * P, (r + 1) * P, 1, 0]);
     });
-    return { open, blocks, edges };
+    return { open, blocks, edges, decks };
+  }
+  /** A town's ground, once each: its plan never changes. */
+  const towns = {}, streets = {};
+  function townOf(id) {
+    if (towns[id]) return towns[id];
+    const { grid, lots, shoreTrees } = ATLAS[id], all = lots.slice(), pins = {};
+    cityLots[id].forEach(([r, c]) => { if (!all.some(([y, x]) => y === r && x === c)) all.push([r, c]); });
+    grid.forEach((row, r) => [...row].forEach((code, c) => { if (code !== '#' && code !== '.') pins[code] = atlasCenter(r, c); }));
+    return (towns[id] = townGround(id, grid, pins, all, shoreTrees));
+  }
+  /** Every home on a town's blocks with a front door Bob can reach. The number is the room's id, so the order must not change. */
+  function homesOf(id) {
+    if (!ATLAS[id] || !window.CampaignHomes) return [];
+    if (streets[id]) return streets[id];
+    const town = townOf(id), list = [], ground = { grid: ATLAS[id].grid, open: town.open };
+    const add = (x, y, own) => {
+      const roomId = id + '-house-' + (list.length + 1);   // free: room for all of Bob, on the step and a pace back from it
+      const free = [16, 28].every(d => [-15, 15].every(dx => [-15, 15].every(dy => atlasOpen(ground, x + dx, y + d + dy)))) && !town.blocks.some(o => o !== own && window.CampaignWayside.blocks(o, x, y + 20));
+      list.push({ x, y, act: 'enter-room', kind: 'house', house: true, roomId, label: window.CampaignHomes.home(id, list.length + 1).door, free });
+    };
+    town.blocks.forEach(b => window.CampaignHomes.terrace(-1.9, 1.95, b.seed).forEach(h => add(Math.round(b.x + h.door * 40), b.y, b)));
+    // The houses that stand alone on a lot without a trade (describeAtlas). In 3D they sit on whole tiles, door right of the middle.
+    ATLAS[id].lots.forEach(([r, c], i) => { if (i && i !== 3 && !cityLots[id].some(([y, x]) => y === r && x === c)) { const [x, y] = atlasCenter(r, c); add(x + 40, y + 60); } });
+    return (streets[id] = list.filter(h => h.free));
   }
   /** The high street: the way from the gate to the seal, paved wide. */
   function highStreet(grid, pins) {
@@ -294,7 +320,7 @@
     }
     const [gx,gy] = pins.G, [cx,cy] = pins.C, tx = pins.D[0] + templeShift, ty = pins.D[1];
     roads.push([pins.G,[gx,gy+99]]);
-    const town = townGround(id, grid, pins, lots, shoreTrees), avenue = highStreet(grid, pins);
+    const town = townOf(id), avenue = highStreet(grid, pins);
     const rallied = (run.ralliedLandIds || []).includes(id);
     const [kdx,kdy] = knightAt || [id==='fire'||id==='wind'?-60:60, id==='earth'||id==='wind'?-44:40];
     const actors = [...cityDoors(run), trainer(gx,gy+59,'The Wildlands','woods',{portal:true,atlasExit:true}),
@@ -348,7 +374,7 @@
       props.push({ ...prop(x,y,'atlas-setpiece',110,86), token:k, name:names[k] });
     }
     return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true, outerCity:!!road.outer,
-      atlas:{grid,pins,names,bridges,lotCells:lots,open:town.open,edges:town.edges,avenue}, spawn:[gx,gy-34], props, actors, roads,
+      homes: homesOf(id), atlas:{grid,pins,names,bridges,lotCells:lots,open:town.open,edges:town.edges,decks:town.decks,avenue}, spawn:[gx,gy-34], props, actors, roads,
       // Nothing tall stands over the seal, between it and the landmark, or in front of an Elder temple's door.
       // Most blocks keep a tree in the yard behind their homes, inside the footprint Bob already walks round.
       trees: trees.filter(t => !town.blocks.some(b => Math.abs(t[0]-b.x) < 112 && t[1] > b.y-112 && t[1] < b.y+34) && !(window.CampaignCity && window.CampaignCity.coversSquare((t[0]-cx)/40, (t[1]-cy)/40)) &&
@@ -729,6 +755,7 @@
     load(host, run, follower, arrival, options) {
       if (this.root.parentNode !== host) host.appendChild(this.root);
       const next = describeArea(run);
+      this.path = this.doorstep = null;
       next.width ??= WIDTH;
       next.height ??= HEIGHT;
       const changedArea = !this.area || next.id !== this.area.id || this.token !== run.token || arrival;
@@ -949,16 +976,61 @@
       this.step(Math.min(milliseconds / 1000, .055));
       this.paint();
       if (this.area.id === 'wildlands' || this.area.indoor || this.area.village || this.area.citizens?.length ||
-          this.keys.size || this.pointer != null) this.invalidate();
+          this.keys.size || this.pointer != null || this.path) this.invalidate();
       else this.previous = 0;
     }
 
+    // ---- doors: Bob walks himself in and out of the ones he can be seen to walk through ----
+    /** The way through a door (map px, the last point in its doorway), or null for a door that opens where he stands. */
+    doorPath(actor, _out) { return actor.house ? [[actor.x, actor.y + 16], [actor.x, actor.y - 9]] : null; }
+    /** Bob walks in at the door, then `done`. Nothing else answers until he is through. */
+    goIn(actor, done) {
+      if (this.path) return;
+      const points = this.active && this.doorPath(actor);
+      if (!points) { done(); return; }
+      this.clearInput();
+      this.path = { points, door: points[points.length - 1], front: points[points.length - 2] || [this.player.x, this.player.y], done };
+      this.invalidate();
+    }
+    /** ...and out again, from the doorway to the foot of the steps. */
+    comeOut(actor) {
+      const points = actor && this.doorPath(actor, true);
+      if (!points || points.length < 2) return;
+      const [door, front] = [points[points.length - 1], points[points.length - 2]];
+      Object.assign(this.player, { x: door[0], y: door[1], facing: 'down' });
+      this.companion = { x: door[0], y: door[1] };
+      this.path = { points: [front], door, front };
+      this.invalidate();
+    }
+    /** The door would not open after all: he stands in front of it. */
+    backOut() { if (this.doorstep) { [this.player.x, this.player.y] = this.doorstep; this.doorstep = null; } }
+    /** 0 on the doorstep, 1 in the doorway: the 3D view draws him going into the shade. */
+    entering() {
+      const door = this.path ? this.path.door : this.doorstep && this.throughDoor;
+      return door ? clamp(1 - Math.hypot(this.player.x - door[0], this.player.y - door[1]) / 22, 0, 1) : 0;
+    }
+    walkPath(dt) {
+      const way = this.path, p = this.player, [x, y] = way.points[0], dx = x - p.x, dy = y - p.y, far = Math.hypot(dx, dy), step = 115 * dt;   // a walk, not a run: it is there to be watched
+      this.moving = true; this.elapsed += dt; this.clock += dt;
+      if (far > 1) p.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+      if (far > step) { p.x += dx / far * step; p.y += dy / far * step; return; }
+      p.x = x; p.y = y; way.points.shift();
+      if (way.points.length) return;
+      this.path = null; this.moving = false;
+      if (way.done) { this.doorstep = way.front; this.throughDoor = way.door; way.done(); }
+    }
+    /** What the pushes on the stick and keys come to where Bob stands. */
+    steer(dx, dy) { return [dx, dy]; }
+
     step(dt) {
+      if (this.path) { this.walkPath(dt); return; }
       let [dx, dy] = this.stick;
       this.keys.forEach(key => {
         dx += DIRECTIONS[key][0];
         dy += DIRECTIONS[key][1];
       });
+      const pushed = [dx, dy];
+      [dx, dy] = this.steer(dx, dy);
       const magnitude = Math.hypot(dx, dy);
       const p = this.player;
       this.moving = magnitude > .13;
@@ -966,7 +1038,7 @@
       const fromY = p.y;
       if (this.moving) {
         const step = dt * (this.speed || 215) / Math.max(1, magnitude);
-        p.facing = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+        p.facing = Math.abs(pushed[0]) >= Math.abs(pushed[1]) ? (pushed[0] < 0 ? 'left' : 'right') : (pushed[1] < 0 ? 'up' : 'down');
         const b = this.walkBounds(this.area);
         const x = clamp(p.x + dx * step, b.x0, b.x1);
         const y = clamp(p.y + dy * step, b.y0, b.y1);
@@ -991,12 +1063,19 @@
           this.trail = trail;
         }
       }
-      const nearest = this.area.actors.reduce((best, actor) => {
+      let nearest = this.area.actors.reduce((best, actor) => {
         const pos = this.actorPosition(actor);
         const distance = Math.min(Math.hypot(pos.x - p.x, pos.y - p.y), this.sideReach(actor, p));
         // Gates reach further: their label sits below the gate, and standing on it should be enough.
         return distance < (actor.portal ? 100 : 69) && distance < best.distance ? { actor, distance } : best;
       }, { actor: null, distance: Infinity }).actor;
+      // The front doors of a town's homes: too many to be actors, so the nearest is found here, after anyone who is closer.
+      if (this.area.homes && (!nearest || this.moving && p.facing === 'up')) {
+        const home = this.area.homes.reduce((best, h) => { const d = Math.hypot(h.x - p.x, h.y + 14 - p.y); return d < best.d ? { h, d } : best; }, { h: null, d: 44 }).h;
+        nearest = nearest || home;
+        // A street runs past every one of them, so only a push at the door itself goes in.
+        if (home && this.moving && p.facing === 'up' && Math.abs(home.x - p.x) < 13 && p.y - home.y < 22) { this.near = home; this.onInteract(home.act, home); return; }
+      }
       if (nearest !== this.near) {
         this.near = nearest;
         this.onPrompt(nearest, nearest && this.actionLabel(nearest));
@@ -1087,6 +1166,7 @@
       if (actor.act === 'challenger') return (actor.challenger.cleared ? 'Rematch ' : 'Challenge ') + actor.label;
       if (actor.act === 'temple-shut') return actor.label + ' · ' + actor.sub;
       if (actor.act === 'well') return (actor.awake ? 'Spar at the ' : 'Wake the ') + actor.label;
+      if (actor.house) return 'Enter ' + actor.label;
       if (actor.act === 'look') return 'Look over ' + actor.label;
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
@@ -1646,6 +1726,7 @@
   // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
   AdventureMap.describeArea = describeArea;
   AdventureMap.cityDoors = cityDoors;
+  AdventureMap.homesOf = homesOf;
   AdventureMap.landmarkStand = landmarkStand;
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;

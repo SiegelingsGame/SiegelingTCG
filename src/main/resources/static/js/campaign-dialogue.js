@@ -658,6 +658,9 @@
       story: { say: lines[2], choices: [{ text: 'Thanks for having me.', act: 'end' }] }
     } };
   });
+  // The homes on a town's blocks, a household to each front door (campaign-homes.js).
+  var Homes = root.CampaignHomes || (typeof require === 'function' ? require('./campaign-homes.js') : null);
+  if (Homes) Object.assign(TREES, Homes.trees());
   function counter(greeting, choice, question, answer) {
     return { nodes: {
       start: { say: greeting, choices: [{ text: choice, act: 'shop' }, { text: question, next: 'help' }, { text: 'Maybe later.', act: 'end' }] },

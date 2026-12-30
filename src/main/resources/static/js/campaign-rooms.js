@@ -251,12 +251,30 @@
     };
   }
 
+  /** Behind a front door on a town's blocks (campaign-homes.js): one of eight plans, in the realm's own material. */
+  function houseRoom(id) {
+    const { area, n } = window.CampaignHomes.parse(id), who = window.CampaignHomes.home(area, n), plan = window.CampaignHomes.PLANS[who.plan];
+    const kit = window.CampaignRoomsKit?.KITS[area], [x, y] = plan.who, name = who.empty ? 'An open house' : who.name + '’s home';
+    const theme = { kind: 'home', keeper: who.name, rug: '#864b44', trim: '#efb873', floor: '#785542', wall: '#c8af91', lit: window.CampaignElements?.FLOW[area]?.c[0] };
+    if (kit) Object.assign(theme, { floor: kit.floor[1], wall: kit.wall[1], trim: kit.trim, rug: [kit.cloth, kit.goods[0], kit.leaf[0], kit.goods[1]][who.tint] });
+    return {
+      id, realm: area, name, palette: 'city', indoor: true, theme, width: 640, height: 620, spawn: [320, 500], roads: [],
+      props: plan.props.concat(pillarAt(548), spot(256, 584, 28, 26, 'post'), spot(384, 584, 28, 26, 'post')), stands: who.empty ? null : [x, y],
+      actors: [
+        { x: 320, y: 558, label: 'Leave ' + (who.empty ? 'the house' : name), act: 'leave-room', portal: true, entrance: true, kind: 'house' },
+        who.empty ? { x, y: y + 60, label: 'Read the note', act: 'home-note', tree: who.tree, roomId: id }
+          : { x, y: y + (who.plan === 'cook' || who.plan === 'study' ? 100 : 52), actorY: y, label: 'Talk to ' + who.name, act: 'room-keeper', roomId: id, tree: who.tree, keeper: true, kind: 'house', speaker: who.name, role: 'At home', sprite: who.sprite }
+      ]
+    };
+  }
+
   function room(run) {
     const id = run.interior;
     const village = villages.find(entry => entry.id === id);
     if (village) return villageRoom(run, village);
     if (doors[id] && doors[id].cave) return caveRoom(run);
     if (doors[id] && doors[id].hovel) return hovelRoom(run);
+    if (window.CampaignHomes?.parse(id)) return houseRoom(id);
     const local = (run.rooms || []).find(entry => entry.id === id && entry.kind);
     if (local?.kind === 'temple') return templeRoom(run, local);
     const home = local?.kind === 'home';
@@ -284,6 +302,7 @@
   /** Whether Bob may not stand at a spot in a room (map px). The one rule for the flat view and the 3D one. */
   function blocked(area, x, y) {
     if (x < 90 || x > 550 || y < 136 || y > (area.hall ? area.hall.z1 * 40 - 28 : 572)) return true;
+    if (area.stands && Math.abs(x - area.stands[0]) < 20 && y > area.stands[1] - 18 && y < area.stands[1] + 12) return true;   // whoever lives here
     return area.props.some(p => Math.abs(x - p.x) < p.w / 2 + 8 && y > p.y - p.d && y < p.y + 9);
   }
 

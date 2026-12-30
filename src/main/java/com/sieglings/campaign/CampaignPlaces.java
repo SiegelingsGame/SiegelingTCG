@@ -333,7 +333,16 @@ final class CampaignPlaces {
         return VILLAGES.stream().filter(village -> village.id().equals(id)).findFirst().orElse(null);
     }
 
+    /** The homes on a realm town's blocks. The page draws them and says who lives there (campaign-homes.js); the server only needs the door. */
+    private static final java.util.regex.Pattern HOUSE = java.util.regex.Pattern.compile("([a-z]{3,12})-house-([1-9][0-9]?)");
+
     static Room room(String id) {
+        java.util.regex.Matcher house = id == null ? null : HOUSE.matcher(id);
+        if (house != null && house.matches()) {
+            String area = house.group(1);
+            boolean town = !"sanctuary".equals(area) && CITIES.stream().anyMatch(city -> city.area().equals(area));
+            return town ? new Room(id, area, "A home", "", List.of(), "house") : null;
+        }
         return ROOMS.stream().filter(room -> room.id().equals(id)).findFirst().orElse(null);
     }
 
