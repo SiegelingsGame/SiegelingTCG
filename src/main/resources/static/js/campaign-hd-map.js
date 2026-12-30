@@ -171,8 +171,10 @@
       var b = this.world3d.placeOf('a-' + actor.act + '-' + Math.round(actor.x + this.padFor(this.area).l) + '-' + Math.round(actor.y + this.padFor(this.area).t));
       if (!b) return Infinity;
       var pad = this.padFor(this.area), x = (p.x + pad.l) / TILE, z = (p.y + pad.t) / TILE;
+      var door = actor.landmark && this.doorFor(actor), foot = door && door.ramp && this.world3d.rampSpot(door.ramp, 0, door.ramp.foot + 0.3);   // and the foot of a temple's steps, not only the door above them
+      var atFoot = foot ? Math.hypot(x - foot[0], z - foot[1]) * TILE : Infinity;
       var d = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
-      return d < 1.1 ? 40 + d * 26 : Infinity;   // inside the 69 px anyone answers at, and behind someone Bob stands next to
+      return Math.min(atFoot, d < 1.1 ? 40 + d * 26 : Infinity);   // inside the 69 px anyone answers at, and behind someone Bob stands next to
     }
 
     markerId(actor) {
