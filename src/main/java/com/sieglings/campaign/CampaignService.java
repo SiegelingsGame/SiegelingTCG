@@ -317,6 +317,12 @@ public class CampaignService {
             }
             if (roomId.equals(run.interior)) return run;
             if (run.interior != null) throw new IllegalArgumentException("Leave the room first.");
+            if ("temple".equals(room.kind())) {
+                SiegeLand land = SiegeLand.byId(room.area());
+                if (land == null || "LOCKED".equals(templeNext(run, land))) {
+                    throw new IllegalArgumentException("Beat this Land's SiegeKnight to learn the way into the " + room.name() + ".");
+                }
+            }
             run.interior = roomId;
             run.villageSave = null;
             run.lastMessage = "";

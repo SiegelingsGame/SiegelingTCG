@@ -106,7 +106,7 @@
       for (var i = 0; i < actors.length; i++) {
         var b = this.doorFor(actors[i]);
         if (!b) continue;
-        var d = Math.hypot(px - b.approachX, pz - b.approachZ);
+        var d = Math.hypot(Math.max(0, Math.abs(px - b.approachX) - (b.halfW || 0)), pz - b.approachZ);   // a city gate is wider than a door
         if (d > 1.0) b.armed = true;
         else if (d < 0.45 && b.armed && !b.disabled) { b.armed = false; this.onInteract(actors[i].act, actors[i]); return; }
       }
@@ -130,6 +130,16 @@
         if (hot) return { x: hot.x * TILE - pad.l, y: hot.z * TILE - pad.t };
       }
       return super.actorPosition(actor);
+    }
+
+    /** Every wall of a shop, camp or temple counts, so Bob need not circle round to the front step to be offered it. */
+    sideReach(actor, p) {
+      if (!this.hd || !this.world3d || !(actor.portal || actor.doorway || actor.landmark) || actor.act === 'travel' || actor.act === 'woods' || actor.act === 'exit') return Infinity;
+      var b = this.world3d.placeOf('a-' + actor.act + '-' + Math.round(actor.x + this.padFor(this.area).l) + '-' + Math.round(actor.y + this.padFor(this.area).t));
+      if (!b) return Infinity;
+      var pad = this.padFor(this.area), x = (p.x + pad.l) / TILE, z = (p.y + pad.t) / TILE;
+      var d = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
+      return d < 1.1 ? 40 + d * 26 : Infinity;   // inside the 69 px anyone answers at, and behind someone Bob stands next to
     }
 
     markerId(actor) {

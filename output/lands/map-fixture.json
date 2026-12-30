@@ -1,5 +1,5 @@
 {
-  "token" : "29b5PX1WIjpN4A8J6pMnniqntJjkvpiG",
+  "token" : "cFzTassGGjaBTqdXpvgGNPKTFP-RzRWU",
   "status" : "ACTIVE",
   "currentNodeId" : -1,
   "lastReward" : "",
@@ -28,29 +28,30 @@
     "featureType" : "SMITH",
     "terrain" : "Cinder heat",
     "effect" : "FIRE Siegelings start battles with +1 Attack.",
-    "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
+    "encounters" : "Fire Siegelings turn up far more often as recruits, at brokers and as card prizes.",
     "eventTitle" : "The Cinder Smith"
   },
   "landHistory" : [ {
-    "id" : "fire",
-    "name" : "Emberfall",
+    "id" : "water",
+    "name" : "Tideglass",
     "kind" : "ELEMENTAL",
-    "elements" : [ "FIRE" ],
-    "background" : "/img/lands/fire.webp",
+    "elements" : [ "WATER" ],
+    "background" : "/img/lands/water.webp",
     "locations" : {
-      "journey" : "/img/lands/locations/fire-journey.webp",
-      "shelter" : "/img/lands/locations/fire-shelter.webp",
-      "elite" : "/img/lands/locations/fire-elite.webp",
-      "boss" : "/img/lands/locations/fire-boss.webp"
+      "journey" : "/img/lands/locations/water-journey.webp",
+      "shelter" : "/img/lands/locations/water-shelter.webp",
+      "elite" : "/img/lands/locations/water-elite.webp",
+      "boss" : "/img/lands/locations/water-boss.webp"
     },
-    "feature" : "Ember Forge",
-    "featureType" : "SMITH",
-    "terrain" : "Cinder heat",
-    "effect" : "FIRE Siegelings start battles with +1 Attack.",
-    "encounters" : "Favored Siegelings have 4× draw weight in recruits, broker stock and card prizes.",
-    "eventTitle" : "The Cinder Smith"
+    "feature" : "Tide Traders",
+    "featureType" : "CARAVAN",
+    "terrain" : "Healing tides",
+    "effect" : "WATER Siegelings recover 4 HP at battle start.",
+    "encounters" : "Water Siegelings turn up far more often as recruits, at brokers and as card prizes.",
+    "eventTitle" : "The Tide Salvager"
   } ],
   "landSegment" : 0,
+  "landRoads" : "Crossroads",
   "landSegmentRows" : 8,
   "landBoons" : [ ],
   "stats" : {
@@ -166,6 +167,24 @@
       "status" : "LEECH",
       "statusChance" : 20
     } ],
+    "forms" : [ {
+      "name" : "Applehead",
+      "element" : "EARTH",
+      "artUrl" : null,
+      "speed" : 4,
+      "maxHp" : 74,
+      "displayCardId" : "applehead",
+      "special" : {
+        "name" : "Applehead's Worldroot Bastion",
+        "element" : "EARTH",
+        "effect" : "SHIELD",
+        "value" : 12,
+        "actionCost" : 2,
+        "target" : "ALLY_ALL",
+        "description" : "ULTIMATE · once per battle, after Applehead spends 5 AP of its own moves. The earth rises to wall in the whole warband.",
+        "signature" : true
+      }
+    } ],
     "evolvesTo" : null
   }, {
     "id" : "ally-1-cacty",
@@ -230,30 +249,137 @@
       "status" : "LEECH",
       "statusChance" : 25
     } ],
+    "forms" : [ {
+      "name" : "Cacty",
+      "element" : "EARTH",
+      "artUrl" : null,
+      "speed" : 4,
+      "maxHp" : 70,
+      "displayCardId" : "cacty",
+      "special" : {
+        "name" : "Evolve: Jacked'ty",
+        "element" : "EARTH",
+        "effect" : "EVOLVE",
+        "value" : 0,
+        "actionCost" : 2,
+        "target" : "SELF",
+        "description" : "Cacty evolves into Jacked'ty for the rest of the battle. Unlocks after Cacty spends 5 AP of its own moves."
+      },
+      "learnNext" : [ {
+        "name" : "Jacked'ty Strike",
+        "element" : "EARTH",
+        "effect" : "DAMAGE",
+        "value" : 9,
+        "actionCost" : 1,
+        "target" : "ENEMY_SINGLE",
+        "description" : "Deal 7 damage to 1 enemy",
+        "status" : "LEECH",
+        "statusChance" : 25
+      }, {
+        "name" : "Jacked'ty Charge",
+        "element" : "EARTH",
+        "effect" : "DAMAGE",
+        "value" : 9,
+        "actionCost" : 2,
+        "target" : "ENEMY_SINGLE",
+        "description" : "Deal 7 damage to 1 enemy",
+        "status" : "LEECH",
+        "statusChance" : 30
+      } ]
+    }, {
+      "name" : "Jacked'ty",
+      "element" : "EARTH",
+      "artUrl" : null,
+      "speed" : 4,
+      "maxHp" : 86,
+      "displayCardId" : "jackedty",
+      "special" : {
+        "name" : "Evolve: CactyJackedty",
+        "element" : "EARTH",
+        "effect" : "EVOLVE",
+        "value" : 0,
+        "actionCost" : 3,
+        "target" : "SELF",
+        "description" : "Jacked'ty evolves into CactyJackedty for the rest of the battle. Unlocks after Jacked'ty spends 5 AP of its own moves."
+      },
+      "learnNext" : [ {
+        "name" : "CactyJackedty Strike",
+        "element" : "EARTH",
+        "effect" : "DAMAGE",
+        "value" : 11,
+        "actionCost" : 1,
+        "target" : "ENEMY_SINGLE",
+        "description" : "Deal 9 damage to 1 enemy",
+        "status" : "LEECH",
+        "statusChance" : 25
+      }, {
+        "name" : "CactyJackedty Charge",
+        "element" : "EARTH",
+        "effect" : "DAMAGE",
+        "value" : 11,
+        "actionCost" : 2,
+        "target" : "ENEMY_SINGLE",
+        "description" : "Deal 9 damage to 1 enemy",
+        "status" : "LEECH",
+        "statusChance" : 30
+      }, {
+        "name" : "CactyJackedty Burst",
+        "element" : "EARTH",
+        "effect" : "DAMAGE",
+        "value" : 12,
+        "actionCost" : 2,
+        "target" : "ALL_ENEMIES",
+        "description" : "Deal 10 damage to all enemies in Front Row",
+        "status" : "LEECH",
+        "statusChance" : 30
+      } ]
+    }, {
+      "name" : "CactyJackedty",
+      "element" : "EARTH",
+      "artUrl" : null,
+      "speed" : 5,
+      "maxHp" : 102,
+      "displayCardId" : "cactyjackedty",
+      "special" : {
+        "name" : "CactyJackedty's Worldroot Bastion",
+        "element" : "EARTH",
+        "effect" : "SHIELD",
+        "value" : 12,
+        "actionCost" : 2,
+        "target" : "ALLY_ALL",
+        "description" : "ULTIMATE · once per battle, after CactyJackedty spends 5 AP of its own moves. The earth rises to wall in the whole warband.",
+        "signature" : true
+      }
+    } ],
     "evolvesTo" : "Jacked'ty"
   } ],
   "deckList" : [ {
     "index" : 0,
+    "ownerId" : "ally-0-applehead",
     "name" : "Applehead Poke",
     "element" : "EARTH",
     "owner" : "Applehead"
   }, {
     "index" : 1,
+    "ownerId" : "ally-0-applehead",
     "name" : "Applehead Poke",
     "element" : "EARTH",
     "owner" : "Applehead"
   }, {
     "index" : 2,
+    "ownerId" : "ally-1-cacty",
     "name" : "Cacty Strike",
     "element" : "EARTH",
     "owner" : "Cacty"
   }, {
     "index" : 3,
+    "ownerId" : "ally-1-cacty",
     "name" : "Cacty Strike",
     "element" : "EARTH",
     "owner" : "Cacty"
   }, {
     "index" : 4,
+    "ownerId" : "knight-squire-bob",
     "name" : "Squire Bob: Pep Talk",
     "element" : "NEUTRAL",
     "owner" : "Squire Bob"
@@ -280,6 +406,15 @@
   "caravan" : null,
   "event" : null,
   "rift" : null,
+  "table" : null,
+  "tableTerms" : {
+    "tokens" : 5,
+    "gold" : 4,
+    "richerCost" : 80,
+    "prizePct" : 50,
+    "richerPct" : 75
+  },
+  "moveBack" : null,
   "minigame" : null,
   "map" : [ {
     "id" : 0,
@@ -300,7 +435,7 @@
     "cleared" : false,
     "current" : false,
     "reachable" : true,
-    "next" : [ 4 ]
+    "next" : [ 4, 5 ]
   }, {
     "id" : 2,
     "row" : 0,
@@ -310,119 +445,183 @@
     "cleared" : false,
     "current" : false,
     "reachable" : true,
-    "next" : [ 5 ]
+    "next" : [ 5, 6 ]
   }, {
     "id" : 3,
     "row" : 1,
     "col" : 0,
-    "type" : "SMITH",
-    "label" : "Ember Forge",
+    "type" : "HIDDEN",
+    "sign" : "HEARTH",
+    "label" : "Hearth",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 6 ]
+    "next" : [ 7 ]
   }, {
     "id" : 4,
     "row" : 1,
     "col" : 1,
-    "type" : "REST",
-    "label" : "Rest Camp",
+    "type" : "HIDDEN",
+    "sign" : "STRANGE",
+    "label" : "Strange",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 7 ]
+    "next" : [ 7, 8, 10 ]
   }, {
     "id" : 5,
     "row" : 1,
     "col" : 2,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
+    "type" : "HIDDEN",
+    "sign" : "BLADES",
+    "label" : "Blades",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 7 ]
+    "next" : [ 8, 9, 4 ]
   }, {
     "id" : 6,
-    "row" : 2,
-    "col" : 0,
-    "type" : "TREASURE",
-    "label" : "Cache",
+    "row" : 1,
+    "col" : 3,
+    "type" : "HIDDEN",
+    "sign" : "HEARTH",
+    "label" : "Hearth",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 8, 9 ]
+    "next" : [ 9 ]
   }, {
     "id" : 7,
     "row" : 2,
-    "col" : 1,
-    "type" : "TREASURE",
-    "label" : "Cache",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 9, 8 ]
-  }, {
-    "id" : 8,
-    "row" : 3,
     "col" : 0,
-    "type" : "BROKER",
-    "label" : "Broker",
+    "type" : "HIDDEN",
+    "sign" : "STRANGE",
+    "label" : "Strange",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
     "next" : [ 10 ]
   }, {
-    "id" : 9,
-    "row" : 3,
+    "id" : 8,
+    "row" : 2,
     "col" : 1,
-    "type" : "SMITH",
-    "label" : "Ember Forge",
+    "type" : "HIDDEN",
+    "sign" : "BLADES",
+    "label" : "Blades",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 11 ]
+    "next" : [ 10, 11, 13 ]
+  }, {
+    "id" : 9,
+    "row" : 2,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "HEARTH",
+    "label" : "Hearth",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 11, 8 ]
   }, {
     "id" : 10,
-    "row" : 4,
-    "col" : 0,
-    "type" : "ELITE",
-    "label" : "Elite Siege",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 12 ]
-  }, {
-    "id" : 11,
-    "row" : 4,
-    "col" : 1,
-    "type" : "EVENT",
-    "label" : "Event",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 13, 12 ]
-  }, {
-    "id" : 12,
-    "row" : 5,
+    "row" : 3,
     "col" : 0,
     "type" : "BATTLE",
     "label" : "Skirmish",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 14, 15 ]
+    "next" : [ 12, 13 ]
   }, {
-    "id" : 13,
-    "row" : 5,
+    "id" : 11,
+    "row" : 3,
     "col" : 1,
-    "type" : "ELITE",
-    "label" : "Elite Siege",
+    "type" : "HIDDEN",
+    "sign" : "HEARTH",
+    "label" : "Hearth",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 15 ]
+    "next" : [ 13, 14 ]
+  }, {
+    "id" : 12,
+    "row" : 4,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "STRANGE",
+    "label" : "Strange",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 15, 16 ]
+  }, {
+    "id" : 13,
+    "row" : 4,
+    "col" : 1,
+    "type" : "REST",
+    "label" : "Rest Camp",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 16, 17, 20 ]
   }, {
     "id" : 14,
+    "row" : 4,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "BLADES",
+    "label" : "Blades",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 17, 18, 13 ]
+  }, {
+    "id" : 15,
+    "row" : 5,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "STRANGE",
+    "label" : "Strange",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 19 ]
+  }, {
+    "id" : 16,
+    "row" : 5,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "HEARTH",
+    "label" : "Hearth",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 20 ]
+  }, {
+    "id" : 17,
+    "row" : 5,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "BLADES",
+    "label" : "Blades",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 20 ]
+  }, {
+    "id" : 18,
+    "row" : 5,
+    "col" : 3,
+    "type" : "HIDDEN",
+    "sign" : "HEARTH",
+    "label" : "Hearth",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 21 ]
+  }, {
+    "id" : 19,
     "row" : 6,
     "col" : 0,
     "type" : "REST",
@@ -430,9 +629,9 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 16 ]
+    "next" : [ 22 ]
   }, {
-    "id" : 15,
+    "id" : 20,
     "row" : 6,
     "col" : 1,
     "type" : "REST",
@@ -440,9 +639,19 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 16 ]
+    "next" : [ 22 ]
   }, {
-    "id" : 16,
+    "id" : 21,
+    "row" : 6,
+    "col" : 2,
+    "type" : "REST",
+    "label" : "Rest Camp",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 22 ]
+  }, {
+    "id" : 22,
     "row" : 7,
     "col" : 0,
     "type" : "BOSS",
@@ -450,189 +659,246 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 18, 19, 17 ]
-  }, {
-    "id" : 17,
-    "row" : 8,
-    "col" : 0,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 20 ]
-  }, {
-    "id" : 18,
-    "row" : 8,
-    "col" : 1,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 21, 22 ]
-  }, {
-    "id" : 19,
-    "row" : 8,
-    "col" : 2,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 22 ]
-  }, {
-    "id" : 20,
-    "row" : 9,
-    "col" : 0,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 23, 24 ]
-  }, {
-    "id" : 21,
-    "row" : 9,
-    "col" : 1,
-    "type" : "EVENT",
-    "label" : "Event",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 24 ]
-  }, {
-    "id" : 22,
-    "row" : 9,
-    "col" : 2,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 24, 23 ]
+    "next" : [ 23, 24, 25, 26 ]
   }, {
     "id" : 23,
-    "row" : 10,
+    "row" : 8,
     "col" : 0,
-    "type" : "RIFT",
-    "label" : "Rift",
+    "type" : "BATTLE",
+    "label" : "Skirmish",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 25, 26 ]
+    "next" : [ 27 ]
   }, {
     "id" : 24,
-    "row" : 10,
+    "row" : 8,
     "col" : 1,
-    "type" : "TREASURE",
-    "label" : "Cache",
+    "type" : "BATTLE",
+    "label" : "Skirmish",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 28, 27 ]
+    "next" : [ 27, 28 ]
   }, {
     "id" : 25,
-    "row" : 11,
-    "col" : 0,
-    "type" : "BROKER",
-    "label" : "Broker",
+    "row" : 8,
+    "col" : 2,
+    "type" : "BATTLE",
+    "label" : "Skirmish",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 29, 30 ]
+    "next" : [ 28, 32 ]
   }, {
     "id" : 26,
-    "row" : 11,
-    "col" : 1,
-    "type" : "BROKER",
-    "label" : "Broker",
+    "row" : 8,
+    "col" : 3,
+    "type" : "BATTLE",
+    "label" : "Skirmish",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 29, 30 ]
+    "next" : [ 29 ]
   }, {
     "id" : 27,
-    "row" : 11,
-    "col" : 2,
-    "type" : "SMITH",
-    "label" : "Smith",
+    "row" : 9,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 30, 29 ]
+    "next" : [ 30, 31 ]
   }, {
     "id" : 28,
-    "row" : 11,
-    "col" : 3,
-    "type" : "SMITH",
-    "label" : "Smith",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 30, 29 ]
-  }, {
-    "id" : 29,
-    "row" : 12,
-    "col" : 0,
-    "type" : "ELITE",
-    "label" : "Elite Siege",
+    "row" : 9,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
     "next" : [ 31, 32 ]
   }, {
-    "id" : 30,
-    "row" : 12,
-    "col" : 1,
-    "type" : "EVENT",
-    "label" : "Event",
+    "id" : 29,
+    "row" : 9,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 34, 33 ]
+    "next" : [ 32, 33 ]
+  }, {
+    "id" : 30,
+    "row" : 10,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 34, 35 ]
   }, {
     "id" : 31,
-    "row" : 13,
-    "col" : 0,
-    "type" : "ELITE",
-    "label" : "Elite Siege",
+    "row" : 10,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 35, 36 ]
+    "next" : [ 35, 32 ]
   }, {
     "id" : 32,
-    "row" : 13,
-    "col" : 1,
-    "type" : "TREASURE",
-    "label" : "Cache",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 35 ]
-  }, {
-    "id" : 33,
-    "row" : 13,
+    "row" : 10,
     "col" : 2,
     "type" : "SMITH",
     "label" : "Smith",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 36 ]
+    "next" : [ 35, 36 ]
   }, {
-    "id" : 34,
-    "row" : 13,
+    "id" : 33,
+    "row" : 10,
     "col" : 3,
-    "type" : "SMITH",
-    "label" : "Smith",
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 36, 35 ]
+    "next" : [ 36, 37 ]
+  }, {
+    "id" : 34,
+    "row" : 11,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 38, 39 ]
   }, {
     "id" : 35,
+    "row" : 11,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 39, 36 ]
+  }, {
+    "id" : 36,
+    "row" : 11,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 39, 40 ]
+  }, {
+    "id" : 37,
+    "row" : 11,
+    "col" : 3,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 40, 41 ]
+  }, {
+    "id" : 38,
+    "row" : 12,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 42, 39 ]
+  }, {
+    "id" : 39,
+    "row" : 12,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 42, 43, 45 ]
+  }, {
+    "id" : 40,
+    "row" : 12,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 43, 44, 46 ]
+  }, {
+    "id" : 41,
+    "row" : 12,
+    "col" : 3,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 44, 40 ]
+  }, {
+    "id" : 42,
+    "row" : 13,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 45 ]
+  }, {
+    "id" : 43,
+    "row" : 13,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 45 ]
+  }, {
+    "id" : 44,
+    "row" : 13,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 46 ]
+  }, {
+    "id" : 45,
     "row" : 14,
     "col" : 0,
     "type" : "REST",
@@ -640,9 +906,9 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 37 ]
+    "next" : [ 47 ]
   }, {
-    "id" : 36,
+    "id" : 46,
     "row" : 14,
     "col" : 1,
     "type" : "REST",
@@ -650,9 +916,9 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 37 ]
+    "next" : [ 47 ]
   }, {
-    "id" : 37,
+    "id" : 47,
     "row" : 15,
     "col" : 0,
     "type" : "BOSS",
@@ -660,209 +926,159 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 38, 39 ]
-  }, {
-    "id" : 38,
-    "row" : 16,
-    "col" : 0,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 40 ]
-  }, {
-    "id" : 39,
-    "row" : 16,
-    "col" : 1,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 42, 41 ]
-  }, {
-    "id" : 40,
-    "row" : 17,
-    "col" : 0,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 43, 44 ]
-  }, {
-    "id" : 41,
-    "row" : 17,
-    "col" : 1,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 44 ]
-  }, {
-    "id" : 42,
-    "row" : 17,
-    "col" : 2,
-    "type" : "TREASURE",
-    "label" : "Cache",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 45 ]
-  }, {
-    "id" : 43,
-    "row" : 18,
-    "col" : 0,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 46 ]
-  }, {
-    "id" : 44,
-    "row" : 18,
-    "col" : 1,
-    "type" : "REST",
-    "label" : "Rest Camp",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 48, 49, 47 ]
-  }, {
-    "id" : 45,
-    "row" : 18,
-    "col" : 2,
-    "type" : "TREASURE",
-    "label" : "Cache",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 49 ]
-  }, {
-    "id" : 46,
-    "row" : 19,
-    "col" : 0,
-    "type" : "BROKER",
-    "label" : "Broker",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 50 ]
-  }, {
-    "id" : 47,
-    "row" : 19,
-    "col" : 1,
-    "type" : "BATTLE",
-    "label" : "Skirmish",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 51, 52 ]
+    "next" : [ 48, 49 ]
   }, {
     "id" : 48,
-    "row" : 19,
-    "col" : 2,
-    "type" : "EVENT",
-    "label" : "Event",
+    "row" : 16,
+    "col" : 0,
+    "type" : "BATTLE",
+    "label" : "Skirmish",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 52, 53 ]
+    "next" : [ 50, 51, 53 ]
   }, {
     "id" : 49,
-    "row" : 19,
-    "col" : 3,
-    "type" : "SMITH",
-    "label" : "Smith",
+    "row" : 16,
+    "col" : 1,
+    "type" : "BATTLE",
+    "label" : "Skirmish",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 51, 52, 54 ]
+  }, {
+    "id" : 50,
+    "row" : 17,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
     "next" : [ 53 ]
   }, {
-    "id" : 50,
-    "row" : 20,
-    "col" : 0,
-    "type" : "ELITE",
-    "label" : "Elite Siege",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 54, 55 ]
-  }, {
     "id" : 51,
-    "row" : 20,
+    "row" : 17,
     "col" : 1,
-    "type" : "ELITE",
-    "label" : "Elite Siege",
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 55 ]
+    "next" : [ 53, 54 ]
   }, {
     "id" : 52,
-    "row" : 20,
+    "row" : 17,
     "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 54 ]
+  }, {
+    "id" : 53,
+    "row" : 18,
+    "col" : 0,
     "type" : "TREASURE",
     "label" : "Cache",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 56, 55 ]
+    "next" : [ 55, 56, 54 ]
   }, {
-    "id" : 53,
-    "row" : 20,
-    "col" : 3,
-    "type" : "EVENT",
-    "label" : "Event",
+    "id" : 54,
+    "row" : 18,
+    "col" : 1,
+    "type" : "BATTLE",
+    "label" : "Skirmish",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 56 ]
+  }, {
+    "id" : 55,
+    "row" : 19,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
     "next" : [ 57, 56 ]
   }, {
-    "id" : 54,
-    "row" : 21,
-    "col" : 0,
-    "type" : "REST",
-    "label" : "Rest Camp",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 58, 59 ]
-  }, {
-    "id" : 55,
-    "row" : 21,
-    "col" : 1,
-    "type" : "REST",
-    "label" : "Rest Camp",
-    "cleared" : false,
-    "current" : false,
-    "reachable" : false,
-    "next" : [ 58, 59 ]
-  }, {
     "id" : 56,
-    "row" : 21,
-    "col" : 2,
-    "type" : "TREASURE",
-    "label" : "Cache",
+    "row" : 19,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 59, 58 ]
+    "next" : [ 57, 58 ]
   }, {
     "id" : 57,
-    "row" : 21,
-    "col" : 3,
-    "type" : "ELITE",
-    "label" : "Elite Siege",
+    "row" : 20,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 59 ]
+    "next" : [ 59, 60, 62 ]
   }, {
     "id" : 58,
+    "row" : 20,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 60, 61, 63 ]
+  }, {
+    "id" : 59,
+    "row" : 21,
+    "col" : 0,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 62 ]
+  }, {
+    "id" : 60,
+    "row" : 21,
+    "col" : 1,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 63 ]
+  }, {
+    "id" : 61,
+    "row" : 21,
+    "col" : 2,
+    "type" : "HIDDEN",
+    "sign" : "UNKNOWN",
+    "label" : "Unknown road",
+    "cleared" : false,
+    "current" : false,
+    "reachable" : false,
+    "next" : [ 63 ]
+  }, {
+    "id" : 62,
     "row" : 22,
     "col" : 0,
     "type" : "REST",
@@ -870,9 +1086,9 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 60 ]
+    "next" : [ 64 ]
   }, {
-    "id" : 59,
+    "id" : 63,
     "row" : 22,
     "col" : 1,
     "type" : "REST",
@@ -880,9 +1096,9 @@
     "cleared" : false,
     "current" : false,
     "reachable" : false,
-    "next" : [ 60 ]
+    "next" : [ 64 ]
   }, {
-    "id" : 60,
+    "id" : 64,
     "row" : 23,
     "col" : 0,
     "type" : "BOSS",
@@ -892,6 +1108,41 @@
     "reachable" : false,
     "next" : [ ]
   } ],
+  "lantern" : {
+    "oil" : 2,
+    "max" : 3,
+    "reach" : [ 3, 4, 5, 6, 7, 8, 9 ],
+    "canLight" : true,
+    "readers" : [ ],
+    "noses" : [ {
+      "name" : "Applehead",
+      "sign" : "HEARTH",
+      "id" : "ally-0-applehead"
+    }, {
+      "name" : "Cacty",
+      "sign" : "HEARTH",
+      "id" : "ally-1-cacty"
+    } ],
+    "darkGold" : 8,
+    "darkStreak" : 0,
+    "fightShield" : 4
+  },
+  "watcher" : {
+    "name" : "Squire Odo",
+    "tier" : 0,
+    "habit" : "HEARTHS",
+    "habitText" : "seals the warm stops first",
+    "seals" : 0,
+    "sealHealthPct" : 12,
+    "sealAttack" : 1,
+    "sealsOnBoard" : 2,
+    "warbandSize" : 2,
+    "fallen" : 0,
+    "levelAim" : 2,
+    "warbandLevel" : 1
+  },
+  "mapEvent" : null,
+  "smithCost" : 30,
   "pendingRewards" : [ ],
   "battle" : null
 }

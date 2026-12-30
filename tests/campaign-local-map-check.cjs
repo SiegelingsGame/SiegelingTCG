@@ -192,13 +192,12 @@ const checks = {
 
   async 'unwalked ground is the same blank paper whatever stands on it, walked ground is inked, bought ground is printed'(b) {
     const t = await walk(b, makeRun());
-    // The temple's square of fire's town, first with its real temple step and then with none: hidden differences must not reach the paper.
+    // The square of fire's town with a house on it. (The landmark is the temple, and that shows from every street.)
     const look = async (run, x, y) => { await lay(t, run, 'fire'); return patch(t, x, y, 9); };
-    const pins = await t.page.evaluate(() => CampaignAdventureMap.describeArea({ token: 'x', area: 'fire', currentLand: { name: 'x' }, rooms: [], ralliedLandIds: [], clearedRivalLandIds: [], cityKnights: [], story: {} }).atlas.pins);
-    const [x, y] = [pins.D[0], pins.D[1] - 20], spread = s => { const v = s.split(',').map(Number); let lo = 255, hi = 0; v.forEach((c, i) => { if (i % 4 === 0) { lo = Math.min(lo, c); hi = Math.max(hi, c); } }); return hi - lo; };
+    const [x, y] = await t.page.evaluate(() => { const c = CampaignAdventureMap.doorPlan, at = c.atlasCenter(...c.cityLots.fire[3]); return [at[0], at[1] + 60]; }), spread = s => { const v = s.split(',').map(Number); let lo = 255, hi = 0; v.forEach((c, i) => { if (i % 4 === 0) { lo = Math.min(lo, c); hi = Math.max(hi, c); } }); return hi - lo; };
     const blank = await look(makeRun(), x, y), bought = await look(makeRun({ maps: ['fire'] }), x, y);
-    assert.ok(spread(blank) < 45, 'plain paper: ' + spread(blank)); assert.ok(spread(bought) > 70, 'a temple: ' + spread(bought));
-    await ink(t, makeRun(), 'fire', [[[pins.D[0], pins.D[1] + 60]]]);
+    assert.ok(spread(blank) < 45, 'plain paper: ' + spread(blank)); assert.ok(spread(bought) > 70, 'a house: ' + spread(bought));
+    await ink(t, makeRun(), 'fire', [[[x, y + 70]]]);
     assert.notEqual(await look(makeRun(), x, y), blank, 'inked once walked');
     await t.done();
   },
@@ -239,7 +238,7 @@ const checks = {
         if (M.area.atlas) M.area.roads.forEach(r => { if (!A.roads.some(q => q[0][0] + M.pad.l === r[0][0] && q[0][1] + M.pad.t === r[0][1])) out.push(id + ' road ' + r[0]); });
         M.spots.filter(s => /^(shop|broker|trader|home|cave|village|gate|forge|lodge|provisions)$/.test(s.kind)).forEach(s => { const x = s.x - M.pad.l, y = s.y - M.pad.t; if (!doors.some(d => Math.hypot(d.x - x, d.y - y) < 190)) out.push(id + ' ' + s.key + ' ' + [x, y]); });
         if (M.ink.w * 40 !== Math.ceil(M.W / 40) * 40 || CampaignWalked.of(run.token, A).w !== M.ink.w) out.push(id + ' counts tiles from another corner');
-        const T = M.spots.find(s => s.kind === 'temple'); if (M.area.atlas && Math.hypot(T.x - A.atlas.pins.D[0], T.y - A.atlas.pins.D[1]) > 190) out.push(id + ' temple');
+        const T = M.spots.find(s => s.kind === 'temple'); if (M.area.atlas && Math.hypot(...(d => [T.at[0] - M.pad.l - d.x, T.at[1] - M.pad.t - d.y])(A.actors.find(a => a.landmark))) > 190) out.push(id + ' temple');
       });
       return out;
     }, [places, makeRun(), Object.fromEntries(places.map(id => [id, serverRooms(id)]))]);

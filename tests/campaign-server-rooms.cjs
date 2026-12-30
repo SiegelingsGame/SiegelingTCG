@@ -23,12 +23,13 @@ const cities = {
   psychic: ['The Dream Cabinet', 'Lark', 'Lyric', 'Muse', 'Oren', 2],
   light: ['Sunrise Supply', 'Auri', 'Halo', 'Sol', 'Dara', 1]
 };
+const temples = { fire: 'Cinder Temple', ice: 'Glacier Temple', wind: 'Skyspire Temple', earth: 'Rootheart Temple', water: 'Conch Vault', electric: 'Thunder Relay Tower', metal: 'Iron Foundry Depths', poison: 'Glassroot Conservatory', light: 'Temple of the First Lantern', shadow: 'The Unlit Archive', psychic: 'The Folded Observatory', undead: 'Crypt of the Last Watch' };
 const wares = [['oak-charm', 10], ['vital-seed', 12], ['swift-feather', 16], ['ironbark-plate', 30], ['heart-ember', 30], ['gale-spur', 30]];
 function town(area) {
   const c = cities[area];
   if (!c) return [];
   const [shop, merchant, broker, trader, resident, n] = c, rows = [[area + '-broker', area, 'Siegeling Broker', broker, [], 'broker'], [area + '-trader', area, 'Roadside Trader', trader, [], 'trader'], [area + '-home', area, resident + '’s House', resident, [], 'home']];
-  return shop ? [...rows, [area + '-shop', area, shop, merchant, [wares[n], wares[(n + 1) % 3], wares[n + 3]], 'shop']] : rows;   // Sanctuary has Sunleaf Provisions
+  return shop ? [...rows, [area + '-shop', area, shop, merchant, [wares[n], wares[(n + 1) % 3], wares[n + 3]], 'shop'], [area + '-temple', area, temples[area], '', [], 'temple']] : rows;   // Sanctuary has Sunleaf Provisions
 }
 module.exports = area => [...fixed, ...town(area)].map(row);
 module.exports.cities = cities;

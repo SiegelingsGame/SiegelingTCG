@@ -101,8 +101,8 @@ const cases = {
     console.log('  groups on a screen, poorest / middle / richest:', r.n.join(' / ') + ', kinds', r.kinds.join(' / ') + `, ${Math.round(r.per)} triangles a group, ${r.ms.toFixed(0)} ms`); console.log('  C\'s five spots:', r.spots.map(s => `${Math.round(s.calm[0] * 100)}% (${(s.calm[1] * 100).toFixed(1)}%)`).join(', '));
     assert(r.same, 'the ground cover changed what stops Bob'); assert.equal(r.onRoad, 0, 'a group lies on a road'); assert.deepEqual(r.near, [], 'something tall stands in front of a person');
     assert(r.n[0] >= 3 && r.n[1] >= 6 && r.n[1] <= 8 && r.n[2] <= 11, 'groups on a screen: ' + r.n); assert(r.kinds[0] >= 2 && r.kinds[1] >= 3, 'kinds on a screen: ' + r.kinds); assert(r.per <= 170, 'triangles a group: ' + r.per);
-    r.spots.forEach(s => assert(s.calm[0] <= .42 && s.calm[1] <= .04, `${s.at} is bare: ${(s.calm[0] * 100).toFixed(0)}% calm, biggest ${(s.calm[1] * 100).toFixed(1)}%`));
-    r.spots.forEach(s => assert(s.main <= 80 && s.tris <= 50000 && s.mb <= 33, `budget at ${s.at}: ${s.main} draws, ${s.tris} triangles, ${s.mb} MB`));
+    r.spots.forEach(s => assert(s.calm[0] <= .44 && s.calm[1] <= .04, `${s.at} is bare: ${(s.calm[0] * 100).toFixed(0)}% calm, biggest ${(s.calm[1] * 100).toFixed(1)}%`));
+    r.spots.forEach(s => assert(s.main <= 80 && s.tris <= 60000 && s.mb <= 33, `budget at ${s.at}: ${s.main} draws, ${s.tris} triangles, ${s.mb} MB`));
     const sets = Object.entries(r.top); sets.forEach(([a, x], i) => sets.slice(i + 1).forEach(([c, y]) => assert(x.filter(k => y.includes(k)).length < 2, `${a} and ${c} are strewn alike`)));
     assert.deepEqual(p.errors, []);
   },

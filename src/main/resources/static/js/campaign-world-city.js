@@ -157,7 +157,7 @@
       [-0.92, -0.62, 0.62, 0.92].forEach(function (x) { P.can(0.1, 0.09, 1.15, x, 1.44, 1.32, '#fbeccb', 7); });
       P.add(new THREE.CylinderGeometry(0.5, 1.75, 0.7, 4, 1, false, Math.PI / 4), '#a8332a', 0, 2.94, 0.8, null, { scale: [1, 1, 0.72] }); P.box(2.62, 0.1, 1.9, 0, 2.55, 0.8, CREAM); P.box(0.9, 0.16, 0.5, 0, 3.26, 0.8, '#c8452f');
       doorway(P, 0, 1.44, 1.24, 0.66, 0.98, CREAM, '#ffc66a');
-      return { door: [0, 1.44, 1.42, 0.66, 0.94], leaf: '#8f3a2a', crest: [0, 0.62, 2.5, 0.01], moves: [{ at: [0, y + 0.5, -0.35], make: function (Q) { [[0, 0, 0, 0.42], [0.42, 0.28, 0.05, 0.34], [-0.34, 0.32, 0, 0.32], [0.12, 0.55, 0, 0.36]].forEach(function (b) { Q.ball(b[3], b[0], b[1], b[2], '#f6e8dc', null, { fine: 1 }); }); },
+      return { door: [0, 1.44, 1.42, 0.66, 0.94], leaf: '#8f3a2a', crest: [0, 3.0, 1.62, 0.27], moves: [{ at: [0, y + 0.5, -0.35], make: function (Q) { [[0, 0, 0, 0.42], [0.42, 0.28, 0.05, 0.34], [-0.34, 0.32, 0, 0.32], [0.12, 0.55, 0, 0.36]].forEach(function (b) { Q.ball(b[3], b[0], b[1], b[2], '#f6e8dc', null, { fine: 1 }); }); },
         step: function (g, t) { g.position.y = Math.sin(t * 0.9) * 0.08; g.rotation.y = Math.sin(t * 0.4) * 0.3; } }, { at: [0, 4.6, 0.3], notice: 1.2, make: function (Q) { Q.add(new THREE.TorusGeometry(0.55, 0.17, 6, 12), '#fff3e0', 0, 0, 0, [1.25, 0, 0], { glow: 1 }); },
         step: function (g, t, k) { g.visible = k >= 0; if (k < 0) return; var u = 1 - (1 - k) * (1 - k); g.position.y = u * 1.7; g.scale.setScalar(Math.max(0.01, k < 0.75 ? 0.35 + u * 0.95 : (1 - k) * 4 * 1.25)); } }] };
     },
@@ -197,10 +197,10 @@
       stairs(P, 0.95, 2.4, 1.15, 1.25, 7, '#f7edd2', '#e2d2a6');
       P.can(1.02, 0.72, 2.5, 0, 1.25, -0.2, '#fbf4de', 8, R); P.can(0.93, 0.9, 0.2, 0, 2.05, -0.2, '#e0604a', 8, R); P.can(0.8, 0.78, 0.14, 0, 3.0, -0.2, '#e8b84a', 8, R);
       P.can(0.72, 1.05, 0.18, 0, 3.68, -0.2, '#7fae7a', 8, R); P.can(1.05, 1.05, 0.08, 0, 3.86, -0.2, CREAM, 8, R); P.can(0.62, 0.62, 0.4, 0, 3.94, -0.2, '#fbf4de', 8, R); P.can(1.0, 0.02, 1.0, 0, 4.3, -0.2, '#2f7f9a', 8, R);
-      win(P, 0, 2.4, 0.62, 0.26, 0.46, '#5a4a6a'); win(P, 0, 3.12, 0.55, 0.2, 0.36, S.glow); doorway(P, 0, 1.25, 0.76, 0.6, 0.92, CREAM, '#ffe0a0');
+      win(P, 0, 3.12, 0.55, 0.2, 0.36, S.glow); doorway(P, 0, 1.25, 0.76, 0.6, 0.92, CREAM, '#ffe0a0');
       flag(P, -1.5, 1.2, 0.5, '#f0b84a', 1.3); flag(P, -1.95, 0.7, 1.0, '#6fbf9a', 1.2, 1); flag(P, 1.5, 1.2, 0.6, '#e0604a', 1.0, 1);
       P.can(0.05, 0.05, 1.5, 1.25, 2.55, -0.1, '#8a6a42', 5, [0, 0, -1.1]);
-      return { door: [0, 1.25, 0.94, 0.6, 0.88], leaf: '#8a5a34', moves: [{ at: [1.95, 3.55, 0.35], make: function (Q) {
+      return { door: [0, 1.25, 0.94, 0.6, 0.88], leaf: '#8a5a34', crest: [0, 2.6, 0.74, 0.27], moves: [{ at: [1.95, 3.55, 0.35], make: function (Q) {
         Q.poly([[0, -0.95], [0.6, 0.15], [0, 0.85], [-0.6, 0.15]], 0.06, CREAM, 0, 0, -0.03, null, { scale: [1.12, 1.1, 1] }); Q.poly([[0, -0.92], [0, 0.82], [-0.56, 0.15]], 0.05, '#e8705a', 0, 0, 0.04); Q.poly([[0, -0.92], [0.56, 0.15], [0, 0.82]], 0.05, '#c94a3c', 0, 0, 0.04);
         [0, 1, 2].forEach(function (i) { Q.poly([[-0.2, 0.1], [0.2, 0.1], [0.05, -0.18]], 0.04, '#f5c84a', (i % 2 ? 0.12 : -0.1), -1.15 - i * 0.3, 0); }); }, step: function (g, t) { g.rotation.z = -0.25 + Math.sin(t * 1.1) * 0.14; g.position.y = Math.sin(t * 0.8) * 0.12; } }] };
     },
@@ -253,7 +253,7 @@
       P.add(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 18), '#ffd84a', 0, 2.3, 0.78, [1.5708, 0, 0], { glow: 1.15 }); for (var i = 0; i < 10; i++) { var a = i / 10 * 6.2832; P.add(new THREE.BoxGeometry(0.1, 0.24, 0.07), '#ffe894', Math.sin(a) * 0.74, 2.3 + Math.cos(a) * 0.74, 0.74, [0, 0, -a], { glow: 1.1, ink: false }); }
       [-1, 1].forEach(function (s) { P.can(0.5, 0.45, 1.7, s * 1.95, 0.44, 0.35, '#fffaea', 8); P.can(0.52, 0.52, 0.12, s * 1.95, 1.2, 0.35, '#3f93c8', 8); P.can(0.68, 0.02, 0.8, s * 1.95, 2.14, 0.35, '#e08a2e', 8); win(P, s * 1.95, 1.42, 0.78, 0.2, 0.4, '#ffd46a'); });
       doorway(P, 0, 0.66, 0.68, 0.72, 1.02, '#fffaea', '#fff0b0'); P.box(1.1, 0.24, 0.3, 0, 0, 2.05, '#3f93c8'); P.box(1.1, 0.46, 0.3, 0, 0, 1.78, '#4fa3d4');
-      return { door: [0, 0.66, 0.86, 0.72, 0.98], leaf: '#e0a03c', moves: [{ at: [0, 2.15, -0.95], make: function (Q) { for (var k = 0; k < 13; k++) { var a = -1.75 + k * 3.5 / 12, L = k % 2 ? 2.45 : 3.05; Q.poly([[-0.2, 1.2], [0.2, 1.2], [0, L]], 0.1, k % 2 ? '#fff0b8' : '#f6b83c', 0, 0, k % 2 ? 0.02 : 0.08, [0, 0, -a], { glow: 1.08 }); } }, step: function (g, t) { g.rotation.z = Math.sin(t * 0.35) * 0.09; } }] };
+      return { door: [0, 0.66, 0.86, 0.72, 0.98], leaf: '#e0a03c', crest: [0, 2.3, 0.84, 0.4], moves: [{ at: [0, 2.15, -0.95], make: function (Q) { for (var k = 0; k < 13; k++) { var a = -1.75 + k * 3.5 / 12, L = k % 2 ? 2.45 : 3.05; Q.poly([[-0.2, 1.2], [0.2, 1.2], [0, L]], 0.1, k % 2 ? '#fff0b8' : '#f6b83c', 0, 0, k % 2 ? 0.02 : 0.08, [0, 0, -a], { glow: 1.08 }); } }, step: function (g, t) { g.rotation.z = Math.sin(t * 0.35) * 0.09; } }] };
     },
     shadow: function (P, S) {
       P.can(2.4, 2.3, 0.2, 0, 0, 0, '#8d80bc', 10); P.can(1.5, 1.4, 0.16, 0, 0.2, 0.9, '#c9bfe6', 10); P.can(1.1, 1.0, 0.14, 0, 0.36, 0.95, '#f0e8fb', 10); P.can(2.52, 2.52, 0.07, 0, 0, 0, '#ffd79a', 10, null, { glow: 1.05 });   // lamplight on the ground round the foot
@@ -299,7 +299,7 @@
    * The realm's landmark at (x, z), turned by `yaw` to face its square. Registered like any building, so it folds up with
    * the town and fades when Bob walks behind; its doors open when he comes near, as the arena's did.
    */
-  function landmark(world, id, x, z, yaw, defId) {
+  function landmark(world, id, x, z, yaw, defId, step) {
     var P = new Card(), S = STYLE[id], made = LANDMARKS[id](P, S), g = new THREE.Group(), parts = [], dr = made.door;
     g.position.set(x, 0, z); g.rotation.y = yaw || 0; if (yaw) g.scale.setScalar(0.92); world.scene.add(g); g.updateMatrixWorld(true);
     var body = P.mesh(g); body.name = 'landmark-' + id; parts.push(body);
@@ -316,7 +316,8 @@
       return { g: h, sign: s };
     });
     var at = new THREE.Vector3(dr[0], 0, dr[2] + 0.6).applyMatrix4(g.matrixWorld);
-    world.doors.push({ hinges: hinges, x: at.x, z: at.z, open: 0, reach: 3.6, swing: 2.5 });
+    var leaves = { hinges: hinges, x: at.x, z: at.z, open: 0, reach: step && step.shut ? 0 : 3.6, swing: 2.5 };
+    world.doors.push(leaves);
     (made.moves || []).forEach(function (mv) {
       var home = new THREE.Group(), Q = new Card(); home.position.set(mv.at[0], mv.at[1], mv.at[2]); g.add(home);
       mv.make(Q); var m = Q.mesh(home); m.name = 'landmark-move'; parts.push(m);
@@ -326,6 +327,12 @@
     world.circles.push({ x: x, z: z, r: 2.4 });
     var e = world._register({ id: defId }, parts, [x - 2.4, z - 2.3, x + 2.4, z + 2.3, 5.1], [x, z + 3.1]);
     e.landmark = id;
+    if (step) {   // the temple's door: the first spot straight out from the leaves where Bob can stand
+      var dir = new THREE.Vector3(Math.sin(yaw || 0), 0, Math.cos(yaw || 0)), sill = new THREE.Vector3(dr[0], 0, dr[2]).applyMatrix4(g.matrixWorld), out = 0.3, px, pz;
+      do { out += 0.1; px = sill.x + dir.x * out; pz = sill.z + dir.z * out; } while (out < 3 && world.isBlocked(px, pz));
+      var way = world._register(step, [], [sill.x - 0.6, sill.z - 0.2, sill.x + 0.6, sill.z + 0.4, 1.9], [px, pz]);
+      way.host = e; way.walkIn = true; way.disabled = !!step.shut; way.door = leaves; way.halfW = dr[3] / 2;
+    }
     return e;
   }
 
@@ -632,19 +639,17 @@
     P.poly([[-0.62, 0], [0.62, 0], [0, 0.24]], 0.3, S.roof[0], x, 1.14, z + 0.34); P.box(0.14, 0.2, 0.14, x + 0.66, 0.62, z + 0.6, S.glow, null, { glow: 0.9 }); P.box(0.04, 0.62, 0.04, x + 0.66, 0, z + 0.6, S.wood);
   }
 
-  function temple(world, def) {
-    var id = world.L.cityId, S = STYLE[id], P = new Card(), w = def.w, d = def.d, cx = def.x + w / 2, cz = def.z + d / 2, f = d / 2, g = new THREE.Group(), i, y = 0, tw = Math.min(1.99, w * 0.36);
-    g.position.set(cx, 0, cz); world.scene.add(g);
-    for (i = 0; i < 4; i++) { var k = 1 - i * 0.17; P.box(w * k, 0.58, d * k, 0, y, 0, i % 2 ? mix(S.stone, S.wall, 0.6) : S.stone); P.box(w * k + 0.08, 0.08, d * k + 0.08, 0, y + 0.54, 0, i % 2 ? S.cloth : CREAM); y += 0.6; }
-    P.box(w * 0.34, 0.7, d * 0.34, 0, y, 0, S.wall); [-1, 0, 1].forEach(function (s) { win(P, s * w * 0.1, y + 0.16, d * 0.17 + 0.02, 0.16, 0.36, S.glow); }); ROOF[S.house](P, S, tw, d * 0.36, y + 0.7);
-    P.box(2.0, 2.05, 0.5, 0, 0, f - 0.12, S.wall); P.poly([[-1.25, 0], [1.25, 0], [0, 0.75]], 0.6, S.roof[0], 0, 2.05, f - 0.35); P.poly([[-0.85, 0], [0.85, 0], [0, 0.5]], 0.05, CREAM, 0, 2.1, f + 0.25);
-    P.slab(arch(1.3, 1.72), 0.1, S.dado, 0, 0, f + 0.1); P.slab(arch(1.06, 1.52), 0.04, '#241a26', 0, 0, f + 0.2, null, { ink: false });
-    [-1, 1].forEach(function (s) { P.can(0.2, 0.17, 2.1, s * 0.98, 0, f + 0.16, CREAM, 8); P.box(0.46, 0.14, 0.46, s * 0.98, 2.02, f + 0.16, S.cloth); torch(P, s * 1.45, 0, f + 0.05, S.glow, 0.95); });
-    OVER_DOOR[id](P, S, 2.62, f - 0.1);
-    var m = P.mesh(g), face = badge(world, id, 0.36); face.position.set(0, 1.98, f + 0.44); face.name = 'emblem-disc'; g.add(face); m.name = 'city-temple';
-    var glow = new THREE.PointLight(col(S.glow), 0.9, 4.5, 1.8); glow.position.set(cx, 0.9, def.z + d + 0.5); world.scene.add(glow); world.lampLights.push(glow);   // the old temple had this light too
-    world._solidRect(def.x, def.z, def.x + w, def.z + d);
-    return world._register(def, [m, face], [def.x, def.z, def.x + w, def.z + d, 4], [cx, def.z + d + 0.5]);
+  /** The end of the street where a temple used to stand on its own: the realm's emblem piece in a ring of low beds. */
+  function garden(world, id, x, z) {
+    var S = STYLE[id], P = new Card(), g = new THREE.Group(), i;
+    g.position.set(x, 0, z); world.scene.add(g); g.name = 'element-garden';
+    P.can(1.5, 1.4, 0.16, 0, 0, 0, S.stone, 12); P.can(1.18, 1.18, 0.05, 0, 0.16, 0, S.cloth, 12, null, { ink: false });
+    for (i = 0; i < 8; i++) { var a = i * Math.PI / 4 + 0.39; P.box(0.5, 0.24, 0.26, Math.sin(a) * 1.3, 0.12, Math.cos(a) * 1.3, i % 2 ? S.wall : CREAM, [0, a, 0]); P.ball(0.15, Math.sin(a) * 1.3, 0.42, Math.cos(a) * 1.3, i % 2 ? S.roof[0] : S.glow); }
+    P.can(0.46, 0.34, 0.7, 0, 0.2, 0, S.stone, 8); P.can(0.5, 0.5, 0.1, 0, 0.86, 0, CREAM, 8);
+    var m = P.mesh(g), face = badge(world, id, 0.62); face.position.set(0, 1.62, 0.06); g.add(face);
+    var back = new Card(); back.add(new THREE.CylinderGeometry(0.72, 0.72, 0.1, 16), S.wood, 0, 1.62, 0, [Math.PI / 2, 0, 0]); back.mesh(g);
+    world.circles.push({ x: x, z: z, r: 1.35 });
+    return m;
   }
 
   /**
@@ -672,6 +677,6 @@
   /** Whether a tree or lamp at (dx, dz) tiles from the seal would hide the seal, its people or the way to the landmark. */
   function coversSquare(dx, dz) { return Math.hypot(dx, dz) < 4.2 || (Math.abs(dx) < 5.6 && dz > 0 && dz < 9) || (Math.abs(dx) < 5 && dz < 0 && dz > -9); }
 
-  root.CampaignCity = { STYLE: STYLE, Card: Card, LANDMARKS: LANDMARKS, PLAZA_R: PLAZA_R, landmark: landmark, step: step, house: house, square: square, knight: knight, temple: temple, OVER_DOOR: OVER_DOOR, waypoint: waypoint, burrow: burrow, gate: gate, wonSign: wonSign, coversSquare: coversSquare, ROOF: ROOF, THINGS: THINGS, badge: badge,
+  root.CampaignCity = { STYLE: STYLE, Card: Card, LANDMARKS: LANDMARKS, PLAZA_R: PLAZA_R, landmark: landmark, step: step, house: house, square: square, knight: knight, garden: garden, OVER_DOOR: OVER_DOOR, waypoint: waypoint, burrow: burrow, gate: gate, wonSign: wonSign, coversSquare: coversSquare, ROOF: ROOF, THINGS: THINGS, badge: badge,
     kit: { pitched: pitched, mix: mix, rng: rng, arch: arch, crescent: crescent, win: win, doorway: doorway, stairs: stairs, mushroom: mushroom, fir: fir, torch: torch, flag: flag, lathe: lathe, shapeOf: shapeOf, col: col } };
 })(window);

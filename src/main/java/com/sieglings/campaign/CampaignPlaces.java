@@ -19,6 +19,8 @@ final class CampaignPlaces {
         }
     }
 
+    static final String TEMPLE_SUFFIX = "-temple";
+
     private record City(String area, String shop, String merchant, String broker, String trader, String resident, int specialty) {
         Stream<Room> rooms() {
             List<Stock> wares = List.of(new Stock("oak-charm", 10), new Stock("vital-seed", 12),
@@ -29,8 +31,10 @@ final class CampaignPlaces {
                     new Room(area + "-trader", area, "Roadside Trader", trader, List.of(), "trader"),
                     new Room(area + "-home", area, resident + "’s House", resident, List.of(), "home"));
             if (shop == null) return neighbors; // Sanctuary already has Sunleaf Provisions and the forge.
+            // A realm's landmark is its Legendary Temple: its hall is a room like any other, and its trials start inside.
             return Stream.concat(neighbors, Stream.of(new Room(area + "-shop", area, shop, merchant,
-                    List.of(wares.get(specialty), wares.get((specialty + 1) % 3), wares.get(specialty + 3)), "shop")));
+                    List.of(wares.get(specialty), wares.get((specialty + 1) % 3), wares.get(specialty + 3)), "shop"),
+                    new Room(area + TEMPLE_SUFFIX, area, CampaignContent.templeName(area, area), "", List.of(), "temple")));
         }
     }
 

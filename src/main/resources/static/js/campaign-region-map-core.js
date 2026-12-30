@@ -345,7 +345,7 @@
     if (M.isles) return M.isles;
     var k = M.U, b = M.book, list = [], S = T.streets(M), A = M.list.area, W = T.warp(M), taken = T.boxes(M);
     function isle(x, y, rx, ry, key) { var q = { key: key, x: x, y: y, rx: rx, ry: ry, pts: crag(T.blob(x, y, rx, ry, x * .3 + y, 34), 1, .05, x) }; list.push(q); return q; }
-    M.list.forEach(function (p) { var a = M.at[p.key], r = { temple: [66, 24], knight: [78, 28], gate: [46, 16] }[p.kind] || [43, 18]; isle(a.x, a.y - (p.kind === 'knight' ? 13 : 5) * k, r[0] * k, r[1] * k, p.key); });
+    M.list.forEach(function (p) { var a = M.at[p.key], r = { temple: [78, 28], knight: [48, 20], gate: [46, 16] }[p.kind] || [43, 18]; isle(a.x, a.y - (p.kind === 'temple' ? 10 : 5) * k, r[0] * k, r[1] * k, p.key); });
     function over(x, y, out) { return list.some(function (q) { return Math.pow((x - q.x) / (q.rx + out), 2) + Math.pow((y - q.y) / (q.ry + out * .6), 2) < 1; }); }
     [A.atlas.pins.T, A.atlas.pins.U].forEach(function (pin, n) { var p = W(pin[0] / A.width, pin[1] / A.height); for (var i = 0; i < 26; i++) { var x = K.clamp(p[0] + Math.cos(i * 2.4) * i * 4 * k, b.x + 32 * k, b.x + b.w - 32 * k), y = K.clamp(p[1] + Math.sin(i * 2.4) * i * 4 * k, b.y + 40 * k, b.y + b.h - 44 * k); if (T.clear(M, x, y + 8 * k, 48 * k, 42 * k, taken) && !over(x, y, 30 * k) && [-24, 24].every(function (d) { return K.inside(M.land, x + d * k, y + 24 * k); })) { isle(x, y, 25 * k, 11 * k, 'ham' + n).homes = true; return; } } });
     return (M.isles = list);
@@ -362,7 +362,7 @@
   }
   Art.realm('wind', {
     kit: GALE,
-    seeds: { tall: { temple: [.285, .275], home: [.80, .245], trader: [.165, .47], broker: [.835, .485], knight: [.555, .72], shop: [.175, .80], gate: [.55, .93] },
+    seeds: { tall: { temple: [.53, .37], home: [.27, .27], trader: [.12, .37], broker: [.86, .32], knight: [.555, .72], shop: [.175, .80], gate: [.55, .93] },
       wide: { temple: [.23, .42], home: [.47, .33], trader: [.145, .70], broker: [.85, .47], knight: [.55, .755], shop: [.335, .83], gate: [.80, .89] } },
     ground: function (g, M, dpr) {
       var b = M.book, u = M.u, k = M.U, c = M.c, land = isles(M);
@@ -394,7 +394,7 @@
       } });
       // Kites on real string, let up from the islands as the page opens.
       (M.wide ? [[.725, .16, 1.15, 0], [.95, .20, .9, 1], [.045, .28, .9, 2], [.665, .60, .8, 1]] : [[.545, .125, 1, 0], [.935, .60, .95, 1], [.065, .625, .8, 2], [.90, .80, .8, 0]]).forEach(function (q, n) {
-        var at = on(M, q[0], q[1]), taken = T.boxes(M), knight = M.at.knight; if (!T.clear(M, at[0], at[1] + 14 * k, 26 * k, 40 * k, taken) || Math.abs(at[0] - knight.x) < 86 * k && at[1] > knight.y - 176 * k && at[1] < knight.y) return;
+        var at = on(M, q[0], q[1]), taken = T.boxes(M), mark = M.at.temple; if (!T.clear(M, at[0], at[1] + 14 * k, 26 * k, 40 * k, taken) || Math.abs(at[0] - mark.x) < 86 * k && at[1] > mark.y - 150 * k && at[1] < mark.y) return;
         var tie = land.slice().sort(function (a, c) { return Math.hypot(a.x - at[0], a.y - at[1]) - Math.hypot(c.x - at[0], c.y - at[1]); }).filter(function (i) { return i.y > at[1] - 20 * k; })[0]; if (!tie) return;
         var ex = (tie.x + (at[0] < tie.x ? -1 : 1) * tie.rx * .62 - at[0]) / k, ey = (tie.y - at[1]) / k;
         add('kite' + n, 'kite', at[0], at[1], [-26, -30, 26, 48], function (p) { flown(p, q[2], q[3], ex); }, { spot: null, after: function (g) { string(g, at, ex * k, ey * k, k); }, fly: 90 * k, wait: .5 + n * .1, order: 2e4 });

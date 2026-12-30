@@ -243,6 +243,40 @@ class CampaignServiceTest {
     }
 
     @Test
+    void everyLandmarkIsATempleHallThatOpensOnceItsKnightIsBeaten() {
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        for (var land : CampaignContent.elementalLands()) {
+            String hall = land.id() + "-temple";
+            assertEquals("temple", CampaignPlaces.room(hall).kind());
+            assertEquals(CampaignContent.templeName(land.id(), land.name()), CampaignPlaces.room(hall).name());
+            run.unlockedLandIds.add(land.id());
+            campaign.enterLand(run.token, land.id());
+            assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, hall), land.id() + " is sealed");
+            assertNull(run.interior);
+            run.ralliedLandIds.add(land.id());
+            campaign.visitRoom(run.token, hall);
+            assertEquals(hall, run.interior);
+            campaign.visitRoom(run.token, null);
+            assertEquals(land.id(), run.area);
+        }
+        assertNull(CampaignPlaces.room("sanctuary-temple"));
+    }
+
+    @Test
+    void aTempleTrialStartsAtTheAltarAndLeavesBobInTheHall() {
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        run.unlockedLandIds.add("fire");
+        campaign.enterLand(run.token, "fire");
+        run.ralliedLandIds.add("fire");
+        campaign.visitRoom(run.token, "fire-temple");
+        assertEquals("SIEGE", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId("fire")));
+        when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        campaign.startTempleSiege(run.token);
+        assertEquals("fire", run.pendingTempleLandId);
+        assertEquals("fire-temple", run.interior);
+    }
+
+    @Test
     void brokerAndTraderCheckTheLocationQuoteAndBagBeforeRecruitingOnce() {
         var card = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("cacty").orElseThrow();
         card.setElement(com.sieglings.model.enums.Element.EARTH);

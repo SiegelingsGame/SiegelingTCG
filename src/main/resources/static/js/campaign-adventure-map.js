@@ -18,9 +18,9 @@
   const SCENERY = '/img/campaign/overworld/';
   const ROADS = [
     { id: 'ice', city: 'Frostveil', knight: 'Glacia', sprite: 'glacia', x: 2500, y: 320, rival: [2390, 700] },
-    { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 330, y: 2100, rival: [1000, 2010] },
-    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 4670, y: 2100, rival: [3950, 2010] },
-    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 4200, y: 3520, rival: [3760, 3330] }
+    { id: 'wind', city: 'Zephyr Reach', knight: 'Airek', sprite: 'ser-airek', x: 330, y: 2100, rival: [1000, 2090] },
+    { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 4670, y: 2100, rival: [3950, 2100] },
+    { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 4200, y: 3520, rival: [3640, 3440] }
   ];
   const PALETTES = {
     city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],
@@ -79,6 +79,55 @@
   const atlasCenter = (row, col) => [(col + .5) * ATLAS_PITCH, (row + .5) * ATLAS_PITCH];
   const atlasWalk = code => code && code !== '#' && code !== 'K' && code !== 'S';
   const atlasCode = (grid, x, y) => grid[Math.floor(y / ATLAS_PITCH)]?.[Math.floor(x / ATLAS_PITCH)];
+  /** Streets, and the open ground between them (townGround). Only water and the fenced-off pocket stay shut. */
+  const atlasOpen = (atlas, x, y) => atlasWalk(atlasCode(atlas.grid, x, y)) || atlas.open.has(Math.floor(y / ATLAS_PITCH) + ',' + Math.floor(x / ATLAS_PITCH));
+  /**
+   * What the squares between a town's streets are: ground Bob may cross, blocks of homes, and the edges where open ground
+   * meets shut ground. The street plan itself (grid, pins) is untouched, so the paper maps still match the walk.
+   */
+  function townGround(id, grid, pins, lots, sea) {
+    const open = new Set(), blocks = [], edges = [], P = ATLAS_PITCH, at = (r, c) => grid[r]?.[c];
+    const river = (r, c) => id === 'ice' && c === 6 && r >= 3 && r <= 8 || id === 'wind' && c === 8 && r >= 4 && r <= 9;
+    // The sealed pocket: X and every lane behind its two gates. No ground beside any of it may open, or Bob walks round the gates.
+    const sealed = new Set(), lanes = [[Math.floor(pins.X[1] / P), Math.floor(pins.X[0] / P)]];
+    for (const [r, c] of lanes) {
+      if (sealed.has(r + ',' + c)) continue;
+      sealed.add(r + ',' + c);
+      if (!'KS'.includes(at(r, c))) for (const [y, x] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) if (at(y, x) && at(y, x) !== '#') lanes.push([y, x]);
+    }
+    const pocket = (r, c) => [-1, 0, 1].some(y => [-1, 0, 1].some(x => sealed.has((r + y) + ',' + (c + x))));
+    for (let r = 0; r < 11; r++) for (let c = 0; c < 11; c++) {
+      if (at(r, c) !== '#' || river(r, c)) continue;
+      if (!sea && !pocket(r, c)) open.add(r + ',' + c);
+      if (r < 1 || c < 1 || r > 9 || c > 9 || lots.some(([y, x]) => y === r && x === c)) continue;
+      // Nothing tall by the seal, on the way to the landmark, or in front of the temple.
+      const x = (c + .5) * P, y = (r + .5) * P, dx = (x - pins.C[0]) / 40, dz = (y - pins.C[1]) / 40;
+      if (Math.hypot(dx, dz) < 6 || Math.abs(x - pins.D[0]) < 150 && y > pins.D[1] - 100 && y < pins.D[1] + 260) continue;
+      if ((r * 5 + c * 3) % 7 === 0) continue;   // a green here and there
+      // Whole tiles, so the 3D collision (a tile grid) and the flat one agree: four wide, two deep, lanes all round.
+      const west = c * P + ((r + c) % 2 ? 40 : 0);
+      blocks.push({ ...prop(west + 80, r * P + 120, 'block', 160, 120), rect: [-80, -80, 80, 0], seed: r * 7 + c * 3 });
+    }
+    open.forEach(key => {
+      const [r, c] = key.split(',').map(Number), shut = (y, x) => y >= 0 && x >= 0 && y < 11 && x < 11 && !open.has(y + ',' + x) && !atlasWalk(at(y, x)) && !river(y, x);
+      if (shut(r - 1, c)) edges.push([c * P, r * P, (c + 1) * P, r * P, 0, -1]);
+      if (shut(r + 1, c)) edges.push([c * P, (r + 1) * P, (c + 1) * P, (r + 1) * P, 0, 1]);
+      if (shut(r, c - 1)) edges.push([c * P, r * P, c * P, (r + 1) * P, -1, 0]);
+      if (shut(r, c + 1)) edges.push([(c + 1) * P, r * P, (c + 1) * P, (r + 1) * P, 1, 0]);
+    });
+    return { open, blocks, edges };
+  }
+  /** The high street: the way from the gate to the seal, paved wide. */
+  function highStreet(grid, pins) {
+    const cell = ([x, y]) => [Math.floor(y / ATLAS_PITCH), Math.floor(x / ATLAS_PITCH)], from = cell(pins.G), to = cell(pins.C).join(), seen = new Map([[from.join(), null]]), queue = [from];
+    for (const n of queue) {
+      if (n.join() === to) break;
+      for (const [dr, dc] of [[-1, 0], [0, 1], [0, -1], [1, 0]]) { const m = [n[0] + dr, n[1] + dc]; if (atlasWalk(grid[m[0]]?.[m[1]]) && !seen.has(m.join())) { seen.set(m.join(), n); queue.push(m); } }
+    }
+    const way = [];
+    for (let n = cell(pins.C); n; n = seen.get(n.join())) way.unshift(atlasCenter(...n));
+    return way;
+  }
   // A shared, seam-free paper wash for the background. The grid is a mask, not a set of visible tiles.
   const ATLAS_GROUND = {
     // Each realm's open land is its own colour, away from its paving and its roofs, so the three read apart.
@@ -191,18 +240,38 @@
   };
   const services = ['shop', 'broker', 'trader', 'home'];
   const SANCTUARY_DOORS = [null, [437, 355], [1005, 355], [283, 833]];   // the same four, whose shop is Provisions
+  /**
+   * How a realm's landmark stands on its lot, in map px: pulled a little toward the seal and turned to face it, with the
+   * doorstep in front. The landmark is the realm's Legendary Temple, so this is where Bob walks in, in both views.
+   */
+  function landmarkStand(id) {
+    const atlas = ATLAS[id], [x, y] = atlasCenter(...atlas.lots[0]), row = atlas.grid.findIndex(r => r.includes('C')), C = atlasCenter(row, atlas.grid[row].indexOf('C'));
+    const side = Math.sign(Math.round((x - C[0]) / 40)), level = y - 3 - C[1] > -80, yaw = -side * (level ? .55 : id === 'wind' ? .95 : .3);   // Zephyr Reach has a house close south of its eyrie, so that one looks to the street
+    const cx = x - side * 12, cy = y - 3, out = 130;
+    return { x: cx, y: cy, yaw, side, level, door: [cx + Math.sin(yaw) * out, cy + Math.cos(yaw) * out] };
+  }
+  /** The temple's door on its landmark. Before the realm is rallied it is there to be read, and stays shut. */
+  function templeDoor(run) {
+    const id = run.area, land = run.currentLand || {}, next = land.templeNext, steps = land.templeSteps || 4;
+    const { door: [x, y] } = landmarkStand(id), name = land.templeName || ATLAS[id].names.D, room = (run.rooms || []).find(r => r.area === id && r.kind === 'temple');
+    if (!(run.ralliedLandIds || []).includes(id) && next !== 'DONE' || !next || next === 'LOCKED') return trainer(x, y, name, 'temple-shut', { landmark: true, sub: 'Sealed' });
+    const sub = next === 'DONE' ? 'Sigil won' : next === 'LEGENDARY' ? (land.legendary?.name || 'The Legendary') + ' · Final battle'
+      : 'Trial ' + Math.min((land.templeStep || 0) + 1, steps) + '/' + steps + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
+    // A server from before the halls has no room to walk into: its door leads straight to the trial, as it used to.
+    return trainer(x, y, name, room ? 'enter-room' : 'temple', { landmark: true, doorway: true, sub, ...(room ? { roomId: room.id, kind: 'temple', portal: true, entrance: true } : {}) });
+  }
   function cityDoors(run) {
-    return (run.rooms || []).filter(room => room.area === run.area && room.kind).map(room => {
+    return (ATLAS[run.area] ? [templeDoor(run)] : []).concat((run.rooms || []).filter(room => room.area === run.area && services.includes(room.kind)).map(room => {
       const i = services.indexOf(room.kind);
       const [x,y] = cityLots[run.area] ? atlasCenter(...cityLots[run.area][i])
         : SANCTUARY_DOORS[i];
       return trainer(x, y + (cityLots[run.area] ? 128 : 28), room.name, 'enter-room',
         { roomId:room.id, portal:true, entrance:true, doorway:true, kind:room.kind });
-    });
+    }));
   }
 
   function atlasArea(run, id, land, road) {
-    const { grid, names, lots: landmarks, bridges, knightAt, templeShift = 0, slimTemple, shoreTrees } = ATLAS[id];
+    const { grid, names, lots: landmarks, bridges, knightAt, templeShift = 0, shoreTrees } = ATLAS[id];
     const lots = landmarks.slice();
     cityLots[id].forEach(([r,c]) => {
       if (!lots.some(([row,col]) => row === r && col === c)) lots.push([r,c]);
@@ -224,6 +293,7 @@
     }
     const [gx,gy] = pins.G, [cx,cy] = pins.C, tx = pins.D[0] + templeShift, ty = pins.D[1];
     roads.push([pins.G,[gx,gy+99]]);
+    const town = townGround(id, grid, pins, lots, shoreTrees), avenue = highStreet(grid, pins);
     const rallied = (run.ralliedLandIds || []).includes(id);
     const [kdx,kdy] = knightAt || [id==='fire'||id==='wind'?-60:60, id==='earth'||id==='wind'?-44:40];
     const actors = [...cityDoors(run), trainer(gx,gy+59,'The Wildlands','woods',{portal:true,atlasExit:true}),
@@ -242,21 +312,16 @@
       const knight=tales.rivalByName(knightedName);
       if (knight) actors.push(trainer(cx+48,cy+24,knight.name,'knighted',{person:knight.id,sub:'New Knight of '+road.city}));
     }
-    if (rallied && land.templeNext && !['LOCKED','DONE'].includes(land.templeNext)) {
-      const steps=land.templeSteps||4, sub=land.templeNext==='LEGENDARY'
-        ? (land.legendary?.name||'The Legendary')+' · Final battle'
-        : 'Trial '+Math.min((land.templeStep||0)+1,steps)+'/'+steps+' · '+(land.templeNext==='SIEGE'?'Siege':'Arena');
-      actors.push(trainer(tx,ty+52,land.templeName||names.D,'temple',{doorway:true,sub}));
-    }
-    // The temple occupies only the northern end of its pinned cell; the open approach is south.
-    props.push({...prop(tx,ty+8,'shrine',slimTemple?120:158,146,true),atlasTemple:true,slim:!!slimTemple});
+    // The plate's old temple cell, at the end of its street, keeps a quiet garden: the realm's own emblem in the round.
+    props.push(prop(tx,ty+8,'element-garden',96,96,true));
     lots.forEach(([r,c],i)=>{
       const [x,y]=atlasCenter(r,c);
       const service = services[cityLots[id].findIndex(([row,col]) => row === r && col === c)];
-      props.push(i===0 ? {...prop(x,y+67,'arena',232,201,true), realm:id} :
+      props.push(i===0 ? {...prop(x,y+67,'arena',232,201,true), realm:id, atlasTemple:true} :
         i===3 ? prop(x,y+42,'fountain',90,69,true) : {...prop(x,y+(service?98:63),'house',166,146,true),
           market:service === 'shop', service});
     });
+    props.push(...town.blocks);
     // One small sign in the square once the realm's Knight is won over, on ground the plan already blocks.
     if (rallied) {
       const beside = ['ice','metal','light','fire','electric'].includes(id);   // towns whose blocked ground comes level with the seal
@@ -268,10 +333,12 @@
       props.push({ ...prop(x,y,'atlas-setpiece',110,86), token:k, name:names[k] });
     }
     return { id, name:land.name||road.city, palette:id, width:2200,height:2200, coreCity:true, outerCity:!!road.outer,
-      atlas:{grid,pins,names,bridges,lotCells:lots}, spawn:[gx,gy-34], props, actors, roads,
+      atlas:{grid,pins,names,bridges,lotCells:lots,open:town.open,edges:town.edges,avenue}, spawn:[gx,gy-34], props, actors, roads,
       // Nothing tall stands over the seal, between it and the landmark, or in front of an Elder temple's door.
-      trees: trees.filter(t => !(window.CampaignCity && window.CampaignCity.coversSquare((t[0]-cx)/40, (t[1]-cy)/40)) &&
-        !(ELDER_ATLAS[id] && Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230)) };
+      // Most blocks keep a tree in the yard behind their homes, inside the footprint Bob already walks round.
+      trees: trees.filter(t => !town.blocks.some(b => Math.abs(t[0]-b.x) < 112 && t[1] > b.y-112 && t[1] < b.y+34) && !(window.CampaignCity && window.CampaignCity.coversSquare((t[0]-cx)/40, (t[1]-cy)/40)) &&
+        !(ELDER_ATLAS[id] && Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230))
+        .concat(town.blocks.filter(b => b.seed % 4).map(b => [b.x + (b.seed % 2 ? 46 : -46), b.y - 74, .66 + b.seed % 3 * .1])) };
   }
 
   // The Wildlands are a long route: cities sit far apart, with caves, meadows and hamlets between them.
@@ -479,11 +546,12 @@
   }
 
   // Main road runs north from the Sanctuary gate; a crossroads at the hub leads west and east; branches reach Rootwild and the Caravan post.
+  // Every gate faces south, so every city's road swings round to climb its last eight tiles straight up to the gate, and ends there.
   const WILD_ROADS = [
-    [[2500, 4200], [2500, 3600], [2545, 3000], [2480, 2500], [2500, 2100], [2460, 1500], [2520, 900], [2500, 320], [2500, 0]],
-    [[2500, 2100], [2000, 2160], [1400, 2060], [850, 2140], [330, 2100], [0, 2100]],
-    [[2500, 2100], [3100, 2050], [3700, 2150], [4300, 2090], [4670, 2100], [5000, 2100]],
-    [[2545, 3000], [3100, 3160], [3600, 3400], [4000, 3520], [4200, 3520]],
+    [[2500, 4200], [2500, 3600], [2545, 3000], [2480, 2500], [2500, 2100], [2460, 1500], [2520, 900], [2500, 640], [2500, 320]],
+    [[2500, 2100], [2000, 2160], [1400, 2060], [900, 2200], [560, 2410], [330, 2420], [330, 2100]],
+    [[2500, 2100], [3100, 2050], [3700, 2150], [4100, 2200], [4440, 2410], [4670, 2420], [4670, 2100]],
+    [[2545, 3000], [3100, 3160], [3450, 3330], [3620, 3560], [3860, 3760], [4200, 3830], [4200, 3520]],
     [[2460, 1500], [3000, 1300], [3400, 1120], [3600, 1090]]
   ];
 
@@ -634,7 +702,7 @@
       if (changedArea) {
         this.ambushInside = undefined;
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
-        if (arrival && (!next.atlas || (arrival.atlas === 1 && atlasWalk(atlasCode(next.atlas.grid,arrival.x,arrival.y))))) {
+        if (arrival && (!next.atlas || (arrival.atlas === 1 && atlasOpen(next.atlas,arrival.x,arrival.y)))) {
           const b = this.walkBounds(next);
           this.player.x = clamp(arrival.x, b.x0, b.x1);
           this.player.y = clamp(arrival.y, b.y0, b.y1);
@@ -880,7 +948,7 @@
       }
       const nearest = this.area.actors.reduce((best, actor) => {
         const pos = this.actorPosition(actor);
-        const distance = Math.hypot(pos.x - p.x, pos.y - p.y);
+        const distance = Math.min(Math.hypot(pos.x - p.x, pos.y - p.y), this.sideReach(actor, p));
         // Gates reach further: their label sits below the gate, and standing on it should be enough.
         return distance < (actor.portal ? 100 : 69) && distance < best.distance ? { actor, distance } : best;
       }, { actor: null, distance: Infinity }).actor;
@@ -896,6 +964,9 @@
       this.checkAmbush();
       this.maybeRandomEncounter(Math.hypot(p.x - fromX, p.y - fromY));
     }
+
+    /** How far Bob is from the whole of a place, not only its front step. The 3D view knows how big each one is. */
+    sideReach() { return Infinity; }
 
     /** Caves: crossing into the ambush zone sometimes springs a trainer (once per entry; the page runs the duel). */
     checkAmbush() {
@@ -938,7 +1009,7 @@
     }
 
     blocked(x, y) {
-      if (this.area.atlas && [-15,15].some(dx => [-15,15].some(dy => !atlasWalk(atlasCode(this.area.atlas.grid,x+dx,y+dy))))) return true;
+      if (this.area.atlas && [-15,15].some(dx => [-15,15].some(dy => !atlasOpen(this.area.atlas,x+dx,y+dy)))) return true;
       if (this.area.cave) return window.CampaignCaves.blocked(this.area, x, y);
       if (this.area.indoor) {
         return CampaignRooms.blocked(this.area, x, y);
@@ -953,6 +1024,7 @@
 
     actionLabel(actor) {
       if (actor.act === 'challenger') return (actor.challenger.cleared ? 'Rematch ' : 'Challenge ') + actor.label;
+      if (actor.act === 'temple-shut') return actor.label + ' · ' + actor.sub;
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
       if (actor.act === 'villager' || actor.act === 'city-knight' || actor.act === 'spar-rival' || actor.act === 'knighted' ||
@@ -1015,7 +1087,7 @@
         ctx.fillRect(0, 0, this.terrain.width, this.terrain.height);
         ctx.save();
         ctx.translate(TERRAIN_MARGIN, TERRAIN_MARGIN);
-        if (this.area.cave) window.CampaignCaves.ground(ctx, this.area); else CampaignRooms.ground(ctx, this.area.theme);
+        if (this.area.cave) window.CampaignCaves.ground(ctx, this.area); else CampaignRooms.ground(ctx, this.area.theme, this.area.hall);
         ctx.restore();
         this.groves = [];
         this.terrainDirty = false;
@@ -1240,10 +1312,15 @@
         CampaignRooms.prop(ctx, p, x, y, null, this.clock);
         return;
       }
-      if (p.art === 'wayside' || p.art === 'cave-front') return window.CampaignWayside.flat(ctx, p, x, y);
+      if (p.art === 'wayside' || p.art === 'cave-front' || p.art === 'gate-landmark') return window.CampaignWayside.flat(ctx, p, x, y);
       if (p.art === 'won-sign') return this.paintWonSign(ctx, x, y);
+      if (p.art === 'element-garden') {
+        this.paintProp(ctx, { art: 'fountain', w: p.w, h: 72 }, x, y);
+        window.CampaignEmblems.paint(ctx, x, y - 66, 24, this.area.id);
+        return;
+      }
       // A realm's arena is its landmark here too, in the drawing the paper map uses.
-      const image = p.realm && window.CampaignPaperMapArt ? this.landmark(p.realm) : this.image(SCENERY + p.art + '.webp');
+      const image = p.realm && window.CampaignPaperMapArt ? this.landmark(p.realm) : this.image(SCENERY + (p.art === 'block' ? 'house' : p.art) + '.webp');
       if (!image) return;
       ctx.save();
       const aboveFoot = (p.y - this.player.y) * PITCH;
@@ -1282,7 +1359,7 @@
         : clamp(px - viewW / 2, left, right - viewW);
       const depth = projectY(this.area.height);
       const spare = Math.max(74, (viewH - depth) / 2 + 20);
-      const y = this.area.indoor && !this.area.cave ? (depth - 75 - viewH) / 2
+      const y = this.area.indoor && !this.area.cave && !this.area.hall ? (depth - 75 - viewH) / 2
         : clamp(py - viewH * .56, -spare, depth + spare - viewH);
       if (this.terrainDirty) this.paintTerrain();
       const ctx = this.ctx;
@@ -1298,7 +1375,7 @@
       ctx.drawImage(this.terrain, -TERRAIN_MARGIN, -TERRAIN_MARGIN);
       ctx.restore();
       if (this.area.indoor && !this.area.cave) {
-        CampaignRooms.shell(ctx, this.area.theme, projectX, projectY);
+        CampaignRooms.shell(ctx, this.area.theme, projectX, projectY, this.area.hall);
         CampaignRooms.accents(ctx, this.clock, projectX, projectY);
       }
       const actors = this.area.actors.map(actor => {
@@ -1362,7 +1439,7 @@
         this.paintProp(ctx, { art: 'waystone', w: 58, h: 72 }, x, y - 18);
         return;
       }
-      if (actor.doorway) {
+      if (actor.doorway || actor.landmark) {
         ctx.fillStyle = actor.marked ? '#fff2ba' : '#ead29c';
         ctx.fillRect(x - 5, y - 14, 10, 3);
         ctx.fillRect(x - 3, y - 11, 6, 3);
@@ -1506,6 +1583,7 @@
   // Area data is plain (props, roads, trees, actors, spawn); the HD-2D renderer builds its scene from the same description.
   AdventureMap.describeArea = describeArea;
   AdventureMap.cityDoors = cityDoors;
+  AdventureMap.landmarkStand = landmarkStand;
   AdventureMap.paintCityEmblem = paintCityEmblem;
   AdventureMap.paintAtlasGround = paintAtlasGround;
   AdventureMap.ATLAS_GROUND = ATLAS_GROUND;

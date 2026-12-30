@@ -866,7 +866,7 @@
       talkToCityKnight(actor);
     } else if (act === 'legendary') {
       openPreBattle({ kind: act }, actor.label);
-    } else if (act === 'temple') {
+    } else if (act === 'temple' || act === 'temple-shut') {
       enterTemple();
     } else if (act === 'outer-knight') {
       talkToOuterKnight(actor);
@@ -1005,7 +1005,7 @@
     });
   }
 
-  /** The Land's Legendary Temple: runs its next trial (Siege or Arena), then the Legendary. */
+  /** At the altar of the Land's Legendary Temple: its next trial (Siege or Arena), then the Legendary. Sealed doors say why. */
   function enterTemple() {
     var land = (state.run && state.run.currentLand) || {};
     var next = land.templeNext, name = land.templeName || 'the Legendary Temple';
@@ -1482,7 +1482,7 @@
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', 'raider-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     'challenger': '\u2694', 'spar-rival': '\u275D', knighted: '\u275D',
-    legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
+    legendary: '\u2726', temple: '\u2726', 'temple-shut': '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726', 'act2-arena': '\u2726',
     'village-rest': '\u2668', 'village-save': '\u25C7'
@@ -1535,10 +1535,11 @@
           var label = state.actText || 'Interact';
           if (near.kind && near.act === 'leave-room') label = 'Go outside';
           if (near.kind && near.act === 'enter-room') label = { shop: 'Enter shop', trader: 'Visit trader',
-            broker: 'Visit broker', home: 'Enter home' }[near.kind] || label;
+            broker: 'Visit broker', home: 'Enter home', temple: 'Enter temple' }[near.kind] || label;
           // The name stands over the door; the button is two short lines on a phone and would only show half of it.
           var hole = near.act === 'enter-room' && CampaignRooms.doors[near.roomId];
-          if (near.act === 'temple') label = 'Enter temple';
+          if (near.act === 'temple') label = !near.altar ? 'Enter temple' : near.done ? 'Look at altar' : 'Begin trial';
+          else if (near.act === 'temple-shut') label = 'Try the doors';
           else if (hole && hole.cave) label = 'Enter cave';
           setFlank(right, ACT_ICONS[near.act] || '\u25C8', label,
             { gold: !near.disabled, live: true, aria: state.actText });

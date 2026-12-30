@@ -1098,7 +1098,7 @@
   World3D.prototype._newScene = function (lookKey, mapW, mapH, seed) {
     this._atlasSeal = null;
     this._disposeScene();
-    this._room = this._roomArea = this._caveArea = null;
+    this._room = this._roomArea = this._caveArea = this._roomStep = null;   // _roomStep: what moves in a room (campaign-elements.js)
     this._emblems = null;   // or a room, which draws no emblem, keeps the whole town outside it
     this._soft = null; this._wild = null;   // campaign-world-ground.js: the soft ground's material, and the Wildlands' padding in tiles
     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
@@ -1125,7 +1125,8 @@
     S.add(sun, sun.target);
     this.sunOff = V3(-8, 18, -6);
 
-    this.solid = new Uint8Array(mapW * mapH);
+    this.solid = new Uint8Array(mapW * mapH); this.built = new Uint8Array(mapW * mapH);
+    this._approaches = [];   // city gates the camera draws back for
     this.circles = [];
     this.buildings = [];
     this.npcHotspots = [];
@@ -1188,10 +1189,10 @@
   };
 
   // ------------------------------------------------------------------ collision bookkeeping
-  World3D.prototype._solidRect = function (x0, z0, x1, z1) {
+  World3D.prototype._solidRect = function (x0, z0, x1, z1, land) {   // land: only ground nobody may walk on, not a thing that stands there
     var x, z;
     for (z = Math.max(0, Math.floor(z0)); z < Math.min(this.mapH, Math.ceil(z1)); z++) {
-      for (x = Math.max(0, Math.floor(x0)); x < Math.min(this.mapW, Math.ceil(x1)); x++) this.solid[z * this.mapW + x] = 1;
+      for (x = Math.max(0, Math.floor(x0)); x < Math.min(this.mapW, Math.ceil(x1)); x++) { this.solid[z * this.mapW + x] = 1; if (!land) this.built[z * this.mapW + x] = 1; }
     }
   };
   /** True when a body of radius r centred at (x,z) would overlap scenery or leave the map. */
@@ -1745,7 +1746,6 @@
 
   /** Stepped sandstone pyramid with a glowing doorway and a gilded capstone. */
   World3D.prototype._pyramid = function (def) {
-    if (this.L.cityId && root.CampaignCity) return root.CampaignCity.temple(this, def);
     var S = this.scene, L = this.L, parts = [];
     var w = def.w, d = def.d, cx = def.x + w / 2, cz = def.z + d / 2;
     var tiers = 5, step = 0.62, y = 0, i;
@@ -2373,7 +2373,7 @@
     var cloth = area.id, rail = this.L.mortar;
     data.grid.forEach(function (row, r) {
       row.split('').forEach(function (code, c) {
-        if (code === '#' || code === 'K' || code === 'S') self._solidRect(c*pitch,r*pitch,(c+1)*pitch,(r+1)*pitch);
+        if (code === '#' || code === 'K' || code === 'S') self._solidRect(c*pitch,r*pitch,(c+1)*pitch,(r+1)*pitch,true);
       });
     });
     var sheet = document.createElement('canvas'); sheet.width = sheet.height = 1024;   // broad washes only: no need for the 1920 it used to be
@@ -2406,6 +2406,36 @@
     var mesh = new THREE.Mesh(kit.geometry(),new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
     mesh.name='atlas-bridge-props';
     mesh.castShadow=mesh.receiveShadow=true; this.scene.add(mesh);
+  };
+
+  /**
+   * Last of all, the ground between a town's streets opens. Everything above was laid out against the shut plan (stalls,
+   * planting and lamps look for ground no street needs), so what they stand on is known by now and only that stays solid.
+   */
+  World3D.prototype._openTown = function (area, S) {
+    var self = this, W = this.mapW, pitch = 200 / S, scape = root.CampaignCityScape;
+    area.atlas.open.forEach(function (key) {
+      var rc = key.split(','), r = +rc[0] * pitch, c = +rc[1] * pitch;
+      for (var z = r; z < r + pitch; z++) for (var x = c; x < c + pitch; x++) self.solid[z * W + x] = self.built[z * W + x];
+    });
+    (this._cityUsed || []).forEach(function (u) { self.circles.push({ x: u[0], z: u[1], r: u[2] * 0.85 }); });
+    scape.hedges(this, area.atlas.edges, S, area.id);
+    // Townsfolk about the high street. They only stroll: they carry no speech bubble and answer nothing.
+    var way = area.atlas.avenue, folk = [];
+    for (var i = 1; i < way.length && folk.length < 4; i++) {
+      var x = (way[i - 1][0] + way[i][0]) / 2 / S + (i % 2 ? 1.3 : -1.3), z = (way[i - 1][1] + way[i][1]) / 2 / S;
+      if (!this.isBlocked(x, z)) folk.push({ id: 'stroller-' + i, x: x, z: z, quiet: true });
+    }
+    if (folk.length) this._travelers(folk);
+  };
+
+  /** The whole of the place an actor's door belongs to: its building where it has one, else its own footprint. */
+  World3D.prototype.placeOf = function (id) {
+    var door = this.buildings.filter(function (b) { return b.id === id; })[0];
+    if (!door || door.host !== undefined) return door && (door.host || door);
+    var x = door.cx, z = door.z0 - 0.4;
+    door.host = (this._popOnly || []).filter(function (b) { return b.parts.length && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 + 0.3; })[0] || null;
+    return door.host || door;
   };
 
   /** Visual landmarks reuse the existing house / cut-paper mesh kit without promising unbuilt quest interactions. */
@@ -2720,6 +2750,7 @@
   World3D.prototype._paperUpdate = function (px, pz, now) {
     this.popups.forEach(function (pu) {
       if (pu.done) return;
+      if (pu.make && Math.hypot(px - pu.x, pz - pu.z) < root.CampaignCityScape.SEE) { pu.make(); pu.make = null; }   // cut only once it can be seen
       if (pu.t0 < 0 && Math.hypot(px - pu.x, pz - pu.z) < pu.reach) pu.t0 = now;
       if (pu.t0 < 0) return;
       var fin = true;
@@ -3696,7 +3727,7 @@
         meadows: [[1500, 3320, 270], [3300, 2560, 270], [1400, 1010, 270]],
         pois: [
           { kind: 'ruin', x: 1150, y: 450, name: 'Fallen Arch' },
-          { kind: 'camp', x: 4300, y: 3900, name: 'Drifters’ Camp' },
+          { kind: 'camp', x: 4430, y: 3960, name: 'Drifters’ Camp' },
           { kind: 'stones', x: 1650, y: 250, name: 'Standing Stones' },
           { kind: 'pond', x: 3950, y: 900, name: 'Mirror Lake' },
           { kind: 'pond', x: 700, y: 2800, name: 'Hidden Pool' },
@@ -3869,6 +3900,7 @@
       var best = roadD(px, py) + (city ? 0 : wob), pbest = 1e9;
       paths.forEach(function (pt) { pbest = Math.min(pbest, segDist(px, py, pt[0], pt[1])); });
       for (var qi = 0; qi < ex.ponds.length; qi++) if (Math.hypot(px - ex.ponds[qi][0], py - ex.ponds[qi][1] ) < ex.ponds[qi][2] + wob * 0.5) return 'water';
+      if (area.atlas && area.atlas.avenue) for (var ai = 1; ai < area.atlas.avenue.length; ai++) if (segDist(px, py, area.atlas.avenue[ai - 1], area.atlas.avenue[ai]) <= 85) return 'plaza';
       if (best <= (area.atlas ? 45 : 30)) return city ? 'plaza' : 'road';
       if (city) { if (pbest <= 22) return 'walk'; }
       else if (best <= 52 || pbest <= 24) return 'road';
@@ -3929,7 +3961,9 @@
       if (p.art === 'wayside') {
         root.CampaignWayside.build(self, p, cx, bz);
       } else if (p.art === 'gate-landmark') {
-        self.circles.push({ x: cx, z: bz, r: p.r / S });   // drawn with its gate (_cityGate)
+        self._solidRect(cx + p.rect[0] / S, bz + p.rect[1] / S, cx + p.rect[2] / S, bz + 0.12);   // drawn with its gate (_cityGate)
+      } else if (p.art === 'block') {
+        root.CampaignCityScape.block(self, p, S, area.id);
       } else if (p.art === 'cave-front') {
         return;   // built with the other places above
       } else if (p.art === 'atlas-setpiece') {
@@ -3943,20 +3977,22 @@
       } else if (p.art === 'campfire') {
         self._camp(cx, bz - 0.6, true);
       } else if (p.art === 'arena' && area.atlas && root.CampaignCity) {
-        // The realm's landmark stands where its arena did, pulled to the near edge of its lot and turned to the seal. The
-        // whole lot was already blocked, so nothing about where Bob can walk changes.
-        var C = area.atlas.pins.C, ldx = cx - C[0] / S, lz = bz - th * 0.35, ldz = lz - C[1] / S, side = Math.abs(ldx) < 1 ? 0 : ldx > 0 ? 1 : -1;
-        self._sealView = { x: C[0] / S, z: C[1] / S, dx: side * (aactors.some(function (a) { return (a.act === 'knight' || a.act === 'talk') && (a.x - C[0]) * side < 0; }) ? 1.75 : 2) * (ldz > -2 ? 1.2 : 1) };   // less when a Knight stands on the far side
-        root.CampaignCity.landmark(self, area.id, cx - side * 0.3, lz, -side * (ldz > -2 ? 0.55 : 0.3), id);
-        self._popOnly.push(self.buildings.pop());
+        // The realm's landmark is its Legendary Temple. It stands where its arena did, pulled to the near edge of its lot and
+        // turned to the seal, and Bob walks in at its own doors (landmarkStand has the numbers, for this view and the flat one).
+        var C = area.atlas.pins.C, stand = root.CampaignAdventureMap.landmarkStand(area.id), side = stand.side, step = aactors.filter(function (a) { return a.landmark; })[0];
+        self._sealView = { x: C[0] / S, z: C[1] / S, dx: side * (aactors.some(function (a) { return (a.act === 'knight' || a.act === 'talk') && (a.x - C[0]) * side < 0; }) ? 1.75 : 2) * (stand.level ? 1.2 : 1) };   // less when a Knight stands on the far side
+        var mark = root.CampaignCity.landmark(self, area.id, cx - side * 0.3, bz - th * 0.35, stand.yaw, id,
+          step && { id: 'a-' + step.act + '-' + Math.round(step.x) + '-' + Math.round(step.y), act: step.act, label: step.label, sub: step.sub, roomId: step.roomId, shut: step.act === 'temple-shut' });
+        self._popOnly.push(self.buildings.splice(self.buildings.indexOf(mark), 1)[0]);
+      } else if (p.art === 'element-garden') {
+        root.CampaignCity.garden(self, area.id, cx, bz - 0.9);
       } else if (p.art === 'won-sign') {
         return;   // the square puts it up (campaign-world-city.js)
       } else if (p.art === 'arena') {
         self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: L.cityStyle ? L.cityStyle.banner : area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a', atlas: !!area.atlas });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'shrine') {
-        if (p.slim) self._pyramid({ id: id, x: cx - 1.5, z: bz - 3, w: 3, d: 3, atlasTemple: p.atlasTemple });
-        else self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4, atlasTemple: p.atlasTemple });
+        self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'fountain') {
         if (circus) self._fountain(circus.x / S, circus.y / S);
@@ -4051,7 +4087,7 @@
     }
     // Nothing hides a wonder by the road, a gate or a hamlet.
     var sights = aprops.filter(function (p) { return p.art === 'wayside' || p.art === 'gate-landmark'; }).concat(aactors.filter(function (q) { return !city && !area.village && (q.act === 'realms' || q.villageGate); }).map(function (q) { return { x: q.x, y: q.y - 60 }; }));
-    if (sights.length) trees = trees.filter(function (t) { return !sights.some(function (p) { var dx = t[0] - p.x / S, dz = t[1] - p.y / S, big = p.art !== 'wayside'; return Math.abs(dx) < (big ? 4 : 1.9) && dz > (big ? -2 : -1.2) && dz < (big ? 9 : 4.8); }); });
+    if (sights.length) trees = trees.filter(function (t) { return !sights.some(function (p) { var dx = t[0] - p.x / S, dz = t[1] - p.y / S, big = p.art !== 'wayside'; if (p.art === 'gate-landmark') return dz < 2 ? Math.abs(dx) < p.w / 2 / S + 1.8 && dz > -9.5 : Math.abs(dx) < 4.6 && dz < 11; return Math.abs(dx) < (big ? 4 : 1.9) && dz > (big ? -2 : -1.2) && dz < (big ? 9 : 4.8); }); });
     // Emberfall wears autumn leaves instead of palms; the same colours feed the forest edge below
     var autumn = area.palette === 'fire';
     if (L.cityId && root.CampaignCity) this.L = Object.assign({}, L, { leaf: root.CampaignCity.STYLE[L.cityId].leaf }, autumn ? { edge: 'tree' } : null);
@@ -4060,6 +4096,8 @@
     var props = area.props || [], actors = area.actors || [], placed = [];
     function clear(px, py, pad) {
       var i, p;
+      var way = area.atlas && area.atlas.avenue;   // the high street stays clear from kerb to kerb
+      for (i = 1; way && i < way.length; i++) if (segDist(px, py, way[i - 1], way[i]) < 92) return false;
       if (area.village && Math.hypot(px - 400, py - 330) < 170) return false;   // the hamlet's green and the house behind it
       if (area.atlas && root.CampaignCity && (pad > 20 ? root.CampaignCity.coversSquare((px - area.atlas.pins.C[0]) / S, (py - area.atlas.pins.C[1]) / S) : onSquare(px, py, 0.6))) return false;
       for (i = 0; i < props.length; i++) { p = props[i]; if (px > p.x - p.w / 2 - pad && px < p.x + p.w / 2 + pad && py > p.y - p.h - pad && py < p.y + pad) return false; }
@@ -4184,6 +4222,7 @@
           glow: OUTER_GLOW[String(a.element || '').toUpperCase()] || '#ffe08a', h: 1.9 });
         return;
       }
+      if (a.landmark) return;   // built into the landmark itself, above
       if (a.doorway) {
         var caveDoor = !!(root.CampaignRooms && root.CampaignRooms.doors[a.roomId] && root.CampaignRooms.doors[a.roomId].cave);
         if (L.paperHouses && !caveDoor) self._shopDress(a.roomId, x, z);   // redesign phase 3: each shop dressed as itself
@@ -4194,6 +4233,8 @@
       if (a.atlasExit) {
         self._wallGate({id:actorId,act:a.act,label:a.label,sub:'Leave the region'},
           { gate:[a.x,60],y1:a.y+20 }, S, area.palette);
+        root.CampaignCityScape.walls(self, area.id, x, (a.y + 20) / S, 60 / S);
+        self._approaches.push({ x: x, z: z - 3, reach: 9, back: 0.2, north: 1.6 });
         return;
       }
       if (a.act === 'woods' && area.walls && city) {
@@ -4202,6 +4243,7 @@
       }
       if (a.act === 'exit' && !city) {   // Sanctuary City seen from the Wildlands: its north wall and gate
         self._cityGate({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter city', x: x, z: z - 0.3, theme: 'city', face: -1, wings: 9, sides: true });
+        root.CampaignCityScape.homeRoofs(self, root.CampaignWayside.hamletStyle(''), x, z - 0.3, 12);
         return;
       }
       if (a.act === 'travel') {
@@ -4240,7 +4282,7 @@
     this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf', gateX, ahead);
     if (Cover) {
       // what must stay easy to see, with how much clear ground it gets (tiles); a wild Siegeling keeps its whole round
-      var keep = aactors.map(function (a) { return [a.x / S, a.y / S, a.act === 'wild-foe' || a.act === 'wild-ambush' ? 3.9 : a.portal ? 3.4 : 2.8]; }).concat(aprops.map(function (p) { return [p.x / S, p.y / S - 0.3, 1.9 + (p.r || 0) / S]; }));
+      var keep = aactors.map(function (a) { return [a.x / S, a.y / S, a.act === 'wild-foe' || a.act === 'wild-ambush' ? 4.7 : a.portal ? 3.4 : 2.8]; }).concat(aprops.map(function (p) { return [p.x / S, p.y / S - 0.3, 1.9 + (p.r || 0) / S]; }));
       if (area.spawn) keep.push([area.spawn[0] / S, area.spawn[1] / S, 1.6]);
       if (this._wild) {
         var post = aactors.filter(function (a) { return a.act === 'realms'; })[0];
@@ -4252,6 +4294,7 @@
         Cover.apron(this, { id: area.id, realm: realm, style: style, look: L, ground: lawn, gate: gateX, felt: this._stock.felt, kraft: this._stock.kraft, paving: L.stone[0] });
       } else Cover.edges(this, L, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
     }
+    if (area.atlas) this._openTown(area, S);
     this._motes();
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);
@@ -4409,6 +4452,7 @@
     return door;
   };
 
+  var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   World3D.prototype._stepDoors = function (px, pz, dt) {
     (this.doors || []).forEach(function (d) {
       var want = Math.hypot(px - d.x, pz - d.z) < d.reach ? 1 : 0;
@@ -4512,16 +4556,15 @@
     return entry;
   };
 
-  /** A realm's gate by the road: the same doorway and walls to walk into, in the realm's card, with its landmark behind. */
+  /** A realm's city by the road (campaign-city-scape.js): a gatehouse to walk into, with the city standing behind it. */
   World3D.prototype._realmGate = function (def) {
-    var x = def.x, z = def.z, G = 0.6, GH = 1.5, town = new THREE.Group(), glow = root.CampaignCity.STYLE[def.theme].glow;
+    var x = def.x, z = def.z, F = root.CampaignCityScape.FACE, G = F.gate, town = new THREE.Group(), glow = root.CampaignCity.STYLE[def.theme].glow;
     town.position.set(x, 0, z); this.scene.add(town);
-    root.CampaignWayside.realmGate(this, def.theme, town, G, GH);
-    this.popups.push({ pieces: [{ g: town, delay: 0 }], x: x, z: z, t0: -1, reach: 13, done: false }); town.scale.y = 0.02;
-    this._solidRect(x - 3, z - 0.8, x - G - 0.05, z + 0.12); this._solidRect(x + G + 0.05, z - 0.8, x + 3, z + 0.12); this._solidRect(x - G, z - 0.8, x + G, z - 0.3);
+    this.popups.push({ make: root.CampaignCityScape.exterior(this, def.theme, town, x, z), pieces: [{ g: town, delay: 0 }], x: x, z: z, t0: -1, reach: 20, done: false }); town.scale.y = 0.02;
+    this._approaches.push({ x: x, z: z + 1, reach: 13, back: 0.5, north: 3.2 });
     this.lampSpots.push({ x: x, y: 2.2, z: z + 0.6, color: glow, i: 0.5, d: 7 });
-    var door = this._paperDoor(x, z + 0.14, G * 2 - 0.2, GH - 0.05, glow), entry = this._register(def, [], [x - 3, z - 0.8, x + 3, z + 0.8, 2.75], [x, z + 0.4]);
-    entry.walkIn = true; entry.door = door;
+    var door = this._paperDoor(x, z + 0.18, G * 2 - 0.1, F.gateH - 0.1, glow, { double: true, reach: 3.2 }), entry = this._register(def, [], [x - 3, z - 0.8, x + 3, z + 0.8, 5.2], [x, z + 0.4]);
+    entry.walkIn = true; entry.door = door; entry.halfW = G - 0.3;
     return entry;
   };
 
@@ -4546,7 +4589,7 @@
     this._newScene('room', W, H, hash(area.id));
     this.origin = { x: 0, z: 0 };   // room map px are tiles straight (knightLeave adds the origin)
     this.interiorKeeper = null;
-    var X0 = 2, X1 = 14, Z0 = 3, Z1 = 15;
+    var box = area.hall || { x0: 2, x1: 14, z0: 3, z1: 15 }, X0 = box.x0, X1 = box.x1, Z0 = box.z0, Z1 = box.z1;
     // solid rows are only for the exit, which stands in the first one south of its mark; Bob's own way is CampaignRooms.blocked
     this._solidRect(0, 0, W, Z0); this._solidRect(0, Z1, W, H); this._solidRect(0, 0, X0, H); this._solidRect(X1, 0, W, H);
     this._roomArea = area;
@@ -4570,6 +4613,8 @@
       } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
         // A Knight waiting in the shop: the same walking sprite as on the street, with a Talk hotspot
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: 'SiegeKnight', r: 0.6 }]);
+      } else if (a.act === 'temple') {   // the altar
+        self._register({ id: id, act: a.act, label: a.label, sub: a.sub }, [], [x - 1.7, z - 2.2, x + 1.7, z - 0.9, 1.6], [x, z]);
       } else {
         self._doorMark({ id: id, act: a.act, label: a.label, sub: a.sub, x: x, z: z });
       }
@@ -4893,11 +4938,13 @@
     var tgt = V3(px, 0.62, pz + 0.55);
     var portrait = this.camera.aspect < 0.8;
     // A room is framed, not followed: on a phone the camera stops before a side wall or the yard fills the screen.
-    if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(portrait ? 9.6 : 9.2, tgt.z)); }
+    if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(this._room.z1 - (portrait ? 5.4 : 5.8), tgt.z)); }
     // At a town's seal a phone looks a little toward the landmark, from a little further off, so both fit. It follows from where Bob stands, never from time, so the
     // picture holds still when he does.
     var back = 1;
     if (this._sealView && portrait) { var sv = this._sealView, near = 1 - smooth(Math.hypot(px - sv.x, pz - sv.z), 1.2, 5); tgt.x += sv.dx * near; tgt.z -= 0.75 * near; back = 1 + 0.17 * near; }
+    // Coming up to a city the camera draws back and lifts its eyes, so the whole of it opens up ahead. Also from place, never time.
+    this._approaches.forEach(function (a) { var close = 1 - smooth(Math.hypot((px - a.x) * 0.8, pz - a.z), 1.5, a.reach); tgt.z -= a.north * close; back = Math.max(back, 1 + a.back * close); });
     var want = tgt.clone().add((portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5)).multiplyScalar((this.camZoom || 1) * (this._room && portrait ? 1.2 : back))); // camZoom: dev overview only
     var first = !this.camPos;
     if (first) { this.camPos = want.clone(); this.camLook = tgt.clone(); }
@@ -4944,6 +4991,7 @@
 
     this._paperUpdate(px, pz, now);
     if (this.cityMoves.length && !this._pop) root.CampaignCity.step(this, now);
+    if (this._roomStep && !reduced.matches) this._roomStep(now);
     this._stepAmbush(now);
     this._stepDoors(px, pz, dt);
     this._labels(px, pz, state.nearId);

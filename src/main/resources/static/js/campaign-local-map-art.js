@@ -97,7 +97,7 @@
       if (p.kind === 'rival' || p.kind === 'knight') return;
       if (M.kind === 'town') {
         if (/^(shop|broker|trader|home)$/.test(p.kind)) { q.y = y + 98; q.at = [x, y + 128]; }
-        else if (p.kind === 'temple') q.at = [x, y + 60];
+        else if (p.kind === 'temple') { q.y = y + 52; q.at = [x, y + 70]; }   // the landmark's own door
       } else if (M.kind === 'city') {
         if (p.kind === 'arena') { q.main = true; q.y = 228 + pad.t; q.x = 720 + pad.l; }
         else if (p.kind === 'gate') q.y = A.walls.y1 + 14;
@@ -120,12 +120,12 @@
     return out;
   }
 
-  /** A sign stands at the side of its road's last stretch, its arrow along it. */
+  /** A sign stands at the side of its road's last stretch, its arrow along it. A road that runs up to its gate has it by the gate, clear of the hamlets further back. */
   function signs(A, pad) {
     return function (q, x, y) {
       var r = A.roads.map(function (r) { return [r[0], r[r.length - 1]].map(function (e, n) { return { e: e, p: r[n ? r.length - 2 : 1] }; }); }).reduce(function (a, b) { return a.concat(b); }).sort(function (a, b) { return Math.hypot(a.e[0] - x, a.e[1] - y) - Math.hypot(b.e[0] - x, b.e[1] - y); })[0];
       q.turn = Math.atan2(r.e[1] - r.p[1], r.e[0] - r.p[0]);
-      q.x = x - Math.cos(q.turn) * 60 - Math.abs(Math.sin(q.turn)) * 150; q.y = y - Math.sin(q.turn) * 60 - Math.abs(Math.cos(q.turn)) * 90;
+      q.x = x - Math.cos(q.turn) * 60 - Math.abs(Math.sin(q.turn)) * 150; q.y = y + Math.sin(q.turn) * 40 - Math.abs(Math.cos(q.turn)) * 90;
     };
   }
 
@@ -399,7 +399,7 @@
     if (p.kind === 'landmark') return { landmark: id, units: 120, lit: M.won };
     if (p.kind === 'sign') return { units: 40, box: [-29, -58, 29, 14], lit: false, draw: function (q) { Art.signpost(q, p.key, p.turn); } };
     if (p.kind === 'signpost') return { landmark: 'wildlands', units: 120 };
-    if (p.kind === 'meadow' || p.kind === 'pond') return null;
+    if (p.kind === 'meadow' || p.kind === 'pond' || p.kind === 'temple') return null;   // a temple is the landmark, which is drawn already
     if (OWN[p.kind]) return { units: 48, box: [-28, -50, 28, 10], lit: true, draw: function (q) { OWN[p.kind](q, p, M); } };
     f = Art.footprint(id, p.kind); var d = drawer(id, p.kind, p.key);
     return { units: f[0], box: [-f[0] / 2 - 9, -f[1] - 14, f[0] / 2 + 9, 14], lit: M.won || M.kind !== 'town', draw: function (q) { d.draw(q, p.state); } };

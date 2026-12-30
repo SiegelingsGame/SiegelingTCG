@@ -42,11 +42,11 @@
     // on to Frostveil: autumn field, then the snow line
     ['boat', 2392, 1780, 26], ['wagon', 2562, 1610, 24], ['signpost', 2372, 1430, 14, 'ice'], ['sled', 2592, 1190, 24], ['snowman', 2418, 1010, 18], ['lanterns', 2612, 820, 16], ['icearch', 2410, 540, 22],
     // west to Zephyr Reach
-    ['kites', 2230, 2040, 16], ['pinwheel', 1660, 2010, 16], ['ribbons', 1180, 1990, 14], ['chimes', 700, 2050, 20], ['ribbons', 520, 2196, 14],
+    ['kites', 2230, 2040, 16], ['pinwheel', 1660, 2010, 16], ['ribbons', 1180, 1990, 14], ['chimes', 770, 2170, 20], ['ribbons', 520, 2196, 14],
     // east to Emberfall
-    ['orchard', 2860, 1976, 20], ['signpost', 3420, 2010, 14, 'fire'], ['kiln', 3720, 2056, 24], ['brazier', 4140, 2012, 16], ['basalt', 4460, 2002, 24],
+    ['orchard', 2860, 1976, 20], ['signpost', 3420, 2010, 14, 'fire'], ['kiln', 3720, 2056, 24], ['brazier', 4180, 2140, 16], ['basalt', 4230, 2400, 24],
     // south-east to Rootwild
-    ['picnic', 2820, 2994, 24], ['boat', 3140, 3286, 24], ['mushrooms', 3470, 3230, 24], ['rootarch', 3900, 3404, 24],
+    ['picnic', 2820, 2994, 24], ['boat', 3140, 3286, 24], ['mushrooms', 3470, 3230, 24], ['rootarch', 3980, 3680, 24],
     // the ice road's branch to the Caravan
     ['telescope', 2770, 1290, 18], ['wagon', 3180, 1130, 24], ['flags', 3440, 1010, 24]
   ];
@@ -57,7 +57,7 @@
   function wildProps(villages, roads, doors) {
     var out = wonders();
     villages.forEach(function (v) { out.push({ x: v.x + 54, y: v.y + 34, r: 20, art: 'wayside', kind: HAMLETS[v.id].trade, w: 90, h: 130 }); });
-    roads.forEach(function (r) { out.push({ x: r.x, y: r.y - 112, r: 76, art: 'gate-landmark', realm: r.id, w: 250, h: 250 }); });
+    roads.forEach(function (r) { var F = root.CampaignCityScape.FACE; out.push({ x: r.x, y: r.y, rect: [-F.half * S0, -F.depth * S0, F.half * S0, 5], art: 'gate-landmark', realm: r.id, w: F.half * 2 * S0, h: 330 }); });
     Object.keys(doors).forEach(function (id) { if (doors[id].cave) out.push({ x: doors[id].x, y: doors[id].y - 42, art: 'cave-front', cave: id, rect: [-136, -140, 136, 0], w: 300, h: 170 }); });
     return out;
   }
@@ -179,6 +179,7 @@
     poly: function (pts, d, c, x, y, z, rot, o) { if (rot && Math.abs(rot[1]) > 1) return this; return this.put(z + d, c, this.at(pts, x, y, rot), o); },
     slab: function (shape, d, c, x, y, z, rot, o) { return this.poly(shape.getPoints(6).map(function (p) { return [p.x, p.y]; }), d, c, x, y, z, rot, o); },
     add: function (geo, c, x, y, z, rot, o) { geo.computeBoundingBox(); var b = geo.boundingBox, s = (o && o.scale) || [1, 1, 1], w = (b.max.x - b.min.x) * s[0], h = (b.max.y - b.min.y) * s[1]; geo.dispose(); if (rot && Math.abs(rot[0]) > 1) return this.ball(w / 2, x, y, z, c, null, o); return this.put(z + 0.1, c, this.at([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], x, y, rot), o); },
+    fresh: function () { return new Sketch(); },
     join: function (Q, x, y, z) { Q.list.forEach(function (q) { this.list.push({ z: q.z + z, color: q.color, ink: q.ink, pts: q.pts.map(function (p) { return [p[0] + x, p[1] + y]; }) }); }, this); return this; },
     /** The drawing, `px` to a tile, foot at (ax, ay). */
     canvas: function (px) {
@@ -190,8 +191,8 @@
   };
   var sketches = {};
   function flat(ctx, p, x, y) {
-    var key = p.art === 'cave-front' ? p.cave : [p.kind, p.to, p.hamlet].join(), d = sketches[key];
-    if (!d) { var P = new Sketch(), t = TURNS[p.kind]; if (p.art === 'cave-front') caveCard(P, p.cave); else { draw(P, p); if (t) blades(P, t, t.at[0], t.at[1], t.at[2]); } d = sketches[key] = P.canvas(p.art === 'cave-front' ? 42 : 50); }
+    var key = p.art === 'cave-front' ? p.cave : p.art === 'gate-landmark' ? 'gate-' + p.realm : [p.kind, p.to, p.hamlet].join(), d = sketches[key];
+    if (!d) { var P = new Sketch(), t = TURNS[p.kind]; if (p.art === 'cave-front') caveCard(P, p.cave); else if (p.art === 'gate-landmark') { var Q = new Sketch(); root.CampaignCity.LANDMARKS[p.realm](Q, root.CampaignCity.STYLE[p.realm]); P.join(Q, 0, 1.6, -5); root.CampaignCityScape.face(P, p.realm); } else { draw(P, p); if (t) blades(P, t, t.at[0], t.at[1], t.at[2]); } d = sketches[key] = P.canvas(p.art === 'cave-front' ? 42 : 50); }
     ctx.drawImage(d.canvas, Math.round(x - d.ax), Math.round(y - d.ay + 8));
   }
 
@@ -268,20 +269,6 @@
     P.mesh(world.scene).name = 'hamlet-green';
   }
 
-  /** A realm's gate on the Wildlands road: its own wall and towers, and its landmark standing up behind them. */
-  function realmGate(world, id, town, G, GH) {
-    var THREE = root.THREE, C = root.CampaignCity, K = C.kit, S = C.STYLE[id], P = new C.Card(), L = new C.Card(), g = new THREE.Group(), s, i;
-    var wall = new THREE.Shape(); wall.moveTo(-3, 0); wall.lineTo(-G, 0); wall.lineTo(-G, GH - G * 0.2); wall.absarc(0, GH - G * 0.2, G, Math.PI, 0, true); wall.lineTo(G, 0); wall.lineTo(3, 0); wall.lineTo(3, 1.5); wall.lineTo(1.05, 1.5); wall.lineTo(1.05, 2.3); wall.lineTo(-1.05, 2.3); wall.lineTo(-1.05, 1.5); wall.lineTo(-3, 1.5); wall.closePath();
-    P.slab(wall, 0.3, S.wall, 0, 0, -0.2); P.box(1.5, 0.34, 0.34, -1.85, 0, -0.04, S.dado); P.box(1.5, 0.34, 0.34, 1.85, 0, -0.04, S.dado);
-    for (i = 0; i < 5; i++) [-1, 1].forEach(function (s) { P.box(0.26, 0.2, 0.34, s * (1.22 + i * 0.36), 1.48, -0.05, i % 2 ? S.stone : S.cloth); });
-    [-1, 1].forEach(function (s) { P.can(0.5, 0.46, 2.05, s * 2.75, 0, 0, S.stone, 8); P.can(0.56, 0.56, 0.12, s * 2.75, 2.0, 0, CREAM, 8); P.can(0.62, 0.03, 0.95, s * 2.75, 2.1, 0, S.roof[0], 8, null, { tones: [S.roof[0], S.roof[0], S.roof[1], S.roof[1]] }); K.win(P, s * 2.75, 1.15, 0.47, 0.22, 0.42, S.glow); P.poly([[-0.2, 0], [0.2, 0], [0.2, -0.75], [0, -0.58], [-0.2, -0.75]], 0.03, S.cloth, s * 1.62, 1.36, 0.12); K.torch(P, s * 0.82, 0, 0.24, S.glow, 0.85); });
-    P.poly([[-1.25, 0], [1.25, 0], [0, 0.62]], 0.5, S.roof[0], 0, 2.28, -0.3); K.flag(P, 0, 2.85, 0, S.cloth, 0.75, 1); P.mesh(town);
-    var face = C.badge(world, id, 0.36); face.position.set(0, 2.06, 0.16); town.add(face);
-    var made = C.LANDMARKS[id](L, S); g.position.set(0, 0.35, -2.85); g.scale.setScalar(0.92); town.add(g); L.can(2.5, 2.3, 0.4, 0, -0.38, 0, S.stone, 12); if (made.door) L.box(made.door[3], made.door[4] * 0.9, 0.05, made.door[0], made.door[1], made.door[2] + 0.02, made.leaf);
-    var body = L.mesh(g); body.name = 'gate-landmark-' + id; hides(world, body, 'gate-' + id, town.position.x, town.position.z, 2.4, -4.8, -0.8, 5);
-    (made.moves || []).forEach(function (mv) { var h = new THREE.Group(), Q = new C.Card(); h.position.set(mv.at[0], mv.at[1], mv.at[2]); g.add(h); mv.make(Q); Q.mesh(h); world.cityMoves.push({ g: h, home: h.position.clone(), step: mv.step }); });
-  }
-
   /** The hill over a cave mouth, in the sheets of rock you will walk between inside. */
   function caveCard(P, id) {
     var L = root.CampaignCaves.LOOK[id], q = L.sheets.slice().reverse(), i, y = 0, tiers = [[2.5, 0.62, -1.0], [2.12, 0.62, -1.15], [1.62, 0.6, -1.3], [1.05, 0.55, -1.45]];
@@ -302,5 +289,5 @@
   }
 
   if (root.CampaignCity) root.CampaignCity.ROOF.plain = function (P, S, w, d, y) { roof(P, { roof: S.roof, dado: S.dado }, w, d, y); };
-  root.CampaignWayside = { HAMLETS: HAMLETS, WONDERS: WONDERS, hamletStyle: hamletStyle, wildProps: wildProps, hamletProps: hamletProps, blocks: blocks, flat: flat, build: build, hamlet: hamlet, caravan: caravan, green: green, realmGate: realmGate, caveFront: caveFront, roof: roof };
+  root.CampaignWayside = { HAMLETS: HAMLETS, WONDERS: WONDERS, hamletStyle: hamletStyle, wildProps: wildProps, hamletProps: hamletProps, blocks: blocks, flat: flat, build: build, hamlet: hamlet, caravan: caravan, green: green, caveFront: caveFront, roof: roof };
 })(window);

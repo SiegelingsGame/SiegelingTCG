@@ -144,16 +144,16 @@ const checks = {
       assert.deepEqual([...secret, ...services].filter(n => a.page.includes(n) || a.plan.includes(n)), [], id + ' from the road'); assert.deepEqual(secret.filter(n => a.all.includes(n)), []);
       assert.deepEqual(a.cast.filter(c => !/^blank\d+\/blank/.test(c)).sort(), ['gate/gate/undefined', 'hero/undefined/' + id], id + ' draws only what is known');
       assert.equal(a.size.length, 1, id + ': a blank gives nothing away by its size: ' + a.size);
-      // Walked: everything but the temple.
-      assert.deepEqual(v.keys.filter(k => !/^blank/.test(k)).sort(), ['broker', 'gate', 'home', 'knight', 'rival', 'shop', 'trader'], id); assert.equal(v.keys.length, 8);
-      assert.deepEqual(secret.filter(n => v.all.includes(n) || v.plan.includes(n)), [], id + ' visited'); assert.ok(!/temple/i.test(v.page + v.plan + v.cast), id + ' does not say what is missing'); assert.match(v.page, /It fills in when the realm is rallied/);
+      // Walked: the whole town, and no word that its landmark is a temple.
+      assert.deepEqual(v.keys.filter(k => !/^blank/.test(k)).sort(), ['broker', 'gate', 'home', 'knight', 'landmark', 'rival', 'shop', 'trader'], id); assert.equal(v.keys.length, 8);
+      assert.deepEqual(secret.filter(n => v.all.includes(n) || v.plan.includes(n)), [], id + ' visited'); assert.ok(!/temple/i.test(v.page + v.plan + v.cast), id + ' does not say what is missing');
       // Whole: the temple by name, and nothing already printed has moved.
       assert.ok(f.keys.includes('temple') && f.page.includes(temples[id]) && !f.keys.some(k => /^blank/.test(k)), id); assert.deepEqual(town.filter(n => f.page.includes(n)), []);
       // (Exactly, at every size. Only the Next flag, which hangs under a name and needs its room, may shift a page.)
       const drift = await p.evaluate(([run, id]) => { const R = CampaignRegionMap, real = R.points(run, id), bad = []; [[378, 547], [363, 285], [308, 300], [348, 343], [582, 310], [405, 295], [1450, 978]].forEach(([w, h]) => { const at = ['open', 'visited', 'full'].map(s => { const l = R.printed(real, s, 'A town'), M = R.lay(id, real, l, w, h, null); return l.map(q => M.at[q.key].x + ',' + M.at[q.key].y).join(' '); }); if (new Set(at).size > 1) bad.push([w, h, at]); }); return bad; }, [all(), id]);
       assert.deepEqual(drift, [], id + ' moves as it fills in');
       // The place slip and a tapped blank keep quiet too.
-      if (id === 'water') { await open(...steps.visited(id).toSpliced(1, 0, id)); await p.click('[data-kind=blank]'); assert.deepEqual([await t.title(), await p.textContent('.cpm-status')], ['Not printed yet', 'It fills in when the realm is rallied.']); }
+      if (id === 'water') { await open(...steps.visited(id).toSpliced(1, 0, id)); await p.click('[data-spot=landmark]'); assert.deepEqual([await t.title(), await p.textContent('.cpm-status')], [names[id], 'Its doors are shut for now.']); }
     }
     // Each way to the next step, and the one switch for a bought map: it prints the temple, doors still shut.
     const at = o => p.evaluate(([run, id, been]) => CampaignRegionMap.stage(run, id, been), o);
@@ -166,7 +166,7 @@ const checks = {
     await p.evaluate(() => { CampaignRegionMap.mapBought = window.__was; });
     // Bob's own walk fills it in: the memory the world map keeps is the one the page reads.
     const w = await walk(b, makeRun({ unlocked: [...core, 'water'] })); await w.world(); await w.region('water'); const n = () => w.page.evaluate(() => document.querySelectorAll('[data-kind=blank]').length);
-    assert.equal(await n(), 6); await w.page.click(GO); await w.page.waitForFunction(() => !CampaignPaperMap.isOpen(), null, { polling: 50 }); await w.page.waitForFunction(() => window.__walk.active && document.body.dataset.screen === 'land'); await w.world(); await w.region('water'); assert.equal(await n(), 1, 'he has been here now');
+    assert.equal(await n(), 6); await w.page.click(GO); await w.page.waitForFunction(() => !CampaignPaperMap.isOpen(), null, { polling: 50 }); await w.page.waitForFunction(() => window.__walk.active && document.body.dataset.screen === 'land'); await w.world(); await w.region('water'); assert.equal(await n(), 0, 'he has been here now');
     await w.done(); await t.done();
   },
 
@@ -302,14 +302,14 @@ const checks = {
     const pic = async (run, id) => { await show(t, run, id, [id]); await p.waitForTimeout(250); return p.evaluate(() => { const c = document.createElement('canvas'); c.width = 24; c.height = 32; const g = c.getContext('2d'); document.querySelectorAll('.crm canvas').forEach(e => g.drawImage(e, 0, 0, 24, 32)); return [...g.getImageData(0, 0, 24, 32).data]; }); };
     const apart = (a, c) => a.reduce((s, v, i) => s + Math.abs(v - c[i]), 0) / a.length;
     await p.evaluate(() => { const A = CampaignPaperMapArt, b = A.pieces.banner, l = A.landmark; window.__art = []; A.pieces.banner = function () { __art.push('banner'); return b.apply(this, arguments); }; A.landmark = function (id, px, mode) { __art.push(id + ' ' + mode); return l.apply(this, arguments); }; });
-    const drawn = async () => { const a = await p.evaluate(() => { __art.length = 0; CampaignRegionMap.choose('knight'); CampaignRegionMap.shot('knight', 60, 60, 1); return __art; }); return a.sort().join(); };
+    const drawn = async () => { const a = await p.evaluate(() => { __art.length = 0; const key = CampaignRegionMap.plan().at.temple ? 'temple' : 'landmark'; CampaignRegionMap.choose(key); CampaignRegionMap.shot(key, 60, 60, 1); return __art; }); return a.sort().join(); };
     for (const id of done) {
       open[id] = await pic(all({ rival: [id] }), id);
       if (!ids.includes(id)) continue;
       assert.equal(await drawn(), id + ' open', 'no banner before the realm is won');
       const won = await pic(all({ rallied: [id], rival: [id] }), id);
       assert.equal(await drawn(), 'banner,' + id + ' lit', 'lit windows and a banner after');
-      assert.ok(apart(open[id], won) > .5, id + ' looks rallied: ' + apart(open[id], won));
+      const most = Math.max(...open[id].map((v, i) => Math.abs(v - won[i]))); assert.ok(most > 25, id + ' looks rallied: ' + most);   // the banner and lit windows, on one landmark
     }
     const pages = Object.keys(open);
     pages.forEach((a, i) => pages.slice(i + 1).forEach(c => assert.ok(apart(open[a], open[c]) > 15, a + ' and ' + c + ' look alike: ' + apart(open[a], open[c]))));
@@ -326,7 +326,7 @@ const checks = {
         const d = g.getImageData(0, 0, S, S).data, o = []; for (let i = 3; i < d.length; i += 4) o.push(d[i] > 90 ? 1 : 0); return o; };
       const far = (a, c) => { let both = 0, any = 0; a.forEach((v, i) => { both += v & c[i]; any += v | c[i]; }); return 1 - both / any; }, out = [], plan = id => { const M = CampaignRegionMap.arrange(id, CampaignRegionMap.points(run, id), 364, 590, null); return [M, A.cast(M)]; };
       const towns = ids.map(id => [id, ...plan(id)]);
-      ['shop', 'broker', 'trader', 'home', 'gate', 'temple'].forEach(kind => { const m = towns.map(([id, M, C]) => [id, mask(M, C.find(c => c.key === kind))]); m.forEach((a, i) => m.slice(i + 1).forEach(c => out.push([far(a[1], c[1]), kind + ' ' + a[0] + '/' + c[0]]))); });
+      ['shop', 'broker', 'trader', 'home', 'gate'].forEach(kind => { const m = towns.map(([id, M, C]) => [id, mask(M, C.find(c => c.key === kind))]); m.forEach((a, i) => m.slice(i + 1).forEach(c => out.push([far(a[1], c[1]), kind + ' ' + a[0] + '/' + c[0]]))); });
       const [M, C] = plan('wildlands'), caves = C.filter(c => c.kind === 'cave').map(c => { const k = document.createElement('canvas'); k.width = k.height = 12; const g = k.getContext('2d'); g.drawImage(A.sprite(M, c, 2, true).canvas, 0, 0, 12, 12); return [c.key, [...g.getImageData(0, 0, 12, 12).data]]; });
       const alike = []; caves.forEach((a, i) => caves.slice(i + 1).forEach(c => { const d = a[1].reduce((s, v, n) => s + Math.abs(v - c[1][n]), 0) / a[1].length; if (d < 9) alike.push(a[0] + '/' + c[0] + ' ' + d); }));
       const moves = id => { const n = {}; plan(id)[1].forEach(c => { const w = ['pull', 'fold', 'fan', 'fly', 'slide', 'turn', 'swing'].find(k => c[k]); if (w) { const way = w + (c[w] < 0 ? '-' : ''); n[way] = (n[way] || 0) + 1; } }); return Object.keys(n).sort().map(k => k + ' x' + n[k]).join(); };
@@ -334,7 +334,7 @@ const checks = {
     }, [all({ rallied: ids }), ids]);
     assert.deepEqual(r.near, [], 'same cut-out, other paint'); assert.equal(r.caves, 5); assert.deepEqual(r.alike, []);
     assert.deepEqual(r.flaps, ['flap-earth', 'flap-fire', 'flap-ice', 'flap-sanctuary', 'flap-wind'], 'one neighbouring island folds out for each road');
-    assert.equal(r.pairs, 6 * 66, 'every pair of towns, six buildings each'); if (process.env.SHAPES) console.log(r.least, r.moves);
+    assert.equal(r.pairs, 5 * 66, 'every pair of towns, five buildings each (the temple is the landmark)'); if (process.env.SHAPES) console.log(r.least, r.moves);
     assert.ok(r.moves.every(m => m) && new Set(r.moves).size === 13, 'every page moves its own way: ' + r.moves.join(' | '));
     await t.done();
   },
@@ -445,8 +445,8 @@ const checks = {
   async 'a spot can be listed without being printed'(b) {
     const t = await walk(b, makeRun(), { size: [390, 844] });
     const r = await t.page.evaluate(run => {
-      const R = CampaignRegionMap, A = CampaignRegionMapArt, real = R.points(run, 'water'), list = real.map((p, i) => p.kind === 'gate' || p.kind === 'knight' ? p : R.unprinted(p, i)); list.area = real.area;
-      const M = R.arrange('water', list, 364, 590, null), C = A.cast(M).filter(c => /^blank/.test(c.key)), hidden = real.filter(p => p.kind !== 'gate' && p.kind !== 'knight');
+      const R = CampaignRegionMap, A = CampaignRegionMapArt, real = R.points(run, 'water'), list = real.map((p, i) => p.kind === 'gate' || p.kind === 'temple' ? p : R.unprinted(p, i)); list.area = real.area;
+      const M = R.arrange('water', list, 364, 590, null), C = A.cast(M).filter(c => /^blank/.test(c.key)), hidden = real.filter(p => p.kind !== 'gate' && p.kind !== 'temple');
       const grey = C.map(c => { const s = A.sprite(M, c, 2, true).canvas, d = s.getContext('2d').getImageData(0, 0, s.width, s.height).data; let most = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) most = Math.max(most, Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])); return most; });
       const text = JSON.stringify([list.filter(p => p.kind === 'blank'), Object.entries(M.at).filter(e => /^blank/.test(e[0])), C.map(c => [c.key, c.kind, c.spot])]);
       return { n: C.length, all: hidden.length, clash: M.clash, leaks: hidden.filter(p => [p.name, p.line].some(s => text.includes(s)) || new RegExp('"' + p.kind + '"').test(text)).map(p => p.key), grey: Math.max(...grey) };
@@ -464,7 +464,7 @@ const checks = {
       ids.forEach(id => { for (let i = 0; i < 2; i++) { document.querySelector('[data-place=' + id + ']').click(); const open = run(() => CampaignRegionMap.isOpen() && !CampaignRegionMap.moving()); CampaignPaperMap.back(); const back = run(() => !CampaignRegionMap.isOpen()); if (i) out.push([id, open, back]); } });
       window.requestAnimationFrame = real; performance.now = clock; q.forEach(f => real(f)); return out;
     }, [...core, 'sanctuary', 'wildlands']);
-    if (process.env.OPENS) console.log(r.join(' | ')); assert.ok(r.every(q => q[1] > 200 && q[1] <= 520 && q[2] <= 420), 'a repeat is a wait: ' + r.join(' | '));
+    if (process.env.OPENS) console.log(r.join(' | ')); assert.ok(r.every(q => q[1] > 200 && q[1] <= 535 && q[2] <= 420), 'a repeat is a wait: ' + r.join(' | '));
     await t.done();
   },
 

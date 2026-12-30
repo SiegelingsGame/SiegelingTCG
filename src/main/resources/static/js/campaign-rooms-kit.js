@@ -173,11 +173,12 @@
       else compass(g, cx, cz, h * 0.33, trim, rug);
     });
   }
-  function wallTexture(kit, sample) {
+  function wallTexture(kit, sample, frieze) {
     var u = 64;
     return canvas(sample ? 256 : 768, Math.round(WALL * u), function (g, w, h) {
       pattern(g, w, h, kit.wall[0], kit.wall[1], mix(kit.wall[1], '#4a3240', 0.55), mix(kit.wall[1], '#fffaf0', 0.6), u, rng(13));
       var d = h * 0.74;
+      if (frieze) { g.globalAlpha = 0.82; frieze(g, w, d, h * 0.3, mix(kit.wall[1], kit.wall[2], 0.6), mix(kit.wall[1], kit.trim, 0.7)); g.globalAlpha = 1; }
       g.fillStyle = 'rgba(40,24,40,.18)'; g.fillRect(0, d - 6, w, 6);
       g.fillStyle = kit.wall[2]; g.fillRect(0, d, w, h - d); g.fillStyle = mix(kit.wall[2], '#ffffff', 0.3); g.fillRect(0, d, w, 4);
       for (var x = 0; x < w; x += 48) { g.fillStyle = 'rgba(20,10,20,.2)'; g.fillRect(x, d + 6, 3, h); }
@@ -259,6 +260,8 @@
       x += w + 0.04 + r() * 0.05;
     }
   }
+  // Most hearths burn as hearths do. These realms' fires have their own colour.
+  var HEARTH = { electric: ['#6f8cff', '#a9c4ff', '#fff7b0'], poison: ['#7fb832', '#b9e25a', '#f2ffb0'], shadow: ['#8a5fd0', '#c39bff', '#ffe0a0'], psychic: ['#e07ad0', '#f7b0ea', '#fff0fb'], undead: ['#3fb0a6', '#86e3d3', '#f0fffb'], ice: ['#5fa9dc', '#a6dbf7', '#ffffff'], light: ['#ffc23c', '#ffe07a', '#fffbe0'] };
   var MAKE = {
     /** An open case: back, sides and boards, with the goods standing on them where they can be seen. */
     shelf: function (P, k, x0, z0, x1, z1, r) {
@@ -347,11 +350,12 @@
       [[0.6, 0.3, 1.2, '#8fae5a'], [2.1, 0.35, 0.9, '#d8a06a'], [3.4, 0.25, 1.1, '#b9d3e4']].forEach(function (c) { P.box(x0 + c[0], z0 + c[1], x0 + c[0] + c[2], z0 + c[1] + 0.55, 0.012, c[3], 0.916, true); P.can(x0 + c[0] + 0.5, z0 + 0.6, 0.05, 0.015, 0.36, k.goods[0], 0.92, 5); });
     },
     hearth: function (P, k, x0, z0, x1, z1, r, ctx) {
+      var FIRE = HEARTH[ctx.realm] || ['#ff8a34', '#ffb545', '#ffe9a0']; ctx.fireLight = HEARTH[ctx.realm] ? FIRE[1] : '#ff8a3a';
       var x = (x0 + x1) / 2, st = mix(k.wall[2], '#8d837c', 0.45), w = x1 - x0;
       P.box(x0, z0, x0 + w * 0.24, z1, 1.4, st); P.box(x1 - w * 0.24, z0, x1, z1, 1.4, st); P.box(x0, z0, x1, z0 + 0.4, 1.4, '#2c1c20'); P.box(x0 - 0.1, z0, x1 + 0.1, z1 + 0.12, 0.18, k.cut, 1.4); P.box(x0 + w * 0.18, z0, x1 - w * 0.18, z1 - 0.35, 1.4, st, 1.58); P.box(x0 - 0.05, z0, x1 + 0.05, z1 + 0.25, 0.1, mix(st, '#ffffff', 0.25));
       [0.35, 0.8].forEach(function (y, i) { P.box(x0 - 0.01, z1 - 0.3, x0 + w * 0.24 + 0.01, z1 + 0.02, 0.04, mix(st, '#1d1420', 0.4), y, true); P.box(x1 - w * 0.24 - 0.01, z1 - 0.3, x1 + 0.01, z1 + 0.02, 0.04, mix(st, '#1d1420', 0.4), y + 0.1, true); });
       [-0.3, 0, 0.3].forEach(function (d, i) { P.add(new THREE.CylinderGeometry(0.09, 0.09, 0.9, 6), '#5a3a2a', x + d * 0.4, 0.2 + (i === 1 ? 0.14 : 0), z1 - 0.4, [0, d, Math.PI / 2], true); });
-      [[-0.24, 0.42, '#ff8a34'], [0.22, 0.5, '#ff8a34'], [0, 0.78, '#ffb545'], [0.02, 0.44, '#ffe9a0']].forEach(function (f, i) { ctx.glow.add(new THREE.ConeGeometry(0.2 - i * 0.02, f[1], 5), f[2], x + f[0], 0.3 + f[1] / 2, z1 - 0.38 + i * 0.03, null, true); });
+      [[-0.24, 0.42, FIRE[0]], [0.22, 0.5, FIRE[0]], [0, 0.78, FIRE[1]], [0.02, 0.44, FIRE[2]]].forEach(function (f, i) { ctx.glow.add(new THREE.ConeGeometry(0.2 - i * 0.02, f[1], 5), f[2], x + f[0], 0.3 + f[1] / 2, z1 - 0.38 + i * 0.03, null, true); });
       goodsRow(P, k, r, x0 + 0.2, x1 - 0.2, z1 - 0.1, 1.58); ctx.fire = [x, z1 + 0.5];
     },
     anvil: function (P, k, x0, z0, x1, z1) { var x = (x0 + x1) / 2, z = (z0 + z1) / 2; P.can(x, z, 0.5, 0.44, 0.5, '#7a5638', 0, 9); P.box(x - 0.34, z - 0.2, x + 0.34, z + 0.2, 0.22, '#565a66', 0.5); P.box(x - 0.72, z - 0.26, x + 0.6, z + 0.26, 0.2, '#7f8794', 0.72); P.add(new THREE.ConeGeometry(0.2, 0.5, 4), '#7f8794', x + 0.82, 0.82, z, [0, 0, -Math.PI / 2]); P.add(new THREE.BoxGeometry(0.7, 0.07, 0.07), '#a87646', x - 0.05, 0.98, z + 0.05, [0, 0.5, 0]); P.box(x - 0.42, z + 0.1, x - 0.16, z + 0.36, 0.2, '#4a4e59', 0.93); },
@@ -360,6 +364,8 @@
       for (var i = 0; i < 5; i++) { var x = x0 + 0.35 + i * (x1 - x0 - 0.7) / 4, z = z1 - 0.24; if (i % 2) { P.box(x - 0.04, z, x + 0.04, z + 0.05, 1.0, '#a87646', 0.75, true); P.box(x - 0.2, z - 0.04, x + 0.2, z + 0.12, 0.22, '#8d939d', 1.62); } else { P.box(x - 0.07, z, x + 0.07, z + 0.05, 0.9, '#c9d0d8', 0.95); P.box(x - 0.2, z, x + 0.2, z + 0.07, 0.08, k.trim, 0.9, true); P.box(x - 0.04, z, x + 0.04, z + 0.05, 0.26, '#6b4a30', 0.66, true); } }
     },
     pack: function (P, k, x0, z0, x1, z1) { P.box(x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1, 0.9, '#8a6a42'); P.box(x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.02, 0.22, '#a8824f', 0.75); P.add(new THREE.CylinderGeometry(0.2, 0.2, x1 - x0, 8), k.cloth, (x0 + x1) / 2, 1.14, (z0 + z1) / 2, [0, 0, Math.PI / 2]); P.box(x0 + 0.3, z1 - 0.1, x1 - 0.3, z1 + 0.04, 0.36, '#755634', 0.15); },
+    post: function (P, k, x0, z0, x1, z1, r, ctx) { stamp(P, ctx.glow, 0.72, (x0 + x1) / 2, 0, (z0 + z1) / 2, function (A, B) { root.CampaignElements.PILLAR[ctx.realm](A, B, 0, 0, 1.9); }); },   // low, so it never hides the door
+    pillar: function (P, k, x0, z0, x1, z1, r, ctx) { root.CampaignElements.PILLAR[ctx.realm](P, ctx.glow, (x0 + x1) / 2, (z0 + z1) / 2, 2.35); },
     signature: function (P, k, x0, z0, x1, z1, r, ctx) { SIGN[ctx.realm](P, k, (x0 + x1) / 2, (z0 + z1) / 2, ctx); }
   };
   function crate(P, k, x0, z0, x1, z1, h, y, c) {
@@ -397,15 +403,16 @@
    * Returns nothing: the caller adds the door, the keeper and anyone waiting inside.
    */
   function build(world, area, realm) {
+    if (area.hall && root.CampaignTempleHall) return root.CampaignTempleHall.build(world, area, realm);
     var kit = KITS[realm] || KITS.sanctuary, T = area.theme || {}, scene = world.scene, P = new Paper(), glow = new Paper(), r = rng(area.id.length * 977 + area.id.charCodeAt(area.id.length - 1) * 31);
     // the Sanctuary's three houses have no kind of their own: provisions, forge, lodge
-    var kind = T.kind || (area.id === 'provisions' ? 'shop' : area.id), ctx = { kind: kind, realm: KITS[realm] ? realm : 'sanctuary', glow: glow };
+    var kind = T.kind || (area.id === 'provisions' ? 'shop' : area.id), ctx = { kind: kind, realm: KITS[realm] ? realm : 'sanctuary', glow: glow }, El = root.CampaignElements, own = !!(El && El.PILLAR[realm]);   // own: this realm has an element to show
 
     // the box: floor sheet, wall sheets, cream cut edges on every rim, all standing on one thick card
     plane(scene, 12, 12, new THREE.MeshLambertMaterial({ map: floorTexture(kit, T, kind === 'home') }), 8, 0.001, 9, true);
-    var back = plane(scene, 12, WALL, new THREE.MeshLambertMaterial({ map: wallTexture(kit) }), 8, WALL / 2, Z0 + 0.002);
+    var back = plane(scene, 12, WALL, new THREE.MeshLambertMaterial({ map: wallTexture(kit, false, own && El.FRIEZE[realm]) }), 8, WALL / 2, Z0 + 0.002);
     back.name = 'room-back-wall';
-    var sideTex = wallTexture(kit, true); sideTex.wrapS = THREE.RepeatWrapping; sideTex.repeat.set(3, 1);
+    var sideTex = wallTexture(kit, true, own && El.FRIEZE[realm]); sideTex.wrapS = THREE.RepeatWrapping; sideTex.repeat.set(3, 1);
     var sideMat = new THREE.MeshLambertMaterial({ map: sideTex, color: col('#d8cfd0') });
     [[X0 + 0.002, Math.PI / 2], [X1 - 0.002, -Math.PI / 2]].forEach(function (s) { plane(scene, 12, WALL, sideMat, s[0], WALL / 2, 9).rotation.y = s[1]; });
     var edge = '#f3e6c8', shell = mix(kit.wall[1], '#5a4650', 0.3), low = mix(kit.wall[2], '#ffffff', 0.08);
@@ -422,6 +429,22 @@
       (MAKE[p.art] || MAKE.crate)(P, kit, x0, z0, x1, z1, r, ctx);
     });
 
+    // the realm's element: it runs in the floor along both side walls, hangs from the wall tops and drifts in the air
+    if (own) {
+      // round the rug as well: that is the part of the room a phone always shows
+      var rx = kind === 'home' ? 2.75 : 3.12, rz = 435 / S, a0 = 8 - rx, a1 = 8 + rx, b0 = rz - 1.88, b1 = rz + 1.88, cw = 0.42, rim = mix(kit.floor[2], kit.trim, 0.3);
+      var steps = [El.flow(world, realm, { rng: rng, canvas: canvas }, [[X0, Z0, X0 + 0.62, Z1], [X1 - 0.62, Z0, X1, Z1], [a0 - cw, b0 - cw, a1 + cw, b0], [a0 - cw, b1, a1 + cw, b1 + cw], [a0 - cw, b0, a0, b1], [a1, b0, a1 + cw, b1]], 0.012)];
+      [[0, 0.05], [cw, 0]].forEach(function (o) { var e = o[0], t = 0.05; P.box(a0 - e - t, b0 - e - t, a1 + e + t, b0 - e, 0.035, rim); P.box(a0 - e - t, b1 + e, a1 + e + t, b1 + e + t, 0.035, rim); P.box(a0 - e - t, b0 - e, a0 - e, b1 + e, 0.035, rim); P.box(a1 + e, b0 - e, a1 + e + t, b1 + e, 0.035, rim); });
+      for (var c = 1; c < 6; c++) { var gx = a0 + c * (a1 - a0) / 6; [[b0 - cw, b0], [b1, b1 + cw]].forEach(function (q) { P.box(gx - 0.035, q[0], gx + 0.035, q[1], 0.035, rim, 0, true); }); }
+      [-1, 0, 1].forEach(function (c) { [[a0 - cw, a0], [a1, a1 + cw]].forEach(function (q) { P.box(q[0], rz + c * 1.1 - 0.035, q[1], rz + c * 1.1 + 0.035, 0.035, rim, 0, true); }); });
+      [X0 + 0.62, X1 - 0.62].forEach(function (x) { P.box(x - 0.05, Z0, x + 0.05, Z1, 0.035, rim); });
+      for (var bar = Z0 + 1.6; bar < Z1 - 0.4; bar += 1.6) [X0, X1 - 0.62].forEach(function (x) { P.box(x, bar - 0.04, x + 0.62, bar + 0.04, 0.035, rim, 0, true); });   // a grille: Bob may step on it
+      El.garland(P, glow, realm, Z0 + 1.1, Z1 - 0.5, WALL - 0.08, X0 + 0.14, 1); El.garland(P, glow, realm, Z0 + 1.1, Z1 - 0.5, WALL - 0.08, X1 - 0.14, -1);
+      if (kind !== 'shop') El.garland(P, glow, realm, X0 + 0.9, kind === 'broker' ? 5.9 : 6.6, WALL - 0.08, Z0 + 0.18);
+      if (kind === 'trader') El.garland(P, glow, realm, 9.4, X1 - 0.6, WALL - 0.08, Z0 + 0.18);
+      steps.push(El.air(world, realm, [X0 + 0.2, Z0 + 0.6, X1 - 0.2, Z1 - 0.2], 46, 2.6)); El.run(world, steps);
+    }
+
     // on the back wall: the window, and a broker's or scout's great map
     var wx = kind === 'broker' ? 7.3 : 8;
     plane(scene, 2.4, 1.8, new THREE.MeshBasicMaterial({ map: windowTexture(kit), alphaTest: 0.5 }), wx, 1.86, Z0 + 0.05).name = 'room-window';
@@ -435,7 +458,7 @@
     P.box(lx - 0.012, lz - 0.012, lx + 0.012, lz + 0.012, 0.5, kit.wood, 3.0, true); P.can(lx, lz, 0.42, 0.16, 0.26, kit.cloth, 2.78, 8); glow.add(new THREE.IcosahedronGeometry(0.15, 0), mix(kit.lamp, '#ffffff', 0.45), lx, 2.74, lz, null, true);
     function light(x, y, z, c, i, d) { var l = new THREE.PointLight(col(c), i, d, 1.5); l.position.set(x, y, z); scene.add(l); world.lampLights.push(l); }
     light(lx, 2.5, lz + 0.6, kit.lamp, 1.0, 8.5);
-    if (ctx.fire) light(ctx.fire[0], 0.9, ctx.fire[1], '#ff8a3a', 1.3, 6.5); else light(kind === 'broker' ? 4.8 : 12, 1.9, 4.9, kit.lamp, 0.45, 6);
+    if (ctx.fire) light(ctx.fire[0], 0.9, ctx.fire[1], ctx.fireLight, 1.3, 6.5); else light(kind === 'broker' ? 4.8 : 12, 1.9, 4.9, kit.lamp, 0.45, 6);
 
     yard(world, scene, P, kit);
     P.mesh(scene).name = 'room-furniture';
@@ -448,14 +471,15 @@
   }
 
   /** What the open side of the box looks out on: the realm's own ground, a path from the door and a hedge of its trees. */
-  function yard(world, scene, P, kit) {
+  function yard(world, scene, P, kit, down) {   // down: how much further south this building's door is
+    down = down || 0;
     var t = canvas(256, 256, function (g, w, h) { var r = rng(5); g.fillStyle = '#efefef'; g.fillRect(0, 0, w, h); for (var i = 0; i < 1500; i++) { g.fillStyle = r() < 0.5 ? '#d9d9d9' : '#ffffff'; g.globalAlpha = 0.5; g.fillRect(r() * w, r() * h, 2 + r() * 8, 1.5); } });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9);
-    plane(scene, 54, 54, new THREE.MeshLambertMaterial({ map: t, color: col(mix(kit.yard, '#ffffff', 0.2)) }), 8, -0.4, 12, true);
-    for (var i = 0; i < 4; i++) P.can(8 + (i % 2 ? 0.22 : -0.2), 17.1 + i * 0.95, 0.62, 0.56, 0.1, mix('#efdfba', kit.floor[1], 0.18), -0.4, 7);
-    [[4.6, 17.3, 0.6], [11.5, 17.2, 0.62], [2.9, 18.2, 0.85], [13.2, 18.3, 0.85], [5.6, 19.4, 0.5], [10.7, 19.6, 0.5], [0.7, 15.0, 0.8], [15.4, 14.6, 0.8]].forEach(function (b) { foliage(P, kit, b[0], b[1], b[2] * 0.75 - 0.4, b[2]); });
+    plane(scene, 54, 54, new THREE.MeshLambertMaterial({ map: t, color: col(mix(kit.yard, '#ffffff', 0.2)) }), 8, -0.4, 12 + down, true);
+    for (var i = 0; i < 4; i++) P.can(8 + (i % 2 ? 0.22 : -0.2), 17.1 + down + i * 0.95, 0.62, 0.56, 0.1, mix('#efdfba', kit.floor[1], 0.18), -0.4, 7);
+    [[4.6, 17.3, 0.6], [11.5, 17.2, 0.62], [2.9, 18.2, 0.85], [13.2, 18.3, 0.85], [5.6, 19.4, 0.5], [10.7, 19.6, 0.5], [0.7, 15.0, 0.8], [15.4, 14.6, 0.8]].forEach(function (b) { foliage(P, kit, b[0], b[1] + down, b[2] * 0.75 - 0.4, b[2]); });
     [[1.6, 1.0, 1.2], [4.3, 0.7, 1.05], [7.0, 1.1, 1.25], [9.8, 0.7, 1.05], [12.2, 1.1, 1.3], [14.8, 0.8, 1.1]].forEach(function (b) { P.can(b[0], b[1], 0.2, 0.15, 1.9, mix(kit.wood, '#7a5a3e', 0.5), -0.4, 6); foliage(P, kit, b[0], b[1], 2.5, b[2]); });   // behind the back wall
-    [[3.6, 16.6], [12.6, 16.7], [6.4, 18.4], [9.9, 18.2]].forEach(function (f, i) { for (var j = 0; j < 3; j++) P.can(f[0] + j * 0.24, f[1] + (j % 2) * 0.2, 0.05, 0.09, 0.1, [kit.trim, kit.goods[1], '#fff6e2'][(i + j) % 3], -0.4, 5, true); });
+    [[3.6, 16.6], [12.6, 16.7], [6.4, 18.4], [9.9, 18.2]].forEach(function (f, i) { for (var j = 0; j < 3; j++) P.can(f[0] + j * 0.24, f[1] + down + (j % 2) * 0.2, 0.05, 0.09, 0.1, [kit.trim, kit.goods[1], '#fff6e2'][(i + j) % 3], -0.4, 5, true); });
   }
 
   /** A broker's wall map: the routes between the realms, in this room's own colours, with no names on it. */
@@ -469,5 +493,11 @@
     });
   }
 
-  root.CampaignRoomsKit = { KITS: KITS, build: build };
+  /** Something drawn round (0, 0) by `make`, put down at (x, y, z) at another size. */
+  function stamp(P, G, s, x, y, z, make) {
+    var A = new Paper(), B = new Paper(); make(A, B);
+    [[A, P], [B, G]].forEach(function (q) { ['pos', 'ink'].forEach(function (l) { q[0][l].forEach(function (v, i) { q[1][l].push(v * s + [x, y, z][i % 3]); }); }); ['nor', 'col'].forEach(function (l) { q[0][l].forEach(function (v) { q[1][l].push(v); }); }); });
+  }
+
+  root.CampaignRoomsKit = { KITS: KITS, build: build, Paper: Paper, SIGN: SIGN, stamp: stamp, yard: yard, windowTexture: windowTexture, pattern: pattern, canvas: canvas, plane: plane, mix: mix, col: col, rng: rng };
 })(window);
