@@ -69,12 +69,21 @@ public class AIService {
         state.log("AI Setup phase.");
         // Setup phase: try to place Siegelings and cast spells
         aiPlaceSieglings(state);
-        if (!state.isSieglingSetupBudgetExhausted(false)) {
+        if (hasActionForCards(state)) {
             aiCastSpells(state);
         }
-        if (!state.isSieglingSetupBudgetExhausted(false)) {
+        if (hasActionForCards(state)) {
             aiUseTraps(state);
         }
+    }
+
+    /** The tutorial Dummy keeps to its script, so it never takes the second player's free cards. */
+    private static boolean cardsAreFree(GameState state) {
+        return !state.isTutorialMatch() && state.areActionCardsFree(false);
+    }
+
+    private static boolean hasActionForCards(GameState state) {
+        return cardsAreFree(state) || !state.isSieglingSetupBudgetExhausted(false);
     }
 
     private void aiPlaceSieglings(GameState state) {
@@ -177,7 +186,7 @@ public class AIService {
 
             // Spend energy from pool (restores at next phase)
             energyService.spendEnergy(state, false, spell.getCostElement(), spell.getCostAmount());
-            state.recordSieglingSetupActionConsumed(false);
+            if (!cardsAreFree(state)) state.recordSieglingSetupActionConsumed(false);
             state.removeDeadSieglings();
             break; // Cast 1 spell per turn max
         }
@@ -231,7 +240,7 @@ public class AIService {
             state.log("AI springs Deception " + trap.getName() + "!");
 
             // The number is a trigger read off the player, not a price: nothing is spent.
-            state.recordSieglingSetupActionConsumed(false);
+            if (!cardsAreFree(state)) state.recordSieglingSetupActionConsumed(false);
             state.removeDeadSieglings();
             break; // Spring 1 trap per turn max
         }

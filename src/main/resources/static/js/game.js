@@ -1416,6 +1416,8 @@ function sieglingPlacementLockMessage() {
 }
 
 function isPlacementBudgetLockedForCard(card) {
+    // Going second, the first setup's Strategies and Deceptions take no action (the server decides when).
+    if (gameState?.actionCardsFree && isActionCard(card)) return false;
     return Boolean(gameState?.playerPlacementUsed);
 }
 const CARD_ART_BY_KEY = Object.freeze({
@@ -10761,7 +10763,9 @@ function getInteractionBannerState() {
         return {
             kind: 'locked',
             label: 'Setup actions done',
-            message: 'No setup actions left this turn. Use your SiegeKnight ability or end the setup phase.'
+            message: gameState.actionCardsFree
+                ? 'You are going second, so Strategies and Deceptions need no action this turn.'
+                : 'No setup actions left this turn. Use your SiegeKnight ability or end the setup phase.'
         };
     }
     if (gameState.currentPhase === 'SETUP' && getClaimableSieglings().length > 0) {
@@ -11019,7 +11023,8 @@ function getArenaDockHint() {
     if (isSetupResolutionPending()) return { lead: '', text: 'Resolving setup effects…' };
 
     const left = getSetupActionsLeft();
-    const lead = left ? `${left} action${left === 1 ? '' : 's'} left` : 'No actions left';
+    const freeCard = gameState.actionCardsFree && (gameState.player?.hand || []).some((c) => isActionCard(c) && !getHandCardLockReason(c));
+    const lead = left ? `${left} action${left === 1 ? '' : 's'} left` : freeCard ? 'Free cards' : 'No actions left';
 
     if (selectedHandIndex != null && selectedCard) {
         if (selectedCard.type === 'SIEGLING' && isPlacementBudgetLockedForCard(selectedCard)) {
