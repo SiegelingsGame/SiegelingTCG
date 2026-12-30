@@ -945,6 +945,68 @@
   }
   World3D.supported = supported;
 
+  /*
+   * Sprite sheets are decoded off the main thread where the browser can (createImageBitmap); as <img>, each stalls the walk
+   * for its whole decode when it is first drawn. A bitmap must come already flipped and with its alpha left alone, which older
+   * Safaris get wrong, so a two-pixel picture is tried first and <img> stays in use until that has passed.
+   */
+  var BITMAP = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, bitmaps = false;
+  (function () {
+    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') return;
+    var c = document.createElement('canvas'), g; c.width = 1; c.height = 2; g = c.getContext('2d');
+    g.fillStyle = '#f00'; g.fillRect(0, 0, 1, 1); g.fillStyle = '#00f'; g.fillRect(0, 1, 1, 1);
+    c.toBlob(function (blob) {
+      if (blob) createImageBitmap(blob, BITMAP).then(function (b) {
+        g.clearRect(0, 0, 1, 2); g.drawImage(b, 0, 0);
+        var d = g.getImageData(0, 0, 1, 2).data; bitmaps = d[2] > 200 && d[0] < 50 && d[4] > 200 && d[6] < 50;   // blue above red now
+      }).catch(function () { /* <img> it is */ });
+    });
+  })();
+  /** A picture as a texture, like TextureLoader.load. */
+  World3D.prototype._picture = function (url, onload, onerror) {
+    if (!bitmaps) return this.loader.load(url, onload, undefined, onerror);
+    var t = new THREE.Texture(); t.flipY = false;
+    fetch(url).then(function (q) { if (!q.ok) throw new Error(url + ' ' + q.status); return q.blob(); })
+      .then(function (blob) { return createImageBitmap(blob, BITMAP); })
+      .then(function (pic) { t.image = pic; t.needsUpdate = true; if (onload) onload(t); }).catch(function (e) { if (onerror) onerror(e); });
+    return t;
+  };
+
+  /**
+   * How much to draw, from how fast this device really is. `scale` is the picture's sharpness, `shade` how many frames share
+   * one drawing of the shadows, `pace` the ms between frames. An even 30 looks better than an uneven 45, so when 60 cannot
+   * be held at a lighter picture the full picture comes back at 30. Only walking is judged, by the middle frame of a stretch,
+   * so one stall never costs sharpness. The answer is kept for a day; it never climbs again within a visit, which would flicker.
+   * Godot: Viewport scaling_3d_scale and Engine.max_fps, set by the same table.
+   */
+  var LADDER = [
+    { pace: 15, scale: 1, shade: 3, ok: 20.5 }, { pace: 15, scale: 0.8, shade: 4, ok: 20.5 },
+    { pace: 31, scale: 1, shade: 2, ok: 39 }, { pace: 31, scale: 0.75, shade: 3, ok: 46 }, { pace: 31, scale: 0.6, shade: 4, ok: Infinity }
+  ], QUALITY = 'sieglingsWorldQuality', LOOK_AT = 80, REST_UP = 40;
+  function Quality(onChange) {
+    var kept = null, day = 86400000;
+    try { kept = JSON.parse(root.localStorage.getItem(QUALITY) || 'null'); } catch (e) { /* no storage: start at the top */ }
+    this.level = kept && LADDER[kept.level] && Date.now() - kept.at < day ? kept.level : 0;
+    this.seen = []; this.skip = REST_UP; this.onChange = onChange; this.take();
+  }
+  Quality.prototype.take = function () { var q = LADDER[this.level]; this.pace = q.pace; this.scale = q.scale; this.shade = q.shade; };
+  /** A new scene: its first frames upload pictures and say nothing about the pace. */
+  Quality.prototype.rest = function () { this.seen = []; this.skip = REST_UP; };
+  /** `ms`: since the browser's last frame, drawn or not. */
+  Quality.prototype.watch = function (ms, walking) {
+    if (!walking || !(ms > 0) || ms > 250) return;
+    if (this.skip > 0) { this.skip--; return; }
+    this.seen.push(ms);
+    if (this.seen.length < LOOK_AT) return;
+    var middle = this.seen.sort(function (a, b) { return a - b; })[LOOK_AT >> 1];
+    this.seen = [];
+    if (middle <= LADDER[this.level].ok) return;
+    this.level++; this.take(); this.skip = REST_UP;
+    try { root.localStorage.setItem(QUALITY, JSON.stringify({ level: this.level, at: Date.now() })); } catch (e) { /* asked again next visit */ }
+    this.onChange();
+  };
+  World3D.Quality = Quality; World3D.LADDER = LADDER;
+
   World3D.prototype._init = function () {
     var host = this.host;
     host.innerHTML = '';
@@ -957,12 +1019,16 @@
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     if (!this.renderer.getContext()) throw new Error('no gl');
+    // Asking whether each program compiled makes the browser wait for it there and then: most of a scene's shader time on a phone.
+    this.renderer.debug.checkShaderErrors = /[?&]debug=1/.test(root.location.search);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false; // frame() refreshes shadows only while something moves
     this.camera = new THREE.PerspectiveCamera(30, 1, CAM_NEAR, CAM_FAR);
     // Godot: Viewport msaa_3d. Desktop gets 4x so building and tree edges are smooth; phones skip it to keep fill cost low.
     this.mobile = Math.min(root.innerWidth, root.innerHeight) < 600;
+    var world = this;
+    this.quality = new Quality(function () { world._w = 0; world.resize(true); });
     this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter, samples: this.mobile ? 0 : 4 });
     // Depth for the papercraft ink outline in the post pass. Godot: a screen-space edge shader reading DEPTH_TEXTURE.
     this.rt.depthTexture = new THREE.DepthTexture(4, 4);
@@ -995,7 +1061,7 @@
 
     this.ready = true;
     var self = this;
-    this._onResize = function () { self.resize(); };
+    this._onResize = function () { self.resize(true); };
     root.addEventListener('resize', this._onResize);
     if (typeof ResizeObserver !== 'undefined') {
       this._ro = new ResizeObserver(this._onResize);
@@ -1011,10 +1077,10 @@
       else if (onload) (this.imgTex[url].userData.waiters = this.imgTex[url].userData.waiters || []).push(onload);
       return this.imgTex[url];
     }
-    var pics = this.imgTex, t = this.loader.load(url, function (tex) {
+    var pics = this.imgTex, t = this._picture(url, function (tex) {
       (tex.userData.waiters || []).forEach(function (f) { f(tex); });
       tex.userData.waiters = null;
-    }, undefined, function () {
+    }, function () {
       // A picture that never comes must let go of the scenes that waited for it; the next place asks for it afresh.
       t.userData.waiters = null;
       if (pics[url] === t) delete pics[url];
@@ -1037,7 +1103,7 @@
   World3D.prototype._atlasBag = function (url) {
     this.atlasBags = this.atlasBags || {};
     if (this.atlasBags[url]) return this.atlasBags[url];
-    var bag = {}, frames = [], base = this.loader.load(url, function () { frames.forEach(function (t) { t.needsUpdate = true; }); });
+    var bag = {}, frames = [], base = this._picture(url, function () { frames.forEach(function (t) { t.version++; }); });   // version, not needsUpdate: all share the one picture, already on its way to the GPU
     srgb(base);
     base.magFilter = THREE.LinearFilter;
     base.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1072,14 +1138,16 @@
     });
   };
 
-  World3D.prototype.resize = function () {
-    if (!this.renderer) return;
+  /** Asked for every frame, but measured only when something changed (`now`): reading a size makes the browser lay the page out. */
+  World3D.prototype.resize = function (now) {
+    if (!this.renderer || (this._w && !now && this._ro)) return;
     var w = this.host.clientWidth, h = this.host.clientHeight;
     if (w < 8 || h < 8) return;
     if (w === this._w && h === this._h) return;
     this._w = w; this._h = h;
     // Match CSS pixels (cap 2x DPR). The old ~330-row buffer made every texture mushy after upscale.
     var pr = Math.min(root.devicePixelRatio || 1, this.mobile ? 1.5 : 2); // phones: 1.5x is sharp enough and a third cheaper to fill
+    if (pr > 1) pr = Math.max(1, pr * this.quality.scale);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     var bw = Math.max(1, Math.round(w * pr)), bh = Math.max(1, Math.round(h * pr));
@@ -1142,7 +1210,7 @@
     this.lightPool = null;
     this.trees = [];
     this.crystals = [];
-    this.popups = [];
+    this.popups = []; this._popups = false; this._warmTick = 0; this._cold = null; this.quality.rest();
     this.doors = [];
     this._loose = []; this._meadow = [];
     this._arenaAt = null;
@@ -2755,9 +2823,18 @@
 
   /** Per frame: springs folded pieces up when the player is near; spins sails and ripples flags. */
   World3D.prototype._paperUpdate = function (px, pz, now) {
+    var see = root.CampaignCityScape && root.CampaignCityScape.SEE, soon = see && root.CampaignCityScape.SOON, slice = performance.now() + 3, first = !this._popups;   // the scene's first frame shows whatever stands there at once
+    this._popups = true;
+    // Cut a few milliseconds a frame on the way there, nearest first, so it is ready when it comes into sight and Bob never waits for it.
+    var next = null, gap = soon;
+    if (!first) this.popups.forEach(function (pu) { var far = pu.make && !pu.ready ? Math.hypot(px - pu.x, pz - pu.z) : Infinity; if (far < gap) { gap = far; next = pu; } });
+    if (next) next.ready = next.make.prepare(slice);
     this.popups.forEach(function (pu) {
       if (pu.done) return;
-      if (pu.make && Math.hypot(px - pu.x, pz - pu.z) < root.CampaignCityScape.SEE) { pu.make(); pu.make = null; }   // cut only once it can be seen
+      if (pu.make) {
+        var far = Math.hypot(px - pu.x, pz - pu.z);
+        if (far < see && (pu.ready || first || far < pu.reach + 4)) { pu.make.build(); pu.make = null; }
+      }
       if (pu.t0 < 0 && Math.hypot(px - pu.x, pz - pu.z) < pu.reach) pu.t0 = now;
       if (pu.t0 < 0) return;
       var fin = true;
@@ -3253,8 +3330,9 @@
       var t = base.clone();
       t.userData = {};
       base.userData.waiters = base.userData.waiters || [];
-      if (base.image && base.image.width) t.needsUpdate = true;
-      else base.userData.waiters.push(function () { t.image = base.image; t.needsUpdate = true; });
+      // version, not needsUpdate, which would send the whole sheet to the GPU again for every Siegeling that uses it
+      if (base.image && base.image.width) t.version++;
+      else base.userData.waiters.push(function () { t.version++; });
       t.repeat.set(1 / (sheet.frames[pose] || 1), 1);
       a.strips[pose] = { tex: t, n: sheet.frames[pose] || 1 };
     });
@@ -3718,7 +3796,8 @@
   }
   function segDist(x, y, a, b) {
     var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(x - a[0] - f * dx, y - a[1] - f * dy);
+    dx = x - a[0] - f * dx; dy = y - a[1] - f * dy;
+    return Math.sqrt(dx * dx + dy * dy);   // asked a hundred thousand times a scene; hypot is several times slower
   }
   /** The caves and hovels of the Wildlands as named places, from the doors table (CampaignRooms). A cave's hill stands behind its door. */
   function wildDoors() {
@@ -5076,12 +5155,38 @@
     // Shadows only need re-rendering while the player, camera or an NPC moves; idle scenes refresh every 4th frame (animated NPCs).
     // A phone redraws them every other frame as Bob walks: between two, the map keeps the matrix it was drawn with, so nothing slips.
     this._shadowTick = (this._shadowTick || 0) + 1;
-    this.renderer.shadowMap.needsUpdate = first || this._shadowTick % (walking || this._camMoved ? (this.sun.shadow.mapSize.x < 4096 ? 2 : 1) : 4) === 0;
+    this.renderer.shadowMap.needsUpdate = first || this._shadowTick % (walking || this._camMoved ? (this.sun.shadow.mapSize.x < 4096 ? this.quality.shade : 1) : 4) === 0;
 
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(this.scene, this.camera);
+    if (first) this.renderer.compile(this.scene, this.camera);   // what is not in view yet, so nothing compiles as Bob walks up to it
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCam);
+    this._warm(walking);
+  };
+
+  /**
+   * After a scene appears its pictures go to the GPU one at a time, a few frames apart, instead of the moment each first comes
+   * into view. Pictures still loading are asked for again on the second round. Shaders are kept from scene to scene: a room and
+   * the street outside want different ones, and three.js would throw each set away at every door.
+   */
+  World3D.prototype._warm = function (walking) {
+    var n = this._warmTick = (this._warmTick || 0) + 1, R = this.renderer;
+    if (n === 10 || n === 240) {
+      var list = this._cold = [], seen = {};
+      this.scene.traverse(function (o) {
+        [].concat(o.material || []).forEach(function (m) { ['map', 'emissiveMap'].forEach(function (k) { var t = m[k]; if (t && !seen[t.uuid]) { seen[t.uuid] = true; list.push(t); } }); });
+      });
+      R.info.programs.forEach(function (p) { if (!p.held && !/^(Raw)?ShaderMaterial$/.test(p.name)) { p.held = true; p.usedTimes++; } });
+    }
+    if (!this._cold || n % (walking ? 6 : 2)) return;
+    var t;
+    while ((t = this._cold.shift())) {
+      var pic = t.image, whole = pic && (pic.complete === undefined || pic.complete && pic.naturalWidth);
+      if (!whole || !t.version || R.properties.get(t).__version === t.version) continue;
+      R.initTexture(t); return;
+    }
+    this._cold = null;
   };
 
   /**

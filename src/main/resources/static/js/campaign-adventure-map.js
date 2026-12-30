@@ -934,11 +934,14 @@
       });
     }
 
+    /** The least time between two drawn frames, in ms. */
+    pace() { return this.keys.size || this.pointer != null ? 32 : 48; }
+
     tick(now) {
       this.frame = 0;
       if (!this.active || document.hidden) return;
       const milliseconds = this.previous ? now - this.previous : 50;
-      if (milliseconds < (this.keys.size || this.pointer != null ? 32 : 48)) {
+      if (milliseconds < this.pace()) {
         this.invalidate();
         return;
       }

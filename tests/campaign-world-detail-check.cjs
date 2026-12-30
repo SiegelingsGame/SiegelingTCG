@@ -245,7 +245,8 @@ const cases = {
       return out;
     });
     console.log('  textures held, on the card, shapes, after each round:', r.map(q => q.join('/')).join('  '));
-    [0, 1, 2].forEach(k => assert(r[4][k] <= r[1][k], 'something is left behind on every journey: ' + JSON.stringify(r)));
+    // The sprite sheets every place shares decode off the main thread, so they may take until the third round to all be in.
+    [0, 1, 2].forEach(k => assert(r[4][k] <= r[2][k], 'something is left behind on every journey: ' + JSON.stringify(r)));
   },
 
   // The case above counts what the graphics card holds. This one asks whether the page itself lets go of a place Bob has left.
@@ -271,13 +272,14 @@ const cases = {
     }
     const shapes = await p.evaluate(async () => {
       show(makeRun('fire')); const n = [];
-      for (let i = 0; i < 6; i++) { w3.setFollower(['sundile', 'fawny'][i % 2], { id: 'x', rarity: 'COMMON' }); await new Promise(q => setTimeout(q, 120)); draw(); n.push(w3.renderer.info.memory.geometries); }
+      for (let i = 0; i < 14; i++) { w3.setFollower(['sundile', 'fawny'][i % 2], { id: 'x', rarity: 'COMMON' }); await new Promise(q => setTimeout(q, 120)); draw(); n.push(w3.renderer.info.memory.geometries); }
       return n;
     });
     console.log('  old places alive / page MB after each lap:', out.map(q => q[0] + ' / ' + q[1].toFixed(1)).join(', '), '- shapes as the follower changes:', shapes.join(' '));
     assert.equal(out[2][0], 0, 'old places are still held: ' + out.map(q => q[0]));
     assert(out[2][1] - out[0][1] < 5, `the page grew ${(out[2][1] - out[0][1]).toFixed(1)} MB in two laps`);
-    assert(shapes[5] <= shapes[3], 'a follower leaves its shape behind: ' + shapes);
+    // The first swaps wait for sheets to decode; after that the count must stand still.
+    assert(Math.max(...shapes.slice(10)) <= Math.max(...shapes.slice(4, 8)), 'a follower leaves its shape behind: ' + shapes);
   },
 
   async 'the real page forgets places too, and after a battle'(b) {

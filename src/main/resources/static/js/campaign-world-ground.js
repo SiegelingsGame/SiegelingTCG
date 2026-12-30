@@ -105,6 +105,21 @@
     '  float s = min(abs(f.x), min(abs(f.x - .13 * y), abs(f.x + .13 * y)));',
     '  return (1. - smoothstep(.018 * (1.2 - y), .018 * (1.2 - y) + .02, s)) * step(y, 1. - .3 * step(.02, abs(f.x)));',
     '}',
+    // Flagstones trodden into a road, in loose runs: x how much stone, y its shadowed rim, z its shade.
+    'vec3 gStone(vec2 p) {',
+    '  vec2 c = floor(p), f = p - c - .5 - (vec2(gRnd(c), gRnd(c + 3.)) - .5) * .3; float k = gRnd(c + 11.);',
+    '  if (k > .3 + .34 * gFold(c * .23 + 4.)) return vec3(0.);',
+    '  float a = k * 19., d; f = mat2(cos(a), sin(a), -sin(a), cos(a)) * f; f = abs(f) / vec2(.36, .25 + .09 * gRnd(c + 5.));',
+    '  d = max(max(f.x, f.y), (f.x + f.y) * .72);',   // a square with its corners cut off
+    '  return vec3(1. - smoothstep(.9, 1., d), (1. - smoothstep(1., 1.28, d)) * smoothstep(.72, 1., d), gRnd(c + 2.));',
+    '}',
+    // Printed flowers in drifts: x petals, y the eye, z which of two colours.
+    'vec3 gBloom(vec2 p) {',
+    '  vec2 c = floor(p), f = p - c - .25 - .5 * vec2(gRnd(c + 1.), gRnd(c + 9.)); float d = length(f), a;',
+    '  if (d > .24 || gRnd(c + 4.) > .1 + .6 * gFold(c * .13 + 9.)) return vec3(0.);',
+    '  a = atan(f.y, f.x); d /= .13 + .07 * cos(a * 5. + gRnd(c) * 6.);',
+    '  return vec3(1. - smoothstep(.85, 1.1, d), 1. - smoothstep(.3, .42, d), gRnd(c + 6.));',
+    '}',
     'uniform sampler2D gCharge, gFlow; uniform float uTime, gSurge;',
     'float gTri(float x) { return abs(fract(x) * 2. - 1.) * 2. - 1.; }',
     ''
@@ -124,6 +139,10 @@
     'float gs = smoothstep(.5 - gA, .5 + gA, gm.g);',
     'gc *= 1. - .16 * smoothstep(.22, .5, gm.g) * (1. - gs);',
     'gc = mix(gc, texture2D(gLight, vGround / gSize).rgb * mix(gFelt, gFibre, gPatch), gs);',
+    'if (gPatch < .5 && gm.r < .12) {',
+    '  vec3 fl = gBloom(vGround * 2.3);',
+    '  gc = mix(gc, mix(mix(vec3(1., .98, .93), mix(texture2D(gCharge, vGround / gSize).rgb, vec3(1.), .25), step(.5, fl.z)), vec3(.96, .74, .28), fl.y), fl.x * .9);',
+    '}',
     // the painted sheet of a realm city, laid over both
     'if (gSheetOn > .5) {',
     '  vec4 sh = texture2D(gSheet, gp); float so = smoothstep(.42, .58, sh.a);',
@@ -136,6 +155,10 @@
     'gc *= 1. - .24 * smoothstep(.2, .47, gm.r) * (1. - gr);',
     'vec3 gRd = texture2D(gRoad, vGround / gSize).rgb;',
     'gc = mix(gc, gRd * gFibre * (1. + gFold(vGround * .5 + 2.) * .03), gr);',
+    'if (gPatch < .5 && gm.r > .56) {',
+    '  vec3 st = gStone(vGround * 1.25) * vec3(smoothstep(.56, .7, gm.r)); vec3 sc = mix(gRd, vec3(dot(gRd, vec3(.33))), .45) * (.98 + .2 * st.z) * gFibre;',
+    '  gc = mix(gc * (1. - .3 * st.y), sc, st.x * .85);',
+    '}',
     'gc = mix(gc, mix(gRd, vec3(1., .97, .89), .72), gr * (1. - smoothstep(.54 - gB, .54 + gB, gm.r)) * .8);',
     // Ley lines. gCharge: colour and strength; gFlow: r how far the light still has to go (64 tiles), g split or wandering.
     'vec4 gE = texture2D(gCharge, vGround / gSize), gW = texture2D(gFlow, vGround / gSize);',
@@ -144,7 +167,8 @@
     'float gV = abs(mix(gVs, gVc, gW.g)), gAa = max(fwidth(gV), .004);',
     'float gLine = 1. - smoothstep(.035 - gAa, .035 + gAa, gV), gHalo = exp(-gV * 6.5);',
     // a bright head moving down the distance, its tail behind it; the slow swell is the land breathing
-    'float gHead = 1. - fract(gW.r * 13. + uTime * .33); gHead = gHead * gHead * gHead;',
+    // (its front is bent and eased in: cut off sharp it drew straight seams across the land)
+    'float gHead = 1. - fract(gW.r * 13. + gFold(vGround * .45 + 5.) * .09 + uTime * .33); gHead = gHead * gHead * gHead * (1. - smoothstep(.72, 1., gHead)) * 1.9;',
     'float gSwell = .5 + .5 * sin(uTime * 1.1 + gFold(vGround * .13) * 3.);',
     'float gEdge = smoothstep(.14, .42, gm.r) * (1. - gr);',
     'float gLit = gE.a * ((gLine * (.42 + .9 * gHead) + gHalo * (.07 + .16 * gSwell + .42 * gHead)) * (1. - gr) * (1. - .6 * gEdge) + gEdge * (.12 + 1.1 * gHead));',
@@ -191,7 +215,8 @@
   function compiles(renderer, mat) {
     var key = root.CampaignWorldGround.breakShader || '';
     if (renderer._sgSoftGround && renderer._sgSoftGround.key === key) return renderer._sgSoftGround.ok;
-    var ok = true, scene = new THREE.Scene(), geo = new THREE.PlaneGeometry(1, 1);
+    var ok = true, scene = new THREE.Scene(), geo = new THREE.PlaneGeometry(1, 1), asked = renderer.debug.checkShaderErrors;
+    renderer.debug.checkShaderErrors = true;   // off elsewhere, as it makes the browser wait; here the answer is the point
     try {
       scene.add(new THREE.HemisphereLight(), new THREE.DirectionalLight(), new THREE.Mesh(geo, mat));
       renderer.compile(scene, new THREE.PerspectiveCamera());
@@ -199,6 +224,7 @@
         if (String(p.cacheKey).indexOf('sg-soft-ground') >= 0 && p.diagnostics && p.diagnostics.runnable === false) ok = false;
       });
     } catch (e) { ok = false; }
+    renderer.debug.checkShaderErrors = asked;
     geo.dispose();
     renderer._sgSoftGround = { key: key, ok: ok };
     return ok;

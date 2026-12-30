@@ -203,8 +203,8 @@
 
   // ---- 3D ----------------------------------------------------------------------------------------------------------
   function build(world, p, x, z) {
-    var THREE = root.THREE, P = new root.CampaignCity.Card(), g = new THREE.Group(), t = TURNS[p.kind]; draw(P, p);
-    g.position.set(x, 0, z); g.name = 'wayside'; g.userData.kind = p.kind; world.scene.add(g); P.mesh(g);
+    var THREE = root.THREE, g = new THREE.Group(), t = TURNS[p.kind];
+    g.position.set(x, 0, z); g.name = 'wayside'; g.userData.kind = p.kind; world.scene.add(g); root.CampaignCity.put(g, ['way', p.kind, p.to || '', p.hamlet || ''].join('-'), function (P) { draw(P, p); });
     if (t) { var Q = new root.CampaignCity.Card(), hub = new THREE.Group(); blades(Q, t, 0, 0, 0); hub.position.set(t.at[0], t.at[1], t.at[2]); g.add(hub); Q.mesh(hub); world.paperSpin.push({ mesh: hub, axis: 'z', speed: t.speed }); }
     if (p.rect) world._solidRect(x + p.rect[0] / S0, z + p.rect[1] / S0, x + p.rect[2] / S0, z + p.rect[3] / S0); else world.circles.push({ x: x, z: z, r: p.r / S0 });
     if (p.kind === 'hovel') hides(world, g.children[0], 'hovel-' + p.roomId, x, z, 2.2, -2.2, 0.2, 2.0);
@@ -259,14 +259,15 @@
     for (i = 0; i < 7; i++) P.poly([[-0.13, 0], [0.13, 0], [0, -0.3]], 0.02, [S.cloth, CREAM, S.roof[1]][i % 3], -0.78 + i * 0.26, 2.1, Z + 0.05, null, { ink: false, glow: 1.4 });
   }
   function hamlet(world, def) {
-    var g = new root.THREE.Group(), x = def.x, z = def.z, P = new root.CampaignCity.Card(), S = hamletStyle(def.village);
-    g.position.set(x, 0, z); g.name = 'hamlet'; world.scene.add(g); front(P, def.village);
+    var g = new root.THREE.Group(), x = def.x, z = def.z, City = root.CampaignCity, key = 'hamlet-' + def.village, S = hamletStyle(def.village);
+    function draw(P) { front(P, def.village); }
+    g.position.set(x, 0, z); g.name = 'hamlet'; world.scene.add(g);
     // Solid ground comes in whole tiles, which would stop Bob up to a tile short of the fence: the last stretch is posts.
     world._solidRect(x - TOWN.half, z - TOWN.back, x + TOWN.half, Math.floor(z + TOWN.front));
     for (var i = -8; i <= 8; i++) world.circles.push({ x: x + i * 0.47, z: z + TOWN.front - 0.27, r: 0.27 });
-    hides(world, P.mesh(g), 'hamlet-' + def.village, x, z, TOWN.half, -TOWN.back, TOWN.front, 3);
     world._approaches.push({ x: x, z: z + 1.5, reach: 8, back: 0.2, north: 1.5 });
-    world.popups.push({ pieces: [{ g: g, delay: 0 }], x: x, z: z, t0: -1, reach: 15, done: false }); g.scale.y = 0.02;
+    world.popups.push({ make: { prepare: function (until) { return City.prepare(key, draw, until); }, build: function () { hides(world, City.put(g, key, draw), key, x, z, TOWN.half, -TOWN.back, TOWN.front, 3); } },
+      pieces: [{ g: g, delay: 0 }], x: x, z: z, t0: -1, reach: 15, done: false }); g.scale.y = 0.02;
     world.lampSpots.push({ x: x, y: 2.2, z: z + 0.8, color: S.glow, i: 0.8, d: 8 });
   }
 
@@ -311,11 +312,13 @@
     return L;
   }
   function caveFront(world, id, x, z) {
-    var THREE = root.THREE, P = new root.CampaignCity.Card(), L = caveCard(P, id), g = new THREE.Group();
+    var THREE = root.THREE, L = root.CampaignCaves.LOOK[id], g = new THREE.Group();
     g.position.set(x, 0, z); g.name = 'cave-front'; world.scene.add(g);
-    // the cave's own mark beside its mouth, so they can be told apart from the road
-    [[-1.35, 0.42, -0.25], [1.4, 0.5, -0.3]].forEach(function (m, i) { var Q = new root.CampaignCity.Card(); root.CampaignCaves.MARKS[L.mark](Q, L, 0, 0, 0.5); P.join(Q, m[0], 0.3, m[2] + 0.35, 0, 0.72); });
-    hides(world, P.mesh(g), 'cave-' + id, x, z, 3.3, -2.8, 0.7, 2.4); world.lampSpots.push({ x: x, y: 1.0, z: z + 1.6, color: L.glow, i: 0.9, d: 7 });
+    hides(world, root.CampaignCity.put(g, 'cave-' + id, function (P) {
+      caveCard(P, id);
+      // the cave's own mark beside its mouth, so they can be told apart from the road
+      [[-1.35, 0.42, -0.25], [1.4, 0.5, -0.3]].forEach(function (m) { var Q = new root.CampaignCity.Card(); root.CampaignCaves.MARKS[L.mark](Q, L, 0, 0, 0.5); P.join(Q, m[0], 0.3, m[2] + 0.35, 0, 0.72); });
+    }), 'cave-' + id, x, z, 3.3, -2.8, 0.7, 2.4); world.lampSpots.push({ x: x, y: 1.0, z: z + 1.6, color: L.glow, i: 0.9, d: 7 });
     world._solidRect(x - 3.4, z - 2.8, x + 3.4, z + 0.7); world.circles.push({ x: x - 3, z: z + 0.8, r: 0.5 }, { x: x + 3, z: z + 0.9, r: 0.5 });
   }
 

@@ -101,16 +101,57 @@
     [['position', this.pos, 3], ['normal', this.nor, 3], ['uv', this.uv, 2], ['color', this.col, 3]].forEach(function (a) { g.setAttribute(a[0], new THREE.Float32BufferAttribute(a[1], a[2])); });
     return g;
   };
-  Card.prototype.mesh = function (parent) {
-    var m = new THREE.Mesh(this.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, map: grain() }));
+  Card.prototype.mesh = function (parent) { return lay(parent, whole(this)); };
+  function whole(P) {
+    var out = { geo: P.geometry(), ink: null };
+    if (P.ink.length) { out.ink = new THREE.BufferGeometry(); out.ink.setAttribute('position', new THREE.Float32BufferAttribute(P.ink, 3)); }
+    return out;
+  }
+  function lay(parent, cut) {
+    var m = new THREE.Mesh(cut.geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: grain() }));
     m.castShadow = m.receiveShadow = true; m.userData.noInk = true;
-    if (this.ink.length) {
-      var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(this.ink, 3));
-      var line = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: col('#2b2233'), transparent: true, opacity: 0.62 }));
+    if (cut.ink) {
+      var line = new THREE.LineSegments(cut.ink, new THREE.LineBasicMaterial({ color: col('#2b2233'), transparent: true, opacity: 0.62 }));
       line.raycast = function () {}; m.add(line);
     }
     parent.add(m); return m;
+  }
+
+  // ---- cards kept between scenes -----------------------------------------------------------------------------------
+  // A big card (a city's front, a hamlet, a cave's hill) comes out the same every time and takes a phone a tenth of a second
+  // or more. So it is cut once and kept by name, and it can be cut a few milliseconds a frame while Bob is still on his way.
+  // A scene that is thrown away frees only the GPU's copy (geometry.dispose); three.js uploads the kept arrays again.
+  /** Takes a drawing down instead of cutting it: the same calls as a Card, done later by work(). */
+  function Pen() { this.list = []; }
+  ['add', 'box', 'can', 'ball', 'slab', 'poly', 'join'].forEach(function (k) { Pen.prototype[k] = function () { this.list.push([k, arguments]); return this; }; });
+  var takeDown = Pen.prototype.join;
+  Pen.prototype.join = function (Q) {   // a drawing joined to a drawing (new P.constructor()) is cut when its turn comes
+    if (Q instanceof Pen) { var C = new Card(); C.todo = Q.list; arguments[0] = C; }
+    return takeDown.apply(this, arguments);
   };
+  var kept = {}, jobs = {};
+  /** Does a job's pieces until the clock passes `until`; true once it is whole. A joined card with work left (todo) comes first. */
+  function work(P, until) {
+    while (P.todo.length) {
+      var op = P.todo[0], Q = op[0] === 'join' && op[1][0];
+      if (Q && Q.todo) { if (!work(Q, until)) return false; }
+      P[op[0]].apply(P, op[1]); P.todo.shift();
+      if (performance.now() > until) break;
+    }
+    if (P.todo.length) return false;
+    P.todo = null; return true;
+  }
+  /** Moves a kept card on by a slice of time. draw(P) must not touch the world: it runs once, whenever the card is first wanted. */
+  function prepare(key, draw, until) {
+    if (kept[key]) return true;
+    var P = jobs[key];
+    if (!P) { var pen = new Pen(); draw(pen); P = jobs[key] = new Card(); P.todo = pen.list; }
+    if (P.todo && !work(P, until)) return false;
+    kept[key] = whole(P); delete jobs[key];
+    return true;
+  }
+  /** The kept card as a mesh, cut on the spot if nobody prepared it. */
+  function put(parent, key, draw) { prepare(key, draw, Infinity); return lay(parent, kept[key]); }
 
   function shapeOf(pts) { var s = new THREE.Shape(); pts.forEach(function (p, i) { s[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); s.closePath(); return s; }
   function arch(w, h) { var s = new THREE.Shape(), r = w / 2; s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, h - r); s.absarc(0, h - r, r, 0, Math.PI, false); s.lineTo(-r, 0); return s; }
@@ -679,6 +720,6 @@
   /** Whether a tree or lamp at (dx, dz) tiles from the seal would hide the seal, its people or the way to the landmark. */
   function coversSquare(dx, dz) { return Math.hypot(dx, dz) < 4.2 || (Math.abs(dx) < 5.6 && dz > 0 && dz < 9) || (Math.abs(dx) < 5 && dz < 0 && dz > -9); }
 
-  root.CampaignCity = { STYLE: STYLE, Card: Card, LANDMARKS: LANDMARKS, PLAZA_R: PLAZA_R, landmark: landmark, step: step, house: house, square: square, knight: knight, garden: garden, OVER_DOOR: OVER_DOOR, waypoint: waypoint, burrow: burrow, gate: gate, wonSign: wonSign, coversSquare: coversSquare, ROOF: ROOF, THINGS: THINGS, badge: badge,
+  root.CampaignCity = { STYLE: STYLE, Card: Card, Pen: Pen, prepare: prepare, put: put, finish: function (P) { if (P.todo) work(P, Infinity); return P; }, LANDMARKS: LANDMARKS, PLAZA_R: PLAZA_R, landmark: landmark, step: step, house: house, square: square, knight: knight, garden: garden, OVER_DOOR: OVER_DOOR, waypoint: waypoint, burrow: burrow, gate: gate, wonSign: wonSign, coversSquare: coversSquare, ROOF: ROOF, THINGS: THINGS, badge: badge,
     kit: { pitched: pitched, mix: mix, rng: rng, arch: arch, crescent: crescent, win: win, doorway: doorway, stairs: stairs, mushroom: mushroom, fir: fir, torch: torch, flag: flag, lathe: lathe, shapeOf: shapeOf, col: col } };
 })(window);

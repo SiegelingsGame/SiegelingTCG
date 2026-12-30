@@ -1,5 +1,5 @@
 {
-  "token" : "6vt9G1xoLG1lO5SJVS-NJgpjpv50g2My",
+  "token" : "uLWeaTeRZOXtzydxNSBq7s4G9l3-_x5L",
   "status" : "ACTIVE",
   "currentNodeId" : -1,
   "lastReward" : "",
@@ -32,23 +32,23 @@
     "eventTitle" : "The Cinder Smith"
   },
   "landHistory" : [ {
-    "id" : "psychic",
-    "name" : "Dreamfold",
+    "id" : "electric",
+    "name" : "Stormspire",
     "kind" : "ELEMENTAL",
-    "elements" : [ "PSYCHIC" ],
-    "background" : "/img/lands/psychic.webp",
+    "elements" : [ "ELECTRIC" ],
+    "background" : "/img/lands/electric.webp",
     "locations" : {
-      "journey" : "/img/lands/locations/psychic-journey.webp",
-      "shelter" : "/img/lands/locations/psychic-shelter.webp",
-      "elite" : "/img/lands/locations/psychic-elite.webp",
-      "boss" : "/img/lands/locations/psychic-boss.webp"
+      "journey" : "/img/lands/locations/electric-journey.webp",
+      "shelter" : "/img/lands/locations/electric-shelter.webp",
+      "elite" : "/img/lands/locations/electric-elite.webp",
+      "boss" : "/img/lands/locations/electric-boss.webp"
     },
-    "feature" : "Dream Oracle",
+    "feature" : "Storm Beacon",
     "featureType" : "EVENT",
-    "terrain" : "Foresight",
-    "effect" : "PSYCHIC Siegelings gain +2 Speed for each battle.",
-    "encounters" : "Psychic Siegelings turn up far more often as recruits, at brokers and as card prizes.",
-    "eventTitle" : "The Dream Weaver"
+    "terrain" : "Charged air",
+    "effect" : "ELECTRIC Siegelings gain +2 Speed for each battle.",
+    "encounters" : "Electric Siegelings turn up far more often as recruits, at brokers and as card prizes.",
+    "eventTitle" : "The Storm Chaser"
   } ],
   "landSegment" : 0,
   "landRoads" : "Crossroads",
@@ -1115,23 +1115,23 @@
     "canLight" : true,
     "readers" : [ ],
     "noses" : [ {
+      "id" : "ally-0-applehead",
       "sign" : "HEARTH",
-      "name" : "Applehead",
-      "id" : "ally-0-applehead"
+      "name" : "Applehead"
     }, {
+      "id" : "ally-1-cacty",
       "sign" : "HEARTH",
-      "name" : "Cacty",
-      "id" : "ally-1-cacty"
+      "name" : "Cacty"
     } ],
     "darkGold" : 8,
     "darkStreak" : 0,
     "fightShield" : 4
   },
   "watcher" : {
-    "name" : "Squire Odo",
+    "name" : "Squire Bram",
     "tier" : 0,
-    "habit" : "HEARTHS",
-    "habitText" : "seals the warm stops first",
+    "habit" : "PATH",
+    "habitText" : "seals the stop most roads lead to",
     "seals" : 0,
     "sealHealthPct" : 12,
     "sealAttack" : 1,

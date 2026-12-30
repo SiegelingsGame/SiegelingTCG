@@ -169,7 +169,18 @@
       });
     }
 
+    /** Walking (and the camera settling after it) is drawn at the pace this device holds; a still scene needs far less. */
+    pace() {
+      var w = this.world3d;
+      if (!this.hd || !w || !w.ready) return super.pace();
+      return this.keys.size || this.pointer != null || w._camMoved ? w.quality.pace : 48;
+    }
+
     tick(now) {
+      if (this.hd && this.active && !document.hidden && this.world3d.ready) {
+        this.world3d.quality.watch(now - (this.sawFrame || now), this.moving);
+        this.sawFrame = now;
+      }
       super.tick(now);
       if (this.hd && this.active && !document.hidden) this.invalidate(); // lights, motes, roamers and NPCs animate
     }

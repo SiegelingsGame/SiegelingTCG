@@ -13,7 +13,7 @@
   'use strict';
   var THREE = root.THREE, City = root.CampaignCity;
   // Tiles. The gate stands at (0, 0) and the city runs `depth` tiles north of it, `half` tiles to each side.
-  var FACE = { half: 9, depth: 7.5, gate: 1, gateH: 2.1, avenue: 8 }, SEE = 34;
+  var FACE = { half: 9, depth: 7.5, gate: 1, gateH: 2.1, avenue: 8 }, SEE = 34, SOON = 52;   // tiles: a front stands from SEE on, and is cut bit by bit from SOON on
   if (!THREE || !City) { root.CampaignCityScape = { FACE: FACE }; return; }
   var Card = City.Card, K = City.kit, CREAM = '#f3e6c8', homes = {};
 
@@ -39,14 +39,15 @@
   }
   /** A few homes per realm, cut once and copied from then on: the roofs are the costly part. Kept as arrays, not on the GPU. */
   function home(id, n, onto) {
-    var paper = !!onto.fresh, set = homes[id + paper] || (homes[id + paper] = []), k = n % 4;   // the flat view's drawing (Sketch) and the 3D card are kept apart
-    if (set[k]) return set[k];
-    var S = City.STYLE[id], P = paper ? onto.fresh() : new Card(), w = [1.6, 1.9, 1.5, 2.1][k], d = 1.5, H = [1.7, 1.25, 2.3, 1.5][k];
+    var paper = !!onto.fresh, later = onto instanceof City.Pen, set = homes[id + paper] || (homes[id + paper] = []), k = n % 4;   // the flat view's drawing (Sketch) and the 3D card are kept apart
+    if (set[k]) return later || paper ? set[k] : City.finish(set[k]);
+    var S = City.STYLE[id], P = paper ? onto.fresh() : later ? new City.Pen() : new Card(), w = [1.6, 1.9, 1.5, 2.1][k], d = 1.5, H = [1.7, 1.25, 2.3, 1.5][k];
     P.box(w, H, d, 0, 0, 0, S.wall); P.box(w + 0.07, 0.28, d + 0.07, 0, 0, 0, S.dado);
     K.doorway(P, k % 2 ? w * 0.22 : -w * 0.22, 0, d / 2, 0.42, 0.7, CREAM, S.cloth);
     K.win(P, k % 2 ? -w * 0.22 : w * 0.24, 0.36, d / 2 + 0.02, 0.28, 0.4, S.glow);
     if (H > 1.6) { P.box(w + 0.05, 0.08, d + 0.05, 0, 0.98, 0, S.wood, null, { ink: false }); [-0.24, 0.24].forEach(function (u) { K.win(P, u * w, 1.12, d / 2 + 0.02, 0.26, 0.38, S.glow); }); }
     City.ROOF[S.house](P, S, w, d, H);
+    if (later) { var C = new Card(); C.todo = P.list; P = C; }   // cut when the front that wanted it gets this far
     P.w = w; return (set[k] = P);
   }
   function terrace(P, id, x0, x1, z, y, seed) {   // homes shoulder to shoulder from x0 to x1
@@ -89,17 +90,24 @@
   /** The city outside: its footprint is solid at once, its card is cut when Bob is near enough to see it. */
   function exterior(world, id, town, x, z) {
     posts().forEach(function (q) { world.circles.push({ x: x + q[0], z: z + q[1], r: 0.22 }); });
-    return function () {
-      var S = City.STYLE[id], P = new Card(), L = new Card(), g = new THREE.Group(), made = City.LANDMARKS[id](L, S);
-      face(P, id); P.mesh(town).name = 'city-face-' + id;
+    var S = City.STYLE[id], made = null;
+    function front(P) { face(P, id); }
+    function mark(L) {
+      var m = City.LANDMARKS[id](L, S);
+      if (m.door) L.box(m.door[3], m.door[4] * 0.9, 0.05, m.door[0], m.door[1], m.door[2] + 0.02, m.leaf);
+    }
+    function build() {
+      var g = new THREE.Group();
+      made = City.LANDMARKS[id](new City.Pen(), S);   // only its list of moving parts
+      City.put(town, 'face-' + id, front).name = 'city-face-' + id;
       var badge = City.badge(world, id, 0.52); badge.position.set(0, 3.2, 0.2); town.add(badge);
       g.position.set(0, 1.6, -5.0); g.scale.setScalar(1.3); town.add(g);
-      if (made.door) L.box(made.door[3], made.door[4] * 0.9, 0.05, made.door[0], made.door[1], made.door[2] + 0.02, made.leaf);
-      L.mesh(g).name = 'gate-landmark-' + id;
+      City.put(g, 'mark-' + id, mark).name = 'gate-landmark-' + id;
       // The city burns its own element in every bowl, and its power runs down from the landmark to the emblem on the gate.
       if (root.CampaignWeather) root.CampaignWeather.gate(world, town, id, [[-1.36, 1.24, 0.32, 1.1], [1.36, 1.24, 0.32, 1.1]].concat(posts().filter(function (q) { return !q[2]; }).map(function (q) { return [q[0], 1.34, q[1], 1]; })), [0, 6.4, -4.6], [0, 3.2, 0.3]);
       (made.moves || []).forEach(function (mv) { var h = new THREE.Group(), Q = new Card(); h.position.set(mv.at[0], mv.at[1], mv.at[2]); g.add(h); mv.make(Q); Q.mesh(h); world.cityMoves.push({ g: h, home: h.position.clone(), step: mv.step }); });
-    };
+    }
+    return { prepare: function (until) { return City.prepare('face-' + id, front, until) && City.prepare('mark-' + id, mark, until); }, build: build };
   }
 
   /** A town's own wall, just inside the edge of its map. gx, gz, gh: the south gate and half its width. */
@@ -153,5 +161,5 @@
     var m = P.mesh(world.scene); m.position.set(x, 0, z); m.name = 'home-roofs';
   }
 
-  root.CampaignCityScape = { FACE: FACE, SEE: SEE, face: face, posts: posts, exterior: exterior, walls: walls, block: block, hedges: hedges, homeRoofs: homeRoofs };
+  root.CampaignCityScape = { FACE: FACE, SEE: SEE, SOON: SOON, face: face, posts: posts, exterior: exterior, walls: walls, block: block, hedges: hedges, homeRoofs: homeRoofs };
 })(window);

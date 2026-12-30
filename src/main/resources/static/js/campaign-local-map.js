@@ -16,7 +16,7 @@
 
   /* The least CSS px per map px at which a place can still be read, and the most that is any use. */
   var READ = { town: [.18, .46], city: [.25, .52], wild: [.135, .26], cave: [.34, .9] };
-  var RANK = { landmark: 10, arena: 10, mouth: 10, signpost: 10, temple: 9, sign: 9, gate: 8, caravan: 8, shop: 7, provisions: 7, person: 7, wild: 6, thing: 7, chest: 6, broker: 6, trader: 6, forge: 6, cave: 6, hovel: 5, lodge: 5, meadow: 5, pond: 5, village: 4, home: 3 };
+  var RANK = { landmark: 10, arena: 10, mouth: 10, signpost: 10, temple: 9, sign: 9, gate: 8, caravan: 8, shop: 7, provisions: 7, person: 7, wild: 6, thing: 7, chest: 6, broker: 6, trader: 6, forge: 6, cave: 6, village: 5.5, lodge: 5, hovel: 4.5, meadow: 4, pond: 4, home: 3 };
   var REACH = 30;   // a finger this close to a drawing or its name means it
   var dom = null, page = null, jobs = [], frame = 0;
   /* While the camera moves between two local maps (the Wildlands' and a cave's) the one it leaves, or could turn back to. */
@@ -120,14 +120,16 @@
       at[p.key] = { x: x, y: y, box: { x: x - w / 2, y: y - tall, w: w, h: tall + 4 } };
     });
     // What shows first should be readable first: there a name keeps inside the window its drawing is in.
-    var open = aim(page.opts.at), shown = { x: open[0], y: open[1], w: page.view[0], h: page.view[1] }, walls = Art.walls(M, V, page.bobH), full = V.w * V.h * .16, sum = 0;
+    var open = aim(page.opts.at), shown = { x: open[0], y: open[1], w: page.view[0], h: page.view[1] }, walls = Art.walls(M, V, page.bobH), full = V.w * V.h * .167, sum = 0;
     function inView(a) { return a.x > shown.x + 8 && a.x < shown.x + shown.w - 8 && a.y > shown.y + 8 && a.y < shown.y + shown.h - 8; }
     function first(p) { return M.goal && M.goal.key === p.key ? 30 : page.opts.at === p.key ? 20 : RANK[p.kind] || 3; }
-    M.spots.slice().sort(function (a, b) { return first(b) - first(a); }).forEach(function (p) {
+    // Among equals, whoever has the closest neighbour goes first: it has the fewest places left to stand.
+    M.spots.forEach(function (p) { at[p.key].room = M.spots.reduce(function (n, o) { return o === p ? n : Math.min(n, apart(at[p.key].box, at[o.key].box)); }, 1e9); });
+    M.spots.slice().sort(function (a, b) { return first(b) - first(a) || at[a.key].room - at[b.key].room; }).forEach(function (p) {
       var a = at[p.key], b = a.box, words = p.tag || p.name, two = words.length > 14 && Region.wrap(words, tag, 0), f = inView(a) ? shown : { x: 0, y: 0, w: V.w, h: V.h };
       two = two && two.length > 1 && two;
       // First with clear air round it, then as close as it may be.
-      if (!place([words], 8) && !(two && place(two, 8)) && !place([words], 0) && two) place(two, 0);
+      if (!place([words], 8) && !(two && place(two, 8)) && !place([words], 0) && !(two && place(two, 0)) && p.kind !== 'hovel') { tag = Math.max(10, tag - 2); place([words], 0); a.small = tag; tag = page.tag; }   // the last resort is a smaller hand
       function place(lines, air) {
         var w = Math.max.apply(null, lines.map(function (s) { return measure(s, tag); })) + tag * 1.1 + 4, h = Math.round(tag * (lines.length > 1 ? 2.7 : 1.6) + 3), mid = a.x - w / 2, low = b.y + b.h + 1, top = b.y - h - 1, side = Math.max(b.y, b.y + b.h - h - 4);
         if (sum + w * h > full) return false;
@@ -153,7 +155,7 @@
       b.type = 'button'; b.className = 'clm-spot'; b.dataset.spot = p.key; b.dataset.kind = p.kind;
       b.setAttribute('aria-label', p.name + '. ' + p.what + '. ' + p.line); b.setAttribute('aria-pressed', String(page.chosen === p.key));
       b.style.cssText = 'left:' + l.toFixed(1) + 'px;top:' + t.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + h.toFixed(1) + 'px';
-      if (a.tag) { var e = document.createElement('span'); e.className = 'cpm-tag clm-tag'; e.textContent = a.tag.lines.join('\n'); e.style.cssText = 'left:' + (a.tag.x - l).toFixed(1) + 'px;top:' + (a.tag.y - t).toFixed(1) + 'px;width:' + a.tag.w.toFixed(1) + 'px;height:' + a.tag.h + 'px'; b.appendChild(e); }
+      if (a.tag) { var e = document.createElement('span'); e.className = 'cpm-tag clm-tag'; e.textContent = a.tag.lines.join('\n'); e.style.cssText = 'left:' + (a.tag.x - l).toFixed(1) + 'px;top:' + (a.tag.y - t).toFixed(1) + 'px;width:' + a.tag.w.toFixed(1) + 'px;height:' + a.tag.h + 'px'; if (a.small) e.style.fontSize = a.small + 'px'; b.appendChild(e); }
       dom.spots.appendChild(b);
     });
     if (had) { var again = button(had); if (again) again.focus({ preventScroll: true }); }

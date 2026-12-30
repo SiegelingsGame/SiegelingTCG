@@ -116,7 +116,7 @@
       out.push({ key: 'signpost', kind: 'signpost', name: 'Signpost', what: 'The crossroads', line: 'Where the four roads of the Wildlands meet.', x: 2598 + pad.l, y: 2012 + pad.t, main: true });
       Object.keys(window.CampaignRooms.doors).forEach(function (id) {
         var d = window.CampaignRooms.doors[id];
-        if (d.hovel) out.push({ key: id, kind: 'hovel', name: d.name, what: 'Hovel', line: 'Nobody lives here now. Somebody may have moved in.', x: d.x + pad.l, y: d.y - 24 + pad.t, at: [d.x + pad.l, d.y + pad.t] });
+        if (d.hovel) out.push({ key: id, kind: 'hovel', name: d.name, tag: d.name.replace(/ Hovel$/, ''), what: 'Hovel', line: 'Nobody lives here now. Somebody may have moved in.', x: d.x + pad.l, y: d.y - 24 + pad.t, at: [d.x + pad.l, d.y + pad.t] });
       });
       var say = { meadow: ['Meadow', 'Wild Siegelings gather here.'], pond: ['Water', 'Deep, and quite still.'], ruin: ['Old stones', 'Somebody built this, long ago.'], stones: ['Old stones', 'Nobody remembers who stood them up.'], camp: ['Camp', 'Travellers stop here for a night.'] };
       A.ex.pois.forEach(function (p, i) { if (say[p.kind]) out.push({ key: 'place' + i, kind: p.kind, name: p.name, what: say[p.kind][0], line: say[p.kind][1], x: p.x, y: p.y }); });
