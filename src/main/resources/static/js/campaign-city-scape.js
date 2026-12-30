@@ -41,9 +41,9 @@
   function home(id, n, onto) {
     var paper = !!onto.fresh, later = onto instanceof City.Pen, set = homes[id + paper] || (homes[id + paper] = []), k = n % 4;   // the flat view's drawing (Sketch) and the 3D card are kept apart
     if (set[k]) return later || paper ? set[k] : City.finish(set[k]);
-    var S = City.STYLE[id], P = paper ? onto.fresh() : later ? new City.Pen() : new Card(), w = [1.6, 1.9, 1.5, 2.1][k], d = 1.5, H = [1.7, 1.25, 2.3, 1.5][k];
+    var S = City.STYLE[id], P = paper ? onto.fresh() : later ? new City.Pen() : new Card(), w = root.CampaignHomes.WIDTH[k], d = 1.5, H = [1.7, 1.25, 2.3, 1.5][k];
     P.box(w, H, d, 0, 0, 0, S.wall); P.box(w + 0.07, 0.28, d + 0.07, 0, 0, 0, S.dado);
-    K.doorway(P, k % 2 ? w * 0.22 : -w * 0.22, 0, d / 2, 0.42, 0.7, CREAM, S.cloth);
+    K.doorway(P, root.CampaignHomes.doorAt(k), 0, d / 2, 0.42, 0.7, CREAM, S.cloth);
     K.win(P, k % 2 ? -w * 0.22 : w * 0.24, 0.36, d / 2 + 0.02, 0.28, 0.4, S.glow);
     if (H > 1.6) { P.box(w + 0.05, 0.08, d + 0.05, 0, 0.98, 0, S.wood, null, { ink: false }); [-0.24, 0.24].forEach(function (u) { K.win(P, u * w, 1.12, d / 2 + 0.02, 0.26, 0.38, S.glow); }); }
     City.ROOF[S.house](P, S, w, d, H);
@@ -51,7 +51,7 @@
     P.w = w; return (set[k] = P);
   }
   function terrace(P, id, x0, x1, z, y, seed) {   // homes shoulder to shoulder from x0 to x1
-    for (var x = x0, n = seed; ; n++) { var h = home(id, n * 3 + seed, P); if (x + h.w > x1 + 0.2) return; P.join(h, x + h.w / 2, y, z - (n % 2) * 0.2); x += h.w + 0.12; }
+    root.CampaignHomes.terrace(x0, x1, seed).forEach(function (h) { P.join(home(id, h.k, P), h.x, y, z - h.back); });
   }
 
   /** Everything of the outside that never moves, about (0, 0, 0). */
@@ -130,7 +130,10 @@
     var x0 = (p.x + p.rect[0]) / S0, z0 = (p.y + p.rect[1]) / S0, x1 = (p.x + p.rect[2]) / S0, z1 = (p.y + p.rect[3]) / S0, P = new Card(), S = City.STYLE[id], w = x1 - x0, i;
     P.box(w, 0.12, z1 - z0, 0, 0, 0, S.stone);
     terrace(P, id, -w / 2 + 0.1, w / 2 - 0.05, -0.1, 0.1, p.seed);
-    for (i = 0; i < 3; i++) P.ball(0.17, -w / 2 + 0.5 + i * (w - 1) / 2, 0.22, (z1 - z0) / 2 - 0.12, S.leaf[i % S.leaf.length], [1.3, 0.9, 0.9]);
+    var doors = root.CampaignHomes.terrace(-w / 2 + 0.1, w / 2 - 0.05, p.seed).map(function (h) { return h.door; });
+    for (i = 0; i < 6; i++) { var bx = -w / 2 + 0.35 + i * (w - 0.7) / 5; if (!doors.some(function (d) { return Math.abs(d - bx) < 0.5; })) P.ball(0.17, bx, 0.22, (z1 - z0) / 2 - 0.12, S.leaf[i % S.leaf.length], [1.3, 0.9, 0.9]); }
+    var open = root.CampaignAdventureMap.homesOf(id), px = p.x + (p.rect[0] + p.rect[2]) / 2;
+    doors.forEach(function (d) { if (open.some(function (h) { return h.y === p.y && Math.abs(h.x - px - d * 40) < 4; })) P.box(0.62, 0.05, 0.42, d, 0.1, (z1 - z0) / 2 - 0.2, S.cloth, null, { ink: false }); });   // a mat at each door that opens
     var m = P.mesh(world.scene); m.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); m.name = 'city-block';
     world._solidRect(x0, z0, x1, z1);
     world._register({ id: 'block-' + p.x + '-' + p.y }, [m], [x0, z0, x1, z1, 3.2], [(x0 + x1) / 2, z1 + 0.5]); world._popOnly.push(world.buildings.pop());
@@ -147,6 +150,14 @@
     P.mesh(world.scene).name = 'garden-walls';
   }
 
+  /** Boardwalks under the blocks of a town on the water: plank by plank, almost level with the lane. */
+  function decks(world, cells, S0) {
+    if (!cells || !cells.length) return;
+    var P = new Card(), side = 200 / S0, n = 10, d = side / n, wood = ['#d3ae78', '#c79f69', '#dcbb88'];
+    cells.forEach(function (c, k) { for (var i = 0; i < n; i++) P.box(side, 0.024, d - 0.05, c[0] / S0 + side / 2, 0, c[1] / S0 + d * (i + 0.5), wood[(i * 2 + k) % 3], null, { ink: false }); });
+    var m = P.mesh(world.scene); m.name = 'boardwalk'; m.castShadow = false;
+  }
+
   /** Sanctuary's roofs, on the far side of its north wall, as the Wildlands road comes home. */
   function homeRoofs(world, S, x, z, half) {
     var W = root.CampaignWayside, P = new Card(), n = 0;
@@ -161,5 +172,5 @@
     var m = P.mesh(world.scene); m.position.set(x, 0, z); m.name = 'home-roofs';
   }
 
-  root.CampaignCityScape = { FACE: FACE, SEE: SEE, SOON: SOON, face: face, posts: posts, exterior: exterior, walls: walls, block: block, hedges: hedges, homeRoofs: homeRoofs };
+  root.CampaignCityScape = { FACE: FACE, SEE: SEE, SOON: SOON, face: face, posts: posts, exterior: exterior, walls: walls, block: block, hedges: hedges, decks: decks, homeRoofs: homeRoofs };
 })(window);

@@ -848,10 +848,11 @@
     var lens = this._cutaway.cutPlayer.value, cam = this.camera, v = this._fadeV || (this._fadeV = V3(0, 0, 0));
     var now = performance.now(), dt = Math.min(0.1, (now - (this._fadeT || now)) / 1000); this._fadeT = now;
     var ease = first ? 1 : 1 - Math.pow(0.0005, dt), mats = [];
+    var climbing = this.rampAt(px, pz, 0.1), stairsOf = climbing && climbing.ramp.host;   // on its steps he is in front of it, whatever its footprint says
     (this.buildings.concat(this._popOnly || [])).forEach(function (b) {
       if (!b.parts || !b.parts.length || b.x0 == null) return;
       var want = 0;
-      if (lens.z !== 0 && pz < b.z1 - 0.05 && px > b.x0 - 0.4 && px < b.x1 + 0.4) {
+      if (b !== stairsOf && lens.z !== 0 && pz < b.z1 - 0.05 && px > b.x0 - 0.4 && px < b.x1 + 0.4) {
         var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
         [b.x0, b.x1].forEach(function (cx) { [0, b.top || 2].forEach(function (cy) { [b.z0, b.z1].forEach(function (cz) {
           v.set(cx, cy, cz).project(cam);
@@ -1203,6 +1204,7 @@
     this._approaches = [];   // city and hamlet gates the camera draws back for
     this._hamlet = false;   // inside a hamlet, whose whole green the camera frames
     this.circles = [];
+    this.ramps = [];   // steps Bob can climb: only a temple's so far (campaign-world-city.js landmark)
     this.buildings = [];
     this.npcHotspots = [];
     this.lampLights = [];
@@ -1271,6 +1273,26 @@
     }
   };
   /** True when a body of radius r centred at (x,z) would overlap scenery or leave the map. */
+  /** Where a spot lies on a flight of steps: across from its middle and out from the building, in the landmark's own units. */
+  function onRamp(r, x, z) { var dx = x - r.x, dz = z - r.z; return { u: (dx * r.cos - dz * r.sin) / r.k - r.mid, v: (dx * r.sin + dz * r.cos) / r.k }; }
+  /** The flight Bob may stand on at (x, z), if any. `pad` widens it: he is drawn a little beyond where he may walk. */
+  World3D.prototype.rampAt = function (x, z, pad) {
+    pad = pad || 0;
+    for (var i = 0; i < (this.ramps || []).length; i++) {
+      var r = this.ramps[i], at = onRamp(r, x, z);
+      if (Math.abs(at.u) < r.half + pad && at.v > r.top - pad && at.v < r.end) return { ramp: r, u: at.u, v: at.v };
+    }
+    return null;
+  };
+  /** A flight's own spot, back on the map. */
+  World3D.prototype.rampSpot = function (r, u, v) { u = (u + r.mid) * r.k; v *= r.k; return [r.x + u * r.cos + v * r.sin, r.z - u * r.sin + v * r.cos]; };
+  /** How high the ground is under (x, z). A foot is up before the next step's edge, so nobody wades through stone. */
+  World3D.prototype.groundY = function (x, z) {
+    var at = this.rampAt(x, z, 0.5), h = 0;
+    if (at) at.ramp.steps.forEach(function (s) { h += (s[1] - h) * (1 - smooth(at.v, s[0] + 0.02, s[0] + 0.14)); });
+    return at ? h * at.ramp.k : 0;
+  };
+
   World3D.prototype.isBlocked = function (x, z, r) {
     if (this._roomArea) return root.CampaignRooms.blocked(this._roomArea, x * AREA_PX, z * AREA_PX);   // rooms share the flat view's rule
     if (this._caveArea) return root.CampaignCaves.blocked(this._caveArea, x * AREA_PX, z * AREA_PX, r == null ? undefined : r * AREA_PX);
@@ -2494,7 +2516,7 @@
       for (var z = r; z < r + pitch; z++) for (var x = c; x < c + pitch; x++) self.solid[z * W + x] = self.built[z * W + x];
     });
     (this._cityUsed || []).forEach(function (u) { self.circles.push({ x: u[0], z: u[1], r: u[2] * 0.85 }); });
-    scape.hedges(this, area.atlas.edges, S, area.id);
+    scape.hedges(this, area.atlas.edges, S, area.id); scape.decks(this, area.atlas.decks, S);
     // Two more about the high street besides the passers-by Bob can talk to (CampaignSpots.townLife). They only stroll.
     var way = area.atlas.avenue, folk = [];
     for (var i = 1; i < way.length && folk.length < 2; i++) {
@@ -4193,6 +4215,7 @@
     // street trees and lamps along the roads of towns, kept clear of buildings and doorways
     var props = area.props || [], actors = area.actors || [], placed = [];
     function clear(px, py, pad) {
+      if ((area.homes || []).some(function (h) { return Math.abs(h.x - px) < 34 && py > h.y - 10 && py < h.y + 62; })) return false;   // a home's front step
       var i, p;
       var way = area.atlas && area.atlas.avenue;   // the high street stays clear from kerb to kerb
       for (i = 1; way && i < way.length; i++) if (segDist(px, py, way[i - 1], way[i]) < 92) return false;
@@ -4714,7 +4737,9 @@
         self.interiorKeeperTex = self._challengerTex(a.sprite || KEEPER_SPRITE[T.keeper] || 'road-courier');
         self._setActorTex(k, self.interiorKeeperTex['down-idle']);
         k.mesh.position.set(x, 0, kz); k.shadow.position.set(x, 0.012, kz);
-        self._register({ id: id, act: a.act, label: a.label, sub: a.kind === 'home' ? 'Talk' : a.role || 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
+        self._register({ id: id, act: a.act, label: a.label, sub: a.kind === 'home' || a.kind === 'house' ? 'Talk' : a.role || 'Shop', roomId: a.roomId }, [], [x - 1, kz - 0.5, x + 1, z - 0.9, 2], [x, z]);
+      } else if (a.act === 'home-note') {
+        self._register({ id: id, act: a.act, label: a.label, sub: 'Nobody is in' }, [], [x - 0.6, z - 1.2, x + 0.6, z - 0.4, 1], [x, z]);
       } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
         // A Knight waiting in the shop: the same walking sprite as on the street, with a Talk hotspot
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: 'SiegeKnight', r: 0.6 }]);
@@ -5049,8 +5074,13 @@
     this._setActorTex(p, this.bobTex[dir + '-' + pose] || this.bobTex['down-idle']);
     if (this.interiorKeeper && this.interiorKeeperTex) this._setActorTex(this.interiorKeeper, this.interiorKeeperTex['down-idle']);   // until its atlas loads
     var bob = walking ? Math.abs(Math.sin(now / 105)) * 0.045 : 0; // small hop between steps keeps the 3-pose walk feeling smooth
-    p.mesh.position.set(px, bob, pz);
-    p.shadow.position.set(px, 0.012, pz);
+    var up = this.groundY(px, pz), go = state.enter || 0;
+    if (go || this._went) {   // in at a door: smaller and into its shade (scale.x belongs to the flip while one runs)
+      var fit = 1 - 0.24 * go; this._went = go; p.mesh.scale.y = BOB_PLANE_H * fit; if (p.flipAt == null) p.mesh.scale.x = 1.36 * fit;
+      p.mesh.material.color.setScalar(1 - 0.7 * go);
+    }
+    p.mesh.position.set(px, up + bob, pz);
+    p.shadow.position.set(px, up + 0.012, pz);
     p.shadow.scale.setScalar(1 - bob * 2.2);
 
     // Follower walks Bob's breadcrumb trail ~1.1 tiles behind.
@@ -5071,17 +5101,18 @@
       if (Math.abs(fdx) > 0.004) this._fPrev.left = fdx < 0;
       var fMoving = Math.hypot(fdx, fz - this._fPrev.z) > 0.004;
       this._fPrev.x = fx; this._fPrev.z = fz;
-      f.mesh.position.set(fx, -f.sink, fz);
-      f.shadow.position.set(fx, 0.012, fz);
+      var fy = this.groundY(fx, fz);
+      f.mesh.position.set(fx, fy - f.sink, fz);
+      f.shadow.position.set(fx, fy + 0.012, fz);
       this._animSiegeling(f, fMoving, this._fPrev.left, now);
     }
-    if (this.marks) root.CampaignWeather.stepMarks(this, px, pz, f ? f.mesh.position.x : null, f ? f.mesh.position.z : null, this.followerLand, now);
+    if (this.marks && !up) root.CampaignWeather.stepMarks(this, px, pz, f ? f.mesh.position.x : null, f ? f.mesh.position.z : null, this.followerLand, now);
     this._stepNpcs(dt, now);
     if (this._popPending) { this._popPending = false; this._startPopUp(px, pz); }
     if (this._pop) this._stepPopUp(dt);
 
     // Offset HD-2D camera (AnimeVs 'offset' pose), eased.
-    var tgt = V3(px, 0.62, pz + 0.55);
+    var tgt = V3(px, 0.62 + up * 0.6, pz + 0.55);
     var portrait = this.camera.aspect < 0.8;
     // A room is framed, not followed: on a phone the camera stops before a side wall or the yard fills the screen.
     if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(this._room.z1 - (portrait ? 5.4 : 5.8), tgt.z)); }
@@ -5118,6 +5149,7 @@
     this._cutTrees(tgt, this.camPos.clone().sub(tgt), first);
     var cutaway = this._cutaway;
     this._placeCutaway(p, cutaway.cutPlayer.value, cutaway.cutPlayerDepth.value, true);
+    if (this.rampAt(px, pz, 0.1)) cutaway.cutPlayer.value.set(0, 0, 0, 0);   // on the steps nothing hides him, and the window would eat the steps
     this._placeCutaway(f, cutaway.cutFollower.value, cutaway.cutFollowerDepth.value, false);
     this._fadeOccluders(px, pz, first);
 

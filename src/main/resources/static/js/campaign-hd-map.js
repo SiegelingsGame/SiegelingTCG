@@ -78,7 +78,34 @@
     blocked(x, y) {
       if (!this.hd) return super.blocked(x, y);
       var pad = this.padFor(this.area);
-      return this.world3d.isBlocked((x + pad.l) / TILE, (y + pad.t) / TILE);
+      x = (x + pad.l) / TILE; y = (y + pad.t) / TILE;
+      return !this.world3d.rampAt(x, y) && this.world3d.isBlocked(x, y);
+    }
+
+    /** On a temple's steps every push goes up or down them, however they are turned, so the rails never catch Bob. */
+    steer(dx, dy) {
+      if (!this.hd || !this.world3d) return [dx, dy];
+      var pad = this.padFor(this.area), at = this.world3d.rampAt((this.player.x + pad.l) / TILE, (this.player.y + pad.t) / TILE), r = at && at.ramp;
+      if (!r) return [dx, dy];
+      var along = dx * r.sin + dy * r.cos, size = Math.hypot(dx, dy);
+      if (at.v > r.foot + 0.05 && (at.v > r.foot + 0.6 || along > -0.5 * size)) return [dx, dy];   // at the foot, only a push toward them starts the climb
+      if (Math.abs(along) < 0.3 * size) return [0, 0];
+      var v = Math.sign(along) * size * 0.72, u = -at.u * 1.2 * size;   // a climb is slower than the street, and drifts to the middle
+      return [u * r.cos + v * r.sin, -u * r.sin + v * r.cos];
+    }
+
+    /** The way in at a temple's door: round to the foot of the steps, up them, and through. */
+    doorPath(actor, out) {
+      if (!this.hd || !this.world3d || !actor.landmark) return super.doorPath(actor, out);
+      var door = this.doorFor(actor), r = door && door.ramp, w = this.world3d;
+      if (!r) return null;
+      var pad = this.padFor(this.area), px = (this.player.x + pad.l) / TILE, pz = (this.player.y + pad.t) / TILE, way = [];
+      function put(u, v) { var q = w.rampSpot(r, u, v); way.push([q[0] * TILE - pad.l, q[1] * TILE - pad.t]); }
+      var dx = px - r.x, dz = pz - r.z, u = (dx * r.cos - dz * r.sin) / r.k - r.mid, v = (dx * r.sin + dz * r.cos) / r.k, on = Math.abs(u) < r.half + 0.05;
+      if (v < r.foot && !on && !out) put(Math.sign(u) * 3, r.foot + 0.45);
+      if (v > r.foot + 0.5 || !on || out) put(0, r.foot + 0.45);
+      put(0, r.top + 0.02);
+      return way;
     }
 
     /** The raider leaps at Bob with an alert bubble: from their own post when he walked into one, else out of nowhere. */
@@ -105,6 +132,7 @@
     /** Doors are walked through rather than pressed. One arms only after Bob has stepped clear of it, so arriving at
      *  (or coming back out of) a door never bounces him straight back in. */
     walkThroughDoors() {
+      if (this.path) return;
       if (!this.active || !this.moving) { if (this.active) this.armDoors(); return; }
       var pad = this.padFor(this.area), px = (this.player.x + pad.l) / TILE, pz = (this.player.y + pad.t) / TILE;
       var actors = this.area.actors || [];
@@ -200,7 +228,7 @@
       w.armed = this.ambushArmed;   // raiders stand at a post only while it can spring
       w.frame({
         x: (p.x + pad.l) / TILE, z: (p.y + pad.t) / TILE, dir: p.facing, walking: !!this.moving, frame: Math.floor(this.elapsed * 8) & 3,
-        nearId: this.near ? this.markerId(this.near) : null
+        enter: this.entering(), nearId: this.near ? this.markerId(this.near) : null
       });
     }
 

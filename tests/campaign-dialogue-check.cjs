@@ -34,7 +34,7 @@ const tables = {
   },
   'people know Bob the second time, and the third'() {
     for (const id of Object.keys(D.trees)) {
-      if (/^(raider-(siege|arena)$|spar-|road-|town|passer|outer|act2|optional|new-knight)/.test(id)) continue;
+      if (/^(note\d|raider-(siege|arena)$|spar-|road-|town|passer|outer|act2|optional|new-knight)/.test(id)) continue;
       const book = {}, first = D.view(D.start(id, { ...CTX }, book)).text;
       if (/-home$/.test(id)) { const s = D.start(id, CTX, book); D.choose(s, 0); assert.equal(book[id].told.story, 1); }
       const second = D.view(D.start(id, { ...CTX }, book)).text, third = D.view(D.start(id, { ...CTX }, book)).text;
