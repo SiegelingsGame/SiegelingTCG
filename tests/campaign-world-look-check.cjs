@@ -251,7 +251,7 @@ const cases = {
       for (const [name, blocked] of [['flat', flat], ['3D', (x, y) => w3.isBlocked(x / 40, y / 40)]]) {
         const got = new Set(['40,50']), q = [[40, 50]]; while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (y + dy); if (x + dx < 3 || y + dy < 3 || x + dx > 77 || y + dy > 61 || got.has(k) || blocked((x + dx) * 10, (y + dy) * 10)) continue; got.add(k); q.push([x + dx, y + dy]); } }
         a.actors.forEach(t => { if (![...got].some(k => { const [x, y] = k.split(',').map(Number); return Math.hypot(x * 10 - t.x, y * 10 - t.y) < 45; })) bad.push(name + ' cannot reach ' + t.label); });
-        [[400, 500], [560, 438]].forEach(s => { if (blocked(...s)) bad.push(name + ' arrival is blocked'); });
+        [a.spawn, CampaignRooms.room({ ...makeRun('wildlands', v.id), villageSave: v.id }).spawn].forEach(s => { if (blocked(...s)) bad.push(name + ' arrival is blocked'); });
       }
       at = { x: 10, z: 11 }; const c = cost(), { px } = pixels(60); return { id: v.id, bad, ...c, mean: [0, 1, 2].map(k => px.reduce((s, q) => s + q[k], 0) / px.length), look: CampaignWayside.HAMLETS[v.id].trade + JSON.stringify(CampaignWayside.hamletStyle(v.id).roof) };
     }));

@@ -2,20 +2,42 @@
 (function () {
   'use strict';
 
+  // x, y: the middle of the hamlet on the Wildlands map. lane: from its gate to the nearest road, measured from there. The
+  // gate always faces south, so a hamlet stands north of its road where it can, and its lane goes round it where it cannot.
+  // plan: its street plan inside (PLANS), mirrored when flip is set.
   const villages = [
-    ['dewmoor', 'Dewmoor', 'earth', 2900, 3600, 'retired-ferryman'],
-    ['fernhollow', 'Fernhollow', 'wind', 2000, 3300, 'hill-shepherd'],
-    ['crossgate', 'Crossgate Stop', 'city', 2900, 2350, 'veteran-duelist'],
-    ['windrow', 'Windrow', 'wind', 1750, 1750, 'gale-squire'],
-    ['pinecrest', 'Pinecrest', 'ice', 2900, 780, 'lantern-squire'],
-    ['ashgrove', 'Ashgrove', 'fire', 3700, 1700, 'forge-squire'],
-    ['tinker', 'Tinker Wagons', 'caravan', 1050, 2500, 'road-courier'],
-    ['harrow', 'Harrow Rest', 'city', 3950, 2600, 'ferry-captain'],
-    ['mossbank', 'Mossbank', 'earth', 3300, 2950, 'orchard-keeper'],
-    ['galemoor', 'Galemoor', 'wind', 1100, 1650, 'trail-scout'],
-    ['cinderrest', 'Cinder Rest', 'fire', 4400, 1450, 'veteran-duelist'],
-    ['frostpine', 'Frostpine', 'ice', 1800, 700, 'hill-shepherd']
-  ].map(([id, name, theme, x, y, sprite]) => ({ id, name, theme, x, y, sprite, kind: 'hamlet' }));
+    ['dewmoor', 'Dewmoor', 'earth', 2820, 3560, 'retired-ferryman', [[0, 90], [-40, 140], [-320, 270]], 'arc', 0],
+    ['fernhollow', 'Fernhollow', 'wind', 2170, 3330, 'hill-shepherd', [[0, 90], [40, 140], [345, 260]], 'bend', 1],
+    ['crossgate', 'Crossgate Stop', 'city', 2960, 1750, 'veteran-duelist', [[0, 90], [0, 180], [-20, 313]], 'inn', 0],
+    ['windrow', 'Windrow', 'wind', 1750, 1800, 'gale-squire', [[0, 90], [0, 160], [40, 318]], 'row', 0],
+    ['pinecrest', 'Pinecrest', 'ice', 2800, 740, 'lantern-squire', [[0, 90], [-40, 140], [-290, 250]], 'bend', 0],
+    ['ashgrove', 'Ashgrove', 'fire', 3600, 1760, 'forge-squire', [[0, 90], [0, 190], [40, 380]], 'row', 1],
+    ['tinker', 'Tinker Wagons', 'caravan', 1080, 2420, 'road-courier', [[0, 90], [20, 135], [195, 135], [235, 70], [235, -60], [200, -326]], 'arc', 1],
+    ['harrow', 'Harrow Rest', 'city', 3760, 2540, 'ferry-captain', [[0, 90], [-20, 135], [-195, 135], [-235, 70], [-235, -60], [-210, -414]], 'inn', 1],
+    ['mossbank', 'Mossbank', 'earth', 3300, 2950, 'orchard-keeper', [[0, 90], [0, 170], [-30, 293]], 'row', 0],
+    ['galemoor', 'Galemoor', 'wind', 1120, 1760, 'trail-scout', [[0, 90], [0, 190], [-40, 389]], 'inn', 0],
+    ['cinderrest', 'Cinder Rest', 'fire', 4100, 1830, 'veteran-duelist', [[0, 90], [0, 200], [-30, 367]], 'bend', 1],
+    ['frostpine', 'Frostpine', 'ice', 2160, 720, 'hill-shepherd', [[0, 90], [40, 140], [345, 230]], 'arc', 1]
+  ].map(([id, name, theme, x, y, sprite, lane, plan, flip]) => ({ id, name, theme, x, y, sprite, lane, plan, flip, kind: 'hamlet' }));
+
+  // Street plans for the hamlets' own maps (800 x 640), kept within the ten tiles a phone shows at once. homes[0] is the
+  // keeper's. Nothing tall stands in front of anything Bob can use.
+  const PLANS = {
+    arc: { homes: [[262, 255], [400, 175], [538, 255]], green: [400, 365], fire: [265, 455], stone: [540, 440],
+      trade: [540, 335], sides: [[306, 322], [515, 525]], lamps: [[325, 270], [480, 270]], tub: [325, 535], bench: [310, 480], notice: [488, 225] },
+    bend: { homes: [[270, 215], [420, 170], [548, 300]], green: [385, 375], fire: [262, 335], stone: [540, 440],
+      trade: [505, 262], sides: [[250, 470], [500, 530]], lamps: [[345, 250], [480, 340]], tub: [320, 540], bench: [308, 355], notice: [360, 215] },
+    row: { homes: [[255, 320], [345, 170], [490, 170]], green: [420, 350], fire: [545, 350], stone: [270, 450],
+      trade: [580, 250], sides: [[545, 490], [300, 240]], lamps: [[330, 300], [505, 250]], tub: [320, 540], bench: [508, 400], notice: [413, 215] },
+    inn: { homes: [[400, 180], [260, 290], [540, 290]], green: [400, 375], fire: [262, 445], stone: [540, 450],
+      trade: [482, 232], sides: [[318, 232], [500, 530]], lamps: [[330, 300], [472, 300]], tub: [320, 540], bench: [310, 470], notice: [545, 345] }
+  };
+  /** A hamlet's plan as it stands: mirrored across the lane when it is flipped. */
+  function planOf(village) {
+    const plan = PLANS[village.plan], at = ([x, y]) => [village.flip ? 800 - x : x, y], out = {};
+    Object.keys(plan).forEach(key => { out[key] = Array.isArray(plan[key][0]) ? plan[key].map(at) : at(plan[key]); });
+    return out;
+  }
 
   const doors = {
     provisions: { x: 252, y: 642, name: 'Sunleaf Provisions' },
@@ -36,22 +58,24 @@
     const { id, name, theme, sprite } = village;
     const person = 'v-' + id;
     const keeper = window.CampaignDialogue?.trees[person]?.speaker || 'Village keeper';
+    const plan = planOf(village), [host, second, third] = plan.homes, [gx, gy] = plan.green, [sx, sy] = plan.stone;
     return {
       id, name, village: true, palette: ['ice', 'wind', 'fire'].includes(theme) ? theme : 'wild',
-      width: 800, height: 640, spawn: run.villageSave === id ? [560, 438] : [400, 500],
-      roads: [[[400, 625], [400, 275]], [[200, 365], [600, 365]]],
-      trees: [[90, 225, 1], [685, 196, .9], [92, 490, 1], [715, 542, .9]],
+      width: 800, height: 640, green: plan.green, spawn: run.villageSave === id ? [sx, sy + 27] : [400, 500],
+      // one lane in from the gate to the green, and a path on from there to each door
+      roads: [[[400, 625], [400, 500], [gx, gy]], ...plan.homes.map(([x, y]) => [[gx, gy], [x, y + 40]])],
+      trees: [[90, 225, 1], [715, 180, .9], [92, 490, 1], [715, 542, .9]],
       props: [
-        { x: 185, y: 250, w: 160, h: 165, art: 'house', solid: true, market: true },
-        { x: 590, y: 255, w: 160, h: 155, art: 'house', solid: true },
-        { x: 405, y: 183, w: 150, h: 150, art: 'house', solid: true },
-        { x: 208, y: 438, w: 64, h: 55, art: 'campfire', solid: true }
-      ].concat(window.CampaignWayside.hamletProps(id)),
+        { x: host[0], y: host[1], w: 160, h: 165, art: 'house', solid: true, market: true },
+        { x: second[0], y: second[1], w: 160, h: 155, art: 'house', solid: true },
+        { x: third[0], y: third[1], w: 150, h: 150, art: 'house', solid: true },
+        { x: plan.fire[0], y: plan.fire[1], w: 64, h: 55, art: 'campfire', solid: true }
+      ].concat(window.CampaignWayside.hamletProps(id, plan)),
       actors: [
         { x: 400, y: 581, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
-        { x: 185, y: 298, label: keeper, act: 'villager', person, sprite, roomId: id },
-        { x: 208, y: 469, label: 'Rest by the fire', act: 'village-rest' },
-        { x: 560, y: 411, label: 'Save at the waystone', act: 'village-save' }
+        { x: host[0], y: host[1] + 43, label: keeper, act: 'villager', person, sprite, roomId: id },
+        { x: plan.fire[0], y: plan.fire[1] + 31, label: 'Rest by the fire', act: 'village-rest' },
+        { x: sx, y: sy, label: 'Save at the waystone', act: 'village-save' }
       ]
     };
   }

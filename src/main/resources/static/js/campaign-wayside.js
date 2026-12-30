@@ -27,6 +27,8 @@
     cinderrest: { style: 'fire', house: 'plain', roof: ['#5b3230', '#7a3f36'], cloth: '#e8b43c', trade: 'brazier', side: ['sig', 'bench'] },
     frostpine: { style: 'ice', house: 'steep', roof: ['#5b4f94', '#7468ac'], cloth: '#e0a23c', trade: 'telescope', side: ['tub', 'sig'] }
   };
+  // A hamlet from the road, in tiles about its middle: half as wide as this each way, homes behind, its open gate in front.
+  var TOWN = { half: 4, back: 4.2, front: 1.45 };
   function hamletStyle(id) {
     var h = HAMLETS[id] || {}, base = h.style ? root.CampaignCity.STYLE[h.style] : HOME, out = {};
     Object.keys(base).forEach(function (k) { out[k] = base[k]; });
@@ -56,7 +58,10 @@
   /** The Wildlands' scenery for describeArea(): wonders, each hamlet's trade, the landmark behind each gate, the caves. */
   function wildProps(villages, roads, doors) {
     var out = wonders();
-    villages.forEach(function (v) { out.push({ x: v.x + 54, y: v.y + 34, r: 20, art: 'wayside', kind: HAMLETS[v.id].trade, w: 90, h: 130 }); });
+    villages.forEach(function (v) {   // the trade a hair in front, so the flat view draws it on the square and not under it
+      out.push({ x: v.x, y: v.y, rect: [-TOWN.half * S0, -TOWN.back * S0, TOWN.half * S0, TOWN.front * S0], art: 'hamlet-front', village: v.id, w: TOWN.half * 2 * S0, h: 260 });
+      out.push({ x: v.x, y: v.y + 2, r: 20, art: 'wayside', kind: HAMLETS[v.id].trade, w: 90, h: 130 });
+    });
     roads.forEach(function (r) { var F = root.CampaignCityScape.FACE; out.push({ x: r.x, y: r.y, rect: [-F.half * S0, -F.depth * S0, F.half * S0, 5], art: 'gate-landmark', realm: r.id, w: F.half * 2 * S0, h: 330 }); });
     Object.keys(doors).forEach(function (id) { if (doors[id].cave) out.push({ x: doors[id].x, y: doors[id].y - 42, art: 'cave-front', cave: id, rect: [-136, -140, 136, 0], w: 300, h: 170 }); });
     return out;
@@ -67,10 +72,10 @@
     return !!p.r && Math.hypot(x - p.x, y - p.y) < p.r + BOB;
   }
   /** What stands in a hamlet's own map (800 x 640) besides its houses: the trade, two things of its realm, light and green. */
-  function hamletProps(id) {
-    var h = HAMLETS[id];
-    return [[h.trade, 520, 270, 24], [h.side[0], 302, 300, 24], [h.side[1], 482, 486, 22], ['lamp', 318, 430, 9], ['lamp', 478, 300, 9], ['tub', 320, 510, 15], ['bench', 268, 486, 18], ['notice', 610, 318, 18]]
-      .map(function (t) { return { x: t[1], y: t[2], r: t[3], art: 'wayside', kind: t[0], hamlet: id, w: 80, h: 110 }; });
+  function hamletProps(id, plan) {
+    var h = HAMLETS[id], L = plan.lamps;
+    return [[h.trade, plan.trade, 24], [h.side[0], plan.sides[0], 24], [h.side[1], plan.sides[1], 22], ['lamp', L[0], 9], ['lamp', L[1], 9], ['tub', plan.tub, 15], ['bench', plan.bench, 18], ['notice', plan.notice, 18]]
+      .map(function (t) { return { x: t[1][0], y: t[1][1], r: t[2], art: 'wayside', kind: t[0], hamlet: id, w: 80, h: 110 }; });
   }
 
   // ---- the things --------------------------------------------------------------------------------------------------
@@ -191,8 +196,8 @@
   };
   var sketches = {};
   function flat(ctx, p, x, y) {
-    var key = p.art === 'cave-front' ? p.cave : p.art === 'gate-landmark' ? 'gate-' + p.realm : [p.kind, p.to, p.hamlet].join(), d = sketches[key];
-    if (!d) { var P = new Sketch(), t = TURNS[p.kind]; if (p.art === 'cave-front') caveCard(P, p.cave); else if (p.art === 'gate-landmark') { var Q = new Sketch(); root.CampaignCity.LANDMARKS[p.realm](Q, root.CampaignCity.STYLE[p.realm]); P.join(Q, 0, 1.6, -5); root.CampaignCityScape.face(P, p.realm); } else { draw(P, p); if (t) blades(P, t, t.at[0], t.at[1], t.at[2]); } d = sketches[key] = P.canvas(p.art === 'cave-front' ? 42 : 50); }
+    var key = p.art === 'cave-front' ? p.cave : p.art === 'gate-landmark' ? 'gate-' + p.realm : p.art === 'hamlet-front' ? 'front-' + p.village : [p.kind, p.to, p.hamlet].join(), d = sketches[key];
+    if (!d) { var P = new Sketch(), t = TURNS[p.kind]; if (p.art === 'cave-front') caveCard(P, p.cave); else if (p.art === 'hamlet-front') front(P, p.village); else if (p.art === 'gate-landmark') { var Q = new Sketch(); root.CampaignCity.LANDMARKS[p.realm](Q, root.CampaignCity.STYLE[p.realm]); P.join(Q, 0, 1.6, -5); root.CampaignCityScape.face(P, p.realm); } else { draw(P, p); if (t) blades(P, t, t.at[0], t.at[1], t.at[2]); } d = sketches[key] = P.canvas(p.art === 'cave-front' ? 42 : 50); }
     ctx.drawImage(d.canvas, Math.round(x - d.ax), Math.round(y - d.ay + 8));
   }
 
@@ -209,10 +214,17 @@
   /** Tell the renderer this mesh is tall enough to hide Bob, so it thins out round him as every building does. */
   function hides(world, mesh, id, x, z, hw, z0, z1, h) { world._register({ id: id }, [mesh], [x - hw, z + z0, x + hw, z + z1, h], [x, z + z1 + 0.5]); world._popOnly.push(world.buildings.pop()); }
 
-  function cottage(S, w, d, H, k) {
-    var C = root.CampaignCity, K = C.kit, P = new C.Card(), f = d / 2;
-    P.box(w, H, d, 0, 0, 0, S.wall); P.box(w + 0.07, 0.24, d + 0.07, 0, 0, 0, S.dado); K.doorway(P, k % 2 ? w * 0.2 : -w * 0.2, 0, f, 0.36, 0.6, CREAM, S.cloth); K.win(P, k % 2 ? -w * 0.24 : w * 0.24, 0.32, f + 0.02, 0.24, 0.34, S.glow);
-    roof(P, S, w, d, H); return P;
+  function cottage(S, w, d, H, k, P) {
+    var K = root.CampaignCity.kit, f = d / 2;
+    P.box(w, H, d, 0, 0, 0, S.wall); P.box(w + 0.07, 0.26, d + 0.07, 0, 0, 0, S.dado); K.doorway(P, k % 2 ? w * 0.2 : -w * 0.2, 0, f, 0.42, 0.72, CREAM, S.cloth); K.win(P, k % 2 ? -w * 0.24 : w * 0.24, 0.4, f + 0.02, 0.3, 0.42, S.glow);
+    if (!P.fresh) roof(P, S, w, d, H);
+    else {   // the card roofs are cut to be seen from above; drawn from the front they need their slope turned to the eye
+      var e = w / 2 + 0.14, t = 0.62 + d * 0.22;
+      P.poly([[-e, 0], [e, 0], [e - 0.2, t], [-e + 0.2, t]], 0.1, S.roof[0], 0, H - 0.06, f + 0.05);
+      P.poly([[-e + 0.07, t * 0.34], [e - 0.07, t * 0.34], [e - 0.13, t * 0.66], [-e + 0.13, t * 0.66]], 0.02, S.roof[1], 0, H - 0.06, f + 0.15, null, { ink: false });
+      P.box(0.22, 0.4, 0.2, w * 0.28, H + t * 0.72, f + 0.16, S.dado);
+    }
+    return P;
   }
   function roof(P, S, w, d, H) {
     var C = root.CampaignCity; if (C.ROOF[S.house]) return C.ROOF[S.house](P, S, w, d, H);
@@ -220,24 +232,41 @@
   }
 
   /** A hamlet by the road: the same three footprints and corner trees as ever, cut from its own card. */
+  // [x, z, width, depth, wall height]: three homes along the back, the middle one tallest, and one down each side of the square.
+  var HOMES = [[-2.5, -3.0, 1.75, 1.5, 1.15], [0, -3.2, 2.1, 1.5, 1.6], [2.5, -3.0, 1.75, 1.5, 1.05], [-2.95, -0.75, 1.4, 1.35, 0.95], [2.95, -0.75, 1.4, 1.35, 1.0]];
+  /** A hamlet as the road meets it, all but its trade: homes round a paved square, behind a fence with an open gate. */
+  function front(P, id) {
+    var h = HAMLETS[id], S = hamletStyle(id), K = root.CampaignCity.kit, Z = TOWN.front - 0.15, W = TOWN.half - 0.15, i;
+    [[4.5, S.plaza[2], 0.03], [4.38, S.plaza[0], 0.045], [1.75, S.plaza[1], 0.06], [1.2, S.plaza[0], 0.066]].forEach(function (q, k) { P.can(q[0], q[0], q[2], 0, 0, k < 2 ? -1.35 : 0, q[1], 18, [0, 0.17, 0], { scale: [1, 1, 0.78], ink: k < 1 }); });
+    P.box(1.5, 0.058, 2.0, 0, 0, 0.95, S.plaza[0], null, { ink: false });
+    HOMES.forEach(function (b, k) { P.join(cottage(S, b[2], b[3], b[4], k, P.fresh ? P.fresh() : new root.CampaignCity.Card()), b[0], P.fresh ? -b[1] * 0.55 : 0.03, b[1], 0); });   // seen from the front, what is further back stands higher
+    // the fence: low enough to see the square over, with a post every tile or so
+    function rail(x0, x1) {
+      var n = Math.round((x1 - x0) / 0.72), c = (x0 + x1) / 2;
+      [0.24, 0.5].forEach(function (y) { P.box(x1 - x0, 0.09, 0.07, c, y, Z, S.wood, null, { ink: false }); });
+      for (var k = 0; k <= n; k++) P.box(0.13, 0.72, 0.13, x0 + (x1 - x0) * k / n, 0, Z, S.wood);
+    }
+    rail(-W, -1.15); rail(1.15, W);
+    [-1, 1].forEach(function (s) {
+      P.box(0.07, 0.09, 1.3, s * W, 0.5, Z - 0.65, S.wood, null, { ink: false }); P.box(0.13, 0.72, 0.13, s * W, 0, Z - 1.3, S.wood);
+      P.can(0.3, 0.25, 0.4, s * 0.98, 0, Z, S.stone, 7); P.box(0.17, 2.3, 0.17, s * 0.98, 0.1, Z, S.wood); P.ball(0.12, s * 0.98, 2.48, Z, '#ffd56a'); K.torch(P, s * 1.36, 0, Z + 0.12, S.glow, 0.95);
+      if (/ice/.test(h.style || '')) K.fir(P, s * 3.75, -2.0, 1.25, S.leaf[0], '#f4faff');
+      else { P.can(0.12, 0.08, 0.8, s * 3.75, 0, -2.0, S.wood, 5); P.ball(0.55, s * 3.75, 1.2, -2.0, S.leaf[0], [1, 1.1, 1], { ink: true }); P.ball(0.33, s * 3.75 + 0.24, 1.5, -1.8, S.leaf[1]); }
+      for (var n = 0; n < 5; n++) P.ball(0.1, s * (1.7 + n * 0.3), 0.14, Z - 0.35 + (n % 2) * 0.12, [S.cloth, S.leaf[2], S.goods[1]][n % 3]);
+    });
+    P.box(2.3, 0.15, 0.13, 0, 2.12, Z, S.wood);
+    for (i = 0; i < 7; i++) P.poly([[-0.13, 0], [0.13, 0], [0, -0.3]], 0.02, [S.cloth, CREAM, S.roof[1]][i % 3], -0.78 + i * 0.26, 2.1, Z + 0.05, null, { ink: false, glow: 1.4 });
+  }
   function hamlet(world, def) {
-    var THREE = root.THREE, C = root.CampaignCity, S = hamletStyle(def.village), P = new C.Card(), r = C.kit.rng(def.seed), g = new THREE.Group(), x = def.x, z = def.z, W = 5.4, D = 4.2, k = 0.62, sx = W / 2 - 1.7, sz = D / 2 - 1.15;
-    g.position.set(x, 0, z); g.name = 'hamlet'; world.scene.add(g);
-    [[3.15, S.plaza[2], 0.03], [3.05, S.plaza[0], 0.045], [1.5, S.plaza[1], 0.06]].forEach(function (q, i) { P.can(q[0], q[0], q[2], 0, 0, 0.12, q[1], 14, [0, 0.2, 0], { scale: [1, 1, 0.74], ink: i < 1 }); }); P.box(1.0, 0.055, 1.5, 0, 0, 2.0, S.plaza[0], null, { ink: false });
-    [[-sx + 0.3, -sz + 0.2], [sx - 0.3, -sz + 0.2], [-sx + 0.3, sz - 0.3]].forEach(function (p, i) {
-      var w = 1.5 + r() * 0.7, d = 1.3 + r() * 0.5; r(); r();
-      P.join(cottage(S, w * 0.72, d * 0.72, 0.78 + (i % 2) * 0.16, i), p[0], 0.03, p[1], (i - 1) * 0.12);
-      world._solidRect(x + p[0] - w * k / 2 - 0.1, z + p[1] - d * k / 2 - 0.1, x + p[0] + w * k / 2 + 0.1, z + p[1] + d * k / 2 + 0.1);
-    });
-    [[-W / 2 + 0.35, 0.1], [W / 2 - 0.35, 0.2], [-W / 2 + 0.5, D / 2 - 0.35]].forEach(function (t, i) {
-      var tw = world._tint(S.leaf[0], 0.04); if (/ice/.test(HAMLETS[def.village].style || '')) C.kit.fir(P, t[0], t[1], 1.05, S.leaf[0], '#f4faff'); else { P.can(0.09, 0.06, 0.5, t[0], 0, t[1], S.wood, 5); P.ball(0.4, t[0], 0.86, t[1], tw, [1, 1.1, 1], { ink: true }); P.ball(0.24, t[0] + 0.18, 1.08, t[1] + 0.14, S.leaf[1]); }
-      world.circles.push({ x: x + t[0], z: z + t[1], r: 0.22 });
-    });
-    // flags in the hamlet's cloth over the way in, out of Bob's reach
-    [-1, 1].forEach(function (s) { P.box(0.06, 1.5, 0.06, s * 0.72, 0, D / 2 - 0.12, S.wood); P.ball(0.08, s * 0.72, 1.54, D / 2 - 0.12, '#ffd56a'); }); for (var i = 0; i < 6; i++) { var u = (i + 0.5) / 6; P.poly([[-0.1, 0], [0.1, 0], [0, -0.22]], 0.02, [S.cloth, CREAM, S.roof[1]][i % 3], -0.72 + u * 1.44, 1.46 - Math.sin(u * 3.14) * 0.18, D / 2 - 0.12, null, { ink: false, glow: 1.5 }); }
-    [[1.45, 1.3], [1.0, 0.5], [-0.9, 0.1]].forEach(function (f, j) { for (var n = 0; n < 3; n++) P.ball(0.09, f[0] + n * 0.17, 0.12, f[1] + (n % 2) * 0.12, [S.cloth, S.leaf[2], S.goods[1]][(n + j) % 3]); });
-    hides(world, P.mesh(g), 'hamlet-' + def.village, x, z, 2.3, -1.6, 1.6, 2); world.popups.push({ pieces: [{ g: g, delay: 0 }], x: x, z: z, t0: -1, reach: 12, done: false }); g.scale.y = 0.02;
-    world.lampSpots.push({ x: x, y: 2.2, z: z + 0.4, color: S.glow, i: 0.5, d: 7 });
+    var g = new root.THREE.Group(), x = def.x, z = def.z, P = new root.CampaignCity.Card(), S = hamletStyle(def.village);
+    g.position.set(x, 0, z); g.name = 'hamlet'; world.scene.add(g); front(P, def.village);
+    // Solid ground comes in whole tiles, which would stop Bob up to a tile short of the fence: the last stretch is posts.
+    world._solidRect(x - TOWN.half, z - TOWN.back, x + TOWN.half, Math.floor(z + TOWN.front));
+    for (var i = -8; i <= 8; i++) world.circles.push({ x: x + i * 0.47, z: z + TOWN.front - 0.27, r: 0.27 });
+    hides(world, P.mesh(g), 'hamlet-' + def.village, x, z, TOWN.half, -TOWN.back, TOWN.front, 3);
+    world._approaches.push({ x: x, z: z + 1.5, reach: 8, back: 0.2, north: 1.5 });
+    world.popups.push({ pieces: [{ g: g, delay: 0 }], x: x, z: z, t0: -1, reach: 15, done: false }); g.scale.y = 0.02;
+    world.lampSpots.push({ x: x, y: 2.2, z: z + 0.8, color: S.glow, i: 0.8, d: 8 });
   }
 
   /** The Caravan's camp, where the road ends and eight realms' flags fly: the old camp's footprints, as wagons and a big tent. */

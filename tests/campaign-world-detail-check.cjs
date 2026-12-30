@@ -220,7 +220,7 @@ const cases = {
   },
 
   async 'the quest crate is one drawing in both views, where it always was'(b) {
-    const p = await world(b), v = 'dewmoor', quests = [['missing-supplies', 1450, 1850], ['sunleaf-seeds', 1820, 3560], ['ashgrove-ore', 3830, 1960], ['errand']];
+    const p = await world(b), v = 'dewmoor', quests = [['missing-supplies', 1450, 1850], ['sunleaf-seeds', 1980, 3560], ['ashgrove-ore', 3830, 1960], ['errand']];
     const r = await p.evaluate(([quests, v]) => {
       const host = document.createElement('div'); host.style.cssText = 'width:390px;height:844px'; document.body.append(host); const m = new CampaignAdventureMap(() => {}, () => {}), home = CampaignRooms.villages.find(q => q.id === v);
       return quests.map(([id, x = home.x - 160, y = home.y + 148]) => {

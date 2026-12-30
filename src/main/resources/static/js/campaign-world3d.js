@@ -290,6 +290,8 @@
         sky: '#c3bfd0', fog: '#cdc9d8', sun: '#f6f0ff', sunI: 0.66, hemiS: '#ebe9f6', hemiG: '#706880', hemiI: 0.62, lampI: 0.6,
         leaf: ['#8f9a88', '#a5ae9a', '#76826f', '#b5b3a6'], trunk: '#6b6470', water: ['#8fa4ac', '#a2b5bb', '#bccacd', '#7c929b'], grade: [1, 1, 1.02], night: 0.35, edge: 'tree' } }
   };
+  // An ice hamlet lies in the same bright snow as the road outside it, not in the dusk of the frozen caves.
+  LOOK.snowbound = Object.assign({}, LOOK.frost, { grass: ['#eaf2fa', '#dfeaf5', '#f4f9fd', '#d3e1ef'], sand: ['#d9e5f1', '#cddcea', '#e4edf6', '#c2d3e4'], sunI: 0.85, hemiG: '#9fb4cf', hemiI: 0.72, lampI: 0.2, night: 0 });
   Object.keys(CITY_PALETTES).forEach(function (element) {
     var C = CITY_PALETTES[element];
     LOOK[element + 'City'] = Object.assign({}, LOOK[C.base], {
@@ -1130,7 +1132,8 @@
     this.sunOff = V3(-8, 18, -6);
 
     this.solid = new Uint8Array(mapW * mapH); this.built = new Uint8Array(mapW * mapH);
-    this._approaches = [];   // city gates the camera draws back for
+    this._approaches = [];   // city and hamlet gates the camera draws back for
+    this._hamlet = false;   // inside a hamlet, whose whole green the camera frames
     this.circles = [];
     this.buildings = [];
     this.npcHotspots = [];
@@ -3868,15 +3871,7 @@
     var spurs = [];   // these run slantwise, so they need a second tile's width or the soft ground breaks them into scraps
     ex.pois.forEach(function (o) {
       if (o.kind !== 'hamlet') return;
-      var door = [o.x, o.y + 110], to = roadNear(door[0], door[1]);
-      if (!to) return;
-      // A city between the hamlet and that road: go round its wall, or the lane would end behind it.
-      var wall = aprops.filter(function (p) { return p.art === 'gate-landmark' && door[1] < p.y && to[1] > p.y - 320 && Math.abs(to[0] - p.x) < 400 && Math.abs(door[0] - p.x) < 700; })[0];
-      if (wall) {
-        var side = wall.x + (door[0] < wall.x ? -450 : 450), foot = [side, wall.y + 70];
-        spurs.push([door, [side, door[1] + 90]], [[side, door[1] + 90], foot]); door = foot; to = roadNear(foot[0], foot[1]);
-      }
-      spurs.push([door, to]);
+      for (var li = 1; li < o.lane.length; li++) spurs.push([o.lane[li - 1], o.lane[li]].map(function (q) { return [o.x + q[0], o.y + q[1]]; }));
     });
     spurs.forEach(function (s) { paths.push(s); });
     if (city && !area.village && !area.atlas) {
@@ -3948,7 +3943,7 @@
     var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
     ex.meadows = ex.meadows || [];
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
-    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
+    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (area.village && area.palette === 'ice' ? 'snowbound' : AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
     if (area.atlas) {
       var atlas = area.atlas;
@@ -3981,7 +3976,7 @@
         self._solidRect(cx + p.rect[0] / S, bz + p.rect[1] / S, cx + p.rect[2] / S, bz + 0.12);   // drawn with its gate (_cityGate)
       } else if (p.art === 'block') {
         root.CampaignCityScape.block(self, p, S, area.id);
-      } else if (p.art === 'cave-front') {
+      } else if (p.art === 'cave-front' || p.art === 'hamlet-front') {
         return;   // built with the other places above
       } else if (p.art === 'atlas-setpiece') {
         self._atlasSetpiece(p, S, theme);
@@ -4030,7 +4025,8 @@
         self._gate({ id: id, x: cx, z: bz - 0.6, span: Math.max(2.4, tw * 0.6) });
       }
     });
-    if (area.village && root.CampaignWayside) root.CampaignWayside.green(this, area.id, 400 / S, 365 / S);
+    this._hamlet = !!area.village;
+    if (area.village && root.CampaignWayside) root.CampaignWayside.green(this, area.id, area.green[0] / S, area.green[1] / S);
     if (area.walls) this._cityWalls(area.walls, S, area.palette);
     if (area.atlas) {
       var seal = area.atlas.pins.C;
@@ -4106,8 +4102,8 @@
       }
     }
     // Nothing hides a wonder by the road, a gate or a hamlet.
-    var sights = aprops.filter(function (p) { return p.art === 'wayside' || p.art === 'gate-landmark'; }).concat(aactors.filter(function (q) { return !city && !area.village && (q.act === 'realms' || q.villageGate); }).map(function (q) { return { x: q.x, y: q.y - 60 }; }));
-    if (sights.length) trees = trees.filter(function (t) { return !sights.some(function (p) { var dx = t[0] - p.x / S, dz = t[1] - p.y / S, big = p.art !== 'wayside'; if (p.art === 'gate-landmark') return dz < 2 ? Math.abs(dx) < p.w / 2 / S + 1.8 && dz > -9.5 : Math.abs(dx) < 4.6 && dz < 11; return Math.abs(dx) < (big ? 4 : 1.9) && dz > (big ? -2 : -1.2) && dz < (big ? 9 : 4.8); }); });
+    var sights = aprops.filter(function (p) { return p.art === 'wayside' || p.art === 'gate-landmark' || p.art === 'hamlet-front'; }).concat(aactors.filter(function (q) { return !city && !area.village && q.act === 'realms'; }).map(function (q) { return { x: q.x, y: q.y - 60 }; }));
+    if (sights.length) trees = trees.filter(function (t) { return !sights.some(function (p) { var dx = t[0] - p.x / S, dz = t[1] - p.y / S, big = p.art !== 'wayside'; if (p.art === 'hamlet-front') return Math.abs(dx) < 5.4 && dz > -5.2 && dz < 9; if (p.art === 'gate-landmark') return dz < 2 ? Math.abs(dx) < p.w / 2 / S + 1.8 && dz > -9.5 : Math.abs(dx) < 4.6 && dz < 11; return Math.abs(dx) < (big ? 4 : 1.9) && dz > (big ? -2 : -1.2) && dz < (big ? 9 : 4.8); }); });
     // Emberfall wears autumn leaves instead of palms; the same colours feed the forest edge below
     var autumn = area.palette === 'fire';
     if (L.cityId && root.CampaignCity) this.L = Object.assign({}, L, { leaf: root.CampaignCity.STYLE[L.cityId].leaf }, autumn ? { edge: 'tree' } : null);
@@ -4118,7 +4114,7 @@
       var i, p;
       var way = area.atlas && area.atlas.avenue;   // the high street stays clear from kerb to kerb
       for (i = 1; way && i < way.length; i++) if (segDist(px, py, way[i - 1], way[i]) < 92) return false;
-      if (area.village && Math.hypot(px - 400, py - 330) < 170) return false;   // the hamlet's green and the house behind it
+      if (area.village && Math.hypot(px - area.green[0], py - area.green[1] + 35) < 170) return false;   // the hamlet's green and the house behind it
       if (area.atlas && root.CampaignCity && (pad > 20 ? root.CampaignCity.coversSquare((px - area.atlas.pins.C[0]) / S, (py - area.atlas.pins.C[1]) / S) : onSquare(px, py, 0.6))) return false;
       for (i = 0; i < props.length; i++) { p = props[i]; if (px > p.x - p.w / 2 - pad && px < p.x + p.w / 2 + pad && py > p.y - p.h - pad && py < p.y + pad) return false; }
       for (i = 0; i < fillers.length; i++) { p = fillers[i].rect; if (px > p[0] - pad && px < p[2] + pad && py > p[1] - pad && py < p[3] + pad + 30) return false; }
@@ -4191,8 +4187,9 @@
       if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label, sprite: a.sprite, stationary: !!a.roomId }); return; }
       var actorId = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
       if (a.villageGate) {
+        // outside, the name lies on the threshold: higher up it would cover the square behind the gate
         var gate = self._register({ id: actorId, act: a.act, label: a.label, sub: 'Walk through' },
-          [], [x - 0.7, z - 0.4, x + 0.7, z + 0.4, 0.7], [x, z]);
+          [], [x - 0.7, z - 0.4, x + 0.7, z + 0.4, area.village ? 0.7 : -0.4], [x, z]);
         gate.walkIn = true;
         return;
       }
@@ -4311,7 +4308,7 @@
       if (area.spawn) keep.push([area.spawn[0] / S, area.spawn[1] / S, 1.6]);
       if (this._wild) {
         var post = aactors.filter(function (a) { return a.act === 'realms'; })[0];
-        Cover.openLand(this, keep.concat(this.pois.map(function (o) { return [o.x, o.z, 4.4]; })), post ? [post.x / S, post.y / S] : null, this._meadow, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
+        Cover.openLand(this, keep.concat(this.pois.map(function (o) { return [o.x, o.z, o.kind === 'hamlet' ? 5.6 : 4.4]; })), post ? [post.x / S, post.y / S] : null, this._meadow, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
       } else if (gateX != null) {
         var realm = L.cityId || (root.CampaignWayside.HAMLETS[area.id] || {}).style, style = L.cityId ? root.CampaignCity.STYLE[L.cityId] : root.CampaignWayside.hamletStyle(area.id);
         var lawn = area.atlas ? root.CampaignAdventureMap.ATLAS_GROUND[area.id][0] : L.grass[0];
@@ -4994,9 +4991,11 @@
     var portrait = this.camera.aspect < 0.8;
     // A room is framed, not followed: on a phone the camera stops before a side wall or the yard fills the screen.
     if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(this._room.z1 - (portrait ? 5.4 : 5.8), tgt.z)); }
+    // A hamlet is one small place: the camera stands far enough back to hold all of it, and only leans after Bob.
+    if (this._hamlet) { tgt.x = this.mapW / 2 + (px - this.mapW / 2) * (portrait ? 0.3 : 0.6); tgt.z = portrait ? 13.1 + (tgt.z - 13.1) * 0.5 : 11.1 + (tgt.z - 13.1) * 0.25; }
     // At a town's seal a phone looks a little toward the landmark, from a little further off, so both fit. It follows from where Bob stands, never from time, so the
     // picture holds still when he does.
-    var back = 1;
+    var back = this._hamlet ? (portrait ? 1.42 : 1.3) : 1;
     if (this._sealView && portrait) { var sv = this._sealView, near = 1 - smooth(Math.hypot(px - sv.x, pz - sv.z), 1.2, 5); tgt.x += sv.dx * near; tgt.z -= 0.75 * near; back = 1 + 0.17 * near; }
     // Coming up to a city the camera draws back and lifts its eyes, so the whole of it opens up ahead. Also from place, never time.
     this._approaches.forEach(function (a) { var close = 1 - smooth(Math.hypot((px - a.x) * 0.8, pz - a.z), 1.5, a.reach); tgt.z -= a.north * close; back = Math.max(back, 1 + a.back * close); });

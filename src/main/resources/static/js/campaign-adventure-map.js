@@ -609,7 +609,7 @@
         'missing-supplies': [1450, 1850, 'Supply crate', 'crate'],
         'trail-beacon': [2700, 1060, 'Trail beacon', 'waystone'],
         // Chapter 1 side quests (CampaignPlaces.QUESTS): each spot sits beside a hamlet or road Bob passes anyway.
-        'sunleaf-seeds': [1820, 3560, 'Seed sack', 'crate'],
+        'sunleaf-seeds': [1980, 3560, 'Seed sack', 'crate'],
         'pinecrest-lantern': [2790, 980, 'Lantern post', 'waystone'],
         'ashgrove-ore': [3830, 1960, 'Ore crate', 'crate'],
         'rival-watch': [3220, 1230, 'Signal flag', 'waystone']
@@ -661,12 +661,13 @@
         id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, challengerActors(run), wilds, window.CampaignSpots.wellActors(run)),
         ambushes: window.CampaignSpots.ambushes(run), sights: window.CampaignSpots.sights({ id }, run.sights),
         roads: WILD_ROADS,
+        lanes: CampaignRooms.villages.map(v => v.lane.map(([x, y], i, all) => {
+          // drawn over the road, so it stops at the road's edge; the 3D ground merges the two by itself
+          const last = all[i - 1], far = i === all.length - 1 ? 1 - 44 / Math.hypot(x - last[0], y - last[1]) : 1;
+          return far < 1 ? [v.x + last[0] + (x - last[0]) * far, v.y + last[1] + (y - last[1]) * far] : [v.x + x, v.y + y];
+        })),
         props: [
           { ...prop(2500, 4116, 'sanctuary-gate', 322, 150), passage: 52 },
-          ...CampaignRooms.villages.flatMap(village => [
-            { ...prop(village.x - 49, village.y + 26, 'house', 84, 80, true), flatOnly: true },
-            { ...prop(village.x + 50, village.y + 10, 'house', 80, 82, true), flatOnly: true }
-          ]),
           ...window.CampaignWayside.wildProps(CampaignRooms.villages, ROADS, CampaignRooms.doors),
           ...window.CampaignSpots.props(run)
         ]
@@ -1353,7 +1354,7 @@
         CampaignRooms.prop(ctx, p, x, y, null, this.clock);
         return;
       }
-      if (p.art === 'wayside' || p.art === 'cave-front' || p.art === 'gate-landmark') return window.CampaignWayside.flat(ctx, p, x, y);
+      if (p.art === 'wayside' || p.art === 'cave-front' || p.art === 'gate-landmark' || p.art === 'hamlet-front') return window.CampaignWayside.flat(ctx, p, x, y);
       if (p.art === 'won-sign') return this.paintWonSign(ctx, x, y);
       if (p.art === 'element-garden') {
         this.paintProp(ctx, { art: 'fountain', w: p.w, h: 72 }, x, y);
