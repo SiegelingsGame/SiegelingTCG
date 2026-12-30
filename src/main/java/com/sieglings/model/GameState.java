@@ -252,6 +252,19 @@ public class GameState {
         return getSieglingSetupActionsUsed(isPlayer) >= getSieglingSetupActionBudget(isPlayer);
     }
 
+    /**
+     * The opening setup of whoever goes second. Their one action is the Siegeling they summon, so
+     * without this every Strategy and Deception in hand was locked for the whole turn. Those cards
+     * take no action here; energy costs and Deception triggers still apply.
+     */
+    public boolean areActionCardsFree(boolean isPlayer) {
+        return firstTurn
+                && currentPhase == Phase.SETUP
+                && playerTurn == isPlayer
+                && playerGoesFirst != isPlayer
+                && setupTurnsTakenThisRound == 1;
+    }
+
     public boolean hasPlacedSieglingThisTurn(boolean isPlayer) {
         return isSieglingSetupBudgetExhausted(isPlayer);
     }

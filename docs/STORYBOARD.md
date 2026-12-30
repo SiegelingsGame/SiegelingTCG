@@ -133,7 +133,8 @@ The three Siegelings Bob didn't pick go with the Knights of their elements. The 
 City, and the paper scene zooms through the gate into the 2.5D city. The Knights register their teams at
 the Arena before heading home, and Bob can find them around town: Ser Airek at the Arena steps, Pyla at the
 forge, Tweeg at the provisions shop, Glacia by the fountain. Each has a short chat, then leaves. Leaving the
-city sends the rest home.
+city sends the rest home. A new game always starts **inside** the city, just within the south gate, with the optional
+goal "Find the Knights (n/4)" on screen until he leaves or has met all four.
 - Code: beats `depart → arrive`, `enterCityFromPaper()`, `CampaignRun.cityKnights`, `POST /api/campaign/city-knight`, dialogue trees `city-<knight>`.
 - PR: #1387 ✅.
 - 🛠 Optional city visits (1.2 and 1.4). Wren draws the Arena crowd in Sanctuary. Each elemental city has a
@@ -141,10 +142,11 @@ city sends the rest home.
   stay available in free roam and do not advance the main story. See `campaign-dialogue.js` (`households`).
 
 #### 1.3 The rivals on the road 🔶
-The foil is the first one Bob meets: they wait just outside the Sanctuary gate, call him over, and offer his
-first battle, a friendly **Siege** that doubles as the Siege tutorial (the foil coaches it, one tip a round).
+The foil is the first one Bob meets: they wait just outside the Sanctuary gate and stop him **every time he
+leaves**, until he wins. It is his first battle, a friendly **Siege** that doubles as the Siege tutorial (the foil coaches it, one tip a round).
 Winning clears the foil's road post. The other three guard the Wildlands roads to their Knight's realms, each
-with a first-meeting chat and an **Arena** duel. Once Bob has sparred, they tell him squires don't battle like
+with a first-meeting chat and an **Arena** duel, and each stops him every time he passes until beaten; none of these
+talks can be declined. Once Bob has sparred, they tell him squires don't battle like
 that, they settle it in the Arena: the first clue that the foil is different. The foil is warm toward Bob; the
 others needle him.
 - Code: `spar-rival` and `road-rival` actors (`campaign-adventure-map.js`), `spar-<rival>` and `road-<rival>` dialogue trees, `CampaignService.startSpar` (`POST /api/campaign/spar`, `CampaignWildSupport.startSpar`), the coach on the Siege page (`adventure.js renderSparCoach`, `CampaignStory.SPAR_TIPS`), `CampaignContent.ROAD_RIVAL_SQUIRE` / `FOIL_ROAD_BY_STARTER_LAND`.
@@ -314,8 +316,10 @@ The game ends with no more divided kingdoms: one world, and a world to rebuild.
 
 Newest first. One line per change that moves a beat: date, beat, PR, what changed.
 
+- 2026-12-30 · all of Act 1 · #1481 · Everyone Bob can talk to remembers him: new greetings, reactions to cleared caves, beaten squires and won Knights, and questions about what somebody else told him (Pyla and Bram's ladle, Glacia's lantern for Aldous). No beat changed. Lines in `campaign-dialogue-voices.js`.
 | Date | Beat | PR | Change |
 |---|---|---|---|
+| 2026-12-30 | 1.2, 1.3 | #1481 🔶 | A new game starts inside Sanctuary City with the optional goal to find the Knights. The foil's fight at the gate is mandatory on every exit, and the road squires stop Bob on every pass. After a loss at the gate: a rematch, or back inside. |
 | 2026-12-25 | debug | (this PR) 🔶 | Debug jumps (`/campaign?debug=1`) land on the send-off, the Outer Knight's oath, the interrupted knighting, the twelve Lords, Iternity, and the Cosmosis fight, and a later save can jump back. |
 | 2026-12-15 | 1.2, 1.4 | Local 🛠 | Added 13 household conversations, from Wren’s Arena posters to the bells of Mirror Bay, and optional shop, broker and trader visits. |
 | 2026-12-15 | 2.6 | (this PR) 🔶 | Cosmosis and the rival: the hunt with the Outer Knight, the foil's reveal at the Arena at night, and the final fight (the foil with Cosmosis and their element, warded). A win ends Act 2: Iternity and Cosmosis vanish and the sky closes. Debug grant "iternity" skips to the hunt. |

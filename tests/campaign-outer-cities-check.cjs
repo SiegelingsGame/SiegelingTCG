@@ -31,7 +31,7 @@ const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
         page.on('console', m => { if (m.type() === 'error' && !m.text().includes('Failed to load')) console.error(m.text()); });
         page.on('pageerror', err => { errors.push(err.message); console.error(err.stack); });
         const run = { token: 'outer-city-fixture', area, phase: 'WORLD', playerName: 'Squire', gold: 10, level: 1,
-          rooms: ['shop','broker','trader','home'].map(kind => ({ id: area + '-' + kind, area, kind, name: kind, keeper: 'Test' })),
+          rooms: ['shop','broker','trader','home','temple'].map(kind => ({ id: area + '-' + kind, area, kind, name: kind, keeper: 'Test' })),
           starterId: 'sundile', roster: [], story: { sparDone: true }, unlockedLandIds: [area], ralliedLandIds: [area],
           clearedRivalLandIds: [], lands: [], wilds: {}, currentLand: { name: city, templeName: temple, templeNext: 'SIEGE' } };
         await page.addInitScript(({ token, area }) => {
@@ -56,6 +56,7 @@ const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
           const layout = m.area;
           const locked = CampaignAdventureMap.describeArea({ ...run, ralliedLandIds: [] });
           const actors = Object.fromEntries(layout.actors.map(a => [a.act, a]));
+          actors.temple = layout.actors.find(a => a.landmark);   // the landmark is the temple, and its door leads to the hall
           const points = Object.fromEntries(['talk', 'temple', 'woods', 'rival'].map(act => {
             const p = m.actorPosition(actors[act]);
             return [act, [p.x, p.y]];
@@ -97,9 +98,9 @@ const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
             const candidates = act === 'talk' || act === 'rival' ? [points[act], [points[act][0], points[act][1]+32], [points[act][0]-32, points[act][1]+32]] : [points[act]];
             const ok = candidates.some(route);
             reached.push([act, ok, m.near?.act]);
-            if (flat && ok && m.near?.act === act && act !== 'rival') m.tryInteract();
+            if (flat && ok && (m.near?.act === act || act === 'temple' && m.near?.landmark) && act !== 'rival') m.tryInteract();
           }
-          const visits = layout.actors.filter(a => a.act === 'enter-room').map(door => {
+          const visits = layout.actors.filter(a => a.act === 'enter-room' && !a.landmark).map(door => {
             Object.assign(m.player, start);
             const at = m.actorPosition(door);
             const ok = route([at.x, at.y]);
@@ -127,11 +128,12 @@ const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
           const bridges = !!world?.scene.getObjectByName('atlas-bridge-props');
           return { heading: layout.name, active: !!m.hd, roads: JSON.stringify(layout.roads), trees: layout.trees?.length,
             color: world?.L.cityStyle?.banner, kit: !!world?.L.paperHouses, setts: !!world?.L.fineSetts,
-            noTempleBeforeRally: !locked.actors.some(a => a.act === 'temple'),
+            noTempleBeforeRally: locked.actors.find(a => a.landmark).act === 'temple-shut' && !locked.actors.some(a => a.act === 'temple' || a.kind === 'temple'),
             arena: layout.props.filter(p => p.art === 'arena').map(({x,y})=>[x,y]),
             visits, houses: layout.props.filter(p => p.art === 'house' && p.service).map(p => p.service),
             temple: [actors.temple.x, actors.temple.y, actors.temple.label],
             knight: actors.talk.person, rival: actors.rival?.person, cleared: CampaignAdventureMap.describeArea({ ...run, clearedRivalLandIds: [run.area] }).actors.some(a => a.act === 'rival'), gate: [actors.woods.x, actors.woods.y],
+            hall: (h => h.indoor && !!h.hall && h.actors.some(a => a.act === 'temple' && a.altar) && h.actors.some(a => a.act === 'leave-room'))(CampaignAdventureMap.describeArea({ ...run, interior: run.area + '-temple' })), temples: layout.props.filter(p => p.art === 'arena' && p.atlasTemple).length,
             reached, triggered, points, motion: world?._popPending, pins, grid,
             optional, isShut, cacheReachable, start, crest: !!world?.scene.getObjectByName('atlas-crest-'+run.area),
             saved: m.snapshot().player, flatGround, bridges };
@@ -150,7 +152,7 @@ const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
         assert.deepEqual(result.pins.G,c([10,5]),tag+' south entrance');
         assert.deepEqual(result.pins.C,c(cityPin),tag+' original city marker');
         assert.deepEqual(result.pins.D,c(templePin),tag+' original dungeon tile');
-        assert.equal(result.temple[2],temple);
+        assert.equal(result.temple[2],temple); assert(result.hall && result.temples === 1, tag + ' the landmark is the temple, with a hall inside');
         assert.deepEqual(result.isShut,[true,true],tag+' separate gates');
         assert.equal(result.cacheReachable,false,tag+' return cache unreachable');
         assert(result.optional.every(([,open])=>open), tag+' first-visit roads '+JSON.stringify(result.optional));
@@ -158,8 +160,8 @@ const realms = process.argv[2] === 'elder' ? elderRealms : outerRealms;
         assert.equal(result.saved.atlas,1,tag+' new positioning persisted');
         assert(result.noTempleBeforeRally, tag + ' temple still locked');
         assert(result.trees > 0, tag + ' authored trees');
-        assert(result.reached.every(([act,ok,near]) => ok && near === act), tag + ' walkable key routes: ' + JSON.stringify(result));
-        for (const act of ['temple','woods']) assert(result.triggered.includes(act), tag + ' usable ' + act + ': ' + JSON.stringify(result));
+        assert(result.reached.every(([act,ok,near]) => ok && near === (act === 'temple' ? 'enter-room' : act)), tag + ' walkable key routes: ' + JSON.stringify(result));
+        for (const act of ['temple','woods']) assert(result.triggered.includes(act === 'temple' ? 'enter-room' : act), tag + ' usable ' + act + ': ' + JSON.stringify(result));
         if (!flat) {
           assert(result.crest,tag+' unique elemental emblem');
           assert(result.flatGround && result.bridges,tag+' flush ground and separate bridge props');

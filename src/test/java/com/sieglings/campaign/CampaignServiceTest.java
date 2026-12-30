@@ -243,6 +243,40 @@ class CampaignServiceTest {
     }
 
     @Test
+    void everyLandmarkIsATempleHallThatOpensOnceItsKnightIsBeaten() {
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        for (var land : CampaignContent.elementalLands()) {
+            String hall = land.id() + "-temple";
+            assertEquals("temple", CampaignPlaces.room(hall).kind());
+            assertEquals(CampaignContent.templeName(land.id(), land.name()), CampaignPlaces.room(hall).name());
+            run.unlockedLandIds.add(land.id());
+            campaign.enterLand(run.token, land.id());
+            assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, hall), land.id() + " is sealed");
+            assertNull(run.interior);
+            run.ralliedLandIds.add(land.id());
+            campaign.visitRoom(run.token, hall);
+            assertEquals(hall, run.interior);
+            campaign.visitRoom(run.token, null);
+            assertEquals(land.id(), run.area);
+        }
+        assertNull(CampaignPlaces.room("sanctuary-temple"));
+    }
+
+    @Test
+    void aTempleTrialStartsAtTheAltarAndLeavesBobInTheHall() {
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        run.unlockedLandIds.add("fire");
+        campaign.enterLand(run.token, "fire");
+        run.ralliedLandIds.add("fire");
+        campaign.visitRoom(run.token, "fire-temple");
+        assertEquals("SIEGE", CampaignService.templeNext(run, com.sieglings.adventure.SiegeLand.byId("fire")));
+        when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        campaign.startTempleSiege(run.token);
+        assertEquals("fire", run.pendingTempleLandId);
+        assertEquals("fire-temple", run.interior);
+    }
+
+    @Test
     void brokerAndTraderCheckTheLocationQuoteAndBagBeforeRecruitingOnce() {
         var card = (com.sieglings.model.SieglingCard) cardDefs.findCardCopy("cacty").orElseThrow();
         card.setElement(com.sieglings.model.enums.Element.EARTH);
@@ -331,16 +365,229 @@ class CampaignServiceTest {
         assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "hollow-gaze-a"));
     }
 
+    /** Springs a raider's Siege where Bob is and ends it. */
+    private void raiderSiege(CampaignRun run, String point, boolean won) {
+        lenient().when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        lenient().when(wildSupport.isOver(run.token)).thenReturn(false);
+        campaign.startRaider(run.token, point);
+        assertEquals(CampaignRun.Phase.WILD_BATTLE, run.phase);
+        lenient().when(wildSupport.isOver(run.token)).thenReturn(true);
+        lenient().when(wildSupport.won(run.token)).thenReturn(won);
+        campaign.finishWild(run.token);
+        assertNull(run.pendingAmbushPoint);
+    }
+
     @Test
-    void caveAmbushNeedsTheCaveAndStopsOnceTheRaiderIsBeaten() {
+    void aCaveRaiderCanBeFoughtAgainAndAgainForLess() {
         CampaignRun run = campaign.start(null, "sundile", "Test Squire");
         assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
+        run.outerKnightId = "outer-knight";   // sworn in: the caves are his training now
+        run.squireSworn = true;
         campaign.setArea(run.token, "wildlands");
-        // Out on the open Wildlands a raider may spring too (one who wants an Arena duel); a beaten cave's may not.
+        campaign.visitRoom(run.token, "cinder-maw");
+
+        int gold = run.gold;
+        raiderSiege(run, null, false);
+        assertEquals(gold, run.gold, "a loss pays nothing");
+        assertTrue(run.ambushCleared.isEmpty(), "and clears nothing");
+
+        raiderSiege(run, null, true);
+        assertEquals(gold + 20, run.gold);
+        assertEquals(Set.of("cinder-maw"), run.ambushCleared);
+        assertTrue(run.lastMessage.contains("Training: 1/2"), run.lastMessage);
+        gold = run.gold;
+        int xp = run.xp;
+
+        raiderSiege(run, null, true);
+        assertEquals(gold + CampaignService.REPEAT_RAIDER_GOLD, run.gold);
+        assertEquals(xp + CampaignService.REPEAT_RAIDER_XP, run.xp);
+        assertEquals(1, run.ambushCleared.size(), "the same cave is one cave of training");
+        assertFalse(run.lastMessage.contains("Training"), run.lastMessage);
+        assertEquals("TRAINING", story(run).get("outerNext"));
+
+        campaign.visitRoom(run.token, null);
+        campaign.visitRoom(run.token, "frozen-gullet");
+        raiderSiege(run, null, true);
+        assertEquals(2, run.ambushCleared.size());
+        assertEquals("SIEGE", story(run).get("outerNext"), "two different caves open the Outer trials");
+    }
+
+    @Test
+    void raidersInAHovelPayInFullOnceAndAreNoTraining() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        run.outerKnightId = "outer-knight";
+        run.squireSworn = true;
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "trapper-hovel");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startWild(run.token), "raiders live here, not Siegelings");
+
+        int gold = run.gold;
+        raiderSiege(run, null, true);
+        int first = run.gold - gold;
+        assertTrue(first > CampaignService.REPEAT_RAIDER_GOLD, "the first win pays as a camp does");
+        assertEquals(Set.of("trapper-hovel"), run.ambushPointsBeaten);
+        assertTrue(run.ambushCleared.isEmpty(), "a hovel is not one of the training caves");
+        gold = run.gold;
+        raiderSiege(run, null, true);
+        assertEquals(gold + CampaignService.REPEAT_RAIDER_GOLD, run.gold);
+
+        gold = run.gold;
+        campaign.lootChest(run.token, "trapper-hovel-a");
+        assertEquals(gold + 18, run.gold);
+        assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "trapper-hovel-a"));
+    }
+
+    @Test
+    void aNestHovelHasWildSiegelingsAndNoRaiders() {
+        CampaignRun run = campaign.start(null, "sundile", "Test Squire");
+        campaign.setArea(run.token, "wildlands");
+        campaign.visitRoom(run.token, "goatherd-hovel");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+        assertTrue(((Map<?, ?>) campaign.runView(run).get("wilds")).containsKey("cave"));
+        assertFalse(run.visitedAreas.contains("goatherd-hovel"), "it has no map of its own");
+    }
+
+    @Test
+    void aCaveRaidersArenaRematchPaysLessToo() {
+        CampaignRun run = runWith();
+        campaign.setArea(run.token, "wildlands");
         campaign.visitRoom(run.token, "cinder-maw");
         run.ambushCleared.add("cinder-maw");
-        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush"));
-        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token));
+        when(gameService.newCampaignGame(any(), any(), any(), eq(false), eq(true), eq(0)))
+                .thenReturn(new GameService.SoloHandle("battle-1", null));
+        int gold = run.gold, xp = run.xp;
+        campaign.startArena(run.token, "ambush");
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals(gold + CampaignService.REPEAT_RAIDER_GOLD, run.gold);
+        assertEquals(xp + CampaignService.REPEAT_RAIDER_XP, run.xp);
+        assertEquals(1, run.ambushCleared.size());
+    }
+
+    @Test
+    void raiderCampsPayInFullOnceAndNeverCountAsTraining() {
+        CampaignRun run = runWith();
+        run.outerKnightId = "outer-knight";   // sworn in: the caves are his training now
+        run.squireSworn = true;
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token, "camp-maw"), "not in the city");
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token, "camp-nowhere"));
+        assertThrows(IllegalArgumentException.class, () -> campaign.startArena(run.token, "ambush", null, null, null, null, "camp-nowhere"));
+
+        int gold = run.gold, items = run.items.size();
+        raiderSiege(run, "camp-maw", true);
+        assertEquals(gold + 20, run.gold);
+        assertEquals(items + 1, run.items.size(), "the first win always leaves an item");
+        raiderSiege(run, "camp-maw", true);
+        assertEquals(gold + 20 + CampaignService.REPEAT_RAIDER_GOLD, run.gold);
+
+        // The other way to fight shares the post: beaten by Siege, its Arena duel is a repeat.
+        when(gameService.newCampaignGame(any(), any(), any(), eq(false), eq(true), eq(0)))
+                .thenReturn(new GameService.SoloHandle("battle-1", null));
+        campaign.startArena(run.token, "ambush", null, null, null, null, "camp-maw");
+        assertEquals("fire", run.pendingArenaLandId, "the camp's own element, whatever Bob has opened");
+        assertEquals("camp-maw", run.pendingAmbushPoint);
+        finishBattle(run, true);
+        campaign.view(run.token);
+        assertEquals(gold + 20 + 2 * CampaignService.REPEAT_RAIDER_GOLD, run.gold);
+
+        for (String point : CampaignPlaces.ambushPoints()) raiderSiege(run, point, true);
+        assertEquals(CampaignPlaces.ambushPoints(), Set.copyOf(run.ambushPointsBeaten));
+        assertTrue(run.ambushCleared.isEmpty());
+        assertEquals("TRAINING", story(run).get("outerNext"), "camps never open the Outer trials");
+        campaign.visitRoom(run.token, "cinder-maw");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startRaider(run.token, "camp-maw"), "nor from inside a cave");
+    }
+
+    private void wellFight(CampaignRun run, String well, boolean won) {
+        when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(new com.sieglings.model.TrainerCard()));
+        lenient().when(wildSupport.start(any(), any(), any(), any(), any(), any()))
+                .thenReturn(new CampaignWildSupport.StartResult("sundile", "Sundile"));
+        lenient().when(wildSupport.isOver(run.token)).thenReturn(false);
+        campaign.startWell(run.token, well);
+        assertEquals(well, run.pendingWell);
+        lenient().when(wildSupport.isOver(run.token)).thenReturn(true);
+        lenient().when(wildSupport.won(run.token)).thenReturn(won);
+        campaign.finishWild(run.token);
+        assertNull(run.pendingWell);
+    }
+
+    @Test
+    void aWellWakesOnceAndAWholeRegionLeavesAnItem() {
+        CampaignRun run = runWith();
+        assertThrows(IllegalArgumentException.class, () -> campaign.startWell(run.token, "well-ice-1"), "wells stand in the Wildlands");
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startWell(run.token, "well-moon-1"));
+        campaign.visitRoom(run.token, "cinder-maw");
+        assertThrows(IllegalArgumentException.class, () -> campaign.startWell(run.token, "well-ice-1"), "not from inside a cave");
+        campaign.visitRoom(run.token, null);
+
+        int gold = run.gold;
+        wellFight(run, "well-ice-1", false);
+        assertTrue(run.wells.isEmpty());
+        assertEquals(gold, run.gold);
+        verify(wildSupport).start(eq(run.token), any(), any(), eq(com.sieglings.adventure.SiegeLand.byId("ice")), any(), eq(null));
+
+        wellFight(run, "well-ice-1", true);
+        assertEquals(Set.of("well-ice-1"), run.wells);
+        assertEquals(gold + 5 + 15, run.gold);
+        assertFalse(run.lastMessage.contains("Every well"), run.lastMessage);
+        gold = run.gold;
+        wellFight(run, "well-ice-1", true);
+        assertEquals(gold + 5, run.gold, "an awake well pays like any wild fight");
+
+        wellFight(run, "well-ice-2", true);
+        assertTrue(run.lastMessage.contains("Every well of this land"), run.lastMessage);
+        assertTrue(run.items.contains("ironbark-plate"));
+    }
+
+    @Test
+    void sightsPayOnceAndOnlyWhereTheyStand() {
+        CampaignRun run = runWith();
+        int gold = run.gold;
+        campaign.findSights(run.token, List.of("fallen-arch"));
+        assertEquals(gold, run.gold, "not from the city");
+        campaign.setArea(run.token, "wildlands");
+        campaign.findSights(run.token, List.of("fallen-arch", "fallen-arch", "kiln-3720", "fire-t", "nonsense"));
+        assertEquals(gold + 2 * CampaignPlaces.SIGHT_GOLD, run.gold);
+        assertEquals(Set.of("fallen-arch", "kiln-3720"), run.sights);
+        campaign.findSights(run.token, List.of("fallen-arch"));
+        assertEquals(gold + 2 * CampaignPlaces.SIGHT_GOLD, run.gold);
+        assertTrue(CampaignPlaces.isSight("fire", "fire-t"));
+        assertFalse(CampaignPlaces.isSight("ice", "fire-t"));
+        assertFalse(CampaignPlaces.isSight("fire", "fire-g"));
+    }
+
+    @Test
+    void everyRealmCityHasOnePracticeRingThatPaysOnce() {
+        CampaignRun run = runWith();
+        run.sparDone = true;
+        assertNull(CampaignChallengers.ringView(run), "none in Sanctuary City");
+        for (var land : CampaignContent.elementalLands()) {
+            run.area = land.id();
+            assertEquals(land.id() + "-ring", CampaignChallengers.ringView(run).get("id"));
+        }
+        run.area = "fire";
+        assertThrows(IllegalArgumentException.class, () -> CampaignChallengers.require("ice-ring", run));
+        assertEquals("fire", CampaignChallengers.require("fire-ring", run).area());
+        assertNull(CampaignChallengers.forId("nowhere-ring"));
+    }
+
+    @Test
+    void savesFromBeforeTheCampsAndWellsLoadWithNoneOfThem() throws Exception {
+        var json = new com.fasterxml.jackson.databind.ObjectMapper()
+                .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        CampaignRun run = runWith();
+        run.ambushCleared.add("cinder-maw");
+        var tree = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(run);
+        for (String field : List.of("ambushPointsBeaten", "wells", "sights", "pendingAmbushPoint", "pendingWell")) {
+            assertTrue(tree.has(field), field + " is saved");
+            tree.remove(field);
+        }
+        CampaignRun old = json.treeToValue(tree, CampaignRun.class);
+        assertEquals(Set.of("cinder-maw"), old.ambushCleared);
+        assertTrue(old.ambushPointsBeaten.isEmpty() && old.wells.isEmpty() && old.sights.isEmpty());
+        assertEquals(List.of(), campaign.runView(old).get("wells"));
     }
 
     @Test

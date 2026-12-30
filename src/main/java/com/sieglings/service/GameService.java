@@ -812,7 +812,8 @@ public class GameService {
             state.log("Player 1 cannot play Strategies or Deceptions on turn 1.");
             return state;
         }
-        if (state.isSieglingSetupBudgetExhausted(isPlayerSide)) {
+        boolean free = state.areActionCardsFree(isPlayerSide);
+        if (!free && state.isSieglingSetupBudgetExhausted(isPlayerSide)) {
             state.log("No setup actions left this turn. End the turn to continue.");
             return state;
         }
@@ -848,7 +849,7 @@ public class GameService {
             state.log(sideName(state, isPlayerSide) + " casts " + spell.getName() + "!");
             // Spend energy from pool instead of recalculating (pool restores at next phase)
             energyService.spendEnergy(state, isPlayerSide, spell.getCostElement(), spell.getCostAmount());
-            state.recordSieglingSetupActionConsumed(isPlayerSide);
+            if (!free) state.recordSieglingSetupActionConsumed(isPlayerSide);
         } else if (card instanceof TrapCard trap) {
             if (!energyService.canTriggerTrap(state, isPlayerSide, trap)) {
                 state.log("Opponent bucket does not meet the trigger for " + trap.getName() + "!");
@@ -877,7 +878,7 @@ public class GameService {
             actor.incrementTrapsSprungThisMatch();
             state.log(sideName(state, isPlayerSide) + " springs Deception " + trap.getName() + "!");
             // A trap's number is a trigger read off the opponent (canTriggerTrap), so nobody pays it.
-            state.recordSieglingSetupActionConsumed(isPlayerSide);
+            if (!free) state.recordSieglingSetupActionConsumed(isPlayerSide);
         } else {
             state.log("Strategy or deception not found in hand!");
             return state;

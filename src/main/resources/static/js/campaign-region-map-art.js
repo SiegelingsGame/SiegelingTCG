@@ -258,8 +258,9 @@
     sanctuary: { tall: { arena: [.5, .40], broker: [.22, .42], trader: [.78, .42], provisions: [.2, .62], forge: [.8, .62], home: [.29, .80], lodge: [.71, .80], gate: [.5, .93] },
       wide: { arena: [.49, .551], broker: [.253, .175], trader: [.9, .219], provisions: [.323, .784], forge: [.685, .54], home: [.1, .95], lodge: [.837, .699], gate: [.497, .95] } }
   };
-  var PRINT = { temple: [94, 100], knight: [112, 170], arena: [142, 146], gate: [72, 60], shop: [64, 52], broker: [58, 54], trader: [62, 44], home: [56, 46], rival: [30, 40], blank: [48, 38], landmark: [112, 170], provisions: [58, 52], forge: [58, 60], lodge: [62, 62], sign: [40, 44], cave: [46, 34], caravan: [60, 44], village: [30, 24] };
+  var PRINT = { temple: [112, 142], knight: [48, 50], arena: [142, 146], gate: [72, 60], shop: [64, 52], broker: [58, 54], trader: [62, 44], home: [56, 46], rival: [30, 40], blank: [48, 38], landmark: [112, 142], provisions: [58, 52], forge: [58, 60], lodge: [62, 62], sign: [40, 44], cave: [46, 34], caravan: [60, 44], village: [30, 24] };
   function footprint(id, kind) { return id === 'sanctuary' && kind === 'gate' ? [88, 78] : PRINT[kind] || [50, 50]; }
+  var TOWNS_ARE_WHOLE = { fire: 1, ice: 1, wind: 1, earth: 1 };   // the core pages set the temple in scenery of its own, away from the square
   function seeds(id, shape) { var s = SEEDS[id] || {}; return s[shape] || s.tall || {}; }
   function palette(id) { var s = Book.STOCK[id] || Book.STOCK.wildlands; return [mix(s[1], '#fff3d6', .5), mix(s[2], s[3], .3), mix(s[2], INK, .1), s[3]]; }
 
@@ -488,7 +489,7 @@
     });
     g.restore();
   }
-  function boxes(M) { return Object.keys(M.at).map(function (k) { var a = M.at[k], hero = a.kind === 'knight' || a.kind === 'landmark'; return { x: a.x - a.bw / 2 - 2, y: a.y - a.up - (hero ? 0 : 2), w: a.bw + 4, h: a.up + a.down + 5 }; }); }
+  function boxes(M) { return Object.keys(M.at).map(function (k) { var a = M.at[k], hero = a.kind === 'temple' || a.kind === 'landmark'; return { x: a.x - a.bw / 2 - 2, y: a.y - a.up - (hero ? 0 : 2), w: a.bw + 4, h: a.up + a.down + 5 }; }); }
   function clear(M, x, y, w, h, list) { return !list.some(function (z) { return x + w / 2 > z.x && x - w / 2 < z.x + z.w && y > z.y && y - h < z.y + z.h; }); }
 
   /** Woods and hedges wherever nothing needs the room, back to front. */
@@ -579,7 +580,9 @@
   }
   /** Pages drawn in another file: { kit, seeds, ground, extras, busy }. busy(M) is the sea its moving paper needs. */
   var REALMS = {};
-  function realm(id, page) { REALMS[id] = page; SEEDS[id] = page.seeds; api.finished[id] = 1; }
+  /** A realm's landmark is its temple, so where the page set its landmark the temple goes, and its Knight stands just before it. */
+  function together(s) { if (!s || !s.knight) return s; var c = Object.assign({}, s), k = s.knight; c.temple = [k[0], Math.max(.2, k[1] - .07)]; c.knight = [k[0], Math.min(.86, k[1] + .06)]; return c; }
+  function realm(id, page) { REALMS[id] = page; SEEDS[id] = TOWNS_ARE_WHOLE[id] ? page.seeds : { tall: together(page.seeds.tall), wide: together(page.seeds.wide) }; api.finished[id] = 1; }
   var GROUND = {
     plain: function (g, M, dpr) {
       var s = Book.STOCK[M.id], land = { pts: M.land, c: M.c }, skin = ['#a9794a', '#e6bd82', 'rgba(150,98,52,.55)', mix(s[1], '#e6bd82', .5)], a = M.at.knight || M.at.temple;
@@ -664,16 +667,15 @@
     function add(key, kind, x, y, box, draw, o) { list.push(Object.assign({ key: key, spot: key, kind: kind, x: x, y: y, box: box, size: [box[2] - box[0], -box[1]], draw: draw, wait: K.clamp((foot - y) / b.h, 0, 1) }, o || {})); }
     M.list.forEach(function (p) {
       var a = M.at[p.key], f = footprint(id, p.kind), box = [-f[0] / 2 - 9, -f[1] - 14, f[0] / 2 + 9, 14], lit = M.won || id === 'sanctuary';
-      if (p.kind === 'knight' || p.kind === 'landmark') {
-        var w = 138 * k, hy = a.y - 33 * k;
+      if (p.kind === 'temple' || p.kind === 'landmark') {   // the landmark is the temple
+        var w = 138 * k, hy = a.y - 5 * k;
         M.hero = { x: a.x, y: hy, w: w };
-        list.push({ key: 'hero', spot: p.key, hero: true, x: a.x, y: hy, landmark: id, px: 138, size: [138, 136], lit: M.won, wait: .3, after: M.won ? function (g, up) { Book.pieces.banner(g, a.x - w * .4, hy - w * .5, w * .2, P[3], 1); } : null });
-        if (p.kind === 'landmark') return;   // who keeps it is not known from the road
+        list.push({ key: 'hero', spot: p.key, hero: true, x: a.x, y: hy, landmark: id, px: 138, size: [138, 136], lit: M.won, wait: .3, after: M.won ? function (g, up) { Book.pieces.banner(g, a.x - w * .4, hy - w * .5, w * .2, P[3], 1); if (M.sigil) Book.pieces.foil(g, a.x + 40 * k, hy - 30 * k, 11 * k, id); } : null });
+      } else if (p.kind === 'knight') {
         var face = PORTRAIT[id];
         if (face) list.push({ key: 'knight', spot: 'knight', x: a.x, y: a.y + 2 * k, image: face, tall: 47, size: [40, 47], wait: .35 }); else add('knight', 'knight', a.x, a.y, [-24, -50, 24, 8], function (q) { KIT.knight(q, P); }, { lit: M.won });
       } else if (p.kind === 'blank') add(p.key, 'blank', a.x, a.y, [-38, -60, 38, 14], function (q) { KIT.home(q, P); }, { blank: true });
       else if (p.kind === 'sign') { var w = ways(M).filter(function (q) { return q.from === p.key && !q.trail; })[0], z = w.out[Math.min(3, w.out.length - 1)]; add(p.key, 'sign', a.x, a.y, box, function (q) { signpost(q, p.key, Math.atan2(z[1] - w.shore[1], z[0] - w.shore[0])); }, { wait: .5 }); }
-      else if (p.kind === 'temple') add('temple', 'temple', a.x, a.y, [-66, -110, 66, 14], function (q) { (own.temple || KIT.temple)(q, P, p.state); }, { lit: M.won, wait: 1, after: M.sigil ? function (g) { Book.pieces.foil(g, a.x + 34 * k, a.y - 30 * k, 11 * k, id); } : null });
       else if (p.kind === 'arena') { M.hero = { x: a.x, y: a.y, w: 126 * k }; add('arena', 'arena', a.x, a.y, [-80, -150, 80, 18], CITY.arena, { hero: true, lit: true, wait: 1 }); }
       else add(p.key, p.kind, a.x, a.y, id === 'sanctuary' && p.kind === 'gate' ? [-56, -92, 56, 10] : box, function (q) { ((KIT[p.key] ? null : own[p.key]) || own[p.kind] || KIT[p.kind] || KIT.home)(q, P, p.key); }, { lit: lit && p.kind !== 'gate' || M.won });
     });

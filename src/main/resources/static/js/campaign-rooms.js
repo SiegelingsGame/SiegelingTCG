@@ -2,20 +2,42 @@
 (function () {
   'use strict';
 
+  // x, y: the middle of the hamlet on the Wildlands map. lane: from its gate to the nearest road, measured from there. The
+  // gate always faces south, so a hamlet stands north of its road where it can, and its lane goes round it where it cannot.
+  // plan: its street plan inside (PLANS), mirrored when flip is set.
   const villages = [
-    ['dewmoor', 'Dewmoor', 'earth', 2900, 3600, 'retired-ferryman'],
-    ['fernhollow', 'Fernhollow', 'wind', 2000, 3300, 'hill-shepherd'],
-    ['crossgate', 'Crossgate Stop', 'city', 2900, 2350, 'veteran-duelist'],
-    ['windrow', 'Windrow', 'wind', 1750, 1750, 'gale-squire'],
-    ['pinecrest', 'Pinecrest', 'ice', 2900, 780, 'lantern-squire'],
-    ['ashgrove', 'Ashgrove', 'fire', 3700, 1700, 'forge-squire'],
-    ['tinker', 'Tinker Wagons', 'caravan', 1050, 2500, 'road-courier'],
-    ['harrow', 'Harrow Rest', 'city', 3950, 2600, 'ferry-captain'],
-    ['mossbank', 'Mossbank', 'earth', 3300, 2950, 'orchard-keeper'],
-    ['galemoor', 'Galemoor', 'wind', 1100, 1650, 'trail-scout'],
-    ['cinderrest', 'Cinder Rest', 'fire', 4400, 1450, 'veteran-duelist'],
-    ['frostpine', 'Frostpine', 'ice', 1800, 700, 'hill-shepherd']
-  ].map(([id, name, theme, x, y, sprite]) => ({ id, name, theme, x, y, sprite, kind: 'hamlet' }));
+    ['dewmoor', 'Dewmoor', 'earth', 2820, 3560, 'retired-ferryman', [[0, 90], [-40, 140], [-320, 270]], 'arc', 0],
+    ['fernhollow', 'Fernhollow', 'wind', 2170, 3330, 'hill-shepherd', [[0, 90], [40, 140], [345, 260]], 'bend', 1],
+    ['crossgate', 'Crossgate Stop', 'city', 2960, 1750, 'veteran-duelist', [[0, 90], [0, 180], [-20, 313]], 'inn', 0],
+    ['windrow', 'Windrow', 'wind', 1750, 1800, 'gale-squire', [[0, 90], [0, 160], [40, 318]], 'row', 0],
+    ['pinecrest', 'Pinecrest', 'ice', 2800, 740, 'lantern-squire', [[0, 90], [-40, 140], [-290, 250]], 'bend', 0],
+    ['ashgrove', 'Ashgrove', 'fire', 3600, 1760, 'forge-squire', [[0, 90], [0, 190], [40, 380]], 'row', 1],
+    ['tinker', 'Tinker Wagons', 'caravan', 1080, 2420, 'road-courier', [[0, 90], [20, 135], [195, 135], [235, 70], [235, -60], [200, -326]], 'arc', 1],
+    ['harrow', 'Harrow Rest', 'city', 3760, 2540, 'ferry-captain', [[0, 90], [-20, 135], [-195, 135], [-235, 70], [-235, -60], [-210, -414]], 'inn', 1],
+    ['mossbank', 'Mossbank', 'earth', 3300, 2950, 'orchard-keeper', [[0, 90], [0, 170], [-30, 293]], 'row', 0],
+    ['galemoor', 'Galemoor', 'wind', 1120, 1760, 'trail-scout', [[0, 90], [0, 190], [-40, 389]], 'inn', 0],
+    ['cinderrest', 'Cinder Rest', 'fire', 4100, 1830, 'veteran-duelist', [[0, 90], [0, 200], [-30, 367]], 'bend', 1],
+    ['frostpine', 'Frostpine', 'ice', 2160, 720, 'hill-shepherd', [[0, 90], [40, 140], [345, 230]], 'arc', 1]
+  ].map(([id, name, theme, x, y, sprite, lane, plan, flip]) => ({ id, name, theme, x, y, sprite, lane, plan, flip, kind: 'hamlet' }));
+
+  // Street plans for the hamlets' own maps (800 x 640), kept within the ten tiles a phone shows at once. homes[0] is the
+  // keeper's. Nothing tall stands in front of anything Bob can use.
+  const PLANS = {
+    arc: { homes: [[262, 255], [400, 175], [538, 255]], green: [400, 365], fire: [265, 455], stone: [540, 440],
+      trade: [540, 335], sides: [[306, 322], [515, 525]], lamps: [[325, 270], [480, 270]], tub: [325, 535], bench: [310, 480], notice: [488, 225] },
+    bend: { homes: [[270, 215], [420, 170], [548, 300]], green: [385, 375], fire: [262, 335], stone: [540, 440],
+      trade: [505, 262], sides: [[250, 470], [500, 530]], lamps: [[345, 250], [480, 340]], tub: [320, 540], bench: [308, 355], notice: [360, 215] },
+    row: { homes: [[255, 320], [345, 170], [490, 170]], green: [420, 350], fire: [545, 350], stone: [270, 450],
+      trade: [580, 250], sides: [[545, 490], [300, 240]], lamps: [[330, 300], [505, 250]], tub: [320, 540], bench: [508, 400], notice: [413, 215] },
+    inn: { homes: [[400, 180], [260, 290], [540, 290]], green: [400, 375], fire: [262, 445], stone: [540, 450],
+      trade: [482, 232], sides: [[318, 232], [500, 530]], lamps: [[330, 300], [472, 300]], tub: [320, 540], bench: [310, 470], notice: [545, 345] }
+  };
+  /** A hamlet's plan as it stands: mirrored across the lane when it is flipped. */
+  function planOf(village) {
+    const plan = PLANS[village.plan], at = ([x, y]) => [village.flip ? 800 - x : x, y], out = {};
+    Object.keys(plan).forEach(key => { out[key] = Array.isArray(plan[key][0]) ? plan[key].map(at) : at(plan[key]); });
+    return out;
+  }
 
   const doors = {
     provisions: { x: 252, y: 642, name: 'Sunleaf Provisions' },
@@ -26,8 +48,25 @@
     'cinder-maw': { x: 4450, y: 870, name: 'Cinder Maw', area: 'wildlands', cave: true },
     'frozen-gullet': { x: 3100, y: 400, name: 'Frozen Gullet', area: 'wildlands', cave: true },
     mossroot: { x: 4600, y: 2870, name: 'Mossroot Cavern', area: 'wildlands', cave: true },
-    'whisper-hollow': { x: 800, y: 1170, name: 'Whisper Hollow', area: 'wildlands', cave: true }
+    'whisper-hollow': { x: 800, y: 1170, name: 'Whisper Hollow', area: 'wildlands', cave: true },
+    tidewell: { x: 1600, y: 3960, name: 'Tidewell Grotto', area: 'wildlands', cave: true },
+    ironvein: { x: 3280, y: 1520, name: 'Ironvein Dig', area: 'wildlands', cave: true },
+    thunderburrow: { x: 4720, y: 1240, name: 'Thunder Burrow', area: 'wildlands', cave: true },
+    mirefall: { x: 300, y: 3800, name: 'Mirefall Sink', area: 'wildlands', cave: true },
+    dawnlit: { x: 1440, y: 1480, name: 'Dawnlit Hollow', area: 'wildlands', cave: true }
   };
+  // Hovels: one room each, well off the roads. den: who has moved in, raiders or a nest of wild Siegelings of that element.
+  const HOVELS = [
+    ['charcoal-hovel', 'Charcoal Burner’s Hovel', 'fire', 'raiders', 4440, 344],
+    ['trapper-hovel', 'Trapper’s Hovel', 'ice', 'raiders', 1520, 664],
+    ['goatherd-hovel', 'Goatherd’s Hovel', 'wind', 'nest', 1560, 2424],
+    ['woodcutter-hovel', 'Woodcutter’s Hovel', 'earth', 'raiders', 2880, 2544],
+    ['forager-hovel', 'Forager’s Hovel', 'earth', 'nest', 3640, 4024],
+    ['kitemaker-hovel', 'Kitemaker’s Hovel', 'wind', 'raiders', 600, 1664],
+    ['ferryman-hovel', 'Ferryman’s Hovel', 'water', 'nest', 1080, 3224],
+    ['potter-hovel', 'Potter’s Hovel', 'fire', 'nest', 4400, 1504]
+  ];
+  HOVELS.forEach(([id, name, element, den, x, y]) => { doors[id] = { x, y, name, area: 'wildlands', hovel: true, element, den }; });
   villages.forEach(village => {
     doors[village.id] = { x: village.x, y: village.y + 96, name: village.name, area: 'wildlands', village: true };
   });
@@ -36,22 +75,24 @@
     const { id, name, theme, sprite } = village;
     const person = 'v-' + id;
     const keeper = window.CampaignDialogue?.trees[person]?.speaker || 'Village keeper';
+    const plan = planOf(village), [host, second, third] = plan.homes, [gx, gy] = plan.green, [sx, sy] = plan.stone;
     return {
       id, name, village: true, palette: ['ice', 'wind', 'fire'].includes(theme) ? theme : 'wild',
-      width: 800, height: 640, spawn: run.villageSave === id ? [560, 438] : [400, 500],
-      roads: [[[400, 625], [400, 275]], [[200, 365], [600, 365]]],
-      trees: [[90, 225, 1], [685, 196, .9], [92, 490, 1], [715, 542, .9]],
+      width: 800, height: 640, green: plan.green, spawn: run.villageSave === id ? [sx, sy + 27] : [400, 500],
+      // one lane in from the gate to the green, and a path on from there to each door
+      roads: [[[400, 625], [400, 500], [gx, gy]], ...plan.homes.map(([x, y]) => [[gx, gy], [x, y + 40]])],
+      trees: [[90, 225, 1], [715, 180, .9], [92, 490, 1], [715, 542, .9]],
       props: [
-        { x: 185, y: 250, w: 160, h: 165, art: 'house', solid: true, market: true },
-        { x: 590, y: 255, w: 160, h: 155, art: 'house', solid: true },
-        { x: 405, y: 183, w: 150, h: 150, art: 'house', solid: true },
-        { x: 208, y: 438, w: 64, h: 55, art: 'campfire', solid: true }
-      ].concat(window.CampaignWayside.hamletProps(id)),
+        { x: host[0], y: host[1], w: 160, h: 165, art: 'house', solid: true, market: true },
+        { x: second[0], y: second[1], w: 160, h: 155, art: 'house', solid: true },
+        { x: third[0], y: third[1], w: 150, h: 150, art: 'house', solid: true },
+        { x: plan.fire[0], y: plan.fire[1], w: 64, h: 55, art: 'campfire', solid: true }
+      ].concat(window.CampaignWayside.hamletProps(id, plan)),
       actors: [
         { x: 400, y: 581, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
-        { x: 185, y: 298, label: keeper, act: 'villager', person, sprite, roomId: id },
-        { x: 208, y: 469, label: 'Rest by the fire', act: 'village-rest' },
-        { x: 560, y: 411, label: 'Save at the waystone', act: 'village-save' }
+        { x: host[0], y: host[1] + 43, label: keeper, act: 'villager', person, sprite, roomId: id },
+        { x: plan.fire[0], y: plan.fire[1] + 31, label: 'Rest by the fire', act: 'village-rest' },
+        { x: sx, y: sy, label: 'Save at the waystone', act: 'village-save' }
       ]
     };
   }
@@ -61,7 +102,12 @@
     'cinder-maw': { floor: '#4e3a34', rock: '#7a4a3a', glow: '#ff9a4a', glow2: '#ffd070', sky: '#1c0e0a', fog: '#2e1812' },
     'frozen-gullet': { floor: '#5a6c7c', rock: '#8ea6bc', glow: '#a8e8ff', glow2: '#ffffff', sky: '#0e1a26', fog: '#1c2e3e' },
     mossroot: { floor: '#3a4636', rock: '#58704a', glow: '#8aff9a', glow2: '#e8ff8a', sky: '#0c160e', fog: '#16261a' },
-    'whisper-hollow': { floor: '#46385a', rock: '#6c5a88', glow: '#d08aff', glow2: '#ff8ad0', sky: '#160c24', fog: '#261638' }
+    'whisper-hollow': { floor: '#46385a', rock: '#6c5a88', glow: '#d08aff', glow2: '#ff8ad0', sky: '#160c24', fog: '#261638' },
+    tidewell: { floor: '#3c5666', rock: '#4f7f92', glow: '#7ae8ff', glow2: '#ffd9a0', sky: '#0a1c26', fog: '#123040' },
+    ironvein: { floor: '#4a4a50', rock: '#70727c', glow: '#ffb45a', glow2: '#c8dcf0', sky: '#121318', fog: '#1e2028' },
+    thunderburrow: { floor: '#46465e', rock: '#62648a', glow: '#ffe45a', glow2: '#9ab8ff', sky: '#0e1024', fog: '#1a1c38' },
+    mirefall: { floor: '#40462e', rock: '#646c3e', glow: '#c8ff5a', glow2: '#d88aff', sky: '#10140a', fog: '#1c2212' },
+    dawnlit: { floor: '#6a5a3a', rock: '#a08a54', glow: '#ffeca0', glow2: '#ffffff', sky: '#2a2010', fog: '#3a2e18' }
   };
 
   /**
@@ -97,6 +143,7 @@
     spot(156, 446, 84, 50, 'bin'), spot(492, 446, 84, 50, 'bin'), spot(136, 316, 56, 46, 'sack'), spot(536, 238, 34, 34, 'barrel'),
     spot(106, 572, 34, 34, 'plant'), spot(534, 572, 34, 34, 'plant')
   ];
+  const pillarAt = x => spot(x, 154, 36, 34, 'pillar');
   const plans = {
     provisions: { keeper: 'Mira', rug: '#426c57', trim: '#a9bc79', floor: '#80533e', wall: '#d1aa77', props: stock },
     forge: { keeper: 'Smith Rowan', rug: '#884938', trim: '#e2a761', floor: '#5c5054', wall: '#927970',
@@ -123,6 +170,29 @@
       props: [spot(177, 187, 145, 78, 'hearth'), spot(444, 170, 120, 46, 'dresser'), spot(320, 315, 92, 50, 'teaTable'), spot(248, 306, 26, 26, 'stool'), spot(392, 306, 26, 26, 'stool'),
         spot(490, 424, 88, 142, 'bed'), spot(152, 340, 52, 48, 'signature'), spot(152, 470, 54, 50, 'chair'), spot(106, 572, 34, 34, 'plant'), spot(534, 572, 34, 34, 'plant')] }
   };
+  // A realm's Legendary Temple, inside its landmark: a hall twice as deep as a shop. The channels are the element itself, so
+  // Bob keeps to the nave and the two crossings; the altar is where the next trial begins.
+  const HALL = { x0: 2, x1: 14, z0: 3, z1: 21 };
+  const hallProps = [
+    spot(320, 184, 160, 64, 'idol'), spot(320, 262, 152, 48, 'altar'), spot(196, 252, 36, 36, 'brazier'), spot(444, 252, 36, 36, 'brazier'),
+    spot(140, 508, 120, 188, 'channel'), spot(500, 508, 120, 188, 'channel'), spot(140, 764, 120, 188, 'channel'), spot(500, 764, 120, 188, 'channel')
+  ];
+  function templeRoom(run, local) {
+    const land = run.currentLand || {}, next = land.templeNext, steps = land.templeSteps || 4, done = next === 'DONE', step = done || next === 'LEGENDARY' ? steps : Math.min(land.templeStep || 0, steps);
+    const kit = window.CampaignRoomsKit?.KITS[local.area] || { floor: [], wall: [] };
+    const theme = { kind: 'temple', props: hallProps, step, steps, done, seals: Array.from({ length: steps }, (_, i) => 19.1 - i * 10.2 / Math.max(1, steps - 1)),
+      floor: kit.floor[1], wall: kit.wall[1], rug: kit.cloth, trim: kit.trim, crest: local.area, lit: window.CampaignElements?.FLOW[local.area]?.c[0] || kit.cloth };
+    const altar = done ? ['The Sigil is yours', 'The hall is quiet'] : next === 'LEGENDARY' ? [land.legendary?.name || 'The Legendary', 'Final battle']
+      : ['Trial ' + (step + 1) + ' of ' + steps, next === 'SIEGE' ? 'Siege' : 'Arena'];
+    return {
+      id: local.id, realm: local.area, name: local.name, palette: 'city', indoor: true, hall: HALL, theme, width: 640, height: 880, spawn: [320, 748], roads: [], props: hallProps,
+      actors: [
+        { x: 320, y: 798, label: 'Leave ' + local.name, act: 'leave-room', portal: true, entrance: true, kind: 'temple' },
+        { x: 320, y: 300, label: altar[0], sub: altar[1], act: 'temple', altar: true, done }
+      ]
+    };
+  }
+
   const residents = { sanctuary:'lantern-squire', fire:'forge-squire', ice:'retired-ferryman', earth:'orchard-keeper',
     wind:'gale-squire', water:'ferry-captain', metal:'forge-squire', electric:'road-courier', poison:'trail-scout',
     shadow:'lantern-squire', light:'orchard-keeper', psychic:'hill-shepherd', undead:'retired-ferryman' };
@@ -145,8 +215,8 @@
       id, name: door.name, palette: 'city', indoor: true, cave, theme, width: cave.width, height: cave.height,
       spawn: [cave.exit[0], cave.exit[1] - 70], roads: [],
       props: window.CampaignCaves.props({ id, cave, width: cave.width, height: cave.height }),   // drawn by the flat view; the 3D cave builds the same things
-      // A trainer may leap out when the player first reaches the middle chamber, until that cave's raider is beaten
-      ambush: (run.ambushCleared || []).includes(id) ? null : { x: cave.chambers[1][0], y: cave.chambers[1][1], r: 95 },
+      // The raider's post, in the middle chamber: every arrival is a fight, beaten before or not (CampaignSpots.sprung).
+      ambushes: [{ id, x: cave.chambers[1][0], y: cave.chambers[1][1], r: 95, cave: true, beaten: (run.ambushCleared || []).includes(id) }],
       actors: [{ x: cave.exit[0], y: cave.exit[1], label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true }]
         .concat(cave.chests.filter(chest => !chest.opened).map(chest =>
           ({ x: chest.x, y: chest.y + 34, label: 'Treasure chest', act: 'cave-chest', chestId: chest.id, portal: false })))
@@ -159,21 +229,47 @@
     };
   }
 
+  // A hovel's one room. The way from the door to the middle stays clear, and so does the chest's front.
+  const hovelPlan = [
+    spot(196, 187, 130, 78, 'hearth'), spot(490, 424, 88, 142, 'bed'), spot(330, 176, 92, 46, 'crate'), spot(146, 430, 56, 48, 'stack'),
+    spot(118, 556, 34, 34, 'barrel'), spot(160, 566, 48, 40, 'sack'), spot(536, 238, 34, 34, 'barrel'), spot(526, 566, 48, 40, 'sack')
+  ];
+  const CHEST = [446, 196];
+  function hovelRoom(run) {
+    const id = run.interior, door = doors[id], chestId = id + '-a', opened = (run.lootedChests || []).includes(chestId), raiders = door.den === 'raiders';
+    const lit = window.CampaignElements?.FLOW[door.element]?.c || ['#d9a441'];
+    return {
+      id, realm: 'hovel', name: door.name, palette: 'city', indoor: true, width: 640, height: 620, spawn: [320, 500], roads: [],
+      theme: { kind: 'hovel', keeper: '', rug: raiders ? '#7a1f2c' : '#a98a52', trim: lit[2] || lit[0], floor: '#6d5138', wall: '#a98a66' },
+      props: hovelPlan.concat({ x: CHEST[0], y: CHEST[1], w: 44, d: 26, art: 'treasure', opened }),
+      // inside: the server knows the place by where Bob is, not by a camp's name
+      ambushes: raiders ? [{ id, x: 320, y: 318, r: 95, inside: true, beaten: (run.ambushPointsBeaten || []).includes(id) }] : [],
+      actors: [{ x: 320, y: 558, label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true, kind: 'hovel' }]
+        .concat(opened ? [] : [{ x: CHEST[0], y: CHEST[1] + 34, label: 'Treasure chest', act: 'cave-chest', chestId, portal: false }])
+        .concat(raiders ? [] : ((run.wilds || {}).cave || []).slice(0, 2).map((card, i) =>
+          ({ x: [250, 380][i], y: [340, 390][i], label: card.name, act: 'wild-foe', card, cardId: card.id, roam: i + 1 })))
+    };
+  }
+
   function room(run) {
     const id = run.interior;
     const village = villages.find(entry => entry.id === id);
     if (village) return villageRoom(run, village);
     if (doors[id] && doors[id].cave) return caveRoom(run);
+    if (doors[id] && doors[id].hovel) return hovelRoom(run);
     const local = (run.rooms || []).find(entry => entry.id === id && entry.kind);
+    if (local?.kind === 'temple') return templeRoom(run, local);
     const home = local?.kind === 'home';
     const theme = local ? { ...cityPlans[local.kind], keeper: local.keeper, kind: local.kind } : plans[id];
     if (!theme) return null;
     // Material colours come from the realm's kit, so the flat room is made of the same stuff as the 3D one.
     const realm = local?.area || 'sanctuary', kit = window.CampaignRoomsKit?.KITS[realm];
-    if (kit && realm !== 'sanctuary') Object.assign(theme, { floor: kit.floor[1], wall: kit.wall[1], rug: kit.cloth, trim: kit.trim });
+    if (kit && realm !== 'sanctuary') Object.assign(theme, { floor: kit.floor[1], wall: kit.wall[1], rug: kit.cloth, trim: kit.trim, lit: window.CampaignElements?.FLOW[realm]?.c[0] });
+    // Where a wall leaves a corner free, the realm's own pillar stands in it. Sanctuary belongs to no element.
+    const props = realm === 'sanctuary' ? theme.props : theme.props.concat(home ? [] : [pillarAt(100)], local.kind === 'trader' ? [] : [pillarAt(540)], spot(256, 584, 28, 26, 'post'), spot(384, 584, 28, 26, 'post'));
     return {
       id, realm, name: local?.name || doors[id].name, palette: 'city', indoor: true, theme, width: 640, height: 620,
-      spawn: [320, 500], roads: [], props: theme.props,
+      spawn: [320, 500], roads: [], props,
       actors: [
         { x: 320, y: 558, label: 'Leave ' + (local?.name || doors[id].name), act: 'leave-room', portal: true, entrance: true, kind: local?.kind },
         { x: 320, y: 343, actorY: 253, label: 'Talk to ' + theme.keeper, act: 'room-keeper',
@@ -187,7 +283,7 @@
 
   /** Whether Bob may not stand at a spot in a room (map px). The one rule for the flat view and the 3D one. */
   function blocked(area, x, y) {
-    if (x < 90 || x > 550 || y < 136 || y > 572) return true;
+    if (x < 90 || x > 550 || y < 136 || y > (area.hall ? area.hall.z1 * 40 - 28 : 572)) return true;
     return area.props.some(p => Math.abs(x - p.x) < p.w / 2 + 8 && y > p.y - p.d && y < p.y + 9);
   }
 
@@ -204,16 +300,26 @@
     ctx.fill();
   }
 
-  function ground(ctx, theme) {
-    fill(ctx, '#28202a', 52, 109, 536, 495);
-    fill(ctx, theme.floor, 62, 114, 516, 472);
-    for (let y = 117, row = 0; y < 585; y += 27, row++) {
+  function ground(ctx, theme, hall) {
+    const deep = hall ? (hall.z1 - 15) * 40 : 0;   // how much further a temple's hall runs than a room
+    fill(ctx, '#28202a', 52, 109, 536, 495 + deep);
+    fill(ctx, theme.floor, 62, 114, 516, 472 + deep);
+    for (let y = 117, row = 0; y < 585 + deep; y += 27, row++) {
       fill(ctx, '#251e2b55', 65, y + 24, 510, 3);
       for (let x = 71 + row % 3 * 28; x < 557; x += 84) {
         fill(ctx, '#2a202749', x, y, 3, 24);
         fill(ctx, '#f9d3a523', x + 6, y + 3, 47, 3);
         fill(ctx, '#36283129', x + 14, y + 14, 29, 3);
       }
+    }
+    if (hall) {
+      fill(ctx, theme.trim, 250, 290, 140, 530); fill(ctx, theme.rug, 257, 290, 126, 530);
+      theme.seals.forEach((z, i) => {   // a seal lights when its trial is won
+        ctx.globalAlpha = i < theme.step ? 1 : i === theme.step ? .7 : .3;
+        window.CampaignEmblems.paint(ctx, 320, z * 40, 36, theme.crest); ctx.globalAlpha = 1;
+      });
+      fill(ctx, '#362528', 265, 794, 110, 48); fill(ctx, '#bf9969', 269, 794, 102, 36); fill(ctx, '#7e5a45', 274, 802, 92, 19);
+      return;
     }
     fill(ctx, '#2c2329', 193, 356, 254, 164);
     fill(ctx, theme.trim, 199, 361, 242, 151);
@@ -233,7 +339,8 @@
     fill(ctx, '#e6bf82', 306, 574, 28, 4);
   }
 
-  function shell(ctx, theme, xAt, yAt) {
+  function shell(ctx, theme, xAt, yAt, hall) {
+    const foot = hall ? hall.z1 * 40 - 36 : 564;
     const left = xAt(62, 114), right = xAt(578, 114), y = yAt(114);
     const rim = '#3a2c37';
     fill(ctx, rim, left - 5, y - 105, right - left + 10, 108);
@@ -253,15 +360,15 @@
     fill(ctx, '#e3bb75', middle - 3, y - 79, 6, 47);
     fill(ctx, '#e3bb75', middle - 31, y - 59, 62, 5);
     const side = (x, end) => polygon(ctx, '#76564b', [
-      [xAt(x, 114), y - 57], [xAt(x, 564), yAt(564) - end],
-      [xAt(x, 564), yAt(564)], [xAt(x, 114), y]
+      [xAt(x, 114), y - 57], [xAt(x, foot), yAt(foot) - end],
+      [xAt(x, foot), yAt(foot)], [xAt(x, 114), y]
     ]);
     side(62, 15);
     side(578, 15);
     polygon(ctx, '#d2a56c', [[left, y - 57], [left + 5, y - 57],
-      [xAt(62, 564) + 5, yAt(564) - 15], [xAt(62, 564), yAt(564) - 15]]);
+      [xAt(62, foot) + 5, yAt(foot) - 15], [xAt(62, foot), yAt(foot) - 15]]);
     polygon(ctx, '#d2a56c', [[right - 5, y - 57], [right, y - 57],
-      [xAt(578, 564), yAt(564) - 15], [xAt(578, 564) - 5, yAt(564) - 15]]);
+      [xAt(578, foot), yAt(foot) - 15], [xAt(578, foot) - 5, yAt(foot) - 15]]);
   }
 
   // PixelForge supplies the looping torch frames and the painted warm light stays on the room plane.
@@ -311,6 +418,14 @@
       fire(ctx, x, y - 4, time, 3);
       return;
     }
+    if (obj.art === 'treasure') {
+      const opened = obj.opened;
+      fill(ctx, dark, x - 25, y - 21, 50, 23); fill(ctx, '#8a5a2b', x - 23, y - 19, 46, 19);
+      fill(ctx, dark, x - 25, y - (opened ? 42 : 36), 50, 17); fill(ctx, '#a8713a', x - 23, y - (opened ? 40 : 34), 46, 14);
+      if (opened) fill(ctx, '#3a2c1a', x - 21, y - 25, 42, 6); else fill(ctx, '#ffe08a', x - 4, y - 24, 8, 10);
+      [-13, 13].forEach(at => fill(ctx, '#d9b24a', x + at - 2, y - (opened ? 19 : 33), 4, opened ? 19 : 33));
+      return;
+    }
     if (obj.art === 'teaTable') {
       fill(ctx, dark, left, y - 40, w, 40);
       fill(ctx, wood, left + 3, y - 37, w - 6, 34);
@@ -340,6 +455,17 @@
       else { fill(ctx, wood, x - 2, y - 84, 4, 72); polygon(ctx, theme.trim, [[x + 2, y - 82], [x + 30, y - 72], [x + 2, y - 60]]); }
       return;
     }
+    if (obj.art === 'channel') {   // the element, low between its rims, with a pillar at either end
+      fill(ctx, dark, left - 3, y - obj.d * .72 - 3, w + 6, obj.d * .72 + 6); fill(ctx, theme.lit, left + 3, y - obj.d * .72 + 3, w - 6, obj.d * .72 - 6);
+      for (let i = 0; i < 6; i++) fill(ctx, '#ffffff55', left + 10 + (i * 37 + Math.floor(time * 6)) % (w - 34), y - 14 - i * obj.d * .11, 24, 3);
+      [y - 8, y - obj.d * .72 + 18].forEach(foot => { const px = x < 320 ? left + w - 20 : left + 20; fill(ctx, dark, px - 11, foot - 76, 22, 78); fill(ctx, theme.trim, px - 9, foot - 74, 18, 74); disc(theme.lit, px, foot - 78, 13, 11); });
+      return;
+    }
+    if (obj.art === 'pillar') { fill(ctx, dark, x - 13, y - 78, 26, 80); fill(ctx, trim, x - 11, y - 76, 22, 76); fill(ctx, cloth, x - 11, y - 46, 22, 9); disc(theme.lit || cloth, x, y - 80, 15, 11); return; }
+    if (obj.art === 'post') { fill(ctx, dark, x - 9, y - 46, 18, 48); fill(ctx, trim, x - 7, y - 44, 14, 44); disc(theme.lit || cloth, x, y - 48, 11, 9); return; }
+    if (obj.art === 'brazier') { fill(ctx, dark, x - 3, y - 30, 6, 32); disc(dark, x, y - 32, 18, 9); disc(trim, x, y - 33, 16, 7); disc(theme.lit, x, y - 44, 9, 14); disc('#fff6d8', x, y - 40, 4, 7); return; }
+    if (obj.art === 'altar') { fill(ctx, dark, left, y - 40, w, 42); fill(ctx, '#d8cbb4', left + 3, y - 37, w - 6, 36); fill(ctx, '#f7ecd4', left - 3, y - 44, w + 6, 10); fill(ctx, cloth, x - 26, y - 44, 52, 40); fill(ctx, trim, x - 26, y - 8, 52, 4); return; }
+    if (obj.art === 'idol') { fill(ctx, dark, left, y - 22, w, 24); fill(ctx, trim, left + 3, y - 20, w - 6, 18); window.CampaignEmblems.paint(ctx, x, y - 78, 54, theme.crest); return; }
     if (obj.art === 'barrel') { fill(ctx, dark, left, y - 40, w, 42); fill(ctx, wood, left + 2, y - 37, w - 4, 36); disc(shine, x, y - 37, w / 2, 7); disc(wood, x, y - 37, w / 2 - 4, 4); fill(ctx, trim, left + 2, y - 22, w - 4, 4); return; }
     if (obj.art === 'plant') { fill(ctx, dark, x - 11, y - 18, 22, 20); fill(ctx, cloth, x - 9, y - 16, 18, 16); [['#4c7a3c', -9, -30, 13], ['#6a9a4a', 8, -32, 13], ['#7fae58', 0, -43, 13]].forEach(l => disc(l[0], x + l[1], y + l[2], l[3])); return; }
     if (obj.art === 'sack') { disc(dark, x - 11, y - 13, 18, 16); disc('#cdb688', x - 11, y - 14, 16, 14); disc(dark, x + 13, y - 10, 14, 13); disc('#dcc79a', x + 13, y - 11, 12, 11); fill(ctx, trim, x - 15, y - 31, 8, 5); return; }

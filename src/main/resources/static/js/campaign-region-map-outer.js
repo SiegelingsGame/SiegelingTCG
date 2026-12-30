@@ -212,7 +212,7 @@
   /** Slag runs from the works to the sea, clear of every street that matters. */
   function slag(M) {
     if (M.slag) return M.slag;
-    var a = M.at.knight, k = M.U, d = a.x < M.c.x ? -1 : 1, from = T.onLand(M, [a.x + d * 60 * k, a.y - 26 * k], 24 * k), to = T.onLand(M, [M.c.x + d * M.book.w * .8, a.y + 150 * k], -7 * M.u);
+    var a = M.at.temple || M.at.landmark, k = M.U, d = a.x < M.c.x ? -1 : 1, from = T.onLand(M, [a.x + d * 60 * k, a.y - 26 * k], 24 * k), to = T.onLand(M, [M.c.x + d * M.book.w * .8, a.y + 150 * k], -7 * M.u);
     return (M.slag = K.spline([from, [from[0] + d * 4 * k, from[1] + 24 * k], [(from[0] * .7 + to[0] * .3), (from[1] + to[1]) / 2], [(from[0] + to[0]) / 2, to[1] - 14 * k], to]));
   }
 
@@ -280,7 +280,7 @@
     busy: function (M) { var s = M.sheet; return [.16, .86].map(function (f) { return { x: s.x + s.w * f - 58 * M.u, y: s.y, w: 116 * M.u, h: 78 * M.u }; }); },
     /** Two storm clouds let down from the top edge on springs of folded paper, and copper wire strung from the mast to the roofs. */
     extras: function (M, list) {
-      var s = M.sheet, u = M.u, k = M.U, z = Math.min(1.35, Math.max(.62, s.w / 390 * .9)) * u, a = M.at, mast = [a.knight.x, a.knight.y - 92 * k];
+      var s = M.sheet, u = M.u, k = M.U, z = Math.min(1.35, Math.max(.62, s.w / 390 * .9)) * u, a = M.at, hall = a.temple || a.landmark, mast = [hall.x, hall.y - 64 * k];
       [[.16, 1], [.86, .84]].forEach(function (q, n) {
         var x = s.x + s.w * q[0], h = 56 * z * q[1], y = s.y + h; if ([-34, 0, 34].some(function (d) { return K.inside(M.land, x + d * z, y + 6 * u); })) { y = s.y + 34 * z; h = 34 * z; if ([-30, 0, 30].some(function (d) { return K.inside(M.land, x + d * z, y + 4 * u); })) return; }
         list.push({ key: 'cloud' + n, edge: true, x: x, y: y, page: [x - 44 * z, s.y, x + 44 * z, y + 12 * z], size: [0, 0], fly: -h, wait: n * .4, order: 1e5, draw: function (g) {

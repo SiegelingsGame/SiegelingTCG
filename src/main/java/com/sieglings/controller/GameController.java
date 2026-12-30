@@ -991,6 +991,7 @@ public class GameController {
         resp.put("enemyCallWells", gs.getExternalSocketActivations(!viewerIsPlayer));
         resp.put("legalPlacements", gameService.getLegalPlacements(gs, viewerIsPlayer));
         resp.put("playerPlacementUsed", gs.isSieglingSetupBudgetExhausted(viewerIsPlayer));
+        resp.put("actionCardsFree", gs.areActionCardsFree(viewerIsPlayer));
         resp.put("setupSieglingActionsUsed", gs.getSieglingSetupActionsUsed(viewerIsPlayer));
         resp.put("setupSieglingActionBudget", gs.getSieglingSetupActionBudget(viewerIsPlayer));
         Map<String, Object> mulligan = new LinkedHashMap<>();

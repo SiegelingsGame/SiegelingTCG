@@ -56,12 +56,13 @@ class CampaignStoryTablesTest {
 
     @Test
     void everyRealmShopSellsItsTownAndItsElementsCave() {
-        Map<String, String> caves = Map.of("fire", "cinder-maw", "ice", "frozen-gullet", "earth", "mossroot", "wind", "whisper-hollow");
+        Map<String, String> caves = Map.of("fire", "cinder-maw", "ice", "frozen-gullet", "earth", "mossroot", "wind", "whisper-hollow",
+                "water", "tidewell", "metal", "ironvein", "electric", "thunderburrow", "poison", "mirefall", "light", "dawnlit");
         for (String land : "fire ice earth wind water metal electric poison shadow undead psychic light".split(" ")) {
             List<CampaignPlaces.MapStock> maps = CampaignPlaces.maps(land + "-shop");
             assertEquals(new CampaignPlaces.MapStock(land, 10), maps.get(0));
             assertEquals(caves.containsKey(land) ? List.of(new CampaignPlaces.MapStock(caves.get(land), 15)) : List.of(), maps.subList(1, maps.size()), land);
-            if (caves.containsKey(land)) assertEquals(land, CampaignPlaces.caveLand(caves.get(land)));
+            if (caves.containsKey(land)) assertEquals(land, CampaignPlaces.denLand(caves.get(land)));
         }
         assertEquals(List.of(new CampaignPlaces.MapStock("sanctuary", 10), new CampaignPlaces.MapStock("wildlands", 25),
                 new CampaignPlaces.MapStock("hollow-gaze", 15)), CampaignPlaces.maps("provisions"));

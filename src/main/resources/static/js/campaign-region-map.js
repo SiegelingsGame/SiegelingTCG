@@ -62,7 +62,8 @@
         if (a.act === 'travel') sign(a.landId, a.label, rival[a.landId] && !row(run.lands, a.landId).rivalCleared ? rival[a.landId] + ' waits on this road.' : 'Over the bridge to ' + a.label + '.', a.x, a.y);
         else if (a.act === 'exit') sign('sanctuary', a.label, 'Over the bridge to the city’s south gate.', a.x, a.y);
         else if (a.act === 'realms') add('caravan', 'caravan', a.label, 'Caravan', 'Roads to the far realms start here.', a.x, a.y);
-        else if (a.act === 'enter-room') { var v = !!a.villageGate; add(a.roomId, v ? 'village' : 'cave', a.label, v ? 'Hamlet' : 'Cave', v ? 'A fire to rest by and a waystone to save at.' : 'Dark inside, with chests for the brave.', a.x, a.y); }
+        else if (a.act === 'enter-room') { if (window.CampaignRooms.doors[a.roomId].hovel) return;   // too small for this page; the local map has them
+          var v = !!a.villageGate; add(a.roomId, v ? 'village' : 'cave', a.label, v ? 'Hamlet' : 'Cave', v ? 'A fire to rest by and a waystone to save at.' : 'Dark inside, with chests for the brave.', a.x, a.y); }
       });
       out.area = A; return out;
     }
@@ -103,14 +104,14 @@
   var FILLS = { water: 1, electric: 1, metal: 1, poison: 1, light: 1, shadow: 1, psychic: 1, undead: 1 };
   /** Has Bob bought this place's own map? The server keeps the list; older runs come without one. */
   function mapBought(run, id) { return ((run && run.maps) || []).indexOf(id) >= 0; }
-  /** How much of an open page is printed: 'open' (coast, landmark, gate), 'visited' (all but the temple) or 'full'. */
+  /** How much of an open page is printed: 'open' (coast, landmark, gate), 'visited' (all, but not that the landmark is a temple) or 'full'. */
   function stage(run, id, visited) { return !FILLS[id] || rallied(run, id) || api.mapBought(run, id) ? 'full' : visited || run.area === id || row(run.lands, id).rivalCleared ? 'visited' : 'open'; }
-  function hidden(p, step) { return step === 'open' ? p.kind !== 'gate' && p.kind !== 'landmark' : step === 'visited' && p.kind === 'temple'; }
+  function hidden(p, step) { return step === 'open' && p.kind !== 'gate'; }
   /** The table as this step prints it. From the road only the landmark is known, and that it stands in this place. */
   function printed(real, step, name) {
     var list = real.map(function (p, n) {
-      if (step === 'open' && p.kind === 'knight') return { key: 'landmark', kind: 'landmark', name: name, what: 'Seen from the road', line: 'The rest fills in when Bob has been here.', x: p.x, y: p.y, state: '' };
-      return hidden(p, step) ? unprinted(p, n, step === 'visited' ? 'It fills in when the realm is rallied.' : '') : p;
+      if (step !== 'full' && p.kind === 'temple') return { key: 'landmark', kind: 'landmark', name: name, what: step === 'open' ? 'Seen from the road' : 'The town’s landmark', line: step === 'open' ? 'The rest fills in when Bob has been here.' : 'Its doors are shut for now.', x: p.x, y: p.y, state: '' };
+      return hidden(p, step) ? unprinted(p, n) : p;
     });
     list.area = real.area; return list;
   }

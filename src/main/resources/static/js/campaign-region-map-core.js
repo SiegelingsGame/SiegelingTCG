@@ -345,7 +345,7 @@
     if (M.isles) return M.isles;
     var k = M.U, b = M.book, list = [], S = T.streets(M), A = M.list.area, W = T.warp(M), taken = T.boxes(M);
     function isle(x, y, rx, ry, key) { var q = { key: key, x: x, y: y, rx: rx, ry: ry, pts: crag(T.blob(x, y, rx, ry, x * .3 + y, 34), 1, .05, x) }; list.push(q); return q; }
-    M.list.forEach(function (p) { var a = M.at[p.key], r = { temple: [66, 24], knight: [78, 28], gate: [46, 16] }[p.kind] || [43, 18]; isle(a.x, a.y - (p.kind === 'knight' ? 13 : 5) * k, r[0] * k, r[1] * k, p.key); });
+    M.list.forEach(function (p) { var a = M.at[p.key], r = { temple: [78, 28], knight: [48, 20], gate: [46, 16] }[p.kind] || [43, 18]; isle(a.x, a.y - (p.kind === 'temple' ? 10 : 5) * k, r[0] * k, r[1] * k, p.key); });
     function over(x, y, out) { return list.some(function (q) { return Math.pow((x - q.x) / (q.rx + out), 2) + Math.pow((y - q.y) / (q.ry + out * .6), 2) < 1; }); }
     [A.atlas.pins.T, A.atlas.pins.U].forEach(function (pin, n) { var p = W(pin[0] / A.width, pin[1] / A.height); for (var i = 0; i < 26; i++) { var x = K.clamp(p[0] + Math.cos(i * 2.4) * i * 4 * k, b.x + 32 * k, b.x + b.w - 32 * k), y = K.clamp(p[1] + Math.sin(i * 2.4) * i * 4 * k, b.y + 40 * k, b.y + b.h - 44 * k); if (T.clear(M, x, y + 8 * k, 48 * k, 42 * k, taken) && !over(x, y, 30 * k) && [-24, 24].every(function (d) { return K.inside(M.land, x + d * k, y + 24 * k); })) { isle(x, y, 25 * k, 11 * k, 'ham' + n).homes = true; return; } } });
     return (M.isles = list);
@@ -362,7 +362,7 @@
   }
   Art.realm('wind', {
     kit: GALE,
-    seeds: { tall: { temple: [.285, .275], home: [.80, .245], trader: [.165, .47], broker: [.835, .485], knight: [.555, .72], shop: [.175, .80], gate: [.55, .93] },
+    seeds: { tall: { temple: [.53, .37], home: [.27, .27], trader: [.12, .37], broker: [.86, .32], knight: [.555, .72], shop: [.175, .80], gate: [.55, .93] },
       wide: { temple: [.23, .42], home: [.47, .33], trader: [.145, .70], broker: [.85, .47], knight: [.55, .755], shop: [.335, .83], gate: [.80, .89] } },
     ground: function (g, M, dpr) {
       var b = M.book, u = M.u, k = M.U, c = M.c, land = isles(M);
@@ -394,7 +394,7 @@
       } });
       // Kites on real string, let up from the islands as the page opens.
       (M.wide ? [[.725, .16, 1.15, 0], [.95, .20, .9, 1], [.045, .28, .9, 2], [.665, .60, .8, 1]] : [[.545, .125, 1, 0], [.935, .60, .95, 1], [.065, .625, .8, 2], [.90, .80, .8, 0]]).forEach(function (q, n) {
-        var at = on(M, q[0], q[1]), taken = T.boxes(M), knight = M.at.knight; if (!T.clear(M, at[0], at[1] + 14 * k, 26 * k, 40 * k, taken) || Math.abs(at[0] - knight.x) < 86 * k && at[1] > knight.y - 176 * k && at[1] < knight.y) return;
+        var at = on(M, q[0], q[1]), taken = T.boxes(M), mark = M.at.temple; if (!T.clear(M, at[0], at[1] + 14 * k, 26 * k, 40 * k, taken) || Math.abs(at[0] - mark.x) < 86 * k && at[1] > mark.y - 150 * k && at[1] < mark.y) return;
         var tie = land.slice().sort(function (a, c) { return Math.hypot(a.x - at[0], a.y - at[1]) - Math.hypot(c.x - at[0], c.y - at[1]); }).filter(function (i) { return i.y > at[1] - 20 * k; })[0]; if (!tie) return;
         var ex = (tie.x + (at[0] < tie.x ? -1 : 1) * tie.rx * .62 - at[0]) / k, ey = (tie.y - at[1]) / k;
         add('kite' + n, 'kite', at[0], at[1], [-26, -30, 26, 48], function (p) { flown(p, q[2], q[3], ex); }, { spot: null, after: function (g) { string(g, at, ex * k, ey * k, k); }, fly: 90 * k, wait: .5 + n * .1, order: 2e4 });
@@ -439,7 +439,13 @@
     'cinder-maw': function (p) { rockface(p, '#6b4448', '#4a3038'); p.path(function (g) { g.moveTo(-15, 0); g.quadraticCurveTo(-15, -22, -1, -23); g.quadraticCurveTo(13, -22, 13, 0); g.closePath(); }, '#ff7a2a', [-15, -23, 13, 0], { edge: .8 }).path(function (g) { g.moveTo(-10, 0); g.quadraticCurveTo(-10, -14, -1, -15); g.quadraticCurveTo(8, -14, 8, 0); g.closePath(); }, '#ffd45e', null, { edge: 0, flat: 1 }); [-10, -4, 2, 8].forEach(function (x) { p.poly([x - 2.6, -20, x + 2.6, -20, x, -13], '#3b2228', { edge: 0, flat: 1 }); }); [-8, 0, 7].forEach(function (x) { p.poly([x - 2.6, 1, x + 2.6, 1, x, -6], '#3b2228', { edge: 0, flat: 1 }); }); },
     'frozen-gullet': function (p) { rockface(p, '#a9bfe6', '#7d97cc'); p.arch(-1, 0, 24, 22, '#e9f9ff').arch(-1, 0, 19, 19, '#33426e'); [-8, -3, 2, 6].forEach(function (x, i) { p.poly([x - 1.8, -17, x + 1.8, -17, x, -8 + (i % 2) * 3], '#dff6ff', { edge: 0, flat: 1 }); }); drift(p, -24, -15, 0, -34, 6, 3); drift(p, 0, -34, 22, -15, 6, 3); },
     'mossroot': function (p) { p.path(function (g) { g.moveTo(-26, 0); g.bezierCurveTo(-26, -24, -12, -33, 1, -33); g.bezierCurveTo(14, -33, 26, -22, 26, 0); g.closePath(); }, '#6f9a4a', [-26, -33, 26, 0], { edge: 1.3 }).path(function (g) { g.moveTo(-21, -8); g.bezierCurveTo(-18, -24, -8, -29, 2, -29); g.quadraticCurveTo(-8, -20, -12, -8); g.closePath(); }, '#a2c562', null, { edge: 0, flat: 1 }).arch(0, 0, 21, 20, '#2f2a30'); [[-9, -21, -11, 1], [-3, -22, -2, -6], [4, -22, 7, 1], [9, -20, 14, 1]].forEach(function (q) { p.g.beginPath(); p.g.moveTo(q[0], q[1]); p.g.quadraticCurveTo(q[0] + 2, -10, q[2], q[3]); p.g.strokeStyle = '#8a5f3e'; p.g.lineWidth = 2.6; p.g.lineCap = 'round'; p.g.stroke(); }); T.shroomAt(p, 20, 3, .5, ['#d0693f', '#fbeccb']); },
-    'whisper-hollow': function (p) { p.path(function (g) { g.moveTo(-26, 0); g.quadraticCurveTo(-20, -14, -23, -24); g.quadraticCurveTo(-6, -37, 14, -31); g.quadraticCurveTo(27, -26, 21, -13); g.quadraticCurveTo(21, -6, 26, 0); g.closePath(); }, '#dcb97e', [-26, -34, 26, 0], { edge: 1.3 }); [[-21, -17, 20, -19], [-21, -9, 21, -10]].forEach(function (q) { p.g.beginPath(); p.g.moveTo(q[0], q[1]); p.g.quadraticCurveTo(0, q[1] - 5, q[2], q[3]); p.g.strokeStyle = '#b48c50'; p.g.lineWidth = 1.4; p.g.stroke(); }); p.arch(-3, 0, 17, 18, '#5a4440', { edge: .8 }).oval(14, -19, 3.6, 4.6, '#5a4440', { edge: .7 }).oval(-15, -21, 2.6, 3.2, '#5a4440', { edge: .6 }); }
+    'whisper-hollow': function (p) { p.path(function (g) { g.moveTo(-26, 0); g.quadraticCurveTo(-20, -14, -23, -24); g.quadraticCurveTo(-6, -37, 14, -31); g.quadraticCurveTo(27, -26, 21, -13); g.quadraticCurveTo(21, -6, 26, 0); g.closePath(); }, '#dcb97e', [-26, -34, 26, 0], { edge: 1.3 }); [[-21, -17, 20, -19], [-21, -9, 21, -10]].forEach(function (q) { p.g.beginPath(); p.g.moveTo(q[0], q[1]); p.g.quadraticCurveTo(0, q[1] - 5, q[2], q[3]); p.g.strokeStyle = '#b48c50'; p.g.lineWidth = 1.4; p.g.stroke(); }); p.arch(-3, 0, 17, 18, '#5a4440', { edge: .8 }).oval(14, -19, 3.6, 4.6, '#5a4440', { edge: .7 }).oval(-15, -21, 2.6, 3.2, '#5a4440', { edge: .6 }); },
+    // the caves of further realms, each with its own sign beside the mouth
+    tidewell: function (p) { rockface(p, '#8fc4cc', '#5f9db0'); p.arch(-2, 0, 24, 23, '#e2f6f4').arch(-2, 0, 18, 19, '#352a3c'); p.path(function (g) { g.moveTo(-26, 1); g.quadraticCurveTo(-13, -6, 0, 0); g.quadraticCurveTo(13, 6, 26, -1); g.lineTo(26, 5); g.lineTo(-26, 5); g.closePath(); }, '#4db3c4', null, { edge: .6 }).oval(17, -14, 5, 4.4, '#ffc9a8', { edge: .7 }); },
+    ironvein: function (p) { p.poly([-26, 0, -21, -20, -8, -27, 14, -25, 25, -12, 26, 0], '#a5a29c', { edge: 1.3 }).poly([14, -25, 25, -12, 26, 0, 14, 0, 10, -18], '#7c7a7e', { edge: 0, flat: 1 }); p.rect(-15, -22, 26, 23, '#352a3c', { edge: 0, flat: 1 }).rect(-18, -24, 5, 25, '#c98d52', { edge: .8 }).rect(9, -24, 5, 25, '#c98d52', { edge: .8 }).rect(-21, -29, 38, 6, '#e0a868', { edge: .9 }).line([-22, 3, 24, 3], '#6b4a34', 1.6).line([-12, 0, -14, 6], '#6b4a34', 1.4).line([4, 0, 5, 6], '#6b4a34', 1.4).rect(-9, -9, 15, 8, '#e6a23c', { edge: .8 }).circ(-6, 0, 2.4, '#5a4440', { edge: .5 }).circ(3, 0, 2.4, '#5a4440', { edge: .5 }); },
+    thunderburrow: function (p) { p.poly([-25, 0, -22, -18, -15, -21, -11, -36, -4, -22, 5, -41, 11, -24, 20, -28, 25, 0], '#8d92bc', { edge: 1.3 }).poly([5, -41, 11, -24, 20, -28, 25, 0, 13, 0, 8, -22], '#5f6498', { edge: 0, flat: 1 }).arch(-3, 0, 20, 20, '#dfe2f8').arch(-3, 0, 14, 16, '#352a3c').poly([19, -24, 11, -11, 16, -11, 12, 0, 25, -15, 18, -15, 23, -24], '#ffe650', { edge: .9 }); },
+    mirefall: function (p) { rockface(p, '#a3a65e', '#6f7540'); p.arch(-2, 0, 24, 23, '#e8e6ba').arch(-2, 0, 18, 19, '#352a3c'); p.oval(15, 2, 11, 3.6, '#b8e05a', { edge: .7 }); [[12, -7, 2.6], [18, -12, 3.4], [15, -20, 1.9]].forEach(function (q) { p.circ(q[0], q[1], q[2], '#e2f79a', { edge: .5 }); }); },
+    dawnlit: function (p) { rockface(p, '#ecd28e', '#c49f58'); p.arch(-2, 0, 24, 23, '#fffae0').arch(-2, 0, 18, 19, '#352a3c'); p.arch(-2, 0, 11, 13, '#fff0a0', { edge: 0, flat: 1 }); for (var i = 0; i < 8; i++) { var a = i / 8 * 6.283; p.line([17 + Math.cos(a) * 6, -16 + Math.sin(a) * 6, 17 + Math.cos(a) * 9, -16 + Math.sin(a) * 9], '#d98a2c', 1.4); } p.circ(17, -16, 4.4, '#ffd45e', { edge: .7 }); }
   };
   /** The flaps, one for each road: the neighbours' own coasts, turned out from the edges of the page. Scenery only: no landmark, town or name. */
   var HINGE = { ice: ['y', 0], wind: ['x', 0], fire: ['x', 1], earth: ['x', 1], sanctuary: ['y', 1] };
@@ -450,8 +456,8 @@
   Art.realm('wildlands', {
     kit: ROAD,
     mid: [84, 70],
-    seeds: { tall: { caravan: [.74, .27], 'hollow-gaze': [.12, .82], 'cinder-maw': [.86, .15], 'frozen-gullet': [.76, .105], mossroot: [.90, .67], 'whisper-hollow': [.17, .15] },
-      wide: { caravan: [.70, .30], 'hollow-gaze': [.10, .85], 'cinder-maw': [.90, .24], 'frozen-gullet': [.62, .16], mossroot: [.93, .70], 'whisper-hollow': [.2, .13] } },
+    seeds: { tall: { caravan: [.74, .27], 'hollow-gaze': [.12, .82], 'cinder-maw': [.86, .15], 'frozen-gullet': [.76, .105], mossroot: [.90, .67], 'whisper-hollow': [.17, .15], tidewell: [.36, .93], ironvein: [.66, .37], thunderburrow: [.90, .37], mirefall: [.12, .94], dawnlit: [.30, .34] },
+      wide: { caravan: [.70, .30], 'hollow-gaze': [.10, .85], 'cinder-maw': [.90, .24], 'frozen-gullet': [.62, .16], mossroot: [.93, .70], 'whisper-hollow': [.2, .13], tidewell: [.34, .93], ironvein: [.64, .40], thunderburrow: [.93, .45], mirefall: [.05, .93], dawnlit: [.30, .36] } },
     ground: function (g, M, dpr) {
       var b = M.book, u = M.u, k = M.U, land = M.land, W = T.warp(M), skin = ['#8f6238', '#f0d29a', 'rgba(140,88,46,.55)', '#d8c58a'];
       M.kept = M.mid ? [{ x: M.mid.x - 44 * k, y: M.mid.y - 74 * k, w: 88 * k, h: 80 * k }] : [];

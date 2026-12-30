@@ -56,8 +56,8 @@
     seeds: { tall: { temple: [.171, .732], knight: [.693, .463], rival: [.4, .351], shop: [.304, .95], broker: [.788, .723], trader: [.896, .319], home: [.424, .294], gate: [.384, .95] }, wide: { temple: [.1, .741], knight: [.469, .697], rival: [.319, .453], shop: [.512, .475], broker: [.9, .455], trader: [.9, .197], home: [.369, .12], gate: [.684, .926] } },
     ground: function (g, M, dpr) {
       var k = M.U, u = M.u, b = M.book, A = M.at, land = M.land, skin = ['#c08e45', WHITE, 'rgba(210,160,80,.6)', '#fbe6ae'];
-      M.kept = [];   // the rays need their ground: nothing small is stood where one will lie
-      for (var n = -3; n <= 3; n++) for (var q = 30; q < 150; q += 14) M.kept.push({ x: A.knight.x + Math.sin(n * .42) * q * k - 9 * k, y: A.knight.y - 40 * k - Math.cos(n * .42) * q * k - 8 * k, w: 18 * k, h: 16 * k });
+      var hall = A.temple || A.landmark; M.kept = [];   // the rays need their ground: nothing small is stood where one will lie
+      for (var n = -3; n <= 3; n++) for (var q = 30; q < 150; q += 14) M.kept.push({ x: hall.x + Math.sin(n * .42) * q * k - 9 * k, y: hall.y - 12 * k - Math.cos(n * .42) * q * k - 8 * k, w: 18 * k, h: 16 * k });
       return T.surf(g, M, dpr, land).concat([
         function () { T.sheet(g, land, 14, '#c9a066', '#f3d98c', '#fff0c0', u, dpr); g.save(); land.forEach(function (p, i) { if (p[1] < M.c.y || i % 2) return; g.beginPath(); g.moveTo(p[0], p[1] + 3 * u); g.lineTo(p[0], p[1] + 12 * u); g.strokeStyle = 'rgba(255,250,230,.7)'; g.lineWidth = 2.6 * u; g.stroke(); }); g.restore(); },
         function () {   // wheat in steps: each field ruled its own way
@@ -85,7 +85,7 @@
     },
     /** Seven rays laid on the ground behind the arch: they open from one closed blade, like a hand fan. */
     extras: function (M, list) {
-      var a = M.at.knight, k = M.U, x = a.x, y = a.y - 40 * k, far = Math.min(150 * k, y - M.sheet.y - 14 * M.u);
+      var a = M.at.temple || M.at.landmark, k = M.U, x = a.x, y = a.y - 12 * k, far = Math.min(150 * k, y - M.sheet.y - 14 * M.u);
       for (var n = -3; n <= 3; n++) (function (n) {
         var turn = n * .42, l = far / k * (n % 2 ? .82 : 1); list.push({ key: 'ray' + n, x: x, y: y, box: [-22, -l, 22, 4], size: [0, 0], fan: turn || .0001, wait: .05 + Math.abs(n) * .1, order: 1 - Math.abs(n) * .1, draw: function (p) { p.g.globalAlpha = .8; p.path(function (g) { g.moveTo(-3, 0); g.lineTo(-13 + Math.abs(n), -l + 8); g.quadraticCurveTo(0, -l - 4, 13 - Math.abs(n), -l + 8); g.lineTo(3, 0); g.closePath(); }, n % 2 ? '#ffe9a6' : '#ffd876', null, { edge: 1.1 }); p.g.globalAlpha = 1; } });
       })(n);

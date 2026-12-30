@@ -31,6 +31,7 @@
     this.el.hidden = true;
     this.el.innerHTML = '<div class="cm-talk-card" role="dialog" aria-live="polite">' +
       '<div class="cm-talk-plate"><b></b><small></small></div>' +
+      '<button type="button" class="cm-talk-leave" aria-label="Walk away">✕</button>' +
       '<div class="cm-talk-line"><span class="cm-talk-portrait" aria-hidden="true" hidden>' +
       '<span class="cm-talk-portrait-glyph">❧</span><img alt="" decoding="async" hidden></span>' +
       '<p class="cm-talk-text"></p></div>' +
@@ -47,7 +48,15 @@
     this.portraitImg.addEventListener('load', function () {
       if (self.portraitImg.getAttribute('src') && self.portraitImg.naturalWidth) self.portraitImg.hidden = false;
     });
+    this.leaveEl = this.el.querySelector('.cm-talk-leave');
+    // Walking away ends a talk: a push on the open map beside the card, or a direction key, like the stick itself.
+    var from = null;
+    this.el.addEventListener('pointerdown', function (ev) { from = ev.target === self.el ? [ev.clientX, ev.clientY] : null; });
+    this.el.addEventListener('pointermove', function (ev) {
+      if (from && ev.buttons && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > 26) { from = null; self.leave(); }
+    });
     this.el.addEventListener('click', function (ev) {
+      if (ev.target.closest('.cm-talk-leave')) { self.leave(); return; }
       var btn = ev.target.closest('[data-pick]');
       if (btn) { self.pick(Number(btn.getAttribute('data-pick'))); return; }
       self.skip();
@@ -56,12 +65,16 @@
       if (!self.session) return;
       if (/^[1-9]$/.test(ev.key)) { var v = D.view(self.session).choices[Number(ev.key) - 1]; if (v && self.done) self.pick(v.i); ev.preventDefault(); ev.stopPropagation(); }
       else if (ev.key === 'e' || ev.key === 'Enter' || ev.key === ' ') { self.skip(); ev.preventDefault(); ev.stopPropagation(); }
-      else if (ev.key === 'Escape') { self.close('end'); ev.stopPropagation(); }
+      else if (ev.key === 'Escape') { self.leave(); ev.stopPropagation(); }
+      // Not a repeat: a key still held from walking up must not end the talk it began. The map hears the key too, and walks.
+      else if (!ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && /^(Arrow(Up|Down|Left|Right)|[wasd])$/i.test(ev.key)) self.leave();
     }, true);
   }
 
-  Box.prototype.open = function (treeId, ctx) {
-    this.session = D.start(treeId, ctx);
+  /** `book`: what everybody remembers (campaign-dialogue.js). ctx.must marks a talk that cannot be walked out of. */
+  Box.prototype.open = function (treeId, ctx, book) {
+    this.session = D.start(treeId, ctx, book);
+    this.leaveEl.hidden = !!this.session.ctx.must;
     this.el.hidden = false;
     this.show();
   };
@@ -121,6 +134,21 @@
     var res = D.choose(this.session, i);
     if (res && res.act) this.close(res.act);
     else this.show();
+  };
+
+  /** Bob goes: the talk stops where it is. True unless they will not let him. */
+  Box.prototype.leave = function () {
+    if (!this.session) return true;
+    if (this.session.ctx.must) return false;
+    if (!this.done) D.cutOff(this.session);
+    this.close('leave');
+    return true;
+  };
+  /** The place itself is gone: put the talk away without a word to anyone. */
+  Box.prototype.drop = function () {
+    clearInterval(this.timer);
+    this.el.hidden = true;
+    this.session = null;
   };
 
   Box.prototype.close = function (act) {

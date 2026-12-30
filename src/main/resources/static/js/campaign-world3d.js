@@ -290,6 +290,8 @@
         sky: '#c3bfd0', fog: '#cdc9d8', sun: '#f6f0ff', sunI: 0.66, hemiS: '#ebe9f6', hemiG: '#706880', hemiI: 0.62, lampI: 0.6,
         leaf: ['#8f9a88', '#a5ae9a', '#76826f', '#b5b3a6'], trunk: '#6b6470', water: ['#8fa4ac', '#a2b5bb', '#bccacd', '#7c929b'], grade: [1, 1, 1.02], night: 0.35, edge: 'tree' } }
   };
+  // An ice hamlet lies in the same bright snow as the road outside it, not in the dusk of the frozen caves.
+  LOOK.snowbound = Object.assign({}, LOOK.frost, { grass: ['#eaf2fa', '#dfeaf5', '#f4f9fd', '#d3e1ef'], sand: ['#d9e5f1', '#cddcea', '#e4edf6', '#c2d3e4'], sunI: 0.85, hemiG: '#9fb4cf', hemiI: 0.72, lampI: 0.2, night: 0 });
   Object.keys(CITY_PALETTES).forEach(function (element) {
     var C = CITY_PALETTES[element];
     LOOK[element + 'City'] = Object.assign({}, LOOK[C.base], {
@@ -943,6 +945,68 @@
   }
   World3D.supported = supported;
 
+  /*
+   * Sprite sheets are decoded off the main thread where the browser can (createImageBitmap); as <img>, each stalls the walk
+   * for its whole decode when it is first drawn. A bitmap must come already flipped and with its alpha left alone, which older
+   * Safaris get wrong, so a two-pixel picture is tried first and <img> stays in use until that has passed.
+   */
+  var BITMAP = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, bitmaps = false;
+  (function () {
+    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') return;
+    var c = document.createElement('canvas'), g; c.width = 1; c.height = 2; g = c.getContext('2d');
+    g.fillStyle = '#f00'; g.fillRect(0, 0, 1, 1); g.fillStyle = '#00f'; g.fillRect(0, 1, 1, 1);
+    c.toBlob(function (blob) {
+      if (blob) createImageBitmap(blob, BITMAP).then(function (b) {
+        g.clearRect(0, 0, 1, 2); g.drawImage(b, 0, 0);
+        var d = g.getImageData(0, 0, 1, 2).data; bitmaps = d[2] > 200 && d[0] < 50 && d[4] > 200 && d[6] < 50;   // blue above red now
+      }).catch(function () { /* <img> it is */ });
+    });
+  })();
+  /** A picture as a texture, like TextureLoader.load. */
+  World3D.prototype._picture = function (url, onload, onerror) {
+    if (!bitmaps) return this.loader.load(url, onload, undefined, onerror);
+    var t = new THREE.Texture(); t.flipY = false;
+    fetch(url).then(function (q) { if (!q.ok) throw new Error(url + ' ' + q.status); return q.blob(); })
+      .then(function (blob) { return createImageBitmap(blob, BITMAP); })
+      .then(function (pic) { t.image = pic; t.needsUpdate = true; if (onload) onload(t); }).catch(function (e) { if (onerror) onerror(e); });
+    return t;
+  };
+
+  /**
+   * How much to draw, from how fast this device really is. `scale` is the picture's sharpness, `shade` how many frames share
+   * one drawing of the shadows, `pace` the ms between frames. An even 30 looks better than an uneven 45, so when 60 cannot
+   * be held at a lighter picture the full picture comes back at 30. Only walking is judged, by the middle frame of a stretch,
+   * so one stall never costs sharpness. The answer is kept for a day; it never climbs again within a visit, which would flicker.
+   * Godot: Viewport scaling_3d_scale and Engine.max_fps, set by the same table.
+   */
+  var LADDER = [
+    { pace: 15, scale: 1, shade: 3, ok: 20.5 }, { pace: 15, scale: 0.8, shade: 4, ok: 20.5 },
+    { pace: 31, scale: 1, shade: 2, ok: 39 }, { pace: 31, scale: 0.75, shade: 3, ok: 46 }, { pace: 31, scale: 0.6, shade: 4, ok: Infinity }
+  ], QUALITY = 'sieglingsWorldQuality', LOOK_AT = 80, REST_UP = 40;
+  function Quality(onChange) {
+    var kept = null, day = 86400000;
+    try { kept = JSON.parse(root.localStorage.getItem(QUALITY) || 'null'); } catch (e) { /* no storage: start at the top */ }
+    this.level = kept && LADDER[kept.level] && Date.now() - kept.at < day ? kept.level : 0;
+    this.seen = []; this.skip = REST_UP; this.onChange = onChange; this.take();
+  }
+  Quality.prototype.take = function () { var q = LADDER[this.level]; this.pace = q.pace; this.scale = q.scale; this.shade = q.shade; };
+  /** A new scene: its first frames upload pictures and say nothing about the pace. */
+  Quality.prototype.rest = function () { this.seen = []; this.skip = REST_UP; };
+  /** `ms`: since the browser's last frame, drawn or not. */
+  Quality.prototype.watch = function (ms, walking) {
+    if (!walking || !(ms > 0) || ms > 250) return;
+    if (this.skip > 0) { this.skip--; return; }
+    this.seen.push(ms);
+    if (this.seen.length < LOOK_AT) return;
+    var middle = this.seen.sort(function (a, b) { return a - b; })[LOOK_AT >> 1];
+    this.seen = [];
+    if (middle <= LADDER[this.level].ok) return;
+    this.level++; this.take(); this.skip = REST_UP;
+    try { root.localStorage.setItem(QUALITY, JSON.stringify({ level: this.level, at: Date.now() })); } catch (e) { /* asked again next visit */ }
+    this.onChange();
+  };
+  World3D.Quality = Quality; World3D.LADDER = LADDER;
+
   World3D.prototype._init = function () {
     var host = this.host;
     host.innerHTML = '';
@@ -955,12 +1019,16 @@
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     if (!this.renderer.getContext()) throw new Error('no gl');
+    // Asking whether each program compiled makes the browser wait for it there and then: most of a scene's shader time on a phone.
+    this.renderer.debug.checkShaderErrors = /[?&]debug=1/.test(root.location.search);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false; // frame() refreshes shadows only while something moves
     this.camera = new THREE.PerspectiveCamera(30, 1, CAM_NEAR, CAM_FAR);
     // Godot: Viewport msaa_3d. Desktop gets 4x so building and tree edges are smooth; phones skip it to keep fill cost low.
     this.mobile = Math.min(root.innerWidth, root.innerHeight) < 600;
+    var world = this;
+    this.quality = new Quality(function () { world._w = 0; world.resize(true); });
     this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter, samples: this.mobile ? 0 : 4 });
     // Depth for the papercraft ink outline in the post pass. Godot: a screen-space edge shader reading DEPTH_TEXTURE.
     this.rt.depthTexture = new THREE.DepthTexture(4, 4);
@@ -993,7 +1061,7 @@
 
     this.ready = true;
     var self = this;
-    this._onResize = function () { self.resize(); };
+    this._onResize = function () { self.resize(true); };
     root.addEventListener('resize', this._onResize);
     if (typeof ResizeObserver !== 'undefined') {
       this._ro = new ResizeObserver(this._onResize);
@@ -1009,10 +1077,10 @@
       else if (onload) (this.imgTex[url].userData.waiters = this.imgTex[url].userData.waiters || []).push(onload);
       return this.imgTex[url];
     }
-    var pics = this.imgTex, t = this.loader.load(url, function (tex) {
+    var pics = this.imgTex, t = this._picture(url, function (tex) {
       (tex.userData.waiters || []).forEach(function (f) { f(tex); });
       tex.userData.waiters = null;
-    }, undefined, function () {
+    }, function () {
       // A picture that never comes must let go of the scenes that waited for it; the next place asks for it afresh.
       t.userData.waiters = null;
       if (pics[url] === t) delete pics[url];
@@ -1035,7 +1103,7 @@
   World3D.prototype._atlasBag = function (url) {
     this.atlasBags = this.atlasBags || {};
     if (this.atlasBags[url]) return this.atlasBags[url];
-    var bag = {}, frames = [], base = this.loader.load(url, function () { frames.forEach(function (t) { t.needsUpdate = true; }); });
+    var bag = {}, frames = [], base = this._picture(url, function () { frames.forEach(function (t) { t.version++; }); });   // version, not needsUpdate: all share the one picture, already on its way to the GPU
     srgb(base);
     base.magFilter = THREE.LinearFilter;
     base.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1070,14 +1138,16 @@
     });
   };
 
-  World3D.prototype.resize = function () {
-    if (!this.renderer) return;
+  /** Asked for every frame, but measured only when something changed (`now`): reading a size makes the browser lay the page out. */
+  World3D.prototype.resize = function (now) {
+    if (!this.renderer || (this._w && !now && this._ro)) return;
     var w = this.host.clientWidth, h = this.host.clientHeight;
     if (w < 8 || h < 8) return;
     if (w === this._w && h === this._h) return;
     this._w = w; this._h = h;
     // Match CSS pixels (cap 2x DPR). The old ~330-row buffer made every texture mushy after upscale.
     var pr = Math.min(root.devicePixelRatio || 1, this.mobile ? 1.5 : 2); // phones: 1.5x is sharp enough and a third cheaper to fill
+    if (pr > 1) pr = Math.max(1, pr * this.quality.scale);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     var bw = Math.max(1, Math.round(w * pr)), bh = Math.max(1, Math.round(h * pr));
@@ -1098,10 +1168,14 @@
   World3D.prototype._newScene = function (lookKey, mapW, mapH, seed) {
     this._atlasSeal = null;
     this._disposeScene();
-    this._room = this._roomArea = this._caveArea = null;
+    this._room = this._roomArea = this._caveArea = this._roomStep = null;   // _roomStep: what moves in a room (campaign-elements.js)
     this._emblems = null;   // or a room, which draws no emblem, keeps the whole town outside it
+    this.uTime = { value: 0 };   // seconds for everything a shader moves; stands still under reduced motion (frame)
+    this.uSurge = { value: 0 }; this.uDrift = { value: 0 }; this.uPx = { value: 400 };   // campaign-world-weather.js
+    this.weather = null; this._wells = null; this.marks = null;
     this._soft = null; this._wild = null;   // campaign-world-ground.js: the soft ground's material, and the Wildlands' padding in tiles
     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
+    this._still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this._chunked = false;   // frame() splits this scene's big instanced batches into culled grid cells once it is built
     var L = this.L = LOOK[lookKey] || LOOK.oasis;
     this.mapW = mapW; this.mapH = mapH;
@@ -1125,7 +1199,9 @@
     S.add(sun, sun.target);
     this.sunOff = V3(-8, 18, -6);
 
-    this.solid = new Uint8Array(mapW * mapH);
+    this.solid = new Uint8Array(mapW * mapH); this.built = new Uint8Array(mapW * mapH);
+    this._approaches = [];   // city and hamlet gates the camera draws back for
+    this._hamlet = false;   // inside a hamlet, whose whole green the camera frames
     this.circles = [];
     this.buildings = [];
     this.npcHotspots = [];
@@ -1134,14 +1210,14 @@
     this.lightPool = null;
     this.trees = [];
     this.crystals = [];
-    this.popups = [];
+    this.popups = []; this._popups = false; this._warmTick = 0; this._cold = null; this.quality.rest();
     this.doors = [];
     this._loose = []; this._meadow = [];
     this._arenaAt = null;
     this._circus = null; this._circTile = {};   // only loadArea's walled city sets a round plaza   // paper doors that swing open as Bob comes near (_stepDoors)
     this.paperSpin = [];
     this.npcs = [];
-    this._ambush = null;
+    this._ambush = null; this.posts = null;
     this.cityMoves = []; this._sealView = null;   // campaign-world-city.js: the landmark's moving part, and where a phone looks from the seal
     this.spray = null;
     this.water = null;
@@ -1188,10 +1264,10 @@
   };
 
   // ------------------------------------------------------------------ collision bookkeeping
-  World3D.prototype._solidRect = function (x0, z0, x1, z1) {
+  World3D.prototype._solidRect = function (x0, z0, x1, z1, land) {   // land: only ground nobody may walk on, not a thing that stands there
     var x, z;
     for (z = Math.max(0, Math.floor(z0)); z < Math.min(this.mapH, Math.ceil(z1)); z++) {
-      for (x = Math.max(0, Math.floor(x0)); x < Math.min(this.mapW, Math.ceil(x1)); x++) this.solid[z * this.mapW + x] = 1;
+      for (x = Math.max(0, Math.floor(x0)); x < Math.min(this.mapW, Math.ceil(x1)); x++) { this.solid[z * this.mapW + x] = 1; if (!land) this.built[z * this.mapW + x] = 1; }
     }
   };
   /** True when a body of radius r centred at (x,z) would overlap scenery or leave the map. */
@@ -1283,7 +1359,7 @@
     var card = ['#f6f6f6', '#ececec', '#fdfdfd', '#e2e2e2'];
     var stock = this._stock = { felt: half(feltTex(card, 31)), kraft: half(kraftTex(card, 21)) };
     this._soft = root.CampaignWorldGround ? root.CampaignWorldGround.build(this, { tiles: lists.road.concat(lists.sand, lists.grass), kinds: kinds, W: W, H: H,
-      look: L, wild: this._wild, felt: stock.felt, kraft: stock.kraft }) : null;
+      look: L, wild: this._wild, wells: this._wells, felt: stock.felt, kraft: stock.kraft }) : null;
     if (!this._soft) {
       groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
       groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
@@ -1356,7 +1432,7 @@
         m4.compose(V3(c[0], y, c[1]), cq, V3(1, 1, 1));
         cm.setMatrixAt(i, m4);
       });
-      cm.receiveShadow = true; cm.castShadow = !!L.fineSetts;
+      cm.receiveShadow = true; cm.castShadow = !!L.fineSetts && geo.parameters.height > 0.05;   // the gilt line lies flat
       S.add(cm);
     }
     edgeRun(curbs, new THREE.BoxGeometry(1.02, L.fineSetts ? 0.1 : 0.06, L.fineSetts ? 0.11 : 0.08),
@@ -1745,7 +1821,6 @@
 
   /** Stepped sandstone pyramid with a glowing doorway and a gilded capstone. */
   World3D.prototype._pyramid = function (def) {
-    if (this.L.cityId && root.CampaignCity) return root.CampaignCity.temple(this, def);
     var S = this.scene, L = this.L, parts = [];
     var w = def.w, d = def.d, cx = def.x + w / 2, cz = def.z + d / 2;
     var tiers = 5, step = 0.62, y = 0, i;
@@ -2373,7 +2448,7 @@
     var cloth = area.id, rail = this.L.mortar;
     data.grid.forEach(function (row, r) {
       row.split('').forEach(function (code, c) {
-        if (code === '#' || code === 'K' || code === 'S') self._solidRect(c*pitch,r*pitch,(c+1)*pitch,(r+1)*pitch);
+        if (code === '#' || code === 'K' || code === 'S') self._solidRect(c*pitch,r*pitch,(c+1)*pitch,(r+1)*pitch,true);
       });
     });
     var sheet = document.createElement('canvas'); sheet.width = sheet.height = 1024;   // broad washes only: no need for the 1920 it used to be
@@ -2406,6 +2481,36 @@
     var mesh = new THREE.Mesh(kit.geometry(),new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
     mesh.name='atlas-bridge-props';
     mesh.castShadow=mesh.receiveShadow=true; this.scene.add(mesh);
+  };
+
+  /**
+   * Last of all, the ground between a town's streets opens. Everything above was laid out against the shut plan (stalls,
+   * planting and lamps look for ground no street needs), so what they stand on is known by now and only that stays solid.
+   */
+  World3D.prototype._openTown = function (area, S) {
+    var self = this, W = this.mapW, pitch = 200 / S, scape = root.CampaignCityScape;
+    area.atlas.open.forEach(function (key) {
+      var rc = key.split(','), r = +rc[0] * pitch, c = +rc[1] * pitch;
+      for (var z = r; z < r + pitch; z++) for (var x = c; x < c + pitch; x++) self.solid[z * W + x] = self.built[z * W + x];
+    });
+    (this._cityUsed || []).forEach(function (u) { self.circles.push({ x: u[0], z: u[1], r: u[2] * 0.85 }); });
+    scape.hedges(this, area.atlas.edges, S, area.id);
+    // Two more about the high street besides the passers-by Bob can talk to (CampaignSpots.townLife). They only stroll.
+    var way = area.atlas.avenue, folk = [];
+    for (var i = 1; i < way.length && folk.length < 2; i++) {
+      var x = (way[i - 1][0] + way[i][0]) / 2 / S + (i % 2 ? 1.3 : -1.3), z = (way[i - 1][1] + way[i][1]) / 2 / S;
+      if (!this.isBlocked(x, z)) folk.push({ id: 'stroller-' + i, x: x, z: z, quiet: true });
+    }
+    if (folk.length) this._travelers(folk);
+  };
+
+  /** The whole of the place an actor's door belongs to: its building where it has one, else its own footprint. */
+  World3D.prototype.placeOf = function (id) {
+    var door = this.buildings.filter(function (b) { return b.id === id; })[0];
+    if (!door || door.host !== undefined) return door && (door.host || door);
+    var x = door.cx, z = door.z0 - 0.4;
+    door.host = (this._popOnly || []).filter(function (b) { return b.parts.length && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 + 0.3; })[0] || null;
+    return door.host || door;
   };
 
   /** Visual landmarks reuse the existing house / cut-paper mesh kit without promising unbuilt quest interactions. */
@@ -2718,8 +2823,18 @@
 
   /** Per frame: springs folded pieces up when the player is near; spins sails and ripples flags. */
   World3D.prototype._paperUpdate = function (px, pz, now) {
+    var see = root.CampaignCityScape && root.CampaignCityScape.SEE, soon = see && root.CampaignCityScape.SOON, slice = performance.now() + 3, first = !this._popups;   // the scene's first frame shows whatever stands there at once
+    this._popups = true;
+    // Cut a few milliseconds a frame on the way there, nearest first, so it is ready when it comes into sight and Bob never waits for it.
+    var next = null, gap = soon;
+    if (!first) this.popups.forEach(function (pu) { var far = pu.make && !pu.ready ? Math.hypot(px - pu.x, pz - pu.z) : Infinity; if (far < gap) { gap = far; next = pu; } });
+    if (next) next.ready = next.make.prepare(slice);
     this.popups.forEach(function (pu) {
       if (pu.done) return;
+      if (pu.make) {
+        var far = Math.hypot(px - pu.x, pz - pu.z);
+        if (far < see && (pu.ready || first || far < pu.reach + 4)) { pu.make.build(); pu.make = null; }
+      }
       if (pu.t0 < 0 && Math.hypot(px - pu.x, pz - pu.z) < pu.reach) pu.t0 = now;
       if (pu.t0 < 0) return;
       var fin = true;
@@ -3022,7 +3137,7 @@
       self.trees.push(tree);
       if (s[3] !== false) self.circles.push({ x: x, z: z, r: 0.22 });
     });
-    trunks.castShadow = fronds.castShadow = nuts.castShadow = true;
+    trunks.castShadow = fronds.castShadow = true;   // the nuts hang inside the fronds' shadow
     trunks.receiveShadow = fronds.receiveShadow = true;
     S.add(trunks, fronds, nuts);
   };
@@ -3076,7 +3191,7 @@
       self.trees.push(tree);
       if (sp[3] !== false) self.circles.push({ x: x, z: z, r: 0.3 });
     });
-    trunks.castShadow = blobs.castShadow = true;
+    trunks.castShadow = blobs.castShadow = !far;   // the wood past the map's edge shades only itself
     trunks.receiveShadow = blobs.receiveShadow = true;
     S.add(trunks, blobs);
   };
@@ -3099,7 +3214,9 @@
     }
   };
 
-  World3D.prototype._motes = function () {
+  /** What drifts in the air: the land's element (campaign-world-weather.js), or plain dust where that file is not loaded. */
+  World3D.prototype._motes = function (land) {
+    if (land && root.CampaignWeather) { root.CampaignWeather.build(this, land, this._wild); root.CampaignWeather.marks(this, land, this._wild); return; }
     var g = new THREE.BufferGeometry(), p = [], i, rnd = this.rnd, L = this.L;
     for (i = 0; i < 160; i++) p.push(rnd() * this.mapW, 0.3 + rnd() * 3.5, rnd() * this.mapH);
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -3213,8 +3330,9 @@
       var t = base.clone();
       t.userData = {};
       base.userData.waiters = base.userData.waiters || [];
-      if (base.image && base.image.width) t.needsUpdate = true;
-      else base.userData.waiters.push(function () { t.image = base.image; t.needsUpdate = true; });
+      // version, not needsUpdate, which would send the whole sheet to the GPU again for every Siegeling that uses it
+      if (base.image && base.image.width) t.version++;
+      else base.userData.waiters.push(function () { t.version++; });
       t.repeat.set(1 / (sheet.frames[pose] || 1), 1);
       a.strips[pose] = { tex: t, n: sheet.frames[pose] || 1 };
     });
@@ -3288,6 +3406,7 @@
       this.actors.follower = null;
     }
     this.followerId = cardId || null;
+    this.followerLand = String(card && card.element || '').toLowerCase();
     if (cardId) {
       var bodyH = siegelingBodyH(cardId, card && card.rarity);
       this.actors.follower = this._siegeling(cardId, bodyH) || this._cutoutActor(card, bodyH);
@@ -3570,7 +3689,7 @@
         rm.setMatrixAt(k, m4); rm.setColorAt(k, col(pick(rnd, ['#9a948a', '#8a847a', '#aaa498'])));
         if (r[2] > 0.3) self.circles.push({ x: r[0], z: r[1], r: r[2] });
       });
-      rm.castShadow = rm.receiveShadow = true; S.add(rm); this._loose = rocks;   // the ground cover lays a dark foot under each
+      rm.castShadow = !root.CampaignGroundCover; rm.receiveShadow = true; S.add(rm); this._loose = rocks;   // the ground cover lays a dark foot under each, which is all the shadow a stone needs
     }
   };
 
@@ -3589,12 +3708,12 @@
       var cm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.34, 0.3), new THREE.MeshLambertMaterial({ color: col('#ffffff') }), crops.length);
       var cc = ['#6fae3a', '#86c04a', '#5e9a34', '#d7b83c'];
       crops.forEach(function (c, i) { m4.makeTranslation(c[0], 0.17, c[1]); cm.setMatrixAt(i, m4); cm.setColorAt(i, col(cc[i % 3 === 0 && i % 7 === 0 ? 3 : i % 3])); });
-      cm.castShadow = true; scene.add(cm);
+      scene.add(cm);   // knee-high rows in rows: their shadows only darkened each other
     }
     if (posts.length) {
       var pm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), new THREE.MeshLambertMaterial({ color: col('#7a5a36') }), posts.length);
       posts.forEach(function (c, i) { m4.makeTranslation(c[0], 0.35, c[1]); pm.setMatrixAt(i, m4); });
-      pm.castShadow = true; scene.add(pm);
+      scene.add(pm);
     }
     // orchards: tidy rows of small leaf trees; groves: loose clusters
     var spots = [];
@@ -3677,8 +3796,17 @@
   }
   function segDist(x, y, a, b) {
     var dx = b[0] - a[0], dy = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(x - a[0] - f * dx, y - a[1] - f * dy);
+    dx = x - a[0] - f * dx; dy = y - a[1] - f * dy;
+    return Math.sqrt(dx * dx + dy * dy);   // asked a hundred thousand times a scene; hypot is several times slower
   }
+  /** The caves and hovels of the Wildlands as named places, from the doors table (CampaignRooms). A cave's hill stands behind its door. */
+  function wildDoors() {
+    var doors = root.CampaignRooms ? root.CampaignRooms.doors : {};
+    return Object.keys(doors).filter(function (id) { return doors[id].cave || doors[id].hovel; }).map(function (id) {
+      var d = doors[id]; return { kind: d.cave ? 'cave' : 'hovel', id: id, x: d.x, y: d.y - (d.cave ? 70 : 24), name: d.name };
+    });
+  }
+
   /**
    * Outskirts the HD-2D world adds around every outdoor area (map pixels, may be negative). The original area stays where
    * it is for gameplay; the 3D world is just larger, so the player can walk out of town along the roads. Plain data.
@@ -3696,19 +3824,14 @@
         meadows: [[1500, 3320, 270], [3300, 2560, 270], [1400, 1010, 270]],
         pois: [
           { kind: 'ruin', x: 1150, y: 450, name: 'Fallen Arch' },
-          { kind: 'camp', x: 4300, y: 3900, name: 'Drifters’ Camp' },
+          { kind: 'camp', x: 4430, y: 3960, name: 'Drifters’ Camp' },
           { kind: 'stones', x: 1650, y: 250, name: 'Standing Stones' },
           { kind: 'pond', x: 3950, y: 900, name: 'Mirror Lake' },
           { kind: 'pond', x: 700, y: 2800, name: 'Hidden Pool' },
           { kind: 'meadow', x: 1500, y: 3320, name: 'Sunpetal Meadow' },
           { kind: 'meadow', x: 3300, y: 2560, name: 'Breezeway Meadow' },
-          { kind: 'meadow', x: 1400, y: 1010, name: 'Frostmoss Meadow' },
-          { kind: 'cave', x: 600, y: 3300, name: 'Hollow Gaze Cave' },
-          { kind: 'cave', x: 4450, y: 800, name: 'Cinder Maw' },
-          { kind: 'cave', x: 3100, y: 330, name: 'Frozen Gullet' },
-          { kind: 'cave', x: 4600, y: 2800, name: 'Mossroot Cavern' },
-          { kind: 'cave', x: 800, y: 1100, name: 'Whisper Hollow' }
-        ].concat(root.CampaignRooms ? root.CampaignRooms.villages : []),
+          { kind: 'meadow', x: 1400, y: 1010, name: 'Frostmoss Meadow' }
+        ].concat(wildDoors(), root.CampaignRooms ? root.CampaignRooms.villages : []),
         groves: [[4000, 300, 14, 190], [300, 600, 12, 170], [4700, 1600, 10, 160], [2000, 2800, 12, 200], [700, 3900, 12, 190]]
       };
     }
@@ -3827,11 +3950,12 @@
       paths.push([front, step], [step, bend], [bend, to]);
     });
     // every hamlet gets a dirt spur from its front door to the nearest road
+    var spurs = [];   // these run slantwise, so they need a second tile's width or the soft ground breaks them into scraps
     ex.pois.forEach(function (o) {
       if (o.kind !== 'hamlet') return;
-      var door = [o.x, o.y + 110], to = roadNear(door[0], door[1]);
-      if (to) paths.push([door, to]);
+      for (var li = 1; li < o.lane.length; li++) spurs.push([o.lane[li - 1], o.lane[li]].map(function (q) { return [o.x + q[0], o.y + q[1]]; }));
     });
+    spurs.forEach(function (s) { paths.push(s); });
     if (city && !area.village && !area.atlas) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
@@ -3869,9 +3993,10 @@
       var best = roadD(px, py) + (city ? 0 : wob), pbest = 1e9;
       paths.forEach(function (pt) { pbest = Math.min(pbest, segDist(px, py, pt[0], pt[1])); });
       for (var qi = 0; qi < ex.ponds.length; qi++) if (Math.hypot(px - ex.ponds[qi][0], py - ex.ponds[qi][1] ) < ex.ponds[qi][2] + wob * 0.5) return 'water';
+      if (area.atlas && area.atlas.avenue) for (var ai = 1; ai < area.atlas.avenue.length; ai++) if (segDist(px, py, area.atlas.avenue[ai - 1], area.atlas.avenue[ai]) <= 85) return 'plaza';
       if (best <= (area.atlas ? 45 : 30)) return city ? 'plaza' : 'road';
       if (city) { if (pbest <= 22) return 'walk'; }
-      else if (best <= 52 || pbest <= 24) return 'road';
+      else if (best <= 52 || pbest <= 24 || spurs.some(function (s) { return segDist(px, py, s[0], s[1]) <= 34; })) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
       if (area.village && z > H - 3) return 'grass';   // the land outside starts as lawn: sand up to the sill would end in a ruled line
@@ -3900,7 +4025,7 @@
     var ex = area.ex || { ponds: [], farms: [], orchards: [], groves: [], trails: [], pois: [] };
     ex.meadows = ex.meadows || [];
     var W = Math.ceil((area.width || 1120) / S), H = Math.ceil((area.height || 820) / S);
-    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
+    this._newScene(!area.village && CITY_PALETTES[area.palette] ? area.palette + 'City' : (area.village && area.palette === 'ice' ? 'snowbound' : AREA_LOOK[area.palette] || 'verdant'), W, H, hash(area.id));
     this.pois = ex.pois.map(function (o) { return { kind: o.kind, name: o.name, x: o.x / S, z: o.y / S }; });
     if (area.atlas) {
       var atlas = area.atlas;
@@ -3916,12 +4041,13 @@
     this._circus = circus ? { x: circus.x / S, z: circus.y / S, r: circus.r / S } : null;
     this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
     this._wild = area.id === 'wildlands' ? this.origin : null;
+    this._wells = aprops.filter(function (p) { return p.kind === 'spring'; }).map(function (p) { var b = p.to.split('-'); return { x: p.x / S, z: p.y / S, land: b[0], awake: b[1] === 'awake' }; });
     this._ground(plan.kind);
     if (area.atlas) this._atlasTerrain(area, S);
     // Build the roadside villages before scattering trees.
     ex.pois.forEach(function (o) {
       if (o.kind === 'hamlet') root.CampaignWayside.hamlet(self, { village: o.id, seed: hash('hamlet-' + o.name) + 5, x: o.x / S, z: o.y / S });
-      else if (o.kind === 'cave') root.CampaignWayside.caveFront(self, Object.keys(root.CampaignRooms.doors).filter(function (k) { return root.CampaignRooms.doors[k].name === o.name; })[0], o.x / S, o.y / S);
+      else if (o.kind === 'cave') root.CampaignWayside.caveFront(self, o.id, o.x / S, o.y / S);
     });
     var theme = L.cityStyle ? L.cityStyle.house : area.palette === 'fire' ? 'sandstone' : area.palette === 'ice' ? 'stone' : 'timber';
     aprops.forEach(function (p, i) {
@@ -3929,8 +4055,10 @@
       if (p.art === 'wayside') {
         root.CampaignWayside.build(self, p, cx, bz);
       } else if (p.art === 'gate-landmark') {
-        self.circles.push({ x: cx, z: bz, r: p.r / S });   // drawn with its gate (_cityGate)
-      } else if (p.art === 'cave-front') {
+        self._solidRect(cx + p.rect[0] / S, bz + p.rect[1] / S, cx + p.rect[2] / S, bz + 0.12);   // drawn with its gate (_cityGate)
+      } else if (p.art === 'block') {
+        root.CampaignCityScape.block(self, p, S, area.id);
+      } else if (p.art === 'cave-front' || p.art === 'hamlet-front') {
         return;   // built with the other places above
       } else if (p.art === 'atlas-setpiece') {
         self._atlasSetpiece(p, S, theme);
@@ -3943,20 +4071,22 @@
       } else if (p.art === 'campfire') {
         self._camp(cx, bz - 0.6, true);
       } else if (p.art === 'arena' && area.atlas && root.CampaignCity) {
-        // The realm's landmark stands where its arena did, pulled to the near edge of its lot and turned to the seal. The
-        // whole lot was already blocked, so nothing about where Bob can walk changes.
-        var C = area.atlas.pins.C, ldx = cx - C[0] / S, lz = bz - th * 0.35, ldz = lz - C[1] / S, side = Math.abs(ldx) < 1 ? 0 : ldx > 0 ? 1 : -1;
-        self._sealView = { x: C[0] / S, z: C[1] / S, dx: side * (aactors.some(function (a) { return (a.act === 'knight' || a.act === 'talk') && (a.x - C[0]) * side < 0; }) ? 1.75 : 2) * (ldz > -2 ? 1.2 : 1) };   // less when a Knight stands on the far side
-        root.CampaignCity.landmark(self, area.id, cx - side * 0.3, lz, -side * (ldz > -2 ? 0.55 : 0.3), id);
-        self._popOnly.push(self.buildings.pop());
+        // The realm's landmark is its Legendary Temple. It stands where its arena did, pulled to the near edge of its lot and
+        // turned to the seal, and Bob walks in at its own doors (landmarkStand has the numbers, for this view and the flat one).
+        var C = area.atlas.pins.C, stand = root.CampaignAdventureMap.landmarkStand(area.id), side = stand.side, step = aactors.filter(function (a) { return a.landmark; })[0];
+        self._sealView = { x: C[0] / S, z: C[1] / S, dx: side * (aactors.some(function (a) { return (a.act === 'knight' || a.act === 'talk') && (a.x - C[0]) * side < 0; }) ? 1.75 : 2) * (stand.level ? 1.2 : 1) };   // less when a Knight stands on the far side
+        var mark = root.CampaignCity.landmark(self, area.id, cx - side * 0.3, bz - th * 0.35, stand.yaw, id,
+          step && { id: 'a-' + step.act + '-' + Math.round(step.x) + '-' + Math.round(step.y), act: step.act, label: step.label, sub: step.sub, roomId: step.roomId, shut: step.act === 'temple-shut' });
+        self._popOnly.push(self.buildings.splice(self.buildings.indexOf(mark), 1)[0]);
+      } else if (p.art === 'element-garden') {
+        root.CampaignCity.garden(self, area.id, cx, bz - 0.9);
       } else if (p.art === 'won-sign') {
         return;   // the square puts it up (campaign-world-city.js)
       } else if (p.art === 'arena') {
         self._arena({ id: id, x: cx, z: bz - th * 0.35, r: Math.max(2.4, tw * 0.4), banner: L.cityStyle ? L.cityStyle.banner : area.palette === 'ice' ? '#9ad8ff' : '#ff7a3a', atlas: !!area.atlas });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'shrine') {
-        if (p.slim) self._pyramid({ id: id, x: cx - 1.5, z: bz - 3, w: 3, d: 3, atlasTemple: p.atlasTemple });
-        else self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4, atlasTemple: p.atlasTemple });
+        self._pyramid({ id: id, x: cx - 2, z: bz - 4, w: 4, d: 4 });
         self._popOnly.push(self.buildings.pop());   // scenery, not an interaction
       } else if (p.art === 'fountain') {
         if (circus) self._fountain(circus.x / S, circus.y / S);
@@ -3977,7 +4107,8 @@
         self._gate({ id: id, x: cx, z: bz - 0.6, span: Math.max(2.4, tw * 0.6) });
       }
     });
-    if (area.village && root.CampaignWayside) root.CampaignWayside.green(this, area.id, 400 / S, 365 / S);
+    this._hamlet = !!area.village;
+    if (area.village && root.CampaignWayside) root.CampaignWayside.green(this, area.id, area.green[0] / S, area.green[1] / S);
     if (area.walls) this._cityWalls(area.walls, S, area.palette);
     if (area.atlas) {
       var seal = area.atlas.pins.C;
@@ -3986,6 +4117,9 @@
         var won = aprops.filter(function (p) { return p.art === 'won-sign'; })[0];
         root.CampaignCity.square(this, area.id, seal[0] / S, seal[1] / S, won && { x: won.x / S, z: won.y / S });
       }
+      var El = root.CampaignElements, ringR = root.CampaignCity ? root.CampaignCity.PLAZA_R + 0.3 : 1.9;
+      if (El && El.FLOW[area.id] && root.CampaignRoomsKit && area.atlas.avenue.length > 1) El.run(this, [El.gutters(this, area.id, root.CampaignRoomsKit,
+        area.atlas.avenue.map(function (p) { return [p[0] / S, p[1] / S]; }), 1.72, [seal[0] / S, seal[1] / S, ringR])]);
     } else if (circus) this._roundPlaza();
     else if (area.walls && L.fineSetts && L.cityId) this._atlasCrest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2, L.cityId);
     else if (area.walls && L.fineSetts) this._crest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2);
@@ -4050,8 +4184,8 @@
       }
     }
     // Nothing hides a wonder by the road, a gate or a hamlet.
-    var sights = aprops.filter(function (p) { return p.art === 'wayside' || p.art === 'gate-landmark'; }).concat(aactors.filter(function (q) { return !city && !area.village && (q.act === 'realms' || q.villageGate); }).map(function (q) { return { x: q.x, y: q.y - 60 }; }));
-    if (sights.length) trees = trees.filter(function (t) { return !sights.some(function (p) { var dx = t[0] - p.x / S, dz = t[1] - p.y / S, big = p.art !== 'wayside'; return Math.abs(dx) < (big ? 4 : 1.9) && dz > (big ? -2 : -1.2) && dz < (big ? 9 : 4.8); }); });
+    var sights = aprops.filter(function (p) { return p.art === 'wayside' || p.art === 'gate-landmark' || p.art === 'hamlet-front'; }).concat(aactors.filter(function (q) { return !city && !area.village && q.act === 'realms'; }).map(function (q) { return { x: q.x, y: q.y - 60 }; }));
+    if (sights.length) trees = trees.filter(function (t) { return !sights.some(function (p) { var dx = t[0] - p.x / S, dz = t[1] - p.y / S, big = p.art !== 'wayside'; if (p.art === 'hamlet-front') return Math.abs(dx) < 5.4 && dz > -5.2 && dz < 9; if (p.art === 'gate-landmark') return dz < 2 ? Math.abs(dx) < p.w / 2 / S + 1.8 && dz > -9.5 : Math.abs(dx) < 4.6 && dz < 11; return Math.abs(dx) < (big ? 4 : 1.9) && dz > (big ? -2 : -1.2) && dz < (big ? 9 : 4.8); }); });
     // Emberfall wears autumn leaves instead of palms; the same colours feed the forest edge below
     var autumn = area.palette === 'fire';
     if (L.cityId && root.CampaignCity) this.L = Object.assign({}, L, { leaf: root.CampaignCity.STYLE[L.cityId].leaf }, autumn ? { edge: 'tree' } : null);
@@ -4060,7 +4194,9 @@
     var props = area.props || [], actors = area.actors || [], placed = [];
     function clear(px, py, pad) {
       var i, p;
-      if (area.village && Math.hypot(px - 400, py - 330) < 170) return false;   // the hamlet's green and the house behind it
+      var way = area.atlas && area.atlas.avenue;   // the high street stays clear from kerb to kerb
+      for (i = 1; way && i < way.length; i++) if (segDist(px, py, way[i - 1], way[i]) < 92) return false;
+      if (area.village && Math.hypot(px - area.green[0], py - area.green[1] + 35) < 170) return false;   // the hamlet's green and the house behind it
       if (area.atlas && root.CampaignCity && (pad > 20 ? root.CampaignCity.coversSquare((px - area.atlas.pins.C[0]) / S, (py - area.atlas.pins.C[1]) / S) : onSquare(px, py, 0.6))) return false;
       for (i = 0; i < props.length; i++) { p = props[i]; if (px > p.x - p.w / 2 - pad && px < p.x + p.w / 2 + pad && py > p.y - p.h - pad && py < p.y + pad) return false; }
       for (i = 0; i < fillers.length; i++) { p = fillers[i].rect; if (px > p[0] - pad && px < p[2] + pad && py > p[1] - pad && py < p[3] + pad + 30) return false; }
@@ -4133,8 +4269,9 @@
       if (a.act === 'villager') { villagers.push({ id: a.person, x: x, z: z, label: a.label, sprite: a.sprite, stationary: !!a.roomId }); return; }
       var actorId = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
       if (a.villageGate) {
+        // outside, the name lies on the threshold: higher up it would cover the square behind the gate
         var gate = self._register({ id: actorId, act: a.act, label: a.label, sub: 'Walk through' },
-          [], [x - 0.7, z - 0.4, x + 0.7, z + 0.4, 0.7], [x, z]);
+          [], [x - 0.7, z - 0.4, x + 0.7, z + 0.4, area.village ? 0.7 : -0.4], [x, z]);
         gate.walkIn = true;
         return;
       }
@@ -4155,6 +4292,10 @@
       if (a.act === 'challenger') {
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: a.sub, r: 0.45,
           def: { id: a.person, name: a.label }, tex: self._challengerTex(a.person) }]);
+        return;
+      }
+      if (a.act === 'well' || a.act === 'look') {   // the well's card and the town's own corner already stand there
+        self._register({ id: actorId, act: a.act, label: a.label, sub: a.sub }, [], [x - 0.8, z - 1.6, x + 0.8, z - 0.6, a.act === 'well' ? 2.4 : 1.4], [x, z]);
         return;
       }
       if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
@@ -4184,8 +4325,9 @@
           glow: OUTER_GLOW[String(a.element || '').toUpperCase()] || '#ffe08a', h: 1.9 });
         return;
       }
+      if (a.landmark) return;   // built into the landmark itself, above
       if (a.doorway) {
-        var caveDoor = !!(root.CampaignRooms && root.CampaignRooms.doors[a.roomId] && root.CampaignRooms.doors[a.roomId].cave);
+        var hole = root.CampaignRooms && root.CampaignRooms.doors[a.roomId], caveDoor = !!(hole && (hole.cave || hole.hovel));
         if (L.paperHouses && !caveDoor) self._shopDress(a.roomId, x, z);   // redesign phase 3: each shop dressed as itself
         self._doorMark({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter', x: x, z: z, snap: true, noDoor: caveDoor,
           glow: a.act === 'temple' || a.act === 'ceremony' || a.act === 'act2-arena' ? '#ffe08a' : undefined });
@@ -4194,6 +4336,8 @@
       if (a.atlasExit) {
         self._wallGate({id:actorId,act:a.act,label:a.label,sub:'Leave the region'},
           { gate:[a.x,60],y1:a.y+20 }, S, area.palette);
+        root.CampaignCityScape.walls(self, area.id, x, (a.y + 20) / S, 60 / S);
+        self._approaches.push({ x: x, z: z - 3, reach: 9, back: 0.2, north: 1.6 });
         return;
       }
       if (a.act === 'woods' && area.walls && city) {
@@ -4202,6 +4346,7 @@
       }
       if (a.act === 'exit' && !city) {   // Sanctuary City seen from the Wildlands: its north wall and gate
         self._cityGate({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, label: a.label, sub: a.sub || 'Enter city', x: x, z: z - 0.3, theme: 'city', face: -1, wings: 9, sides: true });
+        root.CampaignCityScape.homeRoofs(self, root.CampaignWayside.hamletStyle(''), x, z - 0.3, 12);
         return;
       }
       if (a.act === 'travel') {
@@ -4231,6 +4376,7 @@
       self._obelisk({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub, x: x, z: z, glow: glow, h: a.portal ? 2.4 : 1.6 });
     });
     if (villagers.length) this._travelers(villagers);
+    this._raiderPosts(area);
     var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
     this._outskirts(ex, S, area);
@@ -4240,11 +4386,11 @@
     this._forestEdge(autumn ? 'leaf' : L.edge === 'palm' ? 'palm' : L.edge === 'pine' ? 'pine' : 'leaf', gateX, ahead);
     if (Cover) {
       // what must stay easy to see, with how much clear ground it gets (tiles); a wild Siegeling keeps its whole round
-      var keep = aactors.map(function (a) { return [a.x / S, a.y / S, a.act === 'wild-foe' || a.act === 'wild-ambush' ? 3.9 : a.portal ? 3.4 : 2.8]; }).concat(aprops.map(function (p) { return [p.x / S, p.y / S - 0.3, 1.9 + (p.r || 0) / S]; }));
+      var keep = aactors.map(function (a) { return [a.x / S, a.y / S, a.act === 'wild-foe' || a.act === 'wild-ambush' ? 4.7 : a.portal ? 3.4 : 2.8]; }).concat(aprops.map(function (p) { return [p.x / S, p.y / S - 0.3, 1.9 + (p.r || 0) / S]; }));
       if (area.spawn) keep.push([area.spawn[0] / S, area.spawn[1] / S, 1.6]);
       if (this._wild) {
         var post = aactors.filter(function (a) { return a.act === 'realms'; })[0];
-        Cover.openLand(this, keep.concat(this.pois.map(function (o) { return [o.x, o.z, 4.4]; })), post ? [post.x / S, post.y / S] : null, this._meadow, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
+        Cover.openLand(this, keep.concat(this.pois.map(function (o) { return [o.x, o.z, o.kind === 'hamlet' ? 5.6 : 4.4]; })), post ? [post.x / S, post.y / S] : null, this._meadow, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
       } else if (gateX != null) {
         var realm = L.cityId || (root.CampaignWayside.HAMLETS[area.id] || {}).style, style = L.cityId ? root.CampaignCity.STYLE[L.cityId] : root.CampaignWayside.hamletStyle(area.id);
         var lawn = area.atlas ? root.CampaignAdventureMap.ATLAS_GROUND[area.id][0] : L.grass[0];
@@ -4252,12 +4398,12 @@
         Cover.apron(this, { id: area.id, realm: realm, style: style, look: L, ground: lawn, gate: gateX, felt: this._stock.felt, kraft: this._stock.kraft, paving: L.stone[0] });
       } else Cover.edges(this, L, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
     }
-    this._motes();
+    if (area.atlas) this._openTown(area, S);
+    this._motes(this._wild ? 'home' : L.cityId || (area.village && (root.CampaignWayside.HAMLETS[area.id] || {}).style) || 'sanctuary');
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);
     // Cities open like a pop-up book: every building, wall piece and tower lies flat and folds up on the first frame.
     this._keepStanding = !!cfg.fromIndoors;
-    this._still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this._popPending = city && !cfg.noPopUp && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   };
 
@@ -4377,12 +4523,17 @@
    */
   World3D.prototype._paperDoor = function (x, z, w, h, glow, opts) {
     opts = opts || {};
-    var g = new THREE.Group(), t = 0.12, self = this, from = opts.from || 1;   // from: +1 Bob comes from the south, -1 the north
+    var g = new THREE.Group(), t = 0.12, from = opts.from || 1;   // from: +1 Bob comes from the south, -1 the north
     g.position.set(x, 0, z); this.scene.add(g);
-    [-1, 1].forEach(function (sd) {
-      var post = self._paperPiece(new THREE.BoxGeometry(t, h + t, t), '#f4e8cc'); post.position.set(sd * (w / 2 + t / 2), (h + t) / 2, 0); g.add(post);
-    });
-    var lintel = this._paperPiece(new THREE.BoxGeometry(w + t * 3, t * 1.4, t * 1.3), '#f4e8cc'); lintel.position.set(0, h + t * 0.7, 0); g.add(lintel);
+    // One mesh for the frame and one for each leaf, planks and knobs included: thirty draws fewer at a double gate.
+    function piece(kit, on) {
+      var geo = kit.geometry(), m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+      m.castShadow = m.receiveShadow = true; m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), new THREE.LineBasicMaterial({ color: col(PAPER_INK) }))); on.add(m);
+    }
+    var frame = new KitMesh();
+    [-1, 1].forEach(function (sd) { frame.box(t, h + t, t, sd * (w / 2 + t / 2), (h + t) / 2, 0, '#f4e8cc'); });
+    frame.box(w + t * 3, t * 1.4, t * 1.3, 0, h + t * 0.7, 0, '#f4e8cc');
+    piece(frame, g);
     var dark = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col('#1a120c'), side: THREE.DoubleSide }));
     dark.position.set(0, h / 2, -0.04 * from); if (!opts.double && opts.back !== false) g.add(dark);
     var leaves = opts.double ? [[-1, w / 2], [1, w / 2]] : [[-1, w]];
@@ -4390,17 +4541,14 @@
       var side = lf[0], lw = lf[1], hinge = new THREE.Group();
       hinge.position.set(side * w / 2, 0, 0); g.add(hinge);
       var cx = -side * lw / 2;   // the leaf hangs inward from its hinge
-      var panel = self._paperPiece(new THREE.BoxGeometry(lw, h, 0.05), opts.color || '#a8743e'); panel.position.set(cx, h / 2, 0); hinge.add(panel);
-      [0.3, 0.62].forEach(function (f) {   // inked cross-planks so the leaf reads as a door
-        // planks (and the knob) on both faces: an exit door is seen from outside by the camera and from inside by Bob
-        [1, -1].forEach(function (face) {
-          var plank = self._paperPiece(new THREE.BoxGeometry(lw * 0.86, 0.08, 0.03), '#8a5a2b'); plank.position.set(cx, h * f, 0.04 * face); hinge.add(plank);
-        });
-      });
+      var leaf = new KitMesh();
+      leaf.box(lw, h, 0.05, cx, h / 2, 0, opts.color || '#a8743e');
+      // planks (so the leaf reads as a door) and the knob on both faces: an exit door is seen from outside by the camera and from inside by Bob
       [1, -1].forEach(function (face) {
-        var knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: col(glow || '#ffd56a') }));
-        knob.position.set(-side * lw * 0.84, h * 0.48, 0.06 * face); hinge.add(knob);
+        [0.3, 0.62].forEach(function (f) { leaf.box(lw * 0.86, 0.08, 0.03, cx, h * f, 0.04 * face, '#8a5a2b'); });
+        leaf.box(0.09, 0.09, 0.05, -side * lw * 0.84, h * 0.48, 0.06 * face, glow || '#ffd56a');
       });
+      piece(leaf, hinge);
       // Leaves swing away from Bob: which way that turns depends on the hinge side and the side he comes from.
       return { g: hinge, sign: side * from * -1 };
     });
@@ -4409,6 +4557,7 @@
     return door;
   };
 
+  var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   World3D.prototype._stepDoors = function (px, pz, dt) {
     (this.doors || []).forEach(function (d) {
       var want = Math.hypot(px - d.x, pz - d.z) < d.reach ? 1 : 0;
@@ -4512,16 +4661,15 @@
     return entry;
   };
 
-  /** A realm's gate by the road: the same doorway and walls to walk into, in the realm's card, with its landmark behind. */
+  /** A realm's city by the road (campaign-city-scape.js): a gatehouse to walk into, with the city standing behind it. */
   World3D.prototype._realmGate = function (def) {
-    var x = def.x, z = def.z, G = 0.6, GH = 1.5, town = new THREE.Group(), glow = root.CampaignCity.STYLE[def.theme].glow;
+    var x = def.x, z = def.z, F = root.CampaignCityScape.FACE, G = F.gate, town = new THREE.Group(), glow = root.CampaignCity.STYLE[def.theme].glow;
     town.position.set(x, 0, z); this.scene.add(town);
-    root.CampaignWayside.realmGate(this, def.theme, town, G, GH);
-    this.popups.push({ pieces: [{ g: town, delay: 0 }], x: x, z: z, t0: -1, reach: 13, done: false }); town.scale.y = 0.02;
-    this._solidRect(x - 3, z - 0.8, x - G - 0.05, z + 0.12); this._solidRect(x + G + 0.05, z - 0.8, x + 3, z + 0.12); this._solidRect(x - G, z - 0.8, x + G, z - 0.3);
+    this.popups.push({ make: root.CampaignCityScape.exterior(this, def.theme, town, x, z), pieces: [{ g: town, delay: 0 }], x: x, z: z, t0: -1, reach: 20, done: false }); town.scale.y = 0.02;
+    this._approaches.push({ x: x, z: z + 1, reach: 13, back: 0.5, north: 3.2 });
     this.lampSpots.push({ x: x, y: 2.2, z: z + 0.6, color: glow, i: 0.5, d: 7 });
-    var door = this._paperDoor(x, z + 0.14, G * 2 - 0.2, GH - 0.05, glow), entry = this._register(def, [], [x - 3, z - 0.8, x + 3, z + 0.8, 2.75], [x, z + 0.4]);
-    entry.walkIn = true; entry.door = door;
+    var door = this._paperDoor(x, z + 0.18, G * 2 - 0.1, F.gateH - 0.1, glow, { double: true, reach: 3.2 }), entry = this._register(def, [], [x - 3, z - 0.8, x + 3, z + 0.8, 5.2], [x, z + 0.4]);
+    entry.walkIn = true; entry.door = door; entry.halfW = G - 0.3;
     return entry;
   };
 
@@ -4546,7 +4694,7 @@
     this._newScene('room', W, H, hash(area.id));
     this.origin = { x: 0, z: 0 };   // room map px are tiles straight (knightLeave adds the origin)
     this.interiorKeeper = null;
-    var X0 = 2, X1 = 14, Z0 = 3, Z1 = 15;
+    var box = area.hall || { x0: 2, x1: 14, z0: 3, z1: 15 }, X0 = box.x0, X1 = box.x1, Z0 = box.z0, Z1 = box.z1;
     // solid rows are only for the exit, which stands in the first one south of its mark; Bob's own way is CampaignRooms.blocked
     this._solidRect(0, 0, W, Z0); this._solidRect(0, Z1, W, H); this._solidRect(0, 0, X0, H); this._solidRect(X1, 0, W, H);
     this._roomArea = area;
@@ -4570,12 +4718,28 @@
       } else if (a.act === 'city-knight' && KNIGHT_NPCS[a.person] && self.knightTex && self.knightTex[a.person]) {
         // A Knight waiting in the shop: the same walking sprite as on the street, with a Talk hotspot
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: 'SiegeKnight', r: 0.6 }]);
+      } else if (a.act === 'cave-chest') {
+        self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [x - 0.7, z - 1.0, x + 0.7, z - 0.1, 1.2], [x, z]);
+      } else if (a.act === 'wild-foe') {
+        return;   // below, with the raiders
+      } else if (a.act === 'temple') {   // the altar
+        self._register({ id: id, act: a.act, label: a.label, sub: a.sub }, [], [x - 1.7, z - 2.2, x + 1.7, z - 0.9, 1.6], [x, z]);
       } else {
         self._doorMark({ id: id, act: a.act, label: a.label, sub: a.sub, x: x, z: z });
       }
     });
+    // A hovel: its chest, and whoever has moved in, as in a cave.
+    (area.props || []).forEach(function (p) { if (p.art === 'treasure') root.CampaignCaves.chest(self, { x: p.x, y: p.y - p.d / 2, opened: p.opened }); });
+    this._denizens(area);
     this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
     this.setFollower(cfg.followerId, cfg.follower);
+  };
+
+  /** Who lives in a cave or hovel: the raiders at their post, and wild Siegelings that wander about their spots. */
+  World3D.prototype._denizens = function (area) {
+    this._raiderPosts(area);
+    var wilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
+    if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / AREA_PX, a.y / AREA_PX, area.cave ? 2.0 : 1.2]; }));
   };
 
   /**
@@ -4599,26 +4763,51 @@
       if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8', out: true, noDoor: true });
       else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
     });
-    // Raiders camp in the caves: two wander near the chambers (scenery; the ambush is still its own event).
-    if (this.raiderTex) {
-      var rr = rng(hash(area.id) + 404), raiders = [];
-      (area.actors || []).filter(function (a) { return a.act === 'wild-foe'; }).slice(0, 2).forEach(function (a, i) {
-        for (var t = 0; t < 40; t++) {
-          var ang = rr() * Math.PI * 2, d = 1.4 + rr() * 2.0, x = a.x / S + Math.cos(ang) * d, z = a.y / S + Math.sin(ang) * d;
-          if (!self.isBlocked(x, z, 0.4)) { raiders.push({ id: 'raider-' + i, x: x, z: z, tex: self.raiderTex, quiet: true }); break; }
-        }
-      });
-      if (raiders.length) this._travelers(raiders);
-    }
-    var cwilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
-    if (cwilds.length) this._wildRoamers(cwilds.map(function (a) { return a.card; }), cwilds.map(function (a) { return [a.x / S, a.y / S, 2.0]; }));
-    this._motes();
+    this._denizens(area);
+    this._motes(root.CampaignWeather && root.CampaignWeather.CAVES[area.id]);
     this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
-  /** Ambush: a raider leaps down from behind (x,z) and lands there with an alert bubble (stepped in frame()). */
-  World3D.prototype.ambusher = function (x, z) {
+  /**
+   * The raiders who hold a post (a cave's middle chamber, the camps of the Wildlands): two sprites, moved to whichever
+   * post is nearest, so eight camps cost no more than one. They watch Bob come, and are away while the post sleeps.
+   */
+  World3D.prototype._raiderPosts = function (area) {
+    var S = AREA_PX, self = this, pad = this.origin && !area.cave ? this.origin : { x: 0, z: 0 };
+    if (!this.raiderTex || !(area.ambushes || []).length) return;
+    var posts = area.ambushes.map(function (p) { return { id: p.id, x: p.x / S + pad.x, z: p.y / S + pad.z, camp: p.camp }; });
+    this.posts = { list: posts, at: null, show: 0, men: [-1, 1].map(function (s) {
+      var a = self._actorMesh(1.28, 1.6, true);
+      self._setActorTex(a, self.raiderTex['down-idle']);
+      a.mesh.visible = a.shadow.visible = false;
+      return { a: a, side: s };
+    }) };
+  };
+  World3D.prototype._stepRaiders = function (px, pz, now, dt) {
+    var P = this.posts, self = this;
+    if (!P) return;
+    var best = null, bd = 16;
+    P.list.forEach(function (p) { var d = Math.hypot(p.x - px, p.z - pz); if (d < bd) { bd = d; best = p; } });
+    if (best !== P.at) { P.at = best; P.show = 0; }
+    var up = best && !this._ambush && !(this.armed && this.armed[best.id] === false);
+    P.show = this._still ? (up ? 1 : 0) : Math.max(0, Math.min(1, P.show + (up ? dt * 3 : -dt * 8)));
+    P.men.forEach(function (m, i) {
+      var on = P.show > 0.02 && !!best;
+      m.a.mesh.visible = m.a.shadow.visible = on;
+      if (!on) return;
+      // beside their fire in a camp, either side of the way through in a cave
+      var x = best.x + m.side * (best.camp ? 0.95 : 0.8), z = best.z + (best.camp ? 0.35 : 0.1) + i * 0.25;
+      var hop = bd < 5 && !self._still ? Math.abs(Math.sin(now / 150 + i * 1.3)) * 0.12 : 0;   // they have seen him
+      m.a.mesh.position.set(x, hop, z);
+      m.a.shadow.position.set(x, 0.012, z);
+      m.a.mesh.scale.y = (m.a.mesh.userData.postY || (m.a.mesh.userData.postY = m.a.mesh.scale.y)) * (0.2 + 0.8 * P.show);
+      self._setActorTex(m.a, self.raiderTex[(self._dirFromDelta(px - x, pz - z) || 'down') + '-idle'] || self.raiderTex['down-idle']);
+    });
+  };
+
+  /** Ambush: a raider leaps at (x,z) and lands there with an alert bubble (stepped in frame()). from: their post, or null to drop from behind. */
+  World3D.prototype.ambusher = function (x, z, from) {
     if (!this.scene || !this.raiderTex || this._ambush) return;
     var a = this._actorMesh(1.28, 1.6, true);
     this._setActorTex(a, this.raiderTex['down-idle']);
@@ -4630,7 +4819,7 @@
     });
     var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     bubble.scale.set(0.7, 0.7, 1); bubble.position.set(x, 2.0, z); bubble.visible = false; this.scene.add(bubble);
-    this._ambush = { a: a, bubble: bubble, x: x, z: z, t0: performance.now() };
+    this._ambush = { a: a, bubble: bubble, x: x, z: z, dx: from ? from.x - x : 0, dz: from ? from.z - z : -2.6, t0: performance.now() };
   };
 
   /** The raider's leap: an arc from behind and above down to the spot, a squash on landing, then the alert bubble. */
@@ -4638,7 +4827,7 @@
     var am = this._ambush;
     if (!am || am.t0 == null) return;
     var t = Math.min(1, (now - am.t0) / 520), m = am.a.mesh;
-    m.position.set(am.x, Math.sin(t * Math.PI) * 1.4 + (1 - t) * 1.0, am.z - 2.6 * (1 - t));
+    m.position.set(am.x + am.dx * (1 - t), Math.sin(t * Math.PI) * 1.4 + (1 - t) * (am.dx ? 0 : 1), am.z + am.dz * (1 - t));
     var land = t >= 1 ? Math.max(0, 1 - (now - am.t0 - 520) / 180) : 0;   // squash, then spring back
     m.scale.y = m.userData.baseSY || (m.userData.baseSY = m.scale.y);
     m.scale.y = m.userData.baseSY * (1 - 0.18 * land);
@@ -4842,6 +5031,7 @@
     if (!this.ready || !this.scene || !this._w) return;
     var now = performance.now(), dt = Math.min(0.05, (now - (this._lastT || now)) / 1000);
     this._lastT = now;
+    if (!this._still) this.uTime.value = (now / 1000) % 3600;
     var px = state.x, pz = state.z, dir = state.dir || 'down', walking = !!state.walking;
     // Every load* builds its whole scene synchronously, so the first frame after one sees it complete.
     if (!this._chunked) { this._chunked = true; this._chunkScenery(); }
@@ -4885,6 +5075,7 @@
       f.shadow.position.set(fx, 0.012, fz);
       this._animSiegeling(f, fMoving, this._fPrev.left, now);
     }
+    if (this.marks) root.CampaignWeather.stepMarks(this, px, pz, f ? f.mesh.position.x : null, f ? f.mesh.position.z : null, this.followerLand, now);
     this._stepNpcs(dt, now);
     if (this._popPending) { this._popPending = false; this._startPopUp(px, pz); }
     if (this._pop) this._stepPopUp(dt);
@@ -4893,11 +5084,15 @@
     var tgt = V3(px, 0.62, pz + 0.55);
     var portrait = this.camera.aspect < 0.8;
     // A room is framed, not followed: on a phone the camera stops before a side wall or the yard fills the screen.
-    if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(portrait ? 9.6 : 9.2, tgt.z)); }
+    if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(this._room.z1 - (portrait ? 5.4 : 5.8), tgt.z)); }
+    // A hamlet is one small place: the camera stands far enough back to hold all of it, and only leans after Bob.
+    if (this._hamlet) { tgt.x = this.mapW / 2 + (px - this.mapW / 2) * (portrait ? 0.3 : 0.6); tgt.z = portrait ? 13.1 + (tgt.z - 13.1) * 0.5 : 11.1 + (tgt.z - 13.1) * 0.25; }
     // At a town's seal a phone looks a little toward the landmark, from a little further off, so both fit. It follows from where Bob stands, never from time, so the
     // picture holds still when he does.
-    var back = 1;
+    var back = this._hamlet ? (portrait ? 1.42 : 1.3) : 1;
     if (this._sealView && portrait) { var sv = this._sealView, near = 1 - smooth(Math.hypot(px - sv.x, pz - sv.z), 1.2, 5); tgt.x += sv.dx * near; tgt.z -= 0.75 * near; back = 1 + 0.17 * near; }
+    // Coming up to a city the camera draws back and lifts its eyes, so the whole of it opens up ahead. Also from place, never time.
+    this._approaches.forEach(function (a) { var close = 1 - smooth(Math.hypot((px - a.x) * 0.8, pz - a.z), 1.5, a.reach); tgt.z -= a.north * close; back = Math.max(back, 1 + a.back * close); });
     var want = tgt.clone().add((portrait ? V3(0, 13.4, 11.5) : V3(0, 12.9, 12.5)).multiplyScalar((this.camZoom || 1) * (this._room && portrait ? 1.2 : back))); // camZoom: dev overview only
     var first = !this.camPos;
     if (first) { this.camPos = want.clone(); this.camLook = tgt.clone(); }
@@ -4911,8 +5106,13 @@
     this.camera.updateMatrixWorld();
 
     if (this._wild && root.CampaignWorldGround) root.CampaignWorldGround.light(this, this.camLook.x, this.camLook.z, this._wild, first ? 1 : Math.min(1, dt * 1.6));
-    this.sun.position.copy(this.camLook).add(this.sunOff);
-    this.sun.target.position.copy(this.camLook);
+    this._fitSun(portrait, back);
+    // The sun moves in whole texels of its shadow map, so shadow edges hold still while the camera glides.
+    var texel = (this.sun.shadow.camera.right - this.sun.shadow.camera.left) / this.sun.shadow.mapSize.x, tall = (this.sun.shadow.camera.top - this.sun.shadow.camera.bottom) / this.sun.shadow.mapSize.y;
+    if (!this.sunAxes) { var z0 = this.sunOff.clone().normalize(), x0 = V3(0, 1, 0).cross(z0).normalize(); this.sunAxes = [x0, z0.clone().cross(x0)]; }
+    var aim = this.sun.target.position.copy(this.camLook), sx = aim.dot(this.sunAxes[0]), sy = aim.dot(this.sunAxes[1]);
+    aim.addScaledVector(this.sunAxes[0], Math.round(sx / texel) * texel - sx).addScaledVector(this.sunAxes[1], Math.round(sy / tall) * tall - sy);
+    this.sun.position.copy(aim).add(this.sunOff);
     this.sun.target.updateMatrixWorld();
 
     this._cutTrees(tgt, this.camPos.clone().sub(tgt), first);
@@ -4921,6 +5121,7 @@
     this._placeCutaway(f, cutaway.cutFollower.value, cutaway.cutFollowerDepth.value, false);
     this._fadeOccluders(px, pz, first);
 
+    if (root.CampaignWeather) root.CampaignWeather.step(this, this.camLook.x, this.camLook.z, now, dt);
     if (this.motes) {
       var mp = this.motes.geometry.attributes.position;
       for (i = 0; i < mp.count; i++) { var y = mp.getY(i) + 0.003 + Math.sin(now / 700 + i) * 0.002; if (y > 3.9) y = 0.3; mp.setY(i, y); }
@@ -4944,19 +5145,64 @@
 
     this._paperUpdate(px, pz, now);
     if (this.cityMoves.length && !this._pop) root.CampaignCity.step(this, now);
+    if (this._roomStep && !reduced.matches) this._roomStep(now);
     this._stepAmbush(now);
+    this._stepRaiders(px, pz, now, dt);
     this._stepDoors(px, pz, dt);
     this._labels(px, pz, state.nearId);
     this._lightPool(px, pz, now);
 
     // Shadows only need re-rendering while the player, camera or an NPC moves; idle scenes refresh every 4th frame (animated NPCs).
+    // A phone redraws them every other frame as Bob walks: between two, the map keeps the matrix it was drawn with, so nothing slips.
     this._shadowTick = (this._shadowTick || 0) + 1;
-    this.renderer.shadowMap.needsUpdate = walking || !!this._camMoved || first || this._shadowTick % 4 === 0;
+    this.renderer.shadowMap.needsUpdate = first || this._shadowTick % (walking || this._camMoved ? (this.sun.shadow.mapSize.x < 4096 ? this.quality.shade : 1) : 4) === 0;
 
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(this.scene, this.camera);
+    if (first) this.renderer.compile(this.scene, this.camera);   // what is not in view yet, so nothing compiles as Bob walks up to it
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCam);
+    this._warm(walking);
+  };
+
+  /**
+   * After a scene appears its pictures go to the GPU one at a time, a few frames apart, instead of the moment each first comes
+   * into view. Pictures still loading are asked for again on the second round. Shaders are kept from scene to scene: a room and
+   * the street outside want different ones, and three.js would throw each set away at every door.
+   */
+  World3D.prototype._warm = function (walking) {
+    var n = this._warmTick = (this._warmTick || 0) + 1, R = this.renderer;
+    if (n === 10 || n === 240) {
+      var list = this._cold = [], seen = {};
+      this.scene.traverse(function (o) {
+        [].concat(o.material || []).forEach(function (m) { ['map', 'emissiveMap'].forEach(function (k) { var t = m[k]; if (t && !seen[t.uuid]) { seen[t.uuid] = true; list.push(t); } }); });
+      });
+      R.info.programs.forEach(function (p) { if (!p.held && !/^(Raw)?ShaderMaterial$/.test(p.name)) { p.held = true; p.usedTimes++; } });
+    }
+    if (!this._cold || n % (walking ? 6 : 2)) return;
+    var t;
+    while ((t = this._cold.shift())) {
+      var pic = t.image, whole = pic && (pic.complete === undefined || pic.complete && pic.naturalWidth);
+      if (!whole || !t.version || R.properties.get(t).__version === t.version) continue;
+      R.initTexture(t); return;
+    }
+    this._cold = null;
+  };
+
+  /**
+   * The sun looks only at ground the camera can see. A caster and its shadow lie on one ray of the sun, so whatever is left
+   * out of this box could not have shaded anything on screen: a phone, seeing a narrow strip, redraws about half as much.
+   * The numbers are the screen's corners (ground to rooftops) seen from the sun, for the two camera poses in frame();
+   * they grow with the camera's drawing back, in steps, so the shadow map does not resize while he walks.
+   */
+  World3D.prototype._fitSun = function (portrait, back) {
+    var k = Math.ceil((this.camZoom || 1) * (this._room ? 1.2 : back) * 8 - 0.01) / 8, a = this.camera.aspect, key = (portrait ? 'p' : 'l') + k + a, c = this.sun.shadow.camera;
+    if (this.sun.fitKey === key) return;
+    this.sun.fitKey = key;
+    // a wider phone sees further to both sides; the sun stands to the north-west, so that is mostly its own left and right
+    var w = portrait ? Math.max(0, a - 0.462) * 15 : Math.max(0, a - 1.778) * 9;
+    c.left = -(portrait ? 17.6 : 16) * k - w; c.right = (portrait ? 8.4 : 9.6) * k + w; c.top = (portrait ? 7.6 : 9.4) * k + w * 0.8; c.bottom = -(portrait ? 14 : 15) * k - w * 0.8;
+    c.updateProjectionMatrix();
   };
 
   /**

@@ -126,6 +126,13 @@ public class CampaignRun {
     public Set<String> lootedChests = new LinkedHashSet<>();
     /** Caves whose ambushing trainer has been beaten. */
     public Set<String> ambushCleared = new LinkedHashSet<>();
+    /** Raider camps out in the Wildlands beaten at least once ({@link CampaignPlaces#ambushLand}). Never mixed into
+     *  {@link #ambushCleared}: that set is training, and opens the Outer trials. */
+    public Set<String> ambushPointsBeaten = new LinkedHashSet<>();
+    /** Elemental wells Bob has woken ({@link CampaignPlaces#wellLand}). */
+    public Set<String> wells = new LinkedHashSet<>();
+    /** Landmarks, wonders and city corners Bob has found ({@link CampaignPlaces#isSight}); each pays once. */
+    public Set<String> sights = new LinkedHashSet<>();
     /** SiegeKnights still in Sanctuary City after the opening (sprite ids: pyla, tweeg, glacia, ser-airek).
      *  Talking to one sends them home; leaving the city sends the rest. Empty on saves from before the scene. */
     public Set<String> cityKnights = new LinkedHashSet<>();
@@ -136,6 +143,10 @@ public class CampaignRun {
     public boolean pendingSpar;
     /** A raider's Siege (an ambush in a cave or out in the Wildlands) is under way: no catch, loot on a win. */
     public boolean pendingRaider;
+    /** The Wildlands raider camp the open fight belongs to, Siege or Arena; null for a cave or a raider met by chance. */
+    public String pendingAmbushPoint;
+    /** The elemental well the open wild fight is for. */
+    public String pendingWell;
     /** Realm Land ids whose Knight has shown Bob the squire they knighted (the reveal plays once each). */
     public Set<String> knightingsSeen = new LinkedHashSet<>();
     /** The Outer Knight (trainer id) Bob was assigned to at the knighting ceremony; set = Quest 1 complete (where the game ends for now). */

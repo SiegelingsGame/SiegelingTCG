@@ -97,7 +97,7 @@
   }
 
   function setOverworldActive(on) {
-    if (state.overworld) state.overworld.enable(!!on && !state.chapterPage && !mapOpen());
+    if (state.overworld) state.overworld.enable(!!on && !state.chapterPage && !mapOpen() && !(state.talk && state.talk.session));
   }
 
   function applyRun(run, options) {
@@ -522,7 +522,8 @@
         // Travelling would drop Bob out of the room, and lose a village save, without a word.
         // A cave has a map of its own, so there it opens, and campaign-paper-map.js keeps travel shut until Bob is out.
         if (ow.active && run.interior && !(ow.area && ow.area.cave)) return 'Step outside to read the map.';
-        return !ow.active;   // a talk, a cutscene or an ambush has the stage
+        if (state.talk) state.talk.leave();   // opening the map is leaving; a squire who has stopped him keeps it shut
+        return !ow.active;   // a talk he cannot leave, a cutscene or an ambush has the stage
       },
       objective: mapObjective,
       where: function () {
@@ -534,6 +535,9 @@
       flat: function () { return !(state.overworld && state.overworld.hd); },
       travel: function (id) {
         if (state.busy) return Promise.reject(new Error('One moment, then try again.'));
+        // The foil's fight is on the way out of the city, by road or by map.
+        var tale = state.run.story || {};
+        if (tale.sparOpen && state.run.area === 'sanctuary' && !isHub(id)) return Promise.reject(new Error((tale.foil || 'A squire') + ' is waiting outside the south gate. Go to the Wildlands first.'));
         state.busy = true;
         // Realms go through enter-land only: /area takes a realm id without checking its seal.
         return (isHub(id) ? requestArea(id) : requestLand(id)).finally(function () { state.busy = false; });
@@ -592,6 +596,16 @@
     return { id: null, text: 'Earn the four core Sigils (' + held + '/4). Choose your next realm.' };
   }
 
+  /**
+   * The side goal of the first visit to Sanctuary City: the four Knights are about town until Bob leaves (the server lets
+   * the rest go then). Nothing waits on it. { met, of, text }, or null.
+   */
+  function knightsToFind(run) {
+    var left = (run.cityKnights || []).length, of = run.cityKnightsTotal || 4;
+    if (!left || run.area !== 'sanctuary') return null;
+    return { met: of - left, of: of, text: 'They are about Sanctuary City until you leave: one by the Arena, three in the shops (' + (of - left) + '/' + of + ').' };
+  }
+
   /** The opening quest in words, shared by the Quests tray and the world map. */
   function openingText(run, op, opLand) {
     var target = op.rallyTarget || 2, have = Math.min(openingRallied(run, op), target);
@@ -623,9 +637,9 @@
 
   function startArena(body) {
     coverBattle('arena', body && body.label);
-    return api('/api/campaign/arena/start', { method: 'POST', body: body }).then(function (data) {
+    return api('/api/campaign/arena/start', { method: 'POST', body: Object.assign({}, body, { stand: undefined }) }).then(function (data) {
       if (!data.soloToken) throw new Error('No battle token.');
-      rememberBattleLocation();
+      rememberBattleLocation('', body && body.stand);
       goToArena(data.soloToken);
     }).catch(function (e) { uncoverBattle(); throw e; });
   }
@@ -633,13 +647,14 @@
   var BATTLE_LOCATION_KEY = 'sieglingsAdventureBattleLocation';
 
   // kind: 'spar' for the foil's friendly Siege, whose return reopens the talk with the foil (sparReturn).
-  function rememberBattleLocation(kind) {
+  // stand: where he should be put down instead of where he stands now.
+  function rememberBattleLocation(kind, stand) {
     var ow = state.overworld;
     if (!ow) return;
     var position = ow.snapshot();
     try {
       sessionStorage.setItem(BATTLE_LOCATION_KEY, JSON.stringify({
-        token: state.run.token, area: position.area, player: position.player, kind: kind || '', at: Date.now()
+        token: state.run.token, area: position.area, player: stand || position.player, kind: kind || '', at: Date.now()
       }));
     } catch (e) {}
   }
@@ -679,45 +694,51 @@
    * A raider springs an ambush (in a cave, or now and then on the open Wildlands): the ambush plays (flash, letterbox,
    * stamp, the raider leaping down in front of Bob), then Bob and the raider talk. Most raiders (7 in 10) want a Siege,
    * three against three the old way; the rest want an Arena duel, a strategic challenge. Their talk says which, and the
-   * fight that follows is the one they asked for. Godot: an AnimationPlayer intro, then the dialogue scene.
+   * fight that follows is the one they asked for. A raider Bob has beaten before keeps it short: a quick card, one line,
+   * one button. Godot: an AnimationPlayer intro, then the dialogue scene.
    */
   function raiderAmbush(actor) {
-    if (state.busy) return;
+    if (state.busy || menuOpen() || mapOpen()) return false;   // the map keeps the camp armed and tries again
     var ow = state.overworld, pref = Math.random() < 0.7 ? 'siege' : 'arena';
     if (ow.clearInput) ow.clearInput();
     setOverworldActive(false);
     state.busy = true;
-    if (ow.showAmbusher) ow.showAmbusher();
-    playAmbushIntro(pref, function () {
+    if (ow.showAmbusher) ow.showAmbusher(actor);
+    playAmbushIntro(pref, actor.beaten, function () {
       state.busy = false;
-      talkTo('raider-' + pref, actor, function () {
-        if (pref === 'siege') busy(startRaiderSiege);
-        else openPreBattle({ kind: 'ambush' }, 'the raider');
-      }, { starter: starterName(state.run && state.run.starterId) }, function (act) {
+      // Its own memory by place: beaten here, been here, or a new raider, who skips the speech once Bob has heard one like it.
+      var book = talkBook(), at = 'raider@' + (actor.ambushPoint || (state.run && state.run.interior) || 'road'), heard = book['raider-' + pref];
+      var tree = 'raider-' + (actor.beaten ? 'again-' : book[at] ? 'back-' : heard ? 'new-' : '') + pref;
+      book[at] = book[at] || { n: 0, told: {}, met: {} };
+      talkTo(tree, actor, function () {
+        if (pref === 'siege') busy(function () { return startRaiderSiege(actor.ambushPoint); });
+        else openPreBattle({ kind: 'ambush', ambushPoint: actor.ambushPoint || undefined }, 'the raider');
+      }, { must: true, starter: starterName(state.run && state.run.starterId) }, function (act) {
         if ((act !== 'battle' || pref === 'arena') && ow.hideAmbusher) ow.hideAmbusher();
       });
     });
+    return true;
   }
 
   /** The ambush card: a flash, letterbox bars, and an AMBUSH! stamp with the raider's face and what they want. */
-  function playAmbushIntro(pref, done) {
+  function playAmbushIntro(pref, again, done) {
     var el = document.createElement('div');
-    el.className = 'cm-ambush';
+    el.className = 'cm-ambush' + (again ? ' is-again' : '');
     el.setAttribute('data-pref', pref);
     el.setAttribute('role', 'alert');
     el.innerHTML = '<i class="cm-amb-flash"></i><i class="cm-amb-bar is-top"></i><i class="cm-amb-bar is-bottom"></i>' +
       '<div class="cm-amb-stamp"><img src="/img/sprites/raider/portrait.webp" alt="" decoding="async">' +
-      '<b>Ambush!</b><small>' + (pref === 'siege' ? 'A raider wants a Siege, the old way' : 'A raider wants an Arena duel') + '</small></div>';
+      '<b>Ambush!</b><small>' + (again ? 'The raider is back' : pref === 'siege' ? 'A raider wants a Siege, the old way' : 'A raider wants an Arena duel') + '</small></div>';
     document.body.appendChild(el);
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(function () { el.classList.add('is-out'); }, reduced ? 900 : 1700);
-    setTimeout(function () { el.remove(); done(); }, reduced ? 1100 : 2050);
+    setTimeout(function () { el.classList.add('is-out'); }, again ? 650 : reduced ? 900 : 1700);
+    setTimeout(function () { el.remove(); done(); }, again ? 850 : reduced ? 1100 : 2050);
   }
 
   /** A Siege raider's fight: their three-a-side pack in the Siege screen (nothing to catch, loot on a win). */
-  function startRaiderSiege() {
+  function startRaiderSiege(ambushPoint) {
     coverBattle('wild', 'the raider');
-    return api('/api/campaign/raider/start', { method: 'POST', body: {} }).then(function (run) {
+    return api('/api/campaign/raider/start', { method: 'POST', body: ambushPoint ? { ambushPoint: ambushPoint } : {} }).then(function (run) {
       rememberBattleLocation();
       applyRun(run);
       leaveFor('/siege?campaign=1');
@@ -763,7 +784,8 @@
   function arriveInArea(area, run) {
     var from = state.run.area;
     var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
-    state.arrival = area === 'wildlands' ? gates[from] : null;
+    // Back through Sanctuary's gate he stands inside it, out of its reach; the first arrival uses the map's own start.
+    state.arrival = area === 'wildlands' ? gates[from] : area === 'sanctuary' && from !== 'sanctuary' ? window.CampaignAdventureMap.sanctuaryGate : null;
     state.gateExit = area === 'wildlands' && from === 'sanctuary';
     applyRun(run);
   }
@@ -809,14 +831,74 @@
     });
   }
 
+  /**
+   * An elemental well: its wild guardians are fought in the Siege, and the first win wakes it.
+   */
+  function challengeWell(actor) {
+    setOverworldActive(false);
+    busy(function () {
+      coverBattle('wild', 'the well’s guardians');
+      return api('/api/campaign/well', { method: 'POST', body: { wellId: actor.wellId } }).then(function (run) {
+        rememberBattleLocation();
+        applyRun(run);
+        leaveFor('/siege?campaign=1');
+      }).catch(function (e) {
+        uncoverBattle();
+        setOverworldActive(!menuOpen());
+        throw e;
+      });
+    });
+  }
+
+  // Sights found while walking: collected for a moment and sent in one call. Bob keeps walking, so only the purse and
+  // the message change; the map is not rebuilt.
+  var sightQueue = [], sightTimer = 0;
+  function findSights(ids) {
+    sightQueue = sightQueue.concat(ids);
+    clearTimeout(sightTimer);
+    sightTimer = setTimeout(sendSights, 700);
+  }
+  function sendSights() {
+    if (!sightQueue.length || !state.run) return;
+    if (state.busy) { sightTimer = setTimeout(sendSights, 1500); return; }
+    var ids = sightQueue.splice(0), token = state.run.token;
+    api('/api/campaign/sights', { method: 'POST', body: { ids: ids } }).then(function (fresh) {
+      var run = state.run, ow = state.overworld;
+      if (!run || run.token !== token || !fresh || (fresh.sights || []).length <= (run.sights || []).length) return;
+      run.sights = fresh.sights; run.gold = fresh.gold; run.journal = fresh.journal || run.journal;
+      $('cmGold').textContent = '◎ ' + (run.gold || 0);
+      if (PaperMap) PaperMap.sync(run);
+      if (ow) ow.noteReceipt(run, fresh.lastMessage);
+    }).catch(function () { /* found again on the next visit */ });
+  }
+
+  // What Bob makes of a corner of a realm city: the kind of corner, then the realm's own element. No names, no story.
+  var LOOK_LINES = {
+    yard: ['Tools by the door, washing on the line. Somebody works hard here.', 'A tidy yard. The path is worn smooth by a hundred small errands.'],
+    stone: ['Old stones, older than the houses. They are warm to the touch.', 'The marks are worn, but the element still runs through them.']
+  };
+  var LOOK_REALM = {
+    fire: 'Heat rises between the stones, and the ground glows a little with every breath.', ice: 'Frost creeps along the cracks and rings when you tap it.',
+    wind: 'The air never quite settles here. It tugs at your cloak and lets go.', earth: 'Roots push up through the paving, slow and strong.',
+    water: 'You can hear water moving under the street.', metal: 'Everything hums, like a bell just after it is struck.', electric: 'The hair on your arms stands up.',
+    poison: 'Something bubbles under the grate. Better not lean too close.', light: 'Even the shadows look bright here.', shadow: 'Your own shadow seems to arrive a moment late.',
+    psychic: 'For a second you are sure you have stood here before.', undead: 'The mist parts for you, then closes behind.'
+  };
+  function lookOver(actor) {
+    var ow = state.overworld, lines = LOOK_LINES[actor.look] || LOOK_LINES.yard, n = actor.sightId.charCodeAt(actor.sightId.length - 1);
+    ow.setBanner(lines[n % lines.length] + ' ' + (LOOK_REALM[actor.landId] || ''));
+    if (!actor.seen) { actor.seen = true; findSights([actor.sightId]); }
+  }
+
   function handleOverworldAct(act, actor) {
-    if (state.busy) return;
+    if (act === 'sights') { findSights(actor.found.map(function (s) { return s.id; })); return; }
+    if (state.busy) return false;
     if (act === 'enter-room' || act === 'leave-room') {
       visitRoom(act === 'enter-room' ? actor.roomId : null);
     } else if (act === 'room-keeper') {
       if (actor.kind) {
         talkTo(actor.kind === 'home' ? actor.roomId : 'city-' + actor.kind, actor, null,
-          { speaker: actor.speaker, role: actor.role, portraitSprite: actor.sprite });
+          { who: actor.roomId, speaker: actor.speaker, role: actor.role, portraitSprite: actor.sprite });
       } else talkTo(window.CampaignDialogue && window.CampaignDialogue.roomKeepers[actor.roomId], actor, null);
     } else if (act === 'quest-find') {
       updatePlace('/api/campaign/quest', { id: actor.questId, action: 'inspect' });
@@ -835,38 +917,46 @@
       talkTo('optional-challenger', actor, function () {
         openPreBattle({ kind: 'challenger', challengerId: c.id, label: c.name,
           intro: partner ? '/img/sprites/challengers/' + c.id + '.webp' : null }, c.name);
-      }, { speaker: lead.name, opening: lead.line, duo: !!partner, role: partner ? 'Duo duel' : 'Friendly duel',
+      }, { who: 'challenger-' + c.id, speaker: lead.name, opening: lead.line, duo: !!partner, role: partner ? 'Duo duel' : 'Friendly duel',
         partner: partner ? partner.name : '', followup: partner ? partner.line : '',
         cleared: c.cleared, firstSolo: !partner && !c.cleared, repeatSolo: !partner && c.cleared });
     } else if (act === 'road-rival') {
-      var fightRival = function () { openPreBattle({ kind: 'rival', roadLandId: actor.landId }, actor.label); };
+      var fightRival = function () { openPreBattle({ kind: 'rival', roadLandId: actor.landId, stand: standBack(actor) }, actor.label); };
       var story = window.CampaignStory, rival = story && story.RIVALS[actor.person];
       if (!rival) { fightRival(); return; }
+      if (metSquire(rival.id)) { squareUp(actor, 'road-' + rival.id, fightRival); return; }
       // A first chat with the rival squire; "Let's battle!" starts the road duel.
       var foil = story.foilFor(state.run && state.run.starterElement), tale = (state.run && state.run.story) || {};
-      talkTo('road-' + rival.id, actor, fightRival, { starter: starterName(state.run && state.run.starterId), foil: !!(foil && foil.id === rival.id),
-        sparred: !!tale.sparDone && !(foil && foil.id === rival.id), foilName: tale.foil || '' });
+      talkTo('road-' + rival.id, actor, fightRival, { must: true, starter: starterName(state.run && state.run.starterId), foil: !!(foil && foil.id === rival.id),
+        sparred: !!tale.sparDone && !(foil && foil.id === rival.id), foilName: tale.foil || '' },
+        function (act) { if (act !== 'battle') squareUp(actor, 'road-' + rival.id, fightRival); });
     } else if (act === 'spar-rival') {
       talkToFoil(actor);
     } else if (act === 'knighted') {
-      talkTo('new-knight', actor, null, { speaker: actor.label, role: actor.sub, knight: knightName(state.run && state.run.area) });
+      talkTo('new-knight', actor, null, { who: 'knighted-' + actor.label, speaker: actor.label, role: actor.sub, knight: knightName(state.run && state.run.area) });
     } else if (act === 'talk' && knightingScene()) {
       playKnighting(actor, knightingScene());
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
     } else if (act === 'cave-ambush' || act === 'raider-ambush') {
-      raiderAmbush(actor);
+      return raiderAmbush(actor);
+    } else if (act === 'well') {
+      challengeWell(actor);
+    } else if (act === 'look') {
+      lookOver(actor);
     } else if (act === 'cave-chest') {
       updatePlace('/api/campaign/cave/loot', { chestId: actor.chestId });
     } else if (act === 'village-rest' || act === 'village-save') {
       updatePlace('/api/campaign/village/point', { action: act === 'village-rest' ? 'rest' : 'save' });
     } else if (act === 'villager') {
-      talkTo(actor.person, actor, null, { village: !!actor.roomId });
+      var D = window.CampaignDialogue;
+      if (actor.folk && D && D.folk[actor.folk]) talkTo('passer-by', actor, null, { who: 'street-' + actor.folk, line: D.folkLine(actor.folk, talkBook()) });
+      else talkTo(actor.person, actor, null, { village: !!actor.roomId });
     } else if (act === 'city-knight') {
       talkToCityKnight(actor);
     } else if (act === 'legendary') {
       openPreBattle({ kind: act }, actor.label);
-    } else if (act === 'temple') {
+    } else if (act === 'temple' || act === 'temple-shut') {
       enterTemple();
     } else if (act === 'outer-knight') {
       talkToOuterKnight(actor);
@@ -885,7 +975,9 @@
 
   /** The foil at the Sanctuary gate: a friendly chat, then "Ready!" starts Bob's first battle, a Siege. */
   function talkToFoil(actor) {
-    talkTo('spar-' + actor.person, actor, startSpar, { starter: starterName(state.run && state.run.starterId) });
+    if (metSquire(actor.person)) { squareUp(actor, 'spar-' + actor.person, startSpar); return; }
+    talkTo('spar-' + actor.person, actor, startSpar, { must: true, starter: starterName(state.run && state.run.starterId) },
+      function (act) { if (act !== 'battle') squareUp(actor, 'spar-' + actor.person, startSpar); });
   }
 
   function startSpar() {
@@ -906,31 +998,44 @@
     });
   }
 
-  /** Walking out of the Sanctuary gate while the foil waits there: they call Bob over (once per visit to the page). */
+  /** The short way to a squire's fight, for one Bob has met. Escape shuts any talk, so this one simply starts again. */
+  function squareUp(actor, tree, fight) {
+    var t = window.CampaignDialogue && window.CampaignDialogue.trees[tree];
+    talkTo('squire-again', actor, fight, { must: true, who: actor.person + '@again', speaker: t && t.speaker, role: t && t.role }, function (act) { if (act !== 'battle') squareUp(actor, tree, fight); });
+  }
+  /** Whether Bob has already heard this squire's whole hello in this campaign. */
+  function metSquire(id) { var me = talkBook()[id]; return !!(me && me.n); }
+  /** Where Bob stands after a road duel: on the side he came from, just out of the squire's sight, so a loss does not carry him past. */
+  function standBack(actor) {
+    var ow = state.overworld, p = ow.player, d = Math.hypot(p.x - actor.x, p.y - actor.y) || 1, far = window.CampaignAdventureMap.sentryReach + 70;
+    return { x: actor.x + (p.x - actor.x) / d * far, y: actor.y + (p.y - actor.y) / d * far, facing: p.facing, atlas: 1 };
+  }
+
+  /** Walking out of the Sanctuary gate while the foil waits there: they stop Bob, on every way out until they are beaten. */
   function greetFoilAtGate() {
     var story = state.run && state.run.story, ow = state.overworld;
-    if (!story || !story.sparOpen || state.foilGreeted || !ow || !ow.area) return;
+    if (!story || !story.sparOpen || !ow || !ow.area) return;
     var foil = (ow.area.actors || []).filter(function (a) { return a.act === 'spar-rival'; })[0];
     if (!foil) return;
-    state.foilGreeted = true;
     ow.setBanner(foil.label + ': “Hey! Bob! Over here!”');
-    setTimeout(function () {
-      if (state.busy || menuOpen() || document.body.dataset.screen !== 'world' || (state.run && state.run.area) !== 'wildlands') return;
-      if (ow.clearInput) ow.clearInput();
+    if (ow.clearInput) ow.clearInput();
+    setOverworldActive(false);   // nobody walks off while being called
+    setTimeout(function call() {
+      if (document.body.dataset.screen !== 'world' || (state.run && state.run.area) !== 'wildlands') return;
+      if (state.busy || menuOpen() || mapOpen()) { setTimeout(call, 400); return; }
       talkToFoil(foil);
-    }, 1400);
+    }, 900);
   }
 
   /**
    * Back from the foil's friendly Siege: Bob is still at the gate, talking to them. The foil's own words come from the
-   * server (finishSpar's lastMessage); a loss offers a rematch on the spot.
+   * server (finishSpar's lastMessage). A loss offers a rematch or the way back inside: the road stays shut until they are beaten.
    */
   function sparReturn(run) {
     if (!state.sparReturn) return false;
     state.sparReturn = false;
     var story = run.story || {}, S = window.CampaignStory, foil = S && S.rivalByName(story.foil);
     if (!foil || run.area !== 'wildlands' || run.interior) return false;
-    state.foilGreeted = true;   // already talking: the gate's own hello stays quiet
     var won = !!story.sparDone, name = story.foil;
     var line = run.lastMessage && run.lastMessage.indexOf(name) === 0 ? run.lastMessage
       : (won ? name + ' grins. “You can really fight!”' : name + ' helps you up. “Again whenever you are ready.”');
@@ -939,7 +1044,8 @@
     if (state.overworld && state.overworld.hideSay) state.overworld.hideSay();
     var D = window.CampaignDialogue, sparTree = D && D.trees['spar-' + foil.id];
     talkTo('spar-after', { person: foil.id }, won ? null : startSpar,
-      { speaker: name, role: (sparTree && sparTree.role) || 'Squire', line: line, won: won, lost: !won });
+      { speaker: name, role: (sparTree && sparTree.role) || 'Squire', line: line, won: won, lost: !won, must: !won },
+      function (act) { if (!won && act !== 'battle') busy(function () { return walkToArea('sanctuary'); }); });
     return true;
   }
 
@@ -1005,7 +1111,7 @@
     });
   }
 
-  /** The Land's Legendary Temple: runs its next trial (Siege or Arena), then the Legendary. */
+  /** At the altar of the Land's Legendary Temple: its next trial (Siege or Arena), then the Legendary. Sealed doors say why. */
   function enterTemple() {
     var land = (state.run && state.run.currentLand) || {};
     var next = land.templeNext, name = land.templeName || 'the Legendary Temple';
@@ -1080,7 +1186,7 @@
     var line = next === 'TRAINING' ? Q.training : next === 'CEREMONY' ? Q.ready
       : !story.outerTrials ? Q.trainingDone : Q.trialReady;
     talkTo('outer-knight', actor, next === 'CEREMONY' ? playFinale : function () { startOuterTrial(next); }, {
-      speaker: c.outer, role: 'Outer Knight · ' + c.outerEl, line: fillText(line, c),
+      who: 'outer-knight',       speaker: c.outer, role: 'Outer Knight · ' + c.outerEl, line: fillText(line, c),
       caves: String(c.caves), need: String(c.need),
       training: next === 'TRAINING', trialReady: next === 'SIEGE' || next === 'ARENA', ceremony: next === 'CEREMONY'
     });
@@ -1274,7 +1380,7 @@
     }
     var line = A.guide[next] || A.guide.DONE;
     talkTo('act2-guide', actor, function () { act2Arena(); }, {
-      speaker: sc.ctx.outer, role: 'Outer Knight · ' + sc.ctx.outerEl, line: fillText(line, sc.ctx),
+      who: 'outer-knight',       speaker: sc.ctx.outer, role: 'Outer Knight · ' + sc.ctx.outerEl, line: fillText(line, sc.ctx),
       iternity: sc.ctx.iternity, cosmosis: sc.ctx.cosmosis, trialReady: next === 'KNIGHT' || next === 'LEGENDARY', watch: next === 'WATCH',
       lordReady: next === 'LORD', iternityReady: next === 'ITERNITY', cosmosisReady: next === 'COSMOSIS',
       lords: next === 'LORD' || next === 'ITERNITY' || next === 'COSMOSIS' || next === 'DONE',
@@ -1440,7 +1546,8 @@
    */
   function talkToCityKnight(actor) {
     var id = actor.person;
-    talkTo('city-' + id, actor, null, { partner: knightPartner(id), starter: starterName(state.run && state.run.starterId) }, function () {
+    talkTo('city-' + id, actor, null, { partner: knightPartner(id), starter: starterName(state.run && state.run.starterId) }, function (act, session) {
+      if (act === 'leave' && session && session.history.length < 2) return;   // he turned away before asking anything: they are still here
       var ow = state.overworld, spot = window.CampaignAdventureMap.cityKnightSpots && window.CampaignAdventureMap.cityKnightSpots[id];
       // Out of reach at once: no second prompt while they walk away.
       if (ow && ow.area) ow.area.actors = ow.area.actors.filter(function (a) { return a !== actor; });
@@ -1452,6 +1559,7 @@
       api('/api/campaign/city-knight', { method: 'POST', body: { knightId: id } }).then(function (run) {
         // Keep the scene as it is (the Knight is already walking away); the next load leaves them out.
         state.run = run;
+        if (ow && ow.root) renderHudGoal(ow.root, run);
         if (ow && ow.setBanner && run.lastMessage) ow.setBanner(run.lastMessage);
       }).catch(function (e) { toast(e.message); });
     });
@@ -1462,19 +1570,61 @@
     var D = window.CampaignDialogue, ow = state.overworld;
     if (!D || !window.CampaignDialogueBox) { fight && fight(); return; }
     if (!D.trees[treeId]) treeId = 'town-talk';
-    if (!state.talk) state.talk = new window.CampaignDialogueBox(ow.root, function (act) {
+    if (!state.talk) state.talk = new window.CampaignDialogueBox(ow.root, function (act, session) {
       var cb = state.talkAct;
       state.talkAct = null;
       setOverworldActive(!menuOpen());
       if (act === 'battle' && cb && cb.fight) cb.fight();
       else if (act === 'shop' && cb && cb.shop) cb.shop();
-      if (cb && cb.after) cb.after(act);
+      saveBook();
+      if (cb && cb.after) cb.after(act, session);
     });
     state.talkAct = { fight: fight, after: after, shop: function () { openMenu('room:' + actor.roomId); } };
     setOverworldActive(false);
     var ctx = { gold: state.run.gold, rallied: (state.run.ralliedLandIds || []).indexOf(actor.landId || (actor.person && ({ pyla: 'fire', 'ser-airek': 'wind', glacia: 'ice', tweeg: 'earth' })[actor.person])) >= 0 };
+    talkFacts(state.run, ctx);
     Object.keys(extra || {}).forEach(function (k) { ctx[k] = extra[k]; });
-    state.talk.open(treeId, ctx);
+    state.talk.open(treeId, ctx, talkBook());
+    saveBook();
+  }
+
+  /** What the people Bob meets can know about his campaign, as flags for campaign-dialogue-voices.js. */
+  function talkFacts(run, ctx) {
+    var caves = run.ambushCleared || [], roads = run.clearedRivalLandIds || [], rallied = run.ralliedLandIds || [], story = run.story || {};
+    (run.visitedAreas || []).forEach(function (id) { ctx['been-' + id] = true; });
+    caves.forEach(function (id) { ctx['beat-' + id] = true; });
+    roads.forEach(function (id) { ctx['road-' + id] = true; });
+    rallied.forEach(function (id) { ctx['rallied-' + id] = true; });
+    ctx.caves = caves.length > 0; ctx.roads = roads.length > 0; ctx.wells = (run.wells || []).length > 0;
+    ctx.knights1 = rallied.length > 0; ctx.knights4 = rallied.length >= 4;
+    ctx.sworn = !!story.squireSworn; ctx.act1 = !!story.actOneComplete;
+    ctx.won = !!(run.lastBattleEncounter && run.lastBattleWon); ctx.lost = !!(run.lastBattleEncounter && !run.lastBattleWon);
+    return ctx;
+  }
+
+  /*
+   * What everybody remembers of Bob (campaign-dialogue.js): one book a campaign, kept on this device like the ground he has
+   * walked (campaign-walked.js). It only changes what people say, so losing it costs a second hello and nothing more.
+   */
+  var BOOK = 'sieglingsCampaignTalks';
+  function talkBook() {
+    var token = state.run && state.run.token;
+    if (state.book && state.book.token === token) return state.book.who;
+    var kept = null;
+    try { kept = JSON.parse(localStorage.getItem(BOOK) || 'null'); } catch (e) { /* blocked or damaged: everyone is new */ }
+    var mine = kept && (kept.runs || []).filter(function (r) { return r && r.token === token && r.who && typeof r.who === 'object'; })[0], who = {};
+    Object.keys(mine ? mine.who : {}).forEach(function (k) { var m = mine.who[k]; if (m && m.n >= 0 && m.told && m.met) who[k] = m; });
+    state.book = { token: token, who: who };
+    return who;
+  }
+  function saveBook() {
+    if (!state.book || !state.book.token) return;
+    try {
+      var kept = null;
+      try { kept = JSON.parse(localStorage.getItem(BOOK) || 'null'); } catch (e) { /* start over */ }
+      var others = ((kept && kept.runs) || []).filter(function (r) { return r && r.token !== state.book.token; });
+      localStorage.setItem(BOOK, JSON.stringify({ v: 1, runs: [state.book].concat(others).slice(0, 3) }));
+    } catch (e) { /* full or blocked: remembered until the page closes */ }
   }
 
   // The action flank names what is in reach with a matching glyph; idle, it reads as a
@@ -1482,10 +1632,11 @@
   var ACT_ICONS = {
     'wild-foe': '\u2694', 'wild-ambush': '\u2694', 'raider-ambush': '\u2694', rival: '\u2694', 'road-rival': '\u2694', knight: '\u265B',
     'challenger': '\u2694', 'spar-rival': '\u275D', knighted: '\u275D',
-    legendary: '\u2726', temple: '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
+    legendary: '\u2726', temple: '\u2726', 'temple-shut': '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726', 'act2-arena': '\u2726',
-    'village-rest': '\u2668', 'village-save': '\u25C7'
+    'village-rest': '\u2668', 'village-save': '\u25C7',
+    well: '\u2726', look: '\u25CE'
   };
   function syncActButton(near, text) {
     state.actNear = near || null;
@@ -1535,11 +1686,13 @@
           var label = state.actText || 'Interact';
           if (near.kind && near.act === 'leave-room') label = 'Go outside';
           if (near.kind && near.act === 'enter-room') label = { shop: 'Enter shop', trader: 'Visit trader',
-            broker: 'Visit broker', home: 'Enter home' }[near.kind] || label;
+            broker: 'Visit broker', home: 'Enter home', temple: 'Enter temple' }[near.kind] || label;
           // The name stands over the door; the button is two short lines on a phone and would only show half of it.
           var hole = near.act === 'enter-room' && CampaignRooms.doors[near.roomId];
-          if (near.act === 'temple') label = 'Enter temple';
+          if (near.act === 'temple') label = !near.altar ? 'Enter temple' : near.done ? 'Look at altar' : 'Begin trial';
+          else if (near.act === 'temple-shut') label = 'Try the doors';
           else if (hole && hole.cave) label = 'Enter cave';
+          else if (hole && hole.hovel) label = 'Enter hovel';
           setFlank(right, ACT_ICONS[near.act] || '\u25C8', label,
             { gold: !near.disabled, live: true, aria: state.actText });
         } else {
@@ -1605,7 +1758,9 @@
         state.overworld.onMap = function (corner) { PaperMap.open(false, corner); };
       }
     }
-    var host = $(city ? 'cmStage' : 'cmSanctuaryStage');
+    var host = $(city ? 'cmStage' : 'cmSanctuaryStage'), here = state.overworld.area;
+    // Nobody keeps talking to a Bob who has gone somewhere else. A squire who has stopped him holds on while he stays put.
+    if (state.talk && state.talk.session && !(state.talk.session.ctx.must && here && here.id === (run.interior || run.area))) { state.talk.drop(); state.talkAct = null; saveBook(); }
     state.overworld.load(host, run, starterFollower(run), state.arrival || battleArrival(run), options);
     state.arrival = null;
     renderHudParty(run);
@@ -1640,6 +1795,19 @@
     pill.setAttribute('data-el', (track && track.el) || 'NEUTRAL');
   }
 
+  /** The side goal, one line under the location pill while it is open; a tap opens the Quests tray. */
+  function renderHudGoal(root, run) {
+    var goal = knightsToFind(run), el = root.querySelector('.cm-hud-goal');
+    if (!goal) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button'; el.className = 'cm-hud-goal';
+      el.addEventListener('click', function () { if (!state.busy) openMenu('journal'); });
+      var top = root.querySelector('.cm-hud-top') || root; top.insertBefore(el, top.querySelector('.cm-hud-party'));
+    }
+    el.innerHTML = '<i>Optional</i> Find the Knights <b>' + goal.met + '/' + goal.of + '</b>';
+  }
+
   /** Party cards under the location pill: the three SiegeSquad Siegelings with element colour and HP. */
   function renderHudParty(run) {
     var ow = state.overworld, root = ow && ow.root;
@@ -1647,6 +1815,7 @@
     var box = root.querySelector('.cm-hud-party');
     // Party cards sit in the HUD column under the location bar, so a long message pushes them down instead of overlapping.
     if (!box) { box = document.createElement('div'); box.className = 'cm-hud-party'; (root.querySelector('.cm-hud-top') || root).appendChild(box); }
+    renderHudGoal(root, run);
     renderHudMusic(root);
     var ids = (run.siegeSquad || []).filter(Boolean).slice(0, 3);
     box.hidden = !ids.length || !!run.interior;
@@ -2234,6 +2403,7 @@
       else intro.src = battle.intro;
     }
     $('cmPresetSave').textContent = battle ? 'Fight!' : 'Save ArenaTeam';
+    $('cmPresetBack').style.visibility = battle && battle.kind === 'rival' && battle.roadLandId ? 'hidden' : '';   // a squire on the road is not walked away from
     show('preset');
     requestAnimationFrame(function () { requestAnimationFrame(drawLinks); });   // links need the shown board's size
   }
@@ -2299,6 +2469,7 @@
     document.body.classList.add('cm-menu-open');
     if (state.overworld && state.overworld.hideSay) state.overworld.hideSay();
     toast(null);
+    if (state.talk) state.talk.leave();
     setOverworldActive(false);
     menuPanel(panel || 'home');
     return true;
@@ -2802,6 +2973,8 @@
       quests.push({ main: true, done: !!opLand.rallied, title: op.knight + '’s invitation', text: opText, el: op.element,
         pct: opLand.rallied ? 1 : (have / target + (opLand.rivalCleared ? 1 : 0)) / 3 });
     }
+    var knights = knightsToFind(run);
+    if (knights) quests.push({ title: 'Find the Knights (optional)', text: knights.text, pct: knights.met / knights.of });
     quests.push({ main: true, done: run.phase === 'VICTORY', title: 'Rally of the Realms',
       text: run.phase === 'VICTORY' ? 'Raidlord Akhar has fallen.' : run.akharUnlocked ? 'Challenge Raidlord Akhar from the Sanctuary.'
         : 'Beat Glacia, Tweeg, Pyla and Airek, then defeat the Legendary in each of their temples (' + sigilsHeld + '/' + sigNeed + ' Legendaries).',

@@ -46,6 +46,35 @@ final class CampaignChallengers {
                             "I brought the light. We'll see how we do as a team.", Element.FIRE, 3160, 1985)))
     );
 
+    /**
+     * A practice ring in each realm city, so a town always has a duel left in it: whoever keeps the ring that day, never a
+     * named character. The page stands it at the plan's M corner, so its place here is not used.
+     */
+    private static final Map<String, String> RING_KEEPERS = Map.ofEntries(
+            Map.entry("fire", "trail-scout"), Map.entry("ice", "road-courier"), Map.entry("wind", "hill-shepherd"),
+            Map.entry("earth", "lantern-squire"), Map.entry("water", "retired-ferryman"), Map.entry("metal", "forge-squire"),
+            Map.entry("electric", "gale-squire"), Map.entry("poison", "orchard-keeper"), Map.entry("light", "ferry-captain"),
+            Map.entry("shadow", "trail-scout"), Map.entry("psychic", "road-courier"), Map.entry("undead", "lantern-squire"));
+    static final String RING = "-ring";
+
+    private static Challenge ring(String id) {
+        if (id == null || !id.endsWith(RING)) return null;
+        String land = id.substring(0, id.length() - RING.length()), sprite = RING_KEEPERS.get(land);
+        return sprite == null ? null : ringKeeper(id, land, sprite);
+    }
+
+    private static Challenge ringKeeper(String id, String land, String sprite) {
+        return new Challenge(id, "Ring Keeper", land, List.of(new Member(sprite, "Ring Keeper",
+                "The practice ring is open to anyone. Friendly rules, as many rounds as you like.",
+                Element.valueOf(land.toUpperCase()), 0, 0)));
+    }
+
+    /** The practice ring where Bob is, as the page reads a challenger; null outside the realm cities. */
+    static Map<String, Object> ringView(CampaignRun run) {
+        Challenge c = ring(run.area + RING);
+        return c == null || !available(c, run) ? null : c.view(run);
+    }
+
     private static Challenge solo(String id, String name, String area, Element element, int x, int y, String line) {
         return new Challenge(id, name, area, List.of(new Member(id, name, line, element, x, y)));
     }
@@ -55,7 +84,7 @@ final class CampaignChallengers {
     }
 
     static Challenge forId(String id) {
-        return ALL.stream().filter(c -> c.id().equals(id)).findFirst().orElse(null);
+        return ALL.stream().filter(c -> c.id().equals(id)).findFirst().orElseGet(() -> ring(id));
     }
 
     static Challenge require(String id, CampaignRun run) {

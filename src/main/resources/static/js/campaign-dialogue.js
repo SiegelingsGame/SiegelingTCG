@@ -5,6 +5,16 @@
  * ('battle', 'shop', 'end'), `if` gates it on the context ('rallied', '!rallied', 'gold>=30').
  * Text may use {name} (speaker), {city}, {gold}. Context comes from the run: { rallied, gold }; ctx.speaker and
  * ctx.role, when set, name a shared tree's speaker (the 'new-knight' tree).
+ *
+ * Nobody says a thing twice in one talk. A tree whose answers lead back to `start` is a conversation: coming back does not
+ * say the greeting again but asks for the next question (`more`), an answered question leaves the list, and once nothing is
+ * left they say so (`done`). Between talks they remember, in a plain book the page keeps (start()'s `book`):
+ *   again  greetings for someone they know, taken in turn        notes  [{ id, if, say }] said once, when something has changed
+ *   cut    after Bob walked off mid-sentence                      asks   extra questions, e.g. about what somebody else told him
+ * Those live in campaign-dialogue-voices.js. Any of their lines may be { if, say }. A start choice may also carry
+ *   then: { text, next }  offered once `next` has been told        keep: true  asked afresh on every visit (it changes)
+ * Conditions may be joined with '&', and besides context flags know told-<node> (this person said it), met-<tree> and
+ * heard-<person>:<node> (somebody else did).
  */
 (function (root) {
   'use strict';
@@ -21,7 +31,7 @@
             { text: 'How do I earn your support?', next: 'earn', if: '!rallied' },
             { text: 'I am ready. Let us duel!', act: 'battle', if: '!rallied' },
             { text: 'Anything I should know about ' + realm + '?', next: 'tips', if: 'rallied' },
-            { text: 'Tell me about the Legendary Temple.', next: 'temple', if: 'rallied' },
+            { text: 'Tell me about the Legendary Temple.', next: 'temple', if: 'rallied', then: { text: 'What waits inside the temple?', next: 'temple2' } },
             { text: 'Farewell.', act: 'end' }
           ]
         },
@@ -46,9 +56,9 @@
           say: 'Welcome to ' + shop + '! ' + wares,
           choices: [
             { text: 'Show me what you have.', act: 'shop' },
-            { text: 'Any work going?', next: 'work' },
+            { text: 'Any work going?', next: 'work', keep: true },
             { text: 'Heard any news?', next: 'news' },
-            { text: 'I have {gold} gold. Is that enough?', next: 'gold', if: 'gold>=1' },
+            { text: 'I have {gold} gold. Is that enough?', next: 'gold', if: 'gold>=1', keep: true },
             { text: 'Just looking, thanks.', act: 'end' }
           ]
         },
@@ -74,8 +84,8 @@
           say: lines.hello,
           choices: [
             { text: 'Show me your goods and local jobs.', act: 'shop', if: 'village' },
-            { text: 'Any stories from around here?', next: 'lore' },
-            { text: 'Any advice for the road?', next: 'help' },
+            { text: 'Any stories from around here?', next: 'lore', then: { text: 'Got another story?', next: 'lore2' } },
+            { text: 'Any advice for the road?', next: 'help', then: { text: 'Any more advice?', next: 'help2' } },
             { text: 'What is this place?', next: 'place' },
             { text: 'Farewell.', act: 'end' }
           ]
@@ -281,6 +291,23 @@
     }));
   });
 
+  // Someone on a realm city's high street: one line about living with the element (campaign.js picks which).
+  TREES['passer-by'] = { speaker: 'Passer-by', role: '', nodes: { start: { say: '{line}', choices: [{ text: 'Good day to you.', act: 'end' }] } } };
+  var FOLK = {
+    fire: ['“Mind the cracks. If they glow, step over them.”', '“We never light a stove here. We just open the floor.”', '“The embers drift up all night. You stop needing a lamp.”'],
+    ice: ['“The flakes fall upward some mornings. That is when you stay in.”', '“Tap the ice and listen. If it rings, it is safe to cross.”', '“Cold? You get used to it. Then you go home and everywhere else is an oven.”'],
+    wind: ['“Tie down your hat. Tie down your lunch, too.”', '“When the gusts come, just lean. Everybody leans.”', '“You can post a letter by letting go of it. It usually arrives.”'],
+    earth: ['“The roots move the paving every spring. We move it back.”', '“Stand still long enough and something will grow on you.”', '“Feel that? That slow hum underfoot? That is the ground thinking.”'],
+    water: ['“The bubbles come up through the paving. Nobody has ever found out from where.”', '“High tide is at the door by noon. We keep the chairs on hooks.”', '“Follow the channel if you are lost. It always ends at the square.”'],
+    metal: ['“Sparks on the wind mean the forges are awake. They are always awake.”', '“Every nail in this street was hammered twice.”', '“Put your ear to the rail. You can hear the whole town working.”'],
+    electric: ['“Do not shake hands on a dry day. Wave.”', '“If your hair stands up, walk a little faster.”', '“We do not have clocks. The street ticks.”'],
+    poison: ['“The green ones are fine. The very green ones are not.”', '“Hold your breath by the grates and you will do well here.”', '“Everything in my garden bites. I love my garden.”'],
+    light: ['“It does get dark. We just do not notice.”', '“Shade is worth good money here.”', '“If you see the paving shine, somebody walked there kindly. So they say.”'],
+    shadow: ['“Your shadow will catch up. They dawdle here.”', '“The stars come down to the street at dusk. Do not chase them.”', '“We leave one lamp out, on purpose. It is polite.”'],
+    psychic: ['“You were about to ask me the way. It is left.”', '“If you hear a song nobody is singing, hum along.”', '“I dreamed this conversation. You were taller.”'],
+    undead: ['“The mist is friendly. Mostly it is just curious.”', '“We say good evening to everyone here. Everyone.”', '“Lost something? Wait a while. Things come back.”']
+  };
+
   /**
    * A SiegeKnight in Sanctuary City after the opening: a short chat at their errand, then they leave for their realm
    * (campaign.js sends them out of the gate whichever way the talk ends). Context: partner (the freed Siegeling that
@@ -358,8 +385,7 @@
             { text: 'What do you make of {starter}?', next: 'warm', if: 'foil' },
             { text: 'What do you make of {starter}?', next: 'cold', if: '!foil' },
             { text: '{foilName} and I had a Siege by the gate. One of those?', next: 'arena', if: 'sparred' },
-            { text: 'Let’s battle!', act: 'battle' },
-            { text: 'Not yet.', next: 'later' }
+            { text: 'Let’s battle!', act: 'battle' }
           ]
         },
         who: { say: lines.who, choices: [{ text: 'Back.', next: 'start' }] },
@@ -367,15 +393,14 @@
         warm: { say: lines.warm, choices: [{ text: 'Thanks. Really.', next: 'start' }] },
         cold: { say: lines.cold, choices: [{ text: 'We will see.', next: 'start' }] },
         // The clue: squires duel in the Arena. The foil's Siege at the gate was not how squires fight.
-        arena: { say: lines.arena, choices: [{ text: 'Huh. The Arena it is.', act: 'battle' }, { text: 'Back.', next: 'start' }] },
-        later: { say: lines.later, choices: [{ text: 'Bye.', act: 'end' }] }
+        arena: { say: lines.arena, choices: [{ text: 'Huh. The Arena it is.', act: 'battle' }, { text: 'Back.', next: 'start' }] }
       }
     };
   }
 
   /* The foil waiting just outside the Sanctuary gate (CampaignService.startSpar): friendly from the first word, and
-   * the one who offers Bob his first battle, a Siege, which is the Siege tutorial. lines: { hello, who, siege, ready,
-   * later } */
+   * the one who offers Bob his first battle, a Siege, which is the Siege tutorial. lines: { hello, who, siege, ready }.
+   * None of the squires can be put off: their fight is on the way (owner, 2026-12-30). */
   function sparRival(name, role, lines) {
     return {
       speaker: name, role: role,
@@ -385,14 +410,12 @@
           choices: [
             { text: 'Who are you?', next: 'who' },
             { text: 'A friendly battle?', next: 'siege' },
-            { text: 'Let’s battle!', next: 'ready' },
-            { text: 'Not yet.', next: 'later' }
+            { text: 'Let’s battle!', next: 'ready' }
           ]
         },
         who: { say: lines.who, choices: [{ text: 'Back.', next: 'start' }] },
         siege: { say: lines.siege, choices: [{ text: 'Show me.', next: 'ready' }, { text: 'Back.', next: 'start' }] },
-        ready: { say: lines.ready, choices: [{ text: 'Ready!', act: 'battle' }, { text: 'Give me a minute.', next: 'later' }] },
-        later: { say: lines.later, choices: [{ text: 'See you soon.', act: 'end' }] }
+        ready: { say: lines.ready, choices: [{ text: 'Ready!', act: 'battle' }] }
       }
     };
   }
@@ -439,29 +462,25 @@
     hello: '“Hey! You! The one {starter} picked!” A girl with a copper bob jogs up to the gate. “You are heading out? Perfect. Nobody should walk into the Wildlands without warming up first.”',
     who: '“Tessa, Lady Pyla’s squire. I was supposed to be guarding the Cinderwood Road, but this is more fun. Pyla will never know.”',
     siege: '“Not one of those stiff Arena duels. A Siege! ' + SIEGE_HOW + '”',
-    ready: '“Wooden swords out! I go easy on nobody, but I explain everything. Deal?”',
-    later: '“I will be right here by the gate. Do not make me come find you!”'
+    ready: '“Wooden swords out! I go easy on nobody, but I explain everything. Deal?”'
   });
   TREES['spar-kellan'] = sparRival('Kellan', 'Squire · Tweeg', {
     hello: 'A boy in a plum hoodie is leaning on the gate post, buckler on his arm. “There you are. I waited. You are the squire {starter} chose, right? First time out?”',
     who: '“Kellan. Tweeg’s squire. I am meant to be on the Rootwild road, but you looked like you could use a friend more than the road needs a guard.”',
     siege: '“A Siege, the way the old garrisons trained. ' + SIEGE_HOW + '”',
-    ready: '“Shield up. I will tell you what I am doing as I do it. That is how Tweeg taught me.”',
-    later: '“No rush. I am very good at staying put.”'
+    ready: '“Shield up. I will tell you what I am doing as I do it. That is how Tweeg taught me.”'
   });
   TREES['spar-milo'] = sparRival('Milo', 'Squire · Glacia', {
     hello: 'A boy with silver hair and amber goggles drops down from the gate arch. “Gotcha! You are Bob. {starter}’s Bob. I have been waiting ages. Want to see a trick?”',
     who: '“Milo, Glacia’s squire. Officially I guard the Frostpine Trail. Unofficially, I wanted to meet you first.”',
     siege: '“A Siege! Way better than a duel. ' + SIEGE_HOW + '”',
-    ready: '“I will call every move before I make it. Mostly. Okay, always. Today.”',
-    later: '“Sure. I will be here, being patient. Glacia would be so proud.”'
+    ready: '“I will call every move before I make it. Mostly. Okay, always. Today.”'
   });
   TREES['spar-nia'] = sparRival('Nia', 'Squire · Ser Airek', {
     hello: 'A girl with a white headband closes her notebook at the gate. “Squire Bob. I hoped you would come this way. You have not had a real battle yet, have you?”',
     who: '“Nia, Ser Airek’s squire. I am supposed to be on the road to Zephyr Reach, testing travellers. I would rather test you here, where it is safe.”',
     siege: '“A Siege. It teaches more than any duel. ' + SIEGE_HOW + '”',
-    ready: '“I will explain each turn as we go. Take notes if you like. I always do.”',
-    later: '“Of course. I will wait. I am patient about the things that matter.”'
+    ready: '“I will explain each turn as we go. Take notes if you like. I always do.”'
   });
   // Back from the friendly Siege (Return to Adventure): the foil picks the talk up where it left off. The speaker,
   // role and {line} come from the caller (the server's own words for how the Siege went).
@@ -473,10 +492,15 @@
         choices: [
           { text: 'Rematch!', act: 'battle', if: 'lost' },
           { text: 'See you on the road!', act: 'end', if: 'won' },
-          { text: 'Later.', act: 'end', if: 'lost' }
+          { text: 'Back inside first.', act: 'end', if: 'lost' }
         ]
       }
     }
+  };
+  // A squire Bob has met but not beaten: they know each other by now, so one line and straight to it. ctx: speaker, role.
+  TREES['squire-again'] = {
+    speaker: 'Squire', role: 'Squire',
+    nodes: { start: { say: '“There you are, Bob. You know how this goes: nobody gets past me without a fight.”', choices: [{ text: 'Let’s battle!', act: 'battle' }] } }
   };
 
   /* A rival knighted ahead of Bob, standing beside their new Knight after the reveal. ctx: knight. */
@@ -500,8 +524,7 @@
     why: '“Pyla says a squire who cannot pass me is not ready for Emberfall. I say I just like a good fight. We are both right.”',
     warm: '“{starter}? It looks at you like you hung the sun. Honestly, I am a little jealous. Someone has to keep up with me, though, so I am glad it is you.”',
     cold: '“{starter}, huh. A Siegeling does not make the squire, you know. Show me you can fight with it.”',
-    arena: '“A Siege? With {foilName}? Ha! Squires do not battle like that. We settle it in the Arena, face to face, the way the Charter says. Whatever {foilName} was playing at, that was not a squire’s duel.”',
-    later: '“Go on, then. And practise! I want a real fight when you come back.”'
+    arena: '“A Siege? With {foilName}? Ha! Squires do not battle like that. We settle it in the Arena, face to face, the way the Charter says. Whatever {foilName} was playing at, that was not a squire’s duel.”'
   });
   TREES['road-kellan'] = roadRival('Kellan', 'Squire · Tweeg', {
     hello: 'A boy in a plum hoodie is sitting on a crate in the road, buckler on his arm. “Hey. Rootwild is that way. You have to get past me first. Sorry. Tweeg’s rules.”',
@@ -509,8 +532,7 @@
     why: '“Tweeg says the mud in Rootwild eats squires who are not ready. Better I stop you here than the mud does.”',
     warm: '“{starter} trusts you, I can tell. That does not happen to people who grab. Stick close to people like that. People like you, I mean.”',
     cold: '“Nice partner. Luck runs out, though. Steady work does not.”',
-    arena: '“A Siege. Huh. We do not battle like that, Bob. Squires meet in the Arena. {foilName} knows that as well as I do. Strange.”',
-    later: '“Watch your footing. I will still be here. I am very good at staying put.”'
+    arena: '“A Siege. Huh. We do not battle like that, Bob. Squires meet in the Arena. {foilName} knows that as well as I do. Strange.”'
   });
   TREES['road-milo'] = roadRival('Milo', 'Squire · Glacia', {
     hello: 'A boy with silver hair and amber goggles steps out from behind a pine. “Gotcha! Okay, not really. But I could have. The road to Frostveil is closed until you beat me.”',
@@ -518,8 +540,7 @@
     why: '“Glacia says patience wins in the cold. I say a good sidestep wins faster. She sent me to find out which one you are.”',
     warm: '“{starter} picked you because you were the only one not showing off. I noticed. I notice everything. We are going to get along, Bob.”',
     cold: '“{starter}? Cute. I would have picked something flashier. Then again, nobody asked me. Yet.”',
-    arena: '“{foilName} took you for a Siege? Sneaky. Squires duel in the Arena, everyone knows that. Wonder what {foilName} wanted to see.”',
-    later: '“Catch you later, Bob. Or I will catch you. One of the two.”'
+    arena: '“{foilName} took you for a Siege? Sneaky. Squires duel in the Arena, everyone knows that. Wonder what {foilName} wanted to see.”'
   });
   TREES['road-nia'] = roadRival('Nia', 'Squire · Ser Airek', {
     hello: 'A girl with a white headband looks up from a notebook. “Squire Bob. Good. You are next on my list. Nobody reaches Zephyr Reach without a test.”',
@@ -527,8 +548,7 @@
     why: '“Ser Airek says the wind tests you before he does. I am the wind today. Metaphorically.”',
     warm: '“For what it is worth, I wrote down that you were the calmest one I have met. That is a compliment. I do not give many.”',
     cold: '“{starter}: one bond, no training, no team. You are on page two. You will have to earn page one.”',
-    arena: '“A Siege. Noted. Squires do not battle like that: we duel in the Arena, by the Charter. {foilName} broke form. I am writing that down.”',
-    later: '“Go. I will update my notes when you come back stronger. Or weaker.”'
+    arena: '“A Siege. Noted. Squires do not battle like that: we duel in the Arena, by the Charter. {foilName} broke form. I am writing that down.”'
   });
 
   /*
@@ -542,8 +562,8 @@
         say: '{line}',
         choices: [
           { text: 'I am ready. Begin the trial.', act: 'battle', if: 'trialReady' },
-          { text: 'Where are the caves?', next: 'caves', if: 'training' },
-          { text: 'Tell me about the trials.', next: 'trials' },
+          { text: 'Where are the caves?', next: 'caves', if: 'training', keep: true },
+          { text: 'Tell me about the trials.', next: 'trials', then: { text: 'Why those four trials?', next: 'why' } },
           { text: 'Take me to the Arena.', act: 'battle', if: 'ceremony' },
           { text: 'What happens at the knighting?', next: 'knighting', if: 'ceremony' },
           { text: 'Later.', act: 'end' }
@@ -576,8 +596,8 @@
           { text: 'Bring on the next Lord.', act: 'battle', if: 'lordReady' },
           { text: 'I am ready for {iternity}.', act: 'battle', if: 'iternityReady' },
           { text: 'To the Arena. Now.', act: 'battle', if: 'cosmosisReady' },
-          { text: 'Tell me about the Trial of Lords.', next: 'lords', if: 'lords' },
-          { text: 'Tell me about the Elder Trials.', next: 'elders', if: '!watch' },
+          { text: 'Tell me about the Trial of Lords.', next: 'lords', if: 'lords', then: { text: 'Why would {iternity} fight me?', next: 'why-iternity' } },
+          { text: 'Tell me about the Elder Trials.', next: 'elders', if: '!watch', then: { text: 'And after the four Elder Trials?', next: 'after' } },
           { text: 'What is {iternity}?', next: 'iternity', if: '!bonded' },
           { text: 'Who is tracking us?', next: 'tracker', if: 'cosmosisReady' },
           { text: 'Later.', act: 'end' }
@@ -634,14 +654,14 @@
   Object.keys(households).forEach(function (area) {
     var lines = households[area];
     TREES[area + '-home'] = { nodes: {
-      start: { say: lines[0], choices: [{ text: lines[1], next: 'story' }, { text: 'Just saying hello!', act: 'end' }] },
+      start: { say: lines[0], choices: [{ text: lines[1], next: 'story', if: '!told-story' }, { text: 'Just saying hello!', act: 'end' }] },
       story: { say: lines[2], choices: [{ text: 'Thanks for having me.', act: 'end' }] }
     } };
   });
   function counter(greeting, choice, question, answer) {
     return { nodes: {
       start: { say: greeting, choices: [{ text: choice, act: 'shop' }, { text: question, next: 'help' }, { text: 'Maybe later.', act: 'end' }] },
-      help: { say: answer, choices: [{ text: choice, act: 'shop' }, { text: 'Thanks!', act: 'end' }] }
+      help: { say: answer, choices: [{ text: choice, act: 'shop' }, { text: 'Back.', next: 'start' }] }
     } };
   }
   TREES['city-shop'] = counter('Come in, squire. I’ve laid out a few things for the road.', 'Browse supplies.',
@@ -653,14 +673,29 @@
 
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 
-  function fits(cond, ctx) {
+  // ---- Who remembers what ------------------------------------------------------------------------------------------
+
+  /** Whose memory a talk uses: a Knight is one person in Sanctuary and at home; a shared tree belongs to whoever speaks it. */
+  function personOf(treeId, ctx) {
+    var t = TREES[treeId];
+    return (ctx && ctx.who) || (t && t.person) || treeId.replace(/^(city|road|spar)-(?!shop|broker|trader)/, '');
+  }
+  function memory(book, id) { return book[id] || (book[id] = { n: 0, told: {}, met: {} }); }
+
+  function fits(cond, ctx, me, book) {
     if (!cond) return true;
     ctx = ctx || {};
-    var m = /^gold>=(\d+)$/.exec(cond);
-    if (m) return (ctx.gold || 0) >= Number(m[1]);
-    // Any other condition is a context flag, optionally negated: 'rallied', '!partner'.
-    var neg = cond.charAt(0) === '!', key = neg ? cond.slice(1) : cond;
-    return neg ? !ctx[key] : !!ctx[key];
+    return cond.split('&').every(function (c) {
+      var m = /^gold>=(\d+)$/.exec(c);
+      if (m) return (ctx.gold || 0) >= Number(m[1]);
+      // Any other condition is a flag, optionally negated: 'rallied', '!partner', 'told-lore', 'heard-v-cinderrest:lore'.
+      var neg = c.charAt(0) === '!', key = neg ? c.slice(1) : c, on;
+      if (key.indexOf('told-') === 0) on = me && me.told[key.slice(5)];
+      else if (key.indexOf('met-') === 0) on = me && me.met[key.slice(4)];
+      else if (key.indexOf('heard-') === 0) { m = key.slice(6).split(':'); on = book && book[m[0]] && book[m[0]].told[m[1]]; }
+      else on = ctx[key];
+      return neg ? !on : !!on;
+    });
   }
 
   function fill(text, tree, ctx) {
@@ -668,33 +703,135 @@
       .replace(/\{(\w+)\}/g, function (all, key) { return ctx && typeof ctx[key] === 'string' ? ctx[key] : all; });
   }
 
-  /** Dialogue session: plain data, safe to serialise. */
-  function start(treeId, ctx) {
-    var tree = TREES[treeId] || TREES['town-talk'];
-    return { tree: TREES[treeId] ? treeId : 'town-talk', node: 'start', ctx: ctx || {}, history: ['start'] };
+  /** The n-th line that fits now, round and round, so the same one never comes twice running while there is another. */
+  function turn(list, n, s) {
+    var ok = (list || []).map(function (l) { return typeof l === 'string' ? { say: l } : l; }).filter(function (l) { return fits(l.if, s.ctx, s.me, s.book); });
+    return ok.length ? ok[n % ok.length].say : '';
+  }
+
+  var MORE = ['“Anything else you want to ask?”', '“What else is on your mind?”', '“Go on, what else?”'];
+  var DONE = ['“That is everything I know. Safe road, Squire.”'];
+  var CUT = ['“You walked off in the middle of my sentence last time. Where were we?”'];
+  var REMIND = 100, NEVER = 101, BYE = 102, ASK = 200;   // choices that are not in any node: indexes no node reaches
+
+  function choicesOf(s, node) {
+    var tree = TREES[s.tree], own = tree.nodes[node].choices || [];
+    var list = own.map(function (c, i) { return { i: i, c: c }; });
+    if (node === 'start') (tree.asks || []).forEach(function (c, k) { list.splice(Math.max(0, own.length - 1) + k, 0, { i: ASK + k, c: c }); });
+    return list.filter(function (q) { return fits(q.c.if, s.ctx, s.me, s.book); });
+  }
+  /** Does this node lead back to the questions? Then it is an answer; anything else (a goodbye, a "Ready!") is a way out. */
+  function answers(tree, id) { return !!tree.nodes[id] && (tree.nodes[id].choices || []).some(function (c) { return c.next === 'start'; }); }
+  function talks(tree) { return Object.keys(tree.nodes).some(function (id) { return id !== 'start' && answers(tree, id); }); }
+
+  /** The questions as they stand: still open, and told on an earlier visit. The rest of start's choices go straight through. */
+  function questions(s) {
+    var tree = TREES[s.tree], open = [], old = [], rest = [];
+    choicesOf(s, 'start').forEach(function (q) {
+      var c = q.c, next = c.next;
+      if (!next || !answers(tree, next)) { rest.push({ i: q.i, text: c.text }); return; }
+      if (s.asked[next]) {
+        if (c.then && !s.asked[c.then.next] && !s.me.told[c.then.next]) open.push({ i: q.i, text: c.then.text });
+      } else if (c.keep || !s.me.told[next]) open.push({ i: q.i, text: c.text });
+      else {
+        old.push({ i: q.i, text: c.text });
+        if (c.then && !s.me.told[c.then.next]) open.push({ i: q.i + 1000, text: c.then.text });   // the part he never stayed for
+      }
+    });
+    return { open: open, old: old, rest: rest };
+  }
+
+  /** What they say when Bob walks up. */
+  function greeting(s) {
+    var tree = TREES[s.tree], me = s.me, line, note;
+    if (!me.n) return tree.nodes.start.say;
+    if (me.cut && talks(tree)) return turn(tree.cut || CUT, me.n, s);
+    note = (tree.notes || []).filter(function (n) { return !me.told['note-' + n.id] && fits(n.if, s.ctx, me, s.book); })[0];
+    if (note) { me.told['note-' + note.id] = 1; return note.say; }
+    if (s.ctx.line && s.ctx.line !== me.line) return tree.nodes.start.say;   // they have something new to say
+    line = turn(tree.again, me.n - 1, s);
+    return line || tree.nodes.start.say;
+  }
+
+  /**
+   * Dialogue session: plain data. `book` is what everybody remembers, by person; it is written to as they talk and the page
+   * saves it. Without one, everybody meets Bob for the first time.
+   */
+  function start(treeId, ctx, book) {
+    var id = TREES[treeId] ? treeId : 'town-talk', s = { tree: id, node: 'start', ctx: ctx || {}, history: ['start'], asked: {}, turns: 0, book: book || {} };
+    s.me = memory(s.book, personOf(id, s.ctx));
+    s.say = greeting(s);
+    s.me.n++; s.me.met[id] = 1; delete s.me.cut;
+    if (s.ctx.line) s.me.line = s.ctx.line;
+    return s;
   }
 
   /** What to show now: { speaker, role, text, choices: [{ i, text }] }. */
   function view(session) {
-    var tree = TREES[session.tree], node = tree.nodes[session.node];
-    var choices = [];
-    (node.choices || []).forEach(function (c, i) { if (fits(c.if, session.ctx)) choices.push({ i: i, text: fill(c.text, tree, session.ctx) }); });
+    var s = session, tree = TREES[s.tree], node = tree.nodes[s.node], q, list;
+    if (s.node === 'start' && talks(tree)) {
+      q = questions(s);
+      if (s.remind) list = q.old.concat({ i: NEVER, text: 'Never mind.' });
+      else {
+        list = q.open.slice();
+        if (q.old.length) list.push({ i: REMIND, text: q.open.length ? 'Remind me of something.' : 'Could you remind me of something?' });
+        // Business (a duel, the shop) stays where the tree has it: before the questions if it came first there.
+        var first = choicesOf(s, 'start')[0], lead = q.rest[0] && first && q.rest[0].i === first.i ? 1 : 0;
+        list = q.rest.slice(0, lead).concat(list, q.rest.slice(lead));
+      }
+    } else {
+      list = choicesOf(s, s.node).filter(function (c) { return !c.c.next || c.c.next === 'start' || !s.asked[c.c.next]; }).map(function (c) { return { i: c.i, text: c.c.text, back: c.c.next === 'start' }; });
+      if (s.node !== 'start' && talks(tree)) {
+        q = questions(s);
+        list.forEach(function (c) { if (c.back && c.text === 'Back.') c.text = q.open.length ? 'Can I ask you something else?' : 'That is all I wanted to know.'; });
+        var way = (tree.nodes.start.choices || []).some(function (c) { return c.act === 'end'; }), out = (node.choices || []).some(function (c) { return c.act === 'end'; });
+        if (way && !out && q.open.length) list.push({ i: BYE, text: 'Farewell.' });
+      }
+    }
     return {
-      speaker: node.speaker != null ? fill(node.speaker, tree, session.ctx) : (session.ctx.speaker || tree.speaker),
-      role: node.role != null ? node.role : (node.speaker != null ? '' : (session.ctx.role || tree.role)),
-      text: fill(node.say, tree, session.ctx), choices: choices
+      speaker: node.speaker != null ? fill(node.speaker, tree, s.ctx) : (s.ctx.speaker || tree.speaker),
+      role: node.role != null ? node.role : (node.speaker != null ? '' : (s.ctx.role || tree.role)),
+      text: fill(s.say || node.say, tree, s.ctx),
+      choices: list.map(function (c) { return { i: c.i, text: fill(c.text, tree, s.ctx) }; })
     };
   }
 
-  /** Picks a choice by its original index; returns { act } if it ends the talk or asks the page to act, else null. */
+  /** Picks a choice by its index; returns { act } if it ends the talk or asks the page to act, else null. */
   function choose(session, i) {
-    var node = TREES[session.tree].nodes[session.node], c = (node.choices || [])[i];
-    if (!c || !fits(c.if, session.ctx)) return { act: 'end' };
-    if (c.next && TREES[session.tree].nodes[c.next]) { session.node = c.next; session.history.push(c.next); }
+    var s = session, tree = TREES[s.tree], node = tree.nodes[s.node], c, next, q;
+    if (i === REMIND) { s.remind = true; s.say = turn(tree.remind || ['“Of course. Which part?”', '“Again? Go on, which bit?”'], s.me.n, s); return null; }
+    if (i === NEVER) { s.remind = false; s.say = turn(tree.more || MORE, s.me.n + s.turns++, s); return null; }
+    if (i === BYE) return { act: 'end' };
+    var late = i >= 1000; if (late) i -= 1000;
+    c = s.node === 'start' && i >= ASK ? (tree.asks || [])[i - ASK] : (node.choices || [])[i];
+    if (!c || !fits(c.if, s.ctx, s.me, s.book)) return { act: 'end' };
+    if (c.next && tree.nodes[c.next]) {
+      next = c.then && (late || s.asked[c.next]) ? c.then.next : c.next;
+      if (next === 'start' && talks(tree)) {
+        s.node = 'start'; q = questions(s);
+        s.say = turn(q.open.length ? tree.more || MORE : tree.done || DONE, s.me.n - 1 + s.turns++, s);
+      } else {
+        s.say = s.remind ? turn(tree.told || ['“As I said...” ', '“Once more, then.” '], s.me.n, s) + tree.nodes[next].say : '';
+        s.node = next; s.asked[next] = true; s.me.told[next] = 1;
+      }
+      s.remind = false; s.history.push(next);
+    }
     return c.act ? { act: c.act } : null;
   }
 
-  var api = { trees: TREES, roomKeepers: ROOM_KEEPERS, start: start, view: view, choose: choose, fits: fits };
+  /** Bob walked away before the line was out: they will mention it. */
+  function cutOff(session) { session.me.cut = 1; }
+
+  /** A street line this passer-by's city has not told Bob yet, then small talk for somebody they see every day. */
+  function folkLine(area, book) {
+    var me = memory(book, 'folk-' + area), lines = FOLK[area] || [], k = 0;
+    while (k < lines.length && me.told[k]) k++;
+    if (k < lines.length) { me.told[k] = 1; return lines[k]; }
+    var known = TREES['passer-by'].again || lines;
+    return known[(me.n++) % known.length];
+  }
+
+  var api = { folk: FOLK, trees: TREES, roomKeepers: ROOM_KEEPERS, start: start, view: view, choose: choose, fits: fits, personOf: personOf, cutOff: cutOff, folkLine: folkLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CampaignDialogue = api;
 })(typeof window !== 'undefined' ? window : globalThis);
