@@ -67,11 +67,13 @@
     var g = geo.index ? geo.toNonIndexed() : geo, m = new THREE.Matrix4(), s = o.scale || [1, 1, 1], i, k;
     m.compose(new THREE.Vector3(x || 0, y || 0, z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], 'YXZ')), new THREE.Vector3(s[0], s[1], s[2]));
     g.applyMatrix4(m); g.computeVertexNormals();
-    var p = g.attributes.position, n = g.attributes.normal, base = col(color), tones = o.tones && o.tones.map(col);
+    var p = g.attributes.position, n = g.attributes.normal, base = col(color), tones = o.tones && o.tones.map(col), under = col(CREAM);
     for (i = 0; i < p.count; i++) {
       var px = p.getX(i), py = p.getY(i), pz = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), c = tones ? tones[Math.floor(i / 3) % tones.length] : base;
       // The sun stands behind the town, so fronts would be the dullest faces on screen; card near the ground is a step darker.
       k = o.glow ? o.glow * 1.55 : (1 + Math.max(0, nz) * 0.6) * (0.84 + 0.16 * Math.min(1, Math.max(0, py) / 0.7));
+      // The foot of a piece is seen for a moment as the town unfolds, and nothing lights it: bare card, not a black hole.
+      if (ny < -0.9 && py < 0.06 && !o.glow) { c = under; k = 2.4; }
       this.pos.push(px, py, pz); this.nor.push(nx, ny, nz); this.col.push(c.r * k, c.g * k, c.b * k);
       var ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
       if (ay >= ax && ay >= az) this.uv.push(px * 0.3, pz * 0.3); else if (az >= ax) this.uv.push(px * 0.3, py * 0.3); else this.uv.push(pz * 0.3, py * 0.3);

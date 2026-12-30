@@ -169,8 +169,8 @@
       id, name: door.name, palette: 'city', indoor: true, cave, theme, width: cave.width, height: cave.height,
       spawn: [cave.exit[0], cave.exit[1] - 70], roads: [],
       props: window.CampaignCaves.props({ id, cave, width: cave.width, height: cave.height }),   // drawn by the flat view; the 3D cave builds the same things
-      // A trainer may leap out when the player first reaches the middle chamber, until that cave's raider is beaten
-      ambush: (run.ambushCleared || []).includes(id) ? null : { x: cave.chambers[1][0], y: cave.chambers[1][1], r: 95 },
+      // The raider's post, in the middle chamber: every arrival is a fight, beaten before or not (CampaignSpots.sprung).
+      ambushes: [{ id, x: cave.chambers[1][0], y: cave.chambers[1][1], r: 95, cave: true, beaten: (run.ambushCleared || []).includes(id) }],
       actors: [{ x: cave.exit[0], y: cave.exit[1], label: 'Leave ' + door.name, act: 'leave-room', portal: true, entrance: true }]
         .concat(cave.chests.filter(chest => !chest.opened).map(chest =>
           ({ x: chest.x, y: chest.y + 34, label: 'Treasure chest', act: 'cave-chest', chestId: chest.id, portal: false })))

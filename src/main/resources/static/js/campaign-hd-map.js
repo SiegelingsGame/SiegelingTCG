@@ -12,6 +12,9 @@
   try { if (/[?&]hd=0/.test(location.search) || localStorage.getItem('sgHd') === '0') return; } catch (e) { /* storage blocked: stay on */ }
 
   var TILE = 40;
+  // These pay once and are announced with the reward (CampaignSpots.sights), not here.
+  var NAMED = {};
+  window.CampaignSpots.SIGHTS.forEach(function (s) { NAMED[s[3]] = true; });
 
   class HdMap extends Base {
     constructor(onInteract, onPrompt) {
@@ -59,7 +62,7 @@
       this.setMode(hd);
       if (!hd) return;
       // Rebuild the scene when the area, the run or what stands in it changed (rivals cleared, quests, wilds).
-      var sig = this.area.id + '|' + run.token + '|' + this.area.actors.map(function (a) { return [a.act, a.x, a.y, a.label].join(','); }).join(';');
+      var sig = this.area.id + '|' + run.token + '|' + this.area.actors.map(function (a) { return [a.act, a.x, a.y, a.label, a.awake ? 1 : 0].join(','); }).join(';');
       if (sig !== this.signature) {
         this.signature = sig;
         var cfg = { followerId: follower && follower.id, follower: follower, fromIndoors: !!(prev && prev.indoor && !this.area.indoor) };
@@ -67,6 +70,7 @@
         if (this.world3d.inkScene) this.world3d.inkScene();   // papercraft fold lines on every prop
         this.followerId = follower && follower.id;
         if (!prev || prev.id !== this.area.id || prevToken !== run.token || arrival) this.cameraReset = true;
+        this.world3d.through = !!(prev && prev.id !== this.area.id && !prev.indoor && !this.area.indoor);   // in by a gate: the land greets him (campaign-world-weather.js)
       }
       if (arrival) this.freeBob();
     }
@@ -77,11 +81,12 @@
       return this.world3d.isBlocked((x + pad.l) / TILE, (y + pad.t) / TILE);
     }
 
-    /** A trainer pops out of the dark ahead of the player (cave ambush): a red-tinted Bob with an alert bubble. */
-    showAmbusher() {
+    /** The raider leaps at Bob with an alert bubble: from their own post when he walked into one, else out of nowhere. */
+    showAmbusher(actor) {
       if (!this.hd || !this.world3d || !this.world3d.ambusher) return;
-      var pad = this.padFor(this.area);
-      this.world3d.ambusher((this.player.x + pad.l) / TILE, (this.player.y + pad.t) / TILE - 1.9);
+      var pad = this.padFor(this.area), post = actor && actor.act === 'cave-ambush';
+      this.world3d.ambusher((this.player.x + pad.l) / TILE, (this.player.y + pad.t) / TILE - 1.9,
+        post ? { x: (actor.x + pad.l) / TILE, z: (actor.y + pad.t) / TILE } : null);
     }
 
     /** The ambushing raider leaves again (the talk ended without a fight, or the fight could not start). */
@@ -160,7 +165,7 @@
       var px = (this.player.x + pad.l) / TILE, pz = (this.player.y + pad.t) / TILE;
       var found = (this.found = this.found || {})[id] || (this.found[id] = {});
       (w.pois || []).forEach((o) => {
-        if (!found[o.name] && Math.hypot(o.x - px, o.z - pz) < 4.2) { found[o.name] = true; this.setBanner('Discovered: ' + o.name); }
+        if (!found[o.name] && !NAMED[o.name] && Math.hypot(o.x - px, o.z - pz) < 4.2) { found[o.name] = true; this.setBanner('Discovered: ' + o.name); }
       });
     }
 
@@ -181,6 +186,7 @@
       if (!this.area.indoor) this.discover();
       if (this.corner) this.corner.update();
       this.walkThroughDoors();
+      w.armed = this.ambushArmed;   // raiders stand at a post only while it can spring
       w.frame({
         x: (p.x + pad.l) / TILE, z: (p.y + pad.t) / TILE, dir: p.facing, walking: !!this.moving, frame: Math.floor(this.elapsed * 8) & 3,
         nearId: this.near ? this.markerId(this.near) : null

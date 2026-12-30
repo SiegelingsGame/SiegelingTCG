@@ -1,5 +1,5 @@
 {
-  "token" : "cFzTassGGjaBTqdXpvgGNPKTFP-RzRWU",
+  "token" : "6vt9G1xoLG1lO5SJVS-NJgpjpv50g2My",
   "status" : "ACTIVE",
   "currentNodeId" : -1,
   "lastReward" : "",
@@ -32,23 +32,23 @@
     "eventTitle" : "The Cinder Smith"
   },
   "landHistory" : [ {
-    "id" : "water",
-    "name" : "Tideglass",
+    "id" : "psychic",
+    "name" : "Dreamfold",
     "kind" : "ELEMENTAL",
-    "elements" : [ "WATER" ],
-    "background" : "/img/lands/water.webp",
+    "elements" : [ "PSYCHIC" ],
+    "background" : "/img/lands/psychic.webp",
     "locations" : {
-      "journey" : "/img/lands/locations/water-journey.webp",
-      "shelter" : "/img/lands/locations/water-shelter.webp",
-      "elite" : "/img/lands/locations/water-elite.webp",
-      "boss" : "/img/lands/locations/water-boss.webp"
+      "journey" : "/img/lands/locations/psychic-journey.webp",
+      "shelter" : "/img/lands/locations/psychic-shelter.webp",
+      "elite" : "/img/lands/locations/psychic-elite.webp",
+      "boss" : "/img/lands/locations/psychic-boss.webp"
     },
-    "feature" : "Tide Traders",
-    "featureType" : "CARAVAN",
-    "terrain" : "Healing tides",
-    "effect" : "WATER Siegelings recover 4 HP at battle start.",
-    "encounters" : "Water Siegelings turn up far more often as recruits, at brokers and as card prizes.",
-    "eventTitle" : "The Tide Salvager"
+    "feature" : "Dream Oracle",
+    "featureType" : "EVENT",
+    "terrain" : "Foresight",
+    "effect" : "PSYCHIC Siegelings gain +2 Speed for each battle.",
+    "encounters" : "Psychic Siegelings turn up far more often as recruits, at brokers and as card prizes.",
+    "eventTitle" : "The Dream Weaver"
   } ],
   "landSegment" : 0,
   "landRoads" : "Crossroads",
@@ -1115,12 +1115,12 @@
     "canLight" : true,
     "readers" : [ ],
     "noses" : [ {
-      "name" : "Applehead",
       "sign" : "HEARTH",
+      "name" : "Applehead",
       "id" : "ally-0-applehead"
     }, {
-      "name" : "Cacty",
       "sign" : "HEARTH",
+      "name" : "Cacty",
       "id" : "ally-1-cacty"
     } ],
     "darkGold" : 8,

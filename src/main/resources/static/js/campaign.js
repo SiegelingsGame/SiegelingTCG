@@ -679,45 +679,47 @@
    * A raider springs an ambush (in a cave, or now and then on the open Wildlands): the ambush plays (flash, letterbox,
    * stamp, the raider leaping down in front of Bob), then Bob and the raider talk. Most raiders (7 in 10) want a Siege,
    * three against three the old way; the rest want an Arena duel, a strategic challenge. Their talk says which, and the
-   * fight that follows is the one they asked for. Godot: an AnimationPlayer intro, then the dialogue scene.
+   * fight that follows is the one they asked for. A raider Bob has beaten before keeps it short: a quick card, one line,
+   * one button. Godot: an AnimationPlayer intro, then the dialogue scene.
    */
   function raiderAmbush(actor) {
-    if (state.busy) return;
+    if (state.busy || menuOpen() || mapOpen()) return false;   // the map keeps the camp armed and tries again
     var ow = state.overworld, pref = Math.random() < 0.7 ? 'siege' : 'arena';
     if (ow.clearInput) ow.clearInput();
     setOverworldActive(false);
     state.busy = true;
-    if (ow.showAmbusher) ow.showAmbusher();
-    playAmbushIntro(pref, function () {
+    if (ow.showAmbusher) ow.showAmbusher(actor);
+    playAmbushIntro(pref, actor.beaten, function () {
       state.busy = false;
-      talkTo('raider-' + pref, actor, function () {
-        if (pref === 'siege') busy(startRaiderSiege);
-        else openPreBattle({ kind: 'ambush' }, 'the raider');
+      talkTo('raider-' + (actor.beaten ? 'again-' : '') + pref, actor, function () {
+        if (pref === 'siege') busy(function () { return startRaiderSiege(actor.ambushPoint); });
+        else openPreBattle({ kind: 'ambush', ambushPoint: actor.ambushPoint || undefined }, 'the raider');
       }, { starter: starterName(state.run && state.run.starterId) }, function (act) {
         if ((act !== 'battle' || pref === 'arena') && ow.hideAmbusher) ow.hideAmbusher();
       });
     });
+    return true;
   }
 
   /** The ambush card: a flash, letterbox bars, and an AMBUSH! stamp with the raider's face and what they want. */
-  function playAmbushIntro(pref, done) {
+  function playAmbushIntro(pref, again, done) {
     var el = document.createElement('div');
-    el.className = 'cm-ambush';
+    el.className = 'cm-ambush' + (again ? ' is-again' : '');
     el.setAttribute('data-pref', pref);
     el.setAttribute('role', 'alert');
     el.innerHTML = '<i class="cm-amb-flash"></i><i class="cm-amb-bar is-top"></i><i class="cm-amb-bar is-bottom"></i>' +
       '<div class="cm-amb-stamp"><img src="/img/sprites/raider/portrait.webp" alt="" decoding="async">' +
-      '<b>Ambush!</b><small>' + (pref === 'siege' ? 'A raider wants a Siege, the old way' : 'A raider wants an Arena duel') + '</small></div>';
+      '<b>Ambush!</b><small>' + (again ? 'The raider is back' : pref === 'siege' ? 'A raider wants a Siege, the old way' : 'A raider wants an Arena duel') + '</small></div>';
     document.body.appendChild(el);
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(function () { el.classList.add('is-out'); }, reduced ? 900 : 1700);
-    setTimeout(function () { el.remove(); done(); }, reduced ? 1100 : 2050);
+    setTimeout(function () { el.classList.add('is-out'); }, again ? 650 : reduced ? 900 : 1700);
+    setTimeout(function () { el.remove(); done(); }, again ? 850 : reduced ? 1100 : 2050);
   }
 
   /** A Siege raider's fight: their three-a-side pack in the Siege screen (nothing to catch, loot on a win). */
-  function startRaiderSiege() {
+  function startRaiderSiege(ambushPoint) {
     coverBattle('wild', 'the raider');
-    return api('/api/campaign/raider/start', { method: 'POST', body: {} }).then(function (run) {
+    return api('/api/campaign/raider/start', { method: 'POST', body: ambushPoint ? { ambushPoint: ambushPoint } : {} }).then(function (run) {
       rememberBattleLocation();
       applyRun(run);
       leaveFor('/siege?campaign=1');
@@ -809,8 +811,68 @@
     });
   }
 
+  /**
+   * An elemental well: its wild guardians are fought in the Siege, and the first win wakes it.
+   */
+  function challengeWell(actor) {
+    setOverworldActive(false);
+    busy(function () {
+      coverBattle('wild', 'the well’s guardians');
+      return api('/api/campaign/well', { method: 'POST', body: { wellId: actor.wellId } }).then(function (run) {
+        rememberBattleLocation();
+        applyRun(run);
+        leaveFor('/siege?campaign=1');
+      }).catch(function (e) {
+        uncoverBattle();
+        setOverworldActive(!menuOpen());
+        throw e;
+      });
+    });
+  }
+
+  // Sights found while walking: collected for a moment and sent in one call. Bob keeps walking, so only the purse and
+  // the message change; the map is not rebuilt.
+  var sightQueue = [], sightTimer = 0;
+  function findSights(ids) {
+    sightQueue = sightQueue.concat(ids);
+    clearTimeout(sightTimer);
+    sightTimer = setTimeout(sendSights, 700);
+  }
+  function sendSights() {
+    if (!sightQueue.length || !state.run) return;
+    if (state.busy) { sightTimer = setTimeout(sendSights, 1500); return; }
+    var ids = sightQueue.splice(0), token = state.run.token;
+    api('/api/campaign/sights', { method: 'POST', body: { ids: ids } }).then(function (fresh) {
+      var run = state.run, ow = state.overworld;
+      if (!run || run.token !== token || !fresh || (fresh.sights || []).length <= (run.sights || []).length) return;
+      run.sights = fresh.sights; run.gold = fresh.gold; run.journal = fresh.journal || run.journal;
+      $('cmGold').textContent = '◎ ' + (run.gold || 0);
+      if (PaperMap) PaperMap.sync(run);
+      if (ow) ow.noteReceipt(run, fresh.lastMessage);
+    }).catch(function () { /* found again on the next visit */ });
+  }
+
+  // What Bob makes of a corner of a realm city: the kind of corner, then the realm's own element. No names, no story.
+  var LOOK_LINES = {
+    yard: ['Tools by the door, washing on the line. Somebody works hard here.', 'A tidy yard. The path is worn smooth by a hundred small errands.'],
+    stone: ['Old stones, older than the houses. They are warm to the touch.', 'The marks are worn, but the element still runs through them.']
+  };
+  var LOOK_REALM = {
+    fire: 'Heat rises between the stones, and the ground glows a little with every breath.', ice: 'Frost creeps along the cracks and rings when you tap it.',
+    wind: 'The air never quite settles here. It tugs at your cloak and lets go.', earth: 'Roots push up through the paving, slow and strong.',
+    water: 'You can hear water moving under the street.', metal: 'Everything hums, like a bell just after it is struck.', electric: 'The hair on your arms stands up.',
+    poison: 'Something bubbles under the grate. Better not lean too close.', light: 'Even the shadows look bright here.', shadow: 'Your own shadow seems to arrive a moment late.',
+    psychic: 'For a second you are sure you have stood here before.', undead: 'The mist parts for you, then closes behind.'
+  };
+  function lookOver(actor) {
+    var ow = state.overworld, lines = LOOK_LINES[actor.look] || LOOK_LINES.yard, n = actor.sightId.charCodeAt(actor.sightId.length - 1);
+    ow.setBanner(lines[n % lines.length] + ' ' + (LOOK_REALM[actor.landId] || ''));
+    if (!actor.seen) { actor.seen = true; findSights([actor.sightId]); }
+  }
+
   function handleOverworldAct(act, actor) {
-    if (state.busy) return;
+    if (act === 'sights') { findSights(actor.found.map(function (s) { return s.id; })); return; }
+    if (state.busy) return false;
     if (act === 'enter-room' || act === 'leave-room') {
       visitRoom(act === 'enter-room' ? actor.roomId : null);
     } else if (act === 'room-keeper') {
@@ -855,13 +917,19 @@
     } else if (act === 'talk' || act === 'knight' || act === 'rival') {
       talkTo(act === 'rival' ? 'squire-bob' : actor.person, actor, function () { openPreBattle({ kind: act }, actor.label); });
     } else if (act === 'cave-ambush' || act === 'raider-ambush') {
-      raiderAmbush(actor);
+      return raiderAmbush(actor);
+    } else if (act === 'well') {
+      challengeWell(actor);
+    } else if (act === 'look') {
+      lookOver(actor);
     } else if (act === 'cave-chest') {
       updatePlace('/api/campaign/cave/loot', { chestId: actor.chestId });
     } else if (act === 'village-rest' || act === 'village-save') {
       updatePlace('/api/campaign/village/point', { action: act === 'village-rest' ? 'rest' : 'save' });
     } else if (act === 'villager') {
-      talkTo(actor.person, actor, null, { village: !!actor.roomId });
+      var folk = actor.folk && window.CampaignDialogue && window.CampaignDialogue.folk[actor.folk];
+      if (folk) talkTo('passer-by', actor, null, { line: folk[Math.floor(Math.random() * folk.length)] });
+      else talkTo(actor.person, actor, null, { village: !!actor.roomId });
     } else if (act === 'city-knight') {
       talkToCityKnight(actor);
     } else if (act === 'legendary') {
@@ -1485,7 +1553,8 @@
     legendary: '\u2726', temple: '\u2726', 'temple-shut': '\u2726', travel: '\u21E2', exit: '\u21E2', woods: '\u21E2', realms: '\u25CE',
     talk: '\u275D', villager: '\u275D', 'city-knight': '\u275D', 'cave-chest': '\u2726', preset: '\u25A6', 'enter-room': '\u21E2', 'leave-room': '\u21E2',
     'room-keeper': '\u275D', 'quest-find': '\u2726', 'outer-knight': '\u275D', ceremony: '\u2726', 'act2-arena': '\u2726',
-    'village-rest': '\u2668', 'village-save': '\u25C7'
+    'village-rest': '\u2668', 'village-save': '\u25C7',
+    well: '\u2726', look: '\u25CE'
   };
   function syncActButton(near, text) {
     state.actNear = near || null;

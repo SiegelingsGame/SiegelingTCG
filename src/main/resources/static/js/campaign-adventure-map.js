@@ -312,6 +312,20 @@
       const knight=tales.rivalByName(knightedName);
       if (knight) actors.push(trainer(cx+48,cy+24,knight.name,'knighted',{person:knight.id,sub:'New Knight of '+road.city}));
     }
+    actors.push(...window.CampaignSpots.corners(run, id, pins, names));
+    const squares = [];
+    for (let row=0; row<11; row++) for (let col=0; col<11; col++) if (town.open.has(row+','+col)) squares.push(atlasCenter(row,col));
+    // A town on the water has streets and no open ground: its wild Siegelings keep to the quiet ends of the lanes.
+    if (!squares.length) {
+      const lanes = [[Math.floor(gy/ATLAS_PITCH), Math.floor(gx/ATLAS_PITCH)]], seen = new Set([lanes[0].join()]);   // from the gate, so never in the shut pocket
+      for (const [r,c] of lanes) for (const [y,x] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]) {
+        if (!seen.has(y+','+x) && atlasWalk(grid[y]?.[x])) { seen.add(y+','+x); lanes.push([y,x]); }
+      }
+      lanes.forEach(([r,c]) => { if (grid[r][c]==='.') squares.push(atlasCenter(r,c)); });
+    }
+    actors.push(...window.CampaignSpots.townLife(run, id, pins, avenue, actors, squares, (x, y) =>
+      [-40,0,40].every(dx => [-40,0,40].every(dy => atlasOpen({ grid, open: town.open }, x+dx, y+dy) && !town.blocks.some(b => window.CampaignWayside.blocks(b, x+dx, y+dy)))) &&
+      !lots.some(([r,c]) => Math.hypot(atlasCenter(r,c)[0]-x, atlasCenter(r,c)[1]-y) < 170)));
     // The plate's old temple cell, at the end of its street, keeps a quiet garden: the realm's own emblem in the round.
     props.push(prop(tx,ty+8,'element-garden',96,96,true));
     lots.forEach(([r,c],i)=>{
@@ -347,7 +361,8 @@
   const TRAILS = {
     north: { name: 'Frostpine Trail', colors: ['#6a8884', '#abc2b8', '#465e63'], tree: 'fir' },
     west: { name: 'Galegrass Vale', colors: ['#5e7649', '#a4b671', '#3b5540'], tree: 'oak' },
-    east: { name: 'Cinderwood Road', colors: ['#795e46', '#c49b63', '#503d35'], tree: 'ember-tree' }
+    east: { name: 'Cinderwood Road', colors: ['#795e46', '#c49b63', '#503d35'], tree: 'ember-tree' },
+    south: { name: 'Rootwild Woods', colors: ['#5c7a3a', '#a3b45c', '#4a4a30'], tree: 'oak' }
   };
   const REALM_TREES = { ice: 'fir', fire: 'ember-tree' };
   const DIRECTIONS = {
@@ -416,6 +431,9 @@
   }
 
   function trailAt(x, y) {
+    // Rootwild lies south of Emberfall, on the same side: whichever region the ground there belongs to (campaign-world-ground.js) names the trail.
+    const land = window.CampaignWorldGround, at = land?.REGIONS.findIndex(r => r.id === 'earth');
+    if (land && land.weights(x, y)[at] > 0.35) return TRAILS.south;
     if (y < 1500 + Math.sin(x / 193) * 90) return TRAILS.north;
     if (x < 1500 + Math.sin(y / 194) * 90) return TRAILS.west;
     if (x > 3500 + Math.sin(y / 179) * 90) return TRAILS.east;
@@ -640,7 +658,8 @@
         trainer(x, y, (dialogue && dialogue.trees[tree] && dialogue.trees[tree].speaker) || 'Villager',
           'villager', { person: tree, sprite: VILLAGER_VISUALS[tree] }));
       return {
-        id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, challengerActors(run), wilds),
+        id, name: 'The Wildlands', palette: 'wild', width: WILD_W, height: WILD_H, spawn: [2500, 4034], actors: entrants.concat(villagers, challengerActors(run), wilds, window.CampaignSpots.wellActors(run)),
+        ambushes: window.CampaignSpots.ambushes(run), sights: window.CampaignSpots.sights({ id }, run.sights),
         roads: WILD_ROADS,
         props: [
           { ...prop(2500, 4116, 'sanctuary-gate', 322, 150), passage: 52 },
@@ -648,7 +667,8 @@
             { ...prop(village.x - 49, village.y + 26, 'house', 84, 80, true), flatOnly: true },
             { ...prop(village.x + 50, village.y + 10, 'house', 80, 82, true), flatOnly: true }
           ]),
-          ...window.CampaignWayside.wildProps(CampaignRooms.villages, ROADS, CampaignRooms.doors)
+          ...window.CampaignWayside.wildProps(CampaignRooms.villages, ROADS, CampaignRooms.doors),
+          ...window.CampaignSpots.props(run)
         ]
       };
     }
@@ -700,7 +720,7 @@
       next.height ??= HEIGHT;
       const changedArea = !this.area || next.id !== this.area.id || this.token !== run.token || arrival;
       if (changedArea) {
-        this.ambushInside = undefined;
+        this.ambushArmed = {};
         this.player = { x: next.spawn[0], y: next.spawn[1], facing: 'down' };
         if (arrival && (!next.atlas || (arrival.atlas === 1 && atlasOpen(next.atlas,arrival.x,arrival.y)))) {
           const b = this.walkBounds(next);
@@ -765,6 +785,15 @@
       [p.x, p.y] = best;
       this.companion = { x: p.x - 38, y: p.y + 22 };
       return true;
+    }
+
+    /** A receipt that came while Bob walks: said once, with the purse brought up to date, and not again on the next load. */
+    noteReceipt(run, message) {
+      this.root.querySelector('.cm-road-hud span').textContent = '◎ ' + run.gold + '  ·  ⚑ ' + run.ralliedLandIds.length;
+      if (!message) return;
+      run.lastMessage = message;
+      this.setBanner(message);
+      this.lastRunBanner = JSON.stringify([run.token, message]);
     }
 
     /** Bob's lines rise out of the FAB as a speech bubble (tab pointing down at it) rather than sitting in the top card.
@@ -961,26 +990,31 @@
         this.onInteract(nearest.act, nearest);
         return;
       }
-      this.checkAmbush();
+      if (this.moving) this.checkSights();
+      if (this.checkAmbush()) return;
       this.maybeRandomEncounter(Math.hypot(p.x - fromX, p.y - fromY));
     }
 
     /** How far Bob is from the whole of a place, not only its front step. The 3D view knows how big each one is. */
     sideReach() { return Infinity; }
 
-    /** Caves: crossing into the ambush zone sometimes springs a trainer (once per entry; the page runs the duel). */
+    /** A raider's post, in a cave or out in the Wildlands: reaching it springs them, every time (the page runs the fight). */
     checkAmbush() {
-      const zone = this.area.ambush;
-      if (!zone || zone.fired) return;
-      const inside = Math.hypot(this.player.x - zone.x, this.player.y - zone.y) < zone.r;
-      if (this.ambushInside === undefined) this.ambushInside = inside; // loaded already inside: wait until they step out
-      if (inside && !this.ambushInside) {
-        this.ambushInside = true;
-        if (Math.random() < .6) {
-          zone.fired = true;
-          this.onInteract('cave-ambush', { act: 'cave-ambush', label: 'Cave raider', x: zone.x, y: zone.y });
-        }
-      } else if (!inside) this.ambushInside = false;
+      const zone = this.area.ambushes && window.CampaignSpots.sprung(this.ambushArmed, this.area.ambushes, this.player.x, this.player.y);
+      if (!zone) return false;
+      const started = this.onInteract('cave-ambush', { act: 'cave-ambush', label: zone.cave ? 'Cave raider' : 'Raider', x: zone.x, y: zone.y,
+        ambushPoint: zone.cave ? null : zone.id, beaten: zone.beaten });
+      if (started === false) this.ambushArmed[zone.id] = true;   // the page was busy: this visit still counts as unmet
+      return started !== false;
+    }
+
+    /** Ids of the sights Bob has just come upon, once each; the page sends them on together and the server pays. */
+    checkSights() {
+      const { x, y } = this.player;
+      const found = (this.area.sights || []).filter(s => !s.found && Math.hypot(s.x - x, s.y - y) < s.r);
+      if (!found.length) return;
+      found.forEach(s => { s.found = true; });
+      this.onInteract('sights', { act: 'sights', found });
     }
 
     resetEncounterDistance() {
@@ -996,15 +1030,20 @@
       const trails = (this.area.ex && this.area.ex.trails) || [];
       if (isOnRoad(this.area.roads, x, y, 66) || isOnRoad(trails, x, y, 36) || this.area.actors.some(actor =>
         !actor.roam && Math.hypot(actor.x - x, actor.y - y) < 104)) return;
+      if ((this.area.ambushes || []).some(z => Math.hypot(z.x - x, z.y - y) < z.r + 90)) return;   // one fight at a time
       this.encounterDistance -= distance;
       if (this.encounterDistance > 0) return;
       this.resetEncounterDistance();
-      // About one ambush in three is a raider rather than wild Siegelings (the page plays the ambush and their talk).
-      if (Math.random() < 0.34) {
+      // Raiders keep to their camps now, so only about one chance meeting in ten is one; the rest are wild Siegelings.
+      if (Math.random() < 0.1) {
         this.onInteract('raider-ambush', { act: 'raider-ambush', label: 'Raider', x, y });
         return;
       }
-      const lead = this.roamers[Math.floor(Math.random() * this.roamers.length)];
+      // The land's own element first: near Frostveil the grass hides Ice, as long as Bob has met any.
+      const G = window.CampaignWorldGround, near = G && G.region(x, y, Math.random()).toUpperCase();
+      const local = this.roamers.filter(actor => String(actor.card?.element || '').toUpperCase() === near);
+      const pool = local.length ? local : this.roamers;
+      const lead = pool[Math.floor(Math.random() * pool.length)];
       this.onInteract('wild-ambush', lead);
     }
 
@@ -1025,6 +1064,8 @@
     actionLabel(actor) {
       if (actor.act === 'challenger') return (actor.challenger.cleared ? 'Rematch ' : 'Challenge ') + actor.label;
       if (actor.act === 'temple-shut') return actor.label + ' · ' + actor.sub;
+      if (actor.act === 'well') return (actor.awake ? 'Spar at the ' : 'Wake the ') + actor.label;
+      if (actor.act === 'look') return 'Look over ' + actor.label;
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
       if (actor.act === 'villager' || actor.act === 'city-knight' || actor.act === 'spar-rival' || actor.act === 'knighted' ||

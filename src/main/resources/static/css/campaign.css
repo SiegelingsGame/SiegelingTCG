@@ -2946,6 +2946,9 @@ body[data-screen="start"] .cm-shell { max-width: none; }
 .cm-amb-stamp img { grid-row: span 2; width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 2px solid currentColor; background: #0006; }
 .cm-amb-stamp b { font: 900 clamp(28px, 7vw, 46px)/1 var(--sn-display, Georgia, serif); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 3px 0 #0008; }
 .cm-amb-stamp small { font-size: 13px; opacity: .85; }
+/* a raider met before: the same card, over in under a second */
+.cm-ambush.is-again .cm-amb-stamp { animation-duration: .28s; animation-delay: .04s; }
+.cm-ambush.is-again .cm-amb-bar { height: 9vh; animation-delay: 0s; }
 .cm-ambush.is-out { animation: cmAmbOut .35s ease-in forwards; }
 @keyframes cmAmbFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
 @keyframes cmAmbBar { from { transform: scaleY(0); } to { transform: scaleY(1); } }

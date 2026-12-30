@@ -80,8 +80,14 @@
     Kit.plane(scene, 3.9, 2.92, new THREE.MeshBasicMaterial({ map: Kit.windowTexture(kit), alphaTest: 0.5 }), cx, 2.06, H.z0 + 0.05).name = 'room-window';
     [5.2, 10.8].forEach(function (x) { P.box(x - 0.36, H.z0 + 0.02, x + 0.36, H.z0 + 0.08, 2.3, kit.cloth, 1.1); P.box(x - 0.36, H.z0 + 0.07, x + 0.36, H.z0 + 0.1, 0.09, kit.trim, 1.2, true); P.add(new THREE.OctahedronGeometry(0.17), kit.trim, x, 2.5, H.z0 + 0.1, null, true); });   // banners either side of the window
 
-    function light(x, y, z, c, i, d) { var l = new THREE.PointLight(col(c), i, d, 1.5); l.position.set(x, y, z); scene.add(l); world.lampLights.push(l); }
-    light(cx, 2.6, 5.4, mix(hot[2], '#fff2d6', 0.4), T.done ? 1.7 : 1.25, 9); light(4.4, 1.0, 13.2, hot[2], 0.8, 8); light(11.6, 1.0, 13.2, hot[2], 0.8, 8);
+    function light(x, y, z, c, i, d) { var l = new THREE.PointLight(col(c), i, d, 1.5); l.position.set(x, y, z); scene.add(l); world.lampLights.push(l); return l; }
+    var over = light(cx, 2.6, 5.4, mix(hot[2], '#fff2d6', 0.4), T.done ? 1.7 : 1.25, 9); light(4.4, 1.0, 13.2, hot[2], 0.8, 8); light(11.6, 1.0, 13.2, hot[2], 0.8, 8);
+    // The altar answers when Bob comes within three tiles: its light swells and the element rises off it.
+    var W0 = root.CampaignWeather, rise = W0 && !world._still && W0.fountain(world, cx, 0.95, 6.35, realm, true), calm = over.intensity;
+    if (rise) steps.push(function () {
+      var bob = world.actors.player && world.actors.player.mesh.position, d = bob ? Math.hypot(bob.x - cx, bob.z - 6.5) : 9, near = Math.max(0, Math.min(1, (3.4 - d) / 1.6));
+      over.userData.base = calm * (1 + 1.1 * near); rise.visible = near > 0.02; rise.scale.set(1.4, Math.max(0.05, near) * 0.8, 1);
+    });
     Kit.yard(world, scene, P, kit, H.z1 - 15);
     P.mesh(scene).name = 'room-furniture'; var g = G.mesh(scene, true); if (g) g.name = 'room-glow';
     steps.push(El.air(world, realm, [H.x0 + 0.3, H.z0 + 0.4, H.x1 - 0.3, H.z1 - 0.4], 90, 3.2)); El.run(world, steps);

@@ -202,6 +202,7 @@
     g.position.set(x, 0, z); g.name = 'wayside'; g.userData.kind = p.kind; world.scene.add(g); P.mesh(g);
     if (t) { var Q = new root.CampaignCity.Card(), hub = new THREE.Group(); blades(Q, t, 0, 0, 0); hub.position.set(t.at[0], t.at[1], t.at[2]); g.add(hub); Q.mesh(hub); world.paperSpin.push({ mesh: hub, axis: 'z', speed: t.speed }); }
     world.circles.push({ x: x, z: z, r: p.r / S0 });
+    if (root.CampaignSpots) root.CampaignSpots.dress(world, p, x, z);
     if (/^(brazier|lanterns|lamp|kiln|rootarch|basalt)$/.test(p.kind)) world.lampSpots.push({ x: x, y: 1.2, z: z + 0.3, color: '#ffc070', i: 0.7, d: 5 });
   }
 
@@ -289,5 +290,5 @@
   }
 
   if (root.CampaignCity) root.CampaignCity.ROOF.plain = function (P, S, w, d, y) { roof(P, { roof: S.roof, dado: S.dado }, w, d, y); };
-  root.CampaignWayside = { HAMLETS: HAMLETS, WONDERS: WONDERS, hamletStyle: hamletStyle, wildProps: wildProps, hamletProps: hamletProps, blocks: blocks, flat: flat, build: build, hamlet: hamlet, caravan: caravan, green: green, caveFront: caveFront, roof: roof };
+  root.CampaignWayside = { DRAW: DRAW, HAMLETS: HAMLETS, WONDERS: WONDERS, hamletStyle: hamletStyle, wildProps: wildProps, hamletProps: hamletProps, blocks: blocks, flat: flat, build: build, hamlet: hamlet, caravan: caravan, green: green, caveFront: caveFront, roof: roof };
 })(window);

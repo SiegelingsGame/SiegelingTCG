@@ -281,6 +281,23 @@
     }));
   });
 
+  // Someone on a realm city's high street: one line about living with the element (campaign.js picks which).
+  TREES['passer-by'] = { speaker: 'Passer-by', role: '', nodes: { start: { say: '{line}', choices: [{ text: 'Good day to you.', act: 'end' }] } } };
+  var FOLK = {
+    fire: ['“Mind the cracks. If they glow, step over them.”', '“We never light a stove here. We just open the floor.”', '“The embers drift up all night. You stop needing a lamp.”'],
+    ice: ['“The flakes fall upward some mornings. That is when you stay in.”', '“Tap the ice and listen. If it rings, it is safe to cross.”', '“Cold? You get used to it. Then you go home and everywhere else is an oven.”'],
+    wind: ['“Tie down your hat. Tie down your lunch, too.”', '“When the gusts come, just lean. Everybody leans.”', '“You can post a letter by letting go of it. It usually arrives.”'],
+    earth: ['“The roots move the paving every spring. We move it back.”', '“Stand still long enough and something will grow on you.”', '“Feel that? That slow hum underfoot? That is the ground thinking.”'],
+    water: ['“The bubbles come up through the paving. Nobody has ever found out from where.”', '“High tide is at the door by noon. We keep the chairs on hooks.”', '“Follow the channel if you are lost. It always ends at the square.”'],
+    metal: ['“Sparks on the wind mean the forges are awake. They are always awake.”', '“Every nail in this street was hammered twice.”', '“Put your ear to the rail. You can hear the whole town working.”'],
+    electric: ['“Do not shake hands on a dry day. Wave.”', '“If your hair stands up, walk a little faster.”', '“We do not have clocks. The street ticks.”'],
+    poison: ['“The green ones are fine. The very green ones are not.”', '“Hold your breath by the grates and you will do well here.”', '“Everything in my garden bites. I love my garden.”'],
+    light: ['“It does get dark. We just do not notice.”', '“Shade is worth good money here.”', '“If you see the paving shine, somebody walked there kindly. So they say.”'],
+    shadow: ['“Your shadow will catch up. They dawdle here.”', '“The stars come down to the street at dusk. Do not chase them.”', '“We leave one lamp out, on purpose. It is polite.”'],
+    psychic: ['“You were about to ask me the way. It is left.”', '“If you hear a song nobody is singing, hum along.”', '“I dreamed this conversation. You were taller.”'],
+    undead: ['“The mist is friendly. Mostly it is just curious.”', '“We say good evening to everyone here. Everyone.”', '“Lost something? Wait a while. Things come back.”']
+  };
+
   /**
    * A SiegeKnight in Sanctuary City after the opening: a short chat at their errand, then they leave for their realm
    * (campaign.js sends them out of the gate whichever way the talk ends). Context: partner (the freed Siegeling that
@@ -434,6 +451,12 @@
       agree: { speaker: BOB, role: '', say: '“A duel of wits? {starter} loves those. Set up the board!”', choices: [{ text: 'To the Arena!', act: 'battle' }] }
     }
   };
+
+  // A raider he has beaten before: they know each other by now, so one line and straight to it.
+  [['siege', 'Wants a Siege', '“You again? Good. Three on three, and this time I am ready for you.”'],
+    ['arena', 'Wants an Arena duel', '“Back so soon? I have been studying your links. Set up the board.”']].forEach(function (r) {
+    TREES['raider-again-' + r[0]] = { speaker: 'Raider', role: r[1], nodes: { start: { say: r[2], choices: [{ text: 'Battle!', act: 'battle' }] } } };
+  });
 
   TREES['spar-tessa'] = sparRival('Tessa', 'Squire · Lady Pyla', {
     hello: '“Hey! You! The one {starter} picked!” A girl with a copper bob jogs up to the gate. “You are heading out? Perfect. Nobody should walk into the Wildlands without warming up first.”',
@@ -694,7 +717,7 @@
     return c.act ? { act: c.act } : null;
   }
 
-  var api = { trees: TREES, roomKeepers: ROOM_KEEPERS, start: start, view: view, choose: choose, fits: fits };
+  var api = { folk: FOLK, trees: TREES, roomKeepers: ROOM_KEEPERS, start: start, view: view, choose: choose, fits: fits };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CampaignDialogue = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,7 +7,9 @@
  * gives each layer a pale cut edge and a soft shadow, like sheets of card laid on one another.
  *
  * In the Wildlands the sheets change colour with the land: each road's realm tints the ground, trees and light around
- * its gate. If the shader cannot be compiled, build() returns null and the caller lays the old tiles.
+ * its gate. Ley lines run under it all, in the element's colour, and carry pulses of light toward the nearest gate (in a
+ * realm city toward its seal, round an awake well toward the well): the land is charged, and shows Bob the way.
+ * If the shader cannot be compiled, build() returns null and the caller lays the old tiles.
  */
 (function (root) {
   'use strict';
@@ -36,6 +38,13 @@
 
   // The Wildlands' warm sun would push card green to lime and blow the pale roads out: print them a little cooler and darker.
   var WILD_TONE = [0.87, 0.93, 0.98];
+
+  // Ley lines: a colour that shows on that realm's ground (snow needs a deep blue, ember soil a pale fire), and whether its
+  // lines split like ice and crust (1) or wander like wind and roots (0).
+  var LEY = {
+    ice: ['#2f9df5', 1], wind: ['#12b5a4', 0], fire: ['#ffe35a', 1], earth: ['#ffe066', 0], sanctuary: ['#fff0a0', 0], water: ['#2fd0ff', 0], metal: ['#ff9a3d', 1],
+    electric: ['#fff04a', 1], poison: ['#c4ff3a', 0], light: ['#ffffff', 0], shadow: ['#d9c8ff', 0], psychic: ['#ff7ad8', 0], undead: ['#5fffd8', 1]
+  };
 
   function rgb(hex) { var c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
   function parse(o) {
@@ -96,6 +105,8 @@
     '  float s = min(abs(f.x), min(abs(f.x - .13 * y), abs(f.x + .13 * y)));',
     '  return (1. - smoothstep(.018 * (1.2 - y), .018 * (1.2 - y) + .02, s)) * step(y, 1. - .3 * step(.02, abs(f.x)));',
     '}',
+    'uniform sampler2D gCharge, gFlow; uniform float uTime, gSurge;',
+    'float gTri(float x) { return abs(fract(x) * 2. - 1.) * 2. - 1.; }',
     ''
   ].join('\n');
   var MAP = [
@@ -126,6 +137,20 @@
     'vec3 gRd = texture2D(gRoad, vGround / gSize).rgb;',
     'gc = mix(gc, gRd * gFibre * (1. + gFold(vGround * .5 + 2.) * .03), gr);',
     'gc = mix(gc, mix(gRd, vec3(1., .97, .89), .72), gr * (1. - smoothstep(.54 - gB, .54 + gB, gm.r)) * .8);',
+    // Ley lines. gCharge: colour and strength; gFlow: r how far the light still has to go (64 tiles), g split or wandering.
+    'vec4 gE = texture2D(gCharge, vGround / gSize), gW = texture2D(gFlow, vGround / gSize);',
+    'vec2 gq = vGround + gw * 1.4;',
+    'float gVs = gFold(gq * .52 + 11.), gVc = gTri(gq.x * .13 + .42 * gTri(gq.y * .17 + .2)) * .55 + gTri(gq.y * .15 + .4 * gTri(gq.x * .19)) * .45;',
+    'float gV = abs(mix(gVs, gVc, gW.g)), gAa = max(fwidth(gV), .004);',
+    'float gLine = 1. - smoothstep(.035 - gAa, .035 + gAa, gV), gHalo = exp(-gV * 6.5);',
+    // a bright head moving down the distance, its tail behind it; the slow swell is the land breathing
+    'float gHead = 1. - fract(gW.r * 13. + uTime * .33); gHead = gHead * gHead * gHead;',
+    'float gSwell = .5 + .5 * sin(uTime * 1.1 + gFold(vGround * .13) * 3.);',
+    'float gEdge = smoothstep(.14, .42, gm.r) * (1. - gr);',
+    'float gLit = gE.a * ((gLine * (.42 + .9 * gHead) + gHalo * (.07 + .16 * gSwell + .42 * gHead)) * (1. - gr) * (1. - .6 * gEdge) + gEdge * (.12 + 1.1 * gHead));',
+    'gLit = min(gLit * (1. + .55 * gSurge) + gE.a * gHalo * .18 * gSurge, 1.);',
+    'gc = mix(gc, gE.rgb, min(gLit * .9, .86));',
+    'vec3 gGlow = gE.rgb * gLit * .3;',
     'diffuseColor.rgb *= gc * gTone;'
   ].join('\n');
 
@@ -134,7 +159,8 @@
     mat.onBeforeCompile = function (sh) {
       Object.keys(uniforms).forEach(function (k) { sh.uniforms[k] = uniforms[k]; });
       sh.vertexShader = VERT + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
-      sh.fragmentShader = FRAG + (root.CampaignWorldGround.breakShader || '') + sh.fragmentShader.replace('#include <map_fragment>', MAP);
+      sh.fragmentShader = FRAG + (root.CampaignWorldGround.breakShader || '') + sh.fragmentShader.replace('#include <map_fragment>', MAP)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;');
     };
     mat.customProgramCacheKey = function () { return 'sg-soft-ground' + (root.CampaignWorldGround.breakShader || ''); };
     mat.extensions = { derivatives: true };   // fwidth on WebGL1 phones
@@ -212,7 +238,39 @@
         a[i] = Math.min(255, c[0] * 255); a[i + 1] = Math.min(255, c[1] * 255); a[i + 2] = Math.min(255, c[2] * 255); a[i + 3] = 255;
       });
     }
+    // The land's charge, at half the tile grid: fine enough for a well's circle.
+    var ew = Math.ceil(W / 2), eh = Math.ceil(H / 2), town = !wild && LEY[L.cityId], seal = world._atlasSeal, wells = o.wells || [];
+    function charge(x, z) {
+      var tx = (x + 0.5) / ew * W, tz = (z + 0.5) / eh * H, c, d, s, cut;
+      if (!wild) {
+        if (!town && !world._circus) return null;   // a hamlet is only as charged as its own trade
+        c = town || LEY.sanctuary; d = seal ? Math.hypot(tx - seal[0], tz - seal[1]) : Math.hypot(tx - W / 2, tz - H / 2);
+        return { c: rgb(c[0]), a: town ? 0.85 : 0.5, d: d, cut: c[1] };
+      }
+      var px = (tx - wild.x) * PX, py = (tz - wild.z) * PX, sum = 0, first = 1e9, second = 1e9;
+      c = [0, 0, 0]; cut = 0;
+      REGIONS.forEach(function (r) {
+        var q = Math.hypot(px - r.x, py - r.y), k = Math.pow(600 / (q + 200), 4), l = LEY[r.id], e = rgb(l[0]);
+        c[0] += e[0] * k; c[1] += e[1] * k; c[2] += e[2] * k; cut += l[1] * k; sum += k;
+        if (q < first) { second = first; first = q; } else if (q < second) second = q;
+      });
+      c = c.map(function (v) { return v / sum; }); cut /= sum; d = first / PX;
+      // full by the gates, still there in the open country, and quiet along the line where one gate's pull meets another's
+      s = (0.42 + 0.5 * Math.max(0, Math.min(1, 1.5 - first / 1100))) * Math.max(0.25, Math.min(1, (second - first) / 260));
+      wells.forEach(function (w) {
+        var q = Math.hypot(tx - w.x, tz - w.z), reach = w.awake ? 8 : 3.4, k = Math.max(0, 1 - q / reach), e;
+        if (!k) return;
+        k = Math.min(1, k * 1.8); e = rgb(LEY[w.land][0]);
+        c = c.map(function (v, i) { return v + (e[i] - v) * k; }); s += ((w.awake ? 1 : 0.7) - s) * k; d += (q - d) * k; cut += (LEY[w.land][1] - cut) * k;
+      });
+      return { c: c, a: s, d: d, cut: cut };
+    }
+    var land = [];
+    for (var ci = 0; ci < ew * eh; ci++) land.push(charge(ci % ew, Math.floor(ci / ew)));
     var uniforms = {
+      gCharge: { value: dataTex(ew, eh, function (a, i, x, z) { var e = land[z * ew + x]; if (!e) return; a[i] = e.c[0] * 255; a[i + 1] = e.c[1] * 255; a[i + 2] = e.c[2] * 255; a[i + 3] = e.a * 255; }) },
+      gFlow: { value: dataTex(ew, eh, function (a, i, x, z) { var e = land[z * ew + x]; if (!e) return; a[i] = Math.min(255, e.d * 4); a[i + 1] = e.cut * 255; a[i + 3] = 255; }) },
+      uTime: world.uTime || { value: 0 }, gSurge: world.uSurge || { value: 0 },
       gMask: { value: mask }, gGround: { value: tint('ground') }, gLight: { value: tint('light') }, gRoad: { value: tint('road') },
       gKraft: { value: o.kraft }, gSheet: { value: mask }, gSheetOn: { value: 0 }, gPatch: { value: wild ? 0 : 1 },
       gTone: { value: wild ? new THREE.Vector3().fromArray(WILD_TONE) : new THREE.Vector3(0.93, 0.95, 1) },
@@ -262,5 +320,5 @@
     to(world.sun.color, 'sun'); to(world.hemi.color, 'hemi'); to(world.scene.fog.color, 'fog'); to(world.scene.background, 'sky');
   }
 
-  root.CampaignWorldGround = { REGIONS: REGIONS, HOME: HOME, weights: weights, near: near, leaves: leaves, region: region, groundAt: groundAt, roadAt: roadAt, build: build, free: free, sheet: sheet, light: light, forceTiles: false, breakShader: '' };
+  root.CampaignWorldGround = { LEY: LEY, REGIONS: REGIONS, HOME: HOME, weights: weights, near: near, leaves: leaves, region: region, groundAt: groundAt, roadAt: roadAt, build: build, free: free, sheet: sheet, light: light, forceTiles: false, breakShader: '' };
 })(window);

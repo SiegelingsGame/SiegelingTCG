@@ -95,16 +95,17 @@
   };
 
   // ---- the element itself, as a strip that runs through the floor ------------------------------------------------------
-  // [base, darker, lighter, brightest], how it is drawn, whether it shines by itself, and how fast it moves (texture lengths a second)
+  // [base, darker, lighter, brightest], how it is drawn, whether it shines by itself, how fast it moves (texture lengths a second),
+  // and for the two that hardly flow, how deeply they breathe
   var FLOW = {
-    fire: { c: ['#ff7a24', '#6b2a22', '#ffb13d', '#ffeb9c'], how: 'crust', lit: 1, v: 0.018 }, ice: { c: ['#a9d8f0', '#7fb6dc', '#d9f1fc', '#ffffff'], how: 'cracks', v: 0 },
-    wind: { c: ['#bfe5e2', '#97cfc9', '#e6f7f0', '#ffffff'], how: 'swirl', v: 0.09 }, earth: { c: ['#5d8a3b', '#4a3a26', '#83b04f', '#f2d36b'], how: 'moss', v: 0 },
+    fire: { c: ['#ff7a24', '#6b2a22', '#ffb13d', '#ffeb9c'], how: 'crust', lit: 1, v: 0.018 }, ice: { c: ['#a9d8f0', '#7fb6dc', '#d9f1fc', '#ffffff'], how: 'cracks', v: 0.004, pulse: 0.16 },
+    wind: { c: ['#bfe5e2', '#97cfc9', '#e6f7f0', '#ffffff'], how: 'swirl', v: 0.09 }, earth: { c: ['#5d8a3b', '#4a3a26', '#83b04f', '#f2d36b'], how: 'moss', v: 0.003, pulse: 0.13 },
     water: { c: ['#3fa3c4', '#2a7ba6', '#7fd0dc', '#eafcff'], how: 'waves', v: 0.05 }, metal: { c: ['#3d474b', '#252d31', '#c17a3c', '#ffb469'], how: 'belt', v: 0.04 },
     electric: { c: ['#2b3570', '#1d2452', '#7f8fe0', '#fff07a'], how: 'bolts', lit: 1, v: 0.12 }, poison: { c: ['#8bbf3a', '#5b7a2c', '#b9e25a', '#eaff9c'], how: 'bubbles', lit: 1, v: 0.014 },
     light: { c: ['#ffd978', '#e8b34a', '#fff0b8', '#ffffff'], how: 'rays', lit: 1, v: 0.03 }, shadow: { c: ['#2d2350', '#1c1638', '#4b3a80', '#d9c8ff'], how: 'stars', lit: 1, v: 0.008 },
     psychic: { c: ['#d79ae0', '#a78ae6', '#f3c3e8', '#fff3fc'], how: 'rings', lit: 1, v: 0.03 }, undead: { c: ['#5fa39c', '#3f6a70', '#9ad6c9', '#e6fff6'], how: 'mist', lit: 1, v: 0.02 }
   };
-  function flowTexture(realm, kit) {
+  function flowTexture(realm, kit, narrow) {
     var F = FLOW[realm], c = F.c, W = 128, H = 256, r = kit.rng(realm.length * 131 + 7);
     var t = kit.canvas(W, H, function (g) {
       g.fillStyle = c[0]; g.fillRect(0, 0, W, H);
@@ -113,7 +114,7 @@
       function blob(x, y, a, b, col, n) { var q = []; each(n || 9, function (i) { q.push(0.75 + r() * 0.45); }); wrap(function () { g.fillStyle = col; g.beginPath(); q.forEach(function (d, i) { var w = i / q.length * TAU; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(w) * a * d, y + Math.sin(w) * b * d); }); g.fill(); }); }
       function line(pts, col, w) { wrap(function () { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); pts.forEach(function (p, i) { g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.stroke(); }); }
       var n = F.how, i, x, y, p;
-      if (n === 'crust') { for (i = 0; i < 26; i++) blob(r() * W, r() * H, 14 + r() * 13, 12 + r() * 12, i % 3 ? c[2] : c[3]); for (i = 0; i < 20; i++) blob((i % 4 + 0.5 + r() * 0.3) * W / 4, Math.floor(i / 4) * H / 5 + r() * 18, 13, 15, c[1], 7); }
+      if (n === 'crust') { for (i = 0; i < 26; i++) blob(r() * W, r() * H, 14 + r() * 13, 12 + r() * 12, i % 3 ? c[2] : c[3]); for (i = 0; i < 20; i++) if (!narrow || i % 5 === 1) blob((i % 4 + 0.5 + r() * 0.3) * W / 4, Math.floor(i / 4) * H / 5 + r() * 18, narrow ? 9 : 13, narrow ? 24 : 15, c[1], 7); }
       else if (n === 'cracks') { for (i = 0; i < 9; i++) blob(r() * W, r() * H, 28, 24, i % 2 ? c[1] : c[2], 6); for (i = 0; i < 12; i++) { x = r() * W; y = r() * H; p = [[x, y]]; each(4, function () { x += (r() - 0.5) * 56; y += (r() - 0.3) * 42; p.push([x, y]); }); line(p, i % 3 ? c[2] : c[3], i % 3 ? 2 : 3); } }
       else if (n === 'swirl') for (i = 0; i < 18; i++) { x = r() * W; y = r() * H; p = []; each(12, function (j) { p.push([x + Math.sin(j / 3 + i) * 9, y + j * 6]); }); line(p, i % 3 ? c[2] : i % 2 ? c[1] : c[3], 2 + r() * 4); }
       else if (n === 'moss') { g.fillStyle = c[1]; g.fillRect(0, 0, W, H); for (i = 0; i < 60; i++) blob(r() * W, r() * H, 9 + r() * 12, 8 + r() * 10, i % 3 ? c[0] : c[2], 8); for (i = 0; i < 16; i++) blob(r() * W, r() * H, 4, 4, i % 2 ? c[3] : '#fff6e2', 6); }
@@ -137,7 +138,60 @@
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
     var m = new THREE.Mesh(g, F.lit ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t }));
     m.name = 'element-channel'; m.userData.noInk = true; m.receiveShadow = !F.lit; world.scene.add(m);
-    return function (now) { t.offset.y = now / 1000 * F.v % 1; };
+    return drift(m, F, 1);
+  }
+  function drift(m, F, speed) {
+    return function (now) {
+      m.material.map.offset.y = now / 1000 * F.v * speed % 1;
+      if (F.pulse) m.material.color.setScalar(1 + F.pulse * Math.sin(now / 1100));
+    };
+  }
+
+  /**
+   * A town's gutters: the element runs down both sides of the high street and once round the seal. One mesh, laid flush, so
+   * nothing trips over it. `way` is the street in tiles, `half` how far out the gutters lie, `ring` [x, z, r].
+   */
+  function gutters(world, realm, kit, way, half, ring) {
+    var F = FLOW[realm], pos = [], uv = [], tint = [], WIDE = 0.38, RIM = 0.09, y = 0.03;
+    function quad(a, b, c, d, w, len0, len1, dark) {   // a,b at the start and c,d at the end; a and c on the left
+      // always wound to face up: the two gutters and the ring run opposite ways, and a face lit from below is black
+      var up = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0, A = [a, 0, len0], B = [b, w, len0], C = [c, 0, len1], D = [d, w, len1];
+      (up ? [A, B, D, A, D, C] : [A, D, B, A, C, D]).forEach(function (q) {
+        pos.push(q[0][0], dark ? y - 0.006 : y, q[0][1]); uv.push(q[1], -q[2] / 1.9); tint.push(dark ? 0.3 : 1, dark ? 0.26 : 1, dark ? 0.3 : 1);
+      });
+    }
+    function strip(line) {   // line: [x, z, nx, nz] with the normal already mitred at the corners
+      [[WIDE + RIM * 2, true], [WIDE, false]].forEach(function (s) {
+        for (var i = 1, len = 0; i < line.length; i++) {
+          var p = line[i - 1], q = line[i], h = s[0] / 2, run = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          quad([p[0] - p[2] * h, p[1] - p[3] * h], [p[0] + p[2] * h, p[1] + p[3] * h], [q[0] - q[2] * h, q[1] - q[3] * h], [q[0] + q[2] * h, q[1] + q[3] * h], 0.5, len, len + run, s[1]);
+          len += run;
+        }
+      });
+    }
+    [-1, 1].forEach(function (side) {
+      var line = [];
+      way.forEach(function (p, i) {
+        var a = way[i - 1] || p, b = way[i + 1] || p, d1 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, d2 = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
+        var n1 = [-(p[1] - a[1]) / d1, (p[0] - a[0]) / d1], n2 = [-(b[1] - p[1]) / d2, (b[0] - p[0]) / d2];
+        if (i === 0) n1 = n2; if (i === way.length - 1) n2 = n1;
+        var m = n1[0] === n2[0] && n1[1] === n2[1] ? n1 : [n1[0] + n2[0], n1[1] + n2[1]];   // square corners only
+        line.push([p[0] + m[0] * half * side, p[1] + m[1] * half * side, m[0], m[1]]);
+      });
+      // both stop where the ring takes over
+      var e = line[line.length - 1], w = line[line.length - 2], dx = e[0] - w[0], dz = e[1] - w[1], full = Math.hypot(dx, dz), cut = Math.max(0.05, full - Math.sqrt(Math.max(0, ring[2] * ring[2] - half * half)));
+      line[line.length - 1] = [w[0] + dx / full * cut, w[1] + dz / full * cut, e[2], e[3]];
+      strip(line);
+    });
+    var circle = [];
+    for (var i = 0; i <= 48; i++) { var t = i / 48 * TAU, c = Math.cos(t), s = Math.sin(t); circle.push([ring[0] + c * ring[2], ring[1] + s * ring[2], c, s]); }
+    strip(circle);
+    var g = new THREE.BufferGeometry(), map = flowTexture(realm, kit, true), o = { map: map, vertexColors: true };
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map(function (v, i) { return i % 3 === 1 ? 1 : 0; }), 3));
+    var m = new THREE.Mesh(g, F.lit ? new THREE.MeshBasicMaterial(o) : new THREE.MeshLambertMaterial(o));
+    m.name = 'element-channel'; m.userData.noInk = true; m.receiveShadow = !F.lit; world.scene.add(m);
+    return drift(m, F, 5);   // open ground: a current that can be seen from across the street
   }
 
   // ---- what drifts in the air: colour, size, how fast it climbs (below 0 it falls), sway ---------------------------------
@@ -188,7 +242,7 @@
     });
   }
 
-  root.CampaignElements = { PILLAR: PILLAR, HANG: HANG, FLOW: FLOW, FRIEZE: FRIEZE, AIR: AIR, garland: garland, flow: flow, air: air, flame: flame,
+  root.CampaignElements = { PILLAR: PILLAR, HANG: HANG, FLOW: FLOW, FRIEZE: FRIEZE, AIR: AIR, garland: garland, flow: flow, gutters: gutters, air: air, flame: flame,
     /** Run a room's moving parts from the frame loop; with reduced motion they are set once and left. */
     run: function (world, steps) { world._roomStep = function (now) { steps.forEach(function (f) { f(now); }); }; world._roomStep(0); } };
 })(window);

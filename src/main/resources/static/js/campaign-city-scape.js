@@ -96,6 +96,8 @@
       g.position.set(0, 1.6, -5.0); g.scale.setScalar(1.3); town.add(g);
       if (made.door) L.box(made.door[3], made.door[4] * 0.9, 0.05, made.door[0], made.door[1], made.door[2] + 0.02, made.leaf);
       L.mesh(g).name = 'gate-landmark-' + id;
+      // The city burns its own element in every bowl, and its power runs down from the landmark to the emblem on the gate.
+      if (root.CampaignWeather) root.CampaignWeather.gate(world, town, id, [[-1.36, 1.24, 0.32, 1.1], [1.36, 1.24, 0.32, 1.1]].concat(posts().filter(function (q) { return !q[2]; }).map(function (q) { return [q[0], 1.34, q[1], 1]; })), [0, 6.4, -4.6], [0, 3.2, 0.3]);
       (made.moves || []).forEach(function (mv) { var h = new THREE.Group(), Q = new Card(); h.position.set(mv.at[0], mv.at[1], mv.at[2]); g.add(h); mv.make(Q); Q.mesh(h); world.cityMoves.push({ g: h, home: h.position.clone(), step: mv.step }); });
     };
   }

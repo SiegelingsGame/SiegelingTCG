@@ -68,6 +68,7 @@ async function play(browser, id, flat) {
     if (end < 0) return 'no way to ' + act + ' ' + (key || '');
     const way = []; for (let i = end; i > 0; i = q[i][2]) way.unshift(q[i]);
     m.encounterDistance = 1e9;
+    m.area.ambushes = [];   // the raider springs on every visit now (campaign-ambush-check.cjs); this walk is about everything else
     for (const [x, y] of way) { for (let n = 0; n < 30 && Math.hypot(x - m.player.x, y - m.player.y) > 1.5; n++) { const d = Math.hypot(x - m.player.x, y - m.player.y); m.stick = [(x - m.player.x) / d, (y - m.player.y) / d]; m.step(Math.min(.02, d / 215)); } if (Math.hypot(x - m.player.x, y - m.player.y) > 4) return 'stopped short of ' + act + ' at ' + [m.player.x, m.player.y].map(Math.round); }
     m.stick = [0, 0]; m.step(.001); return m.near ? m.near.act + (m.near.chestId || m.near.cardId || m.near.roomId || '') : 'no prompt';
   }, [act, key]);

@@ -119,6 +119,70 @@ final class CampaignPlaces {
             "hollow-gaze", "wind", "cinder-maw", "fire", "frozen-gullet", "ice",
             "mossroot", "earth", "whisper-hollow", "wind");
 
+    // Three lists the page draws and the server pays for. Where each stands is in campaign-spots.js and
+    // campaign-wayside.js; CampaignSpotsTest reads those files, so neither side can add one the other does not know.
+    /** The raider camps out in the Wildlands, and the Land their raiders' teams come from. */
+    private static final Map<String, String> AMBUSH_LANDS = Map.of(
+            "camp-stones", "ice", "camp-gullet", "ice", "camp-arch", "wind", "camp-pool", "wind",
+            "camp-maw", "fire", "camp-lake", "fire", "camp-drifters", "earth", "camp-mossroot", "earth");
+    /** The elemental wells: two about each gate, and four in the open country between, which belong to further realms. */
+    private static final Map<String, String> WELL_LANDS = Map.ofEntries(
+            Map.entry("well-ice-1", "ice"), Map.entry("well-ice-2", "ice"),
+            Map.entry("well-wind-1", "wind"), Map.entry("well-wind-2", "wind"),
+            Map.entry("well-fire-1", "fire"), Map.entry("well-fire-2", "fire"),
+            Map.entry("well-earth-1", "earth"), Map.entry("well-earth-2", "earth"),
+            Map.entry("well-open-1", "water"), Map.entry("well-open-2", "light"),
+            Map.entry("well-open-3", "poison"), Map.entry("well-open-4", "electric"));
+    /** What a region gives once its last well wakes. */
+    private static final Map<String, String> WELL_REGION_ITEMS = Map.of("ice", "ironbark-plate", "wind", "gale-spur",
+            "fire", "heart-ember", "earth", "ironbark-plate", "open", "sigil-aegis");
+    static final int SIGHT_GOLD = 5;
+    /** Wildlands places worth a look, by name, then every wonder beside the roads (its kind and its x on the map). */
+    private static final java.util.Set<String> WILD_SIGHTS = java.util.Set.of(
+            "fallen-arch", "drifters-camp", "standing-stones", "mirror-lake", "hidden-pool",
+            "sunpetal-meadow", "breezeway-meadow", "frostmoss-meadow",
+            "orchard-2408", "hives-2596", "pinwheel-2422", "picnic-2632", "signpost-2454", "mailbox-2606", "scarecrow-2396",
+            "well-2578", "windmill-2396", "signpost-2598", "boat-2392", "wagon-2562", "signpost-2372", "sled-2592",
+            "snowman-2418", "lanterns-2612", "icearch-2410", "kites-2230", "pinwheel-1660", "ribbons-1180", "chimes-770",
+            "ribbons-520", "orchard-2860", "signpost-3420", "kiln-3720", "brazier-4180", "basalt-4230", "picnic-2820",
+            "boat-3140", "mushrooms-3470", "rootarch-3980", "telescope-2770", "wagon-3180", "flags-3440");
+    /** The street-plan corners of a realm city Bob can look over (tokens in campaign-adventure-map.js). */
+    static final List<String> CITY_SIGHTS = List.of("t", "u", "q", "r", "b");
+
+    static String ambushLand(String pointId) {
+        return pointId == null ? null : AMBUSH_LANDS.get(pointId);
+    }
+
+    static java.util.Set<String> ambushPoints() { return AMBUSH_LANDS.keySet(); }
+
+    static String wellLand(String wellId) {
+        return wellId == null ? null : WELL_LANDS.get(wellId);
+    }
+
+    static java.util.Set<String> wells() { return WELL_LANDS.keySet(); }
+
+    static java.util.Set<String> wildSights() { return WILD_SIGHTS; }
+
+    /** "ice" of "well-ice-2": the wells that wake together. */
+    static String wellRegion(String wellId) {
+        return wellId.substring("well-".length(), wellId.lastIndexOf('-'));
+    }
+
+    /** The item for waking a whole region, or null while one of its wells still sleeps. */
+    static String wellRegionItem(CampaignRun run, String wellId) {
+        String region = wellRegion(wellId);
+        boolean all = WELL_LANDS.keySet().stream().filter(id -> wellRegion(id).equals(region)).allMatch(run.wells::contains);
+        return all ? WELL_REGION_ITEMS.get(region) : null;
+    }
+
+    /** A sight counts only in the area it stands in. */
+    static boolean isSight(String area, String id) {
+        if (id == null) return false;
+        if ("wildlands".equals(area)) return WILD_SIGHTS.contains(id);
+        if ("sanctuary".equals(area) || SiegeLand.byId(area) == null || !id.startsWith(area + "-")) return false;
+        return CITY_SIGHTS.contains(id.substring(area.length() + 1));
+    }
+
     private static final int TOWN_MAP = 10, CAVE_MAP = 15, WILDLANDS_MAP = 25;
 
     /**

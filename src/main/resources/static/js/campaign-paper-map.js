@@ -97,6 +97,11 @@
     s.go = here ? 'stay' : s.kind === 'sealed' ? 'none' : s.known ? 'travel' : 'road';
     return s;
   }
+  /** How many of the Wildlands' wonders Bob has come upon (the server keeps the list; older runs come without one). */
+  function foundWords(run) {
+    var all = run && run.sightsTotal, S = window.CampaignSpots;
+    return all && S ? ' · found ' + Math.max(0, all - S.sights({ id: 'wildlands' }, run.sights).length) + ' of ' + all : '';
+  }
   function look(s) { return s.kind + (s.sigil ? '+sigil' : ''); }
 
   function statusWords(s, run) {
@@ -786,6 +791,7 @@
     dom.slip.style.setProperty('--cpm-el', cave ? '#8f86a0' : view.places[id].hub ? '#e6b84e' : 'var(--' + view.places[id].element + ')');
     dom.q('.cpm-words h3').textContent = nearName(id);
     dom.q('.cpm-kind').textContent = M.owned ? 'Bought map' : cave ? 'Cave map' : 'Bob’s own map';
+    if (id === 'wildlands') dom.q('.cpm-kind').textContent += foundWords(view.run);
     dom.q('.cpm-status').textContent = M.owned ? (M.ink.any ? 'All of it is printed. Brighter ground is where Bob has walked.' : 'All of it is printed. Bob has not walked here yet.')
       : M.blank ? 'Blank paper. It fills in where Bob walks.' : 'Drawn where Bob has walked. The rest is still blank.';
     if (M.goal) dom.q('.cpm-status').textContent += ' The gold flag is ' + wayWords(M) + '.';
@@ -849,7 +855,7 @@
     dom.slip.classList.toggle('is-plain', s.hub);
     dom.slip.classList.remove('is-error');
     dom.q('.cpm-words h3').textContent = s.name;
-    dom.q('.cpm-kind').innerHTML = s.hub ? (id === 'sanctuary' ? 'The heart of the realms' : 'The land between') :
+    dom.q('.cpm-kind').innerHTML = s.hub ? (id === 'sanctuary' ? 'The heart of the realms' : 'The land between' + foundWords(view.run)) :
       '<img src="/img/notches/notch-' + esc(s.element) + '.webp" alt="" width="18" height="18">' + esc(title(s.element)) + ' realm' + (s.next ? ' · your next goal' : '');
     dom.q('.cpm-status').textContent = statusWords(s, view.run);
     var steps = s.hub ? [] : [['Rival', s.rival || s.rallied, 'M4 21V3l14 5.5L4 14'], ['Knight', s.rallied, 'M3 3h18M5 3v18l7-5 7 5V3'],

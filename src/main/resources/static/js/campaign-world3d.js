@@ -1100,8 +1100,12 @@
     this._disposeScene();
     this._room = this._roomArea = this._caveArea = this._roomStep = null;   // _roomStep: what moves in a room (campaign-elements.js)
     this._emblems = null;   // or a room, which draws no emblem, keeps the whole town outside it
+    this.uTime = { value: 0 };   // seconds for everything a shader moves; stands still under reduced motion (frame)
+    this.uSurge = { value: 0 }; this.uDrift = { value: 0 }; this.uPx = { value: 400 };   // campaign-world-weather.js
+    this.weather = null; this._wells = null; this.marks = null;
     this._soft = null; this._wild = null;   // campaign-world-ground.js: the soft ground's material, and the Wildlands' padding in tiles
     this._pop = null; this._popPending = false; this._popOnly = [];   // scenery that pops up without registering an interaction
+    this._still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this._chunked = false;   // frame() splits this scene's big instanced batches into culled grid cells once it is built
     var L = this.L = LOOK[lookKey] || LOOK.oasis;
     this.mapW = mapW; this.mapH = mapH;
@@ -1142,7 +1146,7 @@
     this._circus = null; this._circTile = {};   // only loadArea's walled city sets a round plaza   // paper doors that swing open as Bob comes near (_stepDoors)
     this.paperSpin = [];
     this.npcs = [];
-    this._ambush = null;
+    this._ambush = null; this.posts = null;
     this.cityMoves = []; this._sealView = null;   // campaign-world-city.js: the landmark's moving part, and where a phone looks from the seal
     this.spray = null;
     this.water = null;
@@ -1284,7 +1288,7 @@
     var card = ['#f6f6f6', '#ececec', '#fdfdfd', '#e2e2e2'];
     var stock = this._stock = { felt: half(feltTex(card, 31)), kraft: half(kraftTex(card, 21)) };
     this._soft = root.CampaignWorldGround ? root.CampaignWorldGround.build(this, { tiles: lists.road.concat(lists.sand, lists.grass), kinds: kinds, W: W, H: H,
-      look: L, wild: this._wild, felt: stock.felt, kraft: stock.kraft }) : null;
+      look: L, wild: this._wild, wells: this._wells, felt: stock.felt, kraft: stock.kraft }) : null;
     if (!this._soft) {
       groundSet(lists.road, [0, 1].map(function (i) { return half(cardTex(L.dirt.concat([L.mortar]), 51 + i)); }));
       groundSet(lists.sand, [0, 1, 2].map(function (i) { return half(kraftTex(L.sand, 21 + i)); }));
@@ -1357,7 +1361,7 @@
         m4.compose(V3(c[0], y, c[1]), cq, V3(1, 1, 1));
         cm.setMatrixAt(i, m4);
       });
-      cm.receiveShadow = true; cm.castShadow = !!L.fineSetts;
+      cm.receiveShadow = true; cm.castShadow = !!L.fineSetts && geo.parameters.height > 0.05;   // the gilt line lies flat
       S.add(cm);
     }
     edgeRun(curbs, new THREE.BoxGeometry(1.02, L.fineSetts ? 0.1 : 0.06, L.fineSetts ? 0.11 : 0.08),
@@ -2420,9 +2424,9 @@
     });
     (this._cityUsed || []).forEach(function (u) { self.circles.push({ x: u[0], z: u[1], r: u[2] * 0.85 }); });
     scape.hedges(this, area.atlas.edges, S, area.id);
-    // Townsfolk about the high street. They only stroll: they carry no speech bubble and answer nothing.
+    // Two more about the high street besides the passers-by Bob can talk to (CampaignSpots.townLife). They only stroll.
     var way = area.atlas.avenue, folk = [];
-    for (var i = 1; i < way.length && folk.length < 4; i++) {
+    for (var i = 1; i < way.length && folk.length < 2; i++) {
       var x = (way[i - 1][0] + way[i][0]) / 2 / S + (i % 2 ? 1.3 : -1.3), z = (way[i - 1][1] + way[i][1]) / 2 / S;
       if (!this.isBlocked(x, z)) folk.push({ id: 'stroller-' + i, x: x, z: z, quiet: true });
     }
@@ -3053,7 +3057,7 @@
       self.trees.push(tree);
       if (s[3] !== false) self.circles.push({ x: x, z: z, r: 0.22 });
     });
-    trunks.castShadow = fronds.castShadow = nuts.castShadow = true;
+    trunks.castShadow = fronds.castShadow = true;   // the nuts hang inside the fronds' shadow
     trunks.receiveShadow = fronds.receiveShadow = true;
     S.add(trunks, fronds, nuts);
   };
@@ -3107,7 +3111,7 @@
       self.trees.push(tree);
       if (sp[3] !== false) self.circles.push({ x: x, z: z, r: 0.3 });
     });
-    trunks.castShadow = blobs.castShadow = true;
+    trunks.castShadow = blobs.castShadow = !far;   // the wood past the map's edge shades only itself
     trunks.receiveShadow = blobs.receiveShadow = true;
     S.add(trunks, blobs);
   };
@@ -3130,7 +3134,9 @@
     }
   };
 
-  World3D.prototype._motes = function () {
+  /** What drifts in the air: the land's element (campaign-world-weather.js), or plain dust where that file is not loaded. */
+  World3D.prototype._motes = function (land) {
+    if (land && root.CampaignWeather) { root.CampaignWeather.build(this, land, this._wild); root.CampaignWeather.marks(this, land, this._wild); return; }
     var g = new THREE.BufferGeometry(), p = [], i, rnd = this.rnd, L = this.L;
     for (i = 0; i < 160; i++) p.push(rnd() * this.mapW, 0.3 + rnd() * 3.5, rnd() * this.mapH);
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -3319,6 +3325,7 @@
       this.actors.follower = null;
     }
     this.followerId = cardId || null;
+    this.followerLand = String(card && card.element || '').toLowerCase();
     if (cardId) {
       var bodyH = siegelingBodyH(cardId, card && card.rarity);
       this.actors.follower = this._siegeling(cardId, bodyH) || this._cutoutActor(card, bodyH);
@@ -3601,7 +3608,7 @@
         rm.setMatrixAt(k, m4); rm.setColorAt(k, col(pick(rnd, ['#9a948a', '#8a847a', '#aaa498'])));
         if (r[2] > 0.3) self.circles.push({ x: r[0], z: r[1], r: r[2] });
       });
-      rm.castShadow = rm.receiveShadow = true; S.add(rm); this._loose = rocks;   // the ground cover lays a dark foot under each
+      rm.castShadow = !root.CampaignGroundCover; rm.receiveShadow = true; S.add(rm); this._loose = rocks;   // the ground cover lays a dark foot under each, which is all the shadow a stone needs
     }
   };
 
@@ -3620,12 +3627,12 @@
       var cm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.34, 0.3), new THREE.MeshLambertMaterial({ color: col('#ffffff') }), crops.length);
       var cc = ['#6fae3a', '#86c04a', '#5e9a34', '#d7b83c'];
       crops.forEach(function (c, i) { m4.makeTranslation(c[0], 0.17, c[1]); cm.setMatrixAt(i, m4); cm.setColorAt(i, col(cc[i % 3 === 0 && i % 7 === 0 ? 3 : i % 3])); });
-      cm.castShadow = true; scene.add(cm);
+      scene.add(cm);   // knee-high rows in rows: their shadows only darkened each other
     }
     if (posts.length) {
       var pm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), new THREE.MeshLambertMaterial({ color: col('#7a5a36') }), posts.length);
       posts.forEach(function (c, i) { m4.makeTranslation(c[0], 0.35, c[1]); pm.setMatrixAt(i, m4); });
-      pm.castShadow = true; scene.add(pm);
+      scene.add(pm);
     }
     // orchards: tidy rows of small leaf trees; groves: loose clusters
     var spots = [];
@@ -3858,11 +3865,20 @@
       paths.push([front, step], [step, bend], [bend, to]);
     });
     // every hamlet gets a dirt spur from its front door to the nearest road
+    var spurs = [];   // these run slantwise, so they need a second tile's width or the soft ground breaks them into scraps
     ex.pois.forEach(function (o) {
       if (o.kind !== 'hamlet') return;
       var door = [o.x, o.y + 110], to = roadNear(door[0], door[1]);
-      if (to) paths.push([door, to]);
+      if (!to) return;
+      // A city between the hamlet and that road: go round its wall, or the lane would end behind it.
+      var wall = aprops.filter(function (p) { return p.art === 'gate-landmark' && door[1] < p.y && to[1] > p.y - 320 && Math.abs(to[0] - p.x) < 400 && Math.abs(door[0] - p.x) < 700; })[0];
+      if (wall) {
+        var side = wall.x + (door[0] < wall.x ? -450 : 450), foot = [side, wall.y + 70];
+        spurs.push([door, [side, door[1] + 90]], [[side, door[1] + 90], foot]); door = foot; to = roadNear(foot[0], foot[1]);
+      }
+      spurs.push([door, to]);
     });
+    spurs.forEach(function (s) { paths.push(s); });
     if (city && !area.village && !area.atlas) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
@@ -3903,7 +3919,7 @@
       if (area.atlas && area.atlas.avenue) for (var ai = 1; ai < area.atlas.avenue.length; ai++) if (segDist(px, py, area.atlas.avenue[ai - 1], area.atlas.avenue[ai]) <= 85) return 'plaza';
       if (best <= (area.atlas ? 45 : 30)) return city ? 'plaza' : 'road';
       if (city) { if (pbest <= 22) return 'walk'; }
-      else if (best <= 52 || pbest <= 24) return 'road';
+      else if (best <= 52 || pbest <= 24 || spurs.some(function (s) { return segDist(px, py, s[0], s[1]) <= 34; })) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
       for (qi = 0; qi < ex.meadows.length; qi++) if (Math.hypot(px - ex.meadows[qi][0], py - ex.meadows[qi][1]) < ex.meadows[qi][2] + wob) return 'grass';
       if (area.village && z > H - 3) return 'grass';   // the land outside starts as lawn: sand up to the sill would end in a ruled line
@@ -3948,6 +3964,7 @@
     this._circus = circus ? { x: circus.x / S, z: circus.y / S, r: circus.r / S } : null;
     this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
     this._wild = area.id === 'wildlands' ? this.origin : null;
+    this._wells = aprops.filter(function (p) { return p.kind === 'spring'; }).map(function (p) { var b = p.to.split('-'); return { x: p.x / S, z: p.y / S, land: b[0], awake: b[1] === 'awake' }; });
     this._ground(plan.kind);
     if (area.atlas) this._atlasTerrain(area, S);
     // Build the roadside villages before scattering trees.
@@ -4022,6 +4039,9 @@
         var won = aprops.filter(function (p) { return p.art === 'won-sign'; })[0];
         root.CampaignCity.square(this, area.id, seal[0] / S, seal[1] / S, won && { x: won.x / S, z: won.y / S });
       }
+      var El = root.CampaignElements, ringR = root.CampaignCity ? root.CampaignCity.PLAZA_R + 0.3 : 1.9;
+      if (El && El.FLOW[area.id] && root.CampaignRoomsKit && area.atlas.avenue.length > 1) El.run(this, [El.gutters(this, area.id, root.CampaignRoomsKit,
+        area.atlas.avenue.map(function (p) { return [p[0] / S, p[1] / S]; }), 1.72, [seal[0] / S, seal[1] / S, ringR])]);
     } else if (circus) this._roundPlaza();
     else if (area.walls && L.fineSetts && L.cityId) this._atlasCrest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2, L.cityId);
     else if (area.walls && L.fineSetts) this._crest(area.walls.gate[0] / S, area.walls.y1 / S - 4.2);
@@ -4195,6 +4215,10 @@
           def: { id: a.person, name: a.label }, tex: self._challengerTex(a.person) }]);
         return;
       }
+      if (a.act === 'well' || a.act === 'look') {   // the well's card and the town's own corner already stand there
+        self._register({ id: actorId, act: a.act, label: a.label, sub: a.sub }, [], [x - 0.8, z - 1.6, x + 0.8, z - 0.6, a.act === 'well' ? 2.4 : 1.4], [x, z]);
+        return;
+      }
       if (a.act === 'wild-foe' || a.act === 'wild-ambush') return; // roamers are added below
       // Rival squires: guarding a road, waiting at the Sanctuary gate (the foil), or newly knighted beside a Knight.
       if ((a.act === 'road-rival' || a.act === 'spar-rival' || a.act === 'knighted') && KNIGHT_NPCS[a.person] && KNIGHT_NPCS[a.person].lazy && self.knightTex) {
@@ -4273,6 +4297,7 @@
       self._obelisk({ id: 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y), act: a.act, landId: a.landId, label: a.label, sub: a.sub, x: x, z: z, glow: glow, h: a.portal ? 2.4 : 1.6 });
     });
     if (villagers.length) this._travelers(villagers);
+    this._raiderPosts(area);
     var wilds = (area.actors || []).filter(function (a) { return a.card && (a.act === 'wild-foe' || a.act === 'wild-ambush'); });
     if (wilds.length) this._wildRoamers(wilds.map(function (a) { return a.card; }), wilds.map(function (a) { return [a.x / S, a.y / S, 2.6]; }));
     this._outskirts(ex, S, area);
@@ -4295,12 +4320,11 @@
       } else Cover.edges(this, L, ex.ponds.map(function (q) { return [q[0] / S, q[1] / S, q[2] / S]; }));
     }
     if (area.atlas) this._openTown(area, S);
-    this._motes();
+    this._motes(this._wild ? 'home' : L.cityId || (area.village && (root.CampaignWayside.HAMLETS[area.id] || {}).style) || 'sanctuary');
     this.spawn = { x: (area.spawn ? area.spawn[0] : area.width / 2) / S, z: (area.spawn ? area.spawn[1] : area.height / 2) / S };
     this.setFollower(cfg.followerId, cfg.follower);
     // Cities open like a pop-up book: every building, wall piece and tower lies flat and folds up on the first frame.
     this._keepStanding = !!cfg.fromIndoors;
-    this._still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this._popPending = city && !cfg.noPopUp && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   };
 
@@ -4420,12 +4444,17 @@
    */
   World3D.prototype._paperDoor = function (x, z, w, h, glow, opts) {
     opts = opts || {};
-    var g = new THREE.Group(), t = 0.12, self = this, from = opts.from || 1;   // from: +1 Bob comes from the south, -1 the north
+    var g = new THREE.Group(), t = 0.12, from = opts.from || 1;   // from: +1 Bob comes from the south, -1 the north
     g.position.set(x, 0, z); this.scene.add(g);
-    [-1, 1].forEach(function (sd) {
-      var post = self._paperPiece(new THREE.BoxGeometry(t, h + t, t), '#f4e8cc'); post.position.set(sd * (w / 2 + t / 2), (h + t) / 2, 0); g.add(post);
-    });
-    var lintel = this._paperPiece(new THREE.BoxGeometry(w + t * 3, t * 1.4, t * 1.3), '#f4e8cc'); lintel.position.set(0, h + t * 0.7, 0); g.add(lintel);
+    // One mesh for the frame and one for each leaf, planks and knobs included: thirty draws fewer at a double gate.
+    function piece(kit, on) {
+      var geo = kit.geometry(), m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+      m.castShadow = m.receiveShadow = true; m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), new THREE.LineBasicMaterial({ color: col(PAPER_INK) }))); on.add(m);
+    }
+    var frame = new KitMesh();
+    [-1, 1].forEach(function (sd) { frame.box(t, h + t, t, sd * (w / 2 + t / 2), (h + t) / 2, 0, '#f4e8cc'); });
+    frame.box(w + t * 3, t * 1.4, t * 1.3, 0, h + t * 0.7, 0, '#f4e8cc');
+    piece(frame, g);
     var dark = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col('#1a120c'), side: THREE.DoubleSide }));
     dark.position.set(0, h / 2, -0.04 * from); if (!opts.double && opts.back !== false) g.add(dark);
     var leaves = opts.double ? [[-1, w / 2], [1, w / 2]] : [[-1, w]];
@@ -4433,17 +4462,14 @@
       var side = lf[0], lw = lf[1], hinge = new THREE.Group();
       hinge.position.set(side * w / 2, 0, 0); g.add(hinge);
       var cx = -side * lw / 2;   // the leaf hangs inward from its hinge
-      var panel = self._paperPiece(new THREE.BoxGeometry(lw, h, 0.05), opts.color || '#a8743e'); panel.position.set(cx, h / 2, 0); hinge.add(panel);
-      [0.3, 0.62].forEach(function (f) {   // inked cross-planks so the leaf reads as a door
-        // planks (and the knob) on both faces: an exit door is seen from outside by the camera and from inside by Bob
-        [1, -1].forEach(function (face) {
-          var plank = self._paperPiece(new THREE.BoxGeometry(lw * 0.86, 0.08, 0.03), '#8a5a2b'); plank.position.set(cx, h * f, 0.04 * face); hinge.add(plank);
-        });
-      });
+      var leaf = new KitMesh();
+      leaf.box(lw, h, 0.05, cx, h / 2, 0, opts.color || '#a8743e');
+      // planks (so the leaf reads as a door) and the knob on both faces: an exit door is seen from outside by the camera and from inside by Bob
       [1, -1].forEach(function (face) {
-        var knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: col(glow || '#ffd56a') }));
-        knob.position.set(-side * lw * 0.84, h * 0.48, 0.06 * face); hinge.add(knob);
+        [0.3, 0.62].forEach(function (f) { leaf.box(lw * 0.86, 0.08, 0.03, cx, h * f, 0.04 * face, '#8a5a2b'); });
+        leaf.box(0.09, 0.09, 0.05, -side * lw * 0.84, h * 0.48, 0.06 * face, glow || '#ffd56a');
       });
+      piece(leaf, hinge);
       // Leaves swing away from Bob: which way that turns depends on the hinge side and the side he comes from.
       return { g: hinge, sign: side * from * -1 };
     });
@@ -4644,26 +4670,53 @@
       if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8', out: true, noDoor: true });
       else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
     });
-    // Raiders camp in the caves: two wander near the chambers (scenery; the ambush is still its own event).
-    if (this.raiderTex) {
-      var rr = rng(hash(area.id) + 404), raiders = [];
-      (area.actors || []).filter(function (a) { return a.act === 'wild-foe'; }).slice(0, 2).forEach(function (a, i) {
-        for (var t = 0; t < 40; t++) {
-          var ang = rr() * Math.PI * 2, d = 1.4 + rr() * 2.0, x = a.x / S + Math.cos(ang) * d, z = a.y / S + Math.sin(ang) * d;
-          if (!self.isBlocked(x, z, 0.4)) { raiders.push({ id: 'raider-' + i, x: x, z: z, tex: self.raiderTex, quiet: true }); break; }
-        }
-      });
-      if (raiders.length) this._travelers(raiders);
-    }
+    this._raiderPosts(area);
     var cwilds = (area.actors || []).filter(function (a) { return a.card && a.act === 'wild-foe'; });
     if (cwilds.length) this._wildRoamers(cwilds.map(function (a) { return a.card; }), cwilds.map(function (a) { return [a.x / S, a.y / S, 2.0]; }));
-    this._motes();
+    this._motes(root.CampaignWeather && root.CampaignWeather.CAVES[area.id]);
     this.spawn = { x: area.spawn[0] / S, z: area.spawn[1] / S };
     this.setFollower(cfg.followerId, cfg.follower);
   };
 
-  /** Ambush: a raider leaps down from behind (x,z) and lands there with an alert bubble (stepped in frame()). */
-  World3D.prototype.ambusher = function (x, z) {
+  /**
+   * The raiders who hold a post (a cave's middle chamber, the camps of the Wildlands): two sprites, moved to whichever
+   * post is nearest, so eight camps cost no more than one. They watch Bob come, and are away while the post sleeps.
+   */
+  World3D.prototype._raiderPosts = function (area) {
+    var S = AREA_PX, self = this, pad = this.origin && !area.cave ? this.origin : { x: 0, z: 0 };
+    if (!this.raiderTex || !(area.ambushes || []).length) return;
+    var posts = area.ambushes.map(function (p) { return { id: p.id, x: p.x / S + pad.x, z: p.y / S + pad.z, camp: p.camp }; });
+    this.posts = { list: posts, at: null, show: 0, men: [-1, 1].map(function (s) {
+      var a = self._actorMesh(1.28, 1.6, true);
+      self._setActorTex(a, self.raiderTex['down-idle']);
+      a.mesh.visible = a.shadow.visible = false;
+      return { a: a, side: s };
+    }) };
+  };
+  World3D.prototype._stepRaiders = function (px, pz, now, dt) {
+    var P = this.posts, self = this;
+    if (!P) return;
+    var best = null, bd = 16;
+    P.list.forEach(function (p) { var d = Math.hypot(p.x - px, p.z - pz); if (d < bd) { bd = d; best = p; } });
+    if (best !== P.at) { P.at = best; P.show = 0; }
+    var up = best && !this._ambush && !(this.armed && this.armed[best.id] === false);
+    P.show = this._still ? (up ? 1 : 0) : Math.max(0, Math.min(1, P.show + (up ? dt * 3 : -dt * 8)));
+    P.men.forEach(function (m, i) {
+      var on = P.show > 0.02 && !!best;
+      m.a.mesh.visible = m.a.shadow.visible = on;
+      if (!on) return;
+      // beside their fire in a camp, either side of the way through in a cave
+      var x = best.x + m.side * (best.camp ? 0.95 : 0.8), z = best.z + (best.camp ? 0.35 : 0.1) + i * 0.25;
+      var hop = bd < 5 && !self._still ? Math.abs(Math.sin(now / 150 + i * 1.3)) * 0.12 : 0;   // they have seen him
+      m.a.mesh.position.set(x, hop, z);
+      m.a.shadow.position.set(x, 0.012, z);
+      m.a.mesh.scale.y = (m.a.mesh.userData.postY || (m.a.mesh.userData.postY = m.a.mesh.scale.y)) * (0.2 + 0.8 * P.show);
+      self._setActorTex(m.a, self.raiderTex[(self._dirFromDelta(px - x, pz - z) || 'down') + '-idle'] || self.raiderTex['down-idle']);
+    });
+  };
+
+  /** Ambush: a raider leaps at (x,z) and lands there with an alert bubble (stepped in frame()). from: their post, or null to drop from behind. */
+  World3D.prototype.ambusher = function (x, z, from) {
     if (!this.scene || !this.raiderTex || this._ambush) return;
     var a = this._actorMesh(1.28, 1.6, true);
     this._setActorTex(a, this.raiderTex['down-idle']);
@@ -4675,7 +4728,7 @@
     });
     var bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     bubble.scale.set(0.7, 0.7, 1); bubble.position.set(x, 2.0, z); bubble.visible = false; this.scene.add(bubble);
-    this._ambush = { a: a, bubble: bubble, x: x, z: z, t0: performance.now() };
+    this._ambush = { a: a, bubble: bubble, x: x, z: z, dx: from ? from.x - x : 0, dz: from ? from.z - z : -2.6, t0: performance.now() };
   };
 
   /** The raider's leap: an arc from behind and above down to the spot, a squash on landing, then the alert bubble. */
@@ -4683,7 +4736,7 @@
     var am = this._ambush;
     if (!am || am.t0 == null) return;
     var t = Math.min(1, (now - am.t0) / 520), m = am.a.mesh;
-    m.position.set(am.x, Math.sin(t * Math.PI) * 1.4 + (1 - t) * 1.0, am.z - 2.6 * (1 - t));
+    m.position.set(am.x + am.dx * (1 - t), Math.sin(t * Math.PI) * 1.4 + (1 - t) * (am.dx ? 0 : 1), am.z + am.dz * (1 - t));
     var land = t >= 1 ? Math.max(0, 1 - (now - am.t0 - 520) / 180) : 0;   // squash, then spring back
     m.scale.y = m.userData.baseSY || (m.userData.baseSY = m.scale.y);
     m.scale.y = m.userData.baseSY * (1 - 0.18 * land);
@@ -4887,6 +4940,7 @@
     if (!this.ready || !this.scene || !this._w) return;
     var now = performance.now(), dt = Math.min(0.05, (now - (this._lastT || now)) / 1000);
     this._lastT = now;
+    if (!this._still) this.uTime.value = (now / 1000) % 3600;
     var px = state.x, pz = state.z, dir = state.dir || 'down', walking = !!state.walking;
     // Every load* builds its whole scene synchronously, so the first frame after one sees it complete.
     if (!this._chunked) { this._chunked = true; this._chunkScenery(); }
@@ -4930,6 +4984,7 @@
       f.shadow.position.set(fx, 0.012, fz);
       this._animSiegeling(f, fMoving, this._fPrev.left, now);
     }
+    if (this.marks) root.CampaignWeather.stepMarks(this, px, pz, f ? f.mesh.position.x : null, f ? f.mesh.position.z : null, this.followerLand, now);
     this._stepNpcs(dt, now);
     if (this._popPending) { this._popPending = false; this._startPopUp(px, pz); }
     if (this._pop) this._stepPopUp(dt);
@@ -4958,8 +5013,13 @@
     this.camera.updateMatrixWorld();
 
     if (this._wild && root.CampaignWorldGround) root.CampaignWorldGround.light(this, this.camLook.x, this.camLook.z, this._wild, first ? 1 : Math.min(1, dt * 1.6));
-    this.sun.position.copy(this.camLook).add(this.sunOff);
-    this.sun.target.position.copy(this.camLook);
+    this._fitSun(portrait, back);
+    // The sun moves in whole texels of its shadow map, so shadow edges hold still while the camera glides.
+    var texel = (this.sun.shadow.camera.right - this.sun.shadow.camera.left) / this.sun.shadow.mapSize.x, tall = (this.sun.shadow.camera.top - this.sun.shadow.camera.bottom) / this.sun.shadow.mapSize.y;
+    if (!this.sunAxes) { var z0 = this.sunOff.clone().normalize(), x0 = V3(0, 1, 0).cross(z0).normalize(); this.sunAxes = [x0, z0.clone().cross(x0)]; }
+    var aim = this.sun.target.position.copy(this.camLook), sx = aim.dot(this.sunAxes[0]), sy = aim.dot(this.sunAxes[1]);
+    aim.addScaledVector(this.sunAxes[0], Math.round(sx / texel) * texel - sx).addScaledVector(this.sunAxes[1], Math.round(sy / tall) * tall - sy);
+    this.sun.position.copy(aim).add(this.sunOff);
     this.sun.target.updateMatrixWorld();
 
     this._cutTrees(tgt, this.camPos.clone().sub(tgt), first);
@@ -4968,6 +5028,7 @@
     this._placeCutaway(f, cutaway.cutFollower.value, cutaway.cutFollowerDepth.value, false);
     this._fadeOccluders(px, pz, first);
 
+    if (root.CampaignWeather) root.CampaignWeather.step(this, this.camLook.x, this.camLook.z, now, dt);
     if (this.motes) {
       var mp = this.motes.geometry.attributes.position;
       for (i = 0; i < mp.count; i++) { var y = mp.getY(i) + 0.003 + Math.sin(now / 700 + i) * 0.002; if (y > 3.9) y = 0.3; mp.setY(i, y); }
@@ -4993,18 +5054,36 @@
     if (this.cityMoves.length && !this._pop) root.CampaignCity.step(this, now);
     if (this._roomStep && !reduced.matches) this._roomStep(now);
     this._stepAmbush(now);
+    this._stepRaiders(px, pz, now, dt);
     this._stepDoors(px, pz, dt);
     this._labels(px, pz, state.nearId);
     this._lightPool(px, pz, now);
 
     // Shadows only need re-rendering while the player, camera or an NPC moves; idle scenes refresh every 4th frame (animated NPCs).
+    // A phone redraws them every other frame as Bob walks: between two, the map keeps the matrix it was drawn with, so nothing slips.
     this._shadowTick = (this._shadowTick || 0) + 1;
-    this.renderer.shadowMap.needsUpdate = walking || !!this._camMoved || first || this._shadowTick % 4 === 0;
+    this.renderer.shadowMap.needsUpdate = first || this._shadowTick % (walking || this._camMoved ? (this.sun.shadow.mapSize.x < 4096 ? 2 : 1) : 4) === 0;
 
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCam);
+  };
+
+  /**
+   * The sun looks only at ground the camera can see. A caster and its shadow lie on one ray of the sun, so whatever is left
+   * out of this box could not have shaded anything on screen: a phone, seeing a narrow strip, redraws about half as much.
+   * The numbers are the screen's corners (ground to rooftops) seen from the sun, for the two camera poses in frame();
+   * they grow with the camera's drawing back, in steps, so the shadow map does not resize while he walks.
+   */
+  World3D.prototype._fitSun = function (portrait, back) {
+    var k = Math.ceil((this.camZoom || 1) * (this._room ? 1.2 : back) * 8 - 0.01) / 8, a = this.camera.aspect, key = (portrait ? 'p' : 'l') + k + a, c = this.sun.shadow.camera;
+    if (this.sun.fitKey === key) return;
+    this.sun.fitKey = key;
+    // a wider phone sees further to both sides; the sun stands to the north-west, so that is mostly its own left and right
+    var w = portrait ? Math.max(0, a - 0.462) * 15 : Math.max(0, a - 1.778) * 9;
+    c.left = -(portrait ? 17.6 : 16) * k - w; c.right = (portrait ? 8.4 : 9.6) * k + w; c.top = (portrait ? 7.6 : 9.4) * k + w * 0.8; c.bottom = -(portrait ? 14 : 15) * k - w * 0.8;
+    c.updateProjectionMatrix();
   };
 
   /**

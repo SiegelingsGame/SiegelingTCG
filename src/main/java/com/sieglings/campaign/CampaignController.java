@@ -160,8 +160,24 @@ public class CampaignController {
 
     /** A raider who prefers the old way: their three-a-side Siege (the page plays the ambush and the talk first). */
     @PostMapping("/api/campaign/raider/start")
-    public Map<String, Object> raider(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
-        return handle(() -> campaign.runView(campaign.startRaider(token)));
+    public Map<String, Object> raider(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                      @RequestBody(required = false) Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.startRaider(token, str(req, "ambushPoint"))));
+    }
+
+    /** Challenge an elemental well: its guardians attack, and a win wakes it. */
+    @PostMapping("/api/campaign/well")
+    public Map<String, Object> well(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                    @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.startWell(token, str(req, "wellId"))));
+    }
+
+    /** Places Bob has just found, in one batch: { ids: [...] }. Each pays once. */
+    @PostMapping("/api/campaign/sights")
+    public Map<String, Object> sights(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                      @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.findSights(token,
+                req != null && req.get("ids") instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of())));
     }
 
     @PostMapping("/api/campaign/spar")
@@ -256,7 +272,7 @@ public class CampaignController {
                                           @RequestBody Map<String, Object> req) {
         return handle(() -> {
             String soloToken = campaign.startArena(token, str(req, "kind"), str(req, "cardId"), str(req, "area"),
-                    str(req, "roadLandId"), str(req, "challengerId"));
+                    str(req, "roadLandId"), str(req, "challengerId"), str(req, "ambushPoint"));
             Map<String, Object> out = new LinkedHashMap<>(campaign.runView(campaign.view(token)));
             out.put("soloToken", soloToken);
             return out;
