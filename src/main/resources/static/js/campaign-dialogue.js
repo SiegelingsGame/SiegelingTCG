@@ -5,6 +5,16 @@
  * ('battle', 'shop', 'end'), `if` gates it on the context ('rallied', '!rallied', 'gold>=30').
  * Text may use {name} (speaker), {city}, {gold}. Context comes from the run: { rallied, gold }; ctx.speaker and
  * ctx.role, when set, name a shared tree's speaker (the 'new-knight' tree).
+ *
+ * Nobody says a thing twice in one talk. A tree whose answers lead back to `start` is a conversation: coming back does not
+ * say the greeting again but asks for the next question (`more`), an answered question leaves the list, and once nothing is
+ * left they say so (`done`). Between talks they remember, in a plain book the page keeps (start()'s `book`):
+ *   again  greetings for someone they know, taken in turn        notes  [{ id, if, say }] said once, when something has changed
+ *   cut    after Bob walked off mid-sentence                      asks   extra questions, e.g. about what somebody else told him
+ * Those live in campaign-dialogue-voices.js. Any of their lines may be { if, say }. A start choice may also carry
+ *   then: { text, next }  offered once `next` has been told        keep: true  asked afresh on every visit (it changes)
+ * Conditions may be joined with '&', and besides context flags know told-<node> (this person said it), met-<tree> and
+ * heard-<person>:<node> (somebody else did).
  */
 (function (root) {
   'use strict';
@@ -21,7 +31,7 @@
             { text: 'How do I earn your support?', next: 'earn', if: '!rallied' },
             { text: 'I am ready. Let us duel!', act: 'battle', if: '!rallied' },
             { text: 'Anything I should know about ' + realm + '?', next: 'tips', if: 'rallied' },
-            { text: 'Tell me about the Legendary Temple.', next: 'temple', if: 'rallied' },
+            { text: 'Tell me about the Legendary Temple.', next: 'temple', if: 'rallied', then: { text: 'What waits inside the temple?', next: 'temple2' } },
             { text: 'Farewell.', act: 'end' }
           ]
         },
@@ -46,9 +56,9 @@
           say: 'Welcome to ' + shop + '! ' + wares,
           choices: [
             { text: 'Show me what you have.', act: 'shop' },
-            { text: 'Any work going?', next: 'work' },
+            { text: 'Any work going?', next: 'work', keep: true },
             { text: 'Heard any news?', next: 'news' },
-            { text: 'I have {gold} gold. Is that enough?', next: 'gold', if: 'gold>=1' },
+            { text: 'I have {gold} gold. Is that enough?', next: 'gold', if: 'gold>=1', keep: true },
             { text: 'Just looking, thanks.', act: 'end' }
           ]
         },
@@ -74,8 +84,8 @@
           say: lines.hello,
           choices: [
             { text: 'Show me your goods and local jobs.', act: 'shop', if: 'village' },
-            { text: 'Any stories from around here?', next: 'lore' },
-            { text: 'Any advice for the road?', next: 'help' },
+            { text: 'Any stories from around here?', next: 'lore', then: { text: 'Got another story?', next: 'lore2' } },
+            { text: 'Any advice for the road?', next: 'help', then: { text: 'Any more advice?', next: 'help2' } },
             { text: 'What is this place?', next: 'place' },
             { text: 'Farewell.', act: 'end' }
           ]
@@ -448,12 +458,6 @@
     }
   };
 
-  // A raider he has beaten before: they know each other by now, so one line and straight to it.
-  [['siege', 'Wants a Siege', '“You again? Good. Three on three, and this time I am ready for you.”'],
-    ['arena', 'Wants an Arena duel', '“Back so soon? I have been studying your links. Set up the board.”']].forEach(function (r) {
-    TREES['raider-again-' + r[0]] = { speaker: 'Raider', role: r[1], nodes: { start: { say: r[2], choices: [{ text: 'Battle!', act: 'battle' }] } } };
-  });
-
   TREES['spar-tessa'] = sparRival('Tessa', 'Squire · Lady Pyla', {
     hello: '“Hey! You! The one {starter} picked!” A girl with a copper bob jogs up to the gate. “You are heading out? Perfect. Nobody should walk into the Wildlands without warming up first.”',
     who: '“Tessa, Lady Pyla’s squire. I was supposed to be guarding the Cinderwood Road, but this is more fun. Pyla will never know.”',
@@ -558,8 +562,8 @@
         say: '{line}',
         choices: [
           { text: 'I am ready. Begin the trial.', act: 'battle', if: 'trialReady' },
-          { text: 'Where are the caves?', next: 'caves', if: 'training' },
-          { text: 'Tell me about the trials.', next: 'trials' },
+          { text: 'Where are the caves?', next: 'caves', if: 'training', keep: true },
+          { text: 'Tell me about the trials.', next: 'trials', then: { text: 'Why those four trials?', next: 'why' } },
           { text: 'Take me to the Arena.', act: 'battle', if: 'ceremony' },
           { text: 'What happens at the knighting?', next: 'knighting', if: 'ceremony' },
           { text: 'Later.', act: 'end' }
@@ -592,8 +596,8 @@
           { text: 'Bring on the next Lord.', act: 'battle', if: 'lordReady' },
           { text: 'I am ready for {iternity}.', act: 'battle', if: 'iternityReady' },
           { text: 'To the Arena. Now.', act: 'battle', if: 'cosmosisReady' },
-          { text: 'Tell me about the Trial of Lords.', next: 'lords', if: 'lords' },
-          { text: 'Tell me about the Elder Trials.', next: 'elders', if: '!watch' },
+          { text: 'Tell me about the Trial of Lords.', next: 'lords', if: 'lords', then: { text: 'Why would {iternity} fight me?', next: 'why-iternity' } },
+          { text: 'Tell me about the Elder Trials.', next: 'elders', if: '!watch', then: { text: 'And after the four Elder Trials?', next: 'after' } },
           { text: 'What is {iternity}?', next: 'iternity', if: '!bonded' },
           { text: 'Who is tracking us?', next: 'tracker', if: 'cosmosisReady' },
           { text: 'Later.', act: 'end' }
@@ -650,14 +654,14 @@
   Object.keys(households).forEach(function (area) {
     var lines = households[area];
     TREES[area + '-home'] = { nodes: {
-      start: { say: lines[0], choices: [{ text: lines[1], next: 'story' }, { text: 'Just saying hello!', act: 'end' }] },
+      start: { say: lines[0], choices: [{ text: lines[1], next: 'story', if: '!told-story' }, { text: 'Just saying hello!', act: 'end' }] },
       story: { say: lines[2], choices: [{ text: 'Thanks for having me.', act: 'end' }] }
     } };
   });
   function counter(greeting, choice, question, answer) {
     return { nodes: {
       start: { say: greeting, choices: [{ text: choice, act: 'shop' }, { text: question, next: 'help' }, { text: 'Maybe later.', act: 'end' }] },
-      help: { say: answer, choices: [{ text: choice, act: 'shop' }, { text: 'Thanks!', act: 'end' }] }
+      help: { say: answer, choices: [{ text: choice, act: 'shop' }, { text: 'Back.', next: 'start' }] }
     } };
   }
   TREES['city-shop'] = counter('Come in, squire. I’ve laid out a few things for the road.', 'Browse supplies.',
@@ -669,14 +673,29 @@
 
   var ROOM_KEEPERS = { provisions: 'mira', forge: 'smith-rowan', lodge: 'scout-iona' };
 
-  function fits(cond, ctx) {
+  // ---- Who remembers what ------------------------------------------------------------------------------------------
+
+  /** Whose memory a talk uses: a Knight is one person in Sanctuary and at home; a shared tree belongs to whoever speaks it. */
+  function personOf(treeId, ctx) {
+    var t = TREES[treeId];
+    return (ctx && ctx.who) || (t && t.person) || treeId.replace(/^(city|road|spar)-(?!shop|broker|trader)/, '');
+  }
+  function memory(book, id) { return book[id] || (book[id] = { n: 0, told: {}, met: {} }); }
+
+  function fits(cond, ctx, me, book) {
     if (!cond) return true;
     ctx = ctx || {};
-    var m = /^gold>=(\d+)$/.exec(cond);
-    if (m) return (ctx.gold || 0) >= Number(m[1]);
-    // Any other condition is a context flag, optionally negated: 'rallied', '!partner'.
-    var neg = cond.charAt(0) === '!', key = neg ? cond.slice(1) : cond;
-    return neg ? !ctx[key] : !!ctx[key];
+    return cond.split('&').every(function (c) {
+      var m = /^gold>=(\d+)$/.exec(c);
+      if (m) return (ctx.gold || 0) >= Number(m[1]);
+      // Any other condition is a flag, optionally negated: 'rallied', '!partner', 'told-lore', 'heard-v-cinderrest:lore'.
+      var neg = c.charAt(0) === '!', key = neg ? c.slice(1) : c, on;
+      if (key.indexOf('told-') === 0) on = me && me.told[key.slice(5)];
+      else if (key.indexOf('met-') === 0) on = me && me.met[key.slice(4)];
+      else if (key.indexOf('heard-') === 0) { m = key.slice(6).split(':'); on = book && book[m[0]] && book[m[0]].told[m[1]]; }
+      else on = ctx[key];
+      return neg ? !on : !!on;
+    });
   }
 
   function fill(text, tree, ctx) {
@@ -684,33 +703,135 @@
       .replace(/\{(\w+)\}/g, function (all, key) { return ctx && typeof ctx[key] === 'string' ? ctx[key] : all; });
   }
 
-  /** Dialogue session: plain data, safe to serialise. */
-  function start(treeId, ctx) {
-    var tree = TREES[treeId] || TREES['town-talk'];
-    return { tree: TREES[treeId] ? treeId : 'town-talk', node: 'start', ctx: ctx || {}, history: ['start'] };
+  /** The n-th line that fits now, round and round, so the same one never comes twice running while there is another. */
+  function turn(list, n, s) {
+    var ok = (list || []).map(function (l) { return typeof l === 'string' ? { say: l } : l; }).filter(function (l) { return fits(l.if, s.ctx, s.me, s.book); });
+    return ok.length ? ok[n % ok.length].say : '';
+  }
+
+  var MORE = ['“Anything else you want to ask?”', '“What else is on your mind?”', '“Go on, what else?”'];
+  var DONE = ['“That is everything I know. Safe road, Squire.”'];
+  var CUT = ['“You walked off in the middle of my sentence last time. Where were we?”'];
+  var REMIND = 100, NEVER = 101, BYE = 102, ASK = 200;   // choices that are not in any node: indexes no node reaches
+
+  function choicesOf(s, node) {
+    var tree = TREES[s.tree], own = tree.nodes[node].choices || [];
+    var list = own.map(function (c, i) { return { i: i, c: c }; });
+    if (node === 'start') (tree.asks || []).forEach(function (c, k) { list.splice(Math.max(0, own.length - 1) + k, 0, { i: ASK + k, c: c }); });
+    return list.filter(function (q) { return fits(q.c.if, s.ctx, s.me, s.book); });
+  }
+  /** Does this node lead back to the questions? Then it is an answer; anything else (a goodbye, a "Ready!") is a way out. */
+  function answers(tree, id) { return !!tree.nodes[id] && (tree.nodes[id].choices || []).some(function (c) { return c.next === 'start'; }); }
+  function talks(tree) { return Object.keys(tree.nodes).some(function (id) { return id !== 'start' && answers(tree, id); }); }
+
+  /** The questions as they stand: still open, and told on an earlier visit. The rest of start's choices go straight through. */
+  function questions(s) {
+    var tree = TREES[s.tree], open = [], old = [], rest = [];
+    choicesOf(s, 'start').forEach(function (q) {
+      var c = q.c, next = c.next;
+      if (!next || !answers(tree, next)) { rest.push({ i: q.i, text: c.text }); return; }
+      if (s.asked[next]) {
+        if (c.then && !s.asked[c.then.next] && !s.me.told[c.then.next]) open.push({ i: q.i, text: c.then.text });
+      } else if (c.keep || !s.me.told[next]) open.push({ i: q.i, text: c.text });
+      else {
+        old.push({ i: q.i, text: c.text });
+        if (c.then && !s.me.told[c.then.next]) open.push({ i: q.i + 1000, text: c.then.text });   // the part he never stayed for
+      }
+    });
+    return { open: open, old: old, rest: rest };
+  }
+
+  /** What they say when Bob walks up. */
+  function greeting(s) {
+    var tree = TREES[s.tree], me = s.me, line, note;
+    if (!me.n) return tree.nodes.start.say;
+    if (me.cut && talks(tree)) return turn(tree.cut || CUT, me.n, s);
+    note = (tree.notes || []).filter(function (n) { return !me.told['note-' + n.id] && fits(n.if, s.ctx, me, s.book); })[0];
+    if (note) { me.told['note-' + note.id] = 1; return note.say; }
+    if (s.ctx.line && s.ctx.line !== me.line) return tree.nodes.start.say;   // they have something new to say
+    line = turn(tree.again, me.n - 1, s);
+    return line || tree.nodes.start.say;
+  }
+
+  /**
+   * Dialogue session: plain data. `book` is what everybody remembers, by person; it is written to as they talk and the page
+   * saves it. Without one, everybody meets Bob for the first time.
+   */
+  function start(treeId, ctx, book) {
+    var id = TREES[treeId] ? treeId : 'town-talk', s = { tree: id, node: 'start', ctx: ctx || {}, history: ['start'], asked: {}, turns: 0, book: book || {} };
+    s.me = memory(s.book, personOf(id, s.ctx));
+    s.say = greeting(s);
+    s.me.n++; s.me.met[id] = 1; delete s.me.cut;
+    if (s.ctx.line) s.me.line = s.ctx.line;
+    return s;
   }
 
   /** What to show now: { speaker, role, text, choices: [{ i, text }] }. */
   function view(session) {
-    var tree = TREES[session.tree], node = tree.nodes[session.node];
-    var choices = [];
-    (node.choices || []).forEach(function (c, i) { if (fits(c.if, session.ctx)) choices.push({ i: i, text: fill(c.text, tree, session.ctx) }); });
+    var s = session, tree = TREES[s.tree], node = tree.nodes[s.node], q, list;
+    if (s.node === 'start' && talks(tree)) {
+      q = questions(s);
+      if (s.remind) list = q.old.concat({ i: NEVER, text: 'Never mind.' });
+      else {
+        list = q.open.slice();
+        if (q.old.length) list.push({ i: REMIND, text: q.open.length ? 'Remind me of something.' : 'Could you remind me of something?' });
+        // Business (a duel, the shop) stays where the tree has it: before the questions if it came first there.
+        var first = choicesOf(s, 'start')[0], lead = q.rest[0] && first && q.rest[0].i === first.i ? 1 : 0;
+        list = q.rest.slice(0, lead).concat(list, q.rest.slice(lead));
+      }
+    } else {
+      list = choicesOf(s, s.node).filter(function (c) { return !c.c.next || c.c.next === 'start' || !s.asked[c.c.next]; }).map(function (c) { return { i: c.i, text: c.c.text, back: c.c.next === 'start' }; });
+      if (s.node !== 'start' && talks(tree)) {
+        q = questions(s);
+        list.forEach(function (c) { if (c.back && c.text === 'Back.') c.text = q.open.length ? 'Can I ask you something else?' : 'That is all I wanted to know.'; });
+        var way = (tree.nodes.start.choices || []).some(function (c) { return c.act === 'end'; }), out = (node.choices || []).some(function (c) { return c.act === 'end'; });
+        if (way && !out && q.open.length) list.push({ i: BYE, text: 'Farewell.' });
+      }
+    }
     return {
-      speaker: node.speaker != null ? fill(node.speaker, tree, session.ctx) : (session.ctx.speaker || tree.speaker),
-      role: node.role != null ? node.role : (node.speaker != null ? '' : (session.ctx.role || tree.role)),
-      text: fill(node.say, tree, session.ctx), choices: choices
+      speaker: node.speaker != null ? fill(node.speaker, tree, s.ctx) : (s.ctx.speaker || tree.speaker),
+      role: node.role != null ? node.role : (node.speaker != null ? '' : (s.ctx.role || tree.role)),
+      text: fill(s.say || node.say, tree, s.ctx),
+      choices: list.map(function (c) { return { i: c.i, text: fill(c.text, tree, s.ctx) }; })
     };
   }
 
-  /** Picks a choice by its original index; returns { act } if it ends the talk or asks the page to act, else null. */
+  /** Picks a choice by its index; returns { act } if it ends the talk or asks the page to act, else null. */
   function choose(session, i) {
-    var node = TREES[session.tree].nodes[session.node], c = (node.choices || [])[i];
-    if (!c || !fits(c.if, session.ctx)) return { act: 'end' };
-    if (c.next && TREES[session.tree].nodes[c.next]) { session.node = c.next; session.history.push(c.next); }
+    var s = session, tree = TREES[s.tree], node = tree.nodes[s.node], c, next, q;
+    if (i === REMIND) { s.remind = true; s.say = turn(tree.remind || ['“Of course. Which part?”', '“Again? Go on, which bit?”'], s.me.n, s); return null; }
+    if (i === NEVER) { s.remind = false; s.say = turn(tree.more || MORE, s.me.n + s.turns++, s); return null; }
+    if (i === BYE) return { act: 'end' };
+    var late = i >= 1000; if (late) i -= 1000;
+    c = s.node === 'start' && i >= ASK ? (tree.asks || [])[i - ASK] : (node.choices || [])[i];
+    if (!c || !fits(c.if, s.ctx, s.me, s.book)) return { act: 'end' };
+    if (c.next && tree.nodes[c.next]) {
+      next = c.then && (late || s.asked[c.next]) ? c.then.next : c.next;
+      if (next === 'start' && talks(tree)) {
+        s.node = 'start'; q = questions(s);
+        s.say = turn(q.open.length ? tree.more || MORE : tree.done || DONE, s.me.n - 1 + s.turns++, s);
+      } else {
+        s.say = s.remind ? turn(tree.told || ['“As I said...” ', '“Once more, then.” '], s.me.n, s) + tree.nodes[next].say : '';
+        s.node = next; s.asked[next] = true; s.me.told[next] = 1;
+      }
+      s.remind = false; s.history.push(next);
+    }
     return c.act ? { act: c.act } : null;
   }
 
-  var api = { folk: FOLK, trees: TREES, roomKeepers: ROOM_KEEPERS, start: start, view: view, choose: choose, fits: fits };
+  /** Bob walked away before the line was out: they will mention it. */
+  function cutOff(session) { session.me.cut = 1; }
+
+  /** A street line this passer-by's city has not told Bob yet, then small talk for somebody they see every day. */
+  function folkLine(area, book) {
+    var me = memory(book, 'folk-' + area), lines = FOLK[area] || [], k = 0;
+    while (k < lines.length && me.told[k]) k++;
+    if (k < lines.length) { me.told[k] = 1; return lines[k]; }
+    var known = TREES['passer-by'].again || lines;
+    return known[(me.n++) % known.length];
+  }
+
+  var api = { folk: FOLK, trees: TREES, roomKeepers: ROOM_KEEPERS, start: start, view: view, choose: choose, fits: fits, personOf: personOf, cutOff: cutOff, folkLine: folkLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CampaignDialogue = api;
 })(typeof window !== 'undefined' ? window : globalThis);

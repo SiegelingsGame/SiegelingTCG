@@ -316,6 +316,7 @@ The game ends with no more divided kingdoms: one world, and a world to rebuild.
 
 Newest first. One line per change that moves a beat: date, beat, PR, what changed.
 
+- 2026-12-30 · all of Act 1 · #1481 · Everyone Bob can talk to remembers him: new greetings, reactions to cleared caves, beaten squires and won Knights, and questions about what somebody else told him (Pyla and Bram's ladle, Glacia's lantern for Aldous). No beat changed. Lines in `campaign-dialogue-voices.js`.
 | Date | Beat | PR | Change |
 |---|---|---|---|
 | 2026-12-30 | 1.2, 1.3 | #1481 🔶 | A new game starts inside Sanctuary City with the optional goal to find the Knights. The foil's fight at the gate is mandatory on every exit, and the road squires stop Bob on every pass. After a loss at the gate: a rematch, or back inside. |
