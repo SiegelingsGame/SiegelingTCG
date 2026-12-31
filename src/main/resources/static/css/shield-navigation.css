@@ -1225,6 +1225,7 @@ body.gameplay-active .action-bar-aux.is-fab-hosted {
   .sn-beta { grid-template-columns:1fr 1fr; grid-template-rows:auto minmax(44px,1fr); gap:5px; padding-top:0; }
   .sn-beta-title { grid-column:1 / -1; flex-direction:row; gap:8px; align-items:baseline; justify-content:center; }
   .sn-beta-option { width:100%; }
+  .sn-beta-option:only-of-type { grid-column:1 / -1; width:60%; }
 }
 @media (max-height:650px) and (orientation:portrait) {
   .sn-beta { gap:6px; }
