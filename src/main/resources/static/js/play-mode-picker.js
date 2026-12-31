@@ -1,8 +1,8 @@
 /**
  * The hub's primary Play button used to drop the player straight into an Arena
  * match, which made a Siege run unreachable from the one control that says
- * "play". This picker puts the choice in front of the launch instead. Test modes
- * (Dominion, Swarm) are left out: they live under Beta modes in the shield menu.
+ * "play". This picker puts the choice in front of the launch instead. Dominion
+ * is a test mode, so it is left out: it lives under Beta modes in the shield menu.
  *
  * It lives in its own file, and injects its own stylesheet once, because both
  * hub shells need it: home.html (`#playNowBtn`, home.css) and play.html

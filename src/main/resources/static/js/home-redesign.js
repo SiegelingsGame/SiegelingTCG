@@ -13246,7 +13246,6 @@
         // Social from the shield opens on Friends.
         else if (screen === 'social') setSocialTab('friends');
         // Beta modes live on separate pages rather than inside the hub.
-        if (screen === 'swarm') { window.location.href = '/swarm'; return; }
         if (screen === 'dominion') { window.location.href = '/dominion'; return; }
         show(screen, true, true);
       }, function () { return current; });
