@@ -1,0 +1,552 @@
+/* ============================================================
+   ARENA TABLE - wide desktop Battle Table (body.arena-table, set by
+   updateResponsiveLayoutVars when SiegeArenaTable is enabled on a landscape
+   screen over 1200px).
+
+   The phone screen is the model: board in the middle, hand under it, the
+   FAB dock at the bottom. A wide screen cannot stack six card rows flat
+   without shrinking them, so the board leans back like a table and the
+   space either side of it becomes the place the match is fought in.
+
+   Geometry (board transform, hand width, preview side) is written as inline
+   styles and custom properties by js/arena-table.js. This file owns the
+   look and where the fixed pieces sit.
+   ============================================================ */
+
+body.arena-table.gameplay-active .play-hub-nav {
+    display: none;
+}
+
+body.arena-table.gameplay-active {
+    background: #070b18;
+}
+
+/* The shell stops being a grid: every piece below places itself against the
+   viewport, so no ancestor may clip or become a containing block. */
+body.arena-table.gameplay-active .app-shell {
+    display: block;
+    position: static;
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+}
+
+/* --- The place around the table --------------------------------------- */
+.arena-table-scene {
+    display: none;
+}
+
+body.arena-table.gameplay-active .arena-table-scene {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, #17244d, #070b18 72%);
+    --ats-glow: #ff5a14;
+}
+
+.arena-table-scene .ats-art {
+    position: absolute;
+    inset: -5%;
+    background: center 40% / cover no-repeat;
+    filter: brightness(0.8);
+    animation: ats-roam 46s ease-in-out infinite alternate;
+}
+
+.arena-table-scene .ats-glow {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: screen;
+    background:
+        radial-gradient(ellipse 26% 46% at 9% 68%, var(--ats-glow), transparent 70%),
+        radial-gradient(ellipse 26% 46% at 91% 64%, var(--ats-glow), transparent 70%),
+        radial-gradient(ellipse 60% 22% at 50% 104%, var(--ats-glow), transparent 70%);
+    opacity: 0.45;
+    animation: ats-breathe 5.5s ease-in-out infinite;
+}
+
+body.arena-table.arena-table-battle .arena-table-scene .ats-glow {
+    animation-duration: 2.6s;
+    filter: saturate(1.4) brightness(1.3);
+}
+
+.arena-table-scene .ats-smoke {
+    position: absolute;
+    left: -60%;
+    width: 220%;
+    height: 46%;
+    filter: blur(26px);
+    opacity: 0.5;
+    background:
+        radial-gradient(ellipse 14% 60% at 12% 50%, rgba(40, 40, 52, 0.8), transparent 70%),
+        radial-gradient(ellipse 18% 50% at 38% 60%, rgba(70, 60, 60, 0.6), transparent 70%),
+        radial-gradient(ellipse 15% 64% at 63% 44%, rgba(36, 34, 48, 0.8), transparent 70%),
+        radial-gradient(ellipse 17% 52% at 88% 56%, rgba(70, 60, 60, 0.6), transparent 70%);
+}
+
+.arena-table-scene .ats-smoke-a { top: 8%; animation: ats-smoke 70s linear infinite; }
+.arena-table-scene .ats-smoke-b { top: 50%; animation: ats-smoke 44s linear infinite reverse; }
+
+.arena-table-scene .ats-mote {
+    position: absolute;
+    bottom: -10px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px var(--ats-glow), 0 0 2px var(--ats-glow);
+    opacity: 0;
+    animation: ats-rise linear infinite;
+}
+
+.arena-table-scene .ats-flier {
+    position: absolute;
+    left: -60px;
+    top: 15%;
+    width: 46px;
+    height: 18px;
+    animation: ats-cross 38s linear infinite;
+}
+
+.arena-table-scene .ats-flier::before,
+.arena-table-scene .ats-flier::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 100%;
+    background: #0d0a10;
+    animation: ats-flap 0.5s ease-in-out infinite alternate;
+}
+
+.arena-table-scene .ats-flier::before {
+    left: 0;
+    clip-path: polygon(0 0, 100% 45%, 100% 75%, 55% 60%);
+    transform-origin: 100% 60%;
+}
+
+.arena-table-scene .ats-flier::after {
+    right: 0;
+    clip-path: polygon(100% 0, 0 45%, 0 75%, 45% 60%);
+    transform-origin: 0 60%;
+}
+
+.arena-table-scene .ats-flier-b { top: 24%; scale: 0.6; animation-duration: 55s; animation-delay: -20s; }
+.arena-table-scene .ats-flier-c { top: 10%; scale: 0.8; animation-duration: 47s; animation-delay: -33s; animation-direction: reverse; }
+
+/* Readability: a dark band under the top HUD and behind the hand and dock. */
+.arena-table-scene .ats-shade {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(rgba(7, 11, 24, 0.9) 0, rgba(7, 11, 24, 0) 130px),
+        linear-gradient(rgba(5, 7, 15, 0) 72%, rgba(5, 7, 15, 0.82));
+}
+
+.arena-table-scene.is-hit .ats-art {
+    filter: brightness(1.5) saturate(1.3);
+    transition: filter 0.08s;
+}
+
+.arena-table-scene .ats-art { transition: filter 0.6s; }
+
+@keyframes ats-roam {
+    from { transform: scale(1.02) translate(-1.2%, 0.6%); }
+    to { transform: scale(1.09) translate(1.4%, -1%); }
+}
+@keyframes ats-breathe {
+    0%, 100% { opacity: 0.22; }
+    45% { opacity: 0.6; }
+    70% { opacity: 0.36; }
+}
+@keyframes ats-smoke {
+    from { transform: translateX(-22%); }
+    to { transform: translateX(22%); }
+}
+@keyframes ats-rise {
+    8% { opacity: 0.95; }
+    60% { opacity: 0.8; }
+    to { transform: translate(var(--ats-drift, 0), -62vh); opacity: 0; }
+}
+@keyframes ats-cross {
+    from { transform: translate(0, 0); }
+    50% { transform: translate(52vw, -40px); }
+    to { transform: translate(calc(100vw + 120px), 30px); }
+}
+@keyframes ats-flap {
+    from { transform: rotate(-24deg); }
+    to { transform: rotate(26deg); }
+}
+
+/* --- The table: both board halves, leaned back ------------------------ */
+body.arena-table.gameplay-active .battlefield {
+    position: fixed;
+    z-index: 2;
+    grid-column: auto;
+    grid-row: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border-radius: 22px;
+    overflow: visible;
+    /* A gold rim and a dark halo keep the mat apart from the scenery. */
+    box-shadow:
+        0 0 0 4px #e2bd68,
+        0 0 0 9px #1a1208,
+        0 0 0 11px #8f6c2c,
+        0 0 70px 40px rgba(0, 0, 0, 0.85),
+        0 0 200px 60px rgba(0, 0, 0, 0.65);
+    transform-origin: 50% 50%;
+    transition: transform 0.7s cubic-bezier(0.3, 0.75, 0.25, 1);
+    will-change: transform;
+}
+
+body.arena-table.arena-table-no-anim .battlefield {
+    transition: none;
+}
+
+body.arena-table.gameplay-active .battlefield .arena-void {
+    display: none;
+}
+
+/* --- Top HUD: opponent left, phase centre, you right ------------------- */
+body.arena-table.gameplay-active .top-bar {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    width: auto;
+    min-width: 220px;
+    max-width: 34vw;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    padding: 5px 14px;
+    border-radius: 12px;
+    background: rgba(8, 13, 30, 0.86);
+    border: 1px solid rgba(217, 180, 95, 0.55);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+body.arena-table.gameplay-active .hud-rail {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    align-items: center;
+    position: fixed;
+    top: 8px;
+    z-index: 6;
+    width: var(--arena-table-plate-width, 340px);
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 8px 10px;
+    border-radius: 14px;
+    overflow: visible;
+    background: rgba(8, 13, 30, 0.86);
+}
+
+body.arena-table.gameplay-active .hud-rail-enemy { left: 12px; }
+body.arena-table.gameplay-active .hud-rail-player { right: 12px; }
+
+body.arena-table.gameplay-active .hud-rail .hud-rail-stripe,
+body.arena-table.gameplay-active .hud-rail .hud-section-label,
+body.arena-table.gameplay-active .hud-rail .hud-section-elements,
+body.arena-table.gameplay-active .hud-rail .hud-count-label + .hud-count-label {
+    display: none;
+}
+
+body.arena-table.gameplay-active .hud-rail .hud-section {
+    padding: 0;
+    border: 0;
+    background: none;
+    min-width: 0;
+}
+
+/* Rail children are: stripe, name + HP, knight, counts, elements. */
+body.arena-table.gameplay-active .hud-rail > .hud-section:nth-of-type(2) { grid-column: 2; grid-row: 1; }
+body.arena-table.gameplay-active .hud-rail > .hud-section:nth-of-type(3) { grid-column: 1; grid-row: 1 / span 2; }
+body.arena-table.gameplay-active .hud-rail > .hud-section:nth-of-type(4) { grid-column: 2; grid-row: 2; margin-top: 4px; }
+
+/* Knight: just the portrait at rest. Name, passive and active open under the
+   plate on hover or keyboard focus. */
+body.arena-table.gameplay-active .hud-knight-card,
+body.arena-table.gameplay-active .hud-knight-card.has-knight-art {
+    display: block;
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+
+body.arena-table.gameplay-active .hud-knight-card .hud-knight-art,
+body.arena-table.gameplay-active .hud-knight-card .hud-knight-portrait {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    max-width: none;
+    margin: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 24px;
+}
+
+body.arena-table.gameplay-active .hud-knight-card.has-knight-art .hud-knight-portrait {
+    display: none;
+}
+
+body.arena-table.gameplay-active .hud-knight-card .hud-knight-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 22%;
+}
+
+body.arena-table.gameplay-active .hud-knight-info {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 2;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(9, 14, 32, 0.97);
+    border: 1px solid rgba(217, 180, 95, 0.6);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
+}
+
+body.arena-table.gameplay-active .hud-rail:hover .hud-knight-info,
+body.arena-table.gameplay-active .hud-rail:focus-within .hud-knight-info {
+    display: block;
+}
+
+body.arena-table.gameplay-active .hud-knight-ability {
+    font-size: 0.74em;
+    line-height: 1.4;
+}
+
+body.arena-table.gameplay-active .hud-counts-row {
+    display: flex;
+    gap: 6px;
+}
+
+body.arena-table.gameplay-active .hud-count-chip {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 0;
+    padding: 2px 9px;
+    border-radius: 8px;
+}
+
+body.arena-table.gameplay-active .hud-count-label { font-size: 0.6em; }
+body.arena-table.gameplay-active .hud-count-value { font-size: 0.88em; }
+
+/* --- The old side panel dissolves: its parts stand on their own -------- */
+body.arena-table.gameplay-active .desktop-menu,
+body.arena-table.gameplay-active .desktop-menu-bottom-dock {
+    display: contents;
+}
+
+body.arena-table.gameplay-active .desktop-menu-header {
+    display: none;
+}
+
+/* Card preview: a pop-up beside the table, shown only while a card is
+   hovered, focused or selected (arena-table-preview, set by arena-table.js). */
+body.arena-table.gameplay-active .desktop-menu-inspect {
+    position: fixed;
+    z-index: 30;
+    top: 50%;
+    right: var(--arena-table-preview-inset, 24px);
+    width: var(--arena-table-preview-width, 400px);
+    max-height: calc(100dvh - 220px);
+    transform: translateY(-58%) translateX(16px);
+    padding: 14px;
+    border-radius: 16px;
+    overflow: auto;
+    background: rgba(9, 14, 32, 0.96);
+    border: 1px solid rgba(217, 180, 95, 0.7);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.16s, transform 0.16s, visibility 0s 0.16s;
+}
+
+body.arena-table.gameplay-active.arena-table-preview-left .desktop-menu-inspect {
+    right: auto;
+    left: var(--arena-table-preview-inset, 24px);
+    transform: translateY(-58%) translateX(-16px);
+}
+
+body.arena-table.gameplay-active.arena-table-preview .desktop-menu-inspect,
+body.arena-table.gameplay-active.arena-table-panel .desktop-menu-inspect {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(-58%);
+    transition: opacity 0.16s, transform 0.16s;
+}
+
+/* A pinned panel (Deck, Log...) takes clicks; a hover preview never does, so
+   it cannot swallow a click meant for the board under it. */
+body.arena-table.gameplay-active.arena-table-panel .desktop-menu-inspect {
+    pointer-events: auto;
+}
+
+/* The tab row is the phone's FAB menu here; a hover preview needs none. */
+body.arena-table.gameplay-active .desktop-inspect-toolbar {
+    display: none;
+}
+
+body.arena-table.gameplay-active .arena-table-panel-close {
+    display: none;
+}
+
+body.arena-table.gameplay-active.arena-table-panel .arena-table-panel-close {
+    display: inline-flex;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(217, 180, 95, 0.7);
+    background: #101a3a;
+    color: #f3ead2;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* --- Hand: one flat row under the table, as on the phone -------------- */
+body.arena-table.gameplay-active .desktop-menu-hand {
+    position: fixed;
+    z-index: 8;
+    left: 50%;
+    bottom: calc(var(--sn-dock-h, 96px) + 6px);
+    transform: translateX(-50%);
+    width: var(--arena-table-hand-width, 860px);
+    max-width: calc(100vw - 24px);
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+}
+
+body.arena-table.gameplay-active .desktop-menu-hand .desktop-section-title {
+    display: none;
+}
+
+body.arena-table.gameplay-active .desktop-menu-hand .hand-tray {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    overflow: visible;
+}
+
+body.arena-table.gameplay-active .desktop-menu-hand .hand-cards {
+    justify-content: center;
+}
+
+/* --- Camera control ---------------------------------------------------- */
+.arena-table-cam {
+    display: none;
+}
+
+body.arena-table.gameplay-active .arena-table-cam {
+    display: grid;
+    position: fixed;
+    z-index: 7;
+    right: 12px;
+    bottom: calc(var(--sn-dock-h, 96px) + 10px);
+    width: 136px;
+    border: 1px solid rgba(68, 82, 126, 0.9);
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(13, 23, 48, 0.9);
+    font: 600 13px/1.2 Inter, system-ui, sans-serif;
+    color: #c3cbe2;
+}
+
+.arena-table-cam button {
+    height: 34px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.arena-table-cam button + button { border-top: 1px solid #2b3557; }
+.arena-table-cam button:hover { background: #1d2a52; }
+.arena-table-cam button[aria-pressed="true"] { background: #2a3a6e; color: #fff; }
+
+.arena-table-cam label {
+    display: block;
+    padding: 6px 10px 8px;
+    border-top: 1px solid #2b3557;
+    font-weight: 500;
+}
+
+.arena-table-cam output { float: right; color: #fff; font-weight: 600; }
+.arena-table-cam input { width: 100%; margin: 4px 0 0; accent-color: #d9b45f; }
+
+body.arena-table.mulligan-active .arena-table-cam,
+body.arena-table.arena-fab-results .arena-table-cam {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arena-table-scene .ats-art,
+    .arena-table-scene .ats-glow,
+    .arena-table-scene .ats-smoke,
+    .arena-table-scene .ats-flier,
+    .arena-table-scene .ats-flier::before,
+    .arena-table-scene .ats-flier::after {
+        animation: none;
+    }
+
+    .arena-table-scene .ats-mote,
+    .arena-table-scene .ats-flier {
+        display: none;
+    }
+
+    body.arena-table.gameplay-active .battlefield {
+        transition: none;
+    }
+}
+
+/* Battle: the turn queue and move bar take the hand's place, centred. */
+body.arena-table.gameplay-active .desktop-menu-hand .hand-tray.battle-queue-mode,
+body.arena-table.gameplay-active .desktop-menu-hand .desktop-hand-battle-panel {
+    align-items: center;
+}
+
+body.arena-table.gameplay-active .desktop-menu-hand .battle-queue-shell,
+body.arena-table.gameplay-active .desktop-menu-hand .battle-queue-flat {
+    justify-content: center;
+    margin-inline: auto;
+}

@@ -5120,10 +5120,22 @@ function getViewportModeLabel() {
 // the whole height: the hub header gives way to the shield FAB and the phase
 // strip moves into the side panel, so the board is sized from the viewport
 // instead of what is left under two header bars.
-function isArenaDeskLayout() {
+function isWideDeskViewport() {
     return isDesktopSidebarLayout()
         && !isTabletPortraitDockLayout()
         && window.matchMedia('(min-width: 1201px) and (orientation: landscape)').matches;
+}
+
+// The same wide screen has two presentations. The table (js/arena-table.js,
+// only loaded by play.html) is the default; the side-panel desk below it is
+// what remains when the table is switched off or its script is absent.
+function isArenaTableLayout() {
+    return isWideDeskViewport()
+        && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.enabled());
+}
+
+function isArenaDeskLayout() {
+    return isWideDeskViewport() && !isArenaTableLayout();
 }
 
 // The phase strip keeps its ids wherever it lives, so moving the node is
@@ -5365,6 +5377,9 @@ function updateResponsiveLayoutVars(force = false) {
     syncLandscapeAuxHud();
     const arenaDesk = isArenaDeskLayout();
     document.body.classList.toggle('arena-desk', arenaDesk);
+    const arenaTable = isArenaTableLayout();
+    const arenaTableChanged = document.body.classList.contains('arena-table') !== arenaTable;
+    document.body.classList.toggle('arena-table', arenaTable);
     syncArenaDeskTopBar();
     syncArenaDeskFabOptions();
     if (usesLandscapeInspectorMenuDock() && activeDrawer) {
@@ -5678,6 +5693,11 @@ function updateResponsiveLayoutVars(force = false) {
     // the battle-phase hold must not keep the board at the old size.
     portraitBoardFitHold = null;
     fitPortraitBoards();
+    // The table sizes its own pieces last so its values win over the generic
+    // desktop dock numbers written above.
+    if (window.SiegeArenaTable && (arenaTable || arenaTableChanged)) {
+        window.SiegeArenaTable.apply(arenaTable);
+    }
 }
 
 function syncMobileInfoTab() {
@@ -15947,6 +15967,9 @@ function render() {
         preloadBattleArt();
     }
     renderDomLegacy();
+    if (window.SiegeArenaTable) {
+        window.SiegeArenaTable.sync();
+    }
 }
 
 window.previewCellHover = previewCellHover;
