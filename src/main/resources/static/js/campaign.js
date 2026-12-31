@@ -197,7 +197,7 @@
       return '<button type="button" class="cm-starter" role="radio" aria-checked="false" data-starter="' + esc(s.id) +
         '" data-el="' + esc(String(s.element || 'neutral').toLowerCase()) + '" style="--cm-el-c:' + elColor(s.element) + '">' +
         '<span class="cm-starter-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
-        '<span class="cm-starter-art"><img src="/swarm/art/' + esc(s.id) + '.webp" alt=""></span>' +
+        '<span class="cm-starter-art"><img src="/img/siegelings/' + esc(s.id) + '.webp" alt=""></span>' +
         '<span class="cm-starter-name"><b>' + esc(s.name) + '</b><small>' + esc(s.landName || s.element) + '</small></span>' +
         '</button>';
     }).join('');
@@ -1317,7 +1317,7 @@
   var LORD_TRIAL_KEY = 'sieglingsLordTrial';
   var COSMOSIS_FIGHT_KEY = 'sieglingsCosmosisFight';
 
-  var ITERNITY_ART = '/swarm/art/iternity.webp';
+  var ITERNITY_ART = '/img/siegelings/iternity.webp';
 
   /**
    * Everything the Act 2 scenes fill in and the cast they draw from. Bob's friends are a PLACEHOLDER (open question 6):

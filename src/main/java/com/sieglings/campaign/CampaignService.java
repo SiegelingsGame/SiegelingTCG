@@ -2682,7 +2682,7 @@ public class CampaignService {
             Map<String, Object> row = cardRow(offer.card());
             // The offline catalog lacks the dashboard overlays. Use the bundled creature art when present.
             if (offer.card().getCardArtUrl() == null || offer.card().getCardArtUrl().isBlank()) {
-                String art = "/swarm/art/" + offer.card().getId() + ".webp";
+                String art = "/img/siegelings/" + offer.card().getId() + ".webp";
                 if (CampaignService.class.getResource("/static" + art) != null) {
                     row.put("artUrl", art);
                     row.put("cardArtMode", "OVERLAY");

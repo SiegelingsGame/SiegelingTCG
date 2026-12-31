@@ -1,6 +1,6 @@
 {
   "aerovane": {
-    "art": "swarm/art/aerovane.webp",
+    "art": "img/siegelings/aerovane.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": null,
@@ -13,7 +13,7 @@
     "status": "prepped"
   },
   "applehead": {
-    "art": "swarm/art/applehead.webp",
+    "art": "img/siegelings/applehead.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": null,
@@ -24,7 +24,7 @@
     "status": "prepped"
   },
   "bearby": {
-    "art": "swarm/art/bearby.webp",
+    "art": "img/siegelings/bearby.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": null,
@@ -35,7 +35,7 @@
     "status": "prepped"
   },
   "bearnade": {
-    "art": "swarm/art/bearnade.webp",
+    "art": "img/siegelings/bearnade.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": "bearby",
@@ -46,7 +46,7 @@
     "status": "prepped"
   },
   "bearzooka": {
-    "art": "swarm/art/bearzooka.webp",
+    "art": "img/siegelings/bearzooka.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": "bearnade",
@@ -57,7 +57,7 @@
     "status": "prepped"
   },
   "bleetstrike": {
-    "art": "swarm/art/bleetstrike.webp",
+    "art": "img/siegelings/bleetstrike.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": "joltram",
@@ -68,7 +68,7 @@
     "status": "prepped"
   },
   "blinky": {
-    "art": "swarm/art/blinky.webp",
+    "art": "img/siegelings/blinky.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": null,
@@ -79,7 +79,7 @@
     "status": "prepped"
   },
   "bonoblade": {
-    "art": "swarm/art/bonoblade.webp",
+    "art": "img/siegelings/bonoblade.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": "pylme",
@@ -90,7 +90,7 @@
     "status": "prepped"
   },
   "breezee": {
-    "art": "swarm/art/breezee.webp",
+    "art": "img/siegelings/breezee.webp",
     "bodyPlan": "floater",
     "element": "Wind",
     "evolvesFrom": null,
@@ -103,7 +103,7 @@
     "status": "prepped"
   },
   "cacty": {
-    "art": "swarm/art/cacty.webp",
+    "art": "img/siegelings/cacty.webp",
     "bodyPlan": "blob",
     "element": "Earth",
     "evolvesFrom": null,
@@ -114,7 +114,7 @@
     "status": "prepped"
   },
   "cactyjacked-ty": {
-    "art": "swarm/art/cactyjacked-ty.webp",
+    "art": "img/siegelings/cactyjacked-ty.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": "jackedty",
@@ -125,7 +125,7 @@
     "status": "prepped"
   },
   "ceehorcee": {
-    "art": "swarm/art/ceehorcee.webp",
+    "art": "img/siegelings/ceehorcee.webp",
     "bodyPlan": "winged_biped",
     "element": "Water",
     "evolvesFrom": "ceeponee",
@@ -138,7 +138,7 @@
     "status": "prepped"
   },
   "ceeponee": {
-    "art": "swarm/art/ceeponee.webp",
+    "art": "img/siegelings/ceeponee.webp",
     "bodyPlan": "serpent",
     "element": "Water",
     "evolvesFrom": null,
@@ -151,7 +151,7 @@
     "status": "prepped"
   },
   "ceesteed": {
-    "art": "swarm/art/ceesteed.webp",
+    "art": "img/siegelings/ceesteed.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": "ceehorcee",
@@ -162,7 +162,7 @@
     "status": "prepped"
   },
   "chilldoe": {
-    "art": "swarm/art/chilldoe.webp",
+    "art": "img/siegelings/chilldoe.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": "fawny",
@@ -173,7 +173,7 @@
     "status": "prepped"
   },
   "cindergil": {
-    "art": "swarm/art/cindergil.webp",
+    "art": "img/siegelings/cindergil.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": "emberfin",
@@ -184,7 +184,7 @@
     "status": "prepped"
   },
   "clawkid": {
-    "art": "swarm/art/clawkid.webp",
+    "art": "img/siegelings/clawkid.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": null,
@@ -195,7 +195,7 @@
     "status": "prepped"
   },
   "clawqueen": {
-    "art": "swarm/art/clawqueen.webp",
+    "art": "img/siegelings/clawqueen.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": "clawkid",
@@ -206,7 +206,7 @@
     "status": "prepped"
   },
   "cloudpuff": {
-    "art": "swarm/art/cloudpuff.webp",
+    "art": "img/siegelings/cloudpuff.webp",
     "bodyPlan": "biped",
     "element": "Wind",
     "evolvesFrom": null,
@@ -217,7 +217,7 @@
     "status": "prepped"
   },
   "cloudsprite": {
-    "art": "swarm/art/cloudsprite.webp",
+    "art": "img/siegelings/cloudsprite.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": "cloudwisp",
@@ -231,7 +231,7 @@
     "status": "prepped"
   },
   "cloudwisp": {
-    "art": "swarm/art/cloudwisp.webp",
+    "art": "img/siegelings/cloudwisp.webp",
     "bodyPlan": "biped",
     "element": "Wind",
     "evolvesFrom": "cloudpuff",
@@ -242,7 +242,7 @@
     "status": "prepped"
   },
   "conchious": {
-    "art": "swarm/art/conchious.webp",
+    "art": "img/siegelings/conchious.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": null,
@@ -253,7 +253,7 @@
     "status": "prepped"
   },
   "cozycub": {
-    "art": "swarm/art/cozycub.webp",
+    "art": "img/siegelings/cozycub.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": null,
@@ -264,7 +264,7 @@
     "status": "prepped"
   },
   "draco": {
-    "art": "swarm/art/draco.webp",
+    "art": "img/siegelings/draco.webp",
     "bodyPlan": "biped_tail",
     "element": "Fire",
     "evolvesFrom": null,
@@ -294,7 +294,7 @@
     "textured": false
   },
   "dracoil": {
-    "art": "swarm/art/dracoil.webp",
+    "art": "img/siegelings/dracoil.webp",
     "bodyPlan": "quadruped",
     "element": "Fire",
     "evolvesFrom": "draco",
@@ -305,7 +305,7 @@
     "status": "prepped"
   },
   "dracosleaf": {
-    "art": "swarm/art/dracosleaf.webp",
+    "art": "img/siegelings/dracosleaf.webp",
     "bodyPlan": "winged_biped",
     "element": "Earth",
     "evolvesFrom": "sleafwyrm",
@@ -318,7 +318,7 @@
     "status": "prepped"
   },
   "drillbo": {
-    "art": "swarm/art/drillbo.webp",
+    "art": "img/siegelings/drillbo.webp",
     "bodyPlan": "biped",
     "element": "Metal",
     "evolvesFrom": null,
@@ -329,7 +329,7 @@
     "status": "prepped"
   },
   "droxyl": {
-    "art": "swarm/art/droxyl.webp",
+    "art": "img/siegelings/droxyl.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": "spoutyl",
@@ -340,7 +340,7 @@
     "status": "prepped"
   },
   "echo": {
-    "art": "swarm/art/echo.webp",
+    "art": "img/siegelings/echo.webp",
     "bodyPlan": "biped",
     "element": "Shadow",
     "evolvesFrom": null,
@@ -351,7 +351,7 @@
     "status": "prepped"
   },
   "echolustrious": {
-    "art": "swarm/art/echolustrious.webp",
+    "art": "img/siegelings/echolustrious.webp",
     "bodyPlan": "biped",
     "element": "Shadow",
     "evolvesFrom": "echowing",
@@ -362,7 +362,7 @@
     "status": "prepped"
   },
   "echowing": {
-    "art": "swarm/art/echowing.webp",
+    "art": "img/siegelings/echowing.webp",
     "bodyPlan": "biped",
     "element": "Shadow",
     "evolvesFrom": "echo",
@@ -373,7 +373,7 @@
     "status": "prepped"
   },
   "emberfin": {
-    "art": "swarm/art/emberfin.webp",
+    "art": "img/siegelings/emberfin.webp",
     "bodyPlan": "winged_biped",
     "element": "Fire",
     "evolvesFrom": null,
@@ -386,7 +386,7 @@
     "status": "prepped"
   },
   "emberfox": {
-    "art": "swarm/art/emberfox.webp",
+    "art": "img/siegelings/emberfox.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": null,
@@ -397,7 +397,7 @@
     "status": "prepped"
   },
   "falcoat": {
-    "art": "swarm/art/falcoat.webp",
+    "art": "img/siegelings/falcoat.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": "falcool",
@@ -408,7 +408,7 @@
     "status": "prepped"
   },
   "falcool": {
-    "art": "swarm/art/falcool.webp",
+    "art": "img/siegelings/falcool.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": null,
@@ -419,7 +419,7 @@
     "status": "prepped"
   },
   "fawny": {
-    "art": "swarm/art/fawny.webp",
+    "art": "img/siegelings/fawny.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": null,
@@ -430,7 +430,7 @@
     "status": "prepped"
   },
   "firsky": {
-    "art": "swarm/art/firsky.webp",
+    "art": "img/siegelings/firsky.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": null,
@@ -441,7 +441,7 @@
     "status": "prepped"
   },
   "floraknight": {
-    "art": "swarm/art/floraknight.webp",
+    "art": "img/siegelings/floraknight.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": "squirebud",
@@ -452,7 +452,7 @@
     "status": "prepped"
   },
   "frostag": {
-    "art": "swarm/art/frostag.webp",
+    "art": "img/siegelings/frostag.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": "chilldoe",
@@ -463,7 +463,7 @@
     "status": "prepped"
   },
   "frostfly": {
-    "art": "swarm/art/frostfly.webp",
+    "art": "img/siegelings/frostfly.webp",
     "bodyPlan": "winged_biped",
     "element": "Ice",
     "evolvesFrom": null,
@@ -477,7 +477,7 @@
     "status": "prepped"
   },
   "gagglestand": {
-    "art": "swarm/art/gagglestand.webp",
+    "art": "img/siegelings/gagglestand.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": "breezee",
@@ -490,7 +490,7 @@
     "status": "prepped"
   },
   "generoot": {
-    "art": "swarm/art/generoot.webp",
+    "art": "img/siegelings/generoot.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": "floraknight",
@@ -501,7 +501,7 @@
     "status": "prepped"
   },
   "glaciemperor": {
-    "art": "swarm/art/glaciemperor.webp",
+    "art": "img/siegelings/glaciemperor.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": null,
@@ -512,7 +512,7 @@
     "status": "prepped"
   },
   "golork": {
-    "art": "swarm/art/golork.webp",
+    "art": "img/siegelings/golork.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": null,
@@ -523,7 +523,7 @@
     "status": "prepped"
   },
   "guerilla": {
-    "art": "swarm/art/guerilla.webp",
+    "art": "img/siegelings/guerilla.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": "bonoblade",
@@ -534,7 +534,7 @@
     "status": "prepped"
   },
   "gymstone": {
-    "art": "swarm/art/gymstone.webp",
+    "art": "img/siegelings/gymstone.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": null,
@@ -545,7 +545,7 @@
     "status": "prepped"
   },
   "hurricrane": {
-    "art": "swarm/art/hurricrane.webp",
+    "art": "img/siegelings/hurricrane.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": "gagglestand",
@@ -559,7 +559,7 @@
     "status": "prepped"
   },
   "hydroxyl": {
-    "art": "swarm/art/hydroxyl.webp",
+    "art": "img/siegelings/hydroxyl.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": "droxyl",
@@ -570,7 +570,7 @@
     "status": "prepped"
   },
   "icecuewee": {
-    "art": "swarm/art/icecuewee.webp",
+    "art": "img/siegelings/icecuewee.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": "icewee",
@@ -581,7 +581,7 @@
     "status": "prepped"
   },
   "icewee": {
-    "art": "swarm/art/icewee.webp",
+    "art": "img/siegelings/icewee.webp",
     "bodyPlan": "biped",
     "element": "Ice",
     "evolvesFrom": null,
@@ -592,7 +592,7 @@
     "status": "prepped"
   },
   "jackedty": {
-    "art": "swarm/art/jackedty.webp",
+    "art": "img/siegelings/jackedty.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": "cacty",
@@ -603,7 +603,7 @@
     "status": "prepped"
   },
   "jawbite": {
-    "art": "swarm/art/jawbite.webp",
+    "art": "img/siegelings/jawbite.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": "jawby",
@@ -614,7 +614,7 @@
     "status": "prepped"
   },
   "jawby": {
-    "art": "swarm/art/jawby.webp",
+    "art": "img/siegelings/jawby.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": null,
@@ -625,7 +625,7 @@
     "status": "prepped"
   },
   "joltram": {
-    "art": "swarm/art/joltram.webp",
+    "art": "img/siegelings/joltram.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": "staticap",
@@ -636,7 +636,7 @@
     "status": "prepped"
   },
   "kilokong": {
-    "art": "swarm/art/kilokong.webp",
+    "art": "img/siegelings/kilokong.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": "simicircuit",
@@ -647,7 +647,7 @@
     "status": "prepped"
   },
   "livingwood": {
-    "art": "swarm/art/livingwood.webp",
+    "art": "img/siegelings/livingwood.webp",
     "bodyPlan": "biped",
     "element": "Undead",
     "evolvesFrom": "spookweed",
@@ -658,7 +658,7 @@
     "status": "prepped"
   },
   "lumina": {
-    "art": "swarm/art/lumina.webp",
+    "art": "img/siegelings/lumina.webp",
     "bodyPlan": "winged_biped",
     "element": "Ice",
     "evolvesFrom": null,
@@ -671,7 +671,7 @@
     "status": "prepped"
   },
   "luvy": {
-    "art": "swarm/art/luvy.webp",
+    "art": "img/siegelings/luvy.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": null,
@@ -682,7 +682,7 @@
     "status": "prepped"
   },
   "luvyduvysore": {
-    "art": "swarm/art/luvyduvysore.webp",
+    "art": "img/siegelings/luvyduvysore.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": "luvysore",
@@ -693,7 +693,7 @@
     "status": "prepped"
   },
   "luvysore": {
-    "art": "swarm/art/luvysore.webp",
+    "art": "img/siegelings/luvysore.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": "luvy",
@@ -704,7 +704,7 @@
     "status": "prepped"
   },
   "mentarak": {
-    "art": "swarm/art/mentarak.webp",
+    "art": "img/siegelings/mentarak.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": "mentaroo",
@@ -715,7 +715,7 @@
     "status": "prepped"
   },
   "mentaroo": {
-    "art": "swarm/art/mentaroo.webp",
+    "art": "img/siegelings/mentaroo.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": null,
@@ -726,7 +726,7 @@
     "status": "prepped"
   },
   "monkwatt": {
-    "art": "swarm/art/monkwatt.webp",
+    "art": "img/siegelings/monkwatt.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": null,
@@ -737,7 +737,7 @@
     "status": "prepped"
   },
   "newt": {
-    "art": "swarm/art/newt.webp",
+    "art": "img/siegelings/newt.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": null,
@@ -748,7 +748,7 @@
     "status": "prepped"
   },
   "newton": {
-    "art": "swarm/art/newton.webp",
+    "art": "img/siegelings/newton.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": "newt",
@@ -759,7 +759,7 @@
     "status": "prepped"
   },
   "papapa": {
-    "art": "swarm/art/papapa.webp",
+    "art": "img/siegelings/papapa.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": null,
@@ -770,7 +770,7 @@
     "status": "prepped"
   },
   "peatbeak": {
-    "art": "swarm/art/peatbeak.webp",
+    "art": "img/siegelings/peatbeak.webp",
     "bodyPlan": "winged_biped",
     "element": "Ice",
     "evolvesFrom": "falcoat",
@@ -783,7 +783,7 @@
     "status": "prepped"
   },
   "pursephone": {
-    "art": "swarm/art/pursephone.webp",
+    "art": "img/siegelings/pursephone.webp",
     "bodyPlan": "biped",
     "element": "Wind",
     "evolvesFrom": "purseus",
@@ -794,7 +794,7 @@
     "status": "prepped"
   },
   "purseus": {
-    "art": "swarm/art/purseus.webp",
+    "art": "img/siegelings/purseus.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": "pursula",
@@ -807,7 +807,7 @@
     "status": "prepped"
   },
   "pursula": {
-    "art": "swarm/art/pursula.webp",
+    "art": "img/siegelings/pursula.webp",
     "bodyPlan": "biped",
     "element": "Wind",
     "evolvesFrom": null,
@@ -818,7 +818,7 @@
     "status": "prepped"
   },
   "pyleer": {
-    "art": "swarm/art/pyleer.webp",
+    "art": "img/siegelings/pyleer.webp",
     "bodyPlan": "winged_biped",
     "element": "Fire",
     "evolvesFrom": "pylook",
@@ -831,7 +831,7 @@
     "status": "prepped"
   },
   "pylme": {
-    "art": "swarm/art/pylme.webp",
+    "art": "img/siegelings/pylme.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": null,
@@ -842,7 +842,7 @@
     "status": "prepped"
   },
   "pylook": {
-    "art": "swarm/art/pylook.webp",
+    "art": "img/siegelings/pylook.webp",
     "bodyPlan": "winged_biped",
     "element": "Fire",
     "evolvesFrom": null,
@@ -855,7 +855,7 @@
     "status": "prepped"
   },
   "pylord": {
-    "art": "swarm/art/pylord.webp",
+    "art": "img/siegelings/pylord.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": null,
@@ -866,7 +866,7 @@
     "status": "prepped"
   },
   "ragguette": {
-    "art": "swarm/art/ragguette.webp",
+    "art": "img/siegelings/ragguette.webp",
     "bodyPlan": "biped",
     "element": "Undead",
     "evolvesFrom": null,
@@ -877,7 +877,7 @@
     "status": "prepped"
   },
   "raydile": {
-    "art": "swarm/art/raydile.webp",
+    "art": "img/siegelings/raydile.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": "sundile",
@@ -890,7 +890,7 @@
     "status": "prepped"
   },
   "sheenx": {
-    "art": "swarm/art/sheenx.webp",
+    "art": "img/siegelings/sheenx.webp",
     "bodyPlan": "biped",
     "element": "Psychic",
     "evolvesFrom": null,
@@ -901,7 +901,7 @@
     "status": "prepped"
   },
   "shellnaut": {
-    "art": "swarm/art/shellnaut.webp",
+    "art": "img/siegelings/shellnaut.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": "torqlander",
@@ -912,7 +912,7 @@
     "status": "prepped"
   },
   "shellpack": {
-    "art": "swarm/art/shellpack.webp",
+    "art": "img/siegelings/shellpack.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": null,
@@ -923,7 +923,7 @@
     "status": "prepped"
   },
   "shellshock": {
-    "art": "swarm/art/shellshock.webp",
+    "art": "img/siegelings/shellshock.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": null,
@@ -936,7 +936,7 @@
     "status": "prepped"
   },
   "simicircuit": {
-    "art": "swarm/art/simicircuit.webp",
+    "art": "img/siegelings/simicircuit.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": "monkwatt",
@@ -947,7 +947,7 @@
     "status": "prepped"
   },
   "skydon": {
-    "art": "swarm/art/skydon.webp",
+    "art": "img/siegelings/skydon.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": null,
@@ -960,7 +960,7 @@
     "status": "prepped"
   },
   "sleaf": {
-    "art": "swarm/art/sleaf.webp",
+    "art": "img/siegelings/sleaf.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": null,
@@ -971,7 +971,7 @@
     "status": "prepped"
   },
   "sleafwyrm": {
-    "art": "swarm/art/sleafwyrm.webp",
+    "art": "img/siegelings/sleafwyrm.webp",
     "bodyPlan": "winged_biped",
     "element": "Earth",
     "evolvesFrom": "sleaf",
@@ -984,7 +984,7 @@
     "status": "prepped"
   },
   "solgator": {
-    "art": "swarm/art/solgator.webp",
+    "art": "img/siegelings/solgator.webp",
     "bodyPlan": "biped_tail",
     "element": "Fire",
     "evolvesFrom": "raydile",
@@ -997,7 +997,7 @@
     "status": "prepped"
   },
   "spookweed": {
-    "art": "swarm/art/spookweed.webp",
+    "art": "img/siegelings/spookweed.webp",
     "bodyPlan": "biped",
     "element": "Undead",
     "evolvesFrom": null,
@@ -1008,7 +1008,7 @@
     "status": "prepped"
   },
   "spoutyl": {
-    "art": "swarm/art/spoutyl.webp",
+    "art": "img/siegelings/spoutyl.webp",
     "bodyPlan": "biped",
     "element": "Water",
     "evolvesFrom": null,
@@ -1019,7 +1019,7 @@
     "status": "prepped"
   },
   "squirebud": {
-    "art": "swarm/art/squirebud.webp",
+    "art": "img/siegelings/squirebud.webp",
     "bodyPlan": "biped",
     "element": "Earth",
     "evolvesFrom": null,
@@ -1030,7 +1030,7 @@
     "status": "prepped"
   },
   "staticap": {
-    "art": "swarm/art/staticap.webp",
+    "art": "img/siegelings/staticap.webp",
     "bodyPlan": "biped",
     "element": "Lightning",
     "evolvesFrom": null,
@@ -1041,7 +1041,7 @@
     "status": "prepped"
   },
   "strikehawk": {
-    "art": "swarm/art/strikehawk.webp",
+    "art": "img/siegelings/strikehawk.webp",
     "bodyPlan": "winged_biped",
     "element": "Wind",
     "evolvesFrom": "shellshock",
@@ -1054,7 +1054,7 @@
     "status": "prepped"
   },
   "sundile": {
-    "art": "swarm/art/sundile.webp",
+    "art": "img/siegelings/sundile.webp",
     "bodyPlan": "biped",
     "element": "Fire",
     "evolvesFrom": null,
@@ -1067,7 +1067,7 @@
     "status": "prepped"
   },
   "torqlander": {
-    "art": "swarm/art/torqlander.webp",
+    "art": "img/siegelings/torqlander.webp",
     "bodyPlan": "winged_biped",
     "element": "Water",
     "evolvesFrom": "shellpack",
@@ -1080,7 +1080,7 @@
     "status": "prepped"
   },
   "toxsleaf": {
-    "art": "swarm/art/toxsleaf.webp",
+    "art": "img/siegelings/toxsleaf.webp",
     "bodyPlan": "biped",
     "element": "Poison",
     "evolvesFrom": null,
@@ -1091,7 +1091,7 @@
     "status": "prepped"
   },
   "voidmaw": {
-    "art": "swarm/art/voidmaw.webp",
+    "art": "img/siegelings/voidmaw.webp",
     "bodyPlan": "biped",
     "element": "Shadow",
     "evolvesFrom": "Voiboy",

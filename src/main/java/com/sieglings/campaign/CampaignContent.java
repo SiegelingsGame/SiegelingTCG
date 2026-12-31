@@ -140,11 +140,11 @@ public final class CampaignContent {
     public static final int ELDER_TRIAL_STEPS = ELDER_TRIAL_LANDS.size() * 2;
     /** Elder Knights fight a level above the Outer Knights. */
     public static final int ELDER_KNIGHT_LEVEL = 6;
-    /** The Iternity card's name (the Neutral Legendary in the game's data, art /swarm/art/iternity.webp). The client's
+    /** The Iternity card's name (the Neutral Legendary in the game's data, art /img/siegelings/iternity.webp). The client's
      *  copy is CampaignStory.ACT2.iternity; change both together. */
     public static final String ITERNITY_NAME = "Iternity";
     /** Iternity's art in the game's data (a cut-out). Also used when the catalog has no Iternity card and a stand-in fights. */
-    public static final String ITERNITY_ART = "/swarm/art/iternity.webp";
+    public static final String ITERNITY_ART = "/img/siegelings/iternity.webp";
     /** The catalog card id used for the Iternity fight when the live catalog has it; otherwise a stand-in Legendary is renamed. */
     public static final String ITERNITY_ID = "iternity";
 

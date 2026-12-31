@@ -50,7 +50,7 @@
     knights: [stage('pyla'), stage('tweeg'), stage('glacia'), stage('ser-airek')],
     squire: stage('squire-bob'),
     // The four starters' card art (transparent).
-    siegelings: ['sundile', 'cacty', 'fawny', 'breezee'].map(function (id) { return '/swarm/art/' + id + '.webp'; })
+    siegelings: ['sundile', 'cacty', 'fawny', 'breezee'].map(function (id) { return '/img/siegelings/' + id + '.webp'; })
   };
   // stage: who stands on the platform for this line ('maddi' | 'knights' |
   // 'siegelings' | 'bob' | 'bond'), or 'paper' for a beat of the paper cutscene.
@@ -973,7 +973,7 @@
    *  the start and campaign.css moves them per beat from #screenStart[data-prologue]. */
   function paperHtml(opts) {
     var story = !!(opts && opts.starters);
-    var cast = story ? opts.starters.map(function (s) { return { id: s.id, el: String(s.element || '').toUpperCase(), src: '/swarm/art/' + s.id + '.webp' }; })
+    var cast = story ? opts.starters.map(function (s) { return { id: s.id, el: String(s.element || '').toUpperCase(), src: '/img/siegelings/' + s.id + '.webp' }; })
       : ART.siegelings.map(function (src) { return { id: '', src: src }; });
     var critters = [[46, -30], [56, 40], [66, -70], [76, 10]];
     var html = '<div class="cm-paper' + (story ? ' pp-story pp-meadow pp-raiders pp-cages pp-knights' : '') + '" aria-hidden="true">' +

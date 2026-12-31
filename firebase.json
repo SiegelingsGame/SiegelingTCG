@@ -90,6 +90,13 @@
         ]
       }
     ],
+    "redirects": [
+      {
+        "source": "/swarm/art/:file",
+        "destination": "/img/siegelings/:file",
+        "type": 301
+      }
+    ],
     "rewrites": [
       {
         "source": "/landing",

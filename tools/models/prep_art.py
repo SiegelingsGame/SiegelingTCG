@@ -29,7 +29,9 @@ from collections import deque
 from PIL import Image, ImageChops, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-SWARM = os.path.join(ROOT, 'src', 'main', 'resources', 'static', 'swarm')
+STATIC = os.path.join(ROOT, 'src', 'main', 'resources', 'static')
+SWARM = os.path.join(STATIC, 'swarm')
+ART = 'img/siegelings/'  # shared with Campaign; the bundle's records say art/<id>.webp
 OUT = os.path.join(ROOT, 'tools', 'models', 'work')
 REGISTRY = os.path.join(ROOT, 'tools', 'models', 'registry.json')
 SIZE = 1024
@@ -146,9 +148,10 @@ def main():
     for cid, rec in sorted(found.items()):
         if only and cid not in only:
             continue
-        art = os.path.join(SWARM, rec['art'])
+        art_path = ART + os.path.basename(rec['art'])
+        art = os.path.join(STATIC, art_path)
         if not os.path.exists(art):
-            print('skip %s: missing %s' % (cid, rec['art']))
+            print('skip %s: missing %s' % (cid, art_path))
             continue
         prep_image(art, os.path.join(OUT, cid))
         row = registry.get(cid, {})
@@ -156,7 +159,7 @@ def main():
         row.setdefault('bodyPlan', 'winged_biped' if rec.get('flying') else 'biped')
         row.setdefault('status', 'prepped')  # prepped -> generated -> rigged -> shipped
         row.setdefault('notes', '')
-        row['art'] = 'swarm/' + rec['art']
+        row['art'] = art_path
         row['flags'] = [f for f in ('flying', 'crawling') if rec.get(f)]
         row['element'] = rec.get('element')
         row['rarity'] = rec.get('rarity')

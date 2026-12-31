@@ -12,7 +12,7 @@ same GLBs can later go into the Collection card sheet, Siege and the Battle
 Table.
 
 ```
- swarm/art/<id>.webp ─▶ 1 prep_art.py ─▶ work/<id>/input.png
+ img/siegelings/<id>.webp ─▶ 1 prep_art.py ─▶ work/<id>/input.png
                                               │
                         2 image→3D (GPU) ◀────┘   Hunyuan3D-2 (default) / TRELLIS
                                 │
