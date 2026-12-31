@@ -180,6 +180,34 @@
         return gs && gs.currentPhase === 'SETUP' && gs.activeSide !== 'ENEMY' ? 'mine' : 'all';
     }
 
+    // The phone hand is one or two shallow fans in the column above the dock:
+    // whole cards, as large as the box allows, closing up when it is narrow.
+    function layoutPhoneHand(hand) {
+        var row = document.getElementById('playerHand');
+        if (!row || !hand || document.body.classList.contains('arena-table-battle')) return;
+        var box = hand.getBoundingClientRect();
+        if (box.width < 100 || box.height < 100) return;
+        var cards = row.querySelectorAll('.hand-card');
+        var n = Math.max(1, cards.length);
+        var cols = n > 3 ? Math.ceil(n / 2) : n;
+        // Always sized for two rows, so cards keep their size as the hand empties.
+        var w = Math.floor(Math.min((box.height - 14) / 2 / 1.4, box.width / 2.9));
+        var step = cols > 1 ? Math.min(w + 4, Math.floor((box.width - 8 - w) / (cols - 1))) : w;
+        var root = document.documentElement.style;
+        root.setProperty('--atp-card-w', w + 'px');
+        root.setProperty('--atp-step', step + 'px');
+        root.setProperty('--atp-cols', String(cols));
+        Array.prototype.forEach.call(cards, function (card, i) {
+            var inRow = i < cols ? cols : n - cols;
+            var off = i % cols - (inRow - 1) / 2;
+            card.style.setProperty('--atp-rot', (off * 1.5).toFixed(2) + 'deg');
+            card.style.setProperty('--atp-dip', (off * off * 1.2).toFixed(1) + 'px');
+            // A shorter second row is centred under the first.
+            card.style.setProperty('--atp-x', ((cols - inRow) * step / 2).toFixed(1) + 'px');
+            card.style.setProperty('--atp-z', String(i + 1));
+        });
+    }
+
     function layout(force) {
         if (!active()) return;
         var field = document.getElementById('boardArea');
@@ -203,32 +231,40 @@
         root.style.setProperty('--arena-table-plate-width', plateW + 'px');
         root.style.setProperty('--arena-table-preview-width', previewW + 'px');
 
-        // On a phone the card must also fit between the HUD and the dock.
-        var cardW = phone ? Math.min(150, Math.floor((vh - 178) / 1.4)) : previewW * 0.46;
+        // On a phone the pop-up is a slim column left of the table.
+        var cardW = phone ? Math.min(150, Math.max(118, vw * 0.19) - 16) : previewW * 0.46;
         root.style.setProperty('--desktop-preview-card-width', Math.round(cardW) + 'px');
         root.style.setProperty('--desktop-preview-card-max-height', Math.round(cardW * 1.4) + 'px');
         // The hand row scales its own cards, so measure where it really starts.
         var hand = document.getElementById('desktopHandSection');
         var handTop = hand && hand.getClientRects().length ? hand.getBoundingClientRect().top : 0;
         var top = 78, bottom = (handTop > vh * 0.4 ? handTop : vh - dockH - handH - 12) - 14;
-        if (phone) {
-            // The hand strip empties in battle, so the table takes its room too.
-            var inBattle = document.body.classList.contains('arena-table-battle');
-            top = 42;
-            bottom = inBattle ? vh - 12 : (handTop > vh * 0.4 ? handTop : vh - 84) - 8;
-        }
         var pivotY = Math.round(vh * 0.42), persp = Math.round((phone ? 1000 * vh / 390 : 1500 * vh / 900));
+        // The phone table stands between the pop-up's column and the hand's, and
+        // stays put in battle, when the moves take the hand's place.
+        var midX = vw / 2, maxW = vw - 40;
+        if (phone) {
+            layoutPhoneHand(hand);
+            var dock = document.querySelector('.arena-fab-dock');
+            var x1 = (dock && dock.getClientRects().length && dock.getBoundingClientRect().left > vw * 0.4
+                ? dock.getBoundingClientRect().left : vw * 0.63) - 12;
+            var x0 = Math.min(176, Math.max(118, vw * 0.19)) + 20;
+            top = 42;
+            bottom = vh - 10;
+            midX = (x0 + x1) / 2;
+            maxW = x1 - x0;
+        }
         var v = currentView();
         var tilt = Math.max(0, TILT[v] + tiltAdj);
         // "My side" keeps the enemy front row in sight, like looking up from your seat.
-        var y0 = v === 'mine' ? -FIELD_H * 0.11 : -FIELD_H / 2 - 12;
+        var y0 = v === 'mine' ? -FIELD_H * (phone ? 0.05 : 0.11) : -FIELD_H / 2 - 12;
         var y1 = FIELD_H / 2 + 12;
         if (v === 'all' && view === 'auto') {
             var span = actionSpan(field);
             if (span) { y0 = span[0]; y1 = span[1]; }
         }
-        var f = fit(y0, y1, tilt, top, bottom, phone ? vw - 2 * 190 : vw - 40, pivotY, persp);
-        var key = [phone, vw, vh, v, tilt, Math.round(bottom), Math.round(y0), Math.round(y1)].join(':');
+        var f = fit(y0, y1, tilt, top, bottom, maxW, pivotY, persp);
+        var key = [phone, vw, vh, v, tilt, Math.round(midX), Math.round(maxW), Math.round(bottom), Math.round(y0), Math.round(y1)].join(':');
         if (!force && key === lastFrame) return;
         var first = !lastFrame;
         lastFrame = key;
@@ -241,7 +277,7 @@
         if (!phone) field.style.setProperty('--desktop-board-height-ratio', '1.38');
         field.style.width = FIELD_W + 'px';
         field.style.height = FIELD_H + 'px';
-        field.style.left = Math.round(vw / 2 - FIELD_W / 2) + 'px';
+        field.style.left = Math.round(midX - FIELD_W / 2) + 'px';
         field.style.top = Math.round(pivotY - FIELD_H / 2) + 'px';
         field.style.transform = 'perspective(' + persp + 'px) scale(' + f.z.toFixed(4) + ') rotateX(' + tilt
             + 'deg) translateY(' + (-f.cy).toFixed(1) + 'px)';
@@ -258,7 +294,7 @@
         ['width', 'height', 'left', 'top', 'transform'].forEach(function (p) { field.style[p] = ''; });
         ['--desktop-board-max-width', '--desktop-board-height-offset', '--desktop-board-height-ratio']
             .forEach(function (p) { field.style.removeProperty(p); });
-        ['--arena-table-hand-width', '--arena-table-plate-width', '--arena-table-preview-width']
+        ['--atp-card-w', '--atp-step', '--atp-cols', '--arena-table-hand-width', '--arena-table-plate-width', '--arena-table-preview-width']
             .forEach(function (p) { document.documentElement.style.removeProperty(p); });
         lastFrame = '';
     }
