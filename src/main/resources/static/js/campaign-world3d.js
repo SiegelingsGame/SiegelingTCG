@@ -2542,8 +2542,10 @@
       // Build in the corners of the marker cell; keep all four possible road exits open.
       var n=token==='T'||token==='U'?2:1;
       for (var i=0;i<n;i++) {
-        var dx=i===0?-2.35:.92;
-        this._house({id:'atlas-'+token+'-'+i,x:x+dx,z:z-2.35,w:1.43,d:1.43,wallH:1.35,theme:theme});
+        // Collision is by whole tiles and the cell is five across: a pair of small houses on its two corner tiles leaves
+        // the three between them, and the cross street below them, to walk (two wide ones left a single tile, on the avenue itself in most towns).
+        var dx=i===0?-2.47:1.52;
+        this._house({id:'atlas-'+token+'-'+i,x:x+dx,z:z-2.47,w:.95,d:.95,wallH:1.6,theme:theme});
         this._popOnly.push(this.buildings.pop());
       }
       return;
@@ -2551,7 +2553,7 @@
     var C=root.CampaignCity, id=this.L.cityId;
     if (C && token!=='K' && token!=='S') {
       var P=new C.Card();
-      if (token==='B') { C.burrow(P,id,x+1.63,z-1.4); this._solidRect(x+1.0,z-2,x+2.5,z-.89); } else C.waypoint(P,id,x+1.45,z-1.30);
+      if (token==='B') { C.burrow(P,id,x+1.63,z-1.4); this._solidRect(x+1.0,z-2,x+2.5,z-.89); } else C.waypoint(P,id,x+1.45,z-1.72);   // on the tile row clear of the street through the cell
       P.mesh(this.scene).name='town-stop'; return;
     }
     var kit=new KitMesh();
@@ -4022,7 +4024,7 @@
       paths.forEach(function (pt) { pbest = Math.min(pbest, segDist(px, py, pt[0], pt[1])); });
       for (var qi = 0; qi < ex.ponds.length; qi++) if (Math.hypot(px - ex.ponds[qi][0], py - ex.ponds[qi][1] ) < ex.ponds[qi][2] + wob * 0.5) return 'water';
       if (area.atlas && area.atlas.avenue) for (var ai = 1; ai < area.atlas.avenue.length; ai++) if (segDist(px, py, area.atlas.avenue[ai - 1], area.atlas.avenue[ai]) <= 85) return 'plaza';
-      if (best <= (area.atlas ? 45 : 30)) return city ? 'plaza' : 'road';
+      if (best <= (area.atlas ? 45 : area.planned ? area.planned.paving : 30)) return city ? 'plaza' : 'road';
       if (city) { if (pbest <= 22) return 'walk'; }
       else if (best <= 52 || pbest <= 24 || spurs.some(function (s) { return segDist(px, py, s[0], s[1]) <= 34; })) return 'road';
       for (qi = 0; qi < ex.farms.length; qi++) { var fm = ex.farms[qi]; if (px > fm[0] && px < fm[0] + fm[2] && py > fm[1] && py < fm[1] + fm[3]) return 'sand'; }
@@ -4165,6 +4167,8 @@
       function free(x, z) {
         var k = self.kinds[Math.floor(z) * W + Math.floor(x)];
         if (self.isBlocked(x, z, 0.35) || k === 'plaza' || k === 'road' || k === 'walk' || onSquare(x * S, z * S, 0.4)) return false;
+        // In a town laid out by hand nothing is dropped beside a street: its verges are part of the way through.
+        if ((area.village || area.planned) && roadD(x * S, z * S) < 62) return false;
         // rocks and bushes keep a step clear of every walkway and doorway, so nothing sits in a path
         for (var pi = 0; pi < paths.length; pi++) if (segDist(x * S, z * S, paths[pi][0], paths[pi][1]) < S * 1.3) return false;
         return !aactors.some(function (a) { return a.doorway && Math.hypot(a.x - x * S, a.y - z * S) < S * 2; });
@@ -4224,6 +4228,7 @@
     // street trees and lamps along the roads of towns, kept clear of buildings and doorways
     var props = area.props || [], actors = area.actors || [], placed = [];
     function clear(px, py, pad) {
+      if (area.village && roadD(px, py) < 60) return false;   // a hamlet's lanes are narrow enough without a trunk in them
       if ((area.homes || []).some(function (h) { return Math.abs(h.x - px) < 34 && py > h.y - 10 && py < h.y + 62; })) return false;   // a home's front step
       var i, p;
       var way = area.atlas && area.atlas.avenue;   // the high street stays clear from kerb to kerb
@@ -4256,12 +4261,13 @@
             var cx = a[0] + (b[0] - a[0]) * d / len, cy = a[1] + (b[1] - a[1]) * d / len;
             if (Math.hypot(cx - circus.x, cy - circus.y) < circus.r + 70) continue;
             if (k2 % 2) {
-              var ls = (k2 >> 1) % 2 ? 1 : -1, lx = cx + nx * 50 * ls, ly = cy + ny * 50 * ls;
+              var wide = area.planned ? area.planned.paving - 30 : 0;   // a planned town's wider paving pushes its kerbside trees and lamps out with it
+              var ls = (k2 >> 1) % 2 ? 1 : -1, lx = cx + nx * (50 + wide) * ls, ly = cy + ny * (50 + wide) * ls;
               if (clear(lx, ly, 10) && onGround(lx, ly)) { lamps2.push([lx / S, ly / S]); placed.push([lx, ly]); }
               continue;
             }
             [-1, 1].forEach(function (side) {
-              var tx = cx + nx * 66 * side, ty = cy + ny * 66 * side;
+              var tx = cx + nx * (66 + (area.planned ? area.planned.paving - 30 : 0)) * side, ty = cy + ny * (66 + (area.planned ? area.planned.paving - 30 : 0)) * side;
               if (clear(tx, ty, 24) && onGround(tx, ty)) { trees.push([tx / S, ty / S, 1.9]); placed.push([tx, ty]); }
             });
           }

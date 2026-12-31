@@ -147,6 +147,8 @@
     town.blocks.forEach(b => window.CampaignHomes.terrace(-1.9, 1.95, b.seed).forEach(h => add(Math.round(b.x + h.door * 40), b.y, b)));
     // The houses that stand alone on a lot without a trade (describeAtlas). In 3D they sit on whole tiles, door right of the middle.
     ATLAS[id].lots.forEach(([r, c], i) => { if (i && i !== 3 && !cityLots[id].some(([y, x]) => y === r && x === c)) { const [x, y] = atlasCenter(r, c); add(x + 40, y + 60); } });
+    // A lot house with another lot at its feet (Venomfen's stands over the fountain garden) has no step to stand on.
+    list.forEach(h => { if (h.free && ATLAS[id].lots.some(([r, c]) => { const [x, y] = atlasCenter(r, c); return Math.abs(x - h.x) < 120 && y - h.y > 60 && y - h.y < 240; }) && !town.blocks.some(b => b.y === h.y)) h.free = false; });
     return (streets[id] = list.filter(h => h.free));
   }
   /** The high street: the way from the gate to the seal, paved wide. */
@@ -325,6 +327,7 @@
     const [gx,gy] = pins.G, [cx,cy] = pins.C, tx = pins.D[0] + templeShift, ty = pins.D[1];
     roads.push([pins.G,[gx,gy+99]]);
     const town = townOf(id), avenue = highStreet(grid, pins);
+    const fronts = homesOf(id);
     const rallied = (run.ralliedLandIds || []).includes(id);
     const [kdx,kdy] = knightAt || [id==='fire'||id==='wind'?-60:60, id==='earth'||id==='wind'?-44:40];
     const actors = [...cityDoors(run), trainer(gx,gy+59,'The Wildlands','woods',{portal:true,atlasExit:true}),
@@ -382,7 +385,9 @@
       // Nothing tall stands over the seal, between it and the landmark, or in front of an Elder temple's door.
       // Most blocks keep a tree in the yard behind their homes, inside the footprint Bob already walks round.
       trees: trees.filter(t => !town.blocks.some(b => Math.abs(t[0]-b.x) < 112 && t[1] > b.y-112 && t[1] < b.y+34) && !(window.CampaignCity && window.CampaignCity.coversSquare((t[0]-cx)/40, (t[1]-cy)/40)) &&
-        !(ELDER_ATLAS[id] && Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230))
+        !(ELDER_ATLAS[id] && Math.abs(t[0]-tx)<70 && t[1]>ty && t[1]<ty+230) &&
+        // and none on the step of a door that opens
+        !fronts.some(h => Math.abs(t[0]-h.x) < 64 && t[1] > h.y-20 && t[1] < h.y+110))
         .concat(town.blocks.filter(b => b.seed % 4).map(b => [b.x + (b.seed % 2 ? 46 : -46), b.y - 74, .66 + b.seed % 3 * .1])) };
   }
 
@@ -482,11 +487,11 @@
   }
 
   const SANCTUARY_TOWNSFOLK = [
-    citizen('courier', 77, .6, [[1004, 1560], [1004, 1260], [420, 1260, .9], [420, 900], [800, 900, .6], [1004, 900]]),
-    citizen('merchant', 53, 1.2, [[1280, 900], [1660, 900], [1660, 520, 1.8], [1076, 520, 1.1], [1076, 690]]),
+    citizen('courier', 77, .6, [[1010, 1560], [1010, 1260], [460, 1260, .9], [460, 900], [800, 900, .6], [1010, 900]]),
+    citizen('merchant', 53, 1.2, [[1280, 900], [1620, 900], [1620, 540, 1.8], [1076, 540, 1.1], [1076, 690]]),
     citizen('guard', 59, 1.1, [[1004, 1538], [1004, 1624, 1.5], [1077, 1624], [1077, 1538, .8]]),
-    citizen('courier', 64, 2.3, [[1660, 1260], [1076, 1260, 1.2], [1076, 1120], [1330, 1120, .7], [1660, 1120]]),
-    citizen('merchant', 48, 3.1, [[160, 900], [420, 900, 1.4], [420, 520], [760, 520, 1.6], [420, 520], [160, 520]])
+    citizen('courier', 64, 2.3, [[1620, 1260], [1076, 1260, 1.2], [1076, 1120], [1330, 1120, .7], [1620, 1120]]),
+    citizen('merchant', 48, 3.1, [[160, 900], [460, 900, 1.4], [460, 540], [760, 540, 1.6], [460, 540], [160, 540]])
   ];
 
   // Where a SiegeKnight runs an errand out on the streets of Sanctuary City after the opening (run.cityKnights): Ser
@@ -512,7 +517,7 @@
       : next === 'TRAINING' ? 'Training · caves ' + (story.trainingCaves || 0) + '/' + (story.trainingCavesNeeded || 2)
       : next === 'CEREMONY' ? 'Your knighting awaits'
       : 'Outer trial ' + ((story.outerTrials || 0) + 1) + '/4 · ' + (trial ? trial.knight || trial.element : '') + ' · ' + (next === 'SIEGE' ? 'Siege' : 'Arena');
-    const list = [trainer(1310, 990, name, 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
+    const list = [trainer(1300, 1010, name, 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
     if (next === 'CEREMONY') list.push(trainer(1040, 444, 'The Knighting', 'ceremony', { doorway: true, sub: 'Sanctuary Arena · Act 1 finale' }));
     return list;
   }
@@ -534,7 +539,7 @@
       : next === 'HUNT' ? 'Go after ' + (act2.cosmosis || 'Cosmosis')
       : next === 'COSMOSIS' ? 'Meet at the Arena tonight'
       : next === 'DONE' ? (act2.iternalLord || 'Iternal Lord') + ' · Act 2 complete' : 'Elder Trials · ' + Math.floor(done / 2) + '/' + (steps / 2);
-    const list = [trainer(1310, 990, outer.name || 'Outer Knight', 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
+    const list = [trainer(1300, 1010, outer.name || 'Outer Knight', 'outer-knight', { knightId: outer.id, artUrl: outer.artUrl, element: outer.element, sub })];
     if (next === 'WATCH') list.push(trainer(1040, 444, 'The Bonding', 'act2-arena', { doorway: true, sub: 'Sanctuary Arena · watch' }));
     if (next === 'KNIGHT' || next === 'LEGENDARY') {
       const foe = next === 'KNIGHT' ? trial.knight || 'Elder Knight' : trial.legendary || 'Legendary';
@@ -553,27 +558,29 @@
   // ---- Sanctuary City: a walled town on a grid (map px, 40 to a tile; 52 x 44 tiles) ------------------------------------
   // Every front faces south, so streets run east-west with buildings on their north side and low things (stalls, plots,
   // the park) on their south side: nothing tall ever stands between the camera and the street Bob is walking.
-  //   Arena Row   y 520   the Arena's forecourt, the forge and the lodge
+  //   Arena Row   y 540   the Arena's forecourt, the forge and the lodge
   //   Market St   y 900   through the fountain circus; Provisions and the trader, with the market on its south side
   //   Homes Lane  y 1260  the broker, a home, and rows of houses; the park and the kitchen plots lie south of it
-  const SANC = { w: 2080, h: 1760, mid: 1040, rows: [520, 900, 1260], sides: [420, 1660], plaza: [1040, 900, 220], arena: 300 };
-  const SANCTUARY_DOORS = [null, [1230, 1218], [1440, 858], [850, 1218]];   // broker, trader, home: where each house stands (the shop is Provisions)
+  // Streets are three tiles of paving (Gate Street four), and every front stands `front` px back from its street's
+  // middle, on a tile line (the 3D houses sit on whole tiles, and Bob comes out of a door 16 px in front of it).
+  const SANC = { w: 2080, h: 1760, mid: 1040, rows: [540, 900, 1260], sides: [460, 1620], plaza: [1040, 900, 220], arena: 300, front: 60, paving: 62 };
+  const SANCTUARY_DOORS = [null, [1240, 1260 - 60], [1420, 900 - 60], [840, 1260 - 60]];   // broker, trader, home: where each house stands (the shop is Provisions)
   // The rows of plain houses: [x, the street they front]. Their front doors open (homesOf), so the order must not change.
-  const SANCTUARY_BLOCKS = [[150, 0], [330, 0], [1750, 0], [1930, 0], [150, 1], [320, 1], [1760, 1], [1930, 1], [150, 2], [320, 2], [560, 2], [1520, 2], [1760, 2], [1930, 2]]
-    .map(([x, row], n) => ({ ...prop(x, SANC.rows[row] - 42, 'block', 160, 120), rect: [-80, -80, 80, 0], seed: n * 5 + row * 3 + 2 }));
+  const SANCTUARY_BLOCKS = [[150, 0], [330, 0], [1750, 0], [1930, 0], [140, 1], [310, 1], [1770, 1], [1940, 1], [140, 2], [310, 2], [620, 2], [1460, 2], [1770, 2], [1940, 2]]
+    .map(([x, row], n) => ({ ...prop(x, SANC.rows[row] - SANC.front, 'block', 160, 120), rect: [-80, -80, 80, 0], seed: n * 5 + row * 3 + 2 }));
   // Where Bob first stands: well inside, on Gate Street. The gate's reach is 100 px, and a start within it put "The
   // Wildlands" under the very thumb that had just pressed "Enter the city".
   const SANCTUARY_START = [SANC.mid, 1400], SANCTUARY_GATE = [SANC.mid, SANC.h - 312];
 
   function sanctuary(run) {
-    const { w, h, mid, rows: [arenaRow, market, homes], sides: [west, east], plaza, arena } = SANC;
+    const { w, h, mid, rows: [arenaRow, market, homes], sides: [west, east], plaza, arena, front } = SANC;
     const gate = { ...prop(mid, h - 124, 'sanctuary-gate', 394, 180), passage: 64 };
     const knights = (run.cityKnights || []).filter(id => CITY_KNIGHT_SPOTS[id])
       .map(id => trainer(CITY_KNIGHT_SPOTS[id][0], CITY_KNIGHT_SPOTS[id][1], CITY_KNIGHT_SPOTS[id][2], 'city-knight', { person: id }));
     const thing = (kind, x, y, r = 22) => ({ x, y, r, art: 'wayside', kind, w: 80, h: 110 });
     const doors = CampaignRooms.doors;
     return {
-      id: 'sanctuary', name: 'Sanctuary City', palette: 'city', width: w, height: h, planned: true,
+      id: 'sanctuary', name: 'Sanctuary City', palette: 'city', width: w, height: h, planned: { paving: SANC.paving },
       spawn: SANCTUARY_START, citizens: SANCTUARY_TOWNSFOLK,
       // City wall (map px): from the south gate's posts, round the sides and across the back.
       walls: { x0: 30, y0: -40, x1: w - 30, y1: h - 148, gate: [mid, 118] },
@@ -581,9 +588,9 @@
       homes: homesOf('sanctuary'),
       // The park's pond, the kitchen plots behind the houses, and the orchard by the west wall.
       land: {
-        ponds: [[560, 1452, 92]],
-        farms: [[470, 590, 300, 150], [1300, 590, 300, 150], [1330, 1340, 380, 190]],
-        orchards: [[90, 1320, 3, 3], [1790, 1330, 3, 3]]
+        ponds: [[580, 1470, 88]],
+        farms: [[500, 640, 280, 80], [1300, 640, 280, 80], [1330, 1356, 380, 180]],
+        orchards: [[90, 1350, 3, 3], [1790, 1350, 3, 3]]
       },
       actors: [
         trainer(mid, h - 105, 'The Wildlands', 'woods', { portal: true, entrance: true }),
@@ -605,24 +612,24 @@
       ],
       props: [
         prop(mid, arena, 'arena', 362, 240, true),
-        prop(doors.forge.x, arenaRow - 42, 'house', 240, 190, true),
-        prop(doors.lodge.x, arenaRow - 42, 'house', 240, 190, true),
-        prop(doors.provisions.x, market - 42, 'house', 240, 190, true),
+        prop(doors.forge.x, arenaRow - front, 'house', 240, 190, true),
+        prop(doors.lodge.x, arenaRow - front, 'house', 240, 190, true),
+        prop(doors.provisions.x, market - front, 'house', 240, 190, true),
         ...SANCTUARY_DOORS.filter(Boolean).map(([x, y]) => prop(x, y, 'house', 220, 184, true)),
         prop(plaza[0], plaza[1] + 20, 'fountain', 94, 68, true),
         gate,
         ...SANCTUARY_BLOCKS,
-        // the market, south of Market Street by Provisions
-        thing('stall', 520, 1010), thing('stall', 650, 1024), thing('stall', 772, 1006), thing('crates', 490, 1050), thing('cart', 700, 1100, 24), thing('tub', 590, 1090, 15),
+        // the market, south of Market Street by Provisions: nothing nearer a street than its green verge
+        thing('stall', 560, 1016), thing('stall', 690, 1030), thing('stall', 812, 1012), thing('crates', 546, 1090), thing('cart', 740, 1110, 24), thing('tub', 640, 1100, 15),
         // the Arena's forecourt
-        thing('standard', 880, 438, 12), thing('standard', 1200, 438, 12), thing('notice', 900, 560, 18), thing('bench', 1180, 566, 18),
+        thing('standard', 880, 440, 12), thing('standard', 1200, 440, 12), thing('notice', 900, 640, 18), thing('bench', 1180, 644, 18),
         // the forge's yard and the lodge's
-        thing('crates', 790, 470), thing('cart', 492, 470, 24), thing('standard', 1296, 474, 12), thing('crates', 1590, 470),
-        // the east side: a well where the trader's street meets the side street, and benches under the wall
-        thing('well', 1560, 1010, 26), thing('bench', 1480, 1040, 18), thing('bed', 1730, 1100, 20), thing('sig', 1350, 980, 18),
+        thing('crates', 800, 430), thing('cart', 520, 620, 24), thing('standard', 1290, 436, 12), thing('crates', 1560, 640),
+        // the east side: a well off the trader's street, and benches under the wall
+        thing('well', 1500, 1020, 26), thing('bench', 1400, 1050, 18), thing('bed', 1730, 1090, 20), thing('sig', 1330, 1010, 18),
         // the park: a pond, a picnic, benches, a bed of flowers
-        thing('picnic', 300, 1440, 30), thing('bench', 470, 1340, 18), thing('bench', 700, 1400, 18), thing('bed', 760, 1520, 20), thing('bed', 380, 1540, 20), thing('mailbox', 960, 1300, 14),
-        thing('scarecrow', 1520, 1420, 14), thing('well', 1230, 1360, 26), thing('hives', 1840, 1150, 26)
+        thing('picnic', 300, 1460, 30), thing('bench', 470, 1356, 18), thing('bench', 720, 1420, 18), thing('bed', 780, 1530, 20), thing('bed', 380, 1556, 20), thing('mailbox', 940, 1360, 14),
+        thing('scarecrow', 1520, 1440, 14), thing('well', 1230, 1370, 26), thing('hives', 1850, 1030, 26)
       ],
       // Outside the wall, either side of the road to the gate. Inside it the streets plant their own (campaign-world3d.js).
       trees: [[110, h - 60], [300, h - 30], [520, h - 70], [760, h - 40], [1320, h - 40], [1560, h - 70], [1780, h - 30], [1970, h - 60]]

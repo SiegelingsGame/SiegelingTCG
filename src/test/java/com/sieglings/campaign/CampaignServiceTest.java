@@ -279,7 +279,20 @@ class CampaignServiceTest {
             campaign.visitRoom(run.token, null);
             assertNull(run.interior);
         }
-        for (String bad : List.of("fire-house-0", "fire-house-100", "fire-house-", "nowhere-house-1", "wildlands-house-3")) assertNull(CampaignPlaces.room(bad), bad);
+        // a hamlet's houses open off the hamlet, and leaving one is back in the hamlet
+        campaign.setArea(run.token, "wildlands");
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "dewmoor-house-2"));
+        campaign.visitRoom(run.token, "dewmoor");
+        assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "windrow-house-2"));
+        campaign.visitRoom(run.token, "dewmoor-house-2");
+        assertEquals("dewmoor-house-2", run.interior);
+        assertThrows(IllegalArgumentException.class, () -> campaign.useVillagePoint(run.token, "save"));
+        campaign.runView(run);
+        campaign.visitRoom(run.token, null);
+        assertEquals("dewmoor", run.interior);
+        campaign.visitRoom(run.token, null);
+        assertNull(run.interior);
+        for (String bad : List.of("fire-house-0", "fire-house-100", "fire-house-", "nowhere-house-1", "wildlands-house-3", "dewmoor-house-7")) assertNull(CampaignPlaces.room(bad), bad);
         campaign.enterLand(run.token, "fire");
         assertThrows(IllegalArgumentException.class, () -> campaign.visitRoom(run.token, "ice-house-1"));
     }
