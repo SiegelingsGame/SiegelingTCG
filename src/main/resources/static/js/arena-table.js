@@ -21,10 +21,11 @@
     var PREVIEW_LINGER = 700;
     // The board is laid out at this fixed size and then scaled, so card text
     // and notch geometry are identical on every screen.
-    var DESK_FIELD = { w: 760, h: 1500, tilt: { all: 42, mine: 34 } };
+    var DESK_FIELD = { w: 760, h: 1500, tilt: { all: 42, mine: 34, theirs: 30, top: 0 } };
     // A sideways phone has a third of the height, so its table is squatter:
     // the same grid on a mat that hugs it, leaned less to keep rows tappable.
-    var PHONE_FIELD = { w: 400, h: 850, tilt: { all: 34, mine: 28 } };
+    var PHONE_FIELD = { w: 400, h: 850, tilt: { all: 26, mine: 28, theirs: 22, top: 0 } };
+    var VIEWS = ['mine', 'theirs', 'all', 'top', 'auto'];
     var FIELD_W = DESK_FIELD.w;
     var FIELD_H = DESK_FIELD.h;
     var TILT = DESK_FIELD.tilt;
@@ -175,12 +176,17 @@
     }
 
     function currentView() {
-        // A spell or trap aimed at the enemy needs their whole board, whatever
-        // the camera is set to: "My side" leaves their back rows off screen.
-        if (document.querySelector('#enemyGrid .board-cell.targetable')) return 'all';
-        if (view !== 'auto') return view;
+        if (view === 'top' || view === 'all') return view;
         var gs = state();
-        return gs && gs.currentPhase === 'SETUP' && gs.activeSide !== 'ENEMY' ? 'mine' : 'all';
+        var setup = Boolean(gs && gs.currentPhase === 'SETUP');
+        var v = view !== 'auto' ? view : setup && gs.activeSide !== 'ENEMY' ? 'mine' : 'all';
+        // Whatever is being aimed at has to be on screen, whichever side the
+        // camera is on: each side view leaves the other's back rows out.
+        var foe = document.querySelector('#enemyGrid .board-cell.targetable');
+        var own = document.querySelector('#playerGrid .board-cell.targetable');
+        if (foe && v === 'mine') return own || !setup ? 'all' : 'theirs';
+        if (own && v === 'theirs') return 'all';
+        return v;
     }
 
     // The phone hand is one or two shallow fans in the column above the dock:
@@ -251,7 +257,10 @@
             var dock = document.querySelector('.arena-fab-dock');
             var x1 = (dock && dock.getClientRects().length && dock.getBoundingClientRect().left > vw * 0.4
                 ? dock.getBoundingClientRect().left : vw * 0.63) - 12;
-            var x0 = Math.min(176, Math.max(118, vw * 0.19)) + 20;
+            // The camera panel already stands clear of the notch.
+            var cam = ensureCamPanel();
+            var safeL = cam.getClientRects().length ? cam.getBoundingClientRect().left : 8;
+            var x0 = safeL + Math.min(176, Math.max(118, vw * 0.19)) - 6;
             top = 42;
             bottom = vh - 10;
             midX = (x0 + x1) / 2;
@@ -260,13 +269,29 @@
         var v = currentView();
         var tilt = Math.max(0, TILT[v] + tiltAdj);
         // "My side" keeps the enemy front row in sight, like looking up from your seat.
-        var y0 = v === 'mine' ? -FIELD_H * (phone ? 0.05 : 0.11) : -FIELD_H / 2 - 12;
-        var y1 = FIELD_H / 2 + 12;
+        // "Enemy side" is the same slice from their edge.
+        var peek = FIELD_H * (phone ? 0.05 : 0.11);
+        var y0 = v === 'mine' ? -peek : -FIELD_H / 2 - 12;
+        var y1 = v === 'theirs' ? peek : FIELD_H / 2 + 12;
         if (v === 'all' && view === 'auto') {
             var span = actionSpan(field);
-            if (span) { y0 = span[0]; y1 = span[1]; }
+            // A phone keeps the enemy's back row in view even while it is empty.
+            if (span) { y0 = phone ? y0 : span[0]; y1 = span[1]; }
         }
-        var f = fit(y0, y1, tilt, top, bottom, maxW, pivotY, persp);
+        // "Top down" lays the table on its side, enemy left and you right as in
+        // the bar above. Turning the whole field keeps every link and socket
+        // where it was; arena-table.css stands the card faces back up.
+        var side = v === 'top';
+        document.body.classList.toggle('arena-table-top', side);
+        var f;
+        if (side) {
+            tilt = 0;
+            if (phone) { x0 = safeL; midX = (x0 + x1) / 2; maxW = x1 - x0; top = 80; }
+            pivotY = Math.round((top + bottom) / 2);
+            f = { z: Math.min(maxW / (FIELD_H + 12), (bottom - top) / (FIELD_W + 12)), cy: 0 };
+        } else {
+            f = fit(y0, y1, tilt, top, bottom, maxW, pivotY, persp);
+        }
         var key = [phone, vw, vh, v, tilt, Math.round(midX), Math.round(maxW), Math.round(bottom), Math.round(y0), Math.round(y1)].join(':');
         if (!force && key === lastFrame) return;
         var first = !lastFrame;
@@ -282,8 +307,8 @@
         field.style.height = FIELD_H + 'px';
         field.style.left = Math.round(midX - FIELD_W / 2) + 'px';
         field.style.top = Math.round(pivotY - FIELD_H / 2) + 'px';
-        field.style.transform = 'perspective(' + persp + 'px) scale(' + f.z.toFixed(4) + ') rotateX(' + tilt
-            + 'deg) translateY(' + (-f.cy).toFixed(1) + 'px)';
+        field.style.transform = 'perspective(' + persp + 'px) scale3d(' + [f.z, f.z, f.z].map(function (n) { return n.toFixed(4); }).join(',') + ') rotateX(' + tilt
+            + 'deg) rotateZ(' + (side ? -90 : 0) + 'deg) translateY(' + (-f.cy).toFixed(1) + 'px)';
         if (first) {
             void field.offsetWidth;
             window.requestAnimationFrame(function () { document.body.classList.remove('arena-table-no-anim'); });
@@ -299,6 +324,7 @@
             .forEach(function (p) { field.style.removeProperty(p); });
         ['--atp-card-w', '--atp-step', '--atp-cols', '--arena-table-hand-width', '--arena-table-plate-width', '--arena-table-preview-width']
             .forEach(function (p) { document.documentElement.style.removeProperty(p); });
+        document.body.classList.remove('arena-table-top');
         lastFrame = '';
     }
 
@@ -309,7 +335,9 @@
         camPanel.setAttribute('role', 'group');
         camPanel.setAttribute('aria-label', 'Table camera');
         camPanel.innerHTML = '<button type="button" data-view="mine">My side</button>'
+            + '<button type="button" data-view="theirs">Enemy side</button>'
             + '<button type="button" data-view="all">Whole table</button>'
+            + '<button type="button" data-view="top">Top down</button>'
             + '<button type="button" data-view="auto">Auto</button>'
             + '<label>Angle <output></output><input type="range" min="-24" max="12" step="1" aria-label="Table angle"></label>';
         camPanel.addEventListener('click', function (e) {
@@ -531,7 +559,7 @@
 
     if (/[?&]table=1(?:&|$)/.test(window.location.search)) writeStore(PHONE_KEY, 'on');
     tiltAdj = Math.max(-24, Math.min(12, Number(readStore(TILT_KEY)) || 0));
-    view = ['mine', 'all', 'auto'].indexOf(readStore(VIEW_KEY)) >= 0 ? readStore(VIEW_KEY) : 'auto';
+    view = VIEWS.indexOf(readStore(VIEW_KEY)) >= 0 ? readStore(VIEW_KEY) : 'auto';
     try {
         var saved = JSON.parse(readStore(PREVIEW_KEY) || 'null');
         if (saved && isFinite(saved.x) && isFinite(saved.y)) previewPos = { x: Number(saved.x), y: Number(saved.y) };
