@@ -1,12 +1,14 @@
 // Serve src/main/resources/static locally, then run with CAMPAIGN_TEST_URL and Playwright.
 // Sanctuary City and the twelve hamlets as places with streets: every door, shop, keeper, fire and waystone can be walked
 // to from the gate in both views, the streets are clear from end to end, doors keep their distance from one another, and
-// a position saved on an older, smaller map never leaves Bob inside a house.
+// a position saved on an older, smaller map never leaves Bob inside a house. Streets are wide enough for two to pass,
+// no house or tree stands in one, every doorstep has room on it, and every house that has a door has a room behind it.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.env.CAMPAIGN_TEST_URL || 'http://127.0.0.1:8789';
 const ROOMS = ['provisions', 'forge', 'lodge'].map(id => ({ id, area: 'sanctuary', name: id }))
   .concat(['broker', 'trader', 'home'].map(kind => ({ id: 'sanctuary-' + kind, area: 'sanctuary', kind, name: kind })));
+const REALMS = ['fire', 'ice', 'wind', 'earth', 'water', 'metal', 'electric', 'poison', 'light', 'shadow', 'psychic', 'undead'];
 const HAMLETS = ['dewmoor', 'fernhollow', 'crossgate', 'windrow', 'pinecrest', 'ashgrove', 'tinker', 'harrow', 'mossbank', 'galemoor', 'cinderrest', 'frostpine'];
 
 async function open(b, over, at, flat) {
@@ -19,10 +21,10 @@ async function open(b, over, at, flat) {
     if (!sessionStorage.getItem('begun')) { sessionStorage.setItem('begun', '1'); sessionStorage.setItem('sieglingsAdventureBattleLocation', JSON.stringify({ token: 'towns', area, player: { x: at[0], y: at[1], facing: 'up' }, at: Date.now() })); }
   }, [run.interior || run.area, at]);
   await p.route('**/js/campaign-hd-map.js?*', async r => { const q = await r.fetch(); await r.fulfill({ response: q, body: (await q.text()) + '\n{const l=CampaignAdventureMap.prototype.load;CampaignAdventureMap.prototype.load=function(...a){window.__m=this;return l.apply(this,a)}}' }); });
-  await p.route('**/api/**', r => { const u = r.request().url(); if (u.endsWith('/api/campaign/room')) run.interior = r.request().postDataJSON().roomId; return r.fulfill({ json: u.includes('/options') ? { starters: [] } : run }); });
+  await p.route('**/api/**', r => { const u = r.request().url(); if (u.endsWith('/api/campaign/room')) run.interior = r.request().postDataJSON().roomId || run.leaveTo || null; /* leaveTo: out of a hamlet's house is back into the hamlet */ return r.fulfill({ json: u.includes('/options') ? { starters: [] } : run }); });
   await p.goto(origin + '/campaign.html' + (flat ? '?hd=0' : ''), { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__m?.active && __m.area, null, { timeout: 45000 });
-  return { p, errors };
+  return { p, errors, run };
 }
 
 /** In the page: what can be walked to from where Bob stands, and how the streets and doors lie. */
@@ -35,19 +37,23 @@ function survey() {
     .concat((A.homes || []).map(h => ({ id: h.roomId, x: h.x, y: h.y, ok: near(h.x, h.y + 24, 3), door: true })))
     .concat(A.actors.filter(a => a.act === 'villager').map(a => ({ id: 'keeper', x: a.x, y: a.y, ok: near(a.x, a.y + 30, 4) })));
   // a street is walkable along its whole length, and has room either side of its middle
-  let shut = 0, tight = 0, steps = 0; const bad = [];
+  let shut = 0, tight = 0, steps = 0, width = 999, narrow = null; const bad = [];
+  // how far Bob's own middle can move across the street here: the way through is this and his shoulders (20 px) wide
+  const span = (x, y, nx, ny) => { let l = 0, r = 0; while (l < 120 && !m.blocked(x - nx * (l + 4), y - ny * (l + 4))) l += 4; while (r < 120 && !m.blocked(x + nx * (r + 4), y + ny * (r + 4))) r += 4; return l + r; };
   for (const road of A.roads) for (let i = 1; i < road.length; i++) {
     const [ax, ay] = road[i - 1], [bx, by] = road[i], len = Math.hypot(bx - ax, by - ay); if (len < 60) continue;
     for (let t = 30; t < len - 30; t += 20) {
       const x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len, nx = -(by - ay) / len, ny = (bx - ax) / len;
       if (y > A.height - 190 || y < 60) continue;   // the gate itself and the far side of the wall
       if (A.plaza && Math.hypot(x - A.plaza.x, y - A.plaza.y) < 90) continue;   // the fountain: the street goes round it
-      steps++; if (m.blocked(x, y)) { shut++; bad.push([x | 0, y | 0]); } else if (m.blocked(x + nx * 22, y + ny * 22) && m.blocked(x - nx * 22, y - ny * 22)) tight++;
+      steps++; if (m.blocked(x, y)) { shut++; bad.push([x | 0, y | 0]); } else { if (m.blocked(x + nx * 22, y + ny * 22) && m.blocked(x - nx * 22, y - ny * 22)) tight++; const w = span(x, y, nx, ny); if (w < width) { width = w; narrow = [x | 0, y | 0]; } }
     }
   }
   const doors = A.actors.filter(a => a.doorway).concat(A.homes || []);
   let close = 1e9; doors.forEach((a, i) => doors.slice(i + 1).forEach(o => { close = Math.min(close, Math.hypot(a.x - o.x, a.y - o.y)); }));
-  return { w: A.width, h: A.height, spots, bad, shut, tight, steps, close, houses: A.props.filter(p => p.art === 'house').length, homes: (A.homes || []).length, open: q.length * D * D };
+  // a doorstep: most of the ground in front of the door is free to stand on
+  const steps2 = (A.homes || []).concat(A.actors.filter(a => a.doorway && !a.landmark)).map(d => { let free = 0, all = 0; const off = d.house ? 14 : 0; for (let y = 16; y <= 72; y += 8) for (let x = -40; x <= 40; x += 8) { all++; if (!m.blocked(d.x + x, d.y + y + off)) free++; } return { id: d.roomId, front: free / all }; });
+  return { w: A.width, h: A.height, spots, bad, width, narrow, doorsteps: steps2, shut, tight, steps, close, houses: A.props.filter(p => p.art === 'house').length, homes: (A.homes || []).length, open: q.length * D * D };
 }
 
 const cases = {
@@ -60,6 +66,7 @@ const cases = {
       ['provisions', 'forge', 'lodge', 'sanctuary-broker', 'sanctuary-trader', 'sanctuary-home', 'preset', 'woods'].forEach(id => assert.ok(r.spots.some(s => s.id === id), id));
       assert.equal(r.shut, 0, `a street is blocked (${view}) at ` + r.bad.join(' ')); assert.equal(r.tight, 0, `a street is pinched (${view})`);
       assert.ok(r.close >= 50, 'doors crowd one another: ' + r.close);
+      if (!flat) { assert.ok(r.width >= 84, `a street narrows to ${r.width} at ${r.narrow}`); r.doorsteps.forEach(d => assert.ok(d.front >= .6, `${d.id} has no room on its step: ${d.front}`)); }
       assert.ok(r.open > 1.2e6, 'open ground to walk: ' + r.open);
       assert.deepEqual(errors, []); await p.close();
     }
@@ -87,11 +94,40 @@ const cases = {
   ...Object.fromEntries([0, 1, 2, 3].map(part => ['hamlets ' + (part + 1) + ': streets, seven homes, keeper, fire and waystone in reach', async b => {
     for (const id of HAMLETS.filter((_, i) => i % 4 === part)) for (const flat of [true, false]) {
       const { p, errors } = await open(b, { area: 'wildlands', interior: id, rooms: [] }, [640, 980], flat), r = await p.evaluate(survey), view = id + (flat ? ' flat' : ' 3D');
-      assert.deepEqual([r.w, r.h], [1280, 1120]); assert.equal(r.houses, 7, view);
+      assert.deepEqual([r.w, r.h], [1280, 1120]); assert.equal(r.houses, 7, view); assert.equal(r.spots.filter(s => s.door).length, 6, 'every side house has a door that opens');
+      if (!flat) { assert.ok(r.width >= 80, `${id}: a street narrows to ${r.width} at ${r.narrow}`); r.doorsteps.forEach(d => assert.ok(d.front >= .6, `${d.id} has no room on its step: ${d.front}`)); }
       r.spots.forEach(s => assert.ok(s.ok, `${s.id} at ${s.x},${s.y} cannot be walked to (${view})`));
       ['leave-room', 'village-rest', 'village-save', 'keeper'].forEach(k => assert.ok(r.spots.some(s => s.id === k), k));
       assert.equal(r.shut, 0, `a street is blocked (${view}) at ` + r.bad.join(' ')); assert.equal(r.tight, 0, `a street is pinched (${view})`);
       assert.ok(r.open > 4.5e5, `open ground (${view}): ` + r.open);
+      assert.deepEqual(errors, []); await p.close();
+    }
+  }])),
+  async 'a hamlet: a side house opens, someone is in, and Bob comes out into the hamlet again'(b) {
+    for (const flat of [false, true]) {
+      const { p, errors, run } = await open(b, { area: 'wildlands', interior: 'windrow', rooms: [] }, [640, 980], flat);
+      const door = await p.evaluate(() => { const h = __m.area.homes[2]; __m.player.x = h.x + 20; __m.player.y = h.y + 40; __m.player.facing = 'down'; __m.step(0); return h; });
+      assert.equal(door.roomId, 'windrow-house-3'); assert.equal(await p.evaluate(() => __m.near?.roomId), door.roomId); await p.keyboard.press('e');
+      await p.waitForFunction(id => __m.area.id === id && __m.active, door.roomId, { timeout: 25000 });
+      const spot = await p.evaluate(() => { const a = __m.area.actors.find(a => a.act === 'room-keeper'), at = __m.actorPosition(a); __m.player.x = at.x; __m.player.y = at.y; __m.step(0); return __m.near?.act; });
+      assert.equal(spot, 'room-keeper'); await p.keyboard.press('e');
+      const talk = await p.evaluate(() => JSON.parse(render_game_to_text()).dialogue); assert.ok(talk.text.length > 10); await p.keyboard.press('Escape');
+      run.leaveTo = 'windrow'; await p.evaluate(() => __m.onInteract('leave-room', { act: 'leave-room' }));
+      await p.waitForFunction(() => __m.area.id === 'windrow' && __m.active && !__m.path, null, { timeout: 25000 });
+      const out = await p.evaluate(() => ({ x: __m.player.x, y: __m.player.y, shut: __m.blocked(__m.player.x, __m.player.y) }));
+      assert.ok(Math.abs(out.x - door.x) < 3 && Math.abs(out.y - door.y - 16) < 3 && !out.shut, (flat ? 'flat ' : '3D ') + JSON.stringify([out, door]));
+      assert.deepEqual(errors, []); await p.close();
+    }
+  },
+  ...Object.fromEntries([0, 1, 2].map(part => ['realm cities ' + (part + 1) + ': the avenue from the gate and every street can be walked two abreast', async b => {
+    for (const id of REALMS.filter((_, i) => i % 3 === part)) {
+      const { p, errors } = await open(b, { area: id, rooms: ['shop', 'broker', 'trader', 'home', 'temple'].map(kind => ({ id: id + '-' + kind, area: id, kind, name: kind, keeper: '' })), ralliedLandIds: [id], currentLand: { id, name: id, templeName: 'Temple', templeNext: 'SIEGE' } }, [1100, 1900], false);
+      const r = await p.evaluate(() => { const m = __m, A = m.area, way = A.atlas.avenue; let least = 999, at = null;
+        const span = (x, y, nx, ny) => { let l = 0, r = 0; while (l < 120 && !m.blocked(x - nx * (l + 4), y - ny * (l + 4))) l += 4; while (r < 120 && !m.blocked(x + nx * (r + 4), y + ny * (r + 4))) r += 4; return l + r; };
+        for (let i = 1; i < way.length; i++) { const [ax, ay] = way[i - 1], [bx, by] = way[i], L = Math.hypot(bx - ax, by - ay); for (let t = 24; t < L - 24; t += 16) { const x = ax + (bx - ax) * t / L, y = ay + (by - ay) * t / L; if (y > A.height - 200 || m.blocked(x, y)) continue; const w = span(x, y, -(by - ay) / L, (bx - ax) / L); if (w < least) { least = w; at = [x | 0, y | 0]; } } }
+        const built = A.trees.filter(t => A.homes.some(h => Math.abs(t[0] - h.x) < 64 && t[1] > h.y - 20 && t[1] < h.y + 110)).length;
+        return { least, at, built, homes: A.homes.length }; });
+      assert.ok(r.least >= 88, `${id}: the avenue narrows to ${r.least} at ${r.at}`); assert.equal(r.built, 0, id + ': a tree stands on a doorstep'); assert.ok(r.homes > 20);
       assert.deepEqual(errors, []); await p.close();
     }
   }])),
@@ -108,6 +144,7 @@ const cases = {
 };
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0;
-  try { await Promise.all(Object.entries(cases).filter(([n]) => n.includes(process.argv[2] || '')).map(async ([n, f]) => { try { await f(browser); console.log('passed', n); } catch (e) { bad++; console.log('FAILED', n, '\n ', String(e.message).slice(0, 600)); } })); } finally { await browser.close(); }
+  const todo = Object.entries(cases).filter(([n]) => n.includes(process.argv[2] || ''));   // four at a time: every case builds a 3D town, and more than that starve one another
+  try { await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) { const [n, f] = todo.shift(); try { await f(browser); console.log('passed', n); } catch (e) { bad++; console.log('FAILED', n, '\n ', String(e.message).slice(0, 600)); } } })); } finally { await browser.close(); }
   if (bad) process.exit(1);
 })();

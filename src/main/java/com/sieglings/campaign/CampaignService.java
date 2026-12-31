@@ -306,7 +306,7 @@ public class CampaignService {
             requireWalking(run);
             if (roomId == null || roomId.isBlank()) {
                 if (run.interior == null) return run;
-                run.interior = null;
+                run.interior = CampaignPlaces.hamletOf(run.interior);   // out of a hamlet's house is back into the hamlet
                 run.villageSave = null;
                 run.lastMessage = "";
                 return persist(run);
@@ -316,7 +316,9 @@ public class CampaignService {
                 throw new IllegalArgumentException("That door is not in this area.");
             }
             if (roomId.equals(run.interior)) return run;
-            if (run.interior != null) throw new IllegalArgumentException("Leave the room first.");
+            String hamlet = CampaignPlaces.hamletOf(roomId);
+            if (hamlet != null && !hamlet.equals(run.interior)) throw new IllegalArgumentException("That door is not in this area.");
+            if (run.interior != null && hamlet == null) throw new IllegalArgumentException("Leave the room first.");
             if ("temple".equals(room.kind())) {
                 SiegeLand land = SiegeLand.byId(room.area());
                 if (land == null || "LOCKED".equals(templeNext(run, land))) {

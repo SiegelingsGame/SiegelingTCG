@@ -792,16 +792,18 @@
 
   function visitRoom(roomId) {
     var inside = state.run.interior;
-    var leaving = inside && (CampaignRooms.doors[inside] ||
+    // A hamlet's house opens off the hamlet, which is itself a room: leaving one puts Bob back on its step there.
+    var leaving = inside && (CampaignRooms.villageDoor(inside) || CampaignRooms.doors[inside] ||
       window.CampaignAdventureMap.cityDoors(state.run).concat(window.CampaignAdventureMap.homesOf(state.run.area)).find(function (door) { return door.roomId === inside; }));
     setOverworldActive(false);
     busy(function () {
       return api('/api/campaign/room', { method: 'POST', body: { roomId: roomId } }).then(function (run) {
-        if (leaving && !run.interior) state.arrival = {
+        var outside = leaving && (leaving.inRoom ? run.interior === leaving.inRoom : !run.interior);
+        if (outside) state.arrival = {
           x: leaving.x, y: leaving.y + (leaving.village ? 56 : leaving.house ? 16 : 28), atlas: 1
         };
         applyRun(run);
-        if (leaving && !run.interior && state.overworld && state.overworld.comeOut) state.overworld.comeOut(leaving);
+        if (outside && state.overworld && state.overworld.comeOut) state.overworld.comeOut(leaving);
       }).catch(function (error) {
         if (state.overworld && state.overworld.backOut) state.overworld.backOut();
         setOverworldActive(true);

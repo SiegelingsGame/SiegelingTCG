@@ -22,29 +22,30 @@
 
   // Street plans for the hamlets' own maps (1280 x 1120 px, 32 x 28 tiles): each is a small place with streets, not a yard.
   // Every house fronts a street on its south side, so nothing tall stands between the camera and where Bob walks; fields,
-  // orchards and the green fill the south sides. homes: [x, y of the front, width]; homes[0] is the keeper's.
-  const VILLAGE = { w: 1280, h: 1120, lane: 640 };
+  // orchards and the green fill the south sides. homes: [x, y of the front, width]; homes[0] is the keeper's. Fronts stand
+  // on tile lines (x and y in 40s): the 3D houses sit on whole tiles, and Bob comes out of a door 16 px in front of it.
+  const VILLAGE = { w: 1280, h: 1120, lane: 640, step: 70 };   // step: from a front door down to the middle of its street
   const PLANS = {
     // a crescent of homes round the green, and a back lane below it
-    arc: { homes: [[640, 400, 220], [470, 470], [810, 470], [320, 590], [960, 590], [270, 863], [1010, 863]],
-      streets: [[[640, 1105], [640, 440]], [[300, 690], [470, 560], [640, 490], [810, 560], [980, 690]], [[200, 905], [1080, 905]]],
-      green: [640, 640], fire: [520, 740], stone: [765, 735], trade: [800, 650], sides: [[480, 640], [420, 960]], lamps: [[575, 590], [705, 590]], tub: [880, 960], bench: [545, 815], notice: [735, 820],
-      farms: [[110, 150, 250, 210], [920, 150, 250, 210]], orchards: [[760, 965, 5, 1]], extra: [['scarecrow', 235, 255, 14], ['well', 1040, 700, 26], ['bench', 180, 700, 18], ['bed', 600, 965, 20]] },
+    arc: { homes: [[640, 400, 260], [440, 480], [840, 480], [280, 600], [1000, 600], [280, 840], [1000, 840]],
+      streets: [[[640, 1105], [640, 440]], [[280, 710], [440, 580], [640, 500], [840, 580], [1000, 710]], [[200, 910], [1080, 910]]],
+      green: [640, 660], fire: [520, 770], stone: [770, 765], trade: [860, 760], sides: [[420, 760], [420, 1010]], lamps: [[560, 600], [720, 600]], tub: [880, 1010], bench: [545, 1000], notice: [745, 1000],
+      farms: [[110, 150, 250, 210], [920, 150, 250, 210]], orchards: [[760, 1000, 5, 1]], extra: [['scarecrow', 235, 255, 14], ['well', 1080, 720, 26], ['bench', 180, 720, 18], ['bed', 560, 1040, 20]] },
     // one street that turns the corner and climbs to an upper row
-    bend: { homes: [[830, 718, 220], [300, 718], [480, 718], [520, 358], [720, 358], [920, 358], [1160, 560]],
-      streets: [[[640, 1105], [640, 760]], [[200, 760], [1040, 760], [1040, 400], [420, 400]], [[1160, 602], [1040, 602]]],
-      green: [640, 870], fire: [500, 900], stone: [790, 890], trade: [760, 580], sides: [[380, 850], [920, 840]], lamps: [[580, 800], [985, 815]], tub: [940, 450], bench: [330, 450], notice: [705, 805],
-      farms: [[230, 460, 300, 190]], orchards: [[830, 900, 4, 2]], ponds: [[250, 960, 72]], extra: [['scarecrow', 380, 550, 14], ['well', 620, 470, 26], ['bench', 370, 1010, 18], ['bed', 1150, 660, 20]] },
+    bend: { homes: [[840, 680, 260], [280, 680], [480, 680], [520, 320], [720, 320], [920, 320], [1200, 520]],
+      streets: [[[640, 1105], [640, 750]], [[200, 750], [1040, 750], [1040, 390], [420, 390]], [[1200, 590], [1040, 590]]],
+      green: [640, 900], fire: [490, 930], stone: [800, 920], trade: [770, 580], sides: [[360, 880], [930, 880]], lamps: [[560, 850], [960, 850]], tub: [940, 480], bench: [330, 480], notice: [730, 850],
+      farms: [[230, 480, 300, 110]], orchards: [[860, 930, 4, 2]], ponds: [[250, 980, 70]], extra: [['scarecrow', 380, 535, 14], ['well', 620, 500, 26], ['bench', 400, 1010, 18], ['bed', 1160, 690, 20]] },
     // a single long street, with a back row behind its west end
-    row: { homes: [[660, 578, 220], [220, 578], [470, 578], [880, 578], [1060, 578], [300, 288], [520, 288]],
-      streets: [[[640, 1105], [640, 620]], [[150, 620], [1130, 620]], [[345, 620], [345, 330]], [[220, 330], [620, 330]]],
-      green: [640, 800], fire: [480, 810], stone: [805, 795], trade: [930, 740], sides: [[330, 720], [1040, 720]], lamps: [[560, 665], [745, 665]], tub: [1110, 690], bench: [520, 715], notice: [765, 700],
-      farms: [[140, 770, 260, 230], [760, 160, 380, 210]], orchards: [[880, 890, 4, 2]], extra: [['scarecrow', 270, 885, 14], ['well', 720, 320, 26], ['bench', 1000, 330, 18], ['bed', 160, 420, 20]] },
+    row: { homes: [[680, 560, 260], [160, 560], [440, 560], [920, 560], [1120, 560], [280, 280], [520, 280]],
+      streets: [[[640, 1105], [640, 630]], [[150, 630], [1150, 630]], [[300, 630], [300, 350]], [[200, 350], [640, 350]]],
+      green: [640, 830], fire: [480, 850], stone: [805, 840], trade: [930, 760], sides: [[330, 740], [1050, 740]], lamps: [[560, 706], [730, 706]], tub: [1130, 740], bench: [500, 740], notice: [780, 740],
+      farms: [[140, 800, 260, 210], [760, 160, 380, 190]], orchards: [[880, 910, 4, 2]], extra: [['scarecrow', 270, 905, 14], ['well', 760, 420, 26], ['bench', 1000, 420, 18], ['bed', 160, 440, 20]] },
     // a crossroads under the big house at the head of the lane
-    inn: { homes: [[640, 330, 260], [260, 598], [440, 598], [840, 598], [1020, 598], [390, 330], [890, 330]],
-      streets: [[[640, 1105], [640, 372]], [[170, 640], [1110, 640]], [[310, 372], [970, 372]]],
-      green: [640, 640], fire: [500, 740], stone: [785, 735], trade: [840, 460], sides: [[430, 460], [330, 740]], lamps: [[565, 555], [715, 555]], tub: [960, 740], bench: [545, 820], notice: [725, 480],
-      farms: [[130, 800, 330, 220], [830, 800, 320, 220]], orchards: [[100, 110, 3, 2], [1010, 110, 3, 2]], extra: [['scarecrow', 990, 900, 14], ['well', 250, 460, 26], ['cart', 1040, 450, 24], ['bed', 700, 960, 20]] }
+    inn: { homes: [[640, 320, 260], [240, 560], [440, 560], [840, 560], [1040, 560], [360, 320], [920, 320]],
+      streets: [[[640, 1105], [640, 390]], [[150, 630], [1130, 630]], [[290, 390], [990, 390]]],
+      green: [640, 640], fire: [500, 770], stone: [785, 760], trade: [860, 470], sides: [[430, 470], [330, 760]], lamps: [[555, 545], [725, 545]], tub: [960, 760], bench: [545, 850], notice: [740, 470],
+      farms: [[130, 820, 330, 200], [830, 820, 320, 200]], orchards: [[100, 110, 3, 2], [1010, 110, 3, 2]], extra: [['scarecrow', 990, 910, 14], ['well', 250, 470, 26], ['cart', 1050, 460, 24], ['bed', 720, 980, 20]] }
   };
   /** A hamlet's plan as it stands: mirrored across the lane when it is flipped. */
   function planOf(village) {
@@ -59,9 +60,9 @@
   }
 
   const doors = {
-    provisions: { x: 640, y: 885, name: 'Sunleaf Provisions' },
-    forge: { x: 640, y: 505, name: 'Ember & Anvil' },
-    lodge: { x: 1440, y: 505, name: 'Scout Lodge' },
+    provisions: { x: 660, y: 867, name: 'Sunleaf Provisions' },
+    forge: { x: 660, y: 507, name: 'Ember & Anvil' },
+    lodge: { x: 1420, y: 507, name: 'Scout Lodge' },
     // Wildlands caves: the door ring stands just in front of each cave mouth (map px)
     'hollow-gaze': { x: 600, y: 3370, name: 'Hollow Gaze Cave', area: 'wildlands', cave: true },
     'cinder-maw': { x: 4450, y: 870, name: 'Cinder Maw', area: 'wildlands', cave: true },
@@ -90,6 +91,16 @@
     doors[village.id] = { x: village.x, y: village.y + 96, name: village.name, area: 'wildlands', village: true };
   });
 
+  /** The front doors of a hamlet's six side houses: 'dewmoor-house-1' and so on, in the order of its plan. */
+  function villageHomes(village) {
+    return planOf(village).homes.slice(1).map(([x, y], n) => ({ x, y, act: 'enter-room', kind: 'house', house: true, inRoom: village.id, roomId: village.id + '-house-' + (n + 1),
+      label: window.CampaignHomes ? window.CampaignHomes.home(village.id, n + 1).door : 'A home' }));
+  }
+  /** The door a hamlet house's room opens onto, or null for any other room. */
+  function villageDoor(roomId) {
+    const at = window.CampaignHomes?.parse(roomId), village = at && villages.find(v => v.id === at.area);
+    return village ? villageHomes(village)[at.n - 1] || null : null;
+  }
   function villageRoom(run, village) {
     const { id, name, theme, sprite } = village;
     const person = 'v-' + id;
@@ -99,7 +110,9 @@
       id, name, village: true, palette: ['ice', 'wind', 'fire'].includes(theme) ? theme : 'wild',
       width: w, height: h, green: plan.green, spawn: run.villageSave === id ? [sx, sy + 27] : [lane, h - 140],
       // its streets, and a step from each door down to the one it fronts
-      roads: plan.streets.concat(plan.homes.map(([x, y]) => [[x, y + 6], [x, y + 42]])),
+      roads: plan.streets.concat(plan.homes.map(([x, y]) => [[x, y + 6], [x, y + VILLAGE.step - 20]])),
+      // every house but the keeper's, who meets Bob at the door, can be walked into
+      homes: villageHomes(village),
       land: { farms: plan.farms || [], orchards: plan.orchards || [], ponds: plan.ponds || [] },
       trees: [[70, 90, 1], [w - 80, 70, .9], [60, 520, 1], [w - 70, 500, .9], [80, h - 150, 1], [w - 90, h - 130, .9], [330, h - 60, .9], [w - 330, h - 70, 1]],
       props: plan.homes.map(([x, y, wide = 170], n) => ({ x, y, w: wide, h: n ? 155 + n % 2 * 10 : 170, art: 'house', solid: true, market: !n }))
@@ -599,5 +612,5 @@
     });
   }
 
-  window.CampaignRooms = { doors, villages, room, blocked, ground, shell, prop, accents, caveLayout, roomKnights, knightExit };
+  window.CampaignRooms = { doors, villages, villageDoor, room, blocked, ground, shell, prop, accents, caveLayout, roomKnights, knightExit };
 })();

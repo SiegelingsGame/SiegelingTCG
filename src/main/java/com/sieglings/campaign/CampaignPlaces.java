@@ -340,10 +340,18 @@ final class CampaignPlaces {
         java.util.regex.Matcher house = id == null ? null : HOUSE.matcher(id);
         if (house != null && house.matches()) {
             String area = house.group(1);
+            // A hamlet has six side houses; it stands in the Wildlands, and its houses open off the hamlet itself.
+            if (village(area) != null) return Integer.parseInt(house.group(2)) <= 6 ? new Room(id, "wildlands", "A home", "", List.of(), "house") : null;
             boolean town = CITIES.stream().anyMatch(city -> city.area().equals(area));   // Sanctuary City's rows of houses open too
             return town ? new Room(id, area, "A home", "", List.of(), "house") : null;
         }
         return ROOMS.stream().filter(room -> room.id().equals(id)).findFirst().orElse(null);
+    }
+
+    /** The hamlet a house stands in ("dewmoor-house-2" is in "dewmoor"), or null for any other room. */
+    static String hamletOf(String roomId) {
+        java.util.regex.Matcher house = roomId == null ? null : HOUSE.matcher(roomId);
+        return house != null && house.matches() && village(house.group(1)) != null && room(roomId) != null ? house.group(1) : null;
     }
 
     static Quest quest(String id) {

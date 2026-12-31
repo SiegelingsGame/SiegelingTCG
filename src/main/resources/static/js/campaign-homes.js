@@ -118,6 +118,19 @@
       ['parlor', 'Come and stand in the bright patch. It’s only here till the bell.', 'What happens at the bell?', 'It goes next door. They have it until supper. We’ve never once argued about it, and we argue about everything.'],
       ['bed', 'Nobody sleeps late in Dawnhaven. The sun comes in and sits on your feet.', 'Have you tried curtains?', 'Once. The sun waited outside all morning, looking hurt. I took them down.']]
   };
+  // The hamlets on the Wildlands road share these: country households, the same sort of people in every village.
+  var COUNTRY = [
+    ['cook', 'In or out, squire, the soup does not mind. Wipe your boots, though. The soup minds that.', 'What’s in the soup?', 'Whatever the road brought. Today a carter paid in onions. Tomorrow, who knows. That is why it is good.'],
+    ['garden', 'Careful of the seedlings. They only came up this morning and they are shy.', 'What are they?', 'No idea. A Siegeling buried something here last autumn and I have been watering it ever since out of politeness.'],
+    ['work', 'Hold this end. No, the other end. There. You have mended a wagon wheel, near enough.', 'Do many wagons break here?', 'Every one that takes the corner too fast. I have asked for a sign. They gave me a hammer instead.'],
+    ['parlor', 'You have the look of someone walking a long way. Sit a minute. The road will still be there.', 'How far is the next town?', 'A morning, if you walk. A day, if you stop to look at things. I always tell squires to take the day.'],
+    ['bed', 'Shh. The baby is asleep, the dog is asleep, and I intend to be next.', 'Sorry, I’ll be quiet.', 'Bless you. Take an apple from the bowl on your way out. Quietly. The dog knows the sound of that bowl.'],
+    ['store', 'Winter stores. I count them every evening. It is the nearest thing I have to a hobby.', 'Is there enough?', 'There is always enough, because I count. The year I stopped counting, we ate turnips until spring.'],
+    ['study', 'I keep the hamlet’s book. Births, harvests, and who owes whom a goose.', 'Who owes whom a goose?', 'Everyone owes the miller. It has been the same goose for eleven years. Nobody remembers who started it.'],
+    ['bunk', 'Travellers’ beds. Two coppers, or a story I have not heard. I have heard most of them.', 'I met a Siegeling that follows me everywhere.', 'Ha! That one I have heard from every squire on this road. Still the best one. Pick a bunk.']],
+    country = {};
+  /** True for a hamlet on the Wildlands road (campaign-rooms.js lists them). */
+  function hamlet(area) { if (country[area] == null) country[area] = !!(root.CampaignRooms && root.CampaignRooms.villages.some(function (v) { return v.id === area; })); return country[area]; }
   var ANYWHERE = [
     ['cook', 'Oh! I thought you were the bread. The bread is late.', 'Can I help?', 'If you see a baker running, point them this way. If you see one walking, look disappointed.'],
     ['cook', 'Taste this. Too much salt?', 'It’s a bit salty.', 'Ha! That’s sugar. You are exactly as useful as my husband. Sit down, both of you are getting pudding.'],
@@ -182,9 +195,12 @@
   function households(area) {
     if (order[area]) return order[area];
     var list = [], h = 7, i;
-    (REALM[area] || []).forEach(function (l, n) { list.push({ key: area + (n + 1), l: l }); });
-    ANYWHERE.forEach(function (l, n) { list.push({ key: 'any' + (n + 1), l: l }); });
-    EMPTY.forEach(function (l, n) { list.push({ key: 'note' + (n + 1), l: l, empty: true }); });
+    if (hamlet(area)) COUNTRY.forEach(function (l, n) { list.push({ key: 'country' + (n + 1), l: l }); });   // six doors: somebody is in at every one
+    else {
+      (REALM[area] || []).forEach(function (l, n) { list.push({ key: area + (n + 1), l: l }); });
+      ANYWHERE.forEach(function (l, n) { list.push({ key: 'any' + (n + 1), l: l }); });
+      EMPTY.forEach(function (l, n) { list.push({ key: 'note' + (n + 1), l: l, empty: true }); });
+    }
     for (i = 0; i < area.length; i++) h = (h * 31 + area.charCodeAt(i)) >>> 0;
     for (i = list.length - 1; i > 0; i--) { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; var j = Math.floor(h / 4294967296 * (i + 1)), t = list[i]; list[i] = list[j]; list[j] = t; }
     list.shift0 = h % NAMES.length;
@@ -196,7 +212,7 @@
     return { plan: one.l[0], tree: one.key + '-home', empty: !!one.empty, name: name, door: one.empty ? 'the open house' : name + '’s home', sprite: SPRITES[(all.shift0 + n * 3) % SPRITES.length], tint: (n * 5 + all.shift0) % 4 };
   }
   /** 'fire-house-12' → { area, n }, or null for any other room. */
-  function parse(roomId) { var m = /^([a-z]+)-house-(\d+)$/.exec(roomId || ''); return m && REALM[m[1]] ? { area: m[1], n: +m[2] } : null; }
+  function parse(roomId) { var m = /^([a-z]+)-house-(\d+)$/.exec(roomId || ''); return m && (REALM[m[1]] || hamlet(m[1])) ? { area: m[1], n: +m[2] } : null; }
 
   /** Everybody's lines, as trees for campaign-dialogue.js. */
   function trees() {
@@ -208,6 +224,7 @@
     }
     Object.keys(REALM).forEach(function (area) { REALM[area].forEach(function (l, i) { add(area + (i + 1), l); }); });
     ANYWHERE.forEach(function (l, i) { add('any' + (i + 1), l); });
+    COUNTRY.forEach(function (l, i) { add('country' + (i + 1), l); });
     EMPTY.forEach(function (l, i) { out['note' + (i + 1) + '-home'] = { speaker: 'A note on the side', role: 'Nobody is in', again: ['The note is where you left it. Still nobody in.'], nodes: { start: { say: l[1], choices: [{ text: 'Put it back.', act: 'end' }] } } }; });
     return out;
   }
