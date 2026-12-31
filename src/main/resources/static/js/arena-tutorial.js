@@ -1085,7 +1085,11 @@
     var said = bar && !bar.hidden ? String(bar.textContent || '').trim() : '';
     return esc(said) || 'Watch the battle';
   }
-  function adviceWord() { return visible('#arenaDockHint') ? 'line at the <b>bottom of the screen</b>' : '<b>small tip card</b>'; }
+  function adviceWord() {
+    // The sideways table keeps that line over the moves, not under the shield.
+    if (centerHud() && document.body.classList.contains('arena-table-phone')) return 'line <b>above the moves</b>';
+    return visible('#arenaDockHint') ? 'line at the <b>bottom of the screen</b>' : '<b>small tip card</b>';
+  }
 
   /** One of yours the engine passed over for want of a usable move. */
   function skippedName() {

@@ -630,7 +630,7 @@ body.arena-table.gameplay-active .desktop-preview-effects > * {
 body.arena-table-phone.gameplay-active {
     --atp-l: max(8px, env(safe-area-inset-left, 0px));
     --atp-r: max(8px, env(safe-area-inset-right, 0px));
-    --atp-dock: clamp(248px, 36vw, 304px);
+    --atp-dock: clamp(256px, 35vw, 326px);
     --atp-left: clamp(118px, 19vw, 176px);
     /* A smaller shield than the full-width dock's: its flanks have about half
        that room, and at 52px it sat on their labels. r = fab / 2 + 5 and
@@ -790,8 +790,8 @@ body.arena-table-phone.arena-table-battle.gameplay-active .desktop-menu-hand {
     left: auto;
     right: var(--atp-r);
     top: 42px;
-    bottom: calc(var(--sn-dock-h, 62px) + 4px);
-    width: 200px;
+    bottom: calc(var(--sn-dock-h, 62px) - 2px);
+    width: var(--atp-dock);
     height: auto;
 }
 
@@ -954,3 +954,117 @@ body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab
 /* The next fighter's name matters more here than the arrows beside it. */
 body.arena-table-phone.arena-fab-battle .arena-fab-dock .ab-pass-chevrons { display: none; }
 body.arena-table-phone.arena-fab-battle .arena-fab-dock .ab-pass-title { font-size: 15px; letter-spacing: 0.08em; }
+
+/* --- Battle column (sideways phone) --------------------------------------
+   Portrait's move plates (.bc-*) stand on the dock; game.js
+   placeBattleCenterHud leaves 88px over them for who is acting and the
+   dock's message line. */
+body.arena-table-phone.battle-center-hud .desktop-menu-hand > * { visibility: visible; }
+body.arena-table-phone.battle-center-hud .desktop-menu-hand .bc-target { display: none; }
+body.arena-table-phone.arena-table-battle.gameplay-active .desktop-menu-hand .battle-queue-topbar { padding: 5px 10px 0; }
+
+body.arena-table-phone .mobile-targeting-hud.is-battle-center {
+    position: fixed;
+    border: 1px solid rgba(217, 180, 95, 0.45);
+    border-width: 0 1px;
+    box-sizing: border-box;
+}
+
+body.arena-table-phone .mobile-targeting-hud.is-battle-center .bc-target { width: 100%; }
+
+body.arena-table-phone.battle-center-hud:not(.arena-fab-menu-open, .arena-fab-tray-open) .arena-dock-hint:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    position: fixed;
+    z-index: 71;
+    top: 97px;
+    right: var(--atp-r);
+    box-sizing: border-box;
+    width: var(--atp-dock);
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    overflow: hidden;
+    color: #f2ead2;
+    font: 650 12px/1.2 system-ui, sans-serif;
+    text-align: center;
+    text-wrap: balance;
+    pointer-events: none;
+}
+
+body.arena-table-phone .arena-dock-hint .adh-lead { color: #ffd873; white-space: nowrap; }
+
+/* The plates are taller here than in portrait, so names wrap and read larger. */
+body.arena-table-phone .bc-fan .bc-slot-body { gap: 3px; }
+body.arena-table-phone .bc-fan .bc-slot-name { font-size: 13px; white-space: normal; text-wrap: balance; }
+body.arena-table-phone .bc-fan .bc-slot-name.is-long { font-size: 12px; }
+body.arena-table-phone .bc-fan .bc-slot-effect { font-size: 11px; line-height: 13px; -webkit-line-clamp: 3; }
+body.arena-table-phone .bc-fan .bc-num { font-size: 13px; }
+
+/* Turn order: every fighter left to act, three to a row, soonest first. */
+body.arena-table-phone.gameplay-active #desktopHandBattlePanel .battle-card-queue {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    gap: 10px 9px;
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 100%;
+    padding: 10px;
+    overflow: hidden auto;
+}
+body.arena-table-phone.gameplay-active #desktopHandBattlePanel .battle-card-queue-item { width: auto; aspect-ratio: 1; }
+body.arena-table-phone.gameplay-active #desktopHandBattlePanel .battle-card-queue:not(:has(> :nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* --- Top down -------------------------------------------------------------
+   The field lies on its side. Notches turn with it, so links still meet;
+   the faces turn back to read upright, which needs square cells. */
+body.arena-table-top.gameplay-active .battlefield .board-grid .board-cell { aspect-ratio: 1; }
+body.arena-table-top .battlefield .arena-board-card > :is(.arena-board-shell, .claim-prompt) { rotate: 90deg; }
+/* The scene is part of the frame picture on the card itself. The upright face
+   draws it here instead, and the frame's ring turns to match; notches stay. */
+body.arena-table-top .battlefield .arena-board-card.element-frame { background-size: 0 0 !important; }
+body.arena-table-top .battlefield .arena-board-card.element-frame > .arena-board-shell { background-size: 100% 100% !important; background-position: center !important; }
+body.arena-table-top .battlefield .arena-board-card.element-frame > .arena-board-notches::before { rotate: 90deg; }
+
+/* The camera panel becomes a bar along the top, over the table. */
+body.arena-table-phone.arena-table-top.gameplay-active .arena-table-cam {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: calc(100vw - var(--atp-l) - var(--atp-r) - var(--atp-dock) - 14px);
+}
+body.arena-table-phone.arena-table-top .arena-table-cam button + button { border-top: 0; border-left: 1px solid #2b3557; }
+
+body.arena-table-phone #desktopHandBattlePanel .battle-card-queue-face > .board-card.arena-board-card { max-width: none; max-height: none; }
+
+/* "Need 3 more" shortens to "+3", as on the narrowest upright phones. */
+body.arena-table-phone .bc-fan .bc-need-word { display: none; }
+body.arena-table-phone .bc-fan .bc-energy-label.is-short::before { content: "+"; }
+
+body.arena-table-phone .bc-target .bc-target-plate .pv-name { font-size: 1rem; }
+body.arena-table-phone .bc-target .bc-target-prompt { font-size: 11px; letter-spacing: 0.04em; white-space: normal; text-align: center; }
+body.arena-table-phone.gameplay-active .arena-fab-dock .ab-card-view .ab-cv-sigil { display: none; }
+body.arena-table-top .battlefield .placement-prompt { rotate: 90deg; }
+body.arena-table-top .battlefield .arena-board-card > .acting-badge { top: 50%; left: 14%; transform: translate(-50%, -50%) rotate(90deg); }
+
+/* Aiming arrows are drawn in screen space over the table (game.js targetArrowHost). */
+body.arena-table > .target-arrow-dom-layer {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    z-index: 6;
+    pointer-events: none;
+}
+
+/* The smallest sideways phones: the move's text already says who it lands on,
+   so the target tag gives its line up to the name and effect. */
+@media (max-width: 760px) {
+    body.arena-table-phone .bc-fan .bc-slot-target { display: none; }
+    body.arena-table-phone .bc-fan .bc-slot-name { font-size: 12px; }
+    body.arena-table-phone .bc-fan .bc-slot-effect { font-size: 10.5px; line-height: 12px; }
+    body.arena-table-phone .bc-fan .bc-slot-3 .bc-slot-body { height: 58%; justify-content: flex-start; }
+    body.arena-table-phone .bc-fan .bc-slot-3 .bc-num { font-size: 11px; }
+}

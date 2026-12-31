@@ -2643,11 +2643,26 @@ function targetArrowMixColor(a, b, amount) {
     return `rgb(${mix(left.r, right.r)}, ${mix(left.g, right.g)}, ${mix(left.b, right.b)})`;
 }
 
+// The table tilts and turns the board area, which would bend anything drawn
+// inside it a second time, so there the arrows live on a layer over the screen.
+function targetArrowHost() {
+    return isArenaTableLayout() ? document.body : document.getElementById('boardArea');
+}
+
+function targetArrowAreaRect() {
+    return isArenaTableLayout()
+        ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+        : document.getElementById('boardArea').getBoundingClientRect();
+}
+
 function ensureDomTargetingPreviewLayer() {
-    const boardArea = document.getElementById('boardArea');
+    const boardArea = targetArrowHost();
     if (!boardArea) {
         return null;
     }
+    document.querySelectorAll('.target-arrow-dom-layer').forEach((layer) => {
+        if (layer.parentElement !== boardArea) layer.remove();
+    });
     let svg = boardArea.querySelector(':scope > .target-arrow-dom-layer');
     if (!svg) {
         svg = document.createElementNS(TARGET_ARROW_SVG_NS, 'svg');
@@ -2671,7 +2686,7 @@ function getDomCardRect(isPlayer, row, col) {
         return null;
     }
     const anchor = cell.querySelector(':scope > .board-card') || cell;
-    const areaRect = boardArea.getBoundingClientRect();
+    const areaRect = targetArrowAreaRect();
     const rect = anchor.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
         return null;
@@ -2706,7 +2721,7 @@ function drawDomTargetingPreview(timestamp) {
         clearDomTargetingPreview();
         return;
     }
-    const areaRect = boardArea.getBoundingClientRect();
+    const areaRect = targetArrowAreaRect();
     const width = Math.max(1, Math.round(areaRect.width));
     const height = Math.max(1, Math.round(areaRect.height));
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -5751,7 +5766,7 @@ function isBattleTargetSelectionActive() {
 }
 
 function isMobileBattleTargetingCameraActive() {
-    return isBattleTargetSelectionActive() && isPortraitMobileHudLayout();
+    return isBattleTargetSelectionActive() && (isPortraitMobileHudLayout() || isArenaTablePhoneLayout());
 }
 
 // Which battle-center face the docked overlay shows: the move fan while the
@@ -5884,22 +5899,28 @@ function placeMobileTargetingHudOverDock(hud = document.getElementById('mobileTa
 function placeBattleCenterHud(hud, dockRect) {
     const fab = arenaShieldNav?.fab || document.querySelector('.sn-fab');
     const fabRect = fab?.getBoundingClientRect();
-    const rootStyle = getComputedStyle(document.documentElement);
+    // Read on body: the phone table resizes the FAB and its wings there.
+    const rootStyle = getComputedStyle(document.body);
     const flankH = parseFloat(rootStyle.getPropertyValue('--sn-flank-h')) || 56;
     const flankR = parseFloat(rootStyle.getPropertyValue('--sn-flank-r')) || 36;
-    const top = Math.round(dockRect.top);
+    // The phone table's column is tall enough to keep who is acting and the
+    // dock's message line above the plates.
+    const column = isArenaTablePhoneLayout();
+    const left = column ? Math.round(dockRect.left) : 0;
+    const width = column ? Math.round(dockRect.width) : window.innerWidth;
+    const top = Math.round(dockRect.top) + (column ? 88 : 0);
     let bottom = Math.round(dockRect.bottom);
     let hubX = window.innerWidth / 2;
     let hubY = bottom - top + flankH / 2;
     if (fabRect && fabRect.height) {
         const cy = fabRect.top + fabRect.height / 2;
         bottom = Math.round(cy - flankH / 2);
-        hubX = fabRect.left + fabRect.width / 2;
+        hubX = fabRect.left + fabRect.width / 2 - left;
         hubY = cy - top;
     }
     hud.style.top = `${top}px`;
-    hud.style.left = '0px';
-    hud.style.width = `${window.innerWidth}px`;
+    hud.style.left = `${left}px`;
+    hud.style.width = `${width}px`;
     hud.style.height = `${Math.max(0, bottom - top)}px`;
     hud.style.setProperty('--bc-hub-x', `${Math.round(hubX)}px`);
     hud.style.setProperty('--bc-hub-y', `${Math.round(hubY)}px`);
@@ -19948,8 +19969,9 @@ function renderRowSelectBattleOverlay() {
 const BATTLE_CENTER_SLOT_ORDER = { 1: [3], 2: [2, 4], 3: [2, 3, 4], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5] };
 
 function usesBattleCenterLayout() {
-    return isArenaFabDockedGameplay()
-        && window.matchMedia('(max-width: 767px) and (orientation: portrait)').matches;
+    // The sideways phone's table wears it too, in the column over its dock.
+    return isArenaFabDockedGameplay() && (isArenaTablePhoneLayout()
+        || window.matchMedia('(max-width: 767px) and (orientation: portrait)').matches);
 }
 
 // How much of a move's cost the player holds right now. Neutral costs draw
