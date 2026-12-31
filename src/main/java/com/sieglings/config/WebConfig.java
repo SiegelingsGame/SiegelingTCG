@@ -134,7 +134,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addViewController("/keep").setViewName("forward:/keep.html");
         registry.addViewController("/chronicles").setViewName("forward:/chronicles.html");
         registry.addViewController("/dominion").setViewName("forward:/dominion.html");
-        // Swarm moved out to its own game (SiegelingsSwarm); old links go to the hub.
+        // Swarm moved out to its own game (the SiegelingsGame/Swarm repo); old links go to the hub.
         registry.addRedirectViewController("/swarm", "/home");
 
         registry.addRedirectViewController("/card_dashboard", "/card-dashboard.html");
