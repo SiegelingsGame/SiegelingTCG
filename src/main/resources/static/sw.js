@@ -33,6 +33,7 @@ self.addEventListener('install', (event) => {
         caches.open(STATIC_CACHE)
             // Core assets are best-effort: a single 404 must not abort install.
             .then((cache) => Promise.allSettled(CORE_ASSETS.map((asset) => cache.add(asset))))
+            .catch(() => {})
             .then(() => self.skipWaiting())
     );
 });
@@ -45,6 +46,7 @@ self.addEventListener('activate', (event) => {
                     .filter((key) => key.startsWith('siegelings-') && !key.endsWith(`-${CACHE_VERSION}`))
                     .map((key) => caches.delete(key))
             ))
+            .catch(() => {})
             .then(() => self.clients.claim())
     );
 });
@@ -93,45 +95,60 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(staleWhileRevalidate(req));
 });
 
+// The cache is a bonus, never a requirement: on a full disk, or with storage
+// blocked or damaged, every CacheStorage call can reject. These helpers turn
+// that into "nothing cached", so an online player still gets the network answer.
+function openCache(name) {
+    return caches.open(name).catch(() => null);
+}
+
+function readCache(cache, req) {
+    return cache ? cache.match(req).catch(() => undefined) : Promise.resolve(undefined);
+}
+
+function writeCache(cache, req, res) {
+    return cache ? cache.put(req, res).catch(() => {}) : Promise.resolve();
+}
+
 async function networkFirstAsset(req) {
-    const cache = await caches.open(STATIC_CACHE);
+    const cache = await openCache(STATIC_CACHE);
     try {
         const res = await fetch(req);
         if (res && res.ok) {
-            cache.put(req, res.clone());
+            writeCache(cache, req, res.clone());
         }
         return res;
     } catch (e) {
-        const cached = await cache.match(req);
+        const cached = await readCache(cache, req);
         return cached || Response.error();
     }
 }
 
 async function networkFirst(req) {
-    const cache = await caches.open(HTML_CACHE);
+    const cache = await openCache(HTML_CACHE);
     try {
         const res = await fetch(req);
         // Never cache redirected navigations — replaying them later throws
         // "Response served by service worker has redirections" and breaks the load.
         if (res && res.ok && !res.redirected) {
-            cache.put(req, res.clone());
+            writeCache(cache, req, res.clone());
         }
         return res;
     } catch (e) {
-        const cached = await cache.match(req);
+        const cached = await readCache(cache, req);
         if (cached) return cached;
-        const offline = await caches.match('/offline.html');
+        const offline = await caches.match('/offline.html').catch(() => undefined);
         return offline || Response.error();
     }
 }
 
 async function staleWhileRevalidate(req) {
-    const cache = await caches.open(STATIC_CACHE);
-    const cached = await cache.match(req);
+    const cache = await openCache(STATIC_CACHE);
+    const cached = await readCache(cache, req);
     const network = fetch(req)
         .then((res) => {
             if (res && res.ok) {
-                cache.put(req, res.clone());
+                writeCache(cache, req, res.clone());
             }
             return res;
         })
@@ -140,18 +157,20 @@ async function staleWhileRevalidate(req) {
 }
 
 async function cacheFirstImage(req) {
-    const cache = await caches.open(IMAGE_CACHE);
-    const cached = await cache.match(req);
+    const cache = await openCache(IMAGE_CACHE);
+    const cached = await readCache(cache, req);
     if (cached) return cached;
     try {
         const res = await fetch(req);
         if (res && res.ok) {
-            await cache.put(req, res.clone());
-            trimCache(IMAGE_CACHE, MAX_IMAGE_ENTRIES);
+            // Not awaited: a slow or failed save must not hold up the picture.
+            writeCache(cache, req, res.clone())
+                .then(() => trimCache(IMAGE_CACHE, MAX_IMAGE_ENTRIES))
+                .catch(() => {});
         }
         return res;
     } catch (e) {
-        return cached || Response.error();
+        return Response.error();
     }
 }
 
