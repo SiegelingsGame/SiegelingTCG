@@ -56,11 +56,11 @@
         return readStore(STORE_KEY) !== 'off';
     }
 
-    // Phone landscape is opt-in while it is being tried out: /play?table=1 or
-    // the Table View button in the battle menu, remembered on the device.
+    // The table is also what a sideways phone gets. Classic in the battle menu
+    // (or /play?table=0 for one visit) goes back; the choice stays on the device.
     function phoneEnabled() {
         if (/[?&]table=0(?:&|$)/.test(window.location.search)) return false;
-        return readStore(PHONE_KEY) === 'on';
+        return readStore(PHONE_KEY) !== 'off';
     }
 
     function setPhoneEnabled(on) {
@@ -175,6 +175,9 @@
     }
 
     function currentView() {
+        // A spell or trap aimed at the enemy needs their whole board, whatever
+        // the camera is set to: "My side" leaves their back rows off screen.
+        if (document.querySelector('#enemyGrid .board-cell.targetable')) return 'all';
         if (view !== 'auto') return view;
         var gs = state();
         return gs && gs.currentPhase === 'SETUP' && gs.activeSide !== 'ENEMY' ? 'mine' : 'all';

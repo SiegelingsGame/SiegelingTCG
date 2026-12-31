@@ -623,7 +623,7 @@ body.arena-table.gameplay-active .desktop-preview-effects > * {
 }
 
 /* ======================================================================
-   The table on a phone held sideways (body.arena-table-phone, opt-in).
+   The table on a phone held sideways (body.arena-table-phone).
    Slim HUD on top, table at full height, and one column on the right: the
    hand above the dock, or the moves in battle. Card pop-up on the left.
    ====================================================================== */
