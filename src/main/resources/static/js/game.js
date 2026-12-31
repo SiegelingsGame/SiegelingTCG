@@ -5139,8 +5139,8 @@ function isArenaTableLayout() {
         && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.enabled()));
 }
 
-// The table on a phone held sideways. A beta the player switches on, so the
-// two-board landscape layout stays what everyone else gets.
+// The table on a phone held sideways. The two-board landscape layout remains
+// behind Classic in the battle menu.
 function isArenaTablePhoneLayout() {
     return isPhoneLandscapeLayout()
         && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.phoneEnabled());

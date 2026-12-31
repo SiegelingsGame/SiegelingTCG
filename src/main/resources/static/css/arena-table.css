@@ -623,14 +623,15 @@ body.arena-table.gameplay-active .desktop-preview-effects > * {
 }
 
 /* ======================================================================
-   The table on a phone held sideways (body.arena-table-phone, opt-in).
-   Slim HUD on top, table in the middle, hand along the bottom left, the
-   dock bottom right under the thumb; in battle the moves sit above the dock.
+   The table on a phone held sideways (body.arena-table-phone).
+   Slim HUD on top, table at full height, and one column on the right: the
+   hand above the dock, or the moves in battle. Card pop-up on the left.
    ====================================================================== */
 body.arena-table-phone.gameplay-active {
     --atp-l: max(8px, env(safe-area-inset-left, 0px));
     --atp-r: max(8px, env(safe-area-inset-right, 0px));
     --atp-dock: clamp(248px, 36vw, 304px);
+    --atp-left: clamp(118px, 19vw, 176px);
     /* A smaller shield than the full-width dock's: its flanks have about half
        that room, and at 52px it sat on their labels. r = fab / 2 + 5 and
        tuck = sqrt(r^2 - (h / 2)^2), as in shield-navigation.css; --sn-dock-h
@@ -674,36 +675,103 @@ body.arena-table-phone.gameplay-active .battlefield {
 
 body.arena-table-phone.gameplay-active .bf-half { width: 100%; max-width: 100%; }
 
-/* Hand: a strip of card tops; the picked card rises whole. */
+/* Hand: two short fans between the table and the shield, so the table keeps
+   the full height. arena-table.js sizes the cards to this box and places each
+   on its arc. It stays a grid because game.js leaves a grid hand's card sizes
+   alone. */
 body.arena-table-phone.gameplay-active .desktop-menu-hand {
-    left: var(--atp-l);
-    bottom: 0;
+    left: auto;
+    right: var(--atp-r);
+    top: 44px;
+    bottom: calc(var(--sn-dock-h, 62px) - 2px);
     transform: none;
-    width: calc(100vw - var(--atp-l) - var(--atp-r) - var(--atp-dock) - 8px);
-    height: 78px;
+    width: var(--atp-dock);
+    height: auto;
 }
 
 body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-tray {
-    height: 100%;
-    overflow: visible;
-}
-
-body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-cards:not(.hidden) {
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: repeat(7, minmax(0, 72px));
-    grid-template-rows: auto;
-    justify-content: start;
-    align-items: start;
-    gap: 5px;
-    width: 100%;
     height: 100%;
     padding: 0;
     overflow: visible;
 }
 
-body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-card { transition: translate 0.2s ease; }
-body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-card.selected { translate: 0 -34px; z-index: 3; }
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-cards:not(.hidden) {
+    display: grid;
+    grid-template-columns: repeat(var(--atp-cols, 4), var(--atp-step, 60px));
+    grid-auto-rows: calc(var(--atp-card-w, 80px) * 1.4);
+    justify-content: center;
+    align-content: end;
+    align-items: start;
+    gap: 4px 0;
+    width: 100%;
+    height: 100%;
+    /* The last card hangs past its step, so centre what is really drawn. */
+    padding: 0 calc(var(--atp-card-w, 80px) - var(--atp-step, 60px)) 0 0;
+    overflow: visible;
+}
+
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-card {
+    width: var(--atp-card-w, 80px) !important;
+    min-width: 0;
+    max-width: none;
+    height: calc(var(--atp-card-w, 80px) * 1.4) !important;
+    z-index: var(--atp-z, 1);
+    rotate: var(--atp-rot, 0deg);
+    translate: var(--atp-x, 0px) var(--atp-dip, 0px);
+    transform-origin: 50% 100%;
+    transition: translate 0.2s ease, rotate 0.2s ease, scale 0.2s ease;
+    box-shadow: -3px 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* Picked: straightened and rimmed in gold rather than thrown up the screen,
+   where it would cover its neighbours. */
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-card.selected {
+    rotate: 0deg;
+    translate: var(--atp-x, 0px) 0;
+    z-index: 20;
+    box-shadow: 0 0 0 3px #ffd873, 0 0 18px 4px rgba(255, 216, 115, 0.6) !important;
+}
+
+/* Cards overlap here, so one you cannot play is shaded, never see-through. */
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-card:is(.interaction-locked, .opening-locked, .opponent-turn),
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-tray.opponent-turn .hand-card {
+    opacity: 1;
+    filter: brightness(0.55) saturate(0.7);
+}
+
+/* Names wrap inside the strip the next card leaves uncovered. */
+body.arena-table-phone.gameplay-active #playerHand .hand-card.element-frame .hand-card-header {
+    left: 12%;
+    right: auto;
+    width: calc(min(var(--atp-step, 60px), var(--atp-card-w, 80px) * 0.86) - 12px);
+    align-items: center;
+}
+
+body.arena-table-phone.gameplay-active #playerHand .hand-card.element-frame .card-title {
+    width: 100%;
+    font-size: 10px;
+    line-height: 1.05;
+    white-space: normal;
+    overflow: visible;
+    text-align: center;
+}
+
+body.arena-table-phone.gameplay-active #playerHand .hand-card .card-stat-pill {
+    padding-inline: 1px;
+    white-space: nowrap;
+    font-size: 8px;
+    letter-spacing: 0;
+}
+
+/* These cards are big enough for a spell or trap to say what it does. */
+body.arena-table-phone.gameplay-active #playerHand .hand-card.spell-trap-frame .hand-card-body {
+    display: block !important;
+    position: absolute;
+    overflow: hidden;
+    padding: 1px 2px;
+}
+
+body.arena-table-phone.gameplay-active #playerHand .hand-card.spell-trap-frame .hand-card-body .card-summary-row { font-size: 8.5px; line-height: 1.1; }
 
 /* Dock and shield: one cluster in the right corner. */
 body.arena-table-phone.gameplay-active:not(.arena-fab-results) .arena-fab-dock {
@@ -742,24 +810,27 @@ body.arena-table-phone .arena-table-cam label { display: none; }
 /* Flatter cells: width is what a sideways screen has to spare. */
 body.arena-table-phone.gameplay-active .battlefield .board-grid .board-cell { aspect-ratio: 5 / 4.6; }
 
-/* Card pop-up: card and text side by side, still movable by its bar. */
+/* Card pop-up: a slim column left of the table, still movable by its bar. */
 body.arena-table-phone.gameplay-active .desktop-menu-inspect {
-    width: clamp(236px, 34vw, 290px);
+    left: var(--atp-l);
+    right: auto;
+    width: var(--atp-left);
+    box-sizing: border-box;
     min-width: 0;
     max-width: none;
     height: auto;
     top: 44px;
-    max-height: calc(100dvh - 130px);
-    padding: 6px 8px;
-    font-size: 15px;
+    max-height: calc(100dvh - 50px);
+    padding: 4px 6px 6px;
+    font-size: 14px;
 }
 
 body.arena-table-phone.gameplay-active .arena-table-preview-bar { min-height: 26px; height: 26px; }
 
 body.arena-table-phone.gameplay-active .landscape-preview {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 10px;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
 }
 
 body.arena-table-phone.gameplay-active .landscape-preview > .hand-card {
@@ -771,10 +842,10 @@ body.arena-table-phone.gameplay-active .landscape-preview > .hand-card {
 }
 
 body.arena-table-phone.gameplay-active .landscape-preview-copy {
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-width: 0;
-    width: auto;
-    max-height: 205px;
+    width: 100%;
+    max-height: 86px;
     overflow-y: auto;
 }
 
@@ -855,16 +926,16 @@ body.arena-table-phone.gameplay-active.arena-fab-docked .drawer.is-fab-tray .dra
 /* One card on the right at a time: a tray replaces the pop-up. */
 body.arena-table-phone.gameplay-active.arena-fab-tray-open .desktop-menu-inspect { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 
-/* Banners and notices take the free ground left of the table, above the hand,
+/* Banners and notices take the free ground left of the table,
    so they never sit on a card you are about to tap. */
 body.arena-table-phone.gameplay-active .sgl-toast-stack,
 body.arena-table-phone.gameplay-active .match-notice-toast {
     left: var(--atp-l);
     right: auto;
     top: auto;
-    bottom: 88px;
+    bottom: 12px;
     transform: none;
-    width: clamp(170px, 27vw, 250px);
+    width: var(--atp-left);
     max-width: none;
     box-sizing: border-box;
     pointer-events: none;
