@@ -5059,7 +5059,10 @@ function usesLandscapeSpellPreviewDock() {
  * Live battle move buttons stay in the right hand dock.
  */
 function usesLandscapeInspectorMenuDock() {
-    return !document.body.classList.contains('arena-fab-results') && usesLandscapeSpellPreviewDock();
+    // The opening hand and discard screens cover the rail, so trays open there.
+    return !document.body.classList.contains('arena-fab-results')
+        && !document.body.classList.contains('mulligan-active')
+        && usesLandscapeSpellPreviewDock();
 }
 
 const DESKTOP_INSPECT_TABS = Object.freeze(['card', 'deck', 'log', 'hint', 'energy', 'battle', 'key']);
@@ -7766,7 +7769,27 @@ function syncEnergyPeek() {
     peek.innerHTML = html;
 }
 
+// Where the finger really came down. Phone browsers pull a tap near a small
+// button onto that button and move the click's own coordinates with it, so a
+// tap on the middle of the shield arrived here as a tap on its action badge and
+// the battle menu never opened.
+let lastPointerDownPoint = null;
+document.addEventListener('pointerdown', (event) => {
+    lastPointerDownPoint = { x: event.clientX, y: event.clientY };
+}, true);
+
+function isTapPulledOntoBadge(event) {
+    const badge = event?.currentTarget;
+    // detail 0 is a keyboard or scripted click: it meant the badge.
+    if (!event?.detail || !lastPointerDownPoint || !badge?.classList?.contains('sn-fab-badge')) return false;
+    const box = badge.getBoundingClientRect();
+    const { x, y } = lastPointerDownPoint;
+    return x < box.left || x > box.right || y < box.top || y > box.bottom;
+}
+
 function handleActionCounterClick(event) {
+    // Left to bubble, the click reaches the shield it was meant for.
+    if (isTapPulledOntoBadge(event)) return;
     // The badge sits on the FAB; stop the click from opening battle options.
     event?.stopPropagation();
     event?.preventDefault?.();
@@ -12120,7 +12143,12 @@ function wireArenaBattleFab(nav) {
             // keeps hub-music.js from also throwing its floating panel over
             // the board. Pages without the tray, and landscape phones (which
             // hide every drawer for the inspector column), keep that panel.
-            if (!document.getElementById('musicTrayPanel') || usesLandscapeInspectorMenuDock()) return;
+            if (!document.getElementById('musicTrayPanel') || usesLandscapeInspectorMenuDock()) {
+                // The floating panel opens over this menu, so put the menu away
+                // once hub-music.js has had the click.
+                window.setTimeout(closeArenaFabMenu, 0);
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             options.hidden = true;

@@ -795,6 +795,17 @@ body.arena-table-phone.gameplay-active:not(.arena-fab-results) .arena-fab-option
 /* Opening hand: the overlay spans the screen, so its dock goes back to centre. */
 body.arena-table-phone.mulligan-active:not(.arena-fab-results) .arena-fab-dock { left: 0; right: 0; width: auto; }
 body.arena-table-phone.mulligan-active:not(.arena-fab-results) .sn-fab { left: 50%; }
+body.arena-table-phone.gameplay-active.mulligan-active:not(.arena-fab-results) .arena-fab-options { right: calc(50% - var(--atp-dock) / 2); }
+
+/* The energy banner opens above the dock too, not across the table. */
+body.arena-table-phone.gameplay-active:not(.mulligan-active) .arena-energy-peek-panel {
+    left: auto;
+    right: var(--atp-r);
+    width: var(--atp-dock);
+    margin-left: 0;
+    height: auto;
+    min-height: 78px;
+}
 
 /* Table / Classic switch: only a sideways phone has the choice. */
 #btnTableView { display: none; }
@@ -821,6 +832,8 @@ body.arena-table-phone.gameplay-active.arena-fab-docked:not(.arena-fab-results) 
     margin: 0;
     font-size: 14px;
 }
+
+body.arena-table-phone.gameplay-active.arena-fab-docked.mulligan-active:not(.arena-fab-results) .drawer.is-fab-tray:not(.hidden) { right: calc(50% - var(--atp-dock) / 2) !important; }
 
 body.arena-table-phone.gameplay-active.arena-fab-docked .drawer.is-fab-tray .drawer-content { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
 
