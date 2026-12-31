@@ -630,7 +630,17 @@ body.arena-table.gameplay-active .desktop-preview-effects > * {
 body.arena-table-phone.gameplay-active {
     --atp-l: max(8px, env(safe-area-inset-left, 0px));
     --atp-r: max(8px, env(safe-area-inset-right, 0px));
-    --atp-dock: clamp(232px, 34vw, 290px);
+    --atp-dock: clamp(248px, 36vw, 304px);
+    /* A smaller shield than the full-width dock's: its flanks have about half
+       that room, and at 52px it sat on their labels. r = fab / 2 + 5 and
+       tuck = sqrt(r^2 - (h / 2)^2), as in shield-navigation.css; --sn-dock-h
+       has to be restated because it resolves where it is declared. */
+    --sn-fab-size: 44px;
+    --sn-fab-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    --sn-flank-h: 44px;
+    --sn-flank-r: 27px;
+    --sn-flank-tuck: 15.65px;
+    --sn-dock-h: calc(var(--sn-fab-bottom) + var(--sn-fab-size) / 2 + var(--sn-flank-h) / 2 + 8px);
     --landscape-inspector-rail-width: 120px;
     --landscape-hand-rail-width: 120px;
 }
@@ -712,7 +722,7 @@ body.arena-table-phone.arena-table-battle.gameplay-active .desktop-menu-hand {
     left: auto;
     right: var(--atp-r);
     top: 42px;
-    bottom: 78px;
+    bottom: calc(var(--sn-dock-h, 62px) + 4px);
     width: 200px;
     height: auto;
 }
@@ -774,12 +784,17 @@ body.arena-table-phone.arena-table-battle.gameplay-active .desktop-menu-hand .ha
     background: rgba(8, 13, 30, 0.88);
 }
 
-body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab-btn { padding-inline: 10px; font-size: 13px; }
-
-@media (orientation: landscape) and (max-width: 720px) {
-    body.arena-table-phone.arena-fab-battle .arena-fab-dock .sn-flank,
-    body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab-btn { padding-inline: 6px; font-size: 11px; letter-spacing: 0.02em; }
+/* One label size for every dock state, centred between point and shield. */
+body.arena-table-phone.arena-fab-battle:not(.mulligan-active, .arena-fab-results) .arena-fab-dock :is(.sn-flank, .arena-fab-play-flank.ab-btn) {
+    padding: 0 16px 0 14px;
+    font-size: clamp(12px, 1.6vw, 13.5px);
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    white-space: normal;
 }
+
+body.arena-table-phone.arena-fab-battle:not(.mulligan-active, .arena-fab-results) .arena-fab-dock :is(.sn-flank, .arena-fab-play-flank.ab-btn).is-right { padding: 0 14px 0 16px; }
+
 
 /* The battle menu opens straight up from the dock it belongs to. */
 body.arena-table-phone.gameplay-active:not(.arena-fab-results) .arena-fab-options {
@@ -824,7 +839,7 @@ body.arena-table-phone.gameplay-active.arena-fab-docked:not(.arena-fab-results) 
     left: auto !important;
     right: var(--atp-r) !important;
     top: 42px !important;
-    bottom: calc(var(--sn-dock-h, 70px) - 2px) !important;
+    bottom: calc(var(--sn-dock-h, 70px) - 10px) !important;
     width: var(--atp-dock) !important;
     max-width: none !important;
     height: auto !important;
@@ -859,3 +874,12 @@ body.arena-table-phone.arena-table-battle.gameplay-active .sgl-toast-stack { bot
 body.arena-table-phone.arena-table-battle.gameplay-active .match-notice-toast { bottom: 76px; }
 body.arena-table-phone .sgl-toast { padding: 5px 10px; font-size: 0.78em; }
 body.arena-table-phone .match-notice-toast { padding: 6px 10px; font-size: 13px; }
+
+/* Three lines have to fit a 44px flank while the Knight is ready. */
+body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab-trainer::before { width: 15px; height: 15px; margin: 0; }
+body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab-trainer { gap: 1px; }
+body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab-trainer.ab-ability-ready::after { margin: 0; padding: 1px 6px; font-size: 9px; line-height: 1; }
+
+/* The next fighter's name matters more here than the arrows beside it. */
+body.arena-table-phone.arena-fab-battle .arena-fab-dock .ab-pass-chevrons { display: none; }
+body.arena-table-phone.arena-fab-battle .arena-fab-dock .ab-pass-title { font-size: 15px; letter-spacing: 0.08em; }
