@@ -370,11 +370,14 @@ body.arena-table.gameplay-active .desktop-menu-header {
 body.arena-table.gameplay-active .desktop-menu-inspect {
     position: fixed;
     z-index: 30;
-    top: 50%;
+    /* Hung from its top edge: the height follows the card, and the move bar
+       must not slide away as the pointer crosses other cards to reach it. */
+    --atp-top: max(92px, 18dvh);
+    top: var(--atp-top);
     right: var(--arena-table-preview-inset, 24px);
     width: var(--arena-table-preview-width, 400px);
-    max-height: calc(100dvh - 220px);
-    transform: translateY(-58%) translateX(16px);
+    max-height: calc(100dvh - var(--atp-top) - var(--sn-dock-h, 96px) - 8px);
+    transform: translateX(16px);
     padding: 14px;
     border-radius: 16px;
     overflow: auto;
@@ -390,14 +393,14 @@ body.arena-table.gameplay-active .desktop-menu-inspect {
 body.arena-table.gameplay-active.arena-table-preview-left .desktop-menu-inspect {
     right: auto;
     left: var(--arena-table-preview-inset, 24px);
-    transform: translateY(-58%) translateX(-16px);
+    transform: translateX(-16px);
 }
 
 body.arena-table.gameplay-active.arena-table-preview .desktop-menu-inspect,
 body.arena-table.gameplay-active.arena-table-panel .desktop-menu-inspect {
     opacity: 1;
     visibility: visible;
-    transform: translateY(-58%);
+    transform: none;
     transition: opacity 0.16s, transform 0.16s;
 }
 
@@ -412,27 +415,81 @@ body.arena-table.gameplay-active .desktop-inspect-toolbar {
     display: none;
 }
 
-body.arena-table.gameplay-active .arena-table-panel-close {
+/* The move bar and the buttons do take the pointer, even in a hover preview:
+   the bar so the pop-up can be dragged, the buttons so Claim can be pressed. */
+.arena-table-preview-bar {
     display: none;
 }
 
-body.arena-table.gameplay-active.arena-table-panel .arena-table-panel-close {
-    display: inline-flex;
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 2;
+body.arena-table.gameplay-active .arena-table-preview-bar {
+    display: flex;
+    flex: 0 0 auto;
     align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 1px solid rgba(217, 180, 95, 0.7);
+    gap: 6px;
+    position: sticky;
+    top: -14px;
+    z-index: 3;
+    margin: -14px -14px 8px;
+    padding: 4px 8px;
     background: #101a3a;
-    color: #f3ead2;
-    font-size: 18px;
-    line-height: 1;
+    border-bottom: 1px solid rgba(217, 180, 95, 0.35);
+}
+
+body.arena-table.gameplay-active.arena-table-preview .arena-table-preview-bar,
+body.arena-table.gameplay-active.arena-table-preview .desktop-menu-inspect button {
+    pointer-events: auto;
+}
+
+.arena-table-preview-bar button {
+    flex: 0 0 auto;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: #c3cbe2;
+    font: 600 12px/1 Inter, system-ui, sans-serif;
     cursor: pointer;
+}
+
+.arena-table-preview-bar button:hover { background: #1d2a52; color: #fff; }
+
+.arena-table-preview-bar .atp-grip {
+    flex: 1 1 auto;
+    cursor: grab;
+    touch-action: none;
+}
+
+.arena-table-preview-bar .atp-grip span {
+    display: block;
+    width: 44px;
+    height: 8px;
+    margin: auto;
+    border-block: 2px solid currentColor;
+}
+
+.arena-table-preview-bar .atp-reset,
+.arena-table-preview-bar .arena-table-panel-close {
+    display: none;
+    padding: 0 10px;
+}
+
+body.arena-table-preview-moved .arena-table-preview-bar .atp-reset,
+body.arena-table-panel .arena-table-preview-bar .arena-table-panel-close {
+    display: block;
+}
+
+.arena-table-preview-bar .arena-table-panel-close { font-size: 20px; }
+
+/* Placed by the player: left/top are inline, and it no longer changes sides. */
+body.arena-table.gameplay-active.arena-table-preview-moved .desktop-menu-inspect {
+    right: auto;
+    transform: none;
+}
+
+body.arena-table.gameplay-active .desktop-menu-inspect.is-moving,
+body.arena-table.gameplay-active .desktop-menu-inspect.is-moving .atp-grip {
+    cursor: grabbing;
+    user-select: none;
 }
 
 /* --- Hand: one flat row under the table, as on the phone -------------- */
@@ -549,4 +606,18 @@ body.arena-table.gameplay-active .desktop-menu-hand .battle-queue-shell,
 body.arena-table.gameplay-active .desktop-menu-hand .battle-queue-flat {
     justify-content: center;
     margin-inline: auto;
+}
+
+/* The pop-up's text column is narrower than the old side panel's. */
+body.arena-table.gameplay-active .desktop-preview-effects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+body.arena-table.gameplay-active .desktop-preview-effects > * {
+    flex: 1 1 100%;
+    min-width: 0;
+    padding-left: 0;
+    border-left: 0;
 }

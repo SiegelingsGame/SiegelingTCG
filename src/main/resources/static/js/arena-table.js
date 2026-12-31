@@ -15,6 +15,9 @@
     var STORE_KEY = 'arenaTable';
     var TILT_KEY = 'arenaTableTilt';
     var VIEW_KEY = 'arenaTableView';
+    var PREVIEW_KEY = 'arenaTablePreviewPos';
+    // Long enough to travel from a card to the pop-up's move bar.
+    var PREVIEW_LINGER = 700;
     // The board is laid out at this fixed size and then scaled, so card text
     // and notch geometry are identical on every screen.
     var FIELD_W = 760;
@@ -26,7 +29,9 @@
 
     var scene = null;
     var camPanel = null;
-    var closeBtn = null;
+    var previewBar = null;
+    // Where the player put the pop-up, as fractions of the window; null = automatic.
+    var previewPos = null;
     var view = 'auto';
     var tiltAdj = 0;
     var lastPlace = '';
@@ -259,10 +264,17 @@
     /* ---------- card preview pop-up ---------- */
     function previewOn(fromEl) {
         window.clearTimeout(previewTimer);
+        previewTimer = 0;
         if (fromEl) {
             // Open on the side away from the pointer so it never covers the card.
+            // Once open it stays put while the pointer crosses other cards on
+            // the way to the move bar, unless it would hide the one hovered.
             var r = fromEl.getBoundingClientRect();
-            document.body.classList.toggle('arena-table-preview-left', r.left + r.width / 2 > window.innerWidth / 2);
+            var host = previewHost();
+            var h = host && document.body.classList.contains('arena-table-preview') ? host.getBoundingClientRect() : null;
+            if (!h || (h.left < r.right && h.right > r.left && h.top < r.bottom && h.bottom > r.top)) {
+                document.body.classList.toggle('arena-table-preview-left', r.left + r.width / 2 > window.innerWidth / 2);
+            }
         }
         document.body.classList.add('arena-table-preview');
     }
@@ -270,9 +282,117 @@
     function previewOff() {
         window.clearTimeout(previewTimer);
         previewTimer = window.setTimeout(function () {
+            previewTimer = 0;
             if (typeof selectedCard !== 'undefined' && selectedCard) return;
+            // Only the bar and the buttons take the pointer, so :hover here
+            // means the player is using the pop-up, not reaching past it.
+            var host = previewHost();
+            if (host && (host.matches(':hover') || host.classList.contains('is-moving')
+                || host.contains(document.activeElement))) {
+                previewOff();
+                return;
+            }
             document.body.classList.remove('arena-table-preview');
-        }, 140);
+        }, PREVIEW_LINGER);
+    }
+
+    function previewHost() {
+        return document.getElementById('desktopInspectSection');
+    }
+
+    function clamp(n, lo, hi) {
+        return Math.max(lo, Math.min(hi, n));
+    }
+
+    // The pop-up's height follows its card, so the saved spot is re-clamped
+    // each time it is placed. The dock stays uncovered.
+    function placePreview() {
+        var host = previewHost();
+        if (!host) return;
+        var moved = active() && Boolean(previewPos);
+        document.body.classList.toggle('arena-table-preview-moved', moved);
+        if (!moved) {
+            host.style.left = host.style.top = '';
+            return;
+        }
+        var dockH = parseFloat(getComputedStyle(document.body).getPropertyValue('--sn-dock-h')) || 96;
+        var maxX = Math.max(8, window.innerWidth - host.offsetWidth - 8);
+        var maxY = Math.max(8, window.innerHeight - dockH - host.offsetHeight - 8);
+        host.style.left = Math.round(clamp(previewPos.x * window.innerWidth, 8, maxX)) + 'px';
+        host.style.top = Math.round(clamp(previewPos.y * window.innerHeight, 8, maxY)) + 'px';
+    }
+
+    function movePreviewTo(left, top) {
+        previewPos = { x: left / window.innerWidth, y: top / window.innerHeight };
+        placePreview();
+    }
+
+    // Save the clamped spot, so the next drag starts from what is on screen.
+    function savePreviewPos() {
+        var r = previewHost().getBoundingClientRect();
+        previewPos = { x: r.left / window.innerWidth, y: r.top / window.innerHeight };
+        writeStore(PREVIEW_KEY, JSON.stringify(previewPos));
+    }
+
+    function resetPreviewPos() {
+        previewPos = null;
+        writeStore(PREVIEW_KEY, '');
+        placePreview();
+    }
+
+    function ensurePreviewBar() {
+        var host = previewHost();
+        if (previewBar || !host) return;
+        previewBar = document.createElement('div');
+        previewBar.className = 'arena-table-preview-bar';
+        previewBar.innerHTML = '<button type="button" class="atp-grip" aria-label="Move card preview. Drag, or use the arrow keys."'
+            + ' title="Drag to move"><span aria-hidden="true"></span></button>'
+            + '<button type="button" class="atp-reset">Reset position</button>'
+            + '<button type="button" class="arena-table-panel-close" aria-label="Close panel">&times;</button>';
+        host.insertBefore(previewBar, host.firstChild);
+        var grip = previewBar.querySelector('.atp-grip');
+        var drag = null;
+        grip.addEventListener('pointerdown', function (e) {
+            if (e.button) return;
+            var r = host.getBoundingClientRect();
+            drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, on: false };
+            grip.setPointerCapture(e.pointerId);
+        });
+        grip.addEventListener('pointermove', function (e) {
+            if (!drag) return;
+            if (!drag.on && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 4) return;
+            drag.on = true;
+            host.classList.add('is-moving');
+            movePreviewTo(e.clientX - drag.dx, e.clientY - drag.dy);
+        });
+        var end = function () {
+            if (drag && drag.on) savePreviewPos();
+            // A mouse press leaves focus on the grip, which would hold the pop-up open.
+            if (drag) grip.blur();
+            drag = null;
+            host.classList.remove('is-moving');
+            if (!document.body.classList.contains('arena-table-panel')) previewOff();
+        };
+        grip.addEventListener('pointerup', end);
+        grip.addEventListener('pointercancel', end);
+        grip.addEventListener('keydown', function (e) {
+            var step = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var r = host.getBoundingClientRect();
+            movePreviewTo(r.left + step[0], r.top + step[1]);
+            savePreviewPos();
+        });
+        previewBar.querySelector('.atp-reset').addEventListener('click', function (e) {
+            resetPreviewPos();
+            e.currentTarget.blur();
+        });
+        previewBar.querySelector('.arena-table-panel-close').addEventListener('click', function () {
+            if (typeof setDesktopInspectTab === 'function') setDesktopInspectTab('card');
+            sync();
+        });
+        if (window.ResizeObserver) new ResizeObserver(placePreview).observe(host);
     }
 
     function isCardEl(t) {
@@ -300,21 +420,6 @@
         var pinned = false;
         if (typeof desktopInspectTab !== 'undefined') pinned = desktopInspectTab && desktopInspectTab !== 'card';
         document.body.classList.toggle('arena-table-panel', Boolean(pinned));
-        if (pinned && !closeBtn) {
-            var host = document.getElementById('desktopInspectSection');
-            if (host) {
-                closeBtn = document.createElement('button');
-                closeBtn.type = 'button';
-                closeBtn.className = 'arena-table-panel-close';
-                closeBtn.setAttribute('aria-label', 'Close panel');
-                closeBtn.textContent = '×';
-                closeBtn.addEventListener('click', function () {
-                    if (typeof setDesktopInspectTab === 'function') setDesktopInspectTab('card');
-                    sync();
-                });
-                host.appendChild(closeBtn);
-            }
-        }
     }
 
     /* ---------- lifecycle ---------- */
@@ -327,7 +432,7 @@
         syncPanel();
         if (typeof selectedCard !== 'undefined' && selectedCard) document.body.classList.add('arena-table-preview');
         else if (!document.querySelector('#playerHand .hand-card:hover, .board-cell.has-card:hover')) {
-            document.body.classList.remove('arena-table-preview');
+            if (!previewTimer && document.body.classList.contains('arena-table-preview')) previewOff();
         }
         layout(false);
     }
@@ -336,10 +441,13 @@
         if (on) {
             ensureScene();
             ensureCamPanel();
+            ensurePreviewBar();
             layout(true);
+            placePreview();
             sync();
         } else {
             clearLayout();
+            placePreview();
             document.body.classList.remove('arena-table-preview', 'arena-table-panel', 'arena-table-battle',
                 'arena-table-preview-left');
         }
@@ -347,6 +455,10 @@
 
     tiltAdj = Math.max(-24, Math.min(12, Number(readStore(TILT_KEY)) || 0));
     view = ['mine', 'all', 'auto'].indexOf(readStore(VIEW_KEY)) >= 0 ? readStore(VIEW_KEY) : 'auto';
+    try {
+        var saved = JSON.parse(readStore(PREVIEW_KEY) || 'null');
+        if (saved && isFinite(saved.x) && isFinite(saved.y)) previewPos = { x: Number(saved.x), y: Number(saved.y) };
+    } catch (e) { previewPos = null; }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wirePreview);
     else wirePreview();
 

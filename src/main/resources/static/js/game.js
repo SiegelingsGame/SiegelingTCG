@@ -8065,7 +8065,13 @@ function renderDesktopCardPreviewPanel() {
 
     // The first hand card is only a sensible default while the hand is on
     // screen; during battle it is an arbitrary card the player cannot act on.
-    const focusedCard = getFocusedPreviewCard()
+    const inspectedCard = getFocusedPreviewCard();
+    // The table's pop-up outlives the hover so it can be reached and dragged.
+    // It keeps the card it was opened for instead of flipping to the default.
+    if (!inspectedCard && isArenaTableLayout() && panel.querySelector('.desktop-preview-layout')) {
+        return;
+    }
+    const focusedCard = inspectedCard
         || (isHandHiddenForPhase() ? null : gameState?.player?.hand?.[0])
         || null;
     if (!focusedCard) {
