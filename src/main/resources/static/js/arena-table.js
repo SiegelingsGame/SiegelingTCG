@@ -14,15 +14,20 @@
 
     var STORE_KEY = 'arenaTable';
     var TILT_KEY = 'arenaTableTilt';
+    var PHONE_KEY = 'arenaTablePhone';
     var VIEW_KEY = 'arenaTableView';
     var PREVIEW_KEY = 'arenaTablePreviewPos';
     // Long enough to travel from a card to the pop-up's move bar.
     var PREVIEW_LINGER = 700;
     // The board is laid out at this fixed size and then scaled, so card text
     // and notch geometry are identical on every screen.
-    var FIELD_W = 760;
-    var FIELD_H = 1500;
-    var TILT = { all: 42, mine: 34 };
+    var DESK_FIELD = { w: 760, h: 1500, tilt: { all: 42, mine: 34 } };
+    // A sideways phone has a third of the height, so its table is squatter:
+    // the same grid on a mat that hugs it, leaned less to keep rows tappable.
+    var PHONE_FIELD = { w: 400, h: 850, tilt: { all: 34, mine: 28 } };
+    var FIELD_W = DESK_FIELD.w;
+    var FIELD_H = DESK_FIELD.h;
+    var TILT = DESK_FIELD.tilt;
     // Locations painted for each realm; anything else borrows the relic ruin.
     var PLACES = ['aurora', 'badlands', 'earth', 'electric', 'fire', 'ice', 'light', 'metal',
         'obsidian', 'poison', 'psychic', 'relic', 'shadow', 'undead', 'water', 'wind'];
@@ -49,6 +54,23 @@
     function enabled() {
         if (/[?&]table=0(?:&|$)/.test(window.location.search)) return false;
         return readStore(STORE_KEY) !== 'off';
+    }
+
+    // Phone landscape is opt-in while it is being tried out: /play?table=1 or
+    // the Table View button in the battle menu, remembered on the device.
+    function phoneEnabled() {
+        if (/[?&]table=0(?:&|$)/.test(window.location.search)) return false;
+        return readStore(PHONE_KEY) === 'on';
+    }
+
+    function setPhoneEnabled(on) {
+        writeStore(PHONE_KEY, on ? 'on' : 'off');
+        if (typeof updateResponsiveLayoutVars === 'function') updateResponsiveLayoutVars(true);
+        if (typeof render === 'function' && state()) render();
+    }
+
+    function onPhone() {
+        return document.body.classList.contains('arena-table-phone');
     }
 
     function active() {
@@ -164,6 +186,9 @@
         if (!field) return;
         var vw = window.innerWidth, vh = window.innerHeight;
         var root = document.documentElement;
+        var phone = onPhone();
+        var shape = phone ? PHONE_FIELD : DESK_FIELD;
+        FIELD_W = shape.w; FIELD_H = shape.h; TILT = shape.tilt;
         var dockH = parseFloat(getComputedStyle(document.body).getPropertyValue('--sn-dock-h')) || 96;
         var handCard = Math.round(Math.max(92, Math.min(150, vh * 0.125)));
         var handH = Math.round(handCard * 1.4);
@@ -178,13 +203,21 @@
         root.style.setProperty('--arena-table-plate-width', plateW + 'px');
         root.style.setProperty('--arena-table-preview-width', previewW + 'px');
 
-        root.style.setProperty('--desktop-preview-card-width', Math.round(previewW * 0.46) + 'px');
-        root.style.setProperty('--desktop-preview-card-max-height', Math.round(previewW * 0.46 * 1.4) + 'px');
+        // On a phone the card must also fit between the HUD and the dock.
+        var cardW = phone ? Math.min(150, Math.floor((vh - 178) / 1.4)) : previewW * 0.46;
+        root.style.setProperty('--desktop-preview-card-width', Math.round(cardW) + 'px');
+        root.style.setProperty('--desktop-preview-card-max-height', Math.round(cardW * 1.4) + 'px');
         // The hand row scales its own cards, so measure where it really starts.
         var hand = document.getElementById('desktopHandSection');
         var handTop = hand && hand.getClientRects().length ? hand.getBoundingClientRect().top : 0;
         var top = 78, bottom = (handTop > vh * 0.4 ? handTop : vh - dockH - handH - 12) - 14;
-        var pivotY = Math.round(vh * 0.42), persp = Math.round(1500 * vh / 900);
+        if (phone) {
+            // The hand strip empties in battle, so the table takes its room too.
+            var inBattle = document.body.classList.contains('arena-table-battle');
+            top = 42;
+            bottom = inBattle ? vh - 12 : (handTop > vh * 0.4 ? handTop : vh - 84) - 8;
+        }
+        var pivotY = Math.round(vh * 0.42), persp = Math.round((phone ? 1000 * vh / 390 : 1500 * vh / 900));
         var v = currentView();
         var tilt = Math.max(0, TILT[v] + tiltAdj);
         // "My side" keeps the enemy front row in sight, like looking up from your seat.
@@ -194,17 +227,18 @@
             var span = actionSpan(field);
             if (span) { y0 = span[0]; y1 = span[1]; }
         }
-        var f = fit(y0, y1, tilt, top, bottom, vw - 40, pivotY, persp);
-        var key = [vw, vh, v, tilt, Math.round(bottom), Math.round(y0), Math.round(y1)].join(':');
+        var f = fit(y0, y1, tilt, top, bottom, phone ? vw - 2 * 190 : vw - 40, pivotY, persp);
+        var key = [phone, vw, vh, v, tilt, Math.round(bottom), Math.round(y0), Math.round(y1)].join(':');
         if (!force && key === lastFrame) return;
         var first = !lastFrame;
         lastFrame = key;
         if (first) document.body.classList.add('arena-table-no-anim');
         // These three decide the board's own width through the container-height
         // rule in style.css, so the field fills its fixed box exactly.
-        field.style.setProperty('--desktop-board-max-width', '900px');
-        field.style.setProperty('--desktop-board-height-offset', '100px');
-        field.style.setProperty('--desktop-board-height-ratio', '1.38');
+        // (The phone grid sizes itself from its half and needs none of them.)
+        if (!phone) field.style.setProperty('--desktop-board-max-width', '900px');
+        if (!phone) field.style.setProperty('--desktop-board-height-offset', '100px');
+        if (!phone) field.style.setProperty('--desktop-board-height-ratio', '1.38');
         field.style.width = FIELD_W + 'px';
         field.style.height = FIELD_H + 'px';
         field.style.left = Math.round(vw / 2 - FIELD_W / 2) + 'px';
@@ -456,6 +490,7 @@
         }
     }
 
+    if (/[?&]table=1(?:&|$)/.test(window.location.search)) writeStore(PHONE_KEY, 'on');
     tiltAdj = Math.max(-24, Math.min(12, Number(readStore(TILT_KEY)) || 0));
     view = ['mine', 'all', 'auto'].indexOf(readStore(VIEW_KEY)) >= 0 ? readStore(VIEW_KEY) : 'auto';
     try {
@@ -467,6 +502,8 @@
 
     window.SiegeArenaTable = {
         enabled: enabled,
+        phoneEnabled: phoneEnabled,
+        setPhoneEnabled: setPhoneEnabled,
         active: active,
         apply: apply,
         layout: layout,

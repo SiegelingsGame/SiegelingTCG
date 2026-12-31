@@ -621,3 +621,228 @@ body.arena-table.gameplay-active .desktop-preview-effects > * {
     padding-left: 0;
     border-left: 0;
 }
+
+/* ======================================================================
+   The table on a phone held sideways (body.arena-table-phone, opt-in).
+   Slim HUD on top, table in the middle, hand along the bottom left, the
+   dock bottom right under the thumb; in battle the moves sit above the dock.
+   ====================================================================== */
+body.arena-table-phone.gameplay-active {
+    --atp-l: max(8px, env(safe-area-inset-left, 0px));
+    --atp-r: max(8px, env(safe-area-inset-right, 0px));
+    --atp-dock: clamp(232px, 34vw, 290px);
+    --landscape-inspector-rail-width: 120px;
+    --landscape-hand-rail-width: 120px;
+}
+
+body.arena-table-phone.gameplay-active .hud-rail { display: none; }
+
+body.arena-table-phone.gameplay-active .top-bar {
+    top: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    transform: none;
+    min-height: 34px;
+    padding: 2px var(--atp-r) 2px var(--atp-l);
+    border-width: 0 0 1px;
+    border-radius: 0;
+}
+
+body.arena-table-phone.gameplay-active .battlefield {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 14px;
+    box-shadow:
+        0 0 0 3px #e2bd68,
+        0 0 0 6px #1a1208,
+        0 0 40px 24px rgba(0, 0, 0, 0.8);
+}
+
+body.arena-table-phone.gameplay-active .bf-half { width: 100%; max-width: 100%; }
+
+/* Hand: a strip of card tops; the picked card rises whole. */
+body.arena-table-phone.gameplay-active .desktop-menu-hand {
+    left: var(--atp-l);
+    bottom: 0;
+    transform: none;
+    width: calc(100vw - var(--atp-l) - var(--atp-r) - var(--atp-dock) - 8px);
+    height: 78px;
+}
+
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-tray {
+    height: 100%;
+    overflow: visible;
+}
+
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-cards:not(.hidden) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(7, minmax(0, 72px));
+    grid-template-rows: auto;
+    justify-content: start;
+    align-items: start;
+    gap: 5px;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: visible;
+}
+
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-card { transition: translate 0.2s ease; }
+body.arena-table-phone.gameplay-active .desktop-menu-hand .hand-card.selected { translate: 0 -34px; z-index: 3; }
+
+/* Dock and shield: one cluster in the right corner. */
+body.arena-table-phone.gameplay-active:not(.arena-fab-results) .arena-fab-dock {
+    left: auto;
+    right: var(--atp-r);
+    width: var(--atp-dock);
+    padding-inline: 0;
+}
+
+body.arena-table-phone.gameplay-active:not(.arena-fab-results) .sn-fab {
+    left: calc(100% - var(--atp-r) - var(--atp-dock) / 2);
+}
+
+/* Battle: queue and moves in a card above the dock. */
+body.arena-table-phone.arena-table-battle.gameplay-active .desktop-menu-hand {
+    left: auto;
+    right: var(--atp-r);
+    top: 42px;
+    bottom: 78px;
+    width: 200px;
+    height: auto;
+}
+
+/* Camera: views only, on the left where nothing else sits. */
+body.arena-table-phone.gameplay-active .arena-table-cam {
+    left: var(--atp-l);
+    right: auto;
+    top: 44px;
+    bottom: auto;
+    width: 92px;
+    font-size: 11px;
+}
+
+body.arena-table-phone .arena-table-cam label { display: none; }
+
+/* Flatter cells: width is what a sideways screen has to spare. */
+body.arena-table-phone.gameplay-active .battlefield .board-grid .board-cell { aspect-ratio: 5 / 4.6; }
+
+/* Card pop-up: card and text side by side, still movable by its bar. */
+body.arena-table-phone.gameplay-active .desktop-menu-inspect {
+    width: clamp(236px, 34vw, 290px);
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    top: 44px;
+    max-height: calc(100dvh - 130px);
+    padding: 6px 8px;
+    font-size: 15px;
+}
+
+body.arena-table-phone.gameplay-active .arena-table-preview-bar { min-height: 26px; height: 26px; }
+
+body.arena-table-phone.gameplay-active .landscape-preview {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+body.arena-table-phone.gameplay-active .landscape-preview > .hand-card {
+    flex: 0 0 auto;
+    width: var(--desktop-preview-card-width, 150px) !important;
+    height: auto !important;
+    max-height: none !important;
+    aspect-ratio: 5 / 7;
+}
+
+body.arena-table-phone.gameplay-active .landscape-preview-copy {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    max-height: 205px;
+    overflow-y: auto;
+}
+
+body.arena-table-phone.arena-table-battle.gameplay-active .desktop-menu-hand .hand-tray {
+    border: 1px solid rgba(217, 180, 95, 0.45);
+    border-radius: 12px;
+    background: rgba(8, 13, 30, 0.88);
+}
+
+body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab-btn { padding-inline: 10px; font-size: 13px; }
+
+@media (orientation: landscape) and (max-width: 720px) {
+    body.arena-table-phone.arena-fab-battle .arena-fab-dock .sn-flank,
+    body.arena-table-phone.arena-fab-battle .arena-fab-dock .arena-fab-play-flank.ab-btn { padding-inline: 6px; font-size: 11px; letter-spacing: 0.02em; }
+}
+
+/* The battle menu opens straight up from the dock it belongs to. */
+body.arena-table-phone.gameplay-active:not(.arena-fab-results) .arena-fab-options {
+    left: auto;
+    right: var(--atp-r);
+    transform: none;
+    width: var(--atp-dock);
+    max-width: none;
+    max-height: calc(100dvh - 128px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Opening hand: the overlay spans the screen, so its dock goes back to centre. */
+body.arena-table-phone.mulligan-active:not(.arena-fab-results) .arena-fab-dock { left: 0; right: 0; width: auto; }
+body.arena-table-phone.mulligan-active:not(.arena-fab-results) .sn-fab { left: 50%; }
+
+/* Table / Classic switch: only a sideways phone has the choice. */
+#btnTableView { display: none; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+    .arena-fab-options #btnTableView { display: flex; }
+}
+
+/* Trays (log, energy, target picker, board card...) are the portrait game's
+   own, stood up on the right above the dock. style.css hides them on every
+   sideways phone because that layout has side rails; the table has none. */
+body.arena-table-phone.gameplay-active.arena-fab-docked:not(.arena-fab-results) .drawer.is-fab-tray:not(.hidden) {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    left: auto !important;
+    right: var(--atp-r) !important;
+    top: 42px !important;
+    bottom: calc(var(--sn-dock-h, 70px) - 2px) !important;
+    width: var(--atp-dock) !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0;
+    font-size: 14px;
+}
+
+body.arena-table-phone.gameplay-active.arena-fab-docked .drawer.is-fab-tray .drawer-content { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+
+/* One card on the right at a time: a tray replaces the pop-up. */
+body.arena-table-phone.gameplay-active.arena-fab-tray-open .desktop-menu-inspect { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+
+/* Banners and notices take the free ground left of the table, above the hand,
+   so they never sit on a card you are about to tap. */
+body.arena-table-phone.gameplay-active .sgl-toast-stack,
+body.arena-table-phone.gameplay-active .match-notice-toast {
+    left: var(--atp-l);
+    right: auto;
+    top: auto;
+    bottom: 88px;
+    transform: none;
+    width: clamp(170px, 27vw, 250px);
+    max-width: none;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+body.arena-table-phone.arena-table-battle.gameplay-active .sgl-toast-stack { bottom: 12px; }
+body.arena-table-phone.arena-table-battle.gameplay-active .match-notice-toast { bottom: 76px; }
+body.arena-table-phone .sgl-toast { padding: 5px 10px; font-size: 0.78em; }
+body.arena-table-phone .match-notice-toast { padding: 6px 10px; font-size: 13px; }

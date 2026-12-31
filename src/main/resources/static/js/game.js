@@ -5046,6 +5046,8 @@ function isMobileLayout() {
  * opening the mobile preview drawer over the board.
  */
 function usesLandscapeSpellPreviewDock() {
+    // The phone table has no side rails: panels open as trays, as in portrait.
+    if (isArenaTablePhoneLayout()) return false;
     return window.matchMedia(
         '(orientation: landscape) and (max-width: 979px) and (max-height: 600px)'
     ).matches;
@@ -5130,8 +5132,26 @@ function isWideDeskViewport() {
 // only loaded by play.html) is the default; the side-panel desk below it is
 // what remains when the table is switched off or its script is absent.
 function isArenaTableLayout() {
-    return isWideDeskViewport()
-        && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.enabled());
+    return isArenaTablePhoneLayout() || (isWideDeskViewport()
+        && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.enabled()));
+}
+
+// The table on a phone held sideways. A beta the player switches on, so the
+// two-board landscape layout stays what everyone else gets.
+function isArenaTablePhoneLayout() {
+    return isPhoneLandscapeLayout()
+        && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.phoneEnabled());
+}
+
+// Battle-menu switch between the table and the two-board landscape layout.
+// Only shown on a sideways phone (css/arena-table.css hides it elsewhere).
+function toggleArenaTablePhone() {
+    const table = window.SiegeArenaTable;
+    if (!table) return;
+    const on = !table.phoneEnabled();
+    closeArenaFabMenu();
+    table.setPhoneEnabled(on);
+    document.getElementById('btnTableView')?.setAttribute('aria-pressed', String(on));
 }
 
 function isArenaDeskLayout() {
@@ -5380,6 +5400,7 @@ function updateResponsiveLayoutVars(force = false) {
     const arenaTable = isArenaTableLayout();
     const arenaTableChanged = document.body.classList.contains('arena-table') !== arenaTable;
     document.body.classList.toggle('arena-table', arenaTable);
+    document.body.classList.toggle('arena-table-phone', isArenaTablePhoneLayout());
     syncArenaDeskTopBar();
     syncArenaDeskFabOptions();
     if (usesLandscapeInspectorMenuDock() && activeDrawer) {
@@ -12008,7 +12029,8 @@ const ARENA_FAB_OPTION_IDS = [
     'btnEnergyDetail',
     'btnHint',
     'sglSpeedToggle',
-    'btnMuteSound'
+    'btnMuteSound',
+    'btnTableView'
 ];
 
 function mountLoadoutShieldNavigation(overlay) {
@@ -12682,7 +12704,8 @@ function ensureArenaFabHosts() {
         btnEnergyDetail: 'Energy',
         btnHint: 'Hints',
         sglSpeedToggle: 'Speed',
-        btnMuteSound: 'Mute'
+        btnMuteSound: 'Mute',
+        btnTableView: window.SiegeArenaTable?.phoneEnabled() ? 'Classic' : 'Table'
     };
     ARENA_FAB_OPTION_IDS.forEach((id) => {
         const el = document.getElementById(id);
