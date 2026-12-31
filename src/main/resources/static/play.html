@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script>document.documentElement.classList.add('play-startup');</script>
-    <link rel="stylesheet" href="/css/style.css?v=349">
+    <link rel="stylesheet" href="/css/style.css?v=350">
     <style>
         html.gauntlet-navigation-pending::after {
             content: "";
@@ -1011,6 +1011,19 @@
     </div>
 </div>
 
+<div class="mulligan-overlay hand-limit-overlay" id="handLimitOverlay" role="dialog" aria-labelledby="handLimitTitle">
+    <div class="mulligan-box">
+        <div class="loadout-kicker">Hand limit</div>
+        <h2 id="handLimitTitle">Discard 1 card</h2>
+        <p class="loadout-copy" id="handLimitCopy"></p>
+        <div class="mulligan-hand-preview" id="handLimitPreview"></div>
+        <div class="mulligan-actions" id="handLimitActions">
+            <button class="btn" type="button" id="btnDiscardPeek" onclick="setDiscardPeek(true)">View board</button>
+            <button class="btn btn-primary" type="button" id="btnDiscardConfirm" onclick="confirmDiscard()">Discard</button>
+        </div>
+    </div>
+</div>
+
 <div class="mulligan-overlay" id="mulliganOverlay">
     <div class="mulligan-box">
         <div class="loadout-kicker">Opening Hand</div>
@@ -1062,8 +1075,8 @@
 <script src="/js/siege-sprites.js?v=5"></script>
 <script src="/js/adventure-battle-results.js?v=1"></script>
 <script src="/js/starter-knight-picker.js?v=2"></script>
-<script src="/js/arena-table.js?v=2"></script>
-<script src="/js/game.js?v=419"></script>
+<script src="/js/arena-table.js?v=3"></script>
+<script src="/js/game.js?v=420"></script>
     <script src="/js/play-mode-picker.js?v=8"></script>
     <script src="/js/play-hud.js?v=4"></script>
     <!-- Defines window.SieglingsCardBinderVisual (buildArtTransformStyle). Without it,

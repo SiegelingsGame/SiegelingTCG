@@ -18,7 +18,8 @@ Siegelings TCG is a tactical elemental card game with two playable modes:
    it counts as 1 energy of each of its elements, and as 1 toward the total energy
    count. Spells use energy up; battle abilities only need it to be there; traps
    need the opponent to have it and cost nothing. Turn loop: DRAW → SETUP (place 1
-   Siegling max, cast spells/traps, claim surviving Sieglings for temp energy) → BATTLE (all
+   Siegling max, cast spells/traps, claim surviving Sieglings for temp energy; a hand over 7 cards must be
+   discarded down, player's choice, before any other Setup action) → BATTLE (all
    Sieglings act in Speed order using per-ability energy-cost moves) → next
    round. Players have direct HP (50); defeated Sieglings deal rarity-based
    "bounty" damage to their owner. Sieglings have only Health, Speed, notches,

@@ -23708,3 +23708,77 @@ img { -webkit-user-drag: none; }
 input, textarea, select, [contenteditable]:not([contenteditable="false"]), .sg-selectable, .sg-selectable * {
   -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
 }
+
+/* --- Hand limit: the discard picker borrows the opening-hand screen, with one
+   more row's worth of cards to fit (8 normally, a few more after big draws). --- */
+body.arena-fab-docked.mulligan-active #handLimitActions {
+    display: none !important;
+}
+
+.hand-limit-overlay .mulligan-hand-preview {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.hand-limit-overlay .mulligan-card-slot {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: min(200px, calc((100dvh - 260px) * 5 / 7));
+}
+
+.hand-limit-overlay .mulligan-card-slot.is-selected {
+    border-color: #ff6b6b;
+    box-shadow: 0 0 0 2px #ff6b6b;
+}
+
+.hand-limit-overlay .mulligan-card-slot.is-selected .mulligan-redraw-badge {
+    background: #c62f3b;
+    color: #fff;
+}
+
+.discard-new-badge {
+    position: absolute;
+    top: -6px;
+    right: -4px;
+    z-index: 4;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--accent, #ffd700);
+    color: #1b1503;
+    font-size: 11px;
+    font-weight: 800;
+    pointer-events: none;
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+    body.gameplay-active .hand-limit-overlay .mulligan-hand-preview {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: repeat(var(--discard-rows, 3), minmax(0, 1fr));
+        gap: 8px 6px;
+        padding-top: 6px;
+    }
+
+    .hand-limit-overlay .mulligan-card-slot,
+    .hand-limit-overlay .mulligan-card-slot:nth-child(5) {
+        grid-column: auto;
+        max-width: 100%;
+    }
+}
+
+/* Room for two rows on desktop, so the cards being judged are larger. */
+@media (min-width: 1024px) and (min-height: 701px) {
+    .hand-limit-overlay .mulligan-hand-preview {
+        display: grid;
+        grid-template-columns: repeat(var(--discard-cols, 4), auto);
+        gap: 16px;
+    }
+
+    .hand-limit-overlay .mulligan-card-slot {
+        width: min(210px, calc((100dvh - 330px) / 2 * 5 / 7), 15vw);
+        max-width: none;
+    }
+}

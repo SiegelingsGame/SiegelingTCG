@@ -10534,7 +10534,8 @@ function cellHasAffliction(cell, kind) {
 }
 
 function getClaimableSieglings(board = gameState?.playerBoard || []) {
-    if (!gameState || gameState.currentPhase !== 'SETUP' || gameState.activeSide !== 'PLAYER' || targetMode) {
+    if (!gameState || gameState.currentPhase !== 'SETUP' || gameState.activeSide !== 'PLAYER' || targetMode
+            || pendingDiscardCount() > 0) {
         return [];
     }
     const claimable = [];
@@ -10703,6 +10704,9 @@ function computeHandCardLockReason(card) {
         }
         return 'Finish the current target selection first.';
     }
+    if (pendingDiscardCount() > 0) {
+        return `Discard down to ${gameState.handLimit.max} cards first.`;
+    }
     if (isOpeningPlacementOnlyTurn() && card.type !== 'SIEGLING') {
         return 'In round 1, the first player can only place a Siegeling.';
     }
@@ -10783,6 +10787,13 @@ function getInteractionBannerState() {
             kind: 'place',
             label: 'Placement',
             message: `Drag ${selectedCard.name} onto a highlighted slot, or tap a slot to place.`
+        };
+    }
+    if (pendingDiscardCount() > 0) {
+        return {
+            kind: 'locked',
+            label: 'Hand limit',
+            message: `Discard down to ${gameState.handLimit.max} cards before you play.`
         };
     }
     if (gameState.currentPhase === 'SETUP' && gameState.playerPlacementUsed) {
@@ -11047,6 +11058,11 @@ function getArenaDockHint() {
     }
     if (phase !== 'SETUP') return null;
     if (isSetupResolutionPending()) return { lead: '', text: 'Resolving setup effects…' };
+
+    // The picker says it all while it is open, and this line sits under its buttons.
+    if (pendingDiscardCount() > 0) {
+        return discardPeek ? { lead: 'Hand limit', text: `Discard down to ${gameState.handLimit.max} cards to play on.` } : null;
+    }
 
     const left = getSetupActionsLeft();
     const freeCard = gameState.actionCardsFree && (gameState.player?.hand || []).some((c) => isActionCard(c) && !getHandCardLockReason(c));
@@ -11537,6 +11553,7 @@ function getNewDrawnHandIndices(previousState, nextState) {
 function showDrawAbilityReveal(previousState, nextState, kickerText = 'Ability resolved') {
     const drawnIndices = getNewDrawnHandIndices(previousState, nextState);
     if (drawnIndices.length === 0) return;
+    discardDrawnIds = drawnIndices.map((index) => nextState.player.hand[index].id);
     const reveal = document.getElementById('drawAbilityReveal');
     const cards = document.getElementById('drawAbilityRevealCards');
     const title = document.getElementById('drawAbilityRevealTitle');
@@ -12485,6 +12502,7 @@ function syncArenaFabPlayFlanks() {
             if (bar && btn.parentElement !== bar) bar.appendChild(btn);
         });
         parkArenaFabMulliganButtons();
+        parkDiscardButtons();
         syncArenaFabTrayAction(false);
         if (quit) quit.hidden = true;
         if (closeBtn) closeBtn.hidden = true;
@@ -12501,6 +12519,7 @@ function syncArenaFabPlayFlanks() {
             if (bar && btn.parentElement !== bar) bar.appendChild(btn);
         });
         parkArenaFabMulliganButtons();
+        parkDiscardButtons();
         if (quit) quit.hidden = false;
         if (closeBtn) closeBtn.hidden = false;
         syncArenaFabTrayAction(trayOpen);
@@ -12535,6 +12554,27 @@ function syncArenaFabPlayFlanks() {
     }
 
     parkArenaFabMulliganButtons();
+
+    // Over the hand limit: View board | knight FAB | Discard. No other action
+    // is offered, because the server accepts none until the discard is made.
+    const discardConfirm = document.getElementById('btnDiscardConfirm');
+    const discardPeekBtn = document.getElementById('btnDiscardPeek');
+    if (discardConfirm && discardPeekBtn && (isDiscardPickerOpen() || (pendingDiscardCount() > 0 && discardPeek))) {
+        playButtons.forEach((btn) => {
+            clearArenaFabFlankClasses(btn);
+            if (bar && btn.parentElement !== bar) bar.appendChild(btn);
+        });
+        parkDiscardButtons();
+        if (!discardPeek) {
+            hostArenaFabFlank(discardPeekBtn, 'left', 'arena-fab-mulligan-flank');
+            discardPeekBtn.classList.add('is-keep');
+        }
+        hostArenaFabFlank(discardConfirm, 'right', 'arena-fab-mulligan-flank');
+        discardConfirm.classList.add('is-redraw');
+        updateDiscardSelectionUI();
+        return;
+    }
+    parkDiscardButtons();
 
     // Waiting on the opponent's mulligan: Quit Battle + knight FAB (no Draw).
     if (document.body.classList.contains('mulligan-active')) {
@@ -15555,6 +15595,10 @@ function viewHandDuringBattle() {
 }
 
 async function endTurn() {
+    if (pendingDiscardCount() > 0) {
+        setDiscardPeek(false);
+        return;
+    }
     selectedCard = null;
     selectedHandIndex = null;
     closeClaimPopup();
@@ -15875,6 +15919,7 @@ function renderDomLegacy() {
     updateHandLiftLayer();
     syncFocusedCardUi();
     renderMulliganOverlay();
+    renderHandLimitOverlay();
     renderLog();
     // The battle panel reads the dock class to choose its move layout on the first render.
     syncEntryOverlays();
@@ -18602,7 +18647,8 @@ function syncDesktopHandSelectorCardScale() {
     // The arena desk's panel is narrower on a 1440-1600 screen, so it sizes
     // for five across; wider screens hit the height cap first anyway.
     const visibleCards = isDesktopSidebarLayout()
-        ? (isArenaDeskLayout() ? 5 : HAND_SELECTOR_DESKTOP_CARD_SLOTS)
+        ? (isArenaTableLayout() ? (gameState?.handLimit?.max || 7)
+            : isArenaDeskLayout() ? 5 : HAND_SELECTOR_DESKTOP_CARD_SLOTS)
         : Math.max(1, handCards.querySelectorAll('.hand-card').length || 5);
     const root = document.documentElement;
 
@@ -19093,6 +19139,155 @@ function handleHandCardTouchEnd(event, handIndex) {
     handTouchSuppressUntil = Date.now() + 500;
 }
 
+/* ---------- hand limit ----------
+   A draw past the limit makes the player pick what to give up. The server
+   refuses every other setup action until they do (GameState.getPendingDiscards). */
+let discardSelected = [];
+let discardHandSig = '';
+let discardPeek = false;            // the player is looking at the board first
+let discardSubmitting = false;
+let discardDrawnIds = [];           // cards from the draw that caused this, badged New
+
+function pendingDiscardCount() {
+    if (!gameState || gameState.gameOver) return 0;
+    return Number(gameState.handLimit?.discard || 0);
+}
+
+function isDiscardPickerOpen() {
+    return pendingDiscardCount() > 0 && !discardPeek && !isSetupResolutionPending();
+}
+
+function renderHandLimitOverlay() {
+    const overlay = document.getElementById('handLimitOverlay');
+    const preview = document.getElementById('handLimitPreview');
+    if (!overlay || !preview) return;
+    const owed = pendingDiscardCount();
+    if (!owed) {
+        discardSelected = [];
+        discardHandSig = '';
+        discardPeek = false;
+        discardDrawnIds = [];
+    }
+    // Setup-entry effects (Burn, the draw reveal) finish on the board first.
+    const open = isDiscardPickerOpen();
+    overlay.classList.toggle('visible', open);
+    if (!open) {
+        preview.innerHTML = '';
+        discardHandSig = '';
+        syncMulliganBodyState();
+        return;
+    }
+    const hand = gameState.player?.hand || [];
+    const max = gameState.handLimit.max;
+    document.getElementById('handLimitTitle').textContent =
+        `Discard ${owed} card${owed === 1 ? '' : 's'}`;
+    document.getElementById('handLimitCopy').textContent =
+        `You have ${hand.length} cards and can hold ${max}. Choose which to discard. They do not come back.`;
+    // Keep live card nodes while the hand is unchanged: rebuilding restarts foil art.
+    const sig = hand.map((card, index) => index + ':' + card.id).join(',');
+    if (sig !== discardHandSig) {
+        if (discardHandSig) discardSelected = [];
+        discardSelected = discardSelected.filter((index) => index < hand.length);
+        discardHandSig = sig;
+        const fresh = discardDrawnIds.slice();
+        const freshIndices = new Set();
+        // Drawn cards join the end of the hand, so match copies from the back.
+        for (let index = hand.length - 1; index >= 0; index--) {
+            const at = fresh.indexOf(hand[index].id);
+            if (at >= 0) { fresh.splice(at, 1); freshIndices.add(index); }
+        }
+        preview.style.setProperty('--discard-cols', String(Math.ceil(hand.length / 2)));
+        preview.style.setProperty('--discard-rows', String(Math.ceil(hand.length / 3)));
+        preview.innerHTML = hand.map((card, index) => {
+            const face = renderHolographicFullArtFace(card, {
+                descriptionText: card.description || card.ability?.description || ''
+            }) || renderShowcaseCard(card, { artVariant: 'preview', cardClass: 'mulligan-showcase', compactAbilityLimit: 2 });
+            return `<div class="mulligan-card-slot is-interactive ${(card.element || 'NEUTRAL').toLowerCase()}" data-index="${index}"
+                role="button" tabindex="0" aria-pressed="false" aria-label="${escapeHtmlAttribute(card.name)}"
+                onclick="toggleDiscardCard(${index})" onkeydown="handleDiscardCardKey(event, ${index})">
+                ${freshIndices.has(index) ? '<div class="discard-new-badge">New</div>' : ''}
+                <div class="mulligan-card-face">${face}</div>
+            </div>`;
+        }).join('');
+        scheduleMulliganTextFit();
+    }
+    updateDiscardSelectionUI();
+    syncMulliganBodyState();
+}
+
+function handleDiscardCardKey(event, index) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    toggleDiscardCard(index);
+}
+
+function toggleDiscardCard(index) {
+    const owed = pendingDiscardCount();
+    if (!owed || discardSubmitting) return;
+    if (discardSelected.includes(index)) {
+        discardSelected = discardSelected.filter((i) => i !== index);
+    } else {
+        // Picking one too many swaps out the oldest pick.
+        discardSelected = [...discardSelected, index].slice(-owed);
+    }
+    updateDiscardSelectionUI();
+}
+
+function updateDiscardSelectionUI() {
+    document.querySelectorAll('#handLimitPreview .mulligan-card-slot').forEach((slot) => {
+        const selected = discardSelected.includes(Number(slot.dataset.index));
+        slot.classList.toggle('is-selected', selected);
+        slot.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        slot.querySelector('.mulligan-redraw-badge')?.remove();
+        if (selected) {
+            slot.insertAdjacentHTML('afterbegin', '<div class="mulligan-redraw-badge" aria-hidden="true">Discard</div>');
+        }
+    });
+    const confirm = document.getElementById('btnDiscardConfirm');
+    if (!confirm) return;
+    const owed = pendingDiscardCount();
+    const left = owed - discardSelected.length;
+    confirm.disabled = !discardPeek && (left > 0 || discardSubmitting);
+    confirm.textContent = discardPeek ? 'Choose discard'
+        : left > 0 ? `Pick ${left} to discard`
+            : `Discard ${owed} card${owed === 1 ? '' : 's'}`;
+}
+
+function setDiscardPeek(peek) {
+    discardPeek = Boolean(peek);
+    selectedCard = null;
+    selectedHandIndex = null;
+    render();
+}
+
+async function confirmDiscard() {
+    if (discardPeek) {
+        setDiscardPeek(false);
+        return;
+    }
+    const owed = pendingDiscardCount();
+    if (!owed || discardSubmitting || discardSelected.length !== owed) return;
+    discardSubmitting = true;
+    updateDiscardSelectionUI();
+    try {
+        const data = await api('discard', 'POST', { handIndices: discardSelected.slice().sort((a, b) => a - b) });
+        if (data) window.SieglingsSounds?.play('draw', 0.5);
+    } finally {
+        discardSubmitting = false;
+        updateDiscardSelectionUI();
+    }
+}
+
+function parkDiscardButtons() {
+    const actions = document.getElementById('handLimitActions');
+    ['btnDiscardPeek', 'btnDiscardConfirm'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        clearArenaFabFlankClasses(btn);
+        if (actions && btn.parentElement !== actions) actions.appendChild(btn);
+    });
+}
+
 function syncMulliganBodyState() {
     // The mulligan overlay is translucent, so the bottom hand dock showed
     // through it — the same five cards the player is already choosing from,
@@ -19100,7 +19295,9 @@ function syncMulliganBodyState() {
     // the hand dock stays hidden (without collapsing, which would resize the
     // board) while Keep/Redraw live on the SiegeKnight FAB flanks.
     const overlay = document.getElementById('mulliganOverlay');
-    document.body?.classList.toggle('mulligan-active', Boolean(overlay?.classList.contains('visible')));
+    // The discard picker is the same kind of screen and wants the same treatment.
+    document.body?.classList.toggle('mulligan-active', Boolean(overlay?.classList.contains('visible')
+        || document.getElementById('handLimitOverlay')?.classList.contains('visible')));
     if (document.body.classList.contains('arena-fab-docked')) {
         syncArenaFabPlayFlanks();
     }
@@ -19259,8 +19456,7 @@ function scheduleMulliganTextFit() {
     if (!mulliganFitResizeBound) {
         mulliganFitResizeBound = true;
         window.addEventListener('resize', () => {
-            const overlay = document.getElementById('mulliganOverlay');
-            if (overlay?.classList.contains('visible')) {
+            if (document.querySelector('.mulligan-overlay.visible')) {
                 scheduleMulliganTextFit();
             }
         });
@@ -19268,7 +19464,7 @@ function scheduleMulliganTextFit() {
 }
 
 function fitMulliganCardText() {
-    const cards = document.querySelectorAll('#mulliganHandPreview .hand-card.mulligan-showcase');
+    const cards = document.querySelectorAll('.mulligan-hand-preview .hand-card.mulligan-showcase');
     cards.forEach((card) => {
         if (card.classList.contains('element-frame')) {
             return;

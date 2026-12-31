@@ -167,7 +167,10 @@
         var dockH = parseFloat(getComputedStyle(document.body).getPropertyValue('--sn-dock-h')) || 96;
         var handCard = Math.round(Math.max(92, Math.min(150, vh * 0.125)));
         var handH = Math.round(handCard * 1.4);
-        var handW = Math.round(Math.min(vw - 340, handCard * 7.4));
+        // A full hand is seven cards (GameState.MAX_HAND_SIZE) and must show whole.
+        // The game divides this row by seven to size the cards, so its width is
+        // seven cards of the size wanted: about a seventh of the screen's height.
+        var handW = Math.round(Math.min(vw - 320, vh * 0.1445 * 7 + 6 * 10 + 6));
         var plateW = Math.round(Math.max(260, Math.min(360, vw * 0.19)));
         var previewW = Math.round(Math.max(360, Math.min(500, (vw - FIELD_W * 0.8) / 2 - 36)));
         root.style.setProperty('--hand-card-width', handCard + 'px');

@@ -107,6 +107,17 @@ public class Player {
         hand.remove(card);
     }
 
+    /** Moves the hand cards at these 0-based positions to the discard pile, returned in hand order. */
+    public List<Card> discardFromHand(java.util.Collection<Integer> indices) {
+        List<Card> dropped = new ArrayList<>();
+        // Highest first, so each removal leaves the remaining positions valid.
+        for (int index : new java.util.TreeSet<>(indices).descendingSet()) {
+            dropped.add(0, hand.remove(index));
+        }
+        discard.addAll(dropped);
+        return dropped;
+    }
+
     public void takeDirectDamage(int amount) {
         health = Math.max(0, health - Math.max(0, amount));
     }

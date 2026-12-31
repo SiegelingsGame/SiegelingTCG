@@ -372,6 +372,12 @@ public class MultiplayerService {
         return gameService.resolveOpeningMulligan(room.getGameState(), room.isHostToken(token), mulliganHandIndices);
     }
 
+    public synchronized GameState discard(String roomId, String token, List<Integer> handIndices) {
+        MultiplayerRoom room = requireAuthorizedRoom(roomId, token);
+        room.touch();
+        return gameService.discardToHandLimit(room.getGameState(), room.isHostToken(token), handIndices);
+    }
+
     public List<int[]> getLegalPlacements(String roomId, String token) {
         MultiplayerRoom room = requireAuthorizedRoom(roomId, token);
         return gameService.getLegalPlacements(room.getGameState(), room.isHostToken(token));
