@@ -108,7 +108,7 @@ the action sheet (`actions.webp`: idle, walk, attack, cheer, hurt, fainted, 4 fr
 - **The Outer Knights** (Water, Metal, Electric, Poison). Today they are roster trainers (see the table above) and need names and art ❓.
 - **The Elder Knights** (Light, Shadow, Psychic, Undead): `trainer35`, `trainer07`, `trainer29`, `trainer26`. Their legendaries are Patience, Penitence, Gos and Mors.
 - **The twelve Siegelords**: one per element. They don't exist in campaign content yet. The name "Siegelord" is already used for Siege-mode bosses (`SiegeContentService`) ❓.
-- **Iternity**: the legendary of the Trials. No Lord has bonded with it in centuries. The dashboard card is Neutral, with Psychic, Light, Undead, and Shadow notches. Art in the scenes is `/swarm/art/iternity.webp`.
+- **Iternity**: the legendary of the Trials. No Lord has bonded with it in centuries. The dashboard card is Neutral, with Psychic, Light, Undead, and Shadow notches. Art in the scenes is `/img/siegelings/iternity.webp`.
 - **Cosmosis**: the cosmic legendary whose arrival causes the cataclysm. It ends bonded to the foil rival. Its card is in the catalog as `cosmicoracle` (Psychic, Legendary), with card overlay art and sprite images (owner, 2026-12-08); the 1.8 scene uses that art.
 - **Raidlord Akhar** (`raidlord-akhar`): behind the raiders from the very first scene. He reveals himself in Act 3, once the world thinks it is safe.
 
@@ -231,7 +231,7 @@ This is the knighting that counts.
   Sigil fight), each Legendary adding its realm's Sigil. After the fourth, "The Knighting That Counts" and an end card
   that says the Trial of Lords is still to come. Server: `CampaignService.act2Next` / `advanceAct2` / `ArenaKind.ELDER`;
   client: `CampaignStory.ACT2`, `campaign.js` `talkToAct2` / `act2Arena`. Debug (`?debug=1`): "sigils" lands on the Quest 1 send-off, "squire" on the Outer Knight's oath, "ceremony" on the knighting Cosmosis interrupts, "act1" starts Act 2, "elder" starts the Elder Trials.
-- Iternity is the Iternity card in the game's data (the Neutral Legendary, art `/swarm/art/iternity.webp`): the scenes
+- Iternity is the Iternity card in the game's data (the Neutral Legendary, art `/img/siegelings/iternity.webp`): the scenes
   show its art in the sky (`CampaignContent.ITERNITY_NAME`, `CampaignStory.ACT2.iternity`). Placeholder until decided:
   Bob's friends (open question 6: for now the two rival squires who are not the foil). The herald has no art yet (a blank
   silhouette). Light is switched off in the bundled live elements, so

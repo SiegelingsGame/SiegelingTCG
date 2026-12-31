@@ -1,8 +1,8 @@
 /**
  * The hub's primary Play button used to drop the player straight into an Arena
- * match, which made the other two things they might have wanted — a Siege run
- * or their Keep — unreachable from the one control that says "play". This picker
- * puts the choice in front of the launch instead.
+ * match, which made a Siege run unreachable from the one control that says
+ * "play". This picker puts the choice in front of the launch instead. Dominion
+ * is a test mode, so it is left out: it lives under Beta modes in the shield menu.
  *
  * It lives in its own file, and injects its own stylesheet once, because both
  * hub shells need it: home.html (`#playNowBtn`, home.css) and play.html
@@ -28,13 +28,6 @@
             name: 'Siege',
             sub: 'Adventure, Battlegrounds, Endless or Tutorial. March a branching warpath. Muster a warband, level your knight, and see how deep you get before it ends you.',
             href: '/siege'
-        },
-        {
-            id: 'dominion',
-            icon: '🏰',
-            name: 'Dominion',
-            sub: 'Found your own knight, raise your Keep and explore the roads beyond it.',
-            href: '/dominion'
         }
     ];
 
@@ -58,9 +51,9 @@
   box-shadow:0 26px 70px rgba(0,0,0,.6); padding:18px; animation:pmp-rise .18s ease-out;}
 @keyframes pmp-rise{from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:none;}}
 .pmp-title{margin:0 0 14px; font-size:19px; font-weight:800; color:#fff;}
-/* Three across on anything wide enough to read them side by side; stacked on a
-   phone, where a row of three would clip each sub-line to nothing. */
-.pmp-options{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+/* Side by side on anything wide enough to read them; stacked on a phone, where
+   a row would clip each sub-line to nothing. */
+.pmp-options{display:grid; grid-template-columns:repeat(2,1fr); gap:10px;}
 @media (max-width:719px){ .pmp-options{grid-template-columns:1fr;} }
 .pmp-option{display:flex; flex-direction:column; align-items:flex-start; gap:5px; text-align:left;
   padding:14px 14px 15px; border-radius:14px; cursor:pointer; font:inherit; text-decoration:none;

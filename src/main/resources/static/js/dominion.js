@@ -1,6 +1,6 @@
 /* Siegelings: Dominion — idle prototype joining the Keep and Chronicles.
    Everything runs client-side against one localStorage save so it can never touch live
-   accounts. One resolver (advance) moves every activity forward; the "+4h" control and
+   accounts. One resolver (advance) moves every activity forward; the test clock and
    offline catch-up both call it, so demo time and real time follow identical rules. */
 (function () {
     'use strict';
@@ -2416,6 +2416,9 @@
     // —— Account sync and the shared realm (server: DominionController) ——
     // dominion.html sets DOMINION_ONLINE; the offline artifact preview never calls the API.
     const ONLINE = !!window.DOMINION_ONLINE;
+    // Skipping time is a developer tool: on the live site it lets a synced save outrun everyone else in
+    // the shared realm. Tests can still use dominionDebug.pass().
+    const TEST_CLOCK = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const AUTH_TOKEN_KEY = 'sieglingsAuthToken';
     const COOKIE_SESSION_VALUE = 'cookie';
     const API_BASE = String((window.SIEGLINGS_CONFIG && window.SIEGLINGS_CONFIG.apiBaseUrl) || '').replace(/\/$/, '');
@@ -3107,7 +3110,7 @@
         const st = ['woodlot'].concat(Object.keys(WS)).reduce((a, id) => a + storedCount(S, id), 0);
         if (st > 0) parts.push('<button type="button" class="ck-stat" data-act="collect-all"><span class="ck-dot is-ready"></span><span>Collect ' + st + '</span></button>');
         if ((S.builds || []).length) parts.push('<button type="button" class="ck-stat" data-act="base-sec" data-arg="build"><span class="ck-dot is-on"></span><span>' + esc(S.builds[0].name) + '</span>' + eta(S.builds[0].endAt) + '</button>');
-        parts.push('<button type="button" class="ck-stat dm-pass" data-act="pass" data-arg="4" title="Test control: advances the shared clock by 4 hours"><span>⏩ +4h <span class="dm-pass-clock"></span></span></button>');
+        if (TEST_CLOCK) parts.push('<button type="button" class="ck-stat dm-pass" data-act="pass" data-arg="4" title="Test control: advances the shared clock by 4 hours"><span>⏩ +4h <span class="dm-pass-clock"></span></span></button>');
         $('ckStatus').innerHTML = parts.join('');
     }
 
@@ -4813,7 +4816,7 @@
         ['✨', 'The right wing does the next thing', 'It changes with the screen: collect the stores, build what is ready, start or rest the Knight’s work, plan a road, tame a trail or claim a reward.', '#dfabRight'],
         ['⛏️', 'The Knight works while you are away', 'One task at a time: cutting pine, foraging provisions, mining, crafting. The line under your knight always says what it is doing. Every weapon and garment is crafted, starting from a Wooden Sword.', '#dfabHint'],
         ['🧭', 'Expeditions are about preparation', 'Weapon, tool, company and food decide each encounter. Pack raw forage for a small buff, or cooked meals for stronger ones, then watch the squad walk the road.', '.sn-fab'],
-        ['⏩', 'A test mode', 'Dominion is a test mode on the live server. In the knight’s menu, +4h fast-forwards the shared clock and Options resets your save; Guide reopens this walkthrough.', '.sn-fab']
+        ['🧪', 'A test mode', 'Dominion is a test mode on the live server. In the knight’s menu, Options resets your save and Guide reopens this walkthrough.', '.sn-fab']
     ];
     function coachModal(i) {
         const c = COACH[i] || COACH[0];
@@ -4910,7 +4913,7 @@
     }
     function menuModal() {
         return '<h2 id="ckModalTitle">Dominion · test mode</h2><p class="ck-small">The Keep and Chronicles as one game. Rules run in this browser' + (ONLINE ? ' and sync to your account when signed in.' : '; this preview saves only here.') + '</p>' +
-            '<h3>Test time</h3><div class="ck-pills"><button type="button" class="ck-pill" data-act="pass" data-arg="1">Pass 1 hour</button><button type="button" class="ck-pill" data-act="pass" data-arg="4">Pass 4 hours</button><button type="button" class="ck-pill" data-act="pass" data-arg="12">Pass 12 hours</button></div>' +
+            (TEST_CLOCK ? '<h3>Test time</h3><div class="ck-pills"><button type="button" class="ck-pill" data-act="pass" data-arg="1">Pass 1 hour</button><button type="button" class="ck-pill" data-act="pass" data-arg="4">Pass 4 hours</button><button type="button" class="ck-pill" data-act="pass" data-arg="12">Pass 12 hours</button></div>' : '') +
             '<h3>Start over</h3><p class="ck-small ck-muted">Erase this save and begin again on bare ground' + (ONLINE && NET.signedIn ? ' (your synced save is replaced too)' : '') + '.</p>' +
             '<div class="ck-actions">' + (confirmReset ? '<button type="button" class="ck-btn is-primary" data-act="reset-yes">Erase and restart</button><button type="button" class="ck-btn" data-act="reset-no">Keep my save</button>' : '<button type="button" class="ck-btn" data-act="reset">Reset Dominion</button>') + '</div>' +
             '<div class="ck-actions"><button type="button" class="ck-btn" data-act="create">✏️ Edit your knight</button><a class="ck-btn is-glass" href="/home">Back to the hub</a><button type="button" class="ck-btn" data-act="close-modal">Close</button></div>';
@@ -5227,7 +5230,7 @@
                 '<button type="button" class="dfab-tile' + (S.ui.tab === x[0] ? ' is-on' : '') + '" data-act="tab" data-arg="' + x[0] + '"' + (S.ui.tab === x[0] ? ' aria-current="page"' : '') + '><span class="dfab-tile-ico" aria-hidden="true">' + x[1] + '</span><b>' + x[2] + '</b>' +
                 (n[x[0]] ? '<span class="dfab-badge">' + n[x[0]] + '</span>' : '') + '</button>').join('') +
             '<button type="button" class="dfab-tile" data-act="inv" data-arg="all"><span class="dfab-tile-ico" aria-hidden="true">🎒</span><b>Bag</b></button></div>' +
-            '<div class="dfab-tools"><button type="button" class="dfab-link dm-pass" data-act="pass" data-arg="4" title="Test control: advances the shared clock by 4 hours">⏩ +4h</button>' +
+            '<div class="dfab-tools' + (TEST_CLOCK ? '' : ' is-pair') + '">' + (TEST_CLOCK ? '<button type="button" class="dfab-link dm-pass" data-act="pass" data-arg="4" title="Test control: advances the shared clock by 4 hours">⏩ +4h</button>' : '') +
             '<button type="button" class="dfab-link" data-act="coach" data-arg="0">📖 Guide</button><button type="button" class="dfab-link" data-act="menu">⚙️ Options</button></div>';
     }
     // The page's panels, listed in whichever tray the left wing opens.
@@ -5505,7 +5508,7 @@
         case 'skill':
             if (gatherSkills().concat(craftSkills()).includes(arg)) { s.ui.workSkill = arg; recipePick = ''; setTab('work'); break; }
             openModal('skill', arg); return;
-        case 'pass': passTime(Number(arg) || 4); return;
+        case 'pass': if (TEST_CLOCK) passTime(Number(arg) || 4); return;
         case 'reset': confirmReset = true; renderModal(); return;
         case 'reset-no': confirmReset = false; renderModal(); return;
         case 'reset-yes': {

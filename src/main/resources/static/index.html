@@ -26,8 +26,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="stylesheet" href="/css/shield-navigation.css?v=44">
-    <link rel="stylesheet" href="/css/landing.css?v=81">
+    <link rel="stylesheet" href="/css/shield-navigation.css?v=45">
+    <link rel="stylesheet" href="/css/landing.css?v=82">
     <link rel="stylesheet" href="/css/hub-music.css?v=11">
     <link rel="stylesheet" href="/css/card-face.css?v=11">
     <link rel="stylesheet" href="/css/holographic.css?v=11">
@@ -166,7 +166,6 @@
         <div class="modes-switch" role="tablist" aria-label="Game modes">
             <button type="button" role="tab" id="modeTabBattle" aria-controls="modePageBattle" aria-selected="true" data-mode="arena"><span class="modes-switch-icon" aria-hidden="true">⚔️</span><b>Arena</b><small>3 modes</small></button>
             <button type="button" role="tab" id="modeTabSiege" aria-controls="modePageSiege" aria-selected="false" tabindex="-1" data-mode="siege"><span class="modes-switch-icon" aria-hidden="true">🗺️</span><b>Siege</b><small>4 modes</small></button>
-            <button type="button" role="tab" id="modeTabDominion" aria-controls="modePageDominion" aria-selected="false" tabindex="-1" data-mode="dominion"><span class="modes-switch-icon" aria-hidden="true">🏰</span><b>Dominion</b><small>1 mode</small></button>
         </div>
     </div>
 
@@ -243,34 +242,6 @@
     </div>
     </div>
 
-    <div class="placement-section mode-page" id="modePageDominion" role="tabpanel" aria-labelledby="modeTabDominion" hidden>
-    <div class="placement-copy">
-        <span class="section-kicker">Dominion</span>
-        <h2 id="dominionDemoTitle">Forge your knight. Raise your Keep.</h2>
-        <details class="mode-details">
-            <summary><span>Learn more</span><svg class="mode-details-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-            <div class="mode-details-body">
-                <p>Found a knight of your own: a portrait, a name, a crest and a calling that speeds two crafts. Then raise workshops plot by plot. Workshops carry notches too: turn two sockets to face each other and the pair refines what neither makes alone.</p>
-                <ul class="mode-submodes" aria-label="Dominion mode"><li><b>🏰 Dominion</b><small>Kingdom &amp; idle RPG</small></li></ul>
-                <div class="placement-rule">
-                    <span class="placement-rule-notch mode-rule-notch" aria-hidden="true"></span>
-                    <span><strong>Workshop links</strong> use the same facing notches as the Arena table.</span>
-                </div>
-            </div>
-        </details>
-        <a class="roster-collection-link mode-demo-cta" href="/dominion">Found your Dominion <span>→</span></a>
-    </div>
-
-    <div class="placement-demo mode-demo" id="dominionDemo">
-        <div class="mode-demo-tabs" role="tablist" aria-label="Dominion systems">
-            <button type="button" role="tab" id="dominionTabKnight" aria-controls="dominionPanelKnight" aria-selected="true">🛡 Your Knight</button>
-            <button type="button" role="tab" id="dominionTabKeep" aria-controls="dominionPanelKeep" aria-selected="false" tabindex="-1">🏰 The Keep</button>
-        </div>
-        <div class="mode-demo-panel" id="dominionPanelKnight" role="tabpanel" aria-labelledby="dominionTabKnight"></div>
-        <div class="mode-demo-panel" id="dominionPanelKeep" role="tabpanel" aria-labelledby="dominionTabKeep" hidden></div>
-    </div>
-    </div>
-
     <div class="mode-extra-links">
         <a href="/cards">Card Collection <span aria-hidden="true">→</span></a>
         <a href="/deck-builder">Deck Builder <span aria-hidden="true">→</span></a>
@@ -336,7 +307,6 @@
         <nav class="footer-nav-links" aria-label="Game links">
             <a href="/play">Arena</a>
             <a href="/siege">Siege</a>
-            <a href="/dominion">Dominion</a>
             <a href="/cards">Cards</a>
             <a href="/deck-builder">Deck Builder</a>
             <a href="/shop">Shop</a>
@@ -488,13 +458,13 @@
 
 <script src="/js/art-reveal.js?v=3"></script>
 <script src="/js/landing-particles.js?v=5"></script>
-<script src="/js/play-mode-picker.js?v=7"></script>
-<script src="/js/shield-navigation.js?v=19"></script>
+<script src="/js/play-mode-picker.js?v=8"></script>
+<script src="/js/shield-navigation.js?v=20"></script>
 <script src="/js/catalog-sync.js?v=2"></script>
 <script src="/js/starter-knight-picker.js?v=2"></script>
 <script src="/js/landing.js?v=83"></script>
 <script src="/js/siege-sprites.js?v=5"></script>
-<script src="/js/landing-modes.js?v=2"></script>
+<script src="/js/landing-modes.js?v=3"></script>
 <script src="/js/sw-register.js?v=1"></script>
 <script src="/js/install-guide.js?v=3"></script>
 <!-- Emoji stand-in sprites: scans the page and watches re-renders, so it can load last. -->
