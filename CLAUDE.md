@@ -78,7 +78,7 @@ Firestore.
 
 | Area | Files |
 |---|---|
-| Battle Table UI | `static/play.html`, `static/js/game.js` (~15k lines), `static/css/style.css` (~14k lines); wide desktop (landscape over 1200px) is the tilted table in `static/js/arena-table.js` + `static/css/arena-table.css` (`body.arena-table`; `/play?table=0` falls back to the older `body.arena-desk` side-panel layout) |
+| Battle Table UI | `static/play.html`, `static/js/game.js` (~15k lines), `static/css/style.css` (~14k lines); wide desktop (landscape over 1200px) is the tilted table in `static/js/arena-table.js` + `static/css/arena-table.css` (`body.arena-table`; `/play?table=0` falls back to the older `body.arena-desk` side-panel layout; a sideways phone can opt in to its own version, `body.arena-table-phone`, with `/play?table=1` or Table in the battle menu) |
 | Battle playback/FX | `static/js/action-queue.js` (queues server log/state diffs into animations), `static/js/fx.js` (projectiles/particles) |
 | Hub UI | `static/home-next.html`, `static/js/home-redesign.js`, `static/css/home-redesign.css` (legacy hub + lobby: `static/home.html`, `static/js/home.js`, `static/css/home.css`) |
 | Landing | `static/index.html`, `static/js/landing.js`, `static/css/landing.css` |

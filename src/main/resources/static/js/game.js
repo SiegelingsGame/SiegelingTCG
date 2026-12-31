@@ -5046,6 +5046,8 @@ function isMobileLayout() {
  * opening the mobile preview drawer over the board.
  */
 function usesLandscapeSpellPreviewDock() {
+    // The phone table has no side rails: panels open as trays, as in portrait.
+    if (isArenaTablePhoneLayout()) return false;
     return window.matchMedia(
         '(orientation: landscape) and (max-width: 979px) and (max-height: 600px)'
     ).matches;
@@ -5057,7 +5059,10 @@ function usesLandscapeSpellPreviewDock() {
  * Live battle move buttons stay in the right hand dock.
  */
 function usesLandscapeInspectorMenuDock() {
-    return !document.body.classList.contains('arena-fab-results') && usesLandscapeSpellPreviewDock();
+    // The opening hand and discard screens cover the rail, so trays open there.
+    return !document.body.classList.contains('arena-fab-results')
+        && !document.body.classList.contains('mulligan-active')
+        && usesLandscapeSpellPreviewDock();
 }
 
 const DESKTOP_INSPECT_TABS = Object.freeze(['card', 'deck', 'log', 'hint', 'energy', 'battle', 'key']);
@@ -5130,8 +5135,26 @@ function isWideDeskViewport() {
 // only loaded by play.html) is the default; the side-panel desk below it is
 // what remains when the table is switched off or its script is absent.
 function isArenaTableLayout() {
-    return isWideDeskViewport()
-        && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.enabled());
+    return isArenaTablePhoneLayout() || (isWideDeskViewport()
+        && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.enabled()));
+}
+
+// The table on a phone held sideways. A beta the player switches on, so the
+// two-board landscape layout stays what everyone else gets.
+function isArenaTablePhoneLayout() {
+    return isPhoneLandscapeLayout()
+        && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.phoneEnabled());
+}
+
+// Battle-menu switch between the table and the two-board landscape layout.
+// Only shown on a sideways phone (css/arena-table.css hides it elsewhere).
+function toggleArenaTablePhone() {
+    const table = window.SiegeArenaTable;
+    if (!table) return;
+    const on = !table.phoneEnabled();
+    closeArenaFabMenu();
+    table.setPhoneEnabled(on);
+    document.getElementById('btnTableView')?.setAttribute('aria-pressed', String(on));
 }
 
 function isArenaDeskLayout() {
@@ -5380,6 +5403,7 @@ function updateResponsiveLayoutVars(force = false) {
     const arenaTable = isArenaTableLayout();
     const arenaTableChanged = document.body.classList.contains('arena-table') !== arenaTable;
     document.body.classList.toggle('arena-table', arenaTable);
+    document.body.classList.toggle('arena-table-phone', isArenaTablePhoneLayout());
     syncArenaDeskTopBar();
     syncArenaDeskFabOptions();
     if (usesLandscapeInspectorMenuDock() && activeDrawer) {
@@ -7745,7 +7769,27 @@ function syncEnergyPeek() {
     peek.innerHTML = html;
 }
 
+// Where the finger really came down. Phone browsers pull a tap near a small
+// button onto that button and move the click's own coordinates with it, so a
+// tap on the middle of the shield arrived here as a tap on its action badge and
+// the battle menu never opened.
+let lastPointerDownPoint = null;
+document.addEventListener('pointerdown', (event) => {
+    lastPointerDownPoint = { x: event.clientX, y: event.clientY };
+}, true);
+
+function isTapPulledOntoBadge(event) {
+    const badge = event?.currentTarget;
+    // detail 0 is a keyboard or scripted click: it meant the badge.
+    if (!event?.detail || !lastPointerDownPoint || !badge?.classList?.contains('sn-fab-badge')) return false;
+    const box = badge.getBoundingClientRect();
+    const { x, y } = lastPointerDownPoint;
+    return x < box.left || x > box.right || y < box.top || y > box.bottom;
+}
+
 function handleActionCounterClick(event) {
+    // Left to bubble, the click reaches the shield it was meant for.
+    if (isTapPulledOntoBadge(event)) return;
     // The badge sits on the FAB; stop the click from opening battle options.
     event?.stopPropagation();
     event?.preventDefault?.();
@@ -12008,7 +12052,8 @@ const ARENA_FAB_OPTION_IDS = [
     'btnEnergyDetail',
     'btnHint',
     'sglSpeedToggle',
-    'btnMuteSound'
+    'btnMuteSound',
+    'btnTableView'
 ];
 
 function mountLoadoutShieldNavigation(overlay) {
@@ -12098,7 +12143,12 @@ function wireArenaBattleFab(nav) {
             // keeps hub-music.js from also throwing its floating panel over
             // the board. Pages without the tray, and landscape phones (which
             // hide every drawer for the inspector column), keep that panel.
-            if (!document.getElementById('musicTrayPanel') || usesLandscapeInspectorMenuDock()) return;
+            if (!document.getElementById('musicTrayPanel') || usesLandscapeInspectorMenuDock()) {
+                // The floating panel opens over this menu, so put the menu away
+                // once hub-music.js has had the click.
+                window.setTimeout(closeArenaFabMenu, 0);
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             options.hidden = true;
@@ -12682,7 +12732,8 @@ function ensureArenaFabHosts() {
         btnEnergyDetail: 'Energy',
         btnHint: 'Hints',
         sglSpeedToggle: 'Speed',
-        btnMuteSound: 'Mute'
+        btnMuteSound: 'Mute',
+        btnTableView: window.SiegeArenaTable?.phoneEnabled() ? 'Classic' : 'Table'
     };
     ARENA_FAB_OPTION_IDS.forEach((id) => {
         const el = document.getElementById(id);

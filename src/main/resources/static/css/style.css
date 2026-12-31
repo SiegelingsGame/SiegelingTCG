@@ -17655,8 +17655,8 @@ body.gameplay-active.arena-fab-docked.mulligan-active .sn-root {
 
     /* Utility menu content lives in the left inspector — suppress the
        redundant slide-up drawers (especially the second card preview tray). */
-    body.gameplay-active:not(.arena-fab-results) .drawer,
-    body.gameplay-active:not(.arena-fab-results) .drawer-backdrop {
+    body.gameplay-active:not(.arena-fab-results):not(.mulligan-active) .drawer,
+    body.gameplay-active:not(.arena-fab-results):not(.mulligan-active) .drawer-backdrop {
         display: none !important;
     }
 
@@ -21753,6 +21753,12 @@ body.arena-desk.gameplay-active.arena-fab-docked .desktop-menu {
    SiegeKnight FAB instead of covering it as a separate bottom sheet. */
 body.gameplay-active.arena-fab-docked.arena-fab-tray-open {
     --arena-fab-tray-z: 520;
+}
+/* The opening hand and discard screens stack just under --sn-z, far above the
+   usual tray level: a tray opened there took the dock down behind the overlay
+   with it and left no Keep button. */
+body.gameplay-active.arena-fab-docked.mulligan-active {
+    --arena-fab-tray-z: calc(var(--sn-z, 75) + 3);
 }
 body.gameplay-active.arena-fab-docked.arena-fab-tray-open .sn-root,
 body.gameplay-active.arena-fab-docked.arena-fab-tray-open .arena-fab-dock {

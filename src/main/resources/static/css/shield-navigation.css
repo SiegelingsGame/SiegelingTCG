@@ -1050,6 +1050,9 @@ body.gameplay-active.arena-fab-docked.arena-fab-menu-open .sn-fab::after {
   pointer-events:auto;
 }
 .arena-fab-options[hidden] { display:none !important; }
+/* The opening hand and discard screens sit level with the menu and come later
+   in the page, so the menu opened out of sight behind them. */
+body.mulligan-active .arena-fab-options { z-index:calc(var(--sn-z, 75) + 1); }
 .arena-fab-options .ab-icon {
   width:100%;
   height:auto;
