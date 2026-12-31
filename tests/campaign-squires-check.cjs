@@ -32,7 +32,7 @@ const talk = p => p.waitForFunction(() => JSON.parse(render_game_to_text()).dial
 const cases = {
   async 'the gate: inside first with a goal, then stopped on every exit'(b) {
     for (const flat of [true, false]) {
-      const { p, errors } = await open(b, { area: 'sanctuary', story: WAITING }, [720, 700], flat);
+      const { p, errors } = await open(b, { area: 'sanctuary', story: WAITING }, [1040, 1400], flat);
       await p.waitForTimeout(1500);
       assert.equal(await says(p), null, 'nobody talks to him inside'); assert.equal(await p.evaluate(() => __m.area.id), 'sanctuary');
       assert.match(await p.textContent('.cm-hud-goal'), /Optional.*Find the Knights.*0\/4/s);

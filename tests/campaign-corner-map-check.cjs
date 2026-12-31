@@ -16,7 +16,7 @@ const hash = t => t.page.evaluate(() => { const c = document.querySelector('.cm-
 
 const checks = {
   async 'it knows what the local map knows, and no more'(b) {
-    for (const [area, interior, at] of [['fire', null, [1100, 2050]], ['sanctuary', null, [720, 1080]], ['wildlands', null, [2500, 3400]], ['wildlands', 'hollow-gaze', [600, 700]]]) for (const owned of [false, true]) {
+    for (const [area, interior, at] of [['fire', null, [1100, 2050]], ['sanctuary', null, [1040, 1720]], ['wildlands', null, [2500, 3400]], ['wildlands', 'hollow-gaze', [600, 700]]]) for (const owned of [false, true]) {
       const id = interior || area, t = await start(b, makeRun({ area, interior, maps: owned ? [id] : [], unlocked: core }), { at }), p = t.page;
       const r = await p.evaluate(owned => {
         const c = __walk.corner, M = c.M, V = c.print.V, g = c.print.page.getContext('2d'), d = V.dpr, blank = CampaignLocalMapArt.pocket(Object.assign({}, M, { spots: [], owned: false, look: () => [], ink: { any: false, w: M.ink.w, h: M.ink.h, has: () => false }, known: () => false }), V.s, d);
@@ -60,7 +60,7 @@ const checks = {
     // the same goal from other places
     const from = async (run, at, want) => { const t = await start(b, makeRun({ unlocked: core, ...run }), { at }); assert.deepEqual(await t.page.evaluate(() => { const g = __walk.corner.M.goal; return g && g.key; }), want, JSON.stringify(run)); await t.done(); };
     { const t = await start(b, makeRun({ area: 'fire', unlocked: core })); assert.deepEqual(await t.page.evaluate(() => ['fire', 'ice', 'wind', 'wildlands', 'mossroot'].map(id => CampaignPaperMap.goalIn(__walk.run, id))), ['gate', null, null, 'wind', null], 'a gate he is not behind is no way anywhere'); await t.done(); }
-    await from({ area: 'fire' }, [1100, 1000], 'gate'); await from({ area: 'sanctuary' }, [720, 900], 'gate'); await from({ area: 'wildlands', interior: 'cinder-maw' }, [600, 700], 'mouth');
+    await from({ area: 'fire' }, [1100, 1000], 'gate'); await from({ area: 'sanctuary' }, [1040, 1540], 'gate'); await from({ area: 'wildlands', interior: 'cinder-maw' }, [600, 700], 'mouth');
     await from({ area: 'wind', ralliedLandIds: ['wind'], lands: makeRun({ unlocked: core }).lands.map(l => l.id === 'wind' ? { ...l, rallied: true } : l) }, [1100, 1000], 'temple');
   },
 

@@ -74,7 +74,7 @@
   /** What stands in a hamlet's own map (800 x 640) besides its houses: the trade, two things of its realm, light and green. */
   function hamletProps(id, plan) {
     var h = HAMLETS[id], L = plan.lamps;
-    return [[h.trade, plan.trade, 24], [h.side[0], plan.sides[0], 24], [h.side[1], plan.sides[1], 22], ['lamp', L[0], 9], ['lamp', L[1], 9], ['tub', plan.tub, 15], ['bench', plan.bench, 18], ['notice', plan.notice, 18]]
+    return [[h.trade, plan.trade, 24], [h.side[0], plan.sides[0], 24], [h.side[1], plan.sides[1], 22], ['lamp', L[0], 9], ['lamp', L[1], 9], ['tub', plan.tub, 15], ['bench', plan.bench, 18], ['notice', plan.notice, 18]].concat((plan.extra || []).map(function (e) { return [e[0], [e[1], e[2]], e[3]]; }))
       .map(function (t) { return { x: t[1][0], y: t[1][1], r: t[2], art: 'wayside', kind: t[0], hamlet: id, w: 80, h: 110 }; });
   }
 

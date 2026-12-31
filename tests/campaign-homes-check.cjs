@@ -29,7 +29,8 @@ const cases = {
     const java = fs.readFileSync(path.join(__dirname, '../src/main/java/com/sieglings/campaign/CampaignPlaces.java'), 'utf8');
     const rule = new RegExp('^' + /HOUSE = [^"]*"([^"]+)"/.exec(java)[1] + '$');
     for (const t of TOWNS) { assert.ok(rule.test(t + '-house-1') && rule.test(t + '-house-99')); assert.ok(java.includes('new City("' + t + '"')); }
-    assert.equal(H.parse('fire-home'), null); assert.equal(H.parse('sanctuary-house-1'), null);
+    assert.equal(H.parse('fire-home'), null); assert.equal(H.parse('wildlands-house-1'), null);
+    assert.ok(rule.test('sanctuary-house-28') && H.parse('sanctuary-house-28') && java.includes('new City("sanctuary"'), 'Sanctuary City has its own rows');
   },
   async 'every household has a room it fits in, and its own things to say'() {
     const trees = H.trees(), said = new Set();

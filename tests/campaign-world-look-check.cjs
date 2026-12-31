@@ -249,11 +249,11 @@ const cases = {
       const a = show(makeRun('wildlands', v.id)), flat = (x, y) => CampaignAdventureMap.prototype.blocked.call({ area: a }, x, y), bad = [];
       const props = a.props.filter(q => q.art === 'wayside'); props.forEach(q => { if (!flat(q.x, q.y) || !w3.isBlocked(q.x / 40, q.y / 40)) bad.push(q.kind + ' can be walked through'); });
       for (const [name, blocked] of [['flat', flat], ['3D', (x, y) => w3.isBlocked(x / 40, y / 40)]]) {
-        const got = new Set(['40,50']), q = [[40, 50]]; while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (y + dy); if (x + dx < 3 || y + dy < 3 || x + dx > 77 || y + dy > 61 || got.has(k) || blocked((x + dx) * 10, (y + dy) * 10)) continue; got.add(k); q.push([x + dx, y + dy]); } }
+        const got = new Set(['64,98']), q = [[64, 98]]; while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + dx) + ',' + (y + dy); if (x + dx < 3 || y + dy < 3 || x + dx > 125 || y + dy > 109 || got.has(k) || blocked((x + dx) * 10, (y + dy) * 10)) continue; got.add(k); q.push([x + dx, y + dy]); } }
         a.actors.forEach(t => { if (![...got].some(k => { const [x, y] = k.split(',').map(Number); return Math.hypot(x * 10 - t.x, y * 10 - t.y) < 45; })) bad.push(name + ' cannot reach ' + t.label); });
         [a.spawn, CampaignRooms.room({ ...makeRun('wildlands', v.id), villageSave: v.id }).spawn].forEach(s => { if (blocked(...s)) bad.push(name + ' arrival is blocked'); });
       }
-      at = { x: 10, z: 11 }; const c = cost(), { px } = pixels(60); return { id: v.id, bad, ...c, mean: [0, 1, 2].map(k => px.reduce((s, q) => s + q[k], 0) / px.length), look: CampaignWayside.HAMLETS[v.id].trade + JSON.stringify(CampaignWayside.hamletStyle(v.id).roof) };
+      at = { x: 16, z: 16 }; const c = cost(), { px } = pixels(60); return { id: v.id, bad, ...c, mean: [0, 1, 2].map(k => px.reduce((s, q) => s + q[k], 0) / px.length), look: CampaignWayside.HAMLETS[v.id].trade + JSON.stringify(CampaignWayside.hamletStyle(v.id).roof) };
     }));
     console.log('  worst cost:', ['main', 'all', 'tris', 'mb'].map(k => k + ' ' + Math.round(Math.max(...r.map(c => c[k])) * 10) / 10).join(', '));
     r.forEach(h => { assert.deepEqual(h.bad, [], h.id); assert(h.main <= 90 && h.all <= 160 && h.tris <= 60000 && h.mb <= 16, `${h.id} budget: ${h.main}/${h.all} draws, ${h.tris} triangles, ${h.mb.toFixed(1)} MB`); });
