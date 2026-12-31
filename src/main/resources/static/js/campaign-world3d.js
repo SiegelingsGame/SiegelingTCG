@@ -1202,7 +1202,7 @@
 
     this.solid = new Uint8Array(mapW * mapH); this.built = new Uint8Array(mapW * mapH);
     this._approaches = [];   // city and hamlet gates the camera draws back for
-    this._hamlet = false;   // inside a hamlet, whose whole green the camera frames
+    this._hamlet = false;   // inside a hamlet, where the camera stands a little further back
     this.circles = [];
     this.ramps = [];   // steps Bob can climb: only a temple's so far (campaign-world-city.js landmark)
     this.buildings = [];
@@ -2667,7 +2667,8 @@
       self.circles.push({ x: px, z: pz, r: 0.5 });
     });
     [-1, 1].forEach(function (sd) {
-      var bx = c.x + sd * 3.35, bz = c.z + 0.3;
+      // where a street crosses the circus east to west, the benches stand on the northern diagonals, out of its way
+      var bx = c.x + sd * (c.cross ? 2.75 : 3.35), bz = c.z + (c.cross ? -2.6 : 0.3);
       kit.box(0.42, 0.07, 1.3, bx, 0.42, bz, '#a8743e');                    // seat
       kit.box(0.07, 0.42, 1.3, bx + sd * 0.2, 0.68, bz, '#a8743e');         // back, away from the fountain
       [-0.5, 0.5].forEach(function (o) { kit.box(0.36, 0.4, 0.07, bx, 0.2, bz + o, '#5a4632'); });
@@ -3894,9 +3895,13 @@
       actors: (area.actors || []).map(pt), props: (area.props || []).map(pt),
       trees: (area.trees || []).map(function (q) { return [q[0] + l, q[1] + t, q[2]]; }),
       spawn: area.spawn ? mv(area.spawn) : null,
+      plaza: area.plaza ? { x: area.plaza.x + l, y: area.plaza.y + t, r: area.plaza.r } : null,
+      homes: area.homes ? area.homes.map(pt) : area.homes,
       walls: area.walls ? { x0: area.walls.x0 + l, y0: area.walls.y0 + t, x1: area.walls.x1 + l, y1: area.walls.y1 + t,
         gate: [area.walls.gate[0] + l, area.walls.gate[1]] } : null
     });
+    var own = area.land || {};   // what a planned town or hamlet lays out inside itself
+    ['ponds', 'farms', 'orchards', 'meadows'].forEach(function (k) { if (own[k]) ex = Object.assign({}, ex, (function (o) { o[k] = (ex[k] || []).concat(own[k]); return o; })({})); });
     res.ex = {
       ponds: (ex.ponds || []).map(function (q) { return [q[0] + l, q[1] + t, q[2]]; }),
       farms: (ex.farms || []).map(function (q) { return [q[0] + l, q[1] + t, q[2], q[3]]; }),
@@ -3920,7 +3925,8 @@
     var roads = area.roads || [], city = area.palette !== 'wild';
     var aprops = (area.props || []).filter(function (p) { return !p.flatOnly; }), aactors = area.actors || [], fillers = [], paths = [], PW = W * S, PH = H * S, maxFill = Math.max(9, Math.round(PW * PH / 90000));
     var circus = null;
-    if (plaza && city && !area.coreCity) {
+    if (plaza && area.plaza) circus = { x: area.plaza.x, y: area.plaza.y, r: area.plaza.r, cross: true };   // a planned town says where its circus is
+    else if (plaza && city && !area.coreCity) {
       // the loop road: four or more points that start and end on the same east-west line (the boulevard also has
       // four points now it runs on outside the gate, but it starts and ends on one north-south line)
       var loop = roads.filter(function (pts) { var a = pts[0], b = pts[pts.length - 1]; return pts.length >= 4 && a[1] === b[1] && a[0] !== b[0]; })[0];
@@ -3978,7 +3984,7 @@
       for (var li = 1; li < o.lane.length; li++) spurs.push([o.lane[li - 1], o.lane[li]].map(function (q) { return [o.x + q[0], o.y + q[1]]; }));
     });
     spurs.forEach(function (s) { paths.push(s); });
-    if (city && !area.village && !area.atlas) {
+    if (city && !area.village && !area.atlas && !area.planned) {
       // Filler houses scattered along the roads (jittered grid), each with a dirt path from its door to the nearest road.
       var fr = rng(hash(area.id) + 21), themes = ['timber', 'sandstone', 'stone'];
       var blockers = aprops.map(function (q) { return [q.x - q.w / 2, q.y - q.h, q.x + q.w / 2, q.y]; });
@@ -4057,10 +4063,11 @@
       });
     }
     var L = this.L, aactors = area.actors || [], plan = groundPlan(area, !!L.paperHouses);
+    this.homes = area.homes || [];   // the front doors that open, where this scene has them (campaign-city-scape.js lays a mat at each)
     var roads = plan.roads, city = plan.city, aprops = plan.props, circus = plan.circus, paths = plan.paths, fillers = plan.fillers, roadD = plan.roadD;
     // Redesign phase 4: Sanctuary's centre is a round plaza (the circus) inside the loop road, with the fountain and
     // the city crest at its heart. Map px here; _ground and _roundPlaza get it in tiles.
-    this._circus = circus ? { x: circus.x / S, z: circus.y / S, r: circus.r / S } : null;
+    this._circus = circus ? { x: circus.x / S, z: circus.y / S, r: circus.r / S, cross: !!circus.cross } : null;
     this._atlasSeal = area.atlas ? area.atlas.pins.C.map(function (p) { return p / S; }) : null;
     this._wild = area.id === 'wildlands' ? this.origin : null;
     this._wells = aprops.filter(function (p) { return p.kind === 'spring'; }).map(function (p) { var b = p.to.split('-'); return { x: p.x / S, z: p.y / S, land: b[0], awake: b[1] === 'awake' }; });
@@ -4198,6 +4205,8 @@
         var wx = 1 + wr() * (W - 2), wz = 1 + wr() * (H - 2), wpx = wx * S, wpy = wz * S;
         if (patchNoise(wx * 0.8, wz * 0.8) < 0.56 || wr() < 0.35) continue;
         if (roadD(wpx, wpy) < 92 || self.isBlocked(wx, wz, 0.4)) continue;
+        // A hamlet's woods stand round it, not in it: its streets, plots and back lanes are open ground.
+        if (area.village && wpx > 170 && wpx < area.width - 170 && wpy > 150 && wpy < area.height - 190) continue;
         if (ex.meadows.some(function (m) { return Math.hypot(wpx - m[0], wpy - m[1]) < m[2] + 20; })) continue;
         var near = false;
         for (var pi = 0; pi < paths.length && !near; pi++) if (segDist(wpx, wpy, paths[pi][0], paths[pi][1]) < 70) near = true;
@@ -5116,11 +5125,12 @@
     var portrait = this.camera.aspect < 0.8;
     // A room is framed, not followed: on a phone the camera stops before a side wall or the yard fills the screen.
     if (this._room) { tgt.x = portrait ? Math.max(6.2, Math.min(9.8, px)) : 8 + (px - 8) * 0.35; tgt.z = Math.max(6.6, Math.min(this._room.z1 - (portrait ? 5.4 : 5.8), tgt.z)); }
-    // A hamlet is one small place: the camera stands far enough back to hold all of it, and only leans after Bob.
-    if (this._hamlet) { tgt.x = this.mapW / 2 + (px - this.mapW / 2) * (portrait ? 0.3 : 0.6); tgt.z = portrait ? 13.1 + (tgt.z - 13.1) * 0.5 : 11.1 + (tgt.z - 13.1) * 0.25; }
+    // A hamlet has streets to walk now, so the camera follows as it does in a city; it only stops short of the side
+    // hedges, and stands a little further back so a whole row of houses fits.
+    if (this._hamlet) tgt.x = Math.max(portrait ? 5.5 : 9, Math.min(this.mapW - (portrait ? 5.5 : 9), tgt.x));
     // At a town's seal a phone looks a little toward the landmark, from a little further off, so both fit. It follows from where Bob stands, never from time, so the
     // picture holds still when he does.
-    var back = this._hamlet ? (portrait ? 1.42 : 1.3) : 1;
+    var back = this._hamlet ? 1.14 : 1;
     if (this._sealView && portrait) { var sv = this._sealView, near = 1 - smooth(Math.hypot(px - sv.x, pz - sv.z), 1.2, 5); tgt.x += sv.dx * near; tgt.z -= 0.75 * near; back = 1 + 0.17 * near; }
     // Coming up to a city the camera draws back and lifts its eyes, so the whole of it opens up ahead. Also from place, never time.
     this._approaches.forEach(function (a) { var close = 1 - smooth(Math.hypot((px - a.x) * 0.8, pz - a.z), 1.5, a.reach); tgt.z -= a.north * close; back = Math.max(back, 1 + a.back * close); });

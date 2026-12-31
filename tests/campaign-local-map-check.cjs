@@ -62,7 +62,7 @@ const told = t => t.page.evaluate(() => { const r = document.querySelector('#zzS
 const ink = (t, run, id, paths) => t.page.evaluate(([run, id, paths]) => {
   const D = CampaignRooms.doors[id], cave = D && D.cave, A = cave ? { id, cave: CampaignRooms.caveLayout(id) } : CampaignAdventureMap.describeArea({ ...run, area: id, currentLand: { name: 'x' } });
   if (cave) { A.width = A.cave.width; A.height = A.cave.height; }
-  (paths || [[A.cave ? A.cave.exit : id === 'wildlands' ? [2500, 3000] : id === 'sanctuary' ? [720, 900] : A.atlas.pins.G]]).forEach(p => p.forEach(q => CampaignWalked.step(run.token, A, q[0], q[1])));
+  (paths || [[A.cave ? A.cave.exit : id === 'wildlands' ? [2500, 3000] : id === 'sanctuary' ? [1040, 1540] : A.atlas.pins.G]]).forEach(p => p.forEach(q => CampaignWalked.step(run.token, A, q[0], q[1])));
 }, [run, id, paths]);
 /** A patch of the drawn paper around a map point (no outskirts), as rgba bytes. */
 const patch = (t, x, y, r = 5) => t.page.evaluate(([x, y, r]) => { const V = CampaignLocalMap.view(), M = CampaignLocalMap.model(), c = document.querySelector('#zzSheet .clm canvas, .cpm-sheet .clm canvas'), a = Math.round(((x + M.pad.l) * V.s + V.ox) * V.dpr), b = Math.round(((y + M.pad.t) * V.s + V.oy) * V.dpr); return [...c.getContext('2d').getImageData(a - r, b - r, r * 2, r * 2).data].join(); }, [x, y, r]);
@@ -356,7 +356,7 @@ const checks = {
   },
 
   async 'no name lies on Bob or the flag, and each stands closer to its own drawing than to any other'(b) {
-    const spots = { wildlands: [[1100, 900], [2598, 2012], [700, 2300], [4300, 1700]], sanctuary: [[720, 755], [720, 1080]] }, tally = {};
+    const spots = { wildlands: [[1100, 900], [2598, 2012], [700, 2300], [4300, 1700]], sanctuary: [[1040, 1395], [1040, 1720]] }, tally = {};
     for (const size of [[390, 844], [375, 553], [320, 568], [844, 390], [667, 375], [1920, 1080]]) {
       const t = await walk(b, makeRun());
       await t.world(); await t.page.setViewportSize({ width: size[0], height: size[1] });

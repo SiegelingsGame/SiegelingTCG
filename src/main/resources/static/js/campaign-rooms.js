@@ -20,29 +20,48 @@
     ['frostpine', 'Frostpine', 'ice', 2160, 720, 'hill-shepherd', [[0, 90], [40, 140], [345, 230]], 'arc', 1]
   ].map(([id, name, theme, x, y, sprite, lane, plan, flip]) => ({ id, name, theme, x, y, sprite, lane, plan, flip, kind: 'hamlet' }));
 
-  // Street plans for the hamlets' own maps (800 x 640), kept within the ten tiles a phone shows at once. homes[0] is the
-  // keeper's. Nothing tall stands in front of anything Bob can use.
+  // Street plans for the hamlets' own maps (1280 x 1120 px, 32 x 28 tiles): each is a small place with streets, not a yard.
+  // Every house fronts a street on its south side, so nothing tall stands between the camera and where Bob walks; fields,
+  // orchards and the green fill the south sides. homes: [x, y of the front, width]; homes[0] is the keeper's.
+  const VILLAGE = { w: 1280, h: 1120, lane: 640 };
   const PLANS = {
-    arc: { homes: [[262, 255], [400, 175], [538, 255]], green: [400, 365], fire: [265, 455], stone: [540, 440],
-      trade: [540, 335], sides: [[306, 322], [515, 525]], lamps: [[325, 270], [480, 270]], tub: [325, 535], bench: [310, 480], notice: [488, 225] },
-    bend: { homes: [[270, 215], [420, 170], [548, 300]], green: [385, 375], fire: [262, 335], stone: [540, 440],
-      trade: [505, 262], sides: [[250, 470], [500, 530]], lamps: [[345, 250], [480, 340]], tub: [320, 540], bench: [308, 355], notice: [360, 215] },
-    row: { homes: [[255, 320], [345, 170], [490, 170]], green: [420, 350], fire: [545, 350], stone: [270, 450],
-      trade: [580, 250], sides: [[545, 490], [300, 240]], lamps: [[330, 300], [505, 250]], tub: [320, 540], bench: [508, 400], notice: [413, 215] },
-    inn: { homes: [[400, 180], [260, 290], [540, 290]], green: [400, 375], fire: [262, 445], stone: [540, 450],
-      trade: [482, 232], sides: [[318, 232], [500, 530]], lamps: [[330, 300], [472, 300]], tub: [320, 540], bench: [310, 470], notice: [545, 345] }
+    // a crescent of homes round the green, and a back lane below it
+    arc: { homes: [[640, 400, 220], [470, 470], [810, 470], [320, 590], [960, 590], [270, 863], [1010, 863]],
+      streets: [[[640, 1105], [640, 440]], [[300, 690], [470, 560], [640, 490], [810, 560], [980, 690]], [[200, 905], [1080, 905]]],
+      green: [640, 640], fire: [520, 740], stone: [765, 735], trade: [800, 650], sides: [[480, 640], [420, 960]], lamps: [[575, 590], [705, 590]], tub: [880, 960], bench: [545, 815], notice: [735, 820],
+      farms: [[110, 150, 250, 210], [920, 150, 250, 210]], orchards: [[760, 965, 5, 1]], extra: [['scarecrow', 235, 255, 14], ['well', 1040, 700, 26], ['bench', 180, 700, 18], ['bed', 600, 965, 20]] },
+    // one street that turns the corner and climbs to an upper row
+    bend: { homes: [[830, 718, 220], [300, 718], [480, 718], [520, 358], [720, 358], [920, 358], [1160, 560]],
+      streets: [[[640, 1105], [640, 760]], [[200, 760], [1040, 760], [1040, 400], [420, 400]], [[1160, 602], [1040, 602]]],
+      green: [640, 870], fire: [500, 900], stone: [790, 890], trade: [760, 580], sides: [[380, 850], [920, 840]], lamps: [[580, 800], [985, 815]], tub: [940, 450], bench: [330, 450], notice: [705, 805],
+      farms: [[230, 460, 300, 190]], orchards: [[830, 900, 4, 2]], ponds: [[250, 960, 72]], extra: [['scarecrow', 380, 550, 14], ['well', 620, 470, 26], ['bench', 370, 1010, 18], ['bed', 1150, 660, 20]] },
+    // a single long street, with a back row behind its west end
+    row: { homes: [[660, 578, 220], [220, 578], [470, 578], [880, 578], [1060, 578], [300, 288], [520, 288]],
+      streets: [[[640, 1105], [640, 620]], [[150, 620], [1130, 620]], [[345, 620], [345, 330]], [[220, 330], [620, 330]]],
+      green: [640, 800], fire: [480, 810], stone: [805, 795], trade: [930, 740], sides: [[330, 720], [1040, 720]], lamps: [[560, 665], [745, 665]], tub: [1110, 690], bench: [520, 715], notice: [765, 700],
+      farms: [[140, 770, 260, 230], [760, 160, 380, 210]], orchards: [[880, 890, 4, 2]], extra: [['scarecrow', 270, 885, 14], ['well', 720, 320, 26], ['bench', 1000, 330, 18], ['bed', 160, 420, 20]] },
+    // a crossroads under the big house at the head of the lane
+    inn: { homes: [[640, 330, 260], [260, 598], [440, 598], [840, 598], [1020, 598], [390, 330], [890, 330]],
+      streets: [[[640, 1105], [640, 372]], [[170, 640], [1110, 640]], [[310, 372], [970, 372]]],
+      green: [640, 640], fire: [500, 740], stone: [785, 735], trade: [840, 460], sides: [[430, 460], [330, 740]], lamps: [[565, 555], [715, 555]], tub: [960, 740], bench: [545, 820], notice: [725, 480],
+      farms: [[130, 800, 330, 220], [830, 800, 320, 220]], orchards: [[100, 110, 3, 2], [1010, 110, 3, 2]], extra: [['scarecrow', 990, 900, 14], ['well', 250, 460, 26], ['cart', 1040, 450, 24], ['bed', 700, 960, 20]] }
   };
   /** A hamlet's plan as it stands: mirrored across the lane when it is flipped. */
   function planOf(village) {
-    const plan = PLANS[village.plan], at = ([x, y]) => [village.flip ? 800 - x : x, y], out = {};
-    Object.keys(plan).forEach(key => { out[key] = Array.isArray(plan[key][0]) ? plan[key].map(at) : at(plan[key]); });
+    const plan = PLANS[village.plan], W = VILLAGE.w, f = village.flip, mx = x => f ? W - x : x, at = ([x, y, ...more]) => [mx(x), y, ...more], out = {};
+    Object.keys(plan).forEach(key => {
+      const v = plan[key];
+      out[key] = key === 'streets' ? v.map(line => line.map(at)) : key === 'farms' ? v.map(([x, y, w, h]) => [f ? W - x - w : x, y, w, h])
+        : key === 'orchards' ? v.map(([x, y, c, r]) => [f ? W - x - c * 70 : x, y, c, r]) : key === 'extra' ? v.map(([kind, x, y, r]) => [kind, mx(x), y, r])
+        : Array.isArray(v[0]) ? v.map(at) : at(v);
+    });
     return out;
   }
 
   const doors = {
-    provisions: { x: 252, y: 642, name: 'Sunleaf Provisions' },
-    forge: { x: 1186, y: 650, name: 'Ember & Anvil' },
-    lodge: { x: 1151, y: 871, name: 'Scout Lodge' },
+    provisions: { x: 640, y: 885, name: 'Sunleaf Provisions' },
+    forge: { x: 640, y: 505, name: 'Ember & Anvil' },
+    lodge: { x: 1440, y: 505, name: 'Scout Lodge' },
     // Wildlands caves: the door ring stands just in front of each cave mouth (map px)
     'hollow-gaze': { x: 600, y: 3370, name: 'Hollow Gaze Cave', area: 'wildlands', cave: true },
     'cinder-maw': { x: 4450, y: 870, name: 'Cinder Maw', area: 'wildlands', cave: true },
@@ -75,21 +94,18 @@
     const { id, name, theme, sprite } = village;
     const person = 'v-' + id;
     const keeper = window.CampaignDialogue?.trees[person]?.speaker || 'Village keeper';
-    const plan = planOf(village), [host, second, third] = plan.homes, [gx, gy] = plan.green, [sx, sy] = plan.stone;
+    const plan = planOf(village), host = plan.homes[0], [sx, sy] = plan.stone, { w, h, lane } = VILLAGE;
     return {
       id, name, village: true, palette: ['ice', 'wind', 'fire'].includes(theme) ? theme : 'wild',
-      width: 800, height: 640, green: plan.green, spawn: run.villageSave === id ? [sx, sy + 27] : [400, 500],
-      // one lane in from the gate to the green, and a path on from there to each door
-      roads: [[[400, 625], [400, 500], [gx, gy]], ...plan.homes.map(([x, y]) => [[gx, gy], [x, y + 40]])],
-      trees: [[90, 225, 1], [715, 180, .9], [92, 490, 1], [715, 542, .9]],
-      props: [
-        { x: host[0], y: host[1], w: 160, h: 165, art: 'house', solid: true, market: true },
-        { x: second[0], y: second[1], w: 160, h: 155, art: 'house', solid: true },
-        { x: third[0], y: third[1], w: 150, h: 150, art: 'house', solid: true },
-        { x: plan.fire[0], y: plan.fire[1], w: 64, h: 55, art: 'campfire', solid: true }
-      ].concat(window.CampaignWayside.hamletProps(id, plan)),
+      width: w, height: h, green: plan.green, spawn: run.villageSave === id ? [sx, sy + 27] : [lane, h - 140],
+      // its streets, and a step from each door down to the one it fronts
+      roads: plan.streets.concat(plan.homes.map(([x, y]) => [[x, y + 6], [x, y + 42]])),
+      land: { farms: plan.farms || [], orchards: plan.orchards || [], ponds: plan.ponds || [] },
+      trees: [[70, 90, 1], [w - 80, 70, .9], [60, 520, 1], [w - 70, 500, .9], [80, h - 150, 1], [w - 90, h - 130, .9], [330, h - 60, .9], [w - 330, h - 70, 1]],
+      props: plan.homes.map(([x, y, wide = 170], n) => ({ x, y, w: wide, h: n ? 155 + n % 2 * 10 : 170, art: 'house', solid: true, market: !n }))
+        .concat({ x: plan.fire[0], y: plan.fire[1], w: 64, h: 55, art: 'campfire', solid: true }, window.CampaignWayside.hamletProps(id, plan)),
       actors: [
-        { x: 400, y: 581, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
+        { x: lane, y: h - 59, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
         { x: host[0], y: host[1] + 43, label: keeper, act: 'villager', person, sprite, roomId: id },
         { x: plan.fire[0], y: plan.fire[1] + 31, label: 'Rest by the fire', act: 'village-rest' },
         { x: sx, y: sy, label: 'Save at the waystone', act: 'village-save' }

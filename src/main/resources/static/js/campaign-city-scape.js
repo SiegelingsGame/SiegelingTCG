@@ -38,10 +38,12 @@
     if (lit) { K.win(P, x, h * 0.62, z + r * 0.98, r * 0.4, r * 0.7, S.glow); K.flag(P, x, h + r * 1.7, z, S.cloth, 0.6, x < 0 ? -1 : 1); }
   }
   /** A few homes per realm, cut once and copied from then on: the roofs are the costly part. Kept as arrays, not on the GPU. */
+  /** A realm town's own style, or Sanctuary's and the hamlets'. */
+  function styleOf(id) { return City.STYLE[id] || root.CampaignWayside.hamletStyle(id); }
   function home(id, n, onto) {
     var paper = !!onto.fresh, later = onto instanceof City.Pen, set = homes[id + paper] || (homes[id + paper] = []), k = n % 4;   // the flat view's drawing (Sketch) and the 3D card are kept apart
     if (set[k]) return later || paper ? set[k] : City.finish(set[k]);
-    var S = City.STYLE[id], P = paper ? onto.fresh() : later ? new City.Pen() : new Card(), w = root.CampaignHomes.WIDTH[k], d = 1.5, H = [1.7, 1.25, 2.3, 1.5][k];
+    var S = styleOf(id), P = paper ? onto.fresh() : later ? new City.Pen() : new Card(), w = root.CampaignHomes.WIDTH[k], d = 1.5, H = [1.7, 1.25, 2.3, 1.5][k];
     P.box(w, H, d, 0, 0, 0, S.wall); P.box(w + 0.07, 0.28, d + 0.07, 0, 0, 0, S.dado);
     K.doorway(P, root.CampaignHomes.doorAt(k), 0, d / 2, 0.42, 0.7, CREAM, S.cloth);
     K.win(P, k % 2 ? -w * 0.22 : w * 0.24, 0.36, d / 2 + 0.02, 0.28, 0.4, S.glow);
@@ -56,7 +58,7 @@
 
   /** Everything of the outside that never moves, about (0, 0, 0). */
   function face(P, id) {
-    var S = City.STYLE[id], G = FACE.gate, GH = FACE.gateH, W = FACE.half, D = FACE.depth, i;
+    var S = styleOf(id), G = FACE.gate, GH = FACE.gateH, W = FACE.half, D = FACE.depth, i;
     var front = new THREE.Shape(); front.moveTo(-1.75, 0); front.lineTo(-G, 0); front.lineTo(-G, GH - G * 0.3); front.absarc(0, GH - G * 0.3, G, Math.PI, 0, true);
     front.lineTo(G, 0); front.lineTo(1.75, 0); front.lineTo(1.75, 3.7); front.lineTo(-1.75, 3.7); front.closePath();
     P.slab(front, 0.5, S.wall, 0, 0, -0.35); P.box(3.7, 0.14, 0.7, 0, 3.66, -0.1, CREAM); crenels(P, S, 0, -0.1, 3.5, 3.8);
@@ -90,7 +92,7 @@
   /** The city outside: its footprint is solid at once, its card is cut when Bob is near enough to see it. */
   function exterior(world, id, town, x, z) {
     posts().forEach(function (q) { world.circles.push({ x: x + q[0], z: z + q[1], r: 0.22 }); });
-    var S = City.STYLE[id], made = null;
+    var S = styleOf(id), made = null;
     function front(P) { face(P, id); }
     function mark(L) {
       var m = City.LANDMARKS[id](L, S);
@@ -112,7 +114,7 @@
 
   /** A town's own wall, just inside the edge of its map. gx, gz, gh: the south gate and half its width. */
   function walls(world, id, gx, gz, gh) {
-    var S = City.STYLE[id], W = world.mapW, x0 = 1.5, x1 = W - 1.5, z0 = 1.6, n = 0;
+    var S = styleOf(id), W = world.mapW, x0 = 1.5, x1 = W - 1.5, z0 = 1.6, n = 0;
     function put(fn, b, top) {   // each stretch is its own mesh, so what is off screen is never drawn
       var P = new Card(); fn(P); var m = P.mesh(world.scene); m.name = 'town-wall';
       world._solidRect(b[0], b[1], b[2], b[3]); world._register({ id: 'town-wall-' + (n++) }, [m], [b[0], b[1], b[2], b[3], top], [(b[0] + b[2]) / 2, b[3] + 0.5]); world._popOnly.push(world.buildings.pop());
@@ -127,12 +129,12 @@
 
   /** One block of homes. p.rect is its footprint (map px), already on whole tiles; p.seed picks the mix. */
   function block(world, p, S0, id) {
-    var x0 = (p.x + p.rect[0]) / S0, z0 = (p.y + p.rect[1]) / S0, x1 = (p.x + p.rect[2]) / S0, z1 = (p.y + p.rect[3]) / S0, P = new Card(), S = City.STYLE[id], w = x1 - x0, i;
+    var x0 = (p.x + p.rect[0]) / S0, z0 = (p.y + p.rect[1]) / S0, x1 = (p.x + p.rect[2]) / S0, z1 = (p.y + p.rect[3]) / S0, P = new Card(), S = styleOf(id), w = x1 - x0, i;
     P.box(w, 0.12, z1 - z0, 0, 0, 0, S.stone);
     terrace(P, id, -w / 2 + 0.1, w / 2 - 0.05, -0.1, 0.1, p.seed);
     var doors = root.CampaignHomes.terrace(-w / 2 + 0.1, w / 2 - 0.05, p.seed).map(function (h) { return h.door; });
     for (i = 0; i < 6; i++) { var bx = -w / 2 + 0.35 + i * (w - 0.7) / 5; if (!doors.some(function (d) { return Math.abs(d - bx) < 0.5; })) P.ball(0.17, bx, 0.22, (z1 - z0) / 2 - 0.12, S.leaf[i % S.leaf.length], [1.3, 0.9, 0.9]); }
-    var open = root.CampaignAdventureMap.homesOf(id), px = p.x + (p.rect[0] + p.rect[2]) / 2;
+    var open = world.homes || [], px = p.x + (p.rect[0] + p.rect[2]) / 2;
     doors.forEach(function (d) { if (open.some(function (h) { return h.y === p.y && Math.abs(h.x - px - d * 40) < 4; })) P.box(0.62, 0.05, 0.42, d, 0.1, (z1 - z0) / 2 - 0.2, S.cloth, null, { ink: false }); });   // a mat at each door that opens
     var m = P.mesh(world.scene); m.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); m.name = 'city-block';
     world._solidRect(x0, z0, x1, z1);
@@ -142,7 +144,7 @@
   /** A low garden wall wherever open ground meets ground that stays shut, so nothing invisible ever stops Bob. */
   function hedges(world, edges, S0, id) {
     if (!edges.length) return;
-    var P = new Card(), S = City.STYLE[id];
+    var P = new Card(), S = styleOf(id);
     edges.forEach(function (e) {
       var x0 = e[0] / S0, z0 = e[1] / S0, x1 = e[2] / S0, z1 = e[3] / S0, flat = z0 === z1, len = flat ? x1 - x0 : z1 - z0, cx = (x0 + x1) / 2 + e[4] * 0.2, cz = (z0 + z1) / 2 + e[5] * 0.2;
       P.box(flat ? len : 0.34, 0.62, flat ? 0.34 : len, cx, 0, cz, S.stone); P.box(flat ? len : 0.44, 0.1, flat ? 0.44 : len, cx, 0.6, cz, CREAM);

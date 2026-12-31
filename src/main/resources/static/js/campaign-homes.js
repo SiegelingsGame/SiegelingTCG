@@ -39,6 +39,12 @@
 
   // ---- the households: [furniture, what they say, what Bob asks, what they answer] ------------------------------------------
   var REALM = {
+    sanctuary: [
+      ['parlor', 'A squire! Sit, sit. You can hear the Arena from that chair when the crowd gets going.', 'Do you go to the matches?', 'Every one. I have shouted for nine champions from that chair. My neighbour says I should buy a ticket. I say the window is free.'],
+      ['cook', 'Mind the pot. Half of Homes Lane eats from it on Arena days.', 'What do you make?', 'Fountain stew. You start at one end of the market, buy one thing from every stall, and by the fountain you have supper.'],
+      ['study', 'I keep the gate ledger. Everyone who leaves for the Wildlands, and everyone who comes home.', 'Am I in it?', 'Squire Bob, out by the south gate, back by supper. I write the second half in pencil until it is true.'],
+      ['garden', 'These go round the fountain in spring. The Knights pretend not to notice who plants them.', 'Do the Knights like flowers?', 'Glacia stops at the blue ones every single morning. If anyone asks, she is inspecting the paving.'],
+      ['store', 'Spare banners, for the Arena. One for every realm, and one nobody has asked for yet.', 'Whose is the spare one?', 'Yours, perhaps. It is still plain. They say a squire’s colours are not chosen so much as found out.']],
     fire: [
       ['work', 'Careful, that tongs rack is hotter than it looks. Everything here is.', 'Do you work at the smelter?', 'Third shift. We mend the ladles. A ladle that leaks molten bronze is a very short story, so we mend them well.'],
       ['cook', 'Pull up a stool! The street oven is out, so I am baking for eleven houses.', 'All eleven?', 'We take turns. When mine went out last winter I ate eleven different suppers. I nearly broke it again on purpose.'],
