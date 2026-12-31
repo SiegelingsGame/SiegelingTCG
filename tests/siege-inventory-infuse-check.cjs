@@ -8,7 +8,7 @@ const revive = {id:'revive-card',kind:'REVIVE',icon:'🪶',name:'Revive Card',ef
 const trinket = {id:'oak-charm',kind:'CHARM',icon:'🍂',name:'Oak Charm',effect:'Carry the protection of the forest'};
 const unit = (id,name,element,hp,maxHp,gear,stage3) => ({
   id,name,element,hp,maxHp,alive:hp>0,item:gear,cards:[],speed:8,hasStage3Evolution:stage3,
-  artUrl:'/swarm/art/'+name.toLowerCase()+'.webp'
+  artUrl:'/img/siegelings/'+name.toLowerCase()+'.webp'
 });
 const run = {
   token:'t', mode:'STANDARD', status:'ACTIVE', slot:'SIEGE', gold:33,
@@ -26,7 +26,7 @@ const run = {
 };
 const embers = {
   name:'Embers',element:'FIRE',ownerId:'s',effect:'DAMAGE',target:'ENEMY_SINGLE',
-  cardArt:{url:'/swarm/art/sundile.webp'},value:5,actionCost:0,status:'BURN',statusChance:20,mods:[]
+  cardArt:{url:'/img/siegelings/sundile.webp'},value:5,actionCost:0,status:'BURN',statusChance:20,mods:[]
 };
 const infused = {
   ...embers,infuse:'RUST',infuseChance:30,mods:[{id:'INFUSE_RUST',name:'Infuse',rarity:'UNCOMMON',icon:'🧪'}]
@@ -47,16 +47,16 @@ run.party[1].cards = [
 ];
 run.party[0].cards = [embers, {...embers}, {...embers,name:'Embers +',value:7}, {...embers}];
 run.party[1].forms = [
-  {name:'Sundile',element:'FIRE',artUrl:'/swarm/art/sundile.webp',maxHp:26,speed:8,
+  {name:'Sundile',element:'FIRE',artUrl:'/img/siegelings/sundile.webp',maxHp:26,speed:8,
    learnNext:[{...embers,name:'Solar Flare'}]},
-  {name:'Suncrest',element:'FIRE',artUrl:'/swarm/art/blastro.webp',maxHp:36,speed:9,
+  {name:'Suncrest',element:'FIRE',artUrl:'/img/siegelings/blastro.webp',maxHp:36,speed:9,
    learnNext:[{...embers,name:'Solar Storm'}]},
-  {name:'Solgator',element:'FIRE',artUrl:'/swarm/art/solgator.webp',maxHp:52,speed:10,
+  {name:'Solgator',element:'FIRE',artUrl:'/img/siegelings/solgator.webp',maxHp:52,speed:10,
    special:{...embers,name:'Solar Crown',signature:true}}
 ];
 run.party[0].forms = [
   {...run.party[0],learnNext:[{...embers,name:'Fire Spiral'}]},
-  {name:'Dracoil',element:'FIRE',artUrl:'/swarm/art/dracoil.webp',maxHp:42,speed:9}
+  {name:'Dracoil',element:'FIRE',artUrl:'/img/siegelings/dracoil.webp',maxHp:42,speed:9}
 ];
 run.knight.activeSpec = {name:'Squire Bob: Pep Talk',element:'NEUTRAL',effect:'HEAL',target:'ALLY_SINGLE',value:4,actionCost:2};
 run.knight.passiveName = 'Marshal';

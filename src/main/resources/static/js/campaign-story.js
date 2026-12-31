@@ -160,7 +160,7 @@
    * Act 2's betrayer), {friendA} / {friendB} Bob's friends, {starter} Bob's partner, {elderKnight} / {elderEl} /
    * {elderLegend} / {elderN} the Elder Trial at hand, {left} what the Outer Knight says is left.
    *
-   * iternity: the name of the Iternity card (the Neutral Legendary in the game's data, art /swarm/art/iternity.webp).
+   * iternity: the name of the Iternity card (the Neutral Legendary in the game's data, art /img/siegelings/iternity.webp).
    *   The server's copy is CampaignContent.ITERNITY_NAME.
    * PLACEHOLDER: the owner's decision is open (docs/STORYBOARD.md, Open questions). Change it here once decided.
    *   friends: who convinces Bob in 2.3 (question 6). For now: the two rival squires who are not the foil, plus the

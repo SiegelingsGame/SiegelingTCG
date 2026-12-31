@@ -6917,7 +6917,7 @@
       "requiredEnergy" : 3,
       "requiredReaction" : null
     } ],
-    "cardArtUrl" : "/swarm/art/iternity.webp",
+    "cardArtUrl" : "/img/siegelings/iternity.webp",
     "cardArtMode" : "OVERLAY"
   }, {
     "id" : "glimmer",

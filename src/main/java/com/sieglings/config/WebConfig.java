@@ -39,6 +39,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // The creature art used to live in the Swarm test mode's folder. Live card overrides and cached pages can still
+        // hold the old address (on Hosting, a redirect in firebase.json covers it).
+        registry.addResourceHandler("/swarm/art/**").addResourceLocations("classpath:/static/img/siegelings/");
         Path uploadedCardArtDir = Path.of("src", "main", "resources", "static", "assets", "cards")
                 .toAbsolutePath()
                 .normalize();
@@ -131,10 +134,8 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addViewController("/keep").setViewName("forward:/keep.html");
         registry.addViewController("/chronicles").setViewName("forward:/chronicles.html");
         registry.addViewController("/dominion").setViewName("forward:/dominion.html");
-        // Swarm: the 3D survival test mode, a prebuilt bundle under static/swarm/
-        // (built from SiegelingsRBX/web with `npm run build:tcg`).
-        registry.addViewController("/swarm").setViewName("forward:/swarm/index.html");
-        registry.addViewController("/swarm/").setViewName("forward:/swarm/index.html");
+        // Swarm moved out to its own game (the SiegelingsGame/Swarm repo); old links go to the hub.
+        registry.addRedirectViewController("/swarm", "/home");
 
         registry.addRedirectViewController("/card_dashboard", "/card-dashboard.html");
         registry.addRedirectViewController("/card-dashboard", "/card-dashboard.html");

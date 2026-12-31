@@ -12198,7 +12198,7 @@
         ['Expeditions & work', 'Send the company on routes with provisions and cooked meals, or park them on professions while you are away.'],
         ['Wall & sieges', 'Post defenders on Akhar’s Wall, drill them, and hold siege waves for Crowns and Silver.'],
         ['Mentors', 'Meet SiegeSquires, SiegeKnights, Raiders and Lords at the gate, on roads or after sieges. Talk, gift and share deeds to build rapport; meet their proof before asking them to train you. A sworn active mentor walks with you and improves their element’s affinity gain.'],
-        ['Realm & saves', 'Guilds, Siege Operations and a Crowns market. The +4h control advances the shared clock; ⋯ reopens the guide or resets Dominion. Signed-in play syncs to your account.']
+        ['Realm & saves', 'Guilds, Siege Operations and a Crowns market. The knight’s menu reopens the guide or resets Dominion. Signed-in play syncs to your account.']
       ]],
       ['link', ['/dominion', 'Enter Dominion']]
     ]],
@@ -13246,7 +13246,6 @@
         // Social from the shield opens on Friends.
         else if (screen === 'social') setSocialTab('friends');
         // Beta modes live on separate pages rather than inside the hub.
-        if (screen === 'swarm') { window.location.href = '/swarm'; return; }
         if (screen === 'dominion') { window.location.href = '/dominion'; return; }
         show(screen, true, true);
       }, function () { return current; });

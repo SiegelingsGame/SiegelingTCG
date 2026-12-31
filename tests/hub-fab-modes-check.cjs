@@ -18,11 +18,11 @@ const executablePath = process.env.CHROMIUM_PATH || undefined;
       page.on('pageerror', error => errors.push(error.message));
       await page.route('**/api/**', route => route.fulfill({ status: 503, body: '{}' }));
       // Model Hosting's static rewrites, while keeping the real hub boot and navigation.
-      await page.route(/\/(home|battle|siege|campaign|dominion|swarm)(?:\?|$)/, async route => {
+      await page.route(/\/(home|battle|siege|campaign|dominion)(?:\?|$)/, async route => {
         if (!route.request().isNavigationRequest()) return route.continue();
         const routePath = new URL(route.request().url()).pathname;
         if (routePath === '/home') return route.fulfill({ response: await route.fetch({ url: base + '/home-next.html' }) });
-        return route.fulfill({ contentType: 'text/html', body: '<title>Destination</title><body><script src="/js/shield-navigation.js?v=19"></script><script>SiegelingsShieldNavigation.mountLinks()</script>' });
+        return route.fulfill({ contentType: 'text/html', body: '<title>Destination</title><body><script src="/js/shield-navigation.js?v=20"></script><script>SiegelingsShieldNavigation.mountLinks()</script>' });
       });
       const ready = () => page.waitForFunction(() => document.documentElement.classList.contains('sn-settled'));
       const home = async () => { await page.goto(base + '/home'); await ready(); };
@@ -31,7 +31,7 @@ const executablePath = process.env.CHROMIUM_PATH || undefined;
         await page.locator('.sn-fab').click();
         await page.waitForFunction(() => document.querySelector('.sn-root').dataset.state === 'open');
         await page.getByRole('button', { name: 'Beta modes' }).click();
-        assert.deepEqual(await page.locator('.sn-beta [data-destination]').evaluateAll(buttons => buttons.map(button => button.dataset.destination)), ['dominion', 'swarm']);
+        assert.deepEqual(await page.locator('.sn-beta [data-destination]').evaluateAll(buttons => buttons.map(button => button.dataset.destination)), ['dominion']);
       };
       await home();
       const hero = page.locator('.sg-stage-play');
