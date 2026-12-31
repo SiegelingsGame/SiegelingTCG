@@ -678,6 +678,37 @@ public class GameController {
         }
     }
 
+    /** Body: {"handIndices": [..]}, exactly as many as {@code handLimit.discard} in the state asks for. */
+    @PostMapping("/api/game/discard")
+    @ResponseBody
+    public Map<String, Object> discard(@RequestHeader(value = "X-Room-Id", required = false) String roomId,
+                                       @RequestHeader(value = "X-Player-Token", required = false) String playerToken,
+                                       @RequestHeader(value = "X-Solo-Token", required = false) String soloToken,
+                                       @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+                                       @RequestBody Map<String, Object> req) {
+        try {
+            List<Integer> indices = new ArrayList<>();
+            if (req.get("handIndices") instanceof List<?> raw) {
+                for (Object entry : raw) {
+                    if (!(entry instanceof Number number)) {
+                        throw new IllegalArgumentException("handIndices must be a list of integers");
+                    }
+                    indices.add(number.intValue());
+                }
+            }
+            if (roomId != null && playerToken != null) {
+                GameState state = multiplayerService.discard(roomId, playerToken, indices);
+                return buildStateResponse(state, multiplayerService.viewerIsPlayer(roomId, playerToken), roomId);
+            }
+            GameState state = requireSoloState(soloToken);
+            attachAuthenticatedSoloUser(state, authorizationHeader);
+            gameService.discardToHandLimit(state, true, indices);
+            return buildStateResponse(state, true, null);
+        } catch (IllegalArgumentException ex) {
+            return Map.of("error", ex.getMessage());
+        }
+    }
+
     @PostMapping("/api/game/place")
     @ResponseBody
     public Map<String, Object> place(@RequestHeader(value = "X-Room-Id", required = false) String roomId,
@@ -1014,6 +1045,8 @@ public class GameController {
                     viewerIsPlayer ? gs.getTutorialRequiredPlacementId() : null);
         }
         resp.put("mulligan", mulligan);
+        // The cards this viewer must discard before anything else is accepted.
+        resp.put("handLimit", Map.of("max", GameState.MAX_HAND_SIZE, "discard", gs.getPendingDiscards(viewerIsPlayer)));
 
         CardInstance pendingAttacker = gameService.getPendingBattleAttacker(gs);
         if (pendingAttacker != null && pendingAttacker.isOwner() == viewerIsPlayer) {

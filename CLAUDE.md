@@ -18,7 +18,8 @@ Siegelings TCG is a tactical elemental card game with two playable modes:
    it counts as 1 energy of each of its elements, and as 1 toward the total energy
    count. Spells use energy up; battle abilities only need it to be there; traps
    need the opponent to have it and cost nothing. Turn loop: DRAW → SETUP (place 1
-   Siegling max, cast spells/traps, claim surviving Sieglings for temp energy) → BATTLE (all
+   Siegling max, cast spells/traps, claim surviving Sieglings for temp energy; a hand over 7 cards must be
+   discarded down, player's choice, before any other Setup action) → BATTLE (all
    Sieglings act in Speed order using per-ability energy-cost moves) → next
    round. Players have direct HP (50); defeated Sieglings deal rarity-based
    "bounty" damage to their owner. Sieglings have only Health, Speed, notches,
@@ -77,7 +78,7 @@ Firestore.
 
 | Area | Files |
 |---|---|
-| Battle Table UI | `static/play.html`, `static/js/game.js` (~15k lines), `static/css/style.css` (~14k lines) |
+| Battle Table UI | `static/play.html`, `static/js/game.js` (~15k lines), `static/css/style.css` (~14k lines); wide desktop (landscape over 1200px) is the tilted table in `static/js/arena-table.js` + `static/css/arena-table.css` (`body.arena-table`; `/play?table=0` falls back to the older `body.arena-desk` side-panel layout) |
 | Battle playback/FX | `static/js/action-queue.js` (queues server log/state diffs into animations), `static/js/fx.js` (projectiles/particles) |
 | Hub UI | `static/home-next.html`, `static/js/home-redesign.js`, `static/css/home-redesign.css` (legacy hub + lobby: `static/home.html`, `static/js/home.js`, `static/css/home.css`) |
 | Landing | `static/index.html`, `static/js/landing.js`, `static/css/landing.css` |

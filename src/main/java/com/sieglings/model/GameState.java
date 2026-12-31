@@ -317,6 +317,27 @@ public class GameState {
         setupTurnsTakenThisRound++;
     }
 
+    /** The most cards a hand may hold once its owner starts acting in Setup. */
+    public static final int MAX_HAND_SIZE = 7;
+
+    /**
+     * Cards this side must discard before it may do anything else. Derived from the hand rather
+     * than stored: every draw (draw phase, spell, move) owes a discard the same way. A draw made
+     * during battle, or on the other side's turn, is settled at that side's next Setup so the
+     * battle is never interrupted. The tutorial is exempt: its draws are scripted lesson cards.
+     */
+    public int getPendingDiscards(boolean isPlayer) {
+        if (tutorialMatch || gameOver || currentPhase != Phase.SETUP || isPlayerTurn() != isPlayer) {
+            return 0;
+        }
+        return handOverflow(isPlayer);
+    }
+
+    public int handOverflow(boolean isPlayer) {
+        Player side = isPlayer ? player : enemy;
+        return side == null || tutorialMatch ? 0 : Math.max(0, side.getHand().size() - MAX_HAND_SIZE);
+    }
+
     public boolean isMulliganPending(boolean isPlayer) {
         return isPlayer ? playerMulliganPending : enemyMulliganPending;
     }

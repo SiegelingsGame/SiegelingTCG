@@ -183,7 +183,10 @@ class SigilBalanceSimTest {
             } else if (phase == Phase.DRAW && state.isPlayerTurn()) {
                 gameService.draw(state, true);
             } else if (phase == Phase.SETUP && state.isPlayerTurn()) {
+                discardToLimit(state);
                 setup(state);
+                // A Strategy that draws can overfill the hand again.
+                discardToLimit(state);
                 gameService.endTurn(state, true);
             } else if (phase == Phase.BATTLE) {
                 CardInstance pending = gameService.getPendingBattleAttacker(state);
@@ -193,6 +196,11 @@ class SigilBalanceSimTest {
                 return;
             }
         }
+    }
+
+    private void discardToLimit(GameState state) {
+        int owed = state.getPendingDiscards(true);
+        if (owed > 0) gameService.discardToHandLimit(state, true, java.util.stream.IntStream.range(0, owed).boxed().toList());
     }
 
     private void setup(GameState state) {

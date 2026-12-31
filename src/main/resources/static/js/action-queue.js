@@ -527,6 +527,8 @@
         if (!flash) return;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         flash.classList.toggle('is-direct', direct);
+        // The desktop table lights the place around the board on every hit.
+        window.SiegeArenaTable?.flash();
         damageFlashAnimation?.cancel();
         damageFlashAnimation = flash.animate([
             { opacity: reducedMotion ? 0.35 : 1 },

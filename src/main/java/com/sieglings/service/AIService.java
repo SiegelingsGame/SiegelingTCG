@@ -48,6 +48,7 @@ public class AIService {
         if (drawn != null) {
             state.log("AI draws a card. (Hand: " + state.getEnemy().getHand().size() + ")");
         }
+        discardToHandLimit(state);
 
         if (state.getEnemy().isOvercharged()) {
             state.log("AI is overcharged through this Setup phase.");
@@ -75,6 +76,43 @@ public class AIService {
         if (hasActionForCards(state)) {
             aiUseTraps(state);
         }
+        // A Strategy that draws can overfill the hand again.
+        discardToHandLimit(state);
+    }
+
+    /** The AI keeps the same hand limit as the player, and gives up what it can use least. */
+    private void discardToHandLimit(GameState state) {
+        Player ai = state.getEnemy();
+        while (state.handOverflow(false) > 0) {
+            List<Card> hand = ai.getHand();
+            int worst = 0;
+            for (int i = 1; i < hand.size(); i++) {
+                if (discardScore(state, hand.get(i)) > discardScore(state, hand.get(worst))) worst = i;
+            }
+            for (Card dropped : ai.discardFromHand(List.of(worst))) {
+                state.log("AI discards " + dropped.getName() + ".");
+            }
+        }
+    }
+
+    /** Higher means easier to give up: evolutions with no base in play or in hand, then spare copies, then cost. */
+    private static int discardScore(GameState state, Card card) {
+        List<Card> hand = state.getEnemy().getHand();
+        int score = 0;
+        if (card instanceof SieglingCard siegling) {
+            score += siegling.getCostAmount();
+            if (siegling.isEvolutionCard()) {
+                String base = siegling.getEvolvesFromId();
+                boolean hasBase = hand.stream().anyMatch(c -> c.getId().equals(base))
+                        || state.getBoardSieglings(false).stream().anyMatch(ci -> ci.getCard().getId().equals(base));
+                if (!hasBase) score += 100;
+            }
+        } else if (card instanceof SpellCard spell) {
+            score += spell.getCostAmount();
+        } else if (card instanceof TrapCard trap) {
+            score += trap.getCostAmount();
+        }
+        return score + 20 * (int) hand.stream().filter(c -> c.getId().equals(card.getId())).skip(1).count();
     }
 
     /** The tutorial Dummy keeps to its script, so it never takes the second player's free cards. */

@@ -684,6 +684,38 @@ public class GameService {
         return state;
     }
 
+    private boolean discardOwed(GameState state, boolean isPlayerSide) {
+        int owed = state.getPendingDiscards(isPlayerSide);
+        if (owed == 0) return false;
+        state.log(sideName(state, isPlayerSide) + " must discard " + owed + " card" + (owed == 1 ? "" : "s")
+                + " first (hand limit " + GameState.MAX_HAND_SIZE + ").");
+        return true;
+    }
+
+    /** The player's own choice of which cards bring an overfull hand back to the limit. */
+    public GameState discardToHandLimit(GameState state, boolean isPlayerSide, List<Integer> handIndices) {
+        if (state == null || state.isGameOver()) return state;
+        int owed = state.getPendingDiscards(isPlayerSide);
+        if (owed == 0) {
+            throw new IllegalArgumentException("You do not need to discard right now.");
+        }
+        Player actor = getSidePlayer(state, isPlayerSide);
+        java.util.Set<Integer> chosen = new java.util.TreeSet<>();
+        for (Integer index : handIndices == null ? List.<Integer>of() : handIndices) {
+            if (index == null || index < 0 || index >= actor.getHand().size()) {
+                throw new IllegalArgumentException("Invalid hand index for discard: " + index);
+            }
+            chosen.add(index);
+        }
+        if (chosen.size() != owed) {
+            throw new IllegalArgumentException("Choose exactly " + owed + " card" + (owed == 1 ? "" : "s") + " to discard.");
+        }
+        for (Card card : actor.discardFromHand(chosen)) {
+            state.log(sideName(state, isPlayerSide) + " discards " + card.getName() + ".");
+        }
+        return state;
+    }
+
     public GameState placeSiegling(GameState state, boolean isPlayerSide, String cardId, int row, int col) {
         if (state == null || state.isGameOver()) return state;
         if (state.isPlayerTurn() != isPlayerSide) {
@@ -695,6 +727,7 @@ public class GameService {
             return state;
         }
 
+        if (discardOwed(state, isPlayerSide)) return state;
         Player actor = getSidePlayer(state, isPlayerSide);
         Card card = findInHand(actor, cardId);
         if (!(card instanceof SieglingCard siegling)) {
@@ -767,6 +800,7 @@ public class GameService {
             return state;
         }
 
+        if (discardOwed(state, isPlayerSide)) return state;
         CardInstance claimed = state.getAt(isPlayerSide, row, col);
         if (claimed == null || !claimed.isAlive()) {
             state.log("No Siegeling is there to claim.");
@@ -808,6 +842,7 @@ public class GameService {
             state.log("Strategies and Deceptions can only be played during Setup!");
             return state;
         }
+        if (discardOwed(state, isPlayerSide)) return state;
         if (isOpeningTurnRestricted(state, isPlayerSide)) {
             state.log("Player 1 cannot play Strategies or Deceptions on turn 1.");
             return state;
@@ -896,6 +931,7 @@ public class GameService {
             state.log("Wait for your turn before using a SiegeKnight action.");
             return state;
         }
+        if (discardOwed(state, isPlayerSide)) return state;
         if (isOpeningTurnRestricted(state, isPlayerSide)) {
             state.log("Player 1 cannot use trainer actions on turn 1.");
             return state;
@@ -959,6 +995,7 @@ public class GameService {
             return state;
         }
 
+        if (discardOwed(state, isPlayerSide)) return state;
         state.log(sideName(state, isPlayerSide) + " passes the turn.");
         finishSetupTurn(state, isPlayerSide);
         return state;
@@ -967,6 +1004,7 @@ public class GameService {
     public List<int[]> getLegalPlacements(GameState state, boolean isPlayerSide) {
         if (state == null) return List.of();
         if (state.isPlayerTurn() != isPlayerSide || state.getCurrentPhase() != Phase.SETUP) return List.of();
+        if (state.getPendingDiscards(isPlayerSide) > 0) return List.of();
         energyService.recalculateEnergy(state);
         if (state.isSieglingSetupBudgetExhausted(isPlayerSide)) return List.of();
         return placementService.getLegalPlacements(state, isPlayerSide);
