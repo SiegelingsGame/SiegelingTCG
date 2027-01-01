@@ -23,8 +23,8 @@
       frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 2 } },
     solgator: { dir: '/img/sprites/solgator/solgator-', w: 460, h: 242, fit: 0.814, base: 0.037,
       frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 2 } },
-    cacty: { dir: '/img/sprites/cacty/cacty-', w: 480, h: 250, fit: 0.696, base: 0.032,
-      frames: { idle: 9, walk: 9, attack: 6, cheer: 4, hurt: 3, fainted: 2 } },
+    cacty: { dir: '/img/sprites/cacty/cacty-', w: 214, h: 183, fit: 0.836, base: 0.055,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     jackedty: { dir: '/img/sprites/jackedty/jackedty-', w: 352, h: 219, fit: 0.744, base: 0.027,
       frames: { idle: 9, walk: 9, attack: 7, cheer: 4, hurt: 3, fainted: 2 } },
     cactyjackedty: { dir: '/img/sprites/cactyjackedty/cactyjackedty-', w: 374, h: 235, fit: 0.681, base: 0.03,
@@ -58,6 +58,24 @@
     bearnade: { dir: '/img/sprites/bearnade/bearnade-', w: 220, h: 176, fit: 0.898, base: 0.051,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     bearzooka: { dir: '/img/sprites/bearzooka/bearzooka-', w: 186, h: 186, fit: 0.876, base: 0.027,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    guerilla: { dir: '/img/sprites/guerilla/guerilla-', w: 194, h: 185, fit: 0.822, base: 0.038,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    bonoblade: { dir: '/img/sprites/bonoblade/bonoblade-', w: 192, h: 182, fit: 0.841, base: 0.027,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    sleaf: { dir: '/img/sprites/sleaf/sleaf-', w: 182, h: 190, fit: 0.795, base: 0.084,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    gymstone: { dir: '/img/sprites/gymstone/gymstone-', w: 186, h: 180, fit: 0.878, base: 0.044,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    dracosleaf: { dir: '/img/sprites/dracosleaf/dracosleaf-', w: 200, h: 184, fit: 0.837, base: 0.076,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    applehead: { dir: '/img/sprites/applehead/applehead-', w: 172, h: 181, fit: 0.884, base: 0.044,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    sleafwyrm: { dir: '/img/sprites/sleafwyrm/sleafwyrm-', w: 200, h: 190, fit: 0.832, base: 0.074,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    pylme: { dir: '/img/sprites/pylme/pylme-', w: 194, h: 175, fit: 0.811, base: 0.034,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    mossy: { dir: '/img/sprites/mossy/mossy-', w: 218, h: 180, fit: 0.867, base: 0.039,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } }
   };
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
@@ -68,7 +86,8 @@
     fawny: 'fawny', chilldoe: 'chilldoe', frostag: 'frostag',
     draco: 'draco', dracoil: 'dracoil',
     emberfox: 'emberfox', firsky: 'firsky', pylord: 'pylord',
-    hotty: 'hotty', bearby: 'bearby', bearnade: 'bearnade', bearzooka: 'bearzooka' };
+    hotty: 'hotty', bearby: 'bearby', bearnade: 'bearnade', bearzooka: 'bearzooka',
+    guerilla: 'guerilla', bonoblade: 'bonoblade', sleaf: 'sleaf', gymstone: 'gymstone', dracosleaf: 'dracosleaf', applehead: 'applehead', sleafwyrm: 'sleafwyrm', pylme: 'pylme', mossy: 'mossy' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
   // card rarity today; it sizes as Legendary should it appear. The table is the
@@ -80,7 +99,8 @@
     fawny: 'COMMON', chilldoe: 'UNCOMMON', frostag: 'RARE',
     draco: 'COMMON', dracoil: 'RARE',
     emberfox: 'COMMON', firsky: 'COMMON', pylord: 'LEGENDARY',
-    hotty: 'UNCOMMON', bearby: 'COMMON', bearnade: 'RARE', bearzooka: 'EPIC' };
+    hotty: 'EPIC', bearby: 'COMMON', bearnade: 'RARE', bearzooka: 'EPIC',
+    guerilla: 'RARE', bonoblade: 'UNCOMMON', sleaf: 'COMMON', gymstone: 'LEGENDARY', dracosleaf: 'EPIC', applehead: 'COMMON', sleafwyrm: 'RARE', pylme: 'COMMON', mossy: 'EPIC' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
   // ---- Overlay cutouts: the fallback figure for a Siegeling with no sheet ----
