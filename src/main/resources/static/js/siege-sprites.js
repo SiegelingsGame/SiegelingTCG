@@ -45,21 +45,10 @@
       frames: { idle: 8, walk: 8, attack: 6, cheer: 5, hurt: 4, fainted: 4 } },
     dracoil: { dir: '/img/sprites/dracoil/dracoil-', w: 450, h: 159, fit: 0.943, base: 0.025,
       frames: { idle: 7, walk: 7, attack: 7, cheer: 5, hurt: 4, fainted: 4 } },
-    // Pixel-art sheets cut from the card art (tools/sprites/build-fire-pixel-sprites.py prints these).
     emberfox: { dir: '/img/sprites/emberfox/emberfox-', w: 224, h: 153, fit: 0.89, base: 0.071,
       frames: { idle: 8, walk: 8, attack: 6, cheer: 5, hurt: 4, fainted: 4 } },
     firsky: { dir: '/img/sprites/firsky/firsky-', w: 226, h: 159, fit: 0.925, base: 0.06,
       frames: { idle: 8, walk: 8, attack: 7, cheer: 5, hurt: 4, fainted: 7 } },
-    pylook: { dir: '/img/sprites/pylook/pylook-', w: 336, h: 288, fit: 0.667, base: 0.094,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
-    pyleer: { dir: '/img/sprites/pyleer/pyleer-', w: 480, h: 378, fit: 0.675, base: 0.095,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
-    hotty: { dir: '/img/sprites/hotty/hotty-', w: 372, h: 330, fit: 0.664, base: 0.027,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
-    emberfin: { dir: '/img/sprites/emberfin/emberfin-', w: 498, h: 264, fit: 0.659, base: 0.102,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
-    cindergil: { dir: '/img/sprites/cindergil/cindergil-', w: 594, h: 300, fit: 0.67, base: 0.1,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
     pylord: { dir: '/img/sprites/pylord/pylord-', w: 254, h: 212, fit: 0.894, base: 0.053,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 5, hurt: 4, fainted: 4 } }
   };
@@ -70,7 +59,7 @@
     breezee: 'breezee', gagglestand: 'gagglestand', hurricrane: 'hurricrane',
     fawny: 'fawny', chilldoe: 'chilldoe', frostag: 'frostag',
     draco: 'draco', dracoil: 'dracoil',
-    emberfox: 'emberfox', firsky: 'firsky', pylook: 'pylook', pyleer: 'pyleer', hotty: 'hotty', emberfin: 'emberfin', cindergil: 'cindergil', pylord: 'pylord' };
+    emberfox: 'emberfox', firsky: 'firsky', pylord: 'pylord' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
   // card rarity today; it sizes as Legendary should it appear. The table is the
@@ -81,7 +70,7 @@
     breezee: 'COMMON', gagglestand: 'UNCOMMON', hurricrane: 'EPIC',
     fawny: 'COMMON', chilldoe: 'UNCOMMON', frostag: 'RARE',
     draco: 'COMMON', dracoil: 'RARE',
-    emberfox: 'COMMON', firsky: 'COMMON', pylook: 'COMMON', pyleer: 'RARE', hotty: 'UNCOMMON', emberfin: 'UNCOMMON', cindergil: 'RARE', pylord: 'LEGENDARY' };
+    emberfox: 'COMMON', firsky: 'COMMON', pylord: 'LEGENDARY' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
   // ---- Overlay cutouts: the fallback figure for a Siegeling with no sheet ----
