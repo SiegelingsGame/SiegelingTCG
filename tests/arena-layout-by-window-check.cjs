@@ -5,7 +5,7 @@
 //
 // The rule it guards: a window wider than 979px is never treated as a phone,
 // however short it is, because the landscape phone CSS stops at 979px. Without
-// that, a short desktop window lost the board or both health bars.
+// that, a short desktop window got a shrunken board or none at all.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

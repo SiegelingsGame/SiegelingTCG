@@ -4980,8 +4980,8 @@ function resolveApiBaseUrl(url) {
 
 // Width matters as much as height: a desktop window is also under 600px tall
 // when it is short, zoomed in, or on a screen with large display scaling. The
-// landscape CSS blocks that size the boards and show the health bars stop at
-// 979px, so calling a wider window a phone left it with neither.
+// landscape CSS blocks that size the boards stop at 979px, so calling a wider
+// window a phone shrank or hid its board and, past 1366px, the health bars.
 function isPhoneLandscapeLayout() {
     return window.matchMedia('(orientation: landscape) and (max-width: 979px) and (max-height: 600px)').matches;
 }
