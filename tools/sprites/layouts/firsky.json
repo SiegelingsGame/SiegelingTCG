@@ -1,0 +1,89 @@
+{
+ "src": "firsky-atlas.png",
+ "name": "firsky",
+ "scale": 0.6,
+ "anchor": "mass",
+ "pockets": true,
+ "key": [
+  [
+   0,
+   0,
+   2496,
+   1664,
+   22,
+   [
+    67,
+    87,
+    60
+   ]
+  ]
+ ],
+ "poses": [
+  {
+   "pose": "idle",
+   "box": [
+    0,
+    37,
+    2496,
+    311
+   ],
+   "frames": 8,
+   "dropLoose": true
+  },
+  {
+   "pose": "walk",
+   "box": [
+    0,
+    314,
+    2496,
+    577
+   ],
+   "frames": 8,
+   "dropLoose": true
+  },
+  {
+   "pose": "attack",
+   "box": [
+    0,
+    585,
+    2496,
+    851
+   ],
+   "frames": 7,
+   "dropLoose": false
+  },
+  {
+   "pose": "cheer",
+   "box": [
+    0,
+    853,
+    2496,
+    1115
+   ],
+   "frames": 5,
+   "dropLoose": false
+  },
+  {
+   "pose": "hurt",
+   "box": [
+    0,
+    1115,
+    2496,
+    1370
+   ],
+   "frames": 4,
+   "dropLoose": false
+  },
+  {
+   "pose": "fainted",
+   "box": [
+    0,
+    1378,
+    2496,
+    1628
+   ],
+   "frames": 7,
+   "dropLoose": false
+  }
+ ]
+}
