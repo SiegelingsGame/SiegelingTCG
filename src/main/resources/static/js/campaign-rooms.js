@@ -288,7 +288,8 @@
     if (kit) Object.assign(theme, { floor: kit.floor[1], wall: kit.wall[1], trim: kit.trim, rug: [kit.cloth, kit.goods[0], kit.leaf[0], kit.goods[1]][who.tint] });
     return {
       id, realm: area, name, palette: 'city', indoor: true, theme, width: 640, height: 620, spawn: [320, 500], roads: [],
-      props: plan.props.concat(pillarAt(548), spot(256, 584, 28, 26, 'post'), spot(384, 584, 28, 26, 'post')), stands: who.empty ? null : [x, y],
+      // only a realm with an element of its own has pillars to stand here (a Sanctuary or hamlet home has none, and no collision for them)
+      props: plan.props.concat(window.CampaignElements?.PILLAR[area] ? [pillarAt(548), spot(256, 584, 28, 26, 'post'), spot(384, 584, 28, 26, 'post')] : []), stands: who.empty ? null : [x, y],
       actors: [
         { x: 320, y: 558, label: 'Leave ' + (who.empty ? 'the house' : name), act: 'leave-room', portal: true, entrance: true, kind: 'house' },
         who.empty ? { x, y: y + 60, label: 'Read the note', act: 'home-note', tree: who.tree, roomId: id }

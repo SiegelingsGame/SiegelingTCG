@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 1, 2027 — Homes in the Sanctuary and the villages threw an error on entry
+
+Walking into any ordinary home in the Sanctuary or in a Wildlands village showed "root.CampaignElements.PILLAR[ctx.realm] is not a function" and left a bare room. Every home was given an element pillar and two door posts, but only the twelve realms have an element pillar; the Sanctuary and the six villages have none, so the 3D room build threw at the first one and stopped before furnishing the room. `houseRoom` in `campaign-rooms.js` now adds the pillar and posts only where the realm has one (as shops and temples there already did), and the `post` and `pillar` builders in `campaign-rooms-kit.js` skip a realm with no pillar instead of throwing. Versions: `campaign-rooms.js?v=17`, `campaign-rooms-kit.js?v=4`.
+
+Verified: `node --check` on both files. Headless Chromium at 390x844 on `campaign-area-fixture.html`, building three homes in each of the 13 towns and 6 villages through the real `loadInterior`: before the fix all 21 Sanctuary and village homes threw that exact error and the 36 realm homes opened; after it all 57 open with 0 page errors. Not checked: 1920x1080 for this fix, a played campaign run on a phone, and what the now-furnished rooms look like.
+
 ## January 1, 2027 — A village fire can be rested at from any side
 
 In the campaign's villages "Rest by the fire" was only offered from below the fire. Its point sits 31px below the flames and answers within 69px, but in the 3D view the camp's collision fills whole map tiles, so walking down to it Bob stopped about 93px away, and the bench and crate kept him out of reach from the sides too. The 3D view now registers the rest with the tiles the camp blocks (bench, fire and crate) and `sideReach` in `campaign-hd-map.js` treats it like a shop wall, so standing against any side of the camp offers it. The flat view also measures to the fire's own middle (`hearth` on the actor). Versions: `campaign-world3d.js?v=79`, `campaign-hd-map.js?v=25`, `campaign-rooms.js?v=16`, `campaign-adventure-map.js?v=58`.

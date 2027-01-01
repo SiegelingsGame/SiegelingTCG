@@ -368,8 +368,9 @@
       for (var i = 0; i < 5; i++) { var x = x0 + 0.35 + i * (x1 - x0 - 0.7) / 4, z = z1 - 0.24; if (i % 2) { P.box(x - 0.04, z, x + 0.04, z + 0.05, 1.0, '#a87646', 0.75, true); P.box(x - 0.2, z - 0.04, x + 0.2, z + 0.12, 0.22, '#8d939d', 1.62); } else { P.box(x - 0.07, z, x + 0.07, z + 0.05, 0.9, '#c9d0d8', 0.95); P.box(x - 0.2, z, x + 0.2, z + 0.07, 0.08, k.trim, 0.9, true); P.box(x - 0.04, z, x + 0.04, z + 0.05, 0.26, '#6b4a30', 0.66, true); } }
     },
     pack: function (P, k, x0, z0, x1, z1) { P.box(x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1, 0.9, '#8a6a42'); P.box(x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.02, 0.22, '#a8824f', 0.75); P.add(new THREE.CylinderGeometry(0.2, 0.2, x1 - x0, 8), k.cloth, (x0 + x1) / 2, 1.14, (z0 + z1) / 2, [0, 0, Math.PI / 2]); P.box(x0 + 0.3, z1 - 0.1, x1 - 0.3, z1 + 0.04, 0.36, '#755634', 0.15); },
-    post: function (P, k, x0, z0, x1, z1, r, ctx) { stamp(P, ctx.glow, 0.72, (x0 + x1) / 2, 0, (z0 + z1) / 2, function (A, B) { root.CampaignElements.PILLAR[ctx.realm](A, B, 0, 0, 1.9); }); },   // low, so it never hides the door
-    pillar: function (P, k, x0, z0, x1, z1, r, ctx) { root.CampaignElements.PILLAR[ctx.realm](P, ctx.glow, (x0 + x1) / 2, (z0 + z1) / 2, 2.35); },
+    // A room outside the twelve realms (the Sanctuary, a hamlet, a hovel) has no element pillar: it gets none, rather than an error that stops the room.
+    post: function (P, k, x0, z0, x1, z1, r, ctx) { var pillar = root.CampaignElements.PILLAR[ctx.realm]; if (pillar) stamp(P, ctx.glow, 0.72, (x0 + x1) / 2, 0, (z0 + z1) / 2, function (A, B) { pillar(A, B, 0, 0, 1.9); }); },   // low, so it never hides the door
+    pillar: function (P, k, x0, z0, x1, z1, r, ctx) { var pillar = root.CampaignElements.PILLAR[ctx.realm]; if (pillar) pillar(P, ctx.glow, (x0 + x1) / 2, (z0 + z1) / 2, 2.35); },
     signature: function (P, k, x0, z0, x1, z1, r, ctx) { SIGN[ctx.realm](P, k, (x0 + x1) / 2, (z0 + z1) / 2, ctx); }
   };
   function crate(P, k, x0, z0, x1, z1, h, y, c) {
