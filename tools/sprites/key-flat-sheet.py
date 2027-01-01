@@ -16,7 +16,7 @@ white of its own (eyes, fur, claws smaller than N are safe).
 --green is for a chroma-green ground: every strongly green pixel is backdrop
 (so gaps between wing and body clear without a pocket rule), and the green
 cast on the outline next to it is taken out so no halo shows in battle. Not
-for a creature that is itself saturated green.
+for a creature that is itself saturated green (yellow-green is safe).
 Prints the six row bands for the layout.
 """
 import sys
@@ -40,10 +40,12 @@ def main():
     H, W = a.shape[:2]
     if '--green' in sys.argv:
         spill = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
-        bg = spill > 70
+        # the ground has almost no red; a lime beak or claw does, and must stay
+        low_red = a[..., 0] < 110
+        bg = (spill > 70) & low_red
         for _ in range(2):
-            bg |= (dilate(bg) & ~bg) & (spill > 30)
-        edge = dilate(bg, 2) & ~bg & (spill > 0)
+            bg |= (dilate(bg) & ~bg) & (spill > 30) & low_red
+        edge = dilate(bg, 2) & ~bg & (spill > 0) & low_red
         a[..., 1][edge] = np.maximum(a[..., 0], a[..., 2])[edge]
         return finish(a, bg, out, H)
     lum, sat = a.mean(2), a.max(2) - a.min(2)

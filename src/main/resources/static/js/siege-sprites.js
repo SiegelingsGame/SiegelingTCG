@@ -37,8 +37,8 @@
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     fawny: { dir: '/img/sprites/fawny/fawny-', w: 266, h: 207, fit: 0.831, base: 0.024,
       frames: { idle: 8, walk: 8, attack: 4, cheer: 4, hurt: 3, fainted: 2 } },
-    chilldoe: { dir: '/img/sprites/chilldoe/chilldoe-', w: 302, h: 221, fit: 0.869, base: 0.032,
-      frames: { idle: 8, walk: 8, attack: 7, cheer: 3, hurt: 3, fainted: 2 } },
+    chilldoe: { dir: '/img/sprites/chilldoe/chilldoe-', w: 202, h: 181, fit: 0.867, base: 0.05,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     frostag: { dir: '/img/sprites/frostag/frostag-', w: 366, h: 240, fit: 0.817, base: 0.025,
       frames: { idle: 8, walk: 8, attack: 7, cheer: 4, hurt: 3, fainted: 2 } },
     draco: { dir: '/img/sprites/draco/draco-', w: 254, h: 153, fit: 0.843, base: 0.059,
@@ -100,6 +100,18 @@
     lofty: { dir: '/img/sprites/lofty/lofty-', w: 232, h: 180, fit: 0.883, base: 0.044,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     aerovane: { dir: '/img/sprites/aerovane/aerovane-', w: 196, h: 183, fit: 0.825, base: 0.049,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    cozycub: { dir: '/img/sprites/cozycub/cozycub-', w: 204, h: 182, fit: 0.725, base: 0.071,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    icewee: { dir: '/img/sprites/icewee/icewee-', w: 214, h: 174, fit: 0.81, base: 0.052,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    frostfly: { dir: '/img/sprites/frostfly/frostfly-', w: 218, h: 179, fit: 0.771, base: 0.095,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    frosty: { dir: '/img/sprites/frosty/frosty-', w: 220, h: 186, fit: 0.871, base: 0.043,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    lumina: { dir: '/img/sprites/lumina/lumina-', w: 232, h: 191, fit: 0.743, base: 0.11,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    glaciemperor: { dir: '/img/sprites/glaciemperor/glaciemperor-', w: 200, h: 175, fit: 0.823, base: 0.057,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } }
   };
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
@@ -113,7 +125,8 @@
     hotty: 'hotty', bearby: 'bearby', bearnade: 'bearnade', bearzooka: 'bearzooka',
     guerilla: 'guerilla', bonoblade: 'bonoblade', sleaf: 'sleaf', gymstone: 'gymstone', dracosleaf: 'dracosleaf', applehead: 'applehead', sleafwyrm: 'sleafwyrm', pylme: 'pylme', mossy: 'mossy',
     falcool: 'falcool', falcoat: 'falcoat', peatbeak: 'peatbeak', shellshock: 'shellshock', strikehawk: 'strikehawk', skydon: 'skydon', pursephone: 'pursephone',
-    cloudpuff: 'cloudpuff', cloudwisp: 'cloudwisp', cloudsprite: 'cloudsprite', lofty: 'lofty', aerovane: 'aerovane' };
+    cloudpuff: 'cloudpuff', cloudwisp: 'cloudwisp', cloudsprite: 'cloudsprite', lofty: 'lofty', aerovane: 'aerovane',
+    cozycub: 'cozycub', icewee: 'icewee', frostfly: 'frostfly', frosty: 'frosty', lumina: 'lumina', glaciemperor: 'glaciemperor' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
   // card rarity today; it sizes as Legendary should it appear. The table is the
@@ -128,7 +141,8 @@
     hotty: 'EPIC', bearby: 'COMMON', bearnade: 'RARE', bearzooka: 'EPIC',
     guerilla: 'RARE', bonoblade: 'UNCOMMON', sleaf: 'COMMON', gymstone: 'LEGENDARY', dracosleaf: 'EPIC', applehead: 'COMMON', sleafwyrm: 'RARE', pylme: 'COMMON', mossy: 'EPIC',
     falcool: 'COMMON', falcoat: 'UNCOMMON', peatbeak: 'RARE', shellshock: 'RARE', strikehawk: 'RARE', skydon: 'RARE', pursephone: 'EPIC',
-    cloudpuff: 'COMMON', cloudwisp: 'UNCOMMON', cloudsprite: 'EPIC', lofty: 'EPIC', aerovane: 'LEGENDARY' };
+    cloudpuff: 'COMMON', cloudwisp: 'UNCOMMON', cloudsprite: 'EPIC', lofty: 'EPIC', aerovane: 'LEGENDARY',
+    cozycub: 'COMMON', icewee: 'COMMON', frostfly: 'COMMON', frosty: 'EPIC', lumina: 'EPIC', glaciemperor: 'LEGENDARY' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
   // ---- Overlay cutouts: the fallback figure for a Siegeling with no sheet ----

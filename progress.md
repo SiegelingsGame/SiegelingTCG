@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 1, 2027 — Seven ice Siege sheets
+
+Seven more owner-drawn green-screen sheets are cut and registered in `siege-sprites.js` (now `?v=14` on all eight pages): Cozycub, Ice-Wee, Frostfly, Frosty, Lumina and Glaciemperor are new, and Chilldoe's replaces its older sheet. Rarities in the sprite table are the live catalog's. `tools/sprites/key-flat-sheet.py --green` now only treats green with almost no red as backdrop, so Ice-Wee's lime beak and claws survive the cleanup. Frostfly's and Frosty's attack rows are assigned by grid column so the thrown shards and the splash stay with their frame.
+
+Verified: `node --check` on `siege-sprites.js`; all seven resolve through `SiegeSprites.forCard`. Local app (no Firestore creds), real Classic Siege runs: at 390x844 Glaciemperor (GIGANTIC from the server's band, body 205px) beside Ice-Wee (108px); at 1920x1080 Cozycub and Frosty; 0 page errors and no failed sprite requests. Chilldoe, Lumina and Frostfly were captured in that battle through `?spriteTest=`: solid bodies, no green fringe. Not checked: attack and fainted poses in play, hub card sheet, campaign. No Java changed, so Maven tests were not run.
+
 ## January 1, 2027 — Five more wind Siege sheets (cloud line, Lofty, Aerovane)
 
 Five more owner-drawn green-screen sheets are cut and registered in `siege-sprites.js` (now `?v=13` on all eight pages): Cloudpuff, Cloudwisp, Cloudsprite, Lofty and Aerovane, none of which had a sheet before. Rarities in the sprite table are the live catalog's. Cleaned with `tools/sprites/key-flat-sheet.py --green`; Cloudsprite's, Lofty's and Aerovane's attack rows are assigned by grid column so the bubble, the gust and the breath stay with the frame that throws them. A sixth upload was the Falcool sheet again (same file), already shipped.
