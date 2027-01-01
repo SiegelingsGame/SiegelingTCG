@@ -29,12 +29,12 @@
       frames: { idle: 9, walk: 9, attack: 7, cheer: 4, hurt: 3, fainted: 2 } },
     cactyjackedty: { dir: '/img/sprites/cactyjackedty/cactyjackedty-', w: 374, h: 235, fit: 0.681, base: 0.03,
       frames: { idle: 9, walk: 9, attack: 6, cheer: 4, hurt: 3, fainted: 2 } },
-    breezee: { dir: '/img/sprites/breezee/breezee-', w: 640, h: 252, fit: 0.512, base: 0.119,
-      frames: { idle: 9, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 2 } },
-    gagglestand: { dir: '/img/sprites/gagglestand/gagglestand-', w: 340, h: 270, fit: 0.663, base: 0.115,
-      frames: { idle: 9, walk: 9, attack: 7, cheer: 4, hurt: 3, fainted: 2 } },
-    hurricrane: { dir: '/img/sprites/hurricrane/hurricrane-', w: 496, h: 276, fit: 0.623, base: 0.029,
-      frames: { idle: 9, walk: 9, attack: 4, cheer: 4, hurt: 3, fainted: 2 } },
+    breezee: { dir: '/img/sprites/breezee/breezee-', w: 182, h: 173, fit: 0.786, base: 0.092,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    gagglestand: { dir: '/img/sprites/gagglestand/gagglestand-', w: 238, h: 187, fit: 0.85, base: 0.059,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    hurricrane: { dir: '/img/sprites/hurricrane/hurricrane-', w: 194, h: 181, fit: 0.867, base: 0.05,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     fawny: { dir: '/img/sprites/fawny/fawny-', w: 266, h: 207, fit: 0.831, base: 0.024,
       frames: { idle: 8, walk: 8, attack: 4, cheer: 4, hurt: 3, fainted: 2 } },
     chilldoe: { dir: '/img/sprites/chilldoe/chilldoe-', w: 302, h: 221, fit: 0.869, base: 0.032,
@@ -76,6 +76,20 @@
     pylme: { dir: '/img/sprites/pylme/pylme-', w: 194, h: 175, fit: 0.811, base: 0.034,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     mossy: { dir: '/img/sprites/mossy/mossy-', w: 218, h: 180, fit: 0.867, base: 0.039,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    falcool: { dir: '/img/sprites/falcool/falcool-', w: 192, h: 174, fit: 0.845, base: 0.086,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    falcoat: { dir: '/img/sprites/falcoat/falcoat-', w: 234, h: 175, fit: 0.806, base: 0.034,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    peatbeak: { dir: '/img/sprites/peatbeak/peatbeak-', w: 238, h: 182, fit: 0.863, base: 0.049,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    shellshock: { dir: '/img/sprites/shellshock/shellshock-', w: 194, h: 179, fit: 0.804, base: 0.045,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    strikehawk: { dir: '/img/sprites/strikehawk/strikehawk-', w: 252, h: 173, fit: 0.705, base: 0.098,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    skydon: { dir: '/img/sprites/skydon/skydon-', w: 234, h: 188, fit: 0.835, base: 0.08,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    pursephone: { dir: '/img/sprites/pursephone/pursephone-', w: 232, h: 187, fit: 0.856, base: 0.053,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } }
   };
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
@@ -87,7 +101,8 @@
     draco: 'draco', dracoil: 'dracoil',
     emberfox: 'emberfox', firsky: 'firsky', pylord: 'pylord',
     hotty: 'hotty', bearby: 'bearby', bearnade: 'bearnade', bearzooka: 'bearzooka',
-    guerilla: 'guerilla', bonoblade: 'bonoblade', sleaf: 'sleaf', gymstone: 'gymstone', dracosleaf: 'dracosleaf', applehead: 'applehead', sleafwyrm: 'sleafwyrm', pylme: 'pylme', mossy: 'mossy' };
+    guerilla: 'guerilla', bonoblade: 'bonoblade', sleaf: 'sleaf', gymstone: 'gymstone', dracosleaf: 'dracosleaf', applehead: 'applehead', sleafwyrm: 'sleafwyrm', pylme: 'pylme', mossy: 'mossy',
+    falcool: 'falcool', falcoat: 'falcoat', peatbeak: 'peatbeak', shellshock: 'shellshock', strikehawk: 'strikehawk', skydon: 'skydon', pursephone: 'pursephone' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
   // card rarity today; it sizes as Legendary should it appear. The table is the
@@ -100,7 +115,8 @@
     draco: 'COMMON', dracoil: 'RARE',
     emberfox: 'COMMON', firsky: 'COMMON', pylord: 'LEGENDARY',
     hotty: 'EPIC', bearby: 'COMMON', bearnade: 'RARE', bearzooka: 'EPIC',
-    guerilla: 'RARE', bonoblade: 'UNCOMMON', sleaf: 'COMMON', gymstone: 'LEGENDARY', dracosleaf: 'EPIC', applehead: 'COMMON', sleafwyrm: 'RARE', pylme: 'COMMON', mossy: 'EPIC' };
+    guerilla: 'RARE', bonoblade: 'UNCOMMON', sleaf: 'COMMON', gymstone: 'LEGENDARY', dracosleaf: 'EPIC', applehead: 'COMMON', sleafwyrm: 'RARE', pylme: 'COMMON', mossy: 'EPIC',
+    falcool: 'COMMON', falcoat: 'UNCOMMON', peatbeak: 'RARE', shellshock: 'RARE', strikehawk: 'RARE', skydon: 'RARE', pursephone: 'EPIC' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
   // ---- Overlay cutouts: the fallback figure for a Siegeling with no sheet ----

@@ -1,6 +1,7 @@
-"""Prepare a pose sheet drawn on a plain white ground for slice-atlas.py.
+"""Prepare a pose sheet drawn on a plain white or green ground for slice-atlas.py.
 
-  python3 -I tools/sprites/key-white-sheet.py SHEET.png OUT.png [--pockets N]
+  python3 -I tools/sprites/key-flat-sheet.py SHEET.png OUT.png [--pockets N]
+  python3 -I tools/sprites/key-flat-sheet.py SHEET.png OUT.png --green
 
 slice-atlas.py finds backdrop as "smooth pixels reachable from the edge" and
 then drops smooth art within 40 of the backdrop colour. On white that leaves a
@@ -11,6 +12,11 @@ is near, and the layout keys on that colour.
 --pockets N also clears white patches of N px or more that dark outline walls
 in (the gap between an arm and the body). Leave it off for a creature with
 white of its own (eyes, fur, claws smaller than N are safe).
+
+--green is for a chroma-green ground: every strongly green pixel is backdrop
+(so gaps between wing and body clear without a pocket rule), and the green
+cast on the outline next to it is taken out so no halo shows in battle. Not
+for a creature that is itself saturated green.
 Prints the six row bands for the layout.
 """
 import sys
@@ -32,6 +38,14 @@ def main():
     pockets = int(sys.argv[sys.argv.index('--pockets') + 1]) if '--pockets' in sys.argv else 0
     a = np.array(Image.open(src).convert('RGB')).astype(int)
     H, W = a.shape[:2]
+    if '--green' in sys.argv:
+        spill = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
+        bg = spill > 70
+        for _ in range(2):
+            bg |= (dilate(bg) & ~bg) & (spill > 30)
+        edge = dilate(bg, 2) & ~bg & (spill > 0)
+        a[..., 1][edge] = np.maximum(a[..., 0], a[..., 2])[edge]
+        return finish(a, bg, out, H)
     lum, sat = a.mean(2), a.max(2) - a.min(2)
     m = Image.fromarray(((a.min(2) > 225) * 255).astype(np.uint8)).copy()
     for x in range(0, W, 3):
@@ -58,6 +72,10 @@ def main():
             if lum[y0:y1, x0:x1][ring].mean() < 105: bg[y0:y1, x0:x1] |= reg
     for _ in range(2):      # the anti-aliased fringe: pale, unsaturated, touching backdrop
         bg |= (dilate(bg) & ~bg) & (lum > 150) & (sat < 60)
+    finish(a, bg, out, H)
+
+
+def finish(a, bg, out, H):
     a[bg] = KEY
     Image.fromarray(a.astype(np.uint8)).save(out)
     rows, bands, s = (~bg).sum(1) > 2, [], None
