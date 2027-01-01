@@ -85,43 +85,48 @@ function asCard(state, id, name) {
   return s;
 }
 const PASSES = [
-  { name: 'switch', query: '?spriteTest=squirebud', sheet: 'squirebud', frames: { idle: 4, fainted: 4 },
+  { name: 'switch', query: '?spriteTest=squirebud', sheet: 'squirebud',
     states: [BEFORE, AFTER, WON] },
-  { name: 'squirebud', query: '', sheet: 'squirebud', frames: { idle: 4, fainted: 4 },
+  { name: 'squirebud', query: '', sheet: 'squirebud',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'squirebud', 'Squire Bud')) },
-  { name: 'floraknight', query: '', sheet: 'floraknight', frames: { idle: 7, fainted: 2 },
+  { name: 'floraknight', query: '', sheet: 'floraknight',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'floraknight', 'Flora Knight')) },
-  { name: 'generoot', query: '', sheet: 'generoot', frames: { idle: 8, fainted: 2 },
+  { name: 'generoot', query: '', sheet: 'generoot',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'generoot', 'Generoot')) },
-  { name: 'sundile', query: '', sheet: 'sundile', frames: { idle: 9, fainted: 2 },
+  { name: 'sundile', query: '', sheet: 'sundile',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'sundile', 'Sundile')) },
-  { name: 'raydile', query: '', sheet: 'raydile', frames: { idle: 8, fainted: 2 },
+  { name: 'raydile', query: '', sheet: 'raydile',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'raydile', 'Raydile')) },
-  { name: 'solgator', query: '', sheet: 'solgator', frames: { idle: 8, fainted: 2 },
+  { name: 'solgator', query: '', sheet: 'solgator',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'solgator', 'Solgator')) },
-  { name: 'cacty', query: '', sheet: 'cacty', frames: { idle: 9, fainted: 2 },
+  { name: 'cacty', query: '', sheet: 'cacty',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'cacty', 'Cacty')) },
-  { name: 'jackedty', query: '', sheet: 'jackedty', frames: { idle: 9, fainted: 2 },
+  { name: 'jackedty', query: '', sheet: 'jackedty',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'jackedty', "Jacked'ty")) },
-  { name: 'cactyjackedty', query: '', sheet: 'cactyjackedty', frames: { idle: 9, fainted: 2 },
+  { name: 'cactyjackedty', query: '', sheet: 'cactyjackedty',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'cactyjackedty', 'CactyJackedty')) },
-  { name: 'breezee', query: '', sheet: 'breezee', frames: { idle: 9, fainted: 2 },
+  { name: 'breezee', query: '', sheet: 'breezee',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'breezee', 'Breezee')) },
-  { name: 'gagglestand', query: '', sheet: 'gagglestand', frames: { idle: 9, fainted: 2 },
+  { name: 'gagglestand', query: '', sheet: 'gagglestand',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'gagglestand', 'Gagglestand')) },
-  { name: 'hurricrane', query: '', sheet: 'hurricrane', frames: { idle: 9, fainted: 2 },
+  { name: 'hurricrane', query: '', sheet: 'hurricrane',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'hurricrane', 'Hurricrane')) },
-  { name: 'fawny', query: '', sheet: 'fawny', frames: { idle: 8, fainted: 2 },
+  { name: 'fawny', query: '', sheet: 'fawny',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'fawny', 'Fawny')) },
-  { name: 'chilldoe', query: '', sheet: 'chilldoe', frames: { idle: 8, fainted: 2 },
+  { name: 'chilldoe', query: '', sheet: 'chilldoe',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'chilldoe', 'Chilldoe')) },
-  { name: 'frostag', query: '', sheet: 'frostag', frames: { idle: 8, fainted: 2 },
+  { name: 'frostag', query: '', sheet: 'frostag',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'frostag', 'Frostag')) },
-  { name: 'draco', query: '', sheet: 'draco', frames: { idle: 8, fainted: 4 },
+  { name: 'draco', query: '', sheet: 'draco',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'draco', 'Draco')) },
-  { name: 'dracoil', query: '', sheet: 'dracoil', frames: { idle: 7, fainted: 4 },
+  { name: 'dracoil', query: '', sheet: 'dracoil',
     states: [BEFORE, AFTER, WON].map(st => asCard(st, 'dracoil', 'Dracoil')) }
 ];
+
+// Strip lengths come from the registry, so a re-cut sheet cannot leave them stale.
+global.window = {};
+require(path.join(STATIC, 'js', 'siege-sprites.js'));
+PASSES.forEach(p => { p.frames = window.SiegeSprites.sheets[p.sheet].frames; });
 
 function pose(id) {
   const n = document.querySelector('.sprite[data-id="' + id + '"]');
@@ -130,14 +135,14 @@ function pose(id) {
   if (!a) return { cls: n.className, img: null };
   const st = a.querySelector('.sp-anim-strip');
   const cs = getComputedStyle(st);
-  const m = /\/(\w+)-(\w+)\.webp/.exec(cs.backgroundImage);
+  const m = /\/(\w+?)-(?:v\d+-)?(\w+)\.webp/.exec(cs.backgroundImage);
   const cell = a.getBoundingClientRect(), strip = st.getBoundingClientRect();
   const frames = Math.round(strip.width / cell.width);
   // Which frame is in the cell: the strip's offset in cell widths.
   const mt = new DOMMatrix(cs.transform === 'none' ? undefined : cs.transform);
   return { cls: n.className, sheet: m ? m[1] : null, img: m ? m[2] : cs.backgroundImage,
            frame: Math.round(-mt.m41 / (strip.width / frames)), frames,
-           anim: cs.animationName, w: cell.width, h: cell.height, filter: cs.filter };
+           anim: cs.animationName, w: cell.width, h: cell.height, filter: getComputedStyle(a).filter };
 }
 
 (async () => {
@@ -171,10 +176,15 @@ function pose(id) {
     }, pass.states);
     console.log(`\n== ${tag}`);
     await page.goto(`http://127.0.0.1:${PORT}/adventure.html${pass.query}`, { waitUntil: 'load' });
-    await page.waitForSelector('#resumeSaves .siege-btn.primary', { timeout: 15000 });
-    await page.click('#resumeSaves .siege-btn.primary');
+    await page.waitForSelector('#resumeContinueBtn', { timeout: 15000 });
+    await page.click('#resumeContinueBtn');
     await page.waitForSelector('.sprite[data-id="a1"] .sp-anim', { timeout: 15000 });
 
+    // The walk strip is used once it has loaded; until then the unit stands in idle.
+    await page.waitForFunction(() => {
+      const n = document.querySelector('.sprite[data-id="a1"] .sp-anim-strip');
+      return /-walk\.webp/.test(getComputedStyle(n).backgroundImage);
+    }, null, { timeout: 1200 }).catch(() => {});
     let p = await page.evaluate(pose, 'a1');
     check(p.sheet === pass.sheet && p.img === 'walk' && /walk-in/.test(p.cls), `fresh battle walks in (${p.sheet}/${p.img})`);
     check(p.h > 40 && p.w > p.h, `cell renders ${Math.round(p.w)}x${Math.round(p.h)}`);
@@ -182,8 +192,8 @@ function pose(id) {
     check(e1.img === null, 'foe without a sheet keeps static art');
     if (pass.name !== 'switch') {
       const e2 = await page.evaluate(pose, 'e2');
-      check(e2.sheet === pass.sheet && /paper-siegling-shadow|brightness/.test(e2.filter),
-        `foe shade of a mapped card animates in silhouette (${e2.filter.slice(0, 40)})`);
+      check(e2.sheet === pass.sheet && /drop-shadow/.test(e2.filter),
+        `foe shade of a mapped card animates with its red edge (${e2.filter.slice(0, 40)})`);
     }
     await page.screenshot({ path: path.join(OUT, tag + '-walk.png') });
     await page.waitForTimeout(1500);

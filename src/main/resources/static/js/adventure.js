@@ -5546,13 +5546,47 @@
     return key ? ANIM_SPRITES[key] : null;
   }
 
+  /*
+   * Poses are CSS backgrounds, which the browser only fetches once a rule uses
+   * them: the first hit asked for the hurt strip at the moment of impact and the
+   * unit was invisible until it arrived. So every strip is loaded and decoded up
+   * front, and its --sa-<pose> is only set once it can be painted; until then
+   * adventure.css shows idle. The images are kept so the decode is not dropped.
+   */
+  var animPoseLoads = {};
+  function setAnimPose(node, sheet, pose) {
+    node.style.setProperty('--sa-' + pose, 'url(' + sheet.dir + pose + '.webp)');
+    node.style.setProperty('--sa-' + pose + '-n', sheet.frames[pose]);
+  }
+  function readyAnimPose(sheet, pose) {
+    var src = sheet.dir + pose + '.webp';
+    var load = animPoseLoads[src];
+    if (load) return load.ready;
+    load = animPoseLoads[src] = { ready: false, img: new Image() };
+    function ready() {
+      load.ready = true;
+      // Units already on the field were drawn without this pose.
+      Array.prototype.forEach.call(document.querySelectorAll('.sp-anim[data-sheet="' + sheet.dir + '"]'),
+        function (node) { setAnimPose(node, sheet, pose); });
+    }
+    load.img.onload = function () {
+      if (load.img.decode) load.img.decode().then(ready, ready); else ready();
+    };
+    // Forgotten on failure, so the next render tries again.
+    load.img.onerror = function () { delete animPoseLoads[src]; };
+    load.img.src = src;
+    return false;
+  }
+
   function animSpriteHtml(sheet) {
-    var vars = ANIM_POSES.map(function (pose) {
+    var vars = ANIM_POSES.filter(function (pose) {
+      return readyAnimPose(sheet, pose) || pose === 'idle';
+    }).map(function (pose) {
       return '--sa-' + pose + ':url(' + sheet.dir + pose + '.webp);--sa-' + pose + '-n:' + sheet.frames[pose];
     }).join(';');
     // The body stands at ANIM_BODY of the art box, leaving headroom under the plate.
     var cellPct = 100 * ANIM_BODY / sheet.fit;
-    return '<div class="sp-art sp-anim-wrap"><div class="sp-anim" style="' + vars +
+    return '<div class="sp-art sp-anim-wrap"><div class="sp-anim" data-sheet="' + sheet.dir + '" style="' + vars +
       ';aspect-ratio:' + sheet.w + '/' + sheet.h + ';height:' + cellPct.toFixed(1) + '%' +
       ';bottom:' + (-cellPct * (sheet.base || 0)).toFixed(1) + '%"' +
       ' aria-hidden="true"><i class="sp-anim-strip"></i></div></div>';
