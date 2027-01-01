@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 1, 2027 — Seven water Siege sheets and Icecuewee
+
+Eight more owner-drawn green-screen sheets are cut and registered in `siege-sprites.js` (now `?v=15` on all eight pages), none of which had a sheet before: Jawby, Shellpack, Torqlander, Shellnaut, Spoutyl, Droxyl, Clawqueen and Icecuewee. Rarities in the sprite table are the live catalog's. Cleaned with `tools/sprites/key-flat-sheet.py --green`. Spoutyl's, Droxyl's and Icecuewee's attack rows are assigned by column bounds, set where the pixels show the previous figure ends and the jet or impact star begins (a plain grid line clipped a tail and a foot).
+
+Verified: `node --check` on `siege-sprites.js`; all eight resolve through `SiegeSprites.forCard`. None of the eight is in the local starter roster (the water line is live-catalog only here), so none was fielded as a real card: each of Clawqueen, Droxyl, Torqlander, Shellnaut, Spoutyl and Icecuewee was captured in a real local Siege battle through `?spriteTest=` at 390x844, solid and with no green fringe, 0 page errors and no failed sprite requests. Jawby and Shellpack were checked as cut strips only. Not checked: attack and fainted poses in play, hub card sheet, campaign. No Java changed, so Maven tests were not run.
+
 ## January 1, 2027 — Seven ice Siege sheets
 
 Seven more owner-drawn green-screen sheets are cut and registered in `siege-sprites.js` (now `?v=14` on all eight pages): Cozycub, Ice-Wee, Frostfly, Frosty, Lumina and Glaciemperor are new, and Chilldoe's replaces its older sheet. Rarities in the sprite table are the live catalog's. `tools/sprites/key-flat-sheet.py --green` now only treats green with almost no red as backdrop, so Ice-Wee's lime beak and claws survive the cleanup. Frostfly's and Frosty's attack rows are assigned by grid column so the thrown shards and the splash stay with their frame.

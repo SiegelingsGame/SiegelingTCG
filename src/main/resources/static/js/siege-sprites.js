@@ -112,6 +112,22 @@
     lumina: { dir: '/img/sprites/lumina/lumina-', w: 232, h: 191, fit: 0.743, base: 0.11,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     glaciemperor: { dir: '/img/sprites/glaciemperor/glaciemperor-', w: 200, h: 175, fit: 0.823, base: 0.057,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    jawby: { dir: '/img/sprites/jawby/jawby-', w: 194, h: 159, fit: 0.698, base: 0.082,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    shellpack: { dir: '/img/sprites/shellpack/shellpack-', w: 188, h: 180, fit: 0.722, base: 0.083,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    spoutyl: { dir: '/img/sprites/spoutyl/spoutyl-', w: 226, h: 187, fit: 0.775, base: 0.086,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    droxyl: { dir: '/img/sprites/droxyl/droxyl-', w: 232, h: 177, fit: 0.859, base: 0.056,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    torqlander: { dir: '/img/sprites/torqlander/torqlander-', w: 206, h: 182, fit: 0.797, base: 0.071,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    icecuewee: { dir: '/img/sprites/icecuewee/icecuewee-', w: 208, h: 179, fit: 0.821, base: 0.039,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    clawqueen: { dir: '/img/sprites/clawqueen/clawqueen-', w: 208, h: 187, fit: 0.84, base: 0.053,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    shellnaut: { dir: '/img/sprites/shellnaut/shellnaut-', w: 208, h: 177, fit: 0.842, base: 0.051,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } }
   };
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
@@ -126,7 +142,8 @@
     guerilla: 'guerilla', bonoblade: 'bonoblade', sleaf: 'sleaf', gymstone: 'gymstone', dracosleaf: 'dracosleaf', applehead: 'applehead', sleafwyrm: 'sleafwyrm', pylme: 'pylme', mossy: 'mossy',
     falcool: 'falcool', falcoat: 'falcoat', peatbeak: 'peatbeak', shellshock: 'shellshock', strikehawk: 'strikehawk', skydon: 'skydon', pursephone: 'pursephone',
     cloudpuff: 'cloudpuff', cloudwisp: 'cloudwisp', cloudsprite: 'cloudsprite', lofty: 'lofty', aerovane: 'aerovane',
-    cozycub: 'cozycub', icewee: 'icewee', frostfly: 'frostfly', frosty: 'frosty', lumina: 'lumina', glaciemperor: 'glaciemperor' };
+    cozycub: 'cozycub', icewee: 'icewee', frostfly: 'frostfly', frosty: 'frosty', lumina: 'lumina', glaciemperor: 'glaciemperor',
+    jawby: 'jawby', shellpack: 'shellpack', spoutyl: 'spoutyl', droxyl: 'droxyl', torqlander: 'torqlander', icecuewee: 'icecuewee', clawqueen: 'clawqueen', shellnaut: 'shellnaut' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
   // card rarity today; it sizes as Legendary should it appear. The table is the
@@ -142,7 +159,8 @@
     guerilla: 'RARE', bonoblade: 'UNCOMMON', sleaf: 'COMMON', gymstone: 'LEGENDARY', dracosleaf: 'EPIC', applehead: 'COMMON', sleafwyrm: 'RARE', pylme: 'COMMON', mossy: 'EPIC',
     falcool: 'COMMON', falcoat: 'UNCOMMON', peatbeak: 'RARE', shellshock: 'RARE', strikehawk: 'RARE', skydon: 'RARE', pursephone: 'EPIC',
     cloudpuff: 'COMMON', cloudwisp: 'UNCOMMON', cloudsprite: 'EPIC', lofty: 'EPIC', aerovane: 'LEGENDARY',
-    cozycub: 'COMMON', icewee: 'COMMON', frostfly: 'COMMON', frosty: 'EPIC', lumina: 'EPIC', glaciemperor: 'LEGENDARY' };
+    cozycub: 'COMMON', icewee: 'COMMON', frostfly: 'COMMON', frosty: 'EPIC', lumina: 'EPIC', glaciemperor: 'LEGENDARY',
+    jawby: 'COMMON', shellpack: 'COMMON', spoutyl: 'COMMON', droxyl: 'UNCOMMON', torqlander: 'UNCOMMON', icecuewee: 'UNCOMMON', clawqueen: 'RARE', shellnaut: 'RARE' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
   // ---- Overlay cutouts: the fallback figure for a Siegeling with no sheet ----
