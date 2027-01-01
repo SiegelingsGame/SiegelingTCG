@@ -46,8 +46,8 @@
     dracoil: { dir: '/img/sprites/dracoil/dracoil-', w: 450, h: 159, fit: 0.943, base: 0.025,
       frames: { idle: 7, walk: 7, attack: 7, cheer: 5, hurt: 4, fainted: 4 } },
     // Pixel-art sheets cut from the card art (tools/sprites/build-fire-pixel-sprites.py prints these).
-    emberfox: { dir: '/img/sprites/emberfox/emberfox-', w: 378, h: 288, fit: 0.667, base: 0.031,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
+    emberfox: { dir: '/img/sprites/emberfox/emberfox-', w: 224, h: 153, fit: 0.89, base: 0.071,
+      frames: { idle: 8, walk: 8, attack: 6, cheer: 5, hurt: 4, fainted: 4 } },
     firsky: { dir: '/img/sprites/firsky/firsky-', w: 372, h: 288, fit: 0.667, base: 0.031,
       frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
     pylook: { dir: '/img/sprites/pylook/pylook-', w: 336, h: 288, fit: 0.667, base: 0.094,

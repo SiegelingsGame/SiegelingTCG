@@ -1,0 +1,89 @@
+{
+ "src": "emberfox-atlas.png",
+ "name": "emberfox",
+ "scale": 0.6,
+ "anchor": "mass",
+ "pockets": true,
+ "key": [
+  [
+   0,
+   0,
+   2496,
+   1664,
+   22,
+   [
+    66,
+    86,
+    60
+   ]
+  ]
+ ],
+ "poses": [
+  {
+   "pose": "idle",
+   "box": [
+    0,
+    22,
+    2496,
+    282
+   ],
+   "frames": 8,
+   "dropLoose": true
+  },
+  {
+   "pose": "walk",
+   "box": [
+    0,
+    303,
+    2496,
+    546
+   ],
+   "frames": 8,
+   "dropLoose": true
+  },
+  {
+   "pose": "attack",
+   "box": [
+    0,
+    570,
+    2496,
+    811
+   ],
+   "frames": 6,
+   "dropLoose": false
+  },
+  {
+   "pose": "cheer",
+   "box": [
+    0,
+    827,
+    2496,
+    1092
+   ],
+   "frames": 5,
+   "dropLoose": false
+  },
+  {
+   "pose": "hurt",
+   "box": [
+    0,
+    1113,
+    2496,
+    1374
+   ],
+   "frames": 4,
+   "dropLoose": false
+  },
+  {
+   "pose": "fainted",
+   "box": [
+    0,
+    1404,
+    2496,
+    1629
+   ],
+   "frames": 4,
+   "dropLoose": false
+  }
+ ]
+}
