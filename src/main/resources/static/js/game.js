@@ -4978,8 +4978,12 @@ function resolveApiBaseUrl(url) {
     }
 }
 
+// Width matters as much as height: a desktop window is also under 600px tall
+// when it is short, zoomed in, or on a screen with large display scaling. The
+// landscape CSS blocks that size the boards stop at 979px, so calling a wider
+// window a phone shrank or hid its board and, past 1366px, the health bars.
 function isPhoneLandscapeLayout() {
-    return window.matchMedia('(orientation: landscape) and (max-height: 600px)').matches;
+    return window.matchMedia('(orientation: landscape) and (max-width: 979px) and (max-height: 600px)').matches;
 }
 
 // The phone-landscape layout where the slim top bar (not the hud rails) is the
@@ -5146,11 +5150,19 @@ function isWideDeskViewport() {
         && window.matchMedia('(min-width: 1201px) and (orientation: landscape)').matches;
 }
 
+// Too short for the tilted table, which has to fit above the hand and the dock:
+// its cells end up about 40px wide. The side-panel desk gives the board the full
+// height instead.
+function isShortDeskViewport() {
+    return window.matchMedia('(max-height: 600px)').matches;
+}
+
 // The same wide screen has two presentations. The table (js/arena-table.js,
 // only loaded by play.html) is the default; the side-panel desk below it is
-// what remains when the table is switched off or its script is absent.
+// what remains when the table is switched off, its script is absent, or the
+// window is too short for it.
 function isArenaTableLayout() {
-    return isArenaTablePhoneLayout() || (isWideDeskViewport()
+    return isArenaTablePhoneLayout() || (isWideDeskViewport() && !isShortDeskViewport()
         && Boolean(window.SiegeArenaTable && window.SiegeArenaTable.enabled()));
 }
 
