@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 1, 2027 — Five more wind Siege sheets (cloud line, Lofty, Aerovane)
+
+Five more owner-drawn green-screen sheets are cut and registered in `siege-sprites.js` (now `?v=13` on all eight pages): Cloudpuff, Cloudwisp, Cloudsprite, Lofty and Aerovane, none of which had a sheet before. Rarities in the sprite table are the live catalog's. Cleaned with `tools/sprites/key-flat-sheet.py --green`; Cloudsprite's, Lofty's and Aerovane's attack rows are assigned by grid column so the bubble, the gust and the breath stay with the frame that throws them. A sixth upload was the Falcool sheet again (same file), already shipped.
+
+Verified: `node --check` on `siege-sprites.js`; all five resolve through `SiegeSprites.forCard`. Local app (no Firestore creds), real Classic Siege runs: at 390x844 Aerovane (GIGANTIC from the server's band, body 204px) beside Lofty (99px); at 1920x1080 Cloudpuff and Lofty; 0 page errors and no failed sprite requests. Cloudwisp and Cloudsprite are not in the local starter roster and were captured in that battle through `?spriteTest=`. Not checked: attack and fainted poses in play, hub card sheet, campaign. No Java changed, so Maven tests were not run.
+
 ## January 1, 2027 — Ten ice and wind Siege sheets from green-screen art
 
 Ten more owner-drawn 8x6 pose sheets, this time on a chroma-green ground, are cut into Siege strips and registered in `siege-sprites.js` (now `?v=12` on all eight pages): Falcool, Falcoat, Peatbeak, Shellshock, Strikehawk, Skydon, Pursephone, plus Breezee, Gagglestand and Hurricrane, whose older sheets these replace. Rarities in the sprite table are the live catalog's. `tools/sprites/key-white-sheet.py` is renamed `key-flat-sheet.py` and gains `--green`: every strongly green pixel is backdrop and the green cast on the neighbouring outline is removed, so no halo shows on the field. Pursephone's and Gagglestand's attack rows are assigned by explicit column bounds because the thrown star and the peck marks sit nearer the next figure than their own.

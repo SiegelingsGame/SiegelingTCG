@@ -90,6 +90,16 @@
     skydon: { dir: '/img/sprites/skydon/skydon-', w: 234, h: 188, fit: 0.835, base: 0.08,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     pursephone: { dir: '/img/sprites/pursephone/pursephone-', w: 232, h: 187, fit: 0.856, base: 0.053,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    cloudpuff: { dir: '/img/sprites/cloudpuff/cloudpuff-', w: 194, h: 182, fit: 0.813, base: 0.104,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    cloudwisp: { dir: '/img/sprites/cloudwisp/cloudwisp-', w: 182, h: 192, fit: 0.833, base: 0.109,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    cloudsprite: { dir: '/img/sprites/cloudsprite/cloudsprite-', w: 218, h: 183, fit: 0.858, base: 0.082,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    lofty: { dir: '/img/sprites/lofty/lofty-', w: 232, h: 180, fit: 0.883, base: 0.044,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    aerovane: { dir: '/img/sprites/aerovane/aerovane-', w: 196, h: 183, fit: 0.825, base: 0.049,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } }
   };
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
@@ -102,7 +112,8 @@
     emberfox: 'emberfox', firsky: 'firsky', pylord: 'pylord',
     hotty: 'hotty', bearby: 'bearby', bearnade: 'bearnade', bearzooka: 'bearzooka',
     guerilla: 'guerilla', bonoblade: 'bonoblade', sleaf: 'sleaf', gymstone: 'gymstone', dracosleaf: 'dracosleaf', applehead: 'applehead', sleafwyrm: 'sleafwyrm', pylme: 'pylme', mossy: 'mossy',
-    falcool: 'falcool', falcoat: 'falcoat', peatbeak: 'peatbeak', shellshock: 'shellshock', strikehawk: 'strikehawk', skydon: 'skydon', pursephone: 'pursephone' };
+    falcool: 'falcool', falcoat: 'falcoat', peatbeak: 'peatbeak', shellshock: 'shellshock', strikehawk: 'strikehawk', skydon: 'skydon', pursephone: 'pursephone',
+    cloudpuff: 'cloudpuff', cloudwisp: 'cloudwisp', cloudsprite: 'cloudsprite', lofty: 'lofty', aerovane: 'aerovane' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
   // card rarity today; it sizes as Legendary should it appear. The table is the
@@ -116,7 +127,8 @@
     emberfox: 'COMMON', firsky: 'COMMON', pylord: 'LEGENDARY',
     hotty: 'EPIC', bearby: 'COMMON', bearnade: 'RARE', bearzooka: 'EPIC',
     guerilla: 'RARE', bonoblade: 'UNCOMMON', sleaf: 'COMMON', gymstone: 'LEGENDARY', dracosleaf: 'EPIC', applehead: 'COMMON', sleafwyrm: 'RARE', pylme: 'COMMON', mossy: 'EPIC',
-    falcool: 'COMMON', falcoat: 'UNCOMMON', peatbeak: 'RARE', shellshock: 'RARE', strikehawk: 'RARE', skydon: 'RARE', pursephone: 'EPIC' };
+    falcool: 'COMMON', falcoat: 'UNCOMMON', peatbeak: 'RARE', shellshock: 'RARE', strikehawk: 'RARE', skydon: 'RARE', pursephone: 'EPIC',
+    cloudpuff: 'COMMON', cloudwisp: 'UNCOMMON', cloudsprite: 'EPIC', lofty: 'EPIC', aerovane: 'LEGENDARY' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
   // ---- Overlay cutouts: the fallback figure for a Siegeling with no sheet ----
