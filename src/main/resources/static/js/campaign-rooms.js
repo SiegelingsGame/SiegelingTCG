@@ -120,7 +120,7 @@
       actors: [
         { x: lane, y: h - 59, label: 'Return to the Wildlands', act: 'leave-room', portal: true, villageGate: true },
         { x: host[0], y: host[1] + 43, label: keeper, act: 'villager', person, sprite, roomId: id },
-        { x: plan.fire[0], y: plan.fire[1] + 31, label: 'Rest by the fire', act: 'village-rest' },
+        { x: plan.fire[0], y: plan.fire[1] + 31, label: 'Rest by the fire', act: 'village-rest', hearth: [plan.fire[0], plan.fire[1] - 16] },
         { x: sx, y: sy, label: 'Save at the waystone', act: 'village-save' }
       ]
     };

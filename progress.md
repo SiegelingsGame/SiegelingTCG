@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 1, 2027 — A village fire can be rested at from any side
+
+In the campaign's villages "Rest by the fire" was only offered from below the fire. Its point sits 31px below the flames and answers within 69px, but in the 3D view the camp's collision fills whole map tiles, so walking down to it Bob stopped about 93px away, and the bench and crate kept him out of reach from the sides too. The 3D view now registers the rest with the tiles the camp blocks (bench, fire and crate) and `sideReach` in `campaign-hd-map.js` treats it like a shop wall, so standing against any side of the camp offers it. The flat view also measures to the fire's own middle (`hearth` on the actor). Versions: `campaign-world3d.js?v=79`, `campaign-hd-map.js?v=25`, `campaign-rooms.js?v=16`, `campaign-adventure-map.js?v=58`.
+
+Verified: `node --check` on the four files. Headless Chromium at 390x844 and 1920x1080 on `campaign-area-fixture.html`, loading each of the six villages (Dewmoor, Fernhollow, Crossgate Stop, Windrow, Pinecrest, Ashgrove) with the real collision and the real reach code, flood-filling every spot Bob can walk to and testing those pressed against the camp: in 3D, 0 of 14 to 22 spots above the fire offered the rest before and 14 to 18 do now (all of them in three villages; the rest are spots held off by other scenery), left and right went from 0 or 1 to nearly all, below is unchanged; 0 page errors. Not checked: a played campaign run walking into a village and pressing the prompt on a phone; the flat view, which already worked from above.
+
 ## January 1, 2027 — Redrawn Siege sheets slid across the screen for returning players
 
 On the live site Gagglestand's sprite scrolled sideways through its cell. Firebase Hosting serves `/img` as `immutable` for a year, and the seven sheets redrawn today (Cacty, Breezee, Gagglestand, Hurricrane, Chilldoe, Raydile, Solgator) shipped under their old file names. A returning phone kept its cached old strip (Gagglestand: 9 frames, 340px cells) while the new registry cut it as 8 frames of 238px, so each step landed mid-figure. Those seven sheets now ship as `<id>-v2-<pose>.webp`, with the `dir` in `siege-sprites.js` (now `?v=18`) and the `name` in each layout changed to match; a comment above the sheet table records the rule. Sheets that were new today never had an old file to collide with.
