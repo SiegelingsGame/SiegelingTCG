@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 1, 2027 — New Siege sheets for Raydile and Solgator
+
+Owner-drawn 8x6 sheets on a white ground replace the older Siege strips for Raydile and Solgator (`siege-sprites.js` now `?v=16` on all eight pages; rarities unchanged). Cleaned with `tools/sprites/key-flat-sheet.py`: Solgator at `--pockets 65`, the size that clears the white gaps between tail, arm and body while keeping its white claws (45 hollowed the raised claws, 90 left the gaps); Raydile at `--pockets 90`. Raydile's fire-breath row is assigned by column bounds so each flame stays with the frame breathing it.
+
+Verified: `node --check` on `siege-sprites.js`. Local app (no Firestore creds), real Classic Siege runs at 390x844 and 1920x1080 with 0 page errors and no failed sprite requests; Raydile and Solgator are not in the local starter roster, so both were captured in that battle through `?spriteTest=`: solid bodies, white claws intact, no white fringe. A few white slivers a pixel or two wide remain inside Solgator's walk frames. Not checked: attack and fainted poses in play, hub card sheet, campaign. No Java changed, so Maven tests were not run.
+
 ## January 1, 2027 — Seven water Siege sheets and Icecuewee
 
 Eight more owner-drawn green-screen sheets are cut and registered in `siege-sprites.js` (now `?v=15` on all eight pages), none of which had a sheet before: Jawby, Shellpack, Torqlander, Shellnaut, Spoutyl, Droxyl, Clawqueen and Icecuewee. Rarities in the sprite table are the live catalog's. Cleaned with `tools/sprites/key-flat-sheet.py --green`. Spoutyl's, Droxyl's and Icecuewee's attack rows are assigned by column bounds, set where the pixels show the previous figure ends and the jet or impact star begins (a plain grid line clipped a tail and a foot).
