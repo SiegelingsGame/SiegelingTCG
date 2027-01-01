@@ -9481,6 +9481,18 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 1, 2027 — Redrawn Siege sheets slid across the screen for returning players
+
+On the live site Gagglestand's sprite scrolled sideways through its cell. Firebase Hosting serves `/img` as `immutable` for a year, and the seven sheets redrawn today (Cacty, Breezee, Gagglestand, Hurricrane, Chilldoe, Raydile, Solgator) shipped under their old file names. A returning phone kept its cached old strip (Gagglestand: 9 frames, 340px cells) while the new registry cut it as 8 frames of 238px, so each step landed mid-figure. Those seven sheets now ship as `<id>-v2-<pose>.webp`, with the `dir` in `siege-sprites.js` (now `?v=18`) and the `name` in each layout changed to match; a comment above the sheet table records the rule. Sheets that were new today never had an old file to collide with.
+
+Verified: cause confirmed from the live response headers (`cache-control: public, max-age=31536000, immutable`) and the previous registry entry in git. `node --check`; every one of the 61 registered sheets has all six strip files on disk; no other file names the old paths. Local app, real Siege battle at 390x844 and 1920x1080: Breezee fielded as a real card from its `-v2-` strip, and Gagglestand, Hurricrane, Cacty, Chilldoe, Raydile and Solgator each load their `-v2-` idle strip at exactly 8 cells wide, 0 page errors, no failed sprite requests. Not reproduced: the slide itself, which needs a browser holding the old cached strip.
+
+## January 1, 2027 — Siege sheets for Pylook and Pyleer
+
+Owner-drawn 8x6 sheets on a white ground give Pylook and Pyleer their first Siege strips (`siege-sprites.js` now `?v=17` on all eight pages; Pylook COMMON, Pyleer RARE as in the live catalog). Cleaned with `tools/sprites/key-flat-sheet.py --pockets 30` (neither has white of its own). The rows on these sheets touch, so the layouts cut each row at the emptiest line near the grid line, and the attack rows are assigned by column bounds placed in the empty gap between figures: Pyleer's heads fly apart there and Pylook's flare throws loose sparks, so nothing else says which frame a piece belongs to.
+
+Verified: `node --check` on `siege-sprites.js`; both resolve through `SiegeSprites.forCard`. Local app (no Firestore creds), real Classic Siege runs: Pylook fielded as a real card at 390x844 and 1920x1080, animated, 0 page errors, no failed sprite requests; Pyleer (not in the local starter roster) captured in that battle through `?spriteTest=`. A fleck a few pixels wide sits under one Pyleer idle frame, and thin white slivers remain between its heads in a few frames. Not checked: attack and fainted poses in play, hub card sheet, campaign. No Java changed, so Maven tests were not run.
+
 ## January 1, 2027 — New Siege sheets for Raydile and Solgator
 
 Owner-drawn 8x6 sheets on a white ground replace the older Siege strips for Raydile and Solgator (`siege-sprites.js` now `?v=16` on all eight pages; rarities unchanged). Cleaned with `tools/sprites/key-flat-sheet.py`: Solgator at `--pockets 65`, the size that clears the white gaps between tail, arm and body while keeping its white claws (45 hollowed the raised claws, 90 left the gaps); Raydile at `--pockets 90`. Raydile's fire-breath row is assigned by column bounds so each flame stays with the frame breathing it.

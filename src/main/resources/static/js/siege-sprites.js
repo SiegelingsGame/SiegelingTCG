@@ -10,6 +10,10 @@
   // sheet renders its body at the same size; base: share of the cell below the
   // feet (petals lying on the ground), sunk below the floor so the feet meet
   // the shadow; frames: strip length per pose. slice-*.py prints all of these.
+  // Hosting serves /img as immutable for a year, so a redrawn sheet must ship under
+  // a new file name (the -v2- in some dirs below). Reusing the old name leaves
+  // returning players with the old strip cut at the new frame size, and the figure
+  // slides across its cell.
   var sheets = {
     squirebud: { dir: '/img/sprites/squirebud/squirebud-', w: 642, h: 337, fit: 0.82, base: 0.018,
       frames: { idle: 4, walk: 4, attack: 4, cheer: 4, hurt: 4, fainted: 4 } },
@@ -19,25 +23,25 @@
       frames: { idle: 8, walk: 9, attack: 6, cheer: 4, hurt: 3, fainted: 2 } },
     sundile: { dir: '/img/sprites/sundile/sundile-', w: 552, h: 224, fit: 0.723, base: 0.027,
       frames: { idle: 9, walk: 9, attack: 8, cheer: 4, hurt: 3, fainted: 2 } },
-    raydile: { dir: '/img/sprites/raydile/raydile-', w: 258, h: 178, fit: 0.843, base: 0.045,
+    raydile: { dir: '/img/sprites/raydile/raydile-v2-', w: 258, h: 178, fit: 0.843, base: 0.045,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
-    solgator: { dir: '/img/sprites/solgator/solgator-', w: 198, h: 182, fit: 0.841, base: 0.044,
+    solgator: { dir: '/img/sprites/solgator/solgator-v2-', w: 198, h: 182, fit: 0.841, base: 0.044,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
-    cacty: { dir: '/img/sprites/cacty/cacty-', w: 214, h: 183, fit: 0.836, base: 0.055,
+    cacty: { dir: '/img/sprites/cacty/cacty-v2-', w: 214, h: 183, fit: 0.836, base: 0.055,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     jackedty: { dir: '/img/sprites/jackedty/jackedty-', w: 352, h: 219, fit: 0.744, base: 0.027,
       frames: { idle: 9, walk: 9, attack: 7, cheer: 4, hurt: 3, fainted: 2 } },
     cactyjackedty: { dir: '/img/sprites/cactyjackedty/cactyjackedty-', w: 374, h: 235, fit: 0.681, base: 0.03,
       frames: { idle: 9, walk: 9, attack: 6, cheer: 4, hurt: 3, fainted: 2 } },
-    breezee: { dir: '/img/sprites/breezee/breezee-', w: 182, h: 173, fit: 0.786, base: 0.092,
+    breezee: { dir: '/img/sprites/breezee/breezee-v2-', w: 182, h: 173, fit: 0.786, base: 0.092,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
-    gagglestand: { dir: '/img/sprites/gagglestand/gagglestand-', w: 238, h: 187, fit: 0.85, base: 0.059,
+    gagglestand: { dir: '/img/sprites/gagglestand/gagglestand-v2-', w: 238, h: 187, fit: 0.85, base: 0.059,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
-    hurricrane: { dir: '/img/sprites/hurricrane/hurricrane-', w: 194, h: 181, fit: 0.867, base: 0.05,
+    hurricrane: { dir: '/img/sprites/hurricrane/hurricrane-v2-', w: 194, h: 181, fit: 0.867, base: 0.05,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     fawny: { dir: '/img/sprites/fawny/fawny-', w: 266, h: 207, fit: 0.831, base: 0.024,
       frames: { idle: 8, walk: 8, attack: 4, cheer: 4, hurt: 3, fainted: 2 } },
-    chilldoe: { dir: '/img/sprites/chilldoe/chilldoe-', w: 202, h: 181, fit: 0.867, base: 0.05,
+    chilldoe: { dir: '/img/sprites/chilldoe/chilldoe-v2-', w: 202, h: 181, fit: 0.867, base: 0.05,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     frostag: { dir: '/img/sprites/frostag/frostag-', w: 366, h: 240, fit: 0.817, base: 0.025,
       frames: { idle: 8, walk: 8, attack: 7, cheer: 4, hurt: 3, fainted: 2 } },
@@ -113,6 +117,10 @@
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     glaciemperor: { dir: '/img/sprites/glaciemperor/glaciemperor-', w: 200, h: 175, fit: 0.823, base: 0.057,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    pylook: { dir: '/img/sprites/pylook/pylook-', w: 196, h: 191, fit: 0.832, base: 0.058,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    pyleer: { dir: '/img/sprites/pyleer/pyleer-', w: 192, h: 198, fit: 0.818, base: 0.071,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     jawby: { dir: '/img/sprites/jawby/jawby-', w: 194, h: 159, fit: 0.698, base: 0.082,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     shellpack: { dir: '/img/sprites/shellpack/shellpack-', w: 188, h: 180, fit: 0.722, base: 0.083,
@@ -142,7 +150,7 @@
     guerilla: 'guerilla', bonoblade: 'bonoblade', sleaf: 'sleaf', gymstone: 'gymstone', dracosleaf: 'dracosleaf', applehead: 'applehead', sleafwyrm: 'sleafwyrm', pylme: 'pylme', mossy: 'mossy',
     falcool: 'falcool', falcoat: 'falcoat', peatbeak: 'peatbeak', shellshock: 'shellshock', strikehawk: 'strikehawk', skydon: 'skydon', pursephone: 'pursephone',
     cloudpuff: 'cloudpuff', cloudwisp: 'cloudwisp', cloudsprite: 'cloudsprite', lofty: 'lofty', aerovane: 'aerovane',
-    cozycub: 'cozycub', icewee: 'icewee', frostfly: 'frostfly', frosty: 'frosty', lumina: 'lumina', glaciemperor: 'glaciemperor',
+    cozycub: 'cozycub', icewee: 'icewee', frostfly: 'frostfly', frosty: 'frosty', lumina: 'lumina', glaciemperor: 'glaciemperor', pylook: 'pylook', pyleer: 'pyleer',
     jawby: 'jawby', shellpack: 'shellpack', spoutyl: 'spoutyl', droxyl: 'droxyl', torqlander: 'torqlander', icecuewee: 'icecuewee', clawqueen: 'clawqueen', shellnaut: 'shellnaut' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
@@ -159,7 +167,7 @@
     guerilla: 'RARE', bonoblade: 'UNCOMMON', sleaf: 'COMMON', gymstone: 'LEGENDARY', dracosleaf: 'EPIC', applehead: 'COMMON', sleafwyrm: 'RARE', pylme: 'COMMON', mossy: 'EPIC',
     falcool: 'COMMON', falcoat: 'UNCOMMON', peatbeak: 'RARE', shellshock: 'RARE', strikehawk: 'RARE', skydon: 'RARE', pursephone: 'EPIC',
     cloudpuff: 'COMMON', cloudwisp: 'UNCOMMON', cloudsprite: 'EPIC', lofty: 'EPIC', aerovane: 'LEGENDARY',
-    cozycub: 'COMMON', icewee: 'COMMON', frostfly: 'COMMON', frosty: 'EPIC', lumina: 'EPIC', glaciemperor: 'LEGENDARY',
+    cozycub: 'COMMON', icewee: 'COMMON', frostfly: 'COMMON', frosty: 'EPIC', lumina: 'EPIC', glaciemperor: 'LEGENDARY', pylook: 'COMMON', pyleer: 'RARE',
     jawby: 'COMMON', shellpack: 'COMMON', spoutyl: 'COMMON', droxyl: 'UNCOMMON', torqlander: 'UNCOMMON', icecuewee: 'UNCOMMON', clawqueen: 'RARE', shellnaut: 'RARE' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
