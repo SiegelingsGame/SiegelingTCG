@@ -50,7 +50,15 @@
     firsky: { dir: '/img/sprites/firsky/firsky-', w: 226, h: 159, fit: 0.925, base: 0.06,
       frames: { idle: 8, walk: 8, attack: 7, cheer: 5, hurt: 4, fainted: 7 } },
     pylord: { dir: '/img/sprites/pylord/pylord-', w: 254, h: 212, fit: 0.894, base: 0.053,
-      frames: { idle: 8, walk: 8, attack: 8, cheer: 5, hurt: 4, fainted: 4 } }
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 5, hurt: 4, fainted: 4 } },
+    hotty: { dir: '/img/sprites/hotty/hotty-', w: 214, h: 181, fit: 0.867, base: 0.039,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    bearby: { dir: '/img/sprites/bearby/bearby-', w: 174, h: 181, fit: 0.867, base: 0.066,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    bearnade: { dir: '/img/sprites/bearnade/bearnade-', w: 220, h: 176, fit: 0.898, base: 0.051,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
+    bearzooka: { dir: '/img/sprites/bearzooka/bearzooka-', w: 186, h: 186, fit: 0.876, base: 0.027,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } }
   };
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
   var cards = { squirebud: 'squirebud', floraknight: 'floraknight', generoot: 'generoot',
@@ -59,7 +67,8 @@
     breezee: 'breezee', gagglestand: 'gagglestand', hurricrane: 'hurricrane',
     fawny: 'fawny', chilldoe: 'chilldoe', frostag: 'frostag',
     draco: 'draco', dracoil: 'dracoil',
-    emberfox: 'emberfox', firsky: 'firsky', pylord: 'pylord' };
+    emberfox: 'emberfox', firsky: 'firsky', pylord: 'pylord',
+    hotty: 'hotty', bearby: 'bearby', bearnade: 'bearnade', bearzooka: 'bearzooka' };
   // Siegelings are sized by rarity, in even steps from a Common (the basic size,
   // 0.72 of Squire Bob's figure) to twice that for Legendary. Mythic is not a
   // card rarity today; it sizes as Legendary should it appear. The table is the
@@ -70,7 +79,8 @@
     breezee: 'COMMON', gagglestand: 'UNCOMMON', hurricrane: 'EPIC',
     fawny: 'COMMON', chilldoe: 'UNCOMMON', frostag: 'RARE',
     draco: 'COMMON', dracoil: 'RARE',
-    emberfox: 'COMMON', firsky: 'COMMON', pylord: 'LEGENDARY' };
+    emberfox: 'COMMON', firsky: 'COMMON', pylord: 'LEGENDARY',
+    hotty: 'UNCOMMON', bearby: 'COMMON', bearnade: 'RARE', bearzooka: 'EPIC' };
   var COMMON_VS_SQUIRE = 0.72;
   var RARITY_SCALE = { COMMON: 1, UNCOMMON: 1.25, RARE: 1.5, EPIC: 1.75, LEGENDARY: 2, MYTHIC: 2 };
   // ---- Overlay cutouts: the fallback figure for a Siegeling with no sheet ----
