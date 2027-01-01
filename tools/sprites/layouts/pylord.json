@@ -1,0 +1,89 @@
+{
+ "src": "pylord-atlas.png",
+ "name": "pylord",
+ "scale": 0.8,
+ "anchor": "mass",
+ "pockets": true,
+ "key": [
+  [
+   0,
+   0,
+   2496,
+   1664,
+   22,
+   [
+    64,
+    84,
+    57
+   ]
+  ]
+ ],
+ "poses": [
+  {
+   "pose": "idle",
+   "box": [
+    0,
+    16,
+    2496,
+    285
+   ],
+   "frames": 8,
+   "dropLoose": true
+  },
+  {
+   "pose": "walk",
+   "box": [
+    0,
+    292,
+    2496,
+    559
+   ],
+   "frames": 8,
+   "dropLoose": true
+  },
+  {
+   "pose": "attack",
+   "box": [
+    0,
+    564,
+    2496,
+    833
+   ],
+   "frames": 8,
+   "dropLoose": false
+  },
+  {
+   "pose": "cheer",
+   "box": [
+    0,
+    840,
+    2496,
+    1110
+   ],
+   "frames": 5,
+   "dropLoose": false
+  },
+  {
+   "pose": "hurt",
+   "box": [
+    0,
+    1121,
+    2496,
+    1382
+   ],
+   "frames": 4,
+   "dropLoose": false
+  },
+  {
+   "pose": "fainted",
+   "box": [
+    0,
+    1389,
+    2496,
+    1646
+   ],
+   "frames": 4,
+   "dropLoose": false
+  }
+ ]
+}

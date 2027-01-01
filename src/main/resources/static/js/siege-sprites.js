@@ -48,8 +48,8 @@
     // Pixel-art sheets cut from the card art (tools/sprites/build-fire-pixel-sprites.py prints these).
     emberfox: { dir: '/img/sprites/emberfox/emberfox-', w: 224, h: 153, fit: 0.89, base: 0.071,
       frames: { idle: 8, walk: 8, attack: 6, cheer: 5, hurt: 4, fainted: 4 } },
-    firsky: { dir: '/img/sprites/firsky/firsky-', w: 372, h: 288, fit: 0.667, base: 0.031,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
+    firsky: { dir: '/img/sprites/firsky/firsky-', w: 226, h: 159, fit: 0.925, base: 0.06,
+      frames: { idle: 8, walk: 8, attack: 7, cheer: 5, hurt: 4, fainted: 7 } },
     pylook: { dir: '/img/sprites/pylook/pylook-', w: 336, h: 288, fit: 0.667, base: 0.094,
       frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
     pyleer: { dir: '/img/sprites/pyleer/pyleer-', w: 480, h: 378, fit: 0.675, base: 0.095,
@@ -60,8 +60,8 @@
       frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
     cindergil: { dir: '/img/sprites/cindergil/cindergil-', w: 594, h: 300, fit: 0.67, base: 0.1,
       frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } },
-    pylord: { dir: '/img/sprites/pylord/pylord-', w: 726, h: 564, fit: 0.681, base: 0.016,
-      frames: { idle: 8, walk: 8, attack: 6, cheer: 4, hurt: 3, fainted: 4 } }
+    pylord: { dir: '/img/sprites/pylord/pylord-', w: 254, h: 212, fit: 0.894, base: 0.053,
+      frames: { idle: 8, walk: 8, attack: 8, cheer: 5, hurt: 4, fainted: 4 } }
   };
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
   var cards = { squirebud: 'squirebud', floraknight: 'floraknight', generoot: 'generoot',
