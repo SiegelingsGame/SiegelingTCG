@@ -30,3 +30,6 @@ functions/functions.yaml
 
 # Screenshots from tests/arena-tutorial-walk.cjs
 tutorial-walk-shots/
+
+# Python bytecode from the tools/ scripts
+__pycache__/
