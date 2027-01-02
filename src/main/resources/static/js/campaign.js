@@ -2792,7 +2792,7 @@
     var html = '<h3 class="cm-menu-h">Level</h3><div class="cm-level"><b>Lv ' + l.level + '</b><span class="cm-xpbar"><i style="width:' + pct +
       '%"></i></span><small>' + (top ? 'Max level' : l.xp + ' / ' + l.toNext + ' XP') + '</small></div>' +
       '<p class="cm-muted">' + esc(l.build) + (l.bonuses.length ? ' So far: ' + esc(l.bonuses.join(', ')) + '.' : ' It earns XP from every battle it helps win.') +
-      (l.next.length ? ' Next level: ' + esc(l.next.join(', ')) + '.' : '') + '</p>';
+      (l.next.length ? ' Next level: ' + esc(l.next.join(', ')) + '.' : '') + ' Foes match your team\u2019s average level.</p>';
     if (!next) return html + (c.evolvesFromId ? '<p class="cm-muted">This is its final form.</p>' : '');
     if (!top) return html + '<p class="cm-muted">At level ' + l.max + ' it can trade its levels to become ' + esc(next.name) + ' for good.</p>';
     return html + '<button type="button" class="cm-menu-cta" data-panel="evolve:' + esc(c.id) + '">Evolve into ' + esc(next.name) + '</button>';

@@ -12,6 +12,17 @@ public record SieglingGrowth(int health, int speed, int power, Cheaper cheaper) 
 
     public static final SieglingGrowth NONE = new SieglingGrowth(0, 0, 0, Cheaper.NONE);
 
+    /** Every level gives one Health or one Speed, so the two together say which level this is. */
+    int level() { return 1 + health + speed; }
+
+    /**
+     * The level foes fight at: the team's average, rounded down. Even so a leveled team wins more than a fresh one
+     * (SigilBalanceSimTest). Anything less and the late fights cannot be lost.
+     */
+    public static int foeLevel(java.util.Collection<SieglingGrowth> team) {
+        return (int) team.stream().mapToInt(SieglingGrowth::level).average().orElse(1);
+    }
+
     /** The cost cut for the ability at {@code index}, given the costs of all of them. */
     public int cutFor(int index, java.util.List<Integer> costs) {
         if (cheaper == Cheaper.NONE || costs.get(index) <= 0) return 0;

@@ -72,7 +72,7 @@ public class CampaignWildSupport {
         List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
         // Open-world fights are three a side; their strength still follows the warband's size.
         List<Combatant> foes = content.generateEnemies(NodeType.BATTLE, 1,
-                Math.max(1, siege.getParty().size()), 0, rng, palette, 1.0, 1.0, 3);
+                Math.max(1, siege.getParty().size()), 0, rng, palette, foeHealth(party), foeDamage(party), 3);
         if (foes.isEmpty()) {
             throw new IllegalStateException("No wild Siegelings appeared.");
         }
@@ -95,6 +95,7 @@ public class CampaignWildSupport {
         }
         String captureId = primary.getDisplayCardId();
         combat.startBattle(siege, NodeType.BATTLE, foes, rng);
+        announceFoeLevel(siege, party);
         byCampaignToken.put(campaignToken, siege);
         String captureName = primary.getShadeOf() != null
                 ? ("Shade of " + primary.getShadeOf())
@@ -167,7 +168,7 @@ public class CampaignWildSupport {
         siege.setCurrentNodeId(0);
         List<Element> palette = land.weightedPalette(List.of(land.elements().get(0)));
         List<Combatant> foes = content.generateEnemies(type, Math.max(1, floor), Math.max(1, siege.getParty().size()),
-                Math.max(0, segment), rng, palette, 1.0, 1.0, foeCount);
+                Math.max(0, segment), rng, palette, foeHealth(party), foeDamage(party), foeCount);
         if (foes.isEmpty()) throw new IllegalStateException("The temple stands empty.");
         java.util.Set<String> avoid = new java.util.HashSet<>(party.keySet());
         for (Combatant foe : foes) {
@@ -175,7 +176,17 @@ public class CampaignWildSupport {
             if (foe.getDisplayCardId() != null) avoid.add(foe.getDisplayCardId());
         }
         combat.startBattle(siege, type, foes, rng);
+        announceFoeLevel(siege, party);
         byCampaignToken.put(campaignToken, siege);
+    }
+
+    /** Siege foes are not built from cards, so a level is a share of their HP and damage: about what it gives an ally here. */
+    static double foeHealth(Map<String, SieglingGrowth> party) { return 1 + 0.03 * (SieglingGrowth.foeLevel(party.values()) - 1); }
+    static double foeDamage(Map<String, SieglingGrowth> party) { return 1 + 0.04 * (SieglingGrowth.foeLevel(party.values()) - 1); }
+
+    private static void announceFoeLevel(SiegeRun siege, Map<String, SieglingGrowth> party) {
+        int level = SieglingGrowth.foeLevel(party.values());
+        if (level > 1) siege.getBattle().log("Your foes have grown to level " + level + ".");
     }
 
     /** Bonded allies open with more HP. {@code healthByCard} is in card Health, which is worth 4 HP here (toPartyCombatant). */

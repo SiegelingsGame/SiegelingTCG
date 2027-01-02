@@ -1250,7 +1250,11 @@ class CampaignServiceTest {
         assertTrue(run.clearedRivalLandIds.isEmpty(), "no main-story unlocks");
         assertNull(run.pendingChallengerId);
 
+        // A leveled team meets foes of its own level.
+        run.siegelingXp.put("sundile", 720);
         campaign.startArena(run.token, "challenger", null, null, null, "ferrykeepers");
+        verify(gameService, org.mockito.Mockito.times(2)).newCampaignGame(any(), foe.capture(), eq("The Ferrykeepers"), eq(false), eq(true), eq(0));
+        for (var placed : foe.getValue().board()) assertEquals(7, placed.card().getHealth(), placed.card().getId());
         finishBattle(run, true);
         campaign.view(run.token);
         assertEquals(gold + 18, run.gold);

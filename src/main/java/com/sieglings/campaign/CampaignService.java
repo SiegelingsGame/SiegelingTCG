@@ -1060,6 +1060,8 @@ public class CampaignService {
                 String squire = CampaignContent.ROAD_RIVAL_SQUIRE.get(roadLandId);
                 enemy = new EncounterSpec(squire, squire, enemy.hp(), enemy.trainer(), enemy.deck(), enemy.board());
             }
+            int foeLevel = SieglingGrowth.foeLevel(playerBoard.stream().map(p -> growthOf(run, p.card().getId())).toList());
+            enemy = leveled(enemy, foeLevel);
             // Arena HP is the total health of the Siegelings each side fields (the old flat value is the fallback).
             int playerHp = sideHealth(fieldedBoard(playerBoard),
                     kind == ArenaKind.WILD ? CampaignContent.RIVAL_HP : CampaignContent.playerHpFor(kind));
@@ -1089,6 +1091,7 @@ public class CampaignService {
             if (handle != null && handle.state() != null) {
                 GameState match = handle.state();
                 applyHeldItemsAndBonds(run, match);
+                if (foeLevel > 1) match.log("The opposing team has grown to level " + foeLevel + ".");
                 if (sigilFight) applyLegendaryWard(match, n);
                 if (iternityFight) applyIternityWard(match);
                 if (cosmosisFight) applyNamedWard(match, CampaignContent.COSMOSIS_NAME, CampaignContent.COSMOSIS_EXTRA_WARD,
@@ -3181,6 +3184,14 @@ public class CampaignService {
 
     private record EncounterSpec(String name, String label, int hp, TrainerCard trainer,
                                  List<Card> deck, List<GameService.GauntletPlacement> board) {}
+
+    /** The same encounter with its Siegelings grown to a level, by the same rules as the player's. */
+    private EncounterSpec leveled(EncounterSpec enemy, int level) {
+        if (level <= 1) return enemy;
+        List<GameService.GauntletPlacement> board = enemy.board().stream().map(p -> new GameService.GauntletPlacement(
+                grown(p.card().copy(), CampaignLevels.growth(level, p.card().getElement())), p.row(), p.col())).toList();
+        return new EncounterSpec(enemy.name(), enemy.label(), enemy.hp(), enemy.trainer(), enemy.deck(), board);
+    }
 
     private EncounterSpec challengerEncounter(CampaignChallengers.Challenge c, int playerSize) {
         int size = Math.max(c.members().size(), Math.min(3, playerSize));

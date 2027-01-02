@@ -72,6 +72,17 @@ class SiegeRosterCatalogTest {
         assertTrue(cheaper);
     }
 
+    @Test
+    void foesMatchTheTeamsAverageLevel() {
+        SieglingGrowth ten = new SieglingGrowth(5, 4, 2, SieglingGrowth.Cheaper.ALL), four = new SieglingGrowth(2, 1, 1, SieglingGrowth.Cheaper.NONE);
+        assertEquals(1, SieglingGrowth.foeLevel(List.of(SieglingGrowth.NONE)));
+        assertEquals(1, SieglingGrowth.foeLevel(List.of()));
+        assertEquals(5, SieglingGrowth.foeLevel(List.of(ten, four, SieglingGrowth.NONE)));
+        assertEquals(1.0, CampaignWildSupport.foeHealth(java.util.Map.of("a", SieglingGrowth.NONE)));
+        assertEquals(1.27, CampaignWildSupport.foeHealth(java.util.Map.of("a", ten)), 1e-9);
+        assertEquals(1.36, CampaignWildSupport.foeDamage(java.util.Map.of("a", ten)), 1e-9);
+    }
+
     private static void setField(Object target, String name, Object value) throws Exception {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
