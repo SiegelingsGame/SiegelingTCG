@@ -30,6 +30,49 @@
   backdrop-filter: blur(7px);
 }
 
+/* The approach before the card, through Bob's eyes (playArrival). */
+.abr-scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: #fff6e7;
+  touch-action: manipulation;
+}
+.abr-scene::backdrop { background: #0b101de8; }
+.abr-scene.is-playing { background: #0b101d; }
+.abr-scene.is-leaving { opacity: 0; transition: opacity .25s; }
+.abr-view { position: absolute; inset: 0; transform-origin: 50% 25%; will-change: transform; }
+/* The land art is a path running away from the viewer, its skyline an eighth of the way down. The mirrored copy
+   above is the sky Bob sees when he has to look up. */
+.abr-land { --tall: max(135dvh, 150vw); position: absolute; left: 50%; top: calc(25dvh - var(--tall) * .12); width: calc(var(--tall) * 2 / 3); height: var(--tall); transform: translateX(-50%); }
+.abr-land i { position: absolute; inset: 0; background: var(--abr-scene) center / 100% 100%; }
+.abr-land i:last-child { -webkit-mask: linear-gradient(transparent, #000 11%); mask: linear-gradient(transparent, #000 11%); }
+.abr-land i:first-child { bottom: 88%; top: auto; height: 100%; transform: scaleY(-1); filter: blur(7px) brightness(.8); }
+.abr-land::after { content: ''; position: absolute; inset: -40% 0 0; background: linear-gradient(0deg, #080c18b0, transparent 45%); }
+.abr-walker { position: absolute; left: 0; top: 0; width: 0; transform-origin: 0 100%; }
+.abr-walker::before { content: ''; position: absolute; bottom: -2%; left: 0; height: 7%; aspect-ratio: 9; border-radius: 50%; transform: translateX(-50%); background: radial-gradient(closest-side, #000a, transparent); }
+.abr-walker .abr-mon { inset: auto; bottom: 0; width: 0; height: 100%; }
+.abr-walker .abr-clip i { animation-duration: .7s; }
+.has-arrived .abr-walker .abr-clip i { animation-duration: 1s; }
+.abr-hand { position: absolute; right: max(4vw, 50vw - 330px); bottom: 0; height: min(31dvh, 250px); transform: translateY(105%) rotate(6deg); transition: transform .55s cubic-bezier(.2, 1.3, .4, 1); filter: drop-shadow(0 6px 12px #0009); }
+.abr-hand svg { height: 100%; display: block; }
+.has-arrived .abr-hand { transform: translateY(8%) rotate(-9deg); }
+.abr-lids i { position: absolute; left: -10%; width: 120%; height: 56%; background: #05070e; animation: abr-blink .95s ease-in-out both; }
+.abr-lids i:first-child { top: 0; border-radius: 0 0 50% 50% / 0 0 22% 22%; --away: -101%; }
+.abr-lids i:last-child { bottom: 0; border-radius: 50% 50% 0 0 / 22% 22% 0 0; --away: 101%; }
+@keyframes abr-blink { 0%, 12% { transform: none; } 42% { transform: translateY(calc(var(--away) * .45)); } 58% { transform: translateY(calc(var(--away) * .12)); } 100% { transform: translateY(var(--away)); } }
+.abr-caption { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 58px); width: max-content; max-width: calc(100% - 40px); margin: 0; padding: 8px 18px; border-radius: 8px; transform: translateX(-50%); background: #0b1020b8; text-align: center; font: italic bold 19px/1.3 Georgia, serif; animation: abr-in-caption .5s .7s both; }
+@keyframes abr-in-caption { from { opacity: 0; } }
+.abr-skip { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 12px; min-width: 60px; min-height: 44px; border: 0; color: inherit; background: none; font: 700 14px system-ui, sans-serif; text-shadow: 0 1px 4px #000; cursor: pointer; }
+
 .adventure-battle-results [hidden] { display: none; }
 
 .adventure-battle-results[data-theme="fire"] { --abr-dark: #3c161e; --abr-accent: #ff9d5f; --abr-parchment: #f1cf9a; }

@@ -30,10 +30,12 @@
   // height, a Solgator is a car and Iternity is a house. Battles squash this range (SiegeSprites.heightVsSquire) so
   // both sides fit on one field; here there is one Siegeling, so the camera pulls back instead.
   const TIMES_BOB = { COMMON: 0.46, UNCOMMON: 1, RARE: 1.25, EPIC: 1.5, LEGENDARY: 3.2, MYTHIC: 3.2 };
+  const timesBob = (companion) => TIMES_BOB[String(companion.rarity).toUpperCase()] || TIMES_BOB.COMMON;
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = (ms) => new Promise((done) => setTimeout(done, calm() ? 0 : ms));
 
   let dialog;
+  let scene;
 
   /** The bonding moment lives on the campaign save, so both battle pages ask the server for it directly. */
   async function bondApi(body) {
@@ -116,6 +118,99 @@
     host.classList.toggle('is-known', !!nature);
   }
 
+  // Bob's own hand, seen from behind, reaching out as it arrives.
+  const HAND = `<svg viewBox="0 0 120 170" aria-hidden="true"><g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M36 176 41 118h40l9 58Z" fill="#f2b632" stroke="#2a1c26" stroke-width="5"/><path d="M38 133h48" stroke="#c98a1c" stroke-width="6"/>
+    <g fill="none" stroke="#2a1c26" stroke-width="22"><path d="M40 70 34 38M54 62 52 22M69 62 72 24M83 70 90 42M40 96 19 78"/></g>
+    <path d="M34 66c8-9 46-9 54 0 5 18 2 38-8 54H43c-9-14-14-36-9-54Z" fill="#dc9c6c" stroke="#2a1c26" stroke-width="5"/>
+    <g fill="none" stroke="#dc9c6c" stroke-width="13"><path d="M41 74 34 38M54 70 52 22M69 70 72 24M82 74 90 42M44 98 19 78"/></g>
+    <path d="M47 76v7M60 74v7M73 76v7" stroke="#b87a4e" stroke-width="3"/></g></svg>`;
+
+  /**
+   * The approach, through Bob's eyes: his lids open, the Siegeling comes down the path to him, and he looks down at a
+   * small one or up at a giant. Resolves when it ends or the player taps past it. Nobody waits on it: without an offer
+   * it never starts, and a player who asked for less motion goes straight to the card.
+   */
+  function playArrival(offer, results) {
+    const { companion } = offer;
+    const size = timesBob(companion);
+    const lost = results.outcome === 'LOSS';
+    const land = [results.theme, companion.element].map((name) => String(name || '').toLowerCase()).find((name) => biomes.has(name));
+    scene.classList.add('is-playing');
+    scene.innerHTML = `
+      <div class="abr-view">
+        <div class="abr-land"><i></i><i></i></div>
+        <div class="abr-walker"><div class="abr-mon"></div></div>
+      </div>
+      <div class="abr-hand">${HAND}</div>
+      <div class="abr-lids"><i></i><i></i></div>
+      <p class="abr-caption"></p>
+      <button type="button" class="abr-skip">Skip</button>`;
+    const find = (selector) => scene.querySelector(selector);
+    if (land) scene.style.setProperty('--abr-scene', 'url(/img/lands/' + land + '.webp)');
+    find('.abr-caption').textContent = companion.name + (size > 2 ? ' comes to you, and the ground shakes.'
+      : lost ? ' limps over to you.' : size < 1 ? ' scampers up to you.' : ' comes up to you.');
+    const walker = find('.abr-walker');
+    const aspect = 1.05;   // a typical body; the sheets' cells are wider, to hold attack effects
+    // How much of the screen it fills on arrival: by height, or by width on a narrow phone.
+    const [tall, wide] = size < 1 ? [0.36, 0.72] : size > 2 ? [0.8, 1.35] : size > 1 ? [0.62, 1.1] : [0.56, 0.95];
+    const setPose = paintCompanion(find('.abr-mon'), companion);
+    setPose('walk');
+
+    const WALK = lost ? 2700 : 2200;
+    const HOLD = 1250;
+    const STRIDES = size > 2 ? 4 : size < 1 ? 8 : 6;
+    return new Promise((done) => {
+      let start, stride = 0, arrived = false, over = false, turned = '';
+      const finish = () => {
+        if (over) return;
+        over = true;
+        scene?.classList.add('is-leaving');
+        setTimeout(done, 260);
+      };
+      scene.addEventListener('click', finish);
+      scene.addEventListener('cancel', (event) => { event.preventDefault(); finish(); });
+      const frame = (now) => {
+        if (over || !scene) return;
+        start ??= now;
+        const w = window.innerWidth, h = window.innerHeight;
+        const t = Math.min(1, Math.max(0, now - start - 350) / WALK);
+        // Simple perspective: size on screen is one over distance, and feet sit below the horizon by Bob's eye height.
+        const full = Math.min(h * tall, w * wide / aspect);
+        const near = 1 / (1 + 7 * Math.pow(1 - t, 1.6));
+        const horizon = h * 0.25;
+        const height = full * near;
+        const feet = horizon + 0.9 * height / size;
+        // He keeps his eyes on it: the whole view tips so that it stays in frame.
+        const middle = feet - height / 2;
+        const tip = (h * 0.5 - middle) * Math.pow(t, 1.5);
+        const sway = (1 - t) * Math.sin(t * Math.PI * 3) * w * 0.17;
+        const heading = Math.cos(t * Math.PI * 3) < 0 && t < 0.83 ? 'scaleX(-1)' : '';
+        const step = Math.abs(Math.sin(t * Math.PI * STRIDES));
+        const shake = size > 2 && t < 1 ? Math.sin(now / 18) * 9 * near * (1 - step) : 0;
+        const breath = Math.sin(now / 620) * h * 0.004;
+        find('.abr-view').style.transform = `translateY(${(tip + shake + breath).toFixed(1)}px) scale(${(1 + t * 0.05).toFixed(4)})`;
+        walker.style.height = full + 'px';
+        walker.style.transform = `translate(${(w / 2 + sway).toFixed(1)}px, ${(feet - full).toFixed(1)}px) scale(${near.toFixed(4)})`;
+        const mon = find('.abr-mon');
+        mon.style.bottom = (t < 1 ? step * (size > 2 ? 2 : 5) : 0) + '%';
+        if (heading !== turned) { mon.style.transform = heading; turned = heading; }
+        if (Math.floor(t * STRIDES) > stride) {
+          stride = Math.floor(t * STRIDES);
+          window.SieglingsSounds?.play(size > 2 ? 'hit' : 'step', 0.15 + near * 0.35);
+        }
+        if (t === 1 && !arrived) {
+          arrived = true;
+          setPose(lost ? 'idle' : 'cheer');
+          scene.classList.add('has-arrived');
+          setTimeout(finish, HOLD);
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+
   function setUpBond(section, offer) {
     const find = (selector) => section.querySelector(selector);
     const { companion } = offer;
@@ -127,7 +222,7 @@
     find('.abr-prompt').textContent = offer.prompt;
     paintNature(find('.abr-nature'), offer.nature);
     paintMeter(section, offer.bond);
-    const size = TIMES_BOB[String(companion.rarity).toUpperCase()] || TIMES_BOB.COMMON;
+    const size = timesBob(companion);
     stage.style.setProperty('--times-bob', size);
     stage.dataset.size = size < 1 ? 'small' : size > 2 ? 'house' : size > 1 ? 'big' : 'even';
     const setPose = paintCompanion(find('.abr-mon'), companion);
@@ -217,7 +312,7 @@
   }
 
   function show(results) {
-    if (dialog?.open) return;
+    if (dialog) return;
 
     const siege = results.mode === 'siege';
     const theme = String(results.theme || '').toLowerCase();
@@ -294,22 +389,46 @@
       summary.hidden = false;
     }
 
-    // The card is useful without the bonding moment, so it opens at once and the moment joins when it loads.
-    const shown = dialog;
-    bondApi().then((offer) => {
-      if (dialog === shown && offer.companion) setUpBond(find('.abr-bond'), offer);
-    }).catch(() => {});
-
     find('.abr-continue').addEventListener('click', (event) => {
       event.currentTarget.disabled = true;
       results.onContinue();
     });
     document.body.append(dialog);
-    dialog.showModal();
+    open(results);
+  }
+
+  /** The approach first, then the card. The card never waits long for the server: a late offer just joins it. */
+  async function open(results) {
+    const card = dialog;
+    const section = card.querySelector('.abr-bond');
+    const asked = bondApi().catch(() => ({}));
+    let offer;
+    if (!calm()) {
+      scene = document.createElement('dialog');
+      scene.className = 'abr-scene';
+      scene.setAttribute('aria-label', 'Your Siegeling comes up to you');
+      document.body.append(scene);
+      scene.showModal();
+      offer = await Promise.race([asked, new Promise((done) => setTimeout(done, 1500))]);
+      if (dialog !== card) return;
+      if (offer?.companion && !offer.result) await playArrival(offer, results);
+      if (dialog !== card) return;
+      closeScene();
+    }
+    card.showModal();
+    offer = await asked;
+    if (dialog === card && offer.companion) setUpBond(section, offer);
+  }
+
+  function closeScene() {
+    scene?.close();
+    scene?.remove();
+    scene = null;
   }
 
   function close() {
     if (!dialog) return;
+    closeScene();
     dialog.close();
     dialog.remove();
     dialog = null;

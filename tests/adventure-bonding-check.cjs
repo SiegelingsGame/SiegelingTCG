@@ -59,6 +59,7 @@ const OUTCOMES = {
     await page.evaluate((m) => AdventureBattleResults.show({ mode: m, theme: 'fire', location: 'Emberfall', encounter: 'Shade of Sundile', outcome: 'WIN',
       summary: 'Victory in the wilds.', stats: [['Rounds', 4], ['Foes defeated', 3], ['Gold earned', 5]], onContinue() {} }), mode);
     const tag = `${name.toLowerCase()}-${mode}-${size.width}x${size.height}`;
+    await page.click('.abr-skip');
     await page.waitForSelector('.abr-answers button');
     await page.waitForTimeout(400);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, tag + '-ask.png') });
@@ -100,6 +101,7 @@ const OUTCOMES = {
       ? { ...offer, companion: { id, name, rarity } } : OUTCOMES.LOVED }));
     await page.goto(origin);
     await page.evaluate(() => AdventureBattleResults.show({ mode: 'siege', theme: 'fire', outcome: 'WIN', stats: [], onContinue() {} }));
+    await page.click('.abr-skip');
     await page.waitForSelector('.abr-answers button');
     await page.waitForTimeout(500);
     const stage = page.locator('.abr-stage');
@@ -120,7 +122,58 @@ const OUTCOMES = {
     console.log('ok', tag);
   }
 
+  /** The approach plays first, the card follows by itself, and the Siegeling ends up in full view. */
+  async function arrival(id, name, rarity, size, outcome) {
+    const page = await browser.newPage({ viewport: size });
+    page.on('pageerror', (e) => problems.push('arrival: ' + e.message));
+    await page.addInitScript(() => localStorage.setItem('sieglingsCampaignToken', 't'));
+    await page.route('**/api/campaign/bond', (route) => route.fulfill({ json: { ...offer, companion: { id, name, rarity, element: 'FIRE' } } }));
+    await page.goto(origin);
+    await page.evaluate((o) => AdventureBattleResults.show({ mode: 'siege', theme: 'fire', outcome: o, stats: [], onContinue() {} }), outcome);
+    const tag = `arrival-${id}-${size.width}`;
+    await page.waitForSelector('.abr-walker .abr-clip');
+    assert(!(await page.isVisible('.adventure-battle-results')), 'the card waits for the approach');
+    const seen = () => page.$eval('.abr-walker .abr-mon', (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; });
+    const sizes = [];
+    for (const ms of [900, 800]) {
+      await page.waitForTimeout(ms);
+      sizes.push((await seen()).height);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${tag}-${sizes.length}.png`) });
+    }
+    await page.waitForSelector('.abr-scene.has-arrived');
+    await page.waitForTimeout(650);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, tag + '-3.png') });
+    const end = await seen();
+    assert(sizes[0] < sizes[1] && sizes[1] < end.height, 'it keeps coming closer: ' + sizes + ', ' + end.height);
+    assert(end.top > 0 && end.bottom <= size.height, tag + ' ends out of view ' + JSON.stringify(end));
+    await page.waitForSelector('.abr-answers button');
+    assert.equal(await page.locator('.abr-scene').count(), 0);
+    await page.close();
+    console.log('ok', tag);
+  }
+
+  /** No offer, an offer that never comes, or less motion asked for: straight to the card. */
+  async function noArrival(why) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: why === 'calm' ? 'reduce' : 'no-preference' });
+    page.on('pageerror', (e) => problems.push(why + ': ' + e.message));
+    await page.addInitScript(() => localStorage.setItem('sieglingsCampaignToken', 't'));
+    await page.route('**/api/campaign/bond', (route) => (why === 'hangs' ? null : route.fulfill({ json: why === 'none' ? {} : offer })));
+    await page.goto(origin);
+    await page.evaluate(() => AdventureBattleResults.show({ mode: 'arena', theme: 'fire', outcome: 'LOSS', stats: [], onContinue() {} }));
+    await page.waitForSelector('.adventure-battle-results[open]', { timeout: 2500 });
+    assert.equal(await page.locator('.abr-walker').count(), 0);
+    assert.equal(await page.isVisible('.abr-bond'), why === 'calm' && await page.waitForSelector('.abr-bond').then(() => true));
+    await page.close();
+    console.log('ok no approach:', why);
+  }
+
   const phone = { width: 390, height: 844 }, desktop = { width: 1920, height: 1080 }, small = { width: 320, height: 568 };
+  // Timed, so they run before the rest load the machine.
+  await Promise.all([
+    arrival('sundile', 'Sundile', 'COMMON', phone, 'WIN'), arrival('iternity', 'Iternity', 'LEGENDARY', phone, 'WIN'),
+    arrival('solgator', 'Solgator', 'EPIC', desktop, 'WIN'), arrival('raydile', 'Raydile', 'UNCOMMON', phone, 'LOSS')
+  ]);
+  await Promise.all(['none', 'hangs', 'calm'].map(noArrival));
   await Promise.all([
     run('LOVED', phone, 'siege'), run('UNMOVED', phone, 'siege'), run('DISLIKED', phone, 'siege'),
     run('LOVED', desktop, 'arena', { failFirst: true }), run('DISLIKED', small, 'arena'),
