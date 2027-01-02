@@ -9485,6 +9485,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — The last eight Siege sheets: every Siegeling now animates
+
+Iternity, Penitence (Legendary), Bony, Sheenx (Epic), Cindergil (Rare), Emberfin, Purseus (Uncommon) and Pursula (Common) get full six-pose sprite sets (`static/img/sprites/<key>/`, layouts in `tools/sprites/layouts/`), registered in `siege-sprites.js` with measured `bulk`; `siege-sprites.js?v=29` on all eight pages. Against the live card list, 128 of 128 Siegelings now resolve to a sheet. Bony's whip and Purseus's last star reach into the previous pose's column, so their attack rows carry hand-set bounds. Green left in small gaps of the five green-ground sheets was neutralised, and loose specks were dropped from the Pursula and Emberfin attack strips.
+
+Verified: each sheet matched to its live card art; `node --check`; contact sheets of all 48 frames each; a real local Siege battle with `?spriteTest=` for all eight at 390x844 and 1920x1080, 0 page errors and 0 failed sprite requests. Not checked: the eight fielded as their own cards, or attack and fainted in play. Purseus's sheet has a star on the antenna and a belt bag where the card art has a crescent and a shoulder bag.
+
 ## January 2, 2027 — CactyJacked'ty finds its sheet on the live site
 
 The live card's id is `cactyjacked-ty`, but its sheet was only mapped under `cactyjackedty`, so the live card fell back to still art. Both ids now point at the sheet; `siege-sprites.js?v=28` on all eight pages. Compared with the live card list, 120 of 128 Siegelings now have sheets. Still without: Iternity, Penitence, Bony, Emberfin, Cindergil, Sheenx, Pursula, Purseus.
