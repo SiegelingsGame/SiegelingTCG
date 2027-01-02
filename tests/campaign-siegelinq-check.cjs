@@ -30,11 +30,12 @@ async function walk(b, run, [width, height]) {
   await page.route('**/js/campaign-adventure-map.js?*', async r => { const q = await r.fetch(); await r.fulfill({ response: q, body: (await q.text()) + '\n(function(){var p=CampaignAdventureMap.prototype,l=p.load;p.load=function(){window.__walk=this;return l.apply(this,arguments);};})();' }); });
   await page.route('**/api/**', async r => {
     const url = r.request().url().replace(/.*\/api/, '/api'), body = r.request().postData() && JSON.parse(r.request().postData());
-    if (/\/(equip|follower)$/.test(url)) {
+    if (/\/(equip|follower|squad)$/.test(url)) {
       t.sent.push([url, body]);
       if (t.fail) return r.fulfill({ status: 400, json: { error: 'You do not have that item.', message: 'You do not have that item.' } });
       const q = structuredClone(t.run);
       if (url.endsWith('follower')) { q.followerId = body.cardId; q.lastMessage = 'Now following.'; }
+      else if (url.endsWith('squad')) q.siegeSquad = body.slots;
       else { if (q.equipped[body.cardId]) q.items.push(q.equipped[body.cardId]); delete q.equipped[body.cardId]; if (body.itemId) { q.items.splice(q.items.indexOf(body.itemId), 1); q.equipped[body.cardId] = body.itemId; } q.lastMessage = 'Done.'; }
       t.run = q;
     }
@@ -93,6 +94,32 @@ const cases = {
     await p.click('.cm-tab:nth-child(2)'); assert.equal(await p.locator('.cm-sigil').count(), 12); await t.shot('sigils');
     const r = await p.evaluate(() => { const a = document.querySelector('.cm-menu-tabs').getBoundingClientRect(), q = document.querySelector('.cm-tray').getBoundingClientRect(); return a.left >= q.left && a.right <= q.right && [...document.querySelectorAll('.cm-tab')].every(e => e.scrollWidth <= e.clientWidth); }); assert(r, 'tabs fit');
     await p.click(LEFT); assert(await p.isVisible('.cm-fan')); await t.done();
+  },
+  async 'the HUD shows both teams and opens them'(b) {
+    const teams = { siegeSquad: ['c4', 'c8', 'c1'], arenaPreset: ['c4', 'c8', 'c1', 'c5', 'c9'] };
+    const t = await walk(b, makeRun(16, teams), [390, 844]), p = t.page; await t.shot('hud-shared');
+    const list = q => p.$$eval(q, l => l.map(e => e.dataset.hudMon));
+    assert.deepEqual(await list('.cm-hud-card'), teams.siegeSquad); assert.deepEqual(await list('.cm-hud-mate'), ['c5', 'c9'], 'only the other two');
+    assert.equal(await p.locator('.cm-hud-mark').count(), 3);
+    await p.click('.cm-hud-card[data-hud-mon="c8"]'); assert.match(await t.text('#cmMenuTitle'), /Sundile/i); assert.match(await t.text('.cm-teams'), /Center slot[\s\S]*On the team/); await t.shot('hud-detail');
+    await p.click('.cm-team[data-panel=squad]'); await p.click(LEFT); assert.match(await t.text('#cmMenuTitle'), /Sundile/i, 'Back retraces');
+    await p.click(LEFT); assert(!await p.isVisible('#cmMenu'), 'Back again is the walk'); assert.equal(await p.evaluate(() => __walk.active), true);
+    await p.click('.cm-hud-mate[data-hud-mon="c9"]'); assert.match(await t.text('#cmMenuTitle'), /Duskmoth/i);
+    await p.click('.cm-team[data-panel=squad]'); await p.click('[data-squad-slot="0"]'); await p.click('[data-squad-pick="c2"]'); await p.click(RIGHT);
+    await p.waitForSelector('#cmMenu', { state: 'hidden' }); assert.deepEqual(t.sent.pop()[1], { slots: ['c2', 'c8', 'c1'] });
+    assert.deepEqual(await list('.cm-hud-card'), ['c2', 'c8', 'c1']); assert.deepEqual(await list('.cm-hud-mate'), teams.arenaPreset, 'teams differ: the whole ArenaTeam'); await t.shot('hud-differ');
+    await p.click('.cm-hud-tag'); await p.waitForFunction(() => document.body.dataset.screen === 'preset'); await p.click('#cmPresetBack'); await p.waitForFunction(() => document.body.dataset.screen !== 'preset');
+    await t.open('siegelinq'); await p.click('[data-panel="mon:c4"]'); await p.click(LEFT); assert(await p.isVisible('.cm-linq-list'), 'from the tray, Back is the list'); await t.done();
+    const one = await walk(b, makeRun(1, { items: [], equipped: {} }), [390, 844]); await one.shot('hud-first'); assert.equal(await one.page.locator('.cm-hud-card').count(), 1); assert.equal(await one.page.locator('.cm-hud-mate').count(), 0); await one.done();
+    const wide = await walk(b, makeRun(16, teams), [390, 844]); const w = await wide.page.$$eval('.cm-hud-card, .cm-hud-mate', l => l.map(e => Math.round(e.getBoundingClientRect().width)));
+    assert.deepEqual(w, [72, 72, 72, 34, 34], 'the cards keep their size, the Arena faces are small'); await wide.done();
+    for (const size of [[320, 568], [375, 553], [390, 844], [667, 375], [844, 390], [768, 1024], [1920, 1080]]) {
+      const u = await walk(b, makeRun(16, { ...teams, siegeSquad: ['c2', 'c8', 'c1'] }), size); await u.shot('hud');
+      const r = await u.page.evaluate(() => { const box = e => e.getBoundingClientRect(), hit = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
+        const all = [...document.querySelectorAll('.cm-hud-card, .cm-hud-tag, .cm-hud-mate')].map(box), others = [...document.querySelectorAll('.cm-road-hud, .cm-hud-mini, .cm-road-stick, .cm-walk-dock')].map(box).filter(q => q.width);
+        return { n: all.length, clash: all.filter((a, i) => others.some(o => hit(a, o)) || all.some((c, j) => j > i && hit(a, c))).length, off: all.filter(a => a.left < 0 || a.right > innerWidth).length, small: all.filter(a => Math.min(a.width, a.height) < 24).length }; });
+      assert.deepEqual(r, { n: 9, clash: 0, off: 0, small: 0 }, size + ''); await u.done();
+    }
   },
   async 'it fits every size'(b) {
     for (const size of [[320, 568], [375, 553], [390, 844], [667, 375], [844, 390], [768, 1024], [1920, 1080]]) {

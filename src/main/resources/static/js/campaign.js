@@ -780,12 +780,11 @@
     return requestArea(area).then(function (run) { arriveInArea(area, run); });
   }
 
-  /** Bob steps into the Wildlands at the gate he came from. */
+  /** Bob steps into the Wildlands on the road in front of the gate he came from. */
   function arriveInArea(area, run) {
     var from = state.run.area;
-    var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
     // Back through Sanctuary's gate he stands inside it, out of its reach; the first arrival uses the map's own start.
-    state.arrival = area === 'wildlands' ? gates[from] : area === 'sanctuary' && from !== 'sanctuary' ? window.CampaignAdventureMap.sanctuaryGate : null;
+    state.arrival = area === 'wildlands' ? window.CampaignAdventureMap.wildArrival(from) : area === 'sanctuary' && from !== 'sanctuary' ? window.CampaignAdventureMap.sanctuaryGate : null;
     state.gateExit = area === 'wildlands' && from === 'sanctuary';
     applyRun(run);
   }
@@ -1817,23 +1816,50 @@
     el.innerHTML = '<i>Optional</i> Find the Knights <b>' + goal.met + '/' + goal.of + '</b>';
   }
 
-  /** Party cards under the location pill: the three SiegeSquad Siegelings with element colour and HP. */
+  /**
+   * Your teams under the location pill: the SiegeSquad as cards, then the ArenaTeam as small portraits. While the
+   * whole squad is also on the ArenaTeam, only its other members are added and the cards carry the Arena mark;
+   * once the teams differ, the ArenaTeam shows in full. Tap a Siegeling to open it, the Arena tag for its formation.
+   */
   function renderHudParty(run) {
     var ow = state.overworld, root = ow && ow.root;
     if (!root) return;
     var box = root.querySelector('.cm-hud-party');
     // Party cards sit in the HUD column under the location bar, so a long message pushes them down instead of overlapping.
-    if (!box) { box = document.createElement('div'); box.className = 'cm-hud-party'; (root.querySelector('.cm-hud-top') || root).appendChild(box); }
+    if (!box) {
+      box = document.createElement('div'); box.className = 'cm-hud-party';
+      box.addEventListener('click', hudPartyTap);
+      (root.querySelector('.cm-hud-top') || root).appendChild(box);
+    }
     renderHudGoal(root, run);
     renderHudMusic(root);
-    var ids = (run.siegeSquad || []).filter(Boolean).slice(0, 3);
-    box.hidden = !ids.length || !!run.interior;
-    box.innerHTML = ids.map(function (id) {
+    var onRoster = function (id) { return !!(id && rosterCard(id)); };
+    var squad = (run.siegeSquad || []).filter(onRoster).slice(0, 3), arena = (run.arenaPreset || []).filter(onRoster);
+    var inArena = function (id) { return arena.indexOf(id) >= 0; };
+    var small = squad.every(inArena) ? arena.filter(function (id) { return squad.indexOf(id) < 0; }) : arena;
+    box.hidden = !(squad.length || arena.length) || !!run.interior;
+    box.innerHTML = '<div class="cm-hud-squad" role="group" aria-label="SiegeSquad">' + squad.map(function (id) {
       var c = rosterCard(id);
-      if (!c) return '';
-      return '<div class="cm-hud-card" style="--cm-el-c:' + elColor(c.element) + '"><span class="cm-fig">' + figureHtml(c, 120, true) + '</span>' +
-        '<b>' + esc(c.name) + '</b><small>HP ' + esc(c.health != null ? c.health : '?') + '</small></div>';
-    }).join('');
+      return '<button type="button" class="cm-hud-card" data-hud-mon="' + esc(id) + '" style="--cm-el-c:' + elColor(c.element) + '" aria-label="' +
+        esc(c.name + ', SiegeSquad' + (inArena(id) ? ' and ArenaTeam' : '')) + '"><span class="cm-fig">' + figureHtml(c, 120, true) + '</span>' +
+        (inArena(id) ? '<i class="cm-hud-mark" aria-hidden="true">' + LINQ_MARKS.Arena + '</i>' : '') +
+        '<b>' + esc(c.name) + '</b><small>HP ' + esc(c.health != null ? c.health : '?') + '</small></button>';
+    }).join('') + '</div><div class="cm-hud-arena" role="group" aria-label="ArenaTeam">' +
+      '<button type="button" class="cm-hud-tag" data-hud-arena aria-label="ArenaTeam, ' + arena.length + ' of ' + (run.arenaPartyMax || 5) +
+      '. Change formation"><i aria-hidden="true">' + LINQ_MARKS.Arena + '</i><span>Arena</span></button>' + small.map(function (id) {
+        var c = rosterCard(id);
+        return '<button type="button" class="cm-hud-mate" data-hud-mon="' + esc(id) + '" style="--cm-el-c:' + elColor(c.element) + '" aria-label="' +
+          esc(c.name) + ', ArenaTeam"><span class="cm-fig">' + figureHtml(c, 120, true) + '</span></button>';
+      }).join('') + '</div>';
+  }
+
+  function hudPartyTap(ev) {
+    if (state.busy || menuOpen() || mapOpen()) return;
+    if (ev.target.closest('[data-hud-arena]')) { openPresetFrom(); return; }
+    var mon = ev.target.closest('[data-hud-mon]');
+    if (!mon) return;
+    var panel = 'mon:' + mon.getAttribute('data-hud-mon');
+    if (openMenu(panel)) state.hudPanel = panel;
   }
 
   window.advanceTime = function (ms) {
@@ -2492,8 +2518,12 @@
     state.menuPanel = 'home';
     state.squadDraft = null;
     state.squadSlot = null;
+    state.hudPanel = null;
     var screen = document.body.dataset.screen;
-    if (screen === 'world' || screen === 'land') setOverworldActive(true);
+    if (screen === 'world' || screen === 'land') {
+      setOverworldActive(true);
+      if (state.run) renderHudParty(state.run);   // a team may have changed in the tray
+    }
     syncDock();
   }
 
@@ -2733,8 +2763,8 @@
         state.run = run;
         state.squadDraft = null;
         state.squadSlot = null;
+        if (state.hudPanel) closeMenu(); else menuPanel('home');
         toast('SiegeSquad saved.');
-        menuPanel('home');
       });
     });
   }
@@ -2769,19 +2799,26 @@
     }).join('') + '</div>';
   }
 
+  /** A Siegeling's place in one team; tap to manage that team. */
+  function teamButton(panel, mark, name, note, on) {
+    return '<button type="button" class="cm-team' + (on ? ' is-on' : '') + '" data-panel="' + panel + '"><i aria-hidden="true">' + LINQ_MARKS[mark] +
+      '</i><span><b>' + name + '</b><small>' + note + '</small></span><em>Manage</em></button>';
+  }
+
   function siegelingDetail(run, c) {
     if (!c) return '<p class="cm-muted">That Siegeling is not in your roster.</p>';
     var card = c.card || {};
     var held = itemDef((run.equipped || {})[c.id]);
-    var inParty = (run.arenaPreset || []).indexOf(c.id) >= 0;
+    var inParty = (run.arenaPreset || []).indexOf(c.id) >= 0, slot = (run.siegeSquad || []).indexOf(c.id);
     var moves = (card.moves || []).slice(0, 4).map(function (m) {
       return '<li><b>' + esc(m.name || m.id || 'Move') + '</b>' + (m.description ? '<small>' + esc(m.description) + '</small>' : '') + '</li>';
     }).join('');
     return '<div class="cm-detail" style="--cm-el-c:' + elColor(c.element) + '">' +
       '<div class="cm-detail-art"><span class="cm-fig is-hero">' + figureHtml(c, 480) + '</span></div>' +
       '<div class="cm-detail-meta"><span class="cm-el" style="color:' + elColor(c.element) + '">' + esc(c.element) + '</span>' +
-      '<span class="cm-chip">' + esc(String(c.rarity || '').toLowerCase()) + '</span>' +
-      (inParty ? '<span class="cm-chip is-gold">In party</span>' : '') + '</div>' +
+      '<span class="cm-chip">' + esc(String(c.rarity || '').toLowerCase()) + '</span></div>' +
+      '<div class="cm-teams">' + teamButton('squad', 'Squad', 'SiegeSquad', slot >= 0 ? SQUAD_SLOTS[slot] + ' slot' : 'Not in squad', slot >= 0) +
+      teamButton('formation', 'Arena', 'ArenaTeam', inParty ? 'On the team' : 'Not on team', inParty) + '</div>' +
       '<div class="cm-stats-row"><span><b>' + esc(c.health != null ? c.health : '?') + '</b>Health</span>' +
       '<span><b>' + esc(c.speed != null ? c.speed : '?') + '</b>Speed</span>' +
       '<span><b>' + ((card.notches || []).length) + '</b>Notches</span></div>' +
@@ -2792,7 +2829,6 @@
         '<button type="button" class="cm-linkbtn" data-equip="" data-for="' + esc(c.id) + '">Take back</button></div>'
         : '<p class="cm-muted">Holding nothing.</p>') +
       '<h3 class="cm-menu-h">Give an item</h3>' + bagHtml(run.items || [], c.id) +
-      '<button type="button" class="cm-menu-cta" data-panel="formation">' + (inParty ? 'Move in Formation' : 'Add to party in Formation') + '</button>' +
       '</div>';
   }
 
@@ -3180,7 +3216,9 @@
     var id = state.menuPanel || 'home';
     state.squadDraft = null;
     state.squadSlot = null;
-    if (id.indexOf('room:') === 0) closeMenu();
+    // Opened from the HUD's team cards: Back retraces to that Siegeling, then to the walk.
+    if (id.indexOf('room:') === 0 || id === state.hudPanel) closeMenu();
+    else if (id === 'squad' && state.hudPanel) menuPanel(state.hudPanel);
     else if (id.indexOf('mon:') === 0) menuPanel('siegelinq');
     else if (id.indexOf('give:') === 0) menuPanel('items');
     else if (id.indexOf('dex:') === 0) { menuPanel('codex'); }

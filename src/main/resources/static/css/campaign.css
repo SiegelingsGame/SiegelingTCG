@@ -1061,6 +1061,20 @@ button.cm-item { cursor: pointer; }
 .cm-detail-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cm-chip { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--cm-line); color: var(--cm-muted); }
 .cm-chip.is-gold { color: #1a1206; background: var(--cm-gold); border-color: transparent; font-weight: 700; }
+.cm-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cm-team {
+  appearance: none; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px; padding: 6px 10px; text-align: left; cursor: pointer;
+  border: 1px solid var(--cm-line); border-radius: 12px; background: transparent; color: var(--cm-ink); font: inherit;
+}
+.cm-team.is-on { border-color: var(--cm-gold); }
+.cm-team i { font-style: normal; font-size: 18px; color: var(--cm-muted); }
+.cm-team.is-on i { color: var(--cm-gold); }
+.cm-team span { flex: 1 1 auto; min-width: 0; }
+.cm-team b, .cm-team small { display: block; }
+.cm-team b { font-size: 13px; }
+.cm-team small { font-size: 11px; color: var(--cm-muted); }
+.cm-team em { font-style: normal; font-size: 11px; color: var(--cm-gold); }
+@media (max-width: 480px) { .cm-team em { display: none; } }
 .cm-stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .cm-stats-row.is-4 { grid-template-columns: repeat(4, 1fr); margin-top: 10px; }
 .cm-moves { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1640,9 +1654,12 @@ body.cm-menu-open .sn-fab { filter: drop-shadow(0 0 12px rgba(255,201,90,.6)); }
 }
 .cm-hud-party {
   position: absolute; left: max(12px, env(safe-area-inset-left)); top: calc(88px + var(--sn-sat, env(safe-area-inset-top)));
-  display: flex; gap: 6px; pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 7px; pointer-events: none;
 }
+.cm-hud-squad { display: flex; gap: 6px; width: 100%; }
+.cm-hud-squad:empty { display: none; }
 .cm-hud-card {
+  appearance: none; margin: 0; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent;
   position: relative; width: 62px; padding: 3px 3px 4px; border: 2px solid var(--cm-el-c, #95a5a6); border-radius: 10px;
   background: linear-gradient(180deg, #fff7e2, #e9d6b0); box-shadow: 0 3px 0 #1a1020a0; text-align: center; overflow: hidden;
 }
@@ -1769,6 +1786,27 @@ html.cm-no-minimap .cm-road-map { --hud-mini-w: 0px; }
 .cm-hud-goal b { margin-left: 3px; }
 .cm-hud-top .cm-hud-card { flex: 0 1 72px; width: auto; min-width: 0; box-sizing: border-box; border: 2px solid #2b193a; border-top: 4px solid var(--cm-el-c, #95a5a6); border-radius: 7px 10px 8px 9px; background: #fff8e6; box-shadow: 0 2px 0 #2b193a, 0 6px 12px rgba(20, 8, 30, .3); }
 .cm-hud-top .cm-hud-card .cm-fig { width: 62px; margin-left: calc(50% - 31px); }   /* the figure keeps its size where the card has to give */
+.cm-hud-mark { position: absolute; z-index: 1; top: 2px; right: 3px; color: #2b193a; font: 800 11px/1 ui-sans-serif, system-ui; }
+/* ArenaTeam: round and small, so it never reads as part of the SiegeSquad's cards. */
+.cm-hud-arena { display: flex; align-items: center; gap: 4px; width: 100%; }
+.cm-hud-tag, .cm-hud-mate {
+  appearance: none; position: relative; box-sizing: border-box; margin: 0; padding: 0; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent;
+  border: 2px solid #2b193a; background: #fff8e6; color: #2b193a; box-shadow: 0 2px 0 #2b193a, 0 5px 10px rgba(20, 8, 30, .3);
+}
+.cm-hud-tag { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border-radius: 99px; font: 800 11px/1 ui-rounded, system-ui, -apple-system, sans-serif; }
+.cm-hud-tag i { font-style: normal; font-size: 13px; }
+.cm-hud-mate { flex: 0 1 34px; min-width: 24px; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--cm-el-c, #95a5a6) 38%, #fff8e6); }
+.cm-hud-mate .cm-fig { display: block; position: absolute; inset: 1px; width: auto; height: auto; border-radius: 50%; overflow: hidden; }
+.cm-hud-tag::after, .cm-hud-mate::after { content: ''; position: absolute; inset: -8px -3px; }   /* a thumb-sized target around a small face */
+.cm-hud-card:active, .cm-hud-tag:active, .cm-hud-mate:active { transform: translateY(2px); }
+.cm-hud-card:focus-visible, .cm-hud-tag:focus-visible, .cm-hud-mate:focus-visible { outline: 3px solid #fff8e6; outline-offset: 2px; }
+@media (max-width: 374px) { .cm-hud-tag span { display: none; } }
+@media (orientation: landscape) and (max-height: 540px) {
+  .cm-hud-top .cm-hud-party { flex-direction: row; align-items: center; gap: 12px; }   /* beside the cards, clear of the stick */
+  .cm-hud-squad { flex: 0 0 auto; width: auto; }
+  .cm-hud-arena { flex: 0 1 auto; }
+  .cm-hud-squad .cm-hud-card { flex-basis: 66px; width: 66px; }
+}
 .cm-road-map .cm-hud-mini { top: var(--hud-top); }
 /* Now-playing pill under the minimap (the website's music line). */
 .cm-hud-music {
