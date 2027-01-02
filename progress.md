@@ -9485,6 +9485,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Moisty Siege sheet
+
+Moisty (Epic, Water) gets a full six-pose sprite set (`static/img/sprites/moisty/`, layout in `tools/sprites/layouts/moisty.json`), registered in `siege-sprites.js` with measured `bulk` 0.67; `siege-sprites.js?v=27` on all eight pages. The healing bubbles' teal centres in the attack row share the ground's hue and were keyed out, so enclosed patches that never reached the ground colour were given back before slicing.
+
+Verified: `node --check`; contact sheet of all 48 frames and a zoom on eight busy ones; a real local Siege battle with `?spriteTest=moisty` at 390x844 and 1920x1080; 0 page errors and 0 failed sprite requests in the ordinary battle at both sizes. Not checked: Moisty as its own card, or the attack and fainted poses in play.
+
 ## January 2, 2027 — Glowbear, Ragguette and Spookweed Siege sheets
 
 Three Common cards get full six-pose sprite sets (`static/img/sprites/<key>/`, layouts in `tools/sprites/layouts/`), registered in `siege-sprites.js` with measured `bulk`; `siege-sprites.js?v=26` on all eight pages. Two cuts needed hand-set bounds: Glowbear's second flying sun and Spookweed's last leaf are drawn beside the previous pose and had landed in its frame. Keying the red ground also ate about 2,800 brown pixels inside Spookweed's trunk; enclosed patches where the source never reached the ground colour were given back before slicing (Ragguette 159, Glowbear 19).
