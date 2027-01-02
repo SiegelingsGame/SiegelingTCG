@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Ten psychic and electric Siege sheets
+
+Ten more painted 8x6 sheets cut and registered in `siege-sprites.js` (84 sheets now): Luvy, Luvysore, LuvyDuvySore, Mentaroo, Mentarak, Papapa, Blinky, Newt, New Ton and Zeel. Zeel's card id is `new-siegli`, so its sheet key is `zeel` and the card map points the id at it. All six poses are eight frames; layouts are in `tools/sprites/layouts/`; each entry carries its measured `bulk` (Mentaroo 0.50 to Newt 0.82). `siege-sprites.js?v=21` on its eight pages.
+
+Verified: `node --check`; all 84 sheets have six strips on disk and a `bulk`; every cut frame looked over in a contact sheet (effects stay with their own frame). Local app, real Classic Siege battle at 390x844 and 1920x1080, each of the ten shown through `?spriteTest=`: eight cells wide, 0 page errors, no failed sprite requests. Seen: Mentarak's raised wings touch the bottom of its name plate in the Small band. Not checked: the ten fielded as their own cards (so their real size bands), attack and fainted in play, hub and campaign.
+
 ## January 2, 2027 — Siege sprites sized by body, not height alone
 
 Round Siegelings (Shellpack, Cacty, Jawby, Cozycub) stood far bigger than slim ones of the same or a higher size band, because a battle sprite was scaled so its body height matched the band and nothing else: a turtle that fills its height edge to edge got the same height as a heron that is mostly air. Every sheet in `siege-sprites.js` now carries `bulk`, the side of a square holding the idle body's painted pixels as a share of its height (measured by the new `tools/sprites/measure-bulk.js`; 0.53 for Bleetstrike to 0.93 for Jawby, typical 0.70). `SiegeSprites.bodyScale(sheet)` turns that into a height factor of 0.70 / bulk, clamped to 0.8 to 1.1, which the Siege battle (`adventure.js`) and the campaign's `heightVsSquire` both apply on top of the size band. The band itself is unchanged and still comes from the server: the card's `size` in the database when one is pinned, else rarity and evolution stage. Versions: `siege-sprites.js?v=20` on its eight pages, `adventure.js?v=254`.
