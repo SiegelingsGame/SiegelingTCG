@@ -93,6 +93,11 @@ if cfg.get('pockets'):
     # creature's arms and legs) is unreachable from the edge. It is smooth and
     # coloured like the backdrop in the same rows; a flat fill of the art (a
     # pot) is smooth too but a different colour, so colour decides.
+    # WARNING: it also takes any flat patch of the creature within 40 of the
+    # backdrop colour: white fur on a pale backdrop, green eyes on green. That
+    # left Pylord, Fawny, Firsky and others see-through. After cutting a sheet
+    # with `pockets`, run tools/sprites/find-holes.py on it and look at each
+    # hole. Do not loosen or tighten the rule here: old cuts depend on it.
     smooth_in = (np.array(m) == 255) & fg
     sm_img = Image.fromarray(smooth_in.astype(np.uint8)).copy()
     seen = np.zeros_like(fg)
