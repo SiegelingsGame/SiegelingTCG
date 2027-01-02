@@ -1262,7 +1262,12 @@ body[data-battle-node="BOSS"] .battle-stage::before{
    keyframes name even though the frames are the same slide: a browser only
    restarts an animation when its name changes, so a pose that merely changed
    duration and count kept idle's clock and, already past its end, jumped
-   straight to its last frame — the attack never visibly played. */
+   straight to its last frame — the attack never visibly played.
+   The slide ends ON the last frame (jump-none), never one cell past it: the
+   compositor can hold an animation's end value for a frame or two before the
+   resting style lands, and past the end the cell is empty, so the unit blinked
+   out after every hit. A pose whose strip is not decoded yet has no --sa-<pose>
+   (adventure.js readyAnimPose) and falls back to idle rather than to nothing. */
 .sprite.has-anim .sp-anim-wrap{overflow:visible;}
 .sprite.has-anim:not(.hurt) .sp-anim-wrap{animation:none;}
 .sprite.has-anim .sp-anim{position:absolute; left:50%; bottom:0; transform:translateX(-50%); overflow:hidden; pointer-events:none;}
@@ -1270,39 +1275,39 @@ body[data-battle-node="BOSS"] .battle-stage::before{
 .sprite.has-anim .sp-anim-strip{
   --n:var(--sa-idle-n); display:block; height:100%; width:calc(var(--n) * 100%);
   background:var(--sa-idle) 0 0/100% 100% no-repeat;
-  animation:sa-loop 1s steps(var(--n)) infinite;
+  animation:sa-loop 1s steps(var(--n), jump-none) infinite;
 }
 /* Animated foes take their red outline on the one-frame clip (.sp-anim, with
    the static foe rule above), not on the many-frame strip. */
-@keyframes sa-loop{from{transform:translateX(0);} to{transform:translateX(-100%);}}
-@keyframes sa-walk{from{transform:translateX(0);} to{transform:translateX(-100%);}}
-@keyframes sa-cheer{from{transform:translateX(0);} to{transform:translateX(-100%);}}
-@keyframes sa-attack{from{transform:translateX(0);} to{transform:translateX(-100%);}}
-@keyframes sa-hurt{from{transform:translateX(0);} to{transform:translateX(-100%);}}
-@keyframes sa-faint{from{transform:translateX(0);} to{transform:translateX(-100%);}}
+@keyframes sa-loop{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
+@keyframes sa-walk{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
+@keyframes sa-cheer{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
+@keyframes sa-attack{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
+@keyframes sa-hurt{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
+@keyframes sa-faint{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
 .sprite.has-anim.walk-in .sp-anim-wrap,
 .sprite.has-anim.swapping .sp-anim-wrap{animation:sa-walkin 1.2s ease-out;}
 @keyframes sa-walkin{from{transform:translateX(-46px);} to{transform:translateX(0);}}
 .sprite.has-anim.walk-in .sp-anim-strip,
 .sprite.has-anim.swapping .sp-anim-strip,
-.sprite.has-anim.swap-spin .sp-anim-strip{--n:var(--sa-walk-n); background-image:var(--sa-walk); animation-name:sa-walk; animation-duration:.7s;}
+.sprite.has-anim.swap-spin .sp-anim-strip{--n:var(--sa-walk-n, var(--sa-idle-n)); background-image:var(--sa-walk, var(--sa-idle)); animation-name:sa-walk; animation-duration:.7s;}
 .sprite.has-anim.swap-spin .sp-anim-wrap{animation:none;}
 .sprite.has-anim.cheering .sp-anim-strip,
 .sprite.has-anim.healed .sp-anim-strip,
-.sprite.has-anim.evolving .sp-anim-strip{--n:var(--sa-cheer-n); background-image:var(--sa-cheer); animation-name:sa-cheer; animation-duration:.8s;}
+.sprite.has-anim.evolving .sp-anim-strip{--n:var(--sa-cheer-n, var(--sa-idle-n)); background-image:var(--sa-cheer, var(--sa-idle)); animation-name:sa-cheer; animation-duration:.8s;}
 .sprite.has-anim.acting .sp-anim-strip,
 .sprite.has-anim.firing .sp-anim-strip,
 .sprite.has-anim.hurt .sp-anim-strip,
 .sprite.has-anim.dead .sp-anim-strip{transform:translateX(calc(-100% + 100% / var(--n))); animation-iteration-count:1;}
 .sprite.has-anim.acting .sp-anim-strip,
-.sprite.has-anim.firing .sp-anim-strip{--n:var(--sa-attack-n); background-image:var(--sa-attack); animation-name:sa-attack; animation-duration:.6s;}
+.sprite.has-anim.firing .sp-anim-strip{--n:var(--sa-attack-n, var(--sa-idle-n)); background-image:var(--sa-attack, var(--sa-idle)); animation-name:sa-attack; animation-duration:.6s;}
 .sprite.has-anim.acting .sp-anim-wrap,
 .sprite.has-anim.firing .sp-anim-wrap{animation:none;}
-.sprite.has-anim.hurt .sp-anim-strip{--n:var(--sa-hurt-n); background-image:var(--sa-hurt); animation-name:sa-hurt; animation-duration:.45s;}
+.sprite.has-anim.hurt .sp-anim-strip{--n:var(--sa-hurt-n, var(--sa-idle-n)); background-image:var(--sa-hurt, var(--sa-idle)); animation-name:sa-hurt; animation-duration:.45s;}
 /* The faint is the animation, so the static-art tilt and heavy fade are dropped. */
 .sprite.has-anim.dead{opacity:.7;}
 .sprite.has-anim.dead .sp-anim-wrap{transform:none; filter:grayscale(.55) brightness(.8);}
-.sprite.has-anim.dead .sp-anim-strip{--n:var(--sa-fainted-n); background-image:var(--sa-fainted); animation-name:sa-faint; animation-duration:.7s;}
+.sprite.has-anim.dead .sp-anim-strip{--n:var(--sa-fainted-n, var(--sa-idle-n)); background-image:var(--sa-fainted, var(--sa-idle)); animation-name:sa-faint; animation-duration:.7s;}
 .sprite.has-anim.dead.faint-held .sp-anim-strip{animation:none;}
 @media (prefers-reduced-motion: reduce){
   .sprite.has-anim .sp-anim-strip,
