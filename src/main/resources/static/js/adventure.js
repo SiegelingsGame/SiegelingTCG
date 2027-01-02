@@ -3334,10 +3334,13 @@
     // Grabbed before state.run is replaced: these are the numbers the player is
     // currently looking at, and the ones the playback has to start from.
     var priorVitals = hadBattleDom ? captureVitals(state.run) : null;
+    var priorRun = state.run;
     state.run = run;
+    releaseFormsAndPlaces();
     if (events.length && (hadBattleDom || enteringBattle)) {
       state.busy = true;
       state.vitals = priorVitals;
+      holdFormsAndPlaces(hadBattleDom ? priorRun : null, events);
       state.deferBattleHandRender = events.some(function (ev) {
         return ev && (ev.type === 'discardHand' || ev.type === 'draw');
       });
@@ -3345,6 +3348,7 @@
       state.deferBattleHandRender = false;
       playEvents(withBossLine(events, run), function () {
         state.vitals = null;
+        releaseFormsAndPlaces();
         renderRun();
         afterRunApplied(run);
       });
@@ -5442,10 +5446,10 @@
         (lane.units || []).forEach(function (u) {
           if (!u.alive) return;
           cum += (u.effectiveSpeed != null ? u.effectiveSpeed : u.speed) || 0;
-          var runner;
-          if (u.artUrl) {
+          var runner, art = heldArtUrl(u);
+          if (art) {
             runner = el('span', 'lane-runner img ' + elClass(u.element), '');
-            runner.style.backgroundImage = 'url("' + String(u.artUrl).replace(/"/g, '%22') + '")';
+            runner.style.backgroundImage = 'url("' + String(art).replace(/"/g, '%22') + '")';
           } else {
             runner = el('span', 'lane-runner ' + elClass(u.element), icon(u.element));
           }
@@ -5470,7 +5474,8 @@
       chip.setAttribute('aria-label', (holder ? 'Current Advantage holder: ' : '') +
         u.name + ', Speed ' + u.effectiveSpeed + ', ' + (u.side === 'PLAYER' ? 'your team' : 'enemy team'));
       chip.title = (index + 1) + '. ' + u.name + ' · Speed ' + u.effectiveSpeed;
-      if (u.artUrl) chip.style.backgroundImage = 'url("' + String(u.artUrl).replace(/"/g, '%22') + '")';
+      var art = heldArtUrl(u);
+      if (art) chip.style.backgroundImage = 'url("' + String(art).replace(/"/g, '%22') + '")';
       else chip.textContent = icon(u.element);
       queue.appendChild(chip);
       if (index < b.advantageOrder.length - 1) queue.appendChild(el('span', 'advantage-arrow', '›'));
@@ -5534,9 +5539,9 @@
     } catch (e) { /* storage blocked: the test switch just does not stick */ }
     return v && ANIM_SPRITES[v] ? v : null;
   })();
-  // Units whose faint already played, so a re-render holds the last frame
-  // instead of falling over again.
-  var animFainted = {};
+  // When each unit's faint began, so a re-render picks the fall up where it was
+  // (or holds the last frame) instead of dropping the unit again.
+  var animFainted = {}, FAINT_MS = 700;
   // A fresh battle walks the allies in; re-renders inside the window keep walking.
   var animWalkNode = null, animWalkUntil = 0;
 
@@ -5595,6 +5600,9 @@
 
   function renderSpriteLine(host, units, side, b) {
     host.innerHTML = '';
+    if (state.heldPlaces && side === 'ally') {
+      units = units.slice().sort(function (x, y) { return heldPlace(x) - heldPlace(y); });
+    }
     var threat = threatenedNotches(b);
     if (side === 'ally' && state.run.currentNodeId !== animWalkNode) {
       animWalkNode = state.run.currentNodeId;
@@ -5604,9 +5612,12 @@
     units.forEach(function (raw, idx) {
       // While events are playing, HP/shield read from the pre-turn snapshot;
       // each event steps its own targets forward as its effect lands.
-      var u = heldVitals(raw);
+      var u = heldVitals(heldForm(raw));
+      // The foes' telegraphs are already the post-turn ones, so the ring follows
+      // the live notch; only the number under the unit waits for the swap.
       var isThreatened = side === 'ally' && u.alive &&
-        (targeted.indexOf(u.position) >= 0 || threat.sweep);
+        (targeted.indexOf(raw.position) >= 0 || threat.sweep);
+      var place = heldPlace(raw);
       // Encounters are squads of 2–3; the boss/elite its minions escort is badged
       // so the headline foe reads apart from them. Height stays the authored size
       // band below — a leader is already drawn from a later evolution stage.
@@ -5649,13 +5660,13 @@
         body = animSpriteHtml(animSheet);
         sp.classList.add('has-anim');
         if (!u.alive) {
-          if (animFainted[u.id]) sp.classList.add('faint-held');
-          animFainted[u.id] = true;
+          var fallen = Date.now() - (animFainted[u.id] || Date.now());
+          if (fallen >= FAINT_MS) sp.classList.add('faint-held');
+          else sp.style.setProperty('--faint-delay', -fallen + 'ms');
+          animFainted[u.id] = animFainted[u.id] || Date.now();
         } else {
           delete animFainted[u.id];
-          // The winning side cheers; a foe left standing on your victory does not.
-          if (b.phase === (side === 'ally' ? 'WON' : 'LOST')) sp.classList.add('cheering');
-          else if (side === 'ally' && Date.now() < animWalkUntil) {
+          if (side === 'ally' && Date.now() < animWalkUntil) {
             sp.classList.add('walk-in');
             setTimeout(function () { sp.classList.remove('walk-in'); }, animWalkUntil - Date.now());
           }
@@ -5676,6 +5687,10 @@
             ' alt="" draggable="false"></div>'
           : '<div class="sp-art sp-art-fallback"><span>' + icon(u.element) + '</span></div>';
       }
+      // The winning side cheers; a foe left standing on your victory does not.
+      // Not before the last blow has played, though: the state is already won.
+      if (u.alive && !state.vitals && b.phase === (side === 'ally' ? 'WON' : 'LOST')) sp.classList.add('cheering');
+      else if (u.alive) resumeCheer(sp, u.id);
       // Intent lives inside the plate so it can never clip off-screen.
       var intentLine = '';
       if (side === 'enemy' && u.alive && isStunned(u)) {
@@ -5696,7 +5711,7 @@
               esc(rider) + '</div>'
             : '');
       }
-      var notch = side === 'ally' && u.position >= 0 ? '<div class="sp-notch">' + (u.position + 1) + '</div>' : '';
+      var notch = side === 'ally' && place >= 0 ? '<div class="sp-notch">' + (place + 1) + '</div>' : '';
       // Level badge + XP bar for player Siegelings.
       var levelBadge = '';
       var xpLine = '';
@@ -5811,6 +5826,36 @@
     return out;
   }
 
+  /*
+   * The same early arrival applies to who a unit is and where it stands: the
+   * reply already holds the evolved form and the traded notches, so the first
+   * render of a playback would show both before their events ran. Units about to
+   * evolve keep their old look, and the line its old order, until the event that
+   * changes them releases it.
+   */
+  function holdFormsAndPlaces(priorRun, events) {
+    var allies = priorRun && priorRun.battle && priorRun.battle.allies;
+    if (!allies) return;
+    var forms = {}, places = {}, swaps = false;
+    allies.forEach(function (u) { forms[u.id] = u; places[u.id] = u.position; });
+    events.forEach(function (ev) {
+      if (!ev) return;
+      if (ev.type === 'swap') swaps = true;
+      if (ev.type === 'evolve' && forms[ev.targetId]) {
+        state.heldForms = state.heldForms || {};
+        state.heldForms[ev.targetId] = forms[ev.targetId];
+      }
+    });
+    if (swaps) state.heldPlaces = places;
+  }
+  function releaseFormsAndPlaces() { state.heldForms = null; state.heldPlaces = null; }
+  function heldForm(u) { return (state.heldForms && state.heldForms[u.id]) || u; }
+  function heldArtUrl(u) { return heldForm(u).artUrl; }
+  function heldPlace(u) {
+    var p = state.heldPlaces ? state.heldPlaces[u.id] : null;
+    return p != null ? p : u.position;
+  }
+
   /**
    * Repaints one unit's HP/shield in place. A full renderBattle() here would
    * rebuild the sprite DOM and orphan the projectile, aura and float that are
@@ -5853,7 +5898,12 @@
     }
     // The KO pose trails the hurt flash so the unit is seen taking the blow
     // before it drops; impact() does the same for hits it animates itself.
-    if (!v.alive) setTimeout(function () { node.classList.add('dead'); }, 460);
+    if (!v.alive) setTimeout(function () { markFainted(node, id); }, FAINT_DELAY_MS);
+  }
+  var FAINT_DELAY_MS = 460;
+  function markFainted(node, id) {
+    node.classList.add('dead');
+    animFainted[id] = animFainted[id] || Date.now();
   }
 
   /** Steps the held vitals forward to this event's stamped values. */
@@ -5861,6 +5911,9 @@
     if (!state.vitals || !ev || !ev.vitals) return;
     ev.vitals.forEach(function (v) {
       if (!v || !v.id) return;
+      var was = state.vitals[v.id];
+      // Every KO passes through here, whatever dealt it: blow, burn or rider.
+      if (was && was.alive && !v.alive && isFoe(v.id)) setTimeout(cheerTeam, FAINT_DELAY_MS + 60);
       state.vitals[v.id] = { hp: v.hp, maxHp: v.maxHp, shield: v.shield, alive: v.alive };
       repaintVitals(v.id);
     });
@@ -5906,12 +5959,14 @@
    * and its HP change — landed while the orb was still in flight.
    */
   var BOSS_LINE_MS = 1900;
+  var SWAP_MS = 980;
+  var EVOLVE_MS = 2900;
   var EVENT_MIN_MS = {
     hit: 560, burn: 380, poison: 380, wither: 380,
     heal: 360, revive: 480, shield: 340, shieldExpired: 240, buffExpired: 240,
     status: 360, stunned: 360, knightHit: 360,
     round: 620, bossLine: BOSS_LINE_MS, card: 380, enemyAct: 440, ultimate: 560, whiff: 440, loot: 520,
-    swapStart: 420, swap: 460, evolve: 760, cardUpdate: 560,
+    swapStart: 360, swap: SWAP_MS, evolve: EVOLVE_MS, cardUpdate: 560,
     reshuffle: 560, discardHand: 380, apCharge: 500, actionPoints: 380,
     buff: 380, gaugeReady: 380, signature: 620, cardTransform: 420, cursed: 380, rusted: 380, disoriented: 380, insightBlock: 340, shock: 380
   };
@@ -5974,7 +6029,8 @@
           impact(ev.targetId, ev.amount, ev.ko);
           commitVitals(ev);
         });
-        return 720;
+        // A knockout holds a beat longer so the fall and the cheer are seen.
+        return ev.ko ? 1100 : 720;
       // Ticks have no projectile — the element burns around the unit instead,
       // so the HP follows the aura catching rather than leading it.
       case 'burn':
@@ -6046,29 +6102,23 @@
         commitVitalsAfter(ev, 200);
         return 480;
       }
-      // The wind-up: both units spin in place from the moment the move starts
-      // and keep spinning until the swap itself lands, which is the next event.
+      // The wind-up: both units turn to face each other and crouch, and hold it
+      // until the swap itself lands, which is the next event.
       case 'swapStart':
-        holdSprite(ev.aId, 'swap-spin');
-        holdSprite(ev.bId, 'swap-spin');
-        showBanner(nameOf(ev.aId) + ' ⇄ ' + nameOf(ev.bId) + ' trade notches…', 'you');
-        return 460;
+        holdSprite(ev.aId, 'swap-ready');
+        holdSprite(ev.bId, 'swap-ready');
+        faceEachOther(ev.aId, ev.bId);
+        showBanner(nameOf(ev.aId) + ' ⇄ ' + nameOf(ev.bId) + ' trade places!', 'you');
+        return 380;
       case 'swap':
         commitVitals(ev);
-        releaseSprite(ev.aId, 'swap-spin');
-        releaseSprite(ev.bId, 'swap-spin');
-        flashSprite(ev.aId, 'swapping');
-        flashSprite(ev.bId, 'swapping');
-        showBanner(nameOf(ev.aId) + ' ⇄ ' + nameOf(ev.bId) + ' swap notches', 'you');
-        return 550;
-      // Evolution rewrites max HP, so the new bar belongs to the new form —
-      // it lands with the transformation flash, not ahead of the banner.
+        releaseSprite(ev.aId, 'swap-ready');
+        releaseSprite(ev.bId, 'swap-ready');
+        swapPlaces(ev.aId, ev.bId);
+        return SWAP_MS + 40;
       case 'evolve':
-        showBanner('🌟 ' + ev.from + ' evolves into ' + ev.to + '!', 'you', ev.element);
-        flashSprite(ev.targetId, 'evolving');
-        floatText(ev.targetId, '🌟 EVOLVED!', 'status');
-        commitVitalsAfter(ev, 380);
-        return 1000;
+        playEvolution(ev, stage);
+        return reducedMotion() ? 1000 : EVOLVE_MS;
       case 'cardUpdate':
         refreshHandCards(ev.targetId, ev.previewMoves);
         return 950;
@@ -6080,10 +6130,14 @@
       case 'cardTransform':
         floatText(ev.targetId, '✦ ' + ev.to, 'status');
         return 520;
-      case 'gaugeReady':
-        flashSprite(ev.targetId, 'evolving');
-        floatText(ev.targetId, '🌟 Gauge full!', 'status');
-        return 500;
+      case 'gaugeReady': {
+        // A final form's gauge charges its Signature Ultimate instead.
+        var charged = unitById(ev.targetId);
+        flashSprite(ev.targetId, 'advantage-flash');
+        cheerSprite(ev.targetId);
+        floatText(ev.targetId, charged && charged.hasSignature ? '✦ Ultimate ready!' : '🌟 Ready to evolve!', 'status');
+        return 620;
+      }
       case 'discardHand':
         discardHandAnimation();
         return 520;
@@ -6104,6 +6158,7 @@
       case 'apCharge':
         showBanner('Unused AP → +' + ev.amount + ' Ultimate Charge', 'you');
         apChargeAnimation(ev.amount, ev.total);
+        cheerKnightUltimate(ev);
         return 750;
       case 'loot':
         showBanner('📦 ' + ev.name, 'you');
@@ -6141,15 +6196,257 @@
         return 450;
       case 'charge':
         floatKnight('+' + ev.amount + ' ⚡');
+        cheerKnightUltimate(ev);
         return 260;
       default:
         return 60;
     }
   }
 
+  function unitById(id) {
+    var b = state.run && state.run.battle;
+    return b ? (b.allies || []).concat(b.enemies || []).find(function (u) { return u.id === id; }) : null;
+  }
+  function isFoe(id) {
+    var b = state.run && state.run.battle;
+    return !!b && (b.enemies || []).some(function (u) { return u.id === id; });
+  }
+
+  // ---- cheering -----------------------------------------------------------
+  /*
+   * Sprites with a cheer strip play it; static art hops. The end time is kept
+   * per unit because the render that closes a playback rebuilds every node, and
+   * the knockout worth cheering is usually the last thing in it.
+   */
+  var CHEER_MS = 1600, CHEER_REPEAT_MS = 6000;
+  var cheerUntil = {};
+
+  function resumeCheer(node, id) {
+    var left = (cheerUntil[id] || 0) - Date.now();
+    if (left <= 0) return;
+    node.classList.add('cheer-now');
+    setTimeout(function () {
+      if ((cheerUntil[id] || 0) <= Date.now() + 20) node.classList.remove('cheer-now');
+    }, left);
+  }
+  function cheerSprite(id) {
+    var node = spriteOf(id), u = unitById(id);
+    if (!node || !u || node.classList.contains('dead') || isStunned(u) || node.querySelector('.evo-fx')) return;
+    cheerUntil[id] = Date.now() + CHEER_MS;
+    resumeCheer(node, id);
+  }
+  /** Every ally still standing, a beat apart so they read as a crowd. */
+  function cheerTeam() {
+    var b = state.run && state.run.battle;
+    if (!b || document.body.dataset.screen !== 'battleScreen') return;
+    (b.allies || []).forEach(function (u, i) {
+      if (heldVitals(u).alive) setTimeout(function () { cheerSprite(u.id); }, i * 90);
+    });
+  }
+  /** The charge that fills the SiegeKnight's Ultimate gets a cheer from the whole team. */
+  function cheerKnightUltimate(ev) {
+    var k = state.run && state.run.battle && state.run.battle.knight;
+    var cost = (k && k.ultCost) || 20;
+    if (ev.total >= cost && ev.total - ev.amount < cost) cheerTeam();
+  }
+  // While an Ultimate sits unused on your turn, whoever it belongs to keeps
+  // cheering now and then: the Siegeling for its own, the team for the knight's.
+  setInterval(function () {
+    var b = state.run && state.run.battle;
+    if (!b || b.phase !== 'PLAYER_INPUT' || state.busy || document.hidden ||
+        document.body.dataset.screen !== 'battleScreen' ||
+        document.body.classList.contains('siege-drag-active')) return;
+    if (b.knight && b.knight.ultReady) { cheerTeam(); return; }
+    (b.allies || []).forEach(function (u) {
+      if (u.alive && u.hasSignature && u.evoReady) cheerSprite(u.id);
+    });
+  }, CHEER_REPEAT_MS);
+
+  // ---- trading places -----------------------------------------------------
+  /** Art is drawn facing right, so whichever unit has to go left is mirrored. */
+  function faceEachOther(aId, bId) {
+    var a = spriteOf(aId), b = spriteOf(bId);
+    if (!a || !b) return;
+    var aFirst = a.getBoundingClientRect().left < b.getBoundingClientRect().left;
+    (aFirst ? b : a).classList.add('face-left');
+  }
+
+  /**
+   * The two units run past each other to their new notches. The nodes trade
+   * places first and are then animated from where they stood, so the line's real
+   * layout is right from the start and nothing jumps when the run ends.
+   */
+  function swapPlaces(aId, bId) {
+    var a = spriteOf(aId), b = spriteOf(bId), places = state.heldPlaces;
+    if (!a || !b || !places) return;
+    var aFrom = a.getBoundingClientRect(), bFrom = b.getBoundingClientRect();
+    var p = places[aId]; places[aId] = places[bId]; places[bId] = p;
+    [[a, aId], [b, bId]].forEach(function (pair) {
+      var notch = pair[0].querySelector('.sp-notch');
+      if (notch) notch.textContent = places[pair[1]] + 1;
+    });
+    var mark = document.createComment('');
+    a.parentNode.replaceChild(mark, a);
+    b.parentNode.replaceChild(a, b);
+    mark.parentNode.replaceChild(b, mark);
+    if (reducedMotion()) {
+      a.classList.remove('face-left'); b.classList.remove('face-left');
+      return;
+    }
+    runToPlace(a, aFrom, true);
+    runToPlace(b, bFrom, false);
+  }
+
+  /** One runner: the mover passes in front (lower, larger), its partner behind. */
+  function runToPlace(node, from, front) {
+    var to = node.getBoundingClientRect();
+    var dx = from.left + from.width / 2 - to.left - to.width / 2, dy = from.bottom - to.bottom;
+    var midY = dy / 2 + (front ? 12 : -12);
+    node.classList.toggle('face-left', dx > 0);
+    node.classList.add('swapping');
+    node.style.zIndex = front ? 4 : 2;
+    var ms = SWAP_MS - 200;
+    var run = node.animate([
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)' },
+      { transform: 'translate(' + dx / 2 + 'px,' + midY + 'px) scale(' + (front ? 1.08 : 0.92) + ')' },
+      { transform: 'none' }
+    ], { duration: ms, easing: 'ease-in-out' });
+    for (var i = 1; i < 5; i++) setTimeout(function () { dustPuff(node); }, i * ms / 6);
+    run.onfinish = run.oncancel = function () {
+      node.classList.remove('swapping', 'face-left');
+      node.classList.add('swap-land');
+      node.style.zIndex = '';
+      dustPuff(node);
+      setTimeout(function () { node.classList.remove('swap-land'); }, 260);
+    };
+  }
+
+  /** A puff of dust left on the ground where the unit's feet are right now. */
+  function dustPuff(node) {
+    var shadow = node.querySelector('.sp-shadow'), stage = $('battleStage');
+    if (!shadow || !stage || !node.isConnected) return;
+    var s = shadow.getBoundingClientRect(), g = stage.getBoundingClientRect();
+    var puff = el('i', 'sp-dust');
+    puff.style.left = (s.left + s.width / 2 - g.left) + 'px';
+    puff.style.top = (s.top + s.height / 2 - g.top) + 'px';
+    stage.appendChild(puff);
+    setTimeout(function () { puff.remove(); }, 520);
+  }
+
+  // ---- evolution ----------------------------------------------------------
+  /*
+   * Four beats: the old form gathers energy and whites out; its silhouette
+   * flickers into the new one's; a burst of light; the new form steps out and the
+   * team cheers. Whiteouts are filtered copies of the art faded over it, so the
+   * art itself never animates a filter (that is slow on iPhones).
+   */
+  var EVO_MORPH_AT = 1000, EVO_BURST_AT = 1750;
+
+  function revealForm(ev) {
+    var b = state.run && state.run.battle;
+    if (state.heldForms) delete state.heldForms[ev.targetId];
+    commitVitals(ev);
+    if (!b) return;
+    renderSpeedTrack(b);
+    renderSpriteLine($('allyRow'), b.allies, 'ally', b);
+  }
+
+  /** A white cut-out of a sprite's art, standing in `node` with its feet on the same ground. */
+  function evoSilhouette(from, node, cls) {
+    var art = from.art, home = node.querySelector(':scope > .sp-art');
+    var wrap = el('div', from.cls + ' evo-sil ' + cls);
+    if (from.size) wrap.dataset.size = from.size;
+    wrap.style.left = (home.offsetLeft + home.offsetWidth / 2 - from.w / 2) + 'px';
+    wrap.style.top = (home.offsetTop + home.offsetHeight - from.h) + 'px';
+    wrap.style.width = from.w + 'px';
+    wrap.style.height = from.h + 'px';
+    var copy = art.cloneNode(true);
+    copy.style.height = from.h + 'px';
+    wrap.appendChild(copy);
+    node.appendChild(wrap);
+    return wrap;
+  }
+  function evoArtOf(node) {
+    var art = node.querySelector(':scope > .sp-art');
+    return { art: art, w: art.offsetWidth, h: art.offsetHeight, size: node.dataset.size,
+      cls: 'sprite ally' + (node.classList.contains('has-anim') ? ' has-anim' : '') };
+  }
+
+  /** The light around the unit: ground ring and beam, motes drawn in, then rays and sparks out. */
+  function evoFx(node, element, phase) {
+    var fx = el('div', 'evo-fx evo-' + phase), parts = '', i, n;
+    fx.style.setProperty('--evo', elColor(element));
+    var art = node.querySelector(':scope > .sp-art');
+    fx.style.top = art.offsetTop + 'px';
+    fx.style.height = art.offsetHeight + 'px';
+    if (phase === 'charge') {
+      parts = '<i class="evo-ring"></i><i class="evo-beam"></i>';
+      for (i = 0, n = 14; i < n; i++) {
+        var a = (i / n) * Math.PI * 2 + Math.random() * 0.4, d = 62 + Math.random() * 34;
+        parts += '<i class="evo-mote" style="--x:' + (Math.cos(a) * d).toFixed(0) + 'px;--y:' +
+          (Math.sin(a) * d).toFixed(0) + 'px;animation-delay:' + (i * 65) + 'ms"></i>';
+      }
+    } else {
+      parts = '<i class="evo-rays"></i><i class="evo-flash"></i><i class="evo-wave"></i><i class="evo-wave late"></i>';
+      for (i = 0, n = 16; i < n; i++) {
+        var b = (i / n) * Math.PI * 2, e = 70 + Math.random() * 50;
+        parts += '<i class="evo-spark" style="--x:' + (Math.cos(b) * e).toFixed(0) + 'px;--y:' +
+          (Math.sin(b) * e - 14).toFixed(0) + 'px"></i>';
+      }
+    }
+    fx.innerHTML = parts;
+    node.appendChild(fx);
+    return fx;
+  }
+
+  function playEvolution(ev, stage) {
+    var node = spriteOf(ev.targetId);
+    var done = '🌟 ' + ev.from + ' evolved into ' + ev.to + '!';
+    if (reducedMotion() || !node || !stage) {
+      revealForm(ev);
+      showBanner(done, 'you', ev.element);
+      cheerTeam();
+      return;
+    }
+    // Entering a battle mid-evolution there is no old form on screen to change from.
+    showBanner('🌟 ' + ev.from + ' is evolving…', 'you', ev.element);
+    stage.classList.add('evo-focus');
+    node.classList.add('evo-star', 'evo-gather');
+    evoFx(node, ev.element, 'charge');
+    evoSilhouette(evoArtOf(node), node, 'evo-whiteout');
+    var fresh = null;
+    setTimeout(function () {
+      var old = node.isConnected ? evoArtOf(node) : null;
+      revealForm(ev);
+      fresh = spriteOf(ev.targetId);
+      if (!fresh) return;
+      fresh.classList.add('evo-star', 'evo-hidden');
+      evoFx(fresh, ev.element, 'charge').classList.add('evo-sustain');
+      if (old) evoSilhouette(old, fresh, 'evo-flicker-old');
+      evoSilhouette(evoArtOf(fresh), fresh, 'evo-flicker-new');
+    }, EVO_MORPH_AT);
+    setTimeout(function () {
+      stage.classList.remove('evo-focus');
+      if (!fresh || !fresh.isConnected) return;
+      Array.prototype.forEach.call(fresh.querySelectorAll('.evo-fx, .evo-sil'), function (n) { n.remove(); });
+      fresh.classList.remove('evo-hidden');
+      fresh.classList.add('evo-reveal');
+      evoSilhouette(evoArtOf(fresh), fresh, 'evo-fade');
+      var fx = evoFx(fresh, ev.element, 'burst');
+      showBanner(done, 'you', ev.element);
+      setTimeout(function () {
+        fresh.classList.remove('evo-star', 'evo-reveal');
+        fx.remove();
+        Array.prototype.forEach.call(fresh.querySelectorAll('.evo-sil'), function (n) { n.remove(); });
+        cheerTeam();
+      }, 850);
+    }, EVO_BURST_AT);
+  }
+
   function nameOf(id) {
     var b = state.run && state.run.battle;
     if (!b) return '';
+    if (state.heldForms && state.heldForms[id]) return state.heldForms[id].name;
     var all = (b.allies || []).concat(b.enemies || []);
     for (var i = 0; i < all.length; i++) { if (all[i].id === id) return all[i].name; }
     if (b.knight && b.knight.id === id) return b.knight.name;
@@ -6276,7 +6573,7 @@
     var node = spriteOf(targetId);
     if (node) {
       node.classList.add('hurt');
-      setTimeout(function () { node.classList.remove('hurt'); if (ko) { node.classList.add('dead'); animFainted[targetId] = true; } }, 480);
+      setTimeout(function () { node.classList.remove('hurt'); if (ko) markFainted(node, targetId); }, 480);
       floatText(targetId, '-' + amount, 'dmg');
     } else if (state.run && state.run.battle && state.run.battle.knight && state.run.battle.knight.id === targetId) {
       floatKnight('-' + amount);

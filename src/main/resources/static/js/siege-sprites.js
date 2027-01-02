@@ -53,7 +53,7 @@
       frames: { idle: 8, walk: 8, attack: 6, cheer: 5, hurt: 4, fainted: 4 } },
     firsky: { dir: '/img/sprites/firsky/firsky-', w: 226, h: 159, fit: 0.925, base: 0.06, bulk: 0.7,
       frames: { idle: 8, walk: 8, attack: 7, cheer: 5, hurt: 4, fainted: 7 } },
-    pylord: { dir: '/img/sprites/pylord/pylord-', w: 254, h: 212, fit: 0.894, base: 0.053, bulk: 0.73,
+    pylord: { dir: '/img/sprites/pylord/pylord-v2-', w: 254, h: 212, fit: 0.894, base: 0.053, bulk: 0.73,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 5, hurt: 4, fainted: 4 } },
     hotty: { dir: '/img/sprites/hotty/hotty-', w: 214, h: 181, fit: 0.867, base: 0.039, bulk: 0.64,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },

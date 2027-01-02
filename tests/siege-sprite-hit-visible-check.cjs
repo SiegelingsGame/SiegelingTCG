@@ -127,7 +127,7 @@ AFTER.battle.events = [
 
   // Once the strips are in, the unit that was already on the field gets them.
   await page.waitForTimeout(LATE_MS);
-  for (const [cls, pose] of [['hurt', 'hurt'], ['firing', 'attack'], ['dead', 'fainted'], ['healed', 'cheer'], ['swap-spin', 'walk']]) {
+  for (const [cls, pose] of [['hurt', 'hurt'], ['firing', 'attack'], ['dead', 'fainted'], ['healed', 'cheer'], ['swapping', 'walk']]) {
     const r = await page.evaluate(cls => {
       const n = document.querySelector('.sprite[data-id="a2"]');
       n.classList.add(cls);

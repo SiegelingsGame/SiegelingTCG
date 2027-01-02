@@ -1239,14 +1239,32 @@ body[data-battle-node="BOSS"] .battle-stage::before{
 .sprite.acting .sp-art{animation:lunge .5s ease-in-out;}
 .sprite.advantage-flash .sp-art{filter:drop-shadow(0 0 22px rgba(255,208,102,1)) brightness(1.2);}
 @keyframes lunge{35%{transform:translateY(6px) scale(1.06);}65%{transform:translateY(-4px) scale(1.02);}}
-/* Swap wind-up: both units spin in place from the moment the move starts and
-   keep spinning until the swap lands (the server telegraphs it with swapStart),
-   then swapflip carries them across. The idle bob is suspended for the spin so
-   the two animations cannot fight over the same transform. */
-.sprite.swap-spin .sp-art{animation:swapspin .55s linear infinite;}
-@keyframes swapspin{to{transform:rotateY(360deg);}}
-.sprite.swapping .sp-art{animation:swapflip .5s ease-in-out;}
-@keyframes swapflip{50%{transform:translateY(-14px) scaleX(-1);}}
+/* Trading places: swapStart has both units face each other and crouch, then
+   adventure.js (swapPlaces) runs the whole .sprite across while the art trots.
+   The plates fade for the crossing so two of them never sit on each other. */
+.sprite .sp-plate{transition:opacity .18s;}
+.sprite.swap-ready .sp-art,
+.sprite.has-anim.swap-ready .sp-anim-wrap{animation:swapcrouch .38s ease-out forwards; transform-origin:50% 100%;}
+@keyframes swapcrouch{45%{transform:scale(1.05,.92);}100%{transform:scale(1.1,.84);}}
+.sprite.swapping .sp-art{animation:swaptrot .26s ease-in-out infinite;}
+@keyframes swaptrot{50%{transform:translateY(-9px) rotate(3deg);}}
+.sprite.swapping .sp-plate{opacity:.25;}
+.sprite.face-left .sp-art img{transform:scaleX(-1);}
+.sprite.face-left.has-anim .sp-anim{transform:translateX(-50%) scaleX(-1);}
+.sprite.swap-land .sp-art,
+.sprite.has-anim.swap-land .sp-anim-wrap{animation:swapland .26s ease-out; transform-origin:50% 100%;}
+@keyframes swapland{0%{transform:scale(1.12,.84);}60%{transform:scale(.97,1.05);}100%{transform:none;}}
+.sp-dust{position:absolute; width:26px; height:13px; margin:-9px 0 0 -13px; border-radius:50%; z-index:1; pointer-events:none;
+  background:radial-gradient(ellipse, rgba(226,214,196,.75), rgba(226,214,196,0) 70%); animation:spdust .5s ease-out forwards;}
+@keyframes spdust{from{transform:scale(.4); opacity:.9;}to{transform:translateY(-10px) scale(1.7); opacity:0;}}
+/* Cheering art without a cheer strip: two hops and a wiggle. */
+.sprite.cheer-now .sp-art,
+.sprite.cheering .sp-art{animation:cheerhop .8s ease-in-out infinite; transform-origin:50% 100%;}
+@keyframes cheerhop{
+  0%,100%{transform:none;} 10%{transform:scale(1.07,.9);}
+  30%{transform:translateY(-15px) rotate(-5deg) scale(.97,1.05);} 50%{transform:scale(1.07,.9);}
+  70%{transform:translateY(-15px) rotate(5deg) scale(.97,1.05);} 88%{transform:scale(1.05,.94);}
+}
 .sprite.evolving .sp-art{animation:evolveburst .9s ease-in-out; filter:drop-shadow(0 0 22px rgba(255,208,102,1)) brightness(1.6);}
 
 /* Animated frame-strip sprites (adventure.js ANIM_SPRITES). Each pose is one
@@ -1285,13 +1303,13 @@ body[data-battle-node="BOSS"] .battle-stage::before{
 @keyframes sa-attack{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
 @keyframes sa-hurt{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
 @keyframes sa-faint{from{transform:translateX(0);} to{transform:translateX(calc(-100% + 100% / var(--n)));}}
-.sprite.has-anim.walk-in .sp-anim-wrap,
-.sprite.has-anim.swapping .sp-anim-wrap{animation:sa-walkin 1.2s ease-out;}
+.sprite.has-anim.walk-in .sp-anim-wrap{animation:sa-walkin 1.2s ease-out;}
 @keyframes sa-walkin{from{transform:translateX(-46px);} to{transform:translateX(0);}}
 .sprite.has-anim.walk-in .sp-anim-strip,
 .sprite.has-anim.swapping .sp-anim-strip,
-.sprite.has-anim.swap-spin .sp-anim-strip{--n:var(--sa-walk-n, var(--sa-idle-n)); background-image:var(--sa-walk, var(--sa-idle)); animation-name:sa-walk; animation-duration:.7s;}
-.sprite.has-anim.swap-spin .sp-anim-wrap{animation:none;}
+.sprite.has-anim.swap-ready .sp-anim-strip{--n:var(--sa-walk-n, var(--sa-idle-n)); background-image:var(--sa-walk, var(--sa-idle)); animation-name:sa-walk; animation-duration:.7s;}
+.sprite.has-anim.swapping .sp-anim-strip{animation-duration:.45s;}
+.sprite.has-anim.cheer-now .sp-anim-strip,
 .sprite.has-anim.cheering .sp-anim-strip,
 .sprite.has-anim.healed .sp-anim-strip,
 .sprite.has-anim.evolving .sp-anim-strip{--n:var(--sa-cheer-n, var(--sa-idle-n)); background-image:var(--sa-cheer, var(--sa-idle)); animation-name:sa-cheer; animation-duration:.8s;}
@@ -1307,7 +1325,7 @@ body[data-battle-node="BOSS"] .battle-stage::before{
 /* The faint is the animation, so the static-art tilt and heavy fade are dropped. */
 .sprite.has-anim.dead{opacity:.7;}
 .sprite.has-anim.dead .sp-anim-wrap{transform:none; filter:grayscale(.55) brightness(.8);}
-.sprite.has-anim.dead .sp-anim-strip{--n:var(--sa-fainted-n, var(--sa-idle-n)); background-image:var(--sa-fainted, var(--sa-idle)); animation-name:sa-faint; animation-duration:.7s;}
+.sprite.has-anim.dead .sp-anim-strip{--n:var(--sa-fainted-n, var(--sa-idle-n)); background-image:var(--sa-fainted, var(--sa-idle)); animation-name:sa-faint; animation-duration:.7s; animation-delay:var(--faint-delay,0s);}
 .sprite.has-anim.dead.faint-held .sp-anim-strip{animation:none;}
 @media (prefers-reduced-motion: reduce){
   .sprite.has-anim .sp-anim-strip,
@@ -1354,6 +1372,62 @@ body[data-battle-node="BOSS"] .battle-stage::before{
   35%{opacity:.7; transform:scale(1) rotate(0);}
   100%{opacity:0; transform:scale(1.15) rotate(6deg);}
 }
+/* Evolution (adventure.js playEvolution). .evo-sil is a white copy of the art
+   laid over it and only ever faded; .evo-fx is the light, centred on the art,
+   in the element's colour (--evo). Everyone else steps back into shadow. */
+.battle-stage .sprite{transition:opacity .3s;}
+.battle-stage.evo-focus .sprite:not(.evo-star):not(.evo-sil){opacity:.3;}
+.sprite.evo-star{z-index:6;}
+.sprite.evo-gather > .sp-art,
+.sprite.has-anim.evo-gather > .sp-anim-wrap{animation:evoshake .12s linear infinite;}
+@keyframes evoshake{25%{transform:translateX(-1.5px);}75%{transform:translateX(1.5px);}}
+.sprite.evo-hidden > .sp-art, .sprite.evo-hidden > .sp-plate{opacity:0;}
+.sprite.evo-reveal > .sp-art,
+.sprite.has-anim.evo-reveal > .sp-anim-wrap{animation:evopop .6s cubic-bezier(.2,1.4,.4,1); transform-origin:50% 100%;}
+.battle-stage .evo-sil{position:absolute; max-width:none; z-index:3; pointer-events:none; opacity:0;
+  transform-origin:50% 100%; filter:brightness(0) invert(1);}
+.evo-sil .sp-art{width:100%; animation:none; filter:none;}
+.battle-stage .evo-whiteout{animation:evowhite 1s ease-in forwards;}
+@keyframes evowhite{0%,15%{opacity:0;}100%{opacity:1;}}
+/* Opposite halves of one cycle: exactly one of the two outlines shows. */
+.battle-stage .evo-flicker-old{animation:evoold .75s steps(1,end) forwards;}
+.battle-stage .evo-flicker-new{animation:evonew .75s steps(1,end) forwards;}
+@keyframes evoold{0%{opacity:1;}32%{opacity:0;}60%{opacity:1;}78%,100%{opacity:0;}}
+@keyframes evonew{0%{opacity:0;}32%{opacity:1;}60%{opacity:0;}78%,100%{opacity:1;}}
+.battle-stage .evo-fade{animation:evofade .5s ease-out forwards, evopop .6s cubic-bezier(.2,1.4,.4,1);}
+@keyframes evofade{from{opacity:1;}to{opacity:0;}}
+@keyframes evopop{0%{transform:scale(.8);}55%{transform:scale(1.14);}100%{transform:none;}}
+.evo-fx{position:absolute; left:0; right:0; z-index:2; pointer-events:none;}
+.evo-fx i{position:absolute; left:50%; top:50%; opacity:0;}
+.evo-fx .evo-ring{top:100%; width:130px; height:38px; margin:-19px 0 0 -65px; border-radius:50%;
+  border:3px solid var(--evo); box-shadow:0 0 16px var(--evo), inset 0 0 14px var(--evo); animation:evoring 1s ease-out forwards;}
+@keyframes evoring{from{opacity:0; transform:scale(1.7);}to{opacity:1; transform:scale(1);}}
+.evo-fx .evo-beam{top:auto; bottom:0; width:96px; height:190%; margin-left:-48px; transform-origin:50% 100%;
+  background:linear-gradient(to top, color-mix(in srgb, var(--evo) 75%, #fff), color-mix(in srgb, var(--evo) 45%, transparent) 55%, transparent);
+  -webkit-mask-image:linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  mask-image:linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  animation:evobeam 1s ease-in forwards;}
+@keyframes evobeam{from{opacity:0; transform:scale(.2,.3);}to{opacity:.8; transform:none;}}
+.evo-fx .evo-mote{width:7px; height:7px; margin:-3px; border-radius:50%; background:#fff; box-shadow:0 0 9px 3px var(--evo);
+  animation:evomote .6s ease-in infinite;}
+@keyframes evomote{from{opacity:0; transform:translate(var(--x),var(--y));}30%{opacity:1;}to{opacity:.2; transform:scale(.4);}}
+.evo-sustain .evo-ring, .evo-sustain .evo-beam{animation-duration:.01s;}
+.evo-fx .evo-flash{width:210px; height:210px; margin:-105px; border-radius:50%;
+  background:radial-gradient(circle, #fff 12%, color-mix(in srgb, var(--evo) 70%, #fff) 34%, transparent 68%); animation:evoflash .55s ease-out forwards;}
+@keyframes evoflash{0%{opacity:1; transform:scale(.3);}100%{opacity:0; transform:scale(1.25);}}
+.evo-fx .evo-wave{top:100%; width:200px; height:60px; margin:-30px 0 0 -100px; border-radius:50%; border:4px solid #fff;
+  box-shadow:0 0 18px var(--evo); animation:evowave .6s ease-out forwards;}
+.evo-fx .evo-wave.late{border-color:var(--evo); animation-delay:.14s;}
+@keyframes evowave{from{opacity:1; transform:scale(.2);}to{opacity:0; transform:scale(1.5);}}
+.evo-fx .evo-rays{width:240px; height:240px; margin:-120px; border-radius:50%;
+  background:repeating-conic-gradient(color-mix(in srgb, var(--evo) 60%, #fff) 0 8deg, transparent 8deg 30deg);
+  -webkit-mask-image:radial-gradient(circle, #000 10%, transparent 68%); mask-image:radial-gradient(circle, #000 10%, transparent 68%);
+  animation:evorays .85s ease-out forwards;}
+@keyframes evorays{0%{opacity:0; transform:scale(.4);}25%{opacity:.8;}100%{opacity:0; transform:scale(1.15) rotate(38deg);}}
+.evo-fx .evo-spark{width:8px; height:8px; margin:-4px; background:#fff; box-shadow:0 0 9px 2px var(--evo);
+  animation:evospark .8s cubic-bezier(.1,.7,.3,1) forwards;}
+@keyframes evospark{0%{opacity:1; transform:rotate(45deg);}60%{opacity:1;}100%{opacity:0; transform:translate(var(--x),var(--y)) rotate(135deg) scale(.3);}}
+
 /* Gain aura (heal / attack / shield / speed) — a separate effect from the
    status ring above, not a recolour of it. No border: a ring reads as an
    arrival, and a gain is the unit itself lighting up. Colour comes in as
@@ -1404,9 +1478,9 @@ body[data-battle-node="BOSS"] .battle-stage::before{
 /* Speed is the one gain that is about motion, so its motes climb faster. */
 .sp-gain-spd .sp-gain-mote{animation-duration:.58s;}
 @media (prefers-reduced-motion: reduce){
-  /* A continuous spin is the one animation here that runs until an event stops
-     it, so slow it to a pulse-free crawl rather than leaving it whirling. */
-  .sprite.swap-spin .sp-art{animation-duration:1.6s;}
+  .sprite.swap-ready .sp-art,
+  .sprite.cheer-now .sp-art,
+  .sprite.cheering .sp-art{animation:none;}
   .sp-aura .sp-aura-ring{animation-duration:.3s;}
   .sp-gain .sp-gain-mote{display:none;}
   .sp-gain .sp-gain-glow,
