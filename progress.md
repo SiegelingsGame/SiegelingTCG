@@ -9485,6 +9485,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Glowbear, Ragguette and Spookweed Siege sheets
+
+Three Common cards get full six-pose sprite sets (`static/img/sprites/<key>/`, layouts in `tools/sprites/layouts/`), registered in `siege-sprites.js` with measured `bulk`; `siege-sprites.js?v=26` on all eight pages. Two cuts needed hand-set bounds: Glowbear's second flying sun and Spookweed's last leaf are drawn beside the previous pose and had landed in its frame. Keying the red ground also ate about 2,800 brown pixels inside Spookweed's trunk; enclosed patches where the source never reached the ground colour were given back before slicing (Ragguette 159, Glowbear 19).
+
+Verified: `node --check`; contact sheets of all 48 frames each reviewed; a real local Siege battle at 390x844 with `?spriteTest=` for each sheet. The unmodified battle also ran at 1920x1080 with the new script; 0 page errors and 0 failed sprite requests at both sizes. Not checked: the three sheets at desktop size, the three as their own cards (they are not in the starter roster), or attack and fainted poses in play.
+
 ## January 2, 2027 — One small find in every home (Campaign)
 
 Homes had a resident and nothing to do. Every home on a town's blocks and in a hamlet now has one thing to search (a chest, dresser, shelves, tool rack or bin, whichever its furniture plan holds) that pays once per run. It rides the cave-chest path end to end: the room adds a `cave-chest` actor with `chestId` `<room>-find` (`campaign-rooms.js` `houseRoom`), the button reads "Look", and `/api/campaign/cave/loot` pays it. On the server `CampaignPlaces.homeFind` works the reward out from the room id, so no table lists the houses: 2 to 6 gold in most homes, a common item (Vital Seed, Oak Charm, Swift Feather) in about one in six, deliberately under a cave chest because there are so many doors. The server still requires Bob to be standing in that home and refuses a second take. Also confirmed against the live card art that the orange robot sheet is Clangbro; no change needed. Versions: `campaign-rooms.js?v=18`, `campaign-world3d.js?v=80`.
