@@ -9485,6 +9485,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Tortank (Breaker) Siege sheet
+
+One more painted 8x6 sheet cut and registered in `siege-sprites.js` (116 sheets now): Tortank (Breaker), card id `new-siegling-4`, sheet key `tortankbreaker`. `siege-sprites.js?v=25` on its eight pages.
+
+Verified: `node --check`; six eight-frame strips on disk with a measured `bulk`; cut frames looked over in a contact sheet and matched to the card art. Local app, real Classic Siege battle at 390x844 and 1920x1080 through `?spriteTest=`: eight cells wide, 0 page errors, no failed sprite requests. Not checked: fielded as its own card, attack and fainted in play, hub and campaign.
+
 ## January 2, 2027 — Twelve more Siege sheets, and Steamy's sheet corrected
 
 Twelve more painted 8x6 sheets cut and registered in `siege-sprites.js` (115 sheets now): Zappy, Steamy, Slimy, Umbry, Glowy, Thinky, Prantis, Livingwood, Toxsleaf, Patience, Mors and Cosmosis (card id and sheet key `cosmicoracle`). Correction: the orange robot registered as Steamy earlier today was the wrong card. Steamy's art is the copper one-eyed diver, which arrived in this batch. The robot's files moved to `img/sprites/clangbro/` and the card map points `'Clangbro'` at it; that match is a guess, because Clangbro has no card art to compare against and it is the only metal card left without a sheet. Nothing had shipped under the old Steamy file names. Slimy arrived on red and Prantis, Livingwood and Toxsleaf on blue; those were keyed on their own ground colour. `siege-sprites.js?v=24` on its eight pages.
