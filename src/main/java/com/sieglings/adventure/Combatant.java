@@ -35,6 +35,8 @@ class Combatant {
     private int shieldExpiryRound;
     private int speed;                // base speed before status modifiers
     private int baseSpeed;
+    /** Campaign levels (not the in-run ones below); it stays with the Siegeling when it evolves mid-battle. */
+    private SieglingGrowth growth = SieglingGrowth.NONE;
     /**
      * Battle-long flat damage bonus: the Knight's ATTACK leadership passive and
      * carried ATTACK items, which are loadout rather than plays. Card-granted
@@ -160,6 +162,8 @@ class Combatant {
     int getSpeed() { return speed; }
     void setSpeed(int speed) { this.speed = Math.max(0, speed); }
     int getBaseSpeed() { return baseSpeed; }
+    SieglingGrowth getGrowth() { return growth; }
+    void setGrowth(SieglingGrowth growth) { this.growth = growth; }
     void setBaseSpeed(int baseSpeed) { this.baseSpeed = Math.max(1, baseSpeed); }
     /** Total attack bonus in play: the battle-long loadout bonus plus every live timed buff. */
     int getAttackBuff() { return Math.max(0, attackBuff + timedBonus(BuffStat.ATTACK)); }
@@ -254,6 +258,7 @@ class Combatant {
         if (src == null) return;
         this.level = src.getLevel();
         this.xp = src.getXp();
+        this.growth = src.getGrowth();
     }
 
     /**

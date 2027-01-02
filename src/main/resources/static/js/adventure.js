@@ -3279,7 +3279,6 @@
             encounter: results && results.encounter,
             outcome: battle.phase === 'WON' ? 'WIN' : 'LOSS',
             summary: results && results.summary,
-            companion: results && results.companion,
             stats: [
               ['Rounds', battle.roundNumber],
               ['Foes defeated', (battle.enemies || []).filter(function (foe) { return !foe.alive; }).length],

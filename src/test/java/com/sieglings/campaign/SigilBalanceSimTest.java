@@ -32,7 +32,7 @@ import java.util.Set;
 /**
  * Balance harness for the four Act 1 Legendary (Sigil) fights, not a regression test: it plays each Legendary many
  * times with parties of 1..5 and prints win rates and turns. Off by default because it takes minutes. Run with
- * {@code ./mvnw -q test -Dtest=SigilBalanceSimTest -Dsigil.sim=true [-Dsigil.trials=40] [-Dsigil.level=4]}.
+ * {@code ./mvnw -q test -Dtest=SigilBalanceSimTest -Dsigil.sim=true [-Dsigil.trials=40] [-Dsigil.level=4] [-Dsigil.monLevel=1]}.
  *
  * The player is a simple bot: it keeps its opening hand, places any Siegeling it can, tries each Strategy once a
  * turn, and in battle uses the move the enemy AI would pick, aimed at the weakest foe. A human who plans links,
@@ -125,6 +125,8 @@ class SigilBalanceSimTest {
             if (!party.contains(id)) party.add(id);
         }
         for (String id : party) if (!run.roster.contains(id)) run.roster.add(id);
+        int monLevel = Integer.getInteger("sigil.monLevel", 1);
+        for (String id : party) run.siegelingXp.put(id, CampaignLevels.xpAt(monLevel));
         run.area = landId;
         run.currentLandId = landId;
         run.interior = null;

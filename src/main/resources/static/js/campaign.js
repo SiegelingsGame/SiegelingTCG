@@ -616,7 +616,7 @@
       : 'Challenge ' + op.knight + ' in ' + op.landName + '.';
   }
   function openingRallied(run, op) {
-    return (run.rosterCards || []).filter(function (c) { return c.id !== run.starterId && String(c.element || '').toUpperCase() === op.element; }).length;
+    return (run.rosterCards || []).filter(function (c) { return c.id !== run.starterFormId && String(c.element || '').toUpperCase() === op.element; }).length;
   }
 
   // Campaign duels use the Battle Table. Roaming encounters use Siege.
@@ -2549,6 +2549,9 @@
       var c = rosterCard(id.slice(4));
       title.textContent = c ? c.name : 'Siegeling'; eyebrow.textContent = 'Siegeling';
       html = siegelingDetail(run, c);
+    } else if (id.indexOf('evolve:') === 0) {
+      title.textContent = 'Evolve'; eyebrow.textContent = 'For good';
+      html = evolvePanel(run, rosterCard(id.slice(7)));
     } else if (id === 'codex') {
       title.textContent = 'CoDex'; eyebrow.textContent = 'Every Siegeling';
       html = '<p class="cm-muted cm-center-pad">Opening the CoDex…</p>';
@@ -2594,14 +2597,14 @@
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
   function linqTile(run, c, tap, extra) {
-    var held = itemDef((run.equipped || {})[c.id]), tags = [];
+    var held = itemDef((run.equipped || {})[c.id]), tags = [], level = c.leveling && c.leveling.level;
     if ((run.arenaPreset || []).indexOf(c.id) >= 0) tags.push('Arena');
     if ((run.siegeSquad || []).indexOf(c.id) >= 0) tags.push('Squad');
     return '<div class="cm-linq-mon" style="--cm-el-c:' + elColor(c.element) + '"><button type="button" class="cm-linq-open" ' + tap +
-      ' aria-label="' + esc([c.name].concat(tags, held ? 'holds ' + held.name : []).join(', ')) + '">' +
+      ' aria-label="' + esc([c.name].concat(level ? 'level ' + level : [], tags, held ? 'holds ' + held.name : []).join(', ')) + '">' +
       '<span class="cm-fig">' + figureHtml(c, 240, true) + '</span><b>' + esc(c.name) + '</b>' +
       '<img class="cm-linq-el" src="' + elementIcon(c.element) + '" alt="">' +
-      '<i>' + tags.map(function (t) { return LINQ_MARKS[t]; }).join(' ') + (held ? ' ' + esc(held.icon) : '') + '</i></button>' + (extra || '') + '</div>';
+      '<i>' + (level ? '<em>Lv ' + level + '</em> ' : '') + tags.map(function (t) { return LINQ_MARKS[t]; }).join(' ') + (held ? ' ' + esc(held.icon) : '') + '</i></button>' + (extra || '') + '</div>';
   }
 
   function linqPanel(run) {
@@ -2769,6 +2772,66 @@
     }).join('') + '</div>';
   }
 
+  /** Bond hearts and, once Bob has bonded with it after a battle, its nature (CampaignBonds). */
+  function bondHtml(c) {
+    var b = c.bond;
+    if (!b) return '';
+    var hearts = '';
+    for (var i = 0; i < b.maxHearts; i++) hearts += '<i' + (i < b.hearts ? ' class="is-on"' : '') + '>\u2665</i>';
+    return '<h3 class="cm-menu-h">Bond</h3><div class="cm-bond"><span class="cm-bond-hearts" role="img" aria-label="' + b.hearts + ' of ' +
+      b.maxHearts + ' hearts">' + hearts + '</span>' + (b.health ? '<span class="cm-chip is-gold">+' + b.health + ' Health</span>' : '') + '</div>' +
+      '<p class="cm-muted">' + (c.nature ? '<b>' + esc(c.nature.label) + '.</b> ' + esc(c.nature.summary)
+        : 'Nature unknown. Bond with it after a battle to find out.') +
+      (b.nextHealthHeart ? ' Heart ' + b.nextHealthHeart + ' gives +1 Health.' : '') + '</p>';
+  }
+
+  function levelHtml(c) {
+    var l = c.leveling, next = c.evolvesTo;
+    if (!l) return '';
+    var top = l.level >= l.max, pct = top ? 100 : Math.round(100 * l.xp / l.toNext);
+    var html = '<h3 class="cm-menu-h">Level</h3><div class="cm-level"><b>Lv ' + l.level + '</b><span class="cm-xpbar"><i style="width:' + pct +
+      '%"></i></span><small>' + (top ? 'Max level' : l.xp + ' / ' + l.toNext + ' XP') + '</small></div>' +
+      '<p class="cm-muted">' + esc(l.build) + (l.bonuses.length ? ' So far: ' + esc(l.bonuses.join(', ')) + '.' : ' It earns XP from every battle it helps win.') +
+      (l.next.length ? ' Next level: ' + esc(l.next.join(', ')) + '.' : '') + '</p>';
+    if (!next) return html + (c.evolvesFromId ? '<p class="cm-muted">This is its final form.</p>' : '');
+    if (!top) return html + '<p class="cm-muted">At level ' + l.max + ' it can trade its levels to become ' + esc(next.name) + ' for good.</p>';
+    return html + '<button type="button" class="cm-menu-cta" data-panel="evolve:' + esc(c.id) + '">Evolve into ' + esc(next.name) + '</button>';
+  }
+
+  /** The trade, side by side, before it is made: it cannot be undone. */
+  function evolvePanel(run, c) {
+    var next = c && c.evolvesTo;
+    if (!next) return '<p class="cm-muted">That Siegeling has no next form.</p>';
+    var other = next.owned && rosterCard(next.id);
+    var column = function (m, level) {
+      return '<div><span class="cm-fig">' + figureHtml(m, 320, true) + '</span><b>' + esc(m.name) + '</b><small>Level ' + level +
+        '</small><span>' + esc(m.health) + ' Health</span><span>' + esc(m.speed) + ' Speed</span></div>';
+    };
+    return '<div class="cm-evolve" style="--cm-el-c:' + elColor(c.element) + '">' + column(c, c.leveling.level) +
+      '<i aria-label="becomes">\u2192</i>' + column(next, 1) + '</div>' +
+      '<p><b>' + esc(c.name) + ' becomes ' + esc(next.name) + ' for good.</b> It goes back to level 1 and loses these level bonuses: ' +
+      esc(c.leveling.bonuses.join(', ')) + '.</p>' +
+      (other ? '<p class="cm-evolve-warn"><b>You already have a ' + esc(next.name) + ' (level ' + other.leveling.level + ').</b> You can only keep one, so that one goes back to the wild. Anything it holds returns to your bag.</p>' : '') +
+      '<p class="cm-muted">It keeps its bond, its held item and its place in your teams. This cannot be undone.</p>' +
+      '<button type="button" class="cm-menu-cta" data-evolve="' + esc(c.id) + '">Evolve into ' + esc(next.name) + '</button>' +
+      '<button type="button" class="cm-menu-danger" data-panel="mon:' + esc(c.id) + '">Not now</button>';
+  }
+
+  /** The old form dissolves into light and the new one steps out of it. A tap ends it early. */
+  function playEvolution(before, after) {
+    var box = document.createElement('div');
+    box.className = 'cm-evolving';
+    box.setAttribute('role', 'status');
+    box.style.setProperty('--cm-el-c', elColor(after.element));
+    box.innerHTML = '<span class="cm-fig is-old">' + figureHtml(before, 480, true) + '</span><span class="cm-fig is-new">' +
+      figureHtml(after, 480, true) + '</span><p>' + esc(before.name) + ' evolved into <b>' + esc(after.name) + '</b>!</p>';
+    document.body.appendChild(box);
+    fitCutouts(box);
+    var end = function () { box.remove(); };
+    box.addEventListener('click', end);
+    setTimeout(end, 4200);
+  }
+
   function siegelingDetail(run, c) {
     if (!c) return '<p class="cm-muted">That Siegeling is not in your roster.</p>';
     var card = c.card || {};
@@ -2785,6 +2848,7 @@
       '<div class="cm-stats-row"><span><b>' + esc(c.health != null ? c.health : '?') + '</b>Health</span>' +
       '<span><b>' + esc(c.speed != null ? c.speed : '?') + '</b>Speed</span>' +
       '<span><b>' + ((card.notches || []).length) + '</b>Notches</span></div>' +
+      levelHtml(c) + bondHtml(c) +
       (moves ? '<h3 class="cm-menu-h">Moves</h3><ul class="cm-moves">' + moves + '</ul>' : '') +
       '<h3 class="cm-menu-h">Held item</h3>' +
       (held ? '<div class="cm-item rarity-' + esc(String(held.rarity || 'common').toLowerCase()) + '"><span class="cm-item-ico">' + esc(held.icon) +
@@ -3159,6 +3223,23 @@
       });
       return;
     }
+    var ev = t.closest('[data-evolve]');
+    if (ev) {
+      var before = rosterCard(ev.getAttribute('data-evolve'));
+      busy(function () {
+        return api('/api/campaign/evolve', { method: 'POST', body: { cardId: before.id, release: !!before.evolvesTo.owned } }).then(function (run) {
+          state.run = run;
+          if (state.overworld) {
+            state.overworld.follower = starterFollower(run);
+            state.overworld.invalidate();
+          }
+          renderHudParty(run);
+          menuPanel('mon:' + before.evolvesTo.id);
+          playEvolution(before, rosterCard(before.evolvesTo.id));
+        });
+      });
+      return;
+    }
     var f = t.closest('[data-dexf]');
     if (f) { state.codexFilter = f.getAttribute('data-dexf'); $('cmMenuBody').innerHTML = codexPanel(state.codex); fitCutouts($('cmMenuBody')); return; }
     var a = t.closest('[data-accent]');
@@ -3183,6 +3264,7 @@
     if (id.indexOf('room:') === 0) closeMenu();
     else if (id.indexOf('mon:') === 0) menuPanel('siegelinq');
     else if (id.indexOf('give:') === 0) menuPanel('items');
+    else if (id.indexOf('evolve:') === 0) menuPanel('mon:' + id.slice(7));
     else if (id.indexOf('dex:') === 0) { menuPanel('codex'); }
     else menuPanel(state.run ? 'home' : 'title');
   }
@@ -3484,7 +3566,10 @@
   }
 
   // The resume line read the raw id ("sundile"); show the partner's card name.
+  /** The partner's name now: a starter that evolved for good goes by its new form's. */
   function starterName(id) {
+    var form = state.run && id === state.run.starterId && rosterCard(state.run.starterFormId);
+    if (form) return form.name;
     var hit = null;
     ((state.options && state.options.starters) || []).forEach(function (s) { if (s.id === id) hit = s; });
     return hit && hit.name ? hit.name : (id || 'your partner');

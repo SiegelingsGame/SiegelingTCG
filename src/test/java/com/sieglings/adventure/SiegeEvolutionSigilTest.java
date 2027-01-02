@@ -66,7 +66,7 @@ class SiegeEvolutionSigilTest {
             current = content.evolve(current, next);
             assertEquals(next.getName(), forms.get(i).get("name"));
             assertEquals(current.getMaxHp(), forms.get(i).get("maxHp"));
-            assertEquals(content.addNewStageCards(next, memberId, deck),
+            assertEquals(content.addNewStageCards(next, memberId, SieglingGrowth.NONE, deck),
                     ((List<?>) forms.get(i - 1).get("learnNext")).size());
         }
         assertTrue(content.evolutionOf(current.getSourceCardId()).isEmpty());

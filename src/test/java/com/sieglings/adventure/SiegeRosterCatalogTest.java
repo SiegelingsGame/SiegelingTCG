@@ -8,7 +8,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -43,6 +46,30 @@ class SiegeRosterCatalogTest {
         cardDefs.getDeckBuilderCatalog();
         assertTrue(movesPool.getMove("legacy:draco:0") != null || movesPool.getMove("legacy:blanky:0") != null,
                 "Legacy manual moves should stay registered after loading every element");
+    }
+
+    @Test
+    void campaignLevelsReachTheSiegeAndSurviveAMidBattleEvolution() {
+        SieglingCard sundile = content.findAnySiegling("sundile").orElseThrow(), raydile = content.findAnySiegling("raydile").orElseThrow();
+        SieglingGrowth growth = new SieglingGrowth(5, 4, 2, SieglingGrowth.Cheaper.ALL);
+        Combatant plain = content.toPartyCombatant(sundile, 0), grown = content.toPartyCombatant(sundile, 0, growth);
+        assertEquals(plain.getMaxHp() + 20, grown.getMaxHp());
+        assertEquals(plain.getBaseSpeed() + 4, grown.getBaseSpeed());
+        assertEquals(content.evolve(plain, raydile).getBaseSpeed() + 4, content.evolve(grown, raydile).getBaseSpeed());
+
+        List<SiegeCard> before = content.deckCardsFor(raydile, "a"), after = content.deckCardsFor(raydile, "a", growth);
+        assertEquals(before.size(), after.size());
+        List<SiegeCard> learned = new ArrayList<>();
+        content.addNewStageCards(raydile, "a", content.evolve(grown, raydile).getGrowth(), learned);
+        boolean cheaper = false;
+        for (int i = 0; i < before.size(); i++) {
+            AbilitySpec b = before.get(i).getSpec(), a = after.get(i).getSpec();
+            assertEquals(b.value() + (b.effect() == Effect.DAMAGE ? 2 : 0), a.value());
+            assertEquals(Math.max(0, b.actionCost() - 1), a.actionCost());
+            cheaper |= a.actionCost() < b.actionCost();
+            assertTrue(learned.stream().anyMatch(c -> c.getSpec().equals(a)), "the evolved form's new moves are leveled too");
+        }
+        assertTrue(cheaper);
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {

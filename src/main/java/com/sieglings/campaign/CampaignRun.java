@@ -102,6 +102,44 @@ public class CampaignRun {
     /** Item held by each roster Siegeling. */
     public Map<String, String> equipped = new LinkedHashMap<>();
 
+    /** Bond points per roster Siegeling ({@link CampaignBonds}). An entry, even 0, means Bob has answered it once and knows its nature. */
+    public Map<String, Integer> bonds = new LinkedHashMap<>();
+    /** The bonding moment of the latest battle. It stays after it is answered, so one battle can never pay twice. */
+    public BondOffer bondOffer;
+
+    public static class BondOffer {
+        /** The Arena match it belongs to; null for a Siege. */
+        public String battleToken;
+        public String cardId;
+        public String promptId;
+        /** It joined in this very battle. */
+        public boolean recruit;
+        /** What the player was told, once answered. */
+        public Map<String, Object> result;
+    }
+
+    /** Total XP per roster Siegeling ({@link CampaignLevels}); absent means level 1 with none. */
+    public Map<String, Integer> siegelingXp = new LinkedHashMap<>();
+    /** What the latest battle taught the team, for its results card; null when it taught nothing. */
+    public TeamXp teamXp;
+    /** What the starter has evolved into; null while it is still {@link #starterId}, which the story goes by. */
+    public String starterFormId;
+    /** Forms roster Siegelings have evolved out of for good. They still count as caught in the CoDex. */
+    public Set<String> outgrown = new LinkedHashSet<>();
+
+    public static class TeamXp {
+        /** The Arena match it is for, so one match cannot pay twice; null for a Siege. */
+        public String battleToken;
+        public int amount;
+        public List<LevelUp> levelUps = new ArrayList<>();
+    }
+
+    public static class LevelUp {
+        public String cardId;
+        public int from;
+        public int to;
+    }
+
     /** Element ids whose Legendary has been defeated (one Sigil each). */
     public Set<String> sigils = new LinkedHashSet<>();
     /** Card ids met in battle; caught ones live in {@link #roster}. Drives the CoDex. */

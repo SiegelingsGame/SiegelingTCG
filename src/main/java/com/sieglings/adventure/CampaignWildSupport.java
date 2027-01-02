@@ -28,16 +28,16 @@ public class CampaignWildSupport {
 
     public record StartResult(String captureCardId, String captureName) {}
 
-    public StartResult start(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    public StartResult start(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                              SiegeLand land, Random rng) {
-        return start(campaignToken, squire, partyCardIds, land, rng, null);
+        return start(campaignToken, squire, party, land, rng, null);
     }
 
     /**
      * @param leadCardId the roaming Siegeling Bob walked into: it leads the wild pack (and
      *                   is what a win catches); null lets the pack pick its own lead.
      */
-    public StartResult start(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    public StartResult start(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                              SiegeLand land, Random rng, String leadCardId) {
         SiegeRun siege = new SiegeRun("campaign-wild-" + campaignToken);
         siege.setKnightId(squire.getId());
@@ -50,13 +50,13 @@ public class CampaignWildSupport {
         siege.setKnightActive(content.knightActiveSpec(squire));
 
         int slot = 0;
-        for (String id : partyCardIds) {
+        for (Map.Entry<String, SieglingGrowth> fighter : party.entrySet()) {
             if (slot >= 3) break;
-            var opt = content.findAnySiegling(id);
+            var opt = content.findAnySiegling(fighter.getKey());
             if (opt.isEmpty()) continue;
-            Combatant member = content.toPartyCombatant(opt.get(), slot);
+            Combatant member = content.toPartyCombatant(opt.get(), slot, fighter.getValue());
             siege.getParty().add(member);
-            siege.getDeckTemplates().addAll(content.deckCardsFor(opt.get(), member.getId()));
+            siege.getDeckTemplates().addAll(content.deckCardsFor(opt.get(), member.getId(), fighter.getValue()));
             slot++;
         }
         if (siege.getParty().isEmpty()) {
@@ -79,7 +79,7 @@ public class CampaignWildSupport {
         // Local catalogs often lack uploaded cardArtUrl, so shadeCard leaves foes
         // nameless-of-art. Assign a SiegeSprites-backed card id so the campaign UI
         // can crop idle strips (and captures can resolve to a real roster card).
-        java.util.Set<String> avoid = new java.util.HashSet<>(partyCardIds);
+        java.util.Set<String> avoid = new java.util.HashSet<>(party.keySet());
         for (Combatant foe : foes) {
             paintFoeSilhouette(foe, avoid, rng);
             if (foe.getDisplayCardId() != null) avoid.add(foe.getDisplayCardId());
@@ -105,39 +105,39 @@ public class CampaignWildSupport {
     /**
      * A Legendary Temple Siege trial: an elite pack of the Land's element at the given floor/segment, nothing to catch.
      */
-    public void startTrial(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    public void startTrial(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                            SiegeLand land, Random rng, int floor, int segment) {
-        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.ELITE, floor, segment, "Temple trial");
+        startPack(campaignToken, squire, party, land, rng, NodeType.ELITE, floor, segment, "Temple trial");
     }
 
     /** Quest 2: an Outer trial's Siege, an elite pack of the Outer Knight's element (no capture). */
-    public void startOuterTrial(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    public void startOuterTrial(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                                 SiegeLand land, Random rng, int floor) {
-        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.ELITE, floor, 2, "Outer trial");
+        startPack(campaignToken, squire, party, land, rng, NodeType.ELITE, floor, 2, "Outer trial");
     }
 
     /**
      * A friendly Siege against a rival squire's team (Bob's first battle, the Siege tutorial): an ordinary
      * first-floor pack of the rival's element, nothing to catch.
      */
-    public void startSpar(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    public void startSpar(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                           SiegeLand land, Random rng) {
-        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.BATTLE, 1, 0, "Friendly siege");
+        startPack(campaignToken, squire, party, land, rng, NodeType.BATTLE, 1, 0, "Friendly siege");
     }
 
     /** A raider's ambush fought the old way: a three-a-side pack of the area's element, nothing to catch. */
-    public void startRaider(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    public void startRaider(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                             SiegeLand land, Random rng) {
-        startPack(campaignToken, squire, partyCardIds, land, rng, NodeType.BATTLE, 1, 1, "Raider siege", 3);
+        startPack(campaignToken, squire, party, land, rng, NodeType.BATTLE, 1, 1, "Raider siege", 3);
     }
 
-    private void startPack(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    private void startPack(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                            SiegeLand land, Random rng, NodeType type, int floor, int segment, String label) {
-        startPack(campaignToken, squire, partyCardIds, land, rng, type, floor, segment, label, 0);
+        startPack(campaignToken, squire, party, land, rng, type, floor, segment, label, 0);
     }
 
     /** @param foeCount how many foes to field; 0 lets the encounter pick its usual squad. */
-    private void startPack(String campaignToken, TrainerCard squire, List<String> partyCardIds,
+    private void startPack(String campaignToken, TrainerCard squire, Map<String, SieglingGrowth> party,
                            SiegeLand land, Random rng, NodeType type, int floor, int segment, String label, int foeCount) {
         SiegeRun siege = new SiegeRun("campaign-temple-" + campaignToken);
         siege.setKnightId(squire.getId());
@@ -149,13 +149,13 @@ public class CampaignWildSupport {
         siege.setKnightUnit(content.toKnightCombatant(squire));
         siege.setKnightActive(content.knightActiveSpec(squire));
         int slot = 0;
-        for (String id : partyCardIds) {
+        for (Map.Entry<String, SieglingGrowth> fighter : party.entrySet()) {
             if (slot >= 3) break;
-            var opt = content.findAnySiegling(id);
+            var opt = content.findAnySiegling(fighter.getKey());
             if (opt.isEmpty()) continue;
-            Combatant member = content.toPartyCombatant(opt.get(), slot);
+            Combatant member = content.toPartyCombatant(opt.get(), slot, fighter.getValue());
             siege.getParty().add(member);
-            siege.getDeckTemplates().addAll(content.deckCardsFor(opt.get(), member.getId()));
+            siege.getDeckTemplates().addAll(content.deckCardsFor(opt.get(), member.getId(), fighter.getValue()));
             slot++;
         }
         if (siege.getParty().isEmpty()) throw new IllegalStateException("No warband ready for the battle.");
@@ -169,13 +169,21 @@ public class CampaignWildSupport {
         List<Combatant> foes = content.generateEnemies(type, Math.max(1, floor), Math.max(1, siege.getParty().size()),
                 Math.max(0, segment), rng, palette, 1.0, 1.0, foeCount);
         if (foes.isEmpty()) throw new IllegalStateException("The temple stands empty.");
-        java.util.Set<String> avoid = new java.util.HashSet<>(partyCardIds);
+        java.util.Set<String> avoid = new java.util.HashSet<>(party.keySet());
         for (Combatant foe : foes) {
             paintFoeSilhouette(foe, avoid, rng);
             if (foe.getDisplayCardId() != null) avoid.add(foe.getDisplayCardId());
         }
         combat.startBattle(siege, type, foes, rng);
         byCampaignToken.put(campaignToken, siege);
+    }
+
+    /** Bonded allies open with more HP. {@code healthByCard} is in card Health, which is worth 4 HP here (toPartyCombatant). */
+    public void addBondHealth(String campaignToken, Map<String, Integer> healthByCard) {
+        for (Combatant ally : require(campaignToken).getParty()) {
+            int health = healthByCard.getOrDefault(ally.getSourceCardId(), 0);
+            if (health > 0 && ally.isAlive()) ally.addBattleMaxHp(health * 4);
+        }
     }
 
     /** Element → shipped sprite sheets (see siege-sprites.js). */
