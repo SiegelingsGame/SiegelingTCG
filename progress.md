@@ -9485,6 +9485,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Purseus throws moons
+
+The stars Purseus throws in the attack are crescent moons too, matching the antenna: one large and a few small per frame. The sheet had shipped, so it is recut under `purseus-v2-` names and the old strips are removed; `siege-sprites.js?v=30` on all eight pages.
+
+Verified: `node --check`; contact strip of the attack; a real local Siege battle with `?spriteTest=purseus` at 390x844 and 1920x1080, playing a strike card: the attack pose played at both sizes, 0 page errors and 0 failed sprite requests, and the thrown moon was captured at desktop size (the phone capture caught the attack a frame earlier and later).
+
 ## January 2, 2027 — Purseus's moon, and repairs to five older Siege sheets
 
 Purseus's antenna now ends in a crescent moon on all 48 frames, as on the card art; the supplied sheet had a star. The stars Purseus throws are unchanged. Five sheets that had already shipped were cut again under `-v2-` names, because Hosting serves `/img` immutable for a year, and the old strips were removed. Slimy and Mors: the reach of the next attack pose had landed in the frame before it. Zappy and Cosmosis: the green key had eaten the circuit boards and the crown gem; those greens lean blue and the ground does not, so the key now tells them apart. Glowy: the green round the halo was ground light, not art (the card has none), so it is cleared or turned gold. Zappy's bolt tip and Cosmosis's claw also moved to their own attack frames. `siege-sprites.js` ships as `?v=29` together with the eight sheets below.

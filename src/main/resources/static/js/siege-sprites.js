@@ -137,7 +137,7 @@
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     emberfin: { dir: '/img/sprites/emberfin/emberfin-', w: 218, h: 174, fit: 0.649, base: 0.098, bulk: 0.85,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
-    purseus: { dir: '/img/sprites/purseus/purseus-', w: 230, h: 185, fit: 0.908, base: 0.049, bulk: 0.6,
+    purseus: { dir: '/img/sprites/purseus/purseus-v2-', w: 220, h: 185, fit: 0.908, base: 0.049, bulk: 0.6,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
     pursula: { dir: '/img/sprites/pursula/pursula-', w: 218, h: 182, fit: 0.912, base: 0.049, bulk: 0.65,
       frames: { idle: 8, walk: 8, attack: 8, cheer: 8, hurt: 8, fainted: 8 } },
