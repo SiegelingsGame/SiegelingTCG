@@ -259,7 +259,7 @@
   // displayCardId -> ANIM_SPRITES key, for Siegelings whose sheets have shipped.
   var cards = { squirebud: 'squirebud', floraknight: 'floraknight', generoot: 'generoot',
     sundile: 'sundile', raydile: 'raydile', solgator: 'solgator',
-    cacty: 'cacty', jackedty: 'jackedty', cactyjackedty: 'cactyjackedty',
+    cacty: 'cacty', jackedty: 'jackedty', cactyjackedty: 'cactyjackedty', 'cactyjacked-ty': 'cactyjackedty',
     breezee: 'breezee', gagglestand: 'gagglestand', hurricrane: 'hurricrane',
     fawny: 'fawny', chilldoe: 'chilldoe', frostag: 'frostag',
     draco: 'draco', dracoil: 'dracoil',
