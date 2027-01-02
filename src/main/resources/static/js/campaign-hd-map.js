@@ -165,9 +165,9 @@
       return super.actorPosition(actor);
     }
 
-    /** Every wall of a shop, camp or temple counts, so Bob need not circle round to the front step to be offered it. */
+    /** Every wall of a shop, camp or temple counts, and every side of a village fire, so Bob need not circle round to the front step to be offered it. */
     sideReach(actor, p) {
-      if (!this.hd || !this.world3d || !(actor.portal || actor.doorway || actor.landmark) || actor.act === 'travel' || actor.act === 'woods' || actor.act === 'exit') return Infinity;
+      if (!this.hd || !this.world3d || !(actor.portal || actor.doorway || actor.landmark || actor.act === 'village-rest') || actor.act === 'travel' || actor.act === 'woods' || actor.act === 'exit') return Infinity;
       var b = this.world3d.placeOf('a-' + actor.act + '-' + Math.round(actor.x + this.padFor(this.area).l) + '-' + Math.round(actor.y + this.padFor(this.area).t));
       if (!b) return Infinity;
       var pad = this.padFor(this.area), x = (p.x + pad.l) / TILE, z = (p.y + pad.t) / TILE;

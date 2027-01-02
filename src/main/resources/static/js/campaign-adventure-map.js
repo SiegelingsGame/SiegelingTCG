@@ -1107,7 +1107,9 @@
       }
       let nearest = this.area.actors.reduce((best, actor) => {
         const pos = this.actorPosition(actor);
-        const distance = Math.min(Math.hypot(pos.x - p.x, pos.y - p.y), this.sideReach(actor, p));
+        // A village fire is rested at from any side: its point lies below the flames, so the fire's own middle counts too.
+        const hearth = actor.hearth ? Math.hypot(actor.hearth[0] - p.x, actor.hearth[1] - p.y) : Infinity;
+        const distance = Math.min(Math.hypot(pos.x - p.x, pos.y - p.y), hearth, this.sideReach(actor, p));
         // Gates reach further: their label sits below the gate, and standing on it should be enough.
         return distance < (actor.portal ? 100 : 69) && distance < best.distance ? { actor, distance } : best;
       }, { actor: null, distance: Infinity }).actor;

@@ -5585,7 +5585,8 @@
       return '--sa-' + pose + ':url(' + sheet.dir + pose + '.webp);--sa-' + pose + '-n:' + sheet.frames[pose];
     }).join(';');
     // The body stands at ANIM_BODY of the art box, leaving headroom under the plate.
-    var cellPct = 100 * ANIM_BODY / sheet.fit;
+    // bodyScale evens out round and slim bodies within a size band (siege-sprites.js).
+    var cellPct = 100 * ANIM_BODY * window.SiegeSprites.bodyScale(sheet) / sheet.fit;
     return '<div class="sp-art sp-anim-wrap"><div class="sp-anim" data-sheet="' + sheet.dir + '" style="' + vars +
       ';aspect-ratio:' + sheet.w + '/' + sheet.h + ';height:' + cellPct.toFixed(1) + '%' +
       ';bottom:' + (-cellPct * (sheet.base || 0)).toFixed(1) + '%"' +

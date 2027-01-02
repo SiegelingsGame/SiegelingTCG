@@ -4318,7 +4318,10 @@
         return;
       }
       if (a.act === 'village-rest') {
-        self._register({ id: actorId, act: a.act, label: a.label }, [], [x - 0.5, z - 1, x + 0.5, z, 0.7], [x, z]);
+        // The bounds are the tiles the camp blocks (_camp's bench, fire and crate, each filling whole tiles), so the map
+        // can offer the rest from whichever side Bob walks up to. The point itself lies below the fire, out of reach from above.
+        self._register({ id: actorId, act: a.act, label: a.label }, [],
+          [Math.floor(x - 1.8), Math.floor(z - 1.575), Math.ceil(x + 2), Math.ceil(z - 0.175), 0.7], [x, z]);
         return;
       }
       if (a.objective === 'crate') {
