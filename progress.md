@@ -9485,6 +9485,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — CactyJacked'ty finds its sheet on the live site
+
+The live card's id is `cactyjacked-ty`, but its sheet was only mapped under `cactyjackedty`, so the live card fell back to still art. Both ids now point at the sheet; `siege-sprites.js?v=28` on all eight pages. Compared with the live card list, 120 of 128 Siegelings now have sheets. Still without: Iternity, Penitence, Bony, Emberfin, Cindergil, Sheenx, Pursula, Purseus.
+
+Verified: `node --check`; `SiegeSprites.forCard('cactyjacked-ty')` returns the sheet and its strips are on disk; the live card list compared by script. Not checked in a battle.
+
 ## January 2, 2027 — Moisty Siege sheet
 
 Moisty (Epic, Water) gets a full six-pose sprite set (`static/img/sprites/moisty/`, layout in `tools/sprites/layouts/moisty.json`), registered in `siege-sprites.js` with measured `bulk` 0.67; `siege-sprites.js?v=27` on all eight pages. The healing bubbles' teal centres in the attack row share the ground's hue and were keyed out, so enclosed patches that never reached the ground colour were given back before slicing.
