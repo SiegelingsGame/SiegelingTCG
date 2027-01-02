@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>City arrival fixture</title>
+  <link rel="stylesheet" href="/css/campaign-city-arrival.css?v=1">
+  <style>body { margin: 0; background: #333; }</style>
+</head>
+<body>
+  <!-- Plays any city's arrival: ?city=fire (a realm or sanctuary), &brief=1 for a return visit, &at=ms to hold one moment. -->
+  <script src="/js/campaign-city-arrival.js?v=1"></script>
+  <script>
+    var q = new URLSearchParams(location.search);
+    window.scene = CampaignCityArrival.play({ id: q.get('city') || 'fire', brief: q.has('brief') });
+    if (!q.has('at')) scene.ready();
+  </script>
+</body>
+</html>

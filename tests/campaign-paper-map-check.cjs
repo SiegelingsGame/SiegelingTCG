@@ -168,7 +168,7 @@ const checks = {
     await t.page.click(GO);
     await t.closed();
     assert.equal(t.sent.length, 3);
-    assert.equal(await t.page.evaluate(() => document.body.dataset.screen), 'land');
+    await t.page.waitForFunction(() => document.body.dataset.screen === 'land');   // behind the walk in (campaign-city-arrival.js)
     await t.done();
   },
 

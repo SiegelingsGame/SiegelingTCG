@@ -97,7 +97,8 @@
   }
 
   function setOverworldActive(on) {
-    if (state.overworld) state.overworld.enable(!!on && !state.chapterPage && !mapOpen() && !(state.talk && state.talk.session));
+    state.walkWanted = !!on;
+    if (state.overworld) state.overworld.enable(!!on && !state.entering && !state.chapterPage && !mapOpen() && !(state.talk && state.talk.session));
   }
 
   function applyRun(run, options) {
@@ -133,7 +134,7 @@
       return;
     }
     renderWalking(run, options);
-    maybePlayChapter(run);
+    if (!state.entering) maybePlayChapter(run);   // a chapter page waits for the walk in to end
   }
 
   // Rallies are today's durable chapter milestone: the legendary's shrine opens
@@ -542,7 +543,9 @@
         // Realms go through enter-land only: /area takes a realm id without checking its seal.
         return (isHub(id) ? requestArea(id) : requestLand(id)).finally(function () { state.busy = false; });
       },
-      arrive: function (id, run) { if (isHub(id)) arriveInArea(id, run); else applyRun(run); },
+      arrive: function (id, run) {
+        enterCity(id, function () { return Promise.resolve(run); }, function (next) { if (isHub(id)) arriveInArea(id, next); else applyRun(next); });
+      },
       dock: syncDock,
       openFan: function () { openMenu('home'); var b = document.querySelector('.cm-fan-btn.is-map'); if (b) b.focus({ preventScroll: true }); },
       onOpen: function () {
@@ -772,8 +775,38 @@
     return api('/api/campaign/area', { method: 'POST', body: { area: area } });
   }
 
-  function travelToLand(landId) {
-    return requestLand(landId).then(applyRun);
+  // How often this campaign has walked into each city: three moments the first time, then one, a different one each visit.
+  var ARRIVALS = 'sieglingsCityArrivals';
+  function countArrival(id) {
+    var kept = null, token = (state.run && state.run.token) || '';
+    try { kept = JSON.parse(load(ARRIVALS) || 'null'); } catch (e) { /* start over */ }
+    if (!kept || kept.token !== token || !kept.seen) kept = { token: token, seen: {} };
+    var n = kept.seen[id] || 0;
+    kept.seen[id] = n + 1;
+    store(ARRIVALS, JSON.stringify(kept));
+    return n;
+  }
+
+  /**
+   * Into a city behind its arrival scene (campaign-city-arrival.js). The scene is up before the city is asked for, and the
+   * city is built under it, so the wait is spent walking in. enter(run) puts Bob there.
+   */
+  function enterCity(id, request, enter) {
+    var scenes = window.CampaignCityArrival, from = state.run && state.run.area;
+    if (!scenes || !scenes.has(id) || from === id || state.entering) return request().then(enter);
+    setOverworldActive(false);
+    var visit = countArrival(id), scene = state.entering = scenes.play({ id: id, brief: visit > 0, visit: visit });
+    function walkOn(on) { state.entering = null; setOverworldActive(on); }
+    var drawn = new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 60); }); setTimeout(r, 400); });   // its first frame, before the page is busy
+    return Promise.all([request(), drawn]).then(function (got) {
+      enter(got[0]);
+      requestAnimationFrame(function () { setTimeout(scene.ready, 120); });   // the paused map has drawn its one still frame by then
+      setTimeout(scene.ready, 2500);   // a hidden tab gets no frames
+      return scene.done;
+    }).then(function () {
+      walkOn(state.walkWanted && !menuOpen());
+      if (state.run && state.run.area === id) maybePlayChapter(state.run);
+    }, function (e) { scene.cancel(); walkOn(!menuOpen()); throw e; });
   }
 
   function walkToArea(area) {
@@ -911,11 +944,12 @@
     } else if (act === 'quest-find') {
       updatePlace('/api/campaign/quest', { id: actor.questId, action: 'inspect' });
     } else if (act === 'exit' || act === 'woods') {
-      busy(function () { return walkToArea(act === 'exit' ? 'sanctuary' : 'wildlands'); });
+      if (act === 'exit') busy(function () { return enterCity('sanctuary', function () { return requestArea('sanctuary'); }, function (run) { arriveInArea('sanctuary', run); }); });
+      else busy(function () { return walkToArea('wildlands'); });
     } else if (act === 'realms') {
       if (PaperMap) PaperMap.open();
     } else if (act === 'travel' && actor.landId) {
-      busy(function () { return travelToLand(actor.landId); });
+      busy(function () { return enterCity(actor.landId, function () { return requestLand(actor.landId); }, applyRun); });
     } else if (act === 'wild-foe' || act === 'wild-ambush') {
       engageWild(actor, act === 'wild-ambush');
     } else if (act === 'preset') {

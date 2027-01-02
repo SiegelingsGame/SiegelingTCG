@@ -1,0 +1,67 @@
+/* Walking into a city (js/campaign-city-arrival.js). Only transform and opacity move here: the scene plays while the
+   page is busy building the 3D city, and those two keep running without it. */
+.ca-scene { position: fixed; inset: 0; z-index: 2500; overflow: hidden; background: #1d1426; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; animation: ca-in .22s ease both; }
+.ca-scene.is-over { opacity: 0; transition: opacity .38s ease; animation: none; pointer-events: none; }
+@keyframes ca-in { from { opacity: 0; } }
+.ca-world { position: absolute; inset: -2% 0; }
+.ca-street { position: absolute; max-width: none; will-change: transform; }
+.ca-items { position: absolute; inset: 0; }
+.ca-card { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform, opacity; }
+.ca-card > img { width: 100%; height: 100%; display: block; }
+.ca-bit { position: absolute; }
+.ca-move { width: 100%; height: 100%; }
+.ca-bit img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.ca-bit.is-shade { opacity: .74; filter: brightness(.12) saturate(2); }
+.ca-foot { position: absolute; left: 4%; right: 4%; bottom: -3%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(20, 8, 30, .5), rgba(20, 8, 30, 0)); }
+.is-puff { border-radius: 50%; background: radial-gradient(closest-side, #fffbf0d9, #fffbf000); }
+.is-spark { border-radius: 50%; background: radial-gradient(closest-side, #fffbe0, #ffc23d 55%, #ff8a2e00); }
+
+.ca-title { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 64px); text-align: center; color: #2b193a; pointer-events: none; }
+.ca-title small, .ca-title b { display: table; margin: 0 auto; background: #fff8e6; border: 2px solid #2b193a; }
+.ca-title small { padding: 3px 12px; border-radius: 99px; font: 800 12px/1.3 ui-rounded, system-ui, -apple-system, sans-serif; }
+.ca-title b { margin-top: -3px; padding: 6px 20px 9px; border-radius: 9px 13px 10px 12px; box-shadow: 0 4px 0 #2b193a; font: 700 clamp(25px, 7vw, 40px)/1.15 var(--cm-serif, Georgia, serif); }
+/* Over the sky, so the words never cover a face. */
+.ca-lines { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 66px); pointer-events: none; }
+.ca-lines p { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; width: min(460px, calc(100% - 32px)); box-sizing: border-box; padding: 13px 18px 15px;
+  background: #fff8e6; color: #2b193a; border: 2.5px solid #2b193a; border-radius: 11px 15px 12px 14px; box-shadow: 0 4px 0 #2b193a; text-align: center; text-wrap: balance;
+  font: 700 clamp(15px, 4.2vw, 18px)/1.38 ui-rounded, system-ui, -apple-system, sans-serif; }
+.ca-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.ca-skip { position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: max(12px, env(safe-area-inset-right)); min-height: 44px; padding: 0 16px; border: 2px solid #2b193a; border-radius: 99px;
+  background: #fff8e6; color: #2b193a; font: 800 14px/1 ui-rounded, system-ui, -apple-system, sans-serif; cursor: pointer; }
+.ca-skip:focus-visible { outline: 3px solid #2b193a; outline-offset: 3px; }
+.ca-wait { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 20px); translate: -50% 0; margin: 0; padding: 7px 14px; border-radius: 99px; background: #2b193ad9; color: #fff8e6; font: 700 13px/1.2 system-ui, -apple-system, sans-serif; visibility: hidden; }
+.ca-scene.is-waiting .ca-wait { visibility: visible; }
+
+/* What the townsfolk, Siegelings and things do. */
+.ca-breathe { transform-origin: 50% 100%; animation: ca-breathe 2.4s ease-in-out infinite alternate; }
+.ca-hop { transform-origin: 50% 100%; animation: ca-hop 1.1s ease-in-out infinite; }
+.ca-float { animation: ca-float 2.6s ease-in-out infinite alternate; }
+.ca-bob { animation: ca-bob 2.2s ease-in-out infinite alternate; }
+.ca-rise { opacity: 0; animation: ca-rise 2.1s ease-out infinite; }
+.ca-spark { opacity: 0; animation: ca-spark .8s ease-out infinite; --dx: 0; } .ca-spark-l { opacity: 0; animation: ca-spark .8s ease-out infinite; --dx: -230%; } .ca-spark-r { opacity: 0; animation: ca-spark .8s ease-out infinite; --dx: 230%; }
+@keyframes ca-breathe { to { transform: scale(1.012, .975); } }
+@keyframes ca-hop { 0%, 55%, 100% { transform: none; } 12% { transform: scale(1.05, .93); } 32% { transform: translateY(-9%) scale(.98, 1.03); } }
+@keyframes ca-float { from { transform: translateY(-4%) rotate(-2deg); } to { transform: translateY(6%) rotate(2deg); } }
+@keyframes ca-bob { from { transform: translateY(-2%) rotate(-1deg); } to { transform: translateY(4%) rotate(1.2deg); } }
+@keyframes ca-rise { 0% { opacity: 0; transform: scale(.5); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(18%, -230%) scale(1.6); } }
+@keyframes ca-spark { 0%, 62% { opacity: 0; transform: none; } 66% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -190%) scale(.5); } }
+
+/* What is in the air. */
+.ca-air { position: absolute; inset: 0; pointer-events: none; }
+.ca-air i { position: absolute; top: -4%; width: 8px; height: 8px; scale: var(--s); border-radius: 50%; animation: ca-fall linear infinite; }
+.ca-air .is-ember { background: #ffe27a; box-shadow: 0 0 0 2px #ff8a2e; animation-name: ca-climb; }
+.ca-air .is-spark { background: #fff6b0; border-radius: 1px; animation-name: ca-climb; }
+.ca-air .is-mote { background: #fff3b8; animation-name: ca-climb; }
+.ca-air .is-spore { background: #d9ee7a; animation-name: ca-climb; }
+.ca-air .is-bubble { width: 14px; height: 14px; background: #ffffff38; border: 1.5px solid #ffffffc4; animation-name: ca-climb; }
+.ca-air .is-snow { background: #fff; }
+.ca-air .is-leaf { width: 13px; height: 8px; background: #8fc24a; border: 1.5px solid #4f7a2c; border-radius: 0 90% 0 90%; }
+@keyframes ca-fall { to { transform: translate(60px, 112vh) rotate(300deg); } }
+@keyframes ca-climb { from { transform: translate(0, 108vh); } to { transform: translate(40px, -2vh); } }
+
+.ca-scene.is-still .ca-move { animation: none; }
+.ca-scene.is-still .ca-rise, .ca-scene.is-still [class*="ca-spark"] { opacity: 0; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .ca-title { top: 10px; } .ca-lines { top: calc(env(safe-area-inset-top) + 8px); } .ca-lines p { width: min(560px, calc(100% - 240px)); padding: 8px 16px 10px; }
+}
+@media (min-width: 1000px) and (min-height: 541px) { .ca-lines p { width: 620px; padding: 17px 26px 20px; font-size: 24px; } .ca-title b { font-size: 48px; } .ca-title small { font-size: 15px; } }

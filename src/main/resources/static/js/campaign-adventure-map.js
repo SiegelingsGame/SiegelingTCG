@@ -1130,6 +1130,8 @@
       }
       if (nearest !== this.near) {
         this.near = nearest;
+        // Beside a city: have its arrival pictures in hand before he goes in.
+        if (this.area.id === 'wildlands' && window.CampaignCityArrival && nearest && (nearest.act === 'travel' || nearest.act === 'exit')) window.CampaignCityArrival.warm(nearest.landId || 'sanctuary');
         this.onPrompt(nearest, nearest && this.actionLabel(nearest));
       }
       if (!this.skipTerrain && this.moving && (nearest?.villageGate || nearest?.atlasExit || (this.area.atlas && nearest?.act === 'temple')) &&
@@ -1143,7 +1145,13 @@
     }
 
     /** How far Bob is from the whole of a place, not only its front step. The 3D view knows how big each one is. */
-    sideReach() { return Infinity; }
+    sideReach(actor, p) {
+      // A city is entered from beside any of its walls, not only at the gate: its footprint is the front both views draw.
+      const city = this.area.id === 'wildlands' && { travel: [-360, -300, 360, 5], exit: [-360, -5, 360, 60] }[actor.act];
+      if (!city) return Infinity;
+      const d = Math.hypot(Math.max(actor.x + city[0] - p.x, 0, p.x - actor.x - city[2]), Math.max(actor.y + city[1] - p.y, 0, p.y - actor.y - city[3]));
+      return d < 95 ? 62 + d * .07 : Infinity;   // just inside the 69 px anyone answers at: whoever stands closer still comes first
+    }
 
     /** A raider's post or a squire on the road: reaching one starts the fight, every time (the page runs it). */
     checkAmbush() {
@@ -1221,6 +1229,7 @@
       if (actor.act === 'well') return (actor.awake ? 'Spar at the ' : 'Wake the ') + actor.label;
       if (actor.house) return 'Enter ' + actor.label;
       if (actor.act === 'look') return 'Look over ' + actor.label;
+      if (actor.act === 'travel' || actor.act === 'exit') return 'Enter ' + actor.label;
       if (actor.doorway) return 'Enter ' + actor.label + (actor.sub ? ' · ' + actor.sub : '');
       if (actor.objective) return 'Inspect ' + actor.label.toLowerCase();
       if (actor.act === 'villager' || actor.act === 'city-knight' || actor.act === 'spar-rival' || actor.act === 'knighted' ||

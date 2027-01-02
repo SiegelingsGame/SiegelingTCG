@@ -316,6 +316,7 @@ The game ends with no more divided kingdoms: one world, and a world to rebuild.
 
 Newest first. One line per change that moves a beat: date, beat, PR, what changed.
 
+- 2027-01-02 · the cities · #1504 · Walking into a city plays a first-person arrival with three painted moments of how its element shapes daily life (`campaign-city-arrival.js`). Everyday life only: no beat, clue or quest is in them.
 - 2026-12-31 · the hamlets · #1484 · The six side houses of every hamlet open, with eight country households to visit (`campaign-homes.js`). Everyday life only: no beat, clue or quest is in them.
 - 2026-12-31 · Sanctuary City · #1483 · Sanctuary rebuilt as a walled town on a grid (Arena Row, Market Street, Homes Lane, a fountain circus, a market and a park), with 28 houses to visit and five Sanctuary households of their own. Everyday life only: no beat, clue or quest is in them. The Arena, the fountain and the south gate keep their story roles, in new places.
 - 2026-12-30 · the realm cities · #1482 · 108 households to visit behind the city doors, with small talk of their own (`campaign-homes.js`). Everyday life only: no beat, clue or quest is in them.
