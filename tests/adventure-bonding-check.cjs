@@ -72,13 +72,6 @@ const OUTCOMES = {
       assert(await button.isEnabled(), 'a failed answer can be tried again');
       await button.click();
     }
-    if (result.newHeart) {
-      await page.waitForSelector('.abr-scene.has-arrived');
-      await page.waitForTimeout(600);
-      assert.match(await page.textContent('.abr-caption'), /bond has grown/);
-      assert(!(await page.$('.abr-headline')), 'the result waits for the scene');
-      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, tag + '-heart.png') });
-    }
     await page.waitForSelector('.abr-headline');
     await page.waitForTimeout(700);
     assert.equal(await page.locator('.abr-scene').count(), 0);
@@ -122,7 +115,6 @@ const OUTCOMES = {
     assert(Math.abs(m.ratio - times) < 0.03, `${name} is ${m.ratio.toFixed(2)} of Bob, not ${times}`);
     assert(m.top > 0 && m.bobTop > 0, tag + ' leaves the stage');
     await page.click('[data-choice="COMFORT"]');
-    await page.click('.abr-skip');
     await page.waitForSelector('.abr-headline');
     await page.waitForTimeout(700);
     if (SHOTS) await stage.screenshot({ path: path.join(SHOTS, tag + '-loved.png') });
@@ -131,14 +123,15 @@ const OUTCOMES = {
   }
 
   /** The approach plays first, the card follows by itself, and the Siegeling ends up in full view. */
-  async function arrival(id, name, rarity, size, outcome) {
+  async function arrival(id, name, rarity, size, outcome, level) {
     const page = await browser.newPage({ viewport: size });
     page.on('pageerror', (e) => problems.push('arrival: ' + e.message));
     await page.addInitScript(() => localStorage.setItem('sieglingsCampaignToken', 't'));
-    await page.route('**/api/campaign/bond', (route) => route.fulfill({ json: { ...offer, recruit: true, companion: { id, name, rarity, element: 'FIRE' } } }));
+    await page.route('**/api/campaign/bond', (route) => route.fulfill({ json: { ...offer, recruit: !level, companion: { id, name, rarity, element: 'FIRE' },
+      teamXp: { amount: 25, levelUps: level ? [{ id, name, level, gains: ['+1 Health', '+1 ability power'] }, { id: 'cacty', name: 'Cacty', level: 10, gains: ['+1 Health', '−1 cost on every ability', 'Can evolve into Jackedty'] }] : [] } } }));
     await page.goto(origin);
     await page.evaluate((o) => AdventureBattleResults.show({ mode: 'siege', theme: 'fire', outcome: o, stats: [], onContinue() {} }), outcome);
-    const tag = `arrival-${id}-${size.width}`;
+    const tag = `arrival-${id}-${size.width}${level ? '-level' : ''}`;
     await page.waitForSelector('.abr-walker .abr-clip');
     assert(!(await page.isVisible('.adventure-battle-results')), 'the card waits for the approach');
     const seen = () => page.$eval('.abr-walker .abr-mon', (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; });
@@ -154,8 +147,15 @@ const OUTCOMES = {
     const end = await seen();
     assert(sizes[0] < sizes[1] && sizes[1] < end.height, 'it keeps coming closer: ' + sizes + ', ' + end.height);
     assert(end.top > 0 && end.bottom <= size.height, tag + ' ends out of view ' + JSON.stringify(end));
+    if (level) assert.equal(await page.textContent('.abr-caption'), name + ' reached level ' + level + '!');
     await page.waitForSelector('.abr-answers button');
     assert.equal(await page.locator('.abr-scene').count(), 0);
+    assert.match(await page.textContent('.abr-team'), /Each fighter earned 25 XP/);
+    assert.equal(await page.locator('.abr-level-up').count(), level ? 2 : 0);
+    const button = await page.$eval('.abr-continue', (e) => e.getBoundingClientRect().bottom);
+    assert(button <= size.height, tag + ' hides the way out');
+    await page.waitForTimeout(400);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, tag + '-card.png') });
     await page.close();
     console.log('ok', tag);
   }
@@ -179,7 +179,8 @@ const OUTCOMES = {
   // Timed, so they run before the rest load the machine.
   await Promise.all([
     arrival('sundile', 'Sundile', 'COMMON', phone, 'WIN'), arrival('iternity', 'Iternity', 'LEGENDARY', phone, 'WIN'),
-    arrival('solgator', 'Solgator', 'EPIC', desktop, 'WIN'), arrival('raydile', 'Raydile', 'UNCOMMON', phone, 'WIN')
+    arrival('solgator', 'Solgator', 'EPIC', desktop, 'WIN'), arrival('raydile', 'Raydile', 'UNCOMMON', phone, 'WIN'),
+    arrival('sundile', 'Sundile', 'COMMON', phone, 'WIN', 4)
   ]);
   await Promise.all(['none', 'hangs', 'calm'].map(noArrival));
   await Promise.all([

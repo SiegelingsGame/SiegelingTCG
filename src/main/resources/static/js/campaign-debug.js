@@ -9,6 +9,7 @@
 
   var JUMPS = [
     ['Act 1', [
+      ['levels', 'Every Siegeling to level 10 (to try evolving)'],
       ['legendaries', 'Open the four Legendary fights'],
       ['sigils', 'Knight sends you off as a squire'],
       ['squire', 'Outer Knight takes you as squire'],

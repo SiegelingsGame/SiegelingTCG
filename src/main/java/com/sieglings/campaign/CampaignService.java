@@ -2,6 +2,7 @@ package com.sieglings.campaign;
 
 import com.sieglings.adventure.CampaignWildSupport;
 import com.sieglings.adventure.SiegeLand;
+import com.sieglings.adventure.SieglingGrowth;
 import com.sieglings.campaign.CampaignRun.ArenaKind;
 import com.sieglings.campaign.CampaignRun.Phase;
 import com.sieglings.model.Card;
@@ -14,6 +15,7 @@ import com.sieglings.model.enums.Element;
 import com.sieglings.persistence.entity.AccountUser;
 import com.sieglings.service.CardDefinitionService;
 import com.sieglings.service.GameService;
+import com.sieglings.service.MovesPoolService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +44,7 @@ public class CampaignService {
     @Autowired private CardDefinitionService cardDefs;
     @Autowired private GameService gameService;
     @Autowired private CampaignWildSupport wildSupport;
+    @Autowired private MovesPoolService movesPool;
     @Autowired private CampaignRunStore store;
 
     private final Map<String, CampaignRun> runs = new ConcurrentHashMap<>();
@@ -644,13 +647,8 @@ public class CampaignService {
     private void startWildPack(CampaignRun run, SiegeLand land, String leadCardId, String fightArea) {
         TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
                 .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
-        List<String> partyIds = run.squadInOrder();
-        if (partyIds.isEmpty()) {
-            List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
-            partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
-        }
         Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
-        CampaignWildSupport.StartResult started = wildSupport.start(run.token, squire, partyIds, land, rng,
+        CampaignWildSupport.StartResult started = wildSupport.start(run.token, squire, siegeParty(run), land, rng,
                 leadCardId == null || leadCardId.isBlank() ? null : leadCardId);
         wildSupport.addBondHealth(run.token, bondHealth(run));
         run.pendingCaptureCardId = started.captureCardId();
@@ -679,6 +677,20 @@ public class CampaignService {
             run.lastMessage = run.pendingCaptureName + " guards the well!";
             return persist(run);
         }
+    }
+
+    /** Who fights a Siege: the squad, or the first of the Arena team or roster while no squad is set. */
+    private static List<String> siegeTeam(CampaignRun run) {
+        List<String> squad = run.squadInOrder();
+        if (!squad.isEmpty()) return squad;
+        List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
+        return fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size()));
+    }
+
+    private Map<String, SieglingGrowth> siegeParty(CampaignRun run) {
+        Map<String, SieglingGrowth> party = new LinkedHashMap<>();
+        for (String id : siegeTeam(run)) party.put(id, growthOf(run, id));
+        return party;
     }
 
     private void wakeWell(CampaignRun run, String wellId) {
@@ -801,6 +813,7 @@ public class CampaignService {
                 boolean wonNow = wildSupport.won(run.token);
                 finishWildIfOver(run);
                 String companionId = newRecruit && run.roster.contains(captureId) ? captureId : null;
+                if (companionId == null) companionId = topLevelUp(run);
                 if (companionId == null) {
                     List<String> squad = run.squadInOrder();
                     companionId = squad.isEmpty() ? run.followerId : squad.get(new Random().nextInt(squad.size()));
@@ -852,6 +865,9 @@ public class CampaignService {
         String ambushPoint = run.pendingAmbushPoint, well = run.pendingWell;
         run.pendingAmbushPoint = null;
         run.pendingWell = null;
+        // Before the settling below, which counts this raider as beaten and adds a new catch to the team.
+        trainTeam(run, null, siegeTeam(run), !wildSupport.won(run.token) ? 0 : spar ? 30
+                : raider ? (raiderBeaten(run, ambushPoint) ? REPEAT_RAIDER_XP : 35) : outer ? 90 : templeLand != null ? 60 : 25);
         if (spar) {
             finishSpar(run, wildSupport.won(run.token));
         } else if (raider && !wildSupport.fled(run.token)) {
@@ -1022,7 +1038,7 @@ public class CampaignService {
                     : presetPlacements(run, playerIds);
             n = Math.max(1, playerBoard.size());
             List<Card> playerDeck = playerStrategyDeck(run, n);
-            addEvolutionCards(playerDeck, playerBoard);
+            addEvolutionCards(run, playerDeck, playerBoard);
 
             TrainerCard playerTrainer = cardDefs.getActiveTrainerById(run.trainerId)
                     .map(t -> gameService.leveledTrainer(t, run.level))
@@ -1128,7 +1144,7 @@ public class CampaignService {
             if (allies.size() >= CampaignRun.ARENA_PARTY_MAX - 1) break;
             if (id == null || id.equals(iternity.getId())) continue;
             Card card = cardDefs.findCardCopy(id).orElse(null);
-            if (card instanceof SieglingCard siegling) allies.add(siegling);
+            if (card instanceof SieglingCard siegling) allies.add(grown(siegling, growthOf(run, id)));
         }
         List<GameService.GauntletPlacement> board = gameService.openingAroundCenter(iternity, allies, true);
         if (board == null || board.isEmpty()) {
@@ -1147,7 +1163,7 @@ public class CampaignService {
             Integer cell = run.presetCells.get(id);
             if (cell == null || cell < 0 || cell > 8 || taken.contains(cell)) cell = firstFreeCell(taken);
             taken.add(cell);
-            board.add(new GameService.GauntletPlacement(siegling, cell / 3, cell % 3));
+            board.add(new GameService.GauntletPlacement(grown(siegling, growthOf(run, id)), cell / 3, cell % 3));
         }
         return board;
     }
@@ -1231,6 +1247,7 @@ public class CampaignService {
 
         boolean won = state.getWinner() != null && state.getWinner().equals(state.getPlayer().getName());
         run.lastBattleWon = won;
+        trainArenaTeam(run, won);
         ArenaKind kind = run.pendingArenaKind;
         String challengerId = run.pendingChallengerId;
         run.pendingChallengerId = null;
@@ -1373,20 +1390,7 @@ public class CampaignService {
             run.phase = Phase.LAND;
         }
 
-        gainXp(run, switch (kind) {
-            case WILD -> 25;
-            case RIVAL -> 45;
-            case AMBUSH -> repeat ? REPEAT_RAIDER_XP : 40;
-            case KNIGHT -> 90;
-            case TEMPLE -> 70;
-            case OUTER -> 110;
-            case ELDER -> 150;
-            case LORD -> run.iternityBonded ? 300 : 170;
-            case COSMOSIS -> 400;
-            case LEGENDARY -> 140;
-            case AKHAR -> 250;
-            case CHALLENGER -> 0;
-        });
+        gainXp(run, arenaXp(kind, repeat, run.iternityBonded));
         int dropChance = switch (kind) { case WILD -> 30; case RIVAL -> 60;
             case AMBUSH -> repeat ? REPEAT_RAIDER_DROP : 100; default -> 100; };
         if (rng.nextInt(100) < dropChance) {
@@ -1441,14 +1445,9 @@ public class CampaignService {
             SiegeLand land = requireTempleLand(run, "SIEGE");
             TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
                     .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
-            List<String> partyIds = run.squadInOrder();
-            if (partyIds.isEmpty()) {
-                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
-                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
-            }
             int step = templeStep(run, land.id());
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
-            wildSupport.startTrial(run.token, squire, partyIds, land, rng, CampaignContent.TEMPLE_SIEGE_FLOOR + step, Math.min(2, step));
+            wildSupport.startTrial(run.token, squire, siegeParty(run), land, rng, CampaignContent.TEMPLE_SIEGE_FLOOR + step, Math.min(2, step));
             wildSupport.addBondHealth(run.token, bondHealth(run));
             String temple = CampaignContent.templeName(land.id(), land.name());
             run.pendingCaptureCardId = null;
@@ -1511,14 +1510,9 @@ public class CampaignService {
             }
             TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
                     .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
-            List<String> partyIds = run.squadInOrder();
-            if (partyIds.isEmpty()) {
-                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
-                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
-            }
             SiegeLand land = SiegeLand.byId(foilRoad(run));
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
-            wildSupport.startSpar(run.token, squire, partyIds, land, rng);
+            wildSupport.startSpar(run.token, squire, siegeParty(run), land, rng);
             wildSupport.addBondHealth(run.token, bondHealth(run));
             String foil = foilName(run);
             run.pendingCaptureCardId = null;
@@ -1544,6 +1538,13 @@ public class CampaignService {
     /** What beating a raider is worth: a post pays in full once, then little, so walking in and out cannot be farmed. */
     private enum RaiderHaul { FIRST_CAVE, FIRST_CAMP, REPEAT, ROAMING }
     static final int REPEAT_RAIDER_GOLD = 8, REPEAT_RAIDER_XP = 15, REPEAT_RAIDER_DROP = 15;
+
+    /** Whether {@link #raiderHaul} would call this raider a repeat, without counting them as beaten. */
+    private static boolean raiderBeaten(CampaignRun run, String ambushPoint) {
+        if (CampaignPlaces.isCave(run.interior)) return run.ambushCleared.contains(run.interior);
+        if (CampaignPlaces.isHovel(run.interior)) ambushPoint = run.interior;
+        return ambushPoint != null && run.ambushPointsBeaten.contains(ambushPoint);
+    }
 
     /** Marks the raider's post as beaten and says what this win is worth. Call once per win. */
     private static RaiderHaul raiderHaul(CampaignRun run, String ambushPoint) {
@@ -1573,13 +1574,8 @@ public class CampaignService {
             SiegeLand land = raiderLand(run, denLand, ambushPoint);
             TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
                     .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
-            List<String> partyIds = run.squadInOrder();
-            if (partyIds.isEmpty()) {
-                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
-                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
-            }
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
-            wildSupport.startRaider(run.token, squire, partyIds, land, rng);
+            wildSupport.startRaider(run.token, squire, siegeParty(run), land, rng);
             wildSupport.addBondHealth(run.token, bondHealth(run));
             run.pendingCaptureCardId = null;
             run.pendingCaptureName = "the raider’s team";
@@ -1755,13 +1751,8 @@ public class CampaignService {
             SiegeLand land = SiegeLand.byId(landId);
             TrainerCard squire = cardDefs.getActiveTrainerById(CampaignContent.SQUIRE_ID)
                     .orElseThrow(() -> new IllegalStateException("Squire Bob missing."));
-            List<String> partyIds = run.squadInOrder();
-            if (partyIds.isEmpty()) {
-                List<String> fallback = run.arenaPreset.isEmpty() ? run.roster : run.arenaPreset;
-                partyIds = new ArrayList<>(fallback.subList(0, Math.min(CampaignRun.SIEGE_SQUAD_MAX, fallback.size())));
-            }
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
-            wildSupport.startOuterTrial(run.token, squire, partyIds, land, rng, CampaignContent.OUTER_SIEGE_FLOOR + run.outerTrials);
+            wildSupport.startOuterTrial(run.token, squire, siegeParty(run), land, rng, CampaignContent.OUTER_SIEGE_FLOOR + run.outerTrials);
             wildSupport.addBondHealth(run.token, bondHealth(run));
             String knight = trialKnightName(landId);
             run.pendingCaptureCardId = null;
@@ -2388,6 +2379,162 @@ public class CampaignService {
         return akharOpen(run) ? Phase.AKHAR_READY : Phase.WORLD;
     }
 
+    private static int arenaXp(ArenaKind kind, boolean repeatRaider, boolean iternity) {
+        return switch (kind) {
+            case WILD -> 25;
+            case RIVAL -> 45;
+            case AMBUSH -> repeatRaider ? REPEAT_RAIDER_XP : 40;
+            case KNIGHT -> 90;
+            case TEMPLE -> 70;
+            case OUTER -> 110;
+            case ELDER -> 150;
+            case LORD -> iternity ? 300 : 170;
+            case COSMOSIS -> 400;
+            case LEGENDARY -> 140;
+            case AKHAR -> 250;
+            case CHALLENGER -> 0;   // paid by the challenge itself, on the first win
+        };
+    }
+
+    // ---- Siegeling levels and permanent evolution (CampaignLevels) -----------------------------------------------
+
+    /**
+     * Pays the Arena team for the finished match. Runs when the results card opens, or when the duel is settled if the
+     * card never did, and always before the settling: that marks raiders and challengers as beaten.
+     */
+    private void trainArenaTeam(CampaignRun run, boolean won) {
+        if (run.teamXp != null && run.battleToken.equals(run.teamXp.battleToken)) return;
+        ArenaKind kind = run.pendingArenaKind;
+        CampaignChallengers.Challenge challenge = kind == ArenaKind.CHALLENGER ? CampaignChallengers.forId(run.pendingChallengerId) : null;
+        int amount = !won || kind == null ? 0
+                : challenge != null ? (run.clearedChallengers.contains(challenge.id()) ? 0 : challenge.xp())
+                : arenaXp(kind, raiderBeaten(run, run.pendingAmbushPoint), run.lordTrials >= CampaignContent.LORD_TRIAL_STEPS);
+        int n = Math.min(CampaignRun.ARENA_PARTY_MAX, run.arenaPreset.size());
+        trainTeam(run, run.battleToken, run.arenaPreset.subList(0, n), amount);
+    }
+
+    /** Everyone who fought gets the full amount. */
+    private void trainTeam(CampaignRun run, String battleToken, List<String> team, int amount) {
+        run.teamXp = null;
+        if (amount <= 0) return;
+        CampaignRun.TeamXp earned = new CampaignRun.TeamXp();
+        earned.battleToken = battleToken;
+        earned.amount = amount;
+        int full = CampaignLevels.xpAt(CampaignLevels.MAX_LEVEL);
+        for (String id : team) {
+            if (!run.roster.contains(id)) continue;
+            int before = run.siegelingXp.getOrDefault(id, 0), after = Math.min(full, before + amount);
+            run.siegelingXp.put(id, after);
+            CampaignRun.LevelUp up = new CampaignRun.LevelUp();
+            up.cardId = id;
+            up.from = CampaignLevels.levelFor(before);
+            up.to = CampaignLevels.levelFor(after);
+            if (up.to == up.from) continue;
+            earned.levelUps.add(up);
+            journal(run, "level", cardName(id) + " reached level " + up.to + ".");
+        }
+        run.teamXp = earned;
+    }
+
+    /** Whoever reached the highest level in the latest battle, or null. */
+    private static String topLevelUp(CampaignRun run) {
+        return run.teamXp == null ? null : run.teamXp.levelUps.stream()
+                .max(java.util.Comparator.comparingInt(up -> up.to)).map(up -> up.cardId).orElse(null);
+    }
+
+    private SieglingGrowth growthOf(CampaignRun run, String cardId) {
+        int level = CampaignLevels.levelFor(run.siegelingXp.getOrDefault(cardId, 0));
+        return level <= 1 ? SieglingGrowth.NONE
+                : CampaignLevels.growth(level, cardDefs.findCardCopy(cardId).map(Card::getElement).orElse(null));
+    }
+
+    /** Puts {@code growth} on a fresh copy and hands the same copy back. */
+    private SieglingCard grown(SieglingCard copy, SieglingGrowth growth) {
+        if (growth != SieglingGrowth.NONE) CampaignLevels.grow(copy, growth, movesPool.resolvePrintedAbilities(copy));
+        return copy;
+    }
+
+    /** Each card's next form. No card has more than one. */
+    private Map<String, SieglingCard> nextForms() {
+        Map<String, SieglingCard> out = new java.util.HashMap<>();
+        for (Card card : cardDefs.getDeckBuilderCatalog()) {
+            if (card instanceof SieglingCard s && s.isEvolutionCard()) out.putIfAbsent(s.getEvolvesFromId(), s);
+        }
+        return out;
+    }
+
+    /** The first form of a card's line. A Siegeling keeps its nature when it evolves, so the nature is read from this. */
+    private CampaignBonds.Nature natureOf(Card card) {
+        Card root = card;
+        for (int i = 0; i < 6 && root instanceof SieglingCard s && s.isEvolutionCard(); i++) {
+            Card earlier = cardDefs.findCardCopy(s.getEvolvesFromId()).orElse(null);
+            if (earlier == null) break;
+            root = earlier;
+        }
+        return CampaignBonds.natureOf(root.getId(), root.getElement());
+    }
+
+    private static String starterForm(CampaignRun run) {
+        return run.starterFormId != null ? run.starterFormId : run.starterId;
+    }
+
+    /**
+     * Trades a top-level Siegeling's levels for its next form, for good. It keeps its bond, its item and its places.
+     * The roster holds one of each, and next forms can be caught wild, so a player who has one already must say
+     * {@code release}: that one goes back to the wild, and what it held goes back in the bag.
+     */
+    public CampaignRun evolve(String token, String cardId, boolean release) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            settleArenaIfNeeded(run);
+            if (run.phase == Phase.ARENA_BATTLE || run.phase == Phase.WILD_BATTLE) {
+                throw new IllegalStateException("Finish the battle first.");
+            }
+            if (cardId == null || !run.roster.contains(cardId)) {
+                throw new IllegalArgumentException("That Siegeling is not in your roster.");
+            }
+            String name = cardName(cardId);
+            if (CampaignLevels.levelFor(run.siegelingXp.getOrDefault(cardId, 0)) < CampaignLevels.MAX_LEVEL) {
+                throw new IllegalStateException(name + " must reach level " + CampaignLevels.MAX_LEVEL + " first.");
+            }
+            SieglingCard next = nextForms().get(cardId);
+            if (next == null) throw new IllegalStateException(name + " is already in its final form.");
+            String nextId = next.getId();
+            if (run.roster.contains(nextId)) {
+                if (!release) throw new IllegalStateException("You already have a " + next.getName() + ".");
+                run.roster.remove(nextId);
+                run.arenaPreset.remove(nextId);
+                java.util.Collections.replaceAll(run.siegeSquad, nextId, null);
+                run.presetCells.remove(nextId);
+                run.bonds.remove(nextId);
+                run.siegelingXp.remove(nextId);
+                String held = run.equipped.remove(nextId);
+                if (held != null) run.items.add(held);
+                journal(run, "level", "Let the other " + next.getName() + " go back to the wild.");
+            }
+            run.siegelingXp.remove(cardId);
+            if (cardId.equals(starterForm(run))) run.starterFormId = nextId;
+            if (cardId.equals(run.followerId)) run.followerId = nextId;
+            java.util.Collections.replaceAll(run.roster, cardId, nextId);
+            java.util.Collections.replaceAll(run.arenaPreset, cardId, nextId);
+            java.util.Collections.replaceAll(run.siegeSquad, cardId, nextId);
+            rename(run.presetCells, cardId, nextId);
+            rename(run.equipped, cardId, nextId);
+            rename(run.bonds, cardId, nextId);
+            run.bondOffer = null;
+            run.teamXp = null;
+            run.outgrown.add(cardId);
+            run.seen.add(nextId);
+            run.lastMessage = name + " evolved into " + next.getName() + "!";
+            journal(run, "level", name + " gave up " + CampaignLevels.MAX_LEVEL + " levels and evolved into " + next.getName() + " for good.");
+            return persist(run);
+        }
+    }
+
+    private static <V> void rename(Map<String, V> map, String from, String to) {
+        if (map.containsKey(from)) map.put(to, map.remove(from));
+    }
+
     private void gainXp(CampaignRun run, int amount) {
         if (run.level >= CampaignRun.MAX_LEVEL) return;
         run.xp += Math.max(0, amount);
@@ -2430,9 +2577,10 @@ public class CampaignService {
         }
         boolean won = match.getWinner() != null && match.getWinner().equals(match.getPlayer().getName());
         // A wild Siegeling beaten here joins when the duel is settled, moments from now (settleArenaIfNeeded).
+        trainArenaTeam(run, won);
         boolean recruit = won && run.pendingArenaKind == ArenaKind.WILD && run.pendingWildCardId != null
                 && !run.roster.contains(run.pendingWildCardId) && cardDefs.findCardCopy(run.pendingWildCardId).isPresent();
-        run.bondOffer = newBondOffer(run, run.battleToken, recruit ? run.pendingWildCardId : companion.id(),
+        run.bondOffer = newBondOffer(run, run.battleToken, recruit ? run.pendingWildCardId : topLevelUp(run) != null ? topLevelUp(run) : companion.id(),
                 CampaignBonds.When.ARENA, recruit, won,
                 !won && !"Draw".equals(match.getWinner()));
     }
@@ -2452,10 +2600,11 @@ public class CampaignService {
         CampaignBonds.Prompt prompt = offer == null ? null : CampaignBonds.prompt(offer.promptId);
         Card card = prompt == null ? null : cardDefs.findCardCopy(offer.cardId).orElse(null);
         if (card == null) return Map.of();
-        CampaignBonds.Nature nature = CampaignBonds.natureOf(card.getId(), card.getElement());
+        CampaignBonds.Nature nature = natureOf(card);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("companion", cardRow(card));
         m.put("recruit", offer.recruit);
+        if (run.teamXp != null) m.put("teamXp", teamXpView(run));
         m.put("prompt", named(prompt.text(), card));
         m.put("tell", named(nature.tell, card));
         m.put("options", prompt.options().stream()
@@ -2464,6 +2613,21 @@ public class CampaignService {
         if (run.bonds.containsKey(card.getId())) m.put("nature", CampaignBonds.natureView(nature));
         if (offer.result != null) m.put("result", offer.result);
         return m;
+    }
+
+    private Map<String, Object> teamXpView(CampaignRun run) {
+        Map<String, SieglingCard> next = nextForms();
+        List<Map<String, Object>> ups = new ArrayList<>();
+        for (CampaignRun.LevelUp up : run.teamXp.levelUps) {
+            Card card = cardDefs.findCardCopy(up.cardId).orElse(null);
+            if (card == null) continue;
+            List<String> gains = CampaignLevels.gains(up.from, up.to, card.getElement());
+            if (up.to >= CampaignLevels.MAX_LEVEL && next.containsKey(up.cardId)) {
+                gains.add("Can evolve into " + next.get(up.cardId).getName());
+            }
+            ups.add(Map.of("id", up.cardId, "name", card.getName(), "level", up.to, "gains", gains));
+        }
+        return Map.of("amount", run.teamXp.amount, "levelUps", ups);
     }
 
     /** One answer per battle. Asking again returns what was already decided, so a retried request is safe. */
@@ -2480,7 +2644,7 @@ public class CampaignService {
             Card card = cardDefs.findCardCopy(offer.cardId)
                     .orElseThrow(() -> new IllegalStateException("That Siegeling is not here."));
 
-            CampaignBonds.Nature nature = CampaignBonds.natureOf(card.getId(), card.getElement());
+            CampaignBonds.Nature nature = natureOf(card);
             CampaignBonds.Reaction reaction = nature.to(picked.approach());
             int before = run.bonds.getOrDefault(card.getId(), 0);
             int after = CampaignBonds.apply(before, reaction);
@@ -2558,6 +2722,11 @@ public class CampaignService {
             settleArenaIfNeeded(run);
             dropOpenFight(run);
             String g = grant == null ? "" : grant.trim().toLowerCase();
+            if ("levels".equals(g)) {
+                for (String id : run.roster) run.siegelingXp.put(id, CampaignLevels.xpAt(CampaignLevels.MAX_LEVEL));
+                run.lastMessage = "Debug: every Siegeling is level " + CampaignLevels.MAX_LEVEL + ".";
+                return persist(run);
+            }
             int rank = debugRank(g);
             if (rank < 0) throw new IllegalArgumentException("Unknown debug grant.");
             applyDebugRank(run, rank);
@@ -2711,7 +2880,7 @@ public class CampaignService {
             slot++;
         }
         run.siegeSquad = squad;
-        if (run.followerId == null || !run.roster.contains(run.followerId)) run.followerId = run.starterId;
+        if (run.followerId == null || !run.roster.contains(run.followerId)) run.followerId = starterForm(run);
     }
 
     private String debugMessage(CampaignRun run, String grant) {
@@ -2810,7 +2979,8 @@ public class CampaignService {
         while (squad.size() < CampaignRun.SIEGE_SQUAD_MAX) squad.add(null);
         m.put("siegeSquad", squad);
         m.put("siegeSquadMax", CampaignRun.SIEGE_SQUAD_MAX);
-        m.put("followerId", run.followerId != null && run.roster.contains(run.followerId) ? run.followerId : run.starterId);
+        m.put("followerId", run.followerId != null && run.roster.contains(run.followerId) ? run.followerId : starterForm(run));
+        m.put("starterFormId", starterForm(run));
         m.put("area", run.area);
         m.put("interior", run.interior);
         m.put("rooms", CampaignPlaces.roomsView(run.area));
@@ -2943,8 +3113,10 @@ public class CampaignService {
         m.put("lands", lands);
 
         List<Map<String, Object>> rosterCards = new ArrayList<>();
+        Map<String, SieglingCard> nextForms = nextForms();
         for (String id : run.roster) {
             cardDefs.findCardCopy(id).ifPresent(card -> {
+                if (card instanceof SieglingCard s) grown(s, growthOf(run, id));
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("id", id);
                 row.put("name", card.getName());
@@ -2957,9 +3129,18 @@ public class CampaignService {
                     row.put("speed", sc.getSpeed());
                     row.put("evolvesFromId", sc.getEvolvesFromId());
                 }
+                row.put("leveling", CampaignLevels.view(run.siegelingXp.getOrDefault(id, 0), card.getElement()));
+                SieglingCard next = nextForms.get(id);
+                if (next != null) {
+                    Map<String, Object> form = cardRow(next);
+                    form.put("health", next.getHealth());
+                    form.put("speed", next.getSpeed());
+                    form.put("owned", run.roster.contains(next.getId()));
+                    row.put("evolvesTo", form);
+                }
                 row.put("bond", CampaignBonds.view(run.bonds.getOrDefault(id, 0)));
                 if (run.bonds.containsKey(id)) {
-                    row.put("nature", CampaignBonds.natureView(CampaignBonds.natureOf(id, card.getElement())));
+                    row.put("nature", CampaignBonds.natureView(natureOf(card)));
                 }
                 if (clientCardJson != null) row.put("card", clientCardJson.apply(card));
                 rosterCards.add(row);
@@ -3169,7 +3350,7 @@ public class CampaignService {
      * Strategy-only decks left fielded Siegelings unable to evolve: each fielded
      * Siegeling's full later evolution line goes into the deck (one copy per stage).
      */
-    private void addEvolutionCards(List<Card> deck, List<GameService.GauntletPlacement> board) {
+    private void addEvolutionCards(CampaignRun run, List<Card> deck, List<GameService.GauntletPlacement> board) {
         Map<String, List<SieglingCard>> evolvesTo = new LinkedHashMap<>();
         for (Card card : cardDefs.getDeckBuilderCatalog()) {
             if (card instanceof SieglingCard s && s.isEvolutionCard()) {
@@ -3177,15 +3358,18 @@ public class CampaignService {
             }
         }
         java.util.Set<String> added = new java.util.HashSet<>();
-        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
         for (GameService.GauntletPlacement p : board) {
-            if (p != null && p.card() != null) queue.add(p.card().getId());
-        }
-        while (!queue.isEmpty()) {
-            for (SieglingCard evo : evolvesTo.getOrDefault(queue.poll(), List.of())) {
-                if (!added.add(evo.getId())) continue;
-                cardDefs.findCardCopy(evo.getId()).ifPresent(deck::add);
-                queue.add(evo.getId());
+            if (p == null || p.card() == null) continue;
+            // Evolving inside a battle is for that battle only, so the form on the table keeps the Siegeling's levels.
+            SieglingGrowth growth = growthOf(run, p.card().getId());
+            java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>(List.of(p.card().getId()));
+            while (!queue.isEmpty()) {
+                for (SieglingCard evo : evolvesTo.getOrDefault(queue.poll(), List.of())) {
+                    if (!added.add(evo.getId())) continue;
+                    cardDefs.findCardCopy(evo.getId())
+                            .map(card -> card instanceof SieglingCard s ? grown(s, growth) : card).ifPresent(deck::add);
+                    queue.add(evo.getId());
+                }
             }
         }
         java.util.Collections.shuffle(deck);
@@ -3610,7 +3794,7 @@ public class CampaignService {
         int caught = 0, seen = 0;
         for (SieglingCard s : all) {
             Map<String, Object> row = cardRow(s);
-            String status = run.roster.contains(s.getId()) ? "caught" : run.seen.contains(s.getId()) ? "seen" : "unknown";
+            String status = run.roster.contains(s.getId()) || run.outgrown.contains(s.getId()) ? "caught" : run.seen.contains(s.getId()) ? "seen" : "unknown";
             if ("caught".equals(status)) caught++;
             if (!"unknown".equals(status)) seen++;
             row.put("status", status);

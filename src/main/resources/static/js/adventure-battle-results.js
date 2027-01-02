@@ -136,10 +136,10 @@
 
   /**
    * The approach, through Bob's eyes: his lids open, the Siegeling comes down the path to him, and he looks down at a
-   * small one or up at a giant. Only for a moment worth it: a new recruit, or a heart just filled. Resolves when it ends or the player taps past it. Nobody waits on it: without an offer
+   * small one or up at a giant. Only for a moment worth it: a new recruit, or one that just leveled up. Resolves when it ends or the player taps past it. Nobody waits on it: without an offer
    * it never starts, and a player who asked for less motion goes straight to the card.
    */
-  function playArrival(companion, results, newHeart) {
+  function playArrival(companion, results, newLevel) {
     const size = timesBob(companion);
     const land = [results.theme, companion.element].map((name) => String(name || '').toLowerCase()).find((name) => biomes.has(name));
     scene.classList.add('is-playing');
@@ -154,7 +154,7 @@
       <button type="button" class="abr-skip">Skip</button>`;
     const find = (selector) => scene.querySelector(selector);
     if (land) scene.style.setProperty('--abr-scene', 'url(/img/lands/' + land + '.webp)');
-    find('.abr-caption').textContent = companion.name + (newHeart ? ' comes closer. Your bond has grown!' : size > 2 ? ' comes to you, and the ground shakes.'
+    find('.abr-caption').textContent = companion.name + (newLevel ? ' reached level ' + newLevel + '!' : size > 2 ? ' comes to you, and the ground shakes.'
       : size < 1 ? ' scampers up to you.' : ' comes up to you.');
     const walker = find('.abr-walker');
     const aspect = 1.05;   // a typical body; the sheets' cells are wider, to hold attack effects
@@ -209,7 +209,10 @@
           arrived = true;
           setPose('cheer');
           scene.classList.add('has-arrived');
-          if (newHeart) floatHearts(mon, 9);
+          if (newLevel) {
+            scene.classList.add('has-leveled');
+            window.SieglingsSounds?.play('win', 0.45);
+          }
           setTimeout(finish, HOLD);
         }
         requestAnimationFrame(frame);
@@ -229,7 +232,7 @@
     }
   }
 
-  function setUpBond(section, offer, results) {
+  function setUpBond(section, offer) {
     const find = (selector) => section.querySelector(selector);
     const { companion } = offer;
     const stage = find('.abr-stage');
@@ -299,11 +302,6 @@
           find('.abr-prop').innerHTML = svg(48, PROPS[counted.id]);
           stage.dataset.prop = counted.id;
           await wait(950);
-          if (result.newHeart && !calm() && dialog) {
-            openScene();
-            await playArrival(companion, results, true);
-            closeScene();
-          }
           if (!dialog) return;
           reveal(result, counted.label);
         } catch (error) {
@@ -349,6 +347,7 @@
         </header>
         <dl class="abr-stats" aria-label="Battle totals"></dl>
         <p class="abr-summary" hidden></p>
+        <section class="abr-team" aria-label="Team experience" hidden></section>
         <section class="abr-bond" aria-labelledby="abr-bond-title" hidden>
           <div class="abr-bond-header">
             <h2 id="abr-bond-title"></h2>
@@ -410,6 +409,28 @@
     open(results);
   }
 
+  /** What the fight taught the Siegelings that were in it. */
+  function showTeamXp(section, teamXp) {
+    const line = (cls, text) => {
+      const node = document.createElement('p');
+      node.className = cls;
+      node.textContent = text;
+      return node;
+    };
+    const rows = [line('abr-team-xp', 'Each fighter earned ' + teamXp.amount + ' XP')];
+    teamXp.levelUps.forEach((up) => {
+      const row = line('abr-level-up', '');
+      const name = document.createElement('b');
+      name.textContent = up.name + ' reached level ' + up.level;
+      const gains = document.createElement('span');
+      gains.textContent = up.gains.join(' · ');
+      row.append(name, gains);
+      rows.push(row);
+    });
+    section.replaceChildren(...rows);
+    section.hidden = false;
+  }
+
   /** The approach first, then the card. The card never waits long for the server: a late offer just joins it. */
   async function open(results) {
     const card = dialog;
@@ -420,13 +441,16 @@
       openScene();
       offer = await Promise.race([asked, new Promise((done) => setTimeout(done, 1500))]);
       if (dialog !== card) return;
-      if (offer?.recruit && !offer.result) await playArrival(offer.companion, results);
+      const grew = offer?.teamXp?.levelUps.find((up) => up.id === offer.companion.id);
+      if ((offer?.recruit || grew) && !offer.result) await playArrival(offer.companion, results, !offer.recruit && grew.level);
       if (dialog !== card) return;
       closeScene();
     }
     card.showModal();
     offer = await asked;
-    if (dialog === card && offer.companion) setUpBond(section, offer, results);
+    if (dialog !== card || !offer.companion) return;
+    if (offer.teamXp) showTeamXp(card.querySelector('.abr-team'), offer.teamXp);
+    setUpBond(section, offer);
   }
 
   function closeScene() {

@@ -5466,7 +5466,7 @@ public class SiegeService {
             if (next == null) break;
             form = content.evolve(form, next);
             int start = deck.size();
-            content.addNewStageCards(next, member.getId(), deck);
+            content.addNewStageCards(next, member.getId(), form.getGrowth(), deck);
             view.put("learnNext", serializeSpecs(deck.subList(start, deck.size()).stream()
                     .map(SiegeCard::getSpec).toList()));
         }

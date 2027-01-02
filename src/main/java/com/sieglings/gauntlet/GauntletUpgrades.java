@@ -142,7 +142,7 @@ public class GauntletUpgrades {
             case SPEED -> card.setSpeed(card.getSpeed() + upgrade.value());
             case MOVE_POWER -> {
                 Ability move = editableMove(card, upgrade.moveIndex());
-                if (move != null) raiseValue(move, upgrade.value());
+                if (move != null) raiseValue(move, upgrade.value(), "Forged");
             }
             case MOVE_COST -> {
                 Ability move = editableMove(card, upgrade.moveIndex());
@@ -163,7 +163,7 @@ public class GauntletUpgrades {
         Ability ability = card.getAbility();
         switch (upgrade.type()) {
             case SPELL_POWER -> {
-                if (ability != null) raiseValue(ability, upgrade.value());
+                if (ability != null) raiseValue(ability, upgrade.value(), "Forged");
             }
             case SPELL_COST -> card.setCostAmount(Math.max(0, card.getCostAmount() - upgrade.value()));
             case SPELL_RIDER -> {
@@ -218,16 +218,18 @@ public class GauntletUpgrades {
     }
 
     /** Raises the effect value and keeps the printed text truthful about it. */
-    private static void raiseValue(Ability ability, int amount) {
+    public static void raiseValue(Ability ability, int amount, String source) {
         int before = ability.getEffectValue();
         int after = before + amount;
         ability.setEffectValue(after);
+        ability.setEffectValueMax(ability.getEffectValueMax() + amount);
         String description = ability.getDescription() == null ? "" : ability.getDescription();
         Matcher matcher = Pattern.compile("\\b" + before + "\\b").matcher(description);
-        if (before > 0 && matcher.find()) {
+        // A ranged value prints two numbers, so it gets the sentence instead.
+        if (before > 0 && !"SCALE".equalsIgnoreCase(ability.getEffectValueMode()) && matcher.find()) {
             ability.setDescription(description.substring(0, matcher.start()) + after + description.substring(matcher.end()));
         } else {
-            ability.setDescription(appendSentence(description, "Forged +" + amount + "."));
+            ability.setDescription(appendSentence(description, source + " +" + amount + "."));
         }
     }
 

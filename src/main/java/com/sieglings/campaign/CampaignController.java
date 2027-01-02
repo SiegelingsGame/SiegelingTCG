@@ -87,6 +87,14 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.equip(token, str(req, "cardId"), str(req, "itemId"))));
     }
 
+    /** Trades a level 10 Siegeling's levels for its next form, for good. */
+    @PostMapping("/api/campaign/evolve")
+    public Map<String, Object> evolve(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                      @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.runView(campaign.evolve(token, str(req, "cardId"),
+                Boolean.TRUE.equals(req.get("release")))));
+    }
+
     /** The bonding moment of the battle that just ended; empty when there is none. */
     @GetMapping("/api/campaign/bond")
     public Map<String, Object> bond(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {

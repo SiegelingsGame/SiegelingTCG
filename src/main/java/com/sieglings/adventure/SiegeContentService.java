@@ -282,7 +282,7 @@ public class SiegeContentService {
     Combatant evolve(Combatant member, SieglingCard evo) {
         int maxHp = Math.max(member.getMaxHp() + 6, 18 + evo.getHealth() * 4);
         Combatant e = new Combatant(member.getId(), evo.getName(), evo.getElement(), Side.PLAYER,
-                maxHp, Math.max(4, evo.getSpeed()), evo.getCardArtUrl());
+                maxHp, Math.max(4, evo.getSpeed()) + member.getGrowth().speed(), evo.getCardArtUrl());
         e.setSourceCardId(evo.getId());
         e.setPosition(member.getPosition());
         // Carry the base form's level/XP so its moves keep their scaling while
@@ -301,10 +301,9 @@ public class SiegeContentService {
     }
 
     /** Adds the new stage's moves (ones the owner doesn't already know) to the deck. */
-    int addNewStageCards(SieglingCard evo, String ownerId, List<SiegeCard> deck) {
+    int addNewStageCards(SieglingCard evo, String ownerId, SieglingGrowth growth, List<SiegeCard> deck) {
         int added = 0;
-        for (Move move : playableMoves(evo)) {
-            AbilitySpec spec = toSpec(move);
+        for (AbilitySpec spec : grownSpecs(evo, growth)) {
             boolean known = deck.stream().anyMatch(c ->
                     c.getOwnerId().equals(ownerId) && c.getSpec().id().equals(spec.id()));
             if (!known) {
@@ -415,14 +414,32 @@ public class SiegeContentService {
         return out;
     }
 
+    /** {@link #moveSpecs} with a campaign level's extra power and lower costs. */
+    private List<AbilitySpec> grownSpecs(SieglingCard s, SieglingGrowth growth) {
+        List<AbilitySpec> specs = moveSpecs(s);
+        List<Integer> costs = specs.stream().map(AbilitySpec::actionCost).toList();
+        for (int i = 0; i < specs.size(); i++) {
+            AbilitySpec spec = specs.get(i);
+            boolean powered = spec.effect() == Effect.DAMAGE || spec.effect() == Effect.HEAL || spec.effect() == Effect.SHIELD;
+            specs.set(i, spec.with(spec.name(), spec.value() + (powered ? growth.power() : 0),
+                    spec.actionCost() - growth.cutFor(i, costs)));
+        }
+        return specs;
+    }
+
     // ---- Party + deck construction -------------------------------------
 
     Combatant toPartyCombatant(SieglingCard s, int slot) {
+        return toPartyCombatant(s, slot, SieglingGrowth.NONE);
+    }
+
+    Combatant toPartyCombatant(SieglingCard s, int slot, SieglingGrowth growth) {
         // Give Siegelings a chunkier HP pool so battles last a few turns.
-        int hp = 18 + s.getHealth() * 4;
+        int hp = 18 + (s.getHealth() + growth.health()) * 4;
         String id = "ally-" + slot + "-" + s.getId();
-        Combatant c = new Combatant(id, s.getName(), s.getElement(), Side.PLAYER, hp, Math.max(4, s.getSpeed()), s.getCardArtUrl());
+        Combatant c = new Combatant(id, s.getName(), s.getElement(), Side.PLAYER, hp, Math.max(4, s.getSpeed()) + growth.speed(), s.getCardArtUrl());
         c.setSourceCardId(s.getId());
+        c.setGrowth(growth);
         return c;
     }
 
@@ -460,10 +477,13 @@ public class SiegeContentService {
     }
 
     List<SiegeCard> deckCardsFor(SieglingCard s, String ownerId) {
+        return deckCardsFor(s, ownerId, SieglingGrowth.NONE);
+    }
+
+    List<SiegeCard> deckCardsFor(SieglingCard s, String ownerId, SieglingGrowth growth) {
         List<SiegeCard> cards = new ArrayList<>();
         int n = 0;
-        for (Move move : playableMoves(s)) {
-            AbilitySpec spec = toSpec(move);
+        for (AbilitySpec spec : grownSpecs(s, growth)) {
             for (int copy = 0; copy < COPIES_PER_MOVE; copy++) {
                 cards.add(new SiegeCard(ownerId + "-m" + (n++), ownerId, spec));
             }

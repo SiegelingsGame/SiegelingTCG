@@ -38,6 +38,7 @@ class CampaignServiceTest {
     @Mock CardDefinitionService cardDefs;
     @Mock GameService gameService;
     @Mock CampaignWildSupport wildSupport;
+    @Mock com.sieglings.service.MovesPoolService movesPool;
     @Mock CampaignRunStore store;
 
     @InjectMocks CampaignService campaign;
@@ -907,7 +908,7 @@ class CampaignServiceTest {
         com.sieglings.model.TrainerCard squire = new com.sieglings.model.TrainerCard();
         when(cardDefs.getActiveTrainerById("squire-bob")).thenReturn(Optional.of(squire));
         when(wildSupport.start(org.mockito.ArgumentMatchers.eq(run.token), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.eq(List.of("cacty", "sundile")), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.argThat(party -> List.copyOf(party.keySet()).equals(List.of("cacty", "sundile"))), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(new CampaignWildSupport.StartResult("fawny", "Shade of fawny"));
         run.area = "fire";
@@ -941,6 +942,7 @@ class CampaignServiceTest {
         assertTrue(campaign.wildBattle(run.token).isEmpty());
         assertTrue(campaign.wildEndTurn(run.token).isEmpty());
         assertEquals(initialGold + 8, run.gold);
+        assertEquals(Map.of("cacty", 25, "sundile", 25), run.siegelingXp, "the two that fought, not the new catch");
 
         // The new recruit is the one to bond with. One answer counts; asking again repeats the same outcome.
         Map<String, Object> offer = campaign.bondOffer(run.token);
@@ -996,6 +998,99 @@ class CampaignServiceTest {
         // The next duel must not show this one's moment before it ends.
         run.battleToken = "duel-2";
         assertTrue(campaign.bondOffer(run.token).isEmpty());
+    }
+
+    @Test
+    void onlyTheTeamThatWonADuelEarnsXpAndOnlyOnce() {
+        CampaignRun run = runWith("cacty", "fawny");
+        campaign.setPreset(run.token, List.of("sundile", "cacty"), Map.of());
+        GameState match = new GameState();
+        match.setPlayer(new com.sieglings.model.Player("Bob", true));
+        match.setAdventureArenaResults(new GameState.AdventureArenaResults(Element.FIRE, null,
+                new GameState.AdventureCompanion("sundile", "sundile", null)));
+        match.setGameOver(true);
+        match.setWinner("Bob");
+        run.siegelingXp.put("cacty", 35);
+        run.phase = CampaignRun.Phase.ARENA_BATTLE;
+        run.battleToken = "duel-xp";
+        run.pendingArenaKind = CampaignRun.ArenaKind.WILD;
+        when(gameService.getSoloGame("duel-xp")).thenReturn(match);
+
+        Map<String, Object> offer = campaign.bondOffer(run.token);
+        campaign.bondOffer(run.token);
+        assertEquals("cacty", ((Map<?, ?>) offer.get("companion")).get("id"), "the one that leveled up comes to Bob");
+        Map<?, ?> xp = (Map<?, ?>) offer.get("teamXp");
+        assertEquals(25, xp.get("amount"));
+        Map<?, ?> up = (Map<?, ?>) ((List<?>) xp.get("levelUps")).get(0);
+        assertEquals(2, up.get("level"));
+        assertEquals(List.of("+1 Health"), up.get("gains"));
+        campaign.settle(run.token);
+        assertEquals(Map.of("sundile", 25, "cacty", 60), run.siegelingXp);
+
+        // A loss teaches nothing.
+        run.phase = CampaignRun.Phase.ARENA_BATTLE;
+        run.battleToken = "duel-lost";
+        run.pendingArenaKind = CampaignRun.ArenaKind.WILD;
+        match.setWinner("Someone else");
+        when(gameService.getSoloGame("duel-lost")).thenReturn(match);
+        assertNull(campaign.bondOffer(run.token).get("teamXp"));
+        campaign.settle(run.token);
+        assertEquals(25, run.siegelingXp.get("sundile"));
+    }
+
+    @Test
+    void evolvingTradesTheLevelsForTheNextFormAndKeepsEverythingElse() {
+        com.sieglings.model.SieglingCard raydile = new com.sieglings.model.SieglingCard();
+        raydile.setId("raydile");
+        raydile.setName("Raydile");
+        raydile.setEvolvesFromId("sundile");
+        when(cardDefs.getDeckBuilderCatalog()).thenReturn(List.of(raydile));
+        lenient().when(cardDefs.findCardCopy("raydile")).thenReturn(Optional.of(raydile));
+        CampaignRun run = runWith("cacty");
+        campaign.setPreset(run.token, List.of("sundile", "cacty"), Map.of("sundile", 4, "cacty", 1));
+        run.bonds.put("sundile", 9);
+        run.equipped.put("sundile", "charm");
+        Object nature = rosterRow(run, "sundile").get("nature");
+
+        run.siegelingXp.put("sundile", 719);
+        assertThrows(IllegalStateException.class, () -> campaign.evolve(run.token, "sundile", false), "level 9 is not enough");
+        run.siegelingXp.put("sundile", 720);
+        assertThrows(IllegalStateException.class, () -> {
+            run.phase = CampaignRun.Phase.WILD_BATTLE;
+            try { campaign.evolve(run.token, "sundile", false); } finally { run.phase = CampaignRun.Phase.WORLD; }
+        }, "not in the middle of a battle");
+        run.siegelingXp.put("cacty", 720);
+        assertThrows(IllegalStateException.class, () -> campaign.evolve(run.token, "cacty", false), "no next form");
+
+        campaign.evolve(run.token, "sundile", false);
+        assertEquals(List.of("raydile", "cacty"), run.roster);
+        assertEquals(List.of("raydile", "cacty"), run.arenaPreset);
+        assertEquals(java.util.Arrays.asList(null, "raydile", null), run.siegeSquad);
+        assertEquals(4, run.presetCells.get("raydile"));
+        assertEquals("raydile", run.followerId);
+        assertEquals("sundile", run.starterId, "the story still goes by the starter");
+        assertEquals(Map.of("raydile", 9), run.bonds);
+        assertEquals(Map.of("raydile", "charm"), run.equipped);
+        assertEquals(1, ((Map<?, ?>) rosterRow(run, "raydile").get("leveling")).get("level"));
+        assertEquals(nature, rosterRow(run, "raydile").get("nature"));
+
+        // Caught again and raised again: the roster holds one of each, so the other one has to be let go.
+        run.roster.add("sundile");
+        run.siegelingXp.put("sundile", 720);
+        run.siegelingXp.put("raydile", 100);
+        assertThrows(IllegalStateException.class, () -> campaign.evolve(run.token, "sundile", false));
+        assertEquals(720, run.siegelingXp.get("sundile"));
+        campaign.evolve(run.token, "sundile", true);
+        assertEquals(List.of("cacty", "raydile"), run.roster);
+        assertEquals(List.of("cacty"), run.arenaPreset);
+        assertTrue(run.items.contains("charm"));
+        assertFalse(run.siegelingXp.containsKey("raydile") || run.bonds.containsKey("raydile"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> rosterRow(CampaignRun run, String id) {
+        return ((List<Map<String, Object>>) campaign.runView(run).get("rosterCards")).stream()
+                .filter(row -> id.equals(row.get("id"))).findFirst().orElseThrow();
     }
 
     @Test
@@ -1319,7 +1414,7 @@ class CampaignServiceTest {
         CampaignRun started = campaign.startSpar(run.token);
         assertEquals(CampaignRun.Phase.WILD_BATTLE, started.phase);
         assertTrue(started.pendingSpar);
-        verify(wildSupport).startSpar(eq(run.token), any(), eq(List.of("sundile")),
+        verify(wildSupport).startSpar(eq(run.token), any(), org.mockito.ArgumentMatchers.argThat(party -> party.keySet().equals(Set.of("sundile"))),
                 eq(com.sieglings.adventure.SiegeLand.byId("earth")), any());
 
         // A loss is friendly: the foil stays at the gate.

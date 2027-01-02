@@ -305,7 +305,7 @@ public class SiegeCombatEngine {
                 evolved.getElement() == null ? null : evolved.getElement().name());
         battle.log("🌟 " + member.getName() + " evolves into " + evolved.getName() + "!");
 
-        content.addNewStageCards(evo, evolved.getId(), battle.getDeck());
+        content.addNewStageCards(evo, evolved.getId(), evolved.getGrowth(), battle.getDeck());
         // A free evolution (Marshal Ultimate, sigil) skips the Evolution card, so
         // whatever copy of it sits in hand/deck/discard is now stale: it becomes
         // the next stage's card, or the Signature Ultimate on a final form.
@@ -743,7 +743,7 @@ public class SiegeCombatEngine {
         battle.beginTally();
 
         // The new stage's moves join the battle deck…
-        int added = content.addNewStageCards(evo, evolved.getId(), battle.getDeck());
+        int added = content.addNewStageCards(evo, evolved.getId(), evolved.getGrowth(), battle.getDeck());
         if (added > 0) {
             battle.log(evolved.getName() + "'s new move" + (added == 1 ? " is" : "s are") + " shuffled into the deck.");
         }
