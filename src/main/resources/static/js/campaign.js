@@ -780,12 +780,11 @@
     return requestArea(area).then(function (run) { arriveInArea(area, run); });
   }
 
-  /** Bob steps into the Wildlands at the gate he came from. */
+  /** Bob steps into the Wildlands on the road in front of the gate he came from. */
   function arriveInArea(area, run) {
     var from = state.run.area;
-    var gates = { ice: { x: 2500, y: 470 }, wind: { x: 530, y: 2100 }, fire: { x: 4470, y: 2100 }, earth: { x: 4000, y: 3520 } };
     // Back through Sanctuary's gate he stands inside it, out of its reach; the first arrival uses the map's own start.
-    state.arrival = area === 'wildlands' ? gates[from] : area === 'sanctuary' && from !== 'sanctuary' ? window.CampaignAdventureMap.sanctuaryGate : null;
+    state.arrival = area === 'wildlands' ? window.CampaignAdventureMap.wildArrival(from) : area === 'sanctuary' && from !== 'sanctuary' ? window.CampaignAdventureMap.sanctuaryGate : null;
     state.gateExit = area === 'wildlands' && from === 'sanctuary';
     applyRun(run);
   }

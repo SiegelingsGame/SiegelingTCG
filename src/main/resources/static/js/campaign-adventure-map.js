@@ -23,6 +23,14 @@
     { id: 'fire', city: 'Emberfall', knight: 'Pyla', sprite: 'pyla', x: 4670, y: 2100, rival: [3950, 2150] },
     { id: 'earth', city: 'Rootwild', knight: 'Tweeg', sprite: 'tweeg', x: 4200, y: 3520, rival: [3600, 3500] }
   ];
+  // The far realms are reached from here, and left to here: they have no gate of their own on the Wildlands.
+  const CARAVAN_POST = [3600, 1090];
+  /** Where Bob stands in the Wildlands after leaving a realm: on the road in front of its gate, clear of the doors. */
+  function wildArrival(from) {
+    const road = ROADS.find(r => r.id === from);
+    if (road) return { x: road.x, y: road.y + 150 };
+    return [...OUTER_REALMS, ...ELDER_REALMS].some(r => r.id === from) ? { x: CARAVAN_POST[0], y: CARAVAN_POST[1] + 150 } : null;
+  }
   const PALETTES = {
     city: ['#687754', '#a3aa6c', '#c9ad83', '#394a3d'],
     wild: ['#566c4b', '#9ba773', '#bca17c', '#344639'],
@@ -683,7 +691,7 @@
     if (id === 'wildlands') {
       const entrants = [
         trainer(2500, 4126, 'Sanctuary City', 'exit', { portal: true, entrance: true }),
-        trainer(3600, 1090, 'Caravan post', 'realms', { portal: true })
+        trainer(...CARAVAN_POST, 'Caravan post', 'realms', { portal: true })
       ];
       const objectives = {
         'missing-supplies': [1450, 1850, 'Supply crate', 'crate'],
@@ -1781,6 +1789,7 @@
   AdventureMap.doorPlan = { services, cityLots, sanctuary: SANCTUARY_DOORS, atlasCenter };
   AdventureMap.cityKnightSpots = CITY_KNIGHT_SPOTS;
   AdventureMap.sanctuaryGate = { x: SANCTUARY_GATE[0], y: SANCTUARY_GATE[1], atlas: 1 };
+  AdventureMap.wildArrival = wildArrival;
   AdventureMap.sentryReach = SENTRY_R;
   window.CampaignAdventureMap = AdventureMap;
 })();
