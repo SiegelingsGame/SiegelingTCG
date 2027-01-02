@@ -9485,11 +9485,17 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Purseus's moon, and repairs to five older Siege sheets
+
+Purseus's antenna now ends in a crescent moon on all 48 frames, as on the card art; the supplied sheet had a star. The stars Purseus throws are unchanged. Five sheets that had already shipped were cut again under `-v2-` names, because Hosting serves `/img` immutable for a year, and the old strips were removed. Slimy and Mors: the reach of the next attack pose had landed in the frame before it. Zappy and Cosmosis: the green key had eaten the circuit boards and the crown gem; those greens lean blue and the ground does not, so the key now tells them apart. Glowy: the green round the halo was ground light, not art (the card has none), so it is cleared or turned gold. Zappy's bolt tip and Cosmosis's claw also moved to their own attack frames. `siege-sprites.js` ships as `?v=29` together with the eight sheets below.
+
+Verified: `node --check`; all 768 registered strips exist on disk; contact sheets reviewed; a real local Siege battle with `?spriteTest=` for all six at 390x844 and 1920x1080, 0 page errors and 0 failed sprite requests. Not checked: attack and fainted in play. Glowy's largest burst has a flat edge in the supplied art.
+
 ## January 2, 2027 — The last eight Siege sheets: every Siegeling now animates
 
 Iternity, Penitence (Legendary), Bony, Sheenx (Epic), Cindergil (Rare), Emberfin, Purseus (Uncommon) and Pursula (Common) get full six-pose sprite sets (`static/img/sprites/<key>/`, layouts in `tools/sprites/layouts/`), registered in `siege-sprites.js` with measured `bulk`; `siege-sprites.js?v=29` on all eight pages. Against the live card list, 128 of 128 Siegelings now resolve to a sheet. Bony's whip and Purseus's last star reach into the previous pose's column, so their attack rows carry hand-set bounds. Green left in small gaps of the five green-ground sheets was neutralised, and loose specks were dropped from the Pursula and Emberfin attack strips.
 
-Verified: each sheet matched to its live card art; `node --check`; contact sheets of all 48 frames each; a real local Siege battle with `?spriteTest=` for all eight at 390x844 and 1920x1080, 0 page errors and 0 failed sprite requests. Not checked: the eight fielded as their own cards, or attack and fainted in play. Purseus's sheet has a star on the antenna and a belt bag where the card art has a crescent and a shoulder bag.
+Verified: each sheet matched to its live card art; `node --check`; contact sheets of all 48 frames each; a real local Siege battle with `?spriteTest=` for all eight at 390x844 and 1920x1080, 0 page errors and 0 failed sprite requests. Not checked: the eight fielded as their own cards, or attack and fainted in play. Purseus's sheet has a belt bag where the card art has a shoulder bag.
 
 ## January 2, 2027 — CactyJacked'ty finds its sheet on the live site
 
