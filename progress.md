@@ -9485,6 +9485,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — One small find in every home (Campaign)
+
+Homes had a resident and nothing to do. Every home on a town's blocks and in a hamlet now has one thing to search (a chest, dresser, shelves, tool rack or bin, whichever its furniture plan holds) that pays once per run. It rides the cave-chest path end to end: the room adds a `cave-chest` actor with `chestId` `<room>-find` (`campaign-rooms.js` `houseRoom`), the button reads "Look", and `/api/campaign/cave/loot` pays it. On the server `CampaignPlaces.homeFind` works the reward out from the room id, so no table lists the houses: 2 to 6 gold in most homes, a common item (Vital Seed, Oak Charm, Swift Feather) in about one in six, deliberately under a cave chest because there are so many doors. The server still requires Bob to be standing in that home and refuses a second take. Also confirmed against the live card art that the orange robot sheet is Clangbro; no change needed. Versions: `campaign-rooms.js?v=18`, `campaign-world3d.js?v=80`.
+
+Verified: `CampaignServiceTest` passes with a new test (pays once, only from inside that home, never for a house that does not exist, under 7 gold, coins outnumber items). `node --check` on both files. Headless Chromium at 390x844 and 1920x1080 with the real room, collision and reach code: all 190 homes checked (ten per town and hamlet) offer the search spot, it can be reached on foot from the door in the 3D view and the flat view, and it is gone once the find is in `lootedChests`; 0 page errors. Not checked: the full click-through in a running game (tap Look, see the message and the gold change), or how the prompt looks on a phone.
+
 ## January 2, 2027 — Tortank (Breaker) Siege sheet
 
 One more painted 8x6 sheet cut and registered in `siege-sprites.js` (116 sheets now): Tortank (Breaker), card id `new-siegling-4`, sheet key `tortankbreaker`. `siege-sprites.js?v=25` on its eight pages.

@@ -281,7 +281,9 @@
   }
 
   /** Behind a front door on a town's blocks (campaign-homes.js): one of eight plans, in the realm's own material. */
-  function houseRoom(id) {
+  // What Bob can look through in a home, best first; every furniture plan in campaign-homes.js holds at least one.
+  const SEARCHABLE = [['chest', 'chest'], ['dresser', 'dresser'], ['shelf', 'shelves'], ['tools', 'tool rack'], ['bin', 'bin'], ['crate', 'crate'], ['barrel', 'barrel']];
+  function houseRoom(id, run) {
     const { area, n } = window.CampaignHomes.parse(id), who = window.CampaignHomes.home(area, n), plan = window.CampaignHomes.PLANS[who.plan];
     const kit = window.CampaignRoomsKit?.KITS[area], [x, y] = plan.who, name = who.empty ? 'An open house' : who.name + '’s home';
     const theme = { kind: 'home', keeper: who.name, rug: '#864b44', trim: '#efb873', floor: '#785542', wall: '#c8af91', lit: window.CampaignElements?.FLOW[area]?.c[0] };
@@ -292,6 +294,12 @@
       props: plan.props.concat(window.CampaignElements?.PILLAR[area] ? [pillarAt(548), spot(256, 584, 28, 26, 'post'), spot(384, 584, 28, 26, 'post')] : []), stands: who.empty ? null : [x, y],
       actors: [
         { x: 320, y: 558, label: 'Leave ' + (who.empty ? 'the house' : name), act: 'leave-room', portal: true, entrance: true, kind: 'house' },
+        // one small find per home per run; the server (CampaignPlaces.homeFind) decides what it is and pays once
+        ...(() => {
+          if (((run && run.lootedChests) || []).includes(id + '-find')) return [];
+          const kind = SEARCHABLE.find(([art]) => plan.props.some(p => p.art === art)), at = kind && plan.props.find(p => p.art === kind[0]);
+          return at ? [{ x: at.x, y: at.y + 34, label: 'Search the ' + kind[1], sub: 'Look', act: 'cave-chest', chestId: id + '-find', portal: false }] : [];
+        })(),
         who.empty ? { x, y: y + 60, label: 'Read the note', act: 'home-note', tree: who.tree, roomId: id }
           : { x, y: y + (who.plan === 'cook' || who.plan === 'study' ? 100 : 52), actorY: y, label: 'Talk to ' + who.name, act: 'room-keeper', roomId: id, tree: who.tree, keeper: true, kind: 'house', speaker: who.name, role: 'At home', sprite: who.sprite }
       ]
@@ -304,7 +312,7 @@
     if (village) return villageRoom(run, village);
     if (doors[id] && doors[id].cave) return caveRoom(run);
     if (doors[id] && doors[id].hovel) return hovelRoom(run);
-    if (window.CampaignHomes?.parse(id)) return houseRoom(id);
+    if (window.CampaignHomes?.parse(id)) return houseRoom(id, run);
     const local = (run.rooms || []).find(entry => entry.id === id && entry.kind);
     if (local?.kind === 'temple') return templeRoom(run, local);
     const home = local?.kind === 'home';

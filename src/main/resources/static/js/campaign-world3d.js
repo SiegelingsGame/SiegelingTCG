@@ -4762,7 +4762,7 @@
         // A Knight waiting in the shop: the same walking sprite as on the street, with a Talk hotspot
         self._knightNpcs([{ id: a.person, x: x, z: z, act: a.act, sub: 'SiegeKnight', r: 0.6 }]);
       } else if (a.act === 'cave-chest') {
-        self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [x - 0.7, z - 1.0, x + 0.7, z - 0.1, 1.2], [x, z]);
+        self._register({ id: id, act: a.act, label: a.label, sub: a.sub || 'Open', chestId: a.chestId }, [], [x - 0.7, z - 1.0, x + 0.7, z - 0.1, 1.2], [x, z]);
       } else if (a.act === 'wild-foe') {
         return;   // below, with the raiders
       } else if (a.act === 'temple') {   // the altar
@@ -4804,7 +4804,7 @@
     (area.actors || []).forEach(function (a) {
       var ax = a.x / S, az = a.y / S, id = 'a-' + a.act + '-' + Math.round(a.x) + '-' + Math.round(a.y);
       if (a.act === 'leave-room') self._doorMark({ id: id, act: a.act, label: a.label, sub: 'Back outside', x: ax, z: az - 0.1, glow: '#ffe2a8', out: true, noDoor: true });
-      else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
+      else if (a.act === 'cave-chest') self._register({ id: id, act: a.act, label: a.label, sub: a.sub || 'Open', chestId: a.chestId }, [], [ax - 0.7, az - 1.0, ax + 0.7, az - 0.1, 1.2], [ax, az]);
     });
     this._denizens(area);
     this._motes(root.CampaignWeather && root.CampaignWeather.CAVES[area.id]);

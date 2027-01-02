@@ -510,7 +510,7 @@ public class CampaignService {
                 if (found.length() > 0) found.append(" and ");
                 found.append(item.name());
             }
-            run.lastMessage = "You opened a chest and found " + found + ".";
+            run.lastMessage = (CampaignPlaces.homeFind(chest.id()) != null ? "You looked around the house and found " : "You opened a chest and found ") + found + ".";
             journal(run, "item", run.lastMessage);
             return persist(run);
         }
