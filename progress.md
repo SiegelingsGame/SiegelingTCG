@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Thirteen water and electric Siege sheets
+
+Thirteen more owner-drawn 8x6 sheets are cut and registered in `siege-sprites.js` (now `?v=19` on all eight pages), none of which had a sheet before: water Clawkid, Jawbite, Hydroxyl, Ceeponee, Ceehorcee, Ceesteed and Conchious; electric Monkwatt, Simicircuit, Kilokong, Staticap, Joltram and Bleetstrike. Rarities are the live catalog's. Ten arrived on green and were cleaned with `tools/sprites/key-flat-sheet.py --green`. Clawkid, Jawbite and Hydroxyl arrived already cut out at 1024x768 (128px cells): their transparency is the key, and they are doubled pixel for pixel before slicing because the slicer ignores bodies under 4000px. Rows are cut at the emptiest line near each grid line, and the attack, cheer and hurt rows are assigned by columns cut the same way; Clawkid's attack row has one bound moved by hand so both sparks stay with the strike.
+
+Verified: `node --check`; all 74 registered sheets have their six strips on disk and the thirteen resolve through `SiegeSprites.forCard`. Local app (no Firestore creds), real Classic Siege run at 390x844 and 1920x1080: none of the thirteen is in the local starter roster, so each was captured in that battle through `?spriteTest=`, loading its idle strip at exactly eight cells wide, solid, no green fringe, 0 page errors and no failed sprite requests. Not checked: any of them fielded as a real card, attack and fainted poses in play, hub card sheet, campaign. No Java changed, so Maven tests were not run.
+
 ## January 1, 2027 — Homes in the Sanctuary and the villages threw an error on entry
 
 Walking into any ordinary home in the Sanctuary or in a Wildlands village showed "root.CampaignElements.PILLAR[ctx.realm] is not a function" and left a bare room. Every home was given an element pillar and two door posts, but only the twelve realms have an element pillar; the Sanctuary and the six villages have none, so the 3D room build threw at the first one and stopped before furnishing the room. `houseRoom` in `campaign-rooms.js` now adds the pillar and posts only where the realm has one (as shops and temples there already did), and the `post` and `pillar` builders in `campaign-rooms-kit.js` skip a realm with no pillar instead of throwing. Versions: `campaign-rooms.js?v=17`, `campaign-rooms-kit.js?v=4`.
