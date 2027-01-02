@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Twelve more Siege sheets, and Steamy's sheet corrected
+
+Twelve more painted 8x6 sheets cut and registered in `siege-sprites.js` (115 sheets now): Zappy, Steamy, Slimy, Umbry, Glowy, Thinky, Prantis, Livingwood, Toxsleaf, Patience, Mors and Cosmosis (card id and sheet key `cosmicoracle`). Correction: the orange robot registered as Steamy earlier today was the wrong card. Steamy's art is the copper one-eyed diver, which arrived in this batch. The robot's files moved to `img/sprites/clangbro/` and the card map points `'Clangbro'` at it; that match is a guess, because Clangbro has no card art to compare against and it is the only metal card left without a sheet. Nothing had shipped under the old Steamy file names. Slimy arrived on red and Prantis, Livingwood and Toxsleaf on blue; those were keyed on their own ground colour. `siege-sprites.js?v=24` on its eight pages.
+
+Verified: `node --check`; all 115 sheets have six strips on disk and a `bulk`; every cut frame looked over in a contact sheet. Local app, real Classic Siege battle at 390x844 and 1920x1080, each of the twelve and Clangbro shown through `?spriteTest=`: eight cells wide, 0 page errors, no failed sprite requests. Known flaw: on sheets painted on green, the creature's own small green details lose their colour (Zappy's tags, the gem in Cosmosis's crown, Glowy's halo ring); an attempt to put it back did not take. Not checked: these fielded as their own cards (so their real size bands), attack and fainted in play, hub and campaign.
+
 ## January 2, 2027 — Eleven more Siege sheets (shadow, poison, psychic, undead)
 
 Eleven more painted 8x6 sheets cut and registered in `siege-sprites.js` (103 sheets now): Gos, Slandy, Slandcastle, Sland King-Dom, Dreadmeow, Echo, Echowing, Echolustrious, Skulldugger, Golork and Voiboy. Card ids that are not plain lowercase words are quoted in the card map: `'Skulldugger'`, `'sland-king-dom'` (sheet `slandkingdom`) and `'Voiboy'`. Gos and the three Slands arrived on a blue ground (they are green or purple themselves) and were keyed on blue; Voiboy arrived as a transparent 1024x768 PNG and was doubled before cutting. The Echowing sheet was uploaded twice; the files are identical. `siege-sprites.js?v=23` on its eight pages.
