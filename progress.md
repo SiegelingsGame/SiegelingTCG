@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Eight shadow and metal Siege sheets
+
+Eight more painted 8x6 sheets cut and registered in `siege-sprites.js` (92 sheets now): Voib, Voidmaw, Siegebot, Blastro, Tortank (Bulwark), Drillbo, Constructo and Steamy. Two card ids are not plain words, so the card map quotes them: `'Voib'` points at sheet `voib` and `'new-siegling-2'` at `tortankbulwark`. Siegebot and Drillbo arrived on magenta, not green, because they are green themselves; those were keyed on magenta directly. Voib's attack rings were painted see-through over the green ground, so they were redrawn as solid yellow, and the attack/cheer row cut was moved so neither row clips. `siege-sprites.js?v=22` on its eight pages.
+
+Verified: `node --check`; all 92 sheets have six strips on disk and a `bulk`; every cut frame looked over in a contact sheet. Local app, real Classic Siege battle at 390x844 and 1920x1080, each of the eight shown through `?spriteTest=`: eight cells wide, 0 page errors, no failed sprite requests. Not checked: the eight fielded as their own cards (so their real size bands), attack and fainted in play, hub and campaign.
+
 ## January 2, 2027 — Ten psychic and electric Siege sheets
 
 Ten more painted 8x6 sheets cut and registered in `siege-sprites.js` (84 sheets now): Luvy, Luvysore, LuvyDuvySore, Mentaroo, Mentarak, Papapa, Blinky, Newt, New Ton and Zeel. Zeel's card id is `new-siegli`, so its sheet key is `zeel` and the card map points the id at it. All six poses are eight frames; layouts are in `tools/sprites/layouts/`; each entry carries its measured `bulk` (Mentaroo 0.50 to Newt 0.82). `siege-sprites.js?v=21` on its eight pages.
