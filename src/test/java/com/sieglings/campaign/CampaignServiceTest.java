@@ -941,6 +941,49 @@ class CampaignServiceTest {
         assertTrue(campaign.wildBattle(run.token).isEmpty());
         assertTrue(campaign.wildEndTurn(run.token).isEmpty());
         assertEquals(initialGold + 8, run.gold);
+
+        // The new recruit is the one to bond with. One answer counts; asking again repeats the same outcome.
+        Map<String, Object> offer = campaign.bondOffer(run.token);
+        assertEquals("fawny", ((Map<?, ?>) offer.get("companion")).get("id"));
+        assertNull(offer.get("nature"));
+        List<?> options = (List<?>) offer.get("options");
+        assertEquals(3, options.size());
+        assertThrows(IllegalArgumentException.class, () -> campaign.answerBond(run.token, "BRIBE"));
+        CampaignBonds.Nature nature = CampaignBonds.natureOf("fawny", null);
+        String best = options.stream().map(o -> String.valueOf(((Map<?, ?>) o).get("id")))
+                .max(java.util.Comparator.comparing(id -> nature.to(CampaignBonds.Approach.valueOf(id)).points)).orElseThrow();
+        Map<String, Object> result = campaign.answerBond(run.token, best);
+        int earned = run.bonds.get("fawny");
+        assertTrue(earned > 0);
+        assertEquals(earned, result.get("change"));
+        assertSame(result, campaign.answerBond(run.token, "TALK"));
+        assertEquals(earned, run.bonds.get("fawny"));
+        assertEquals(result, campaign.bondOffer(run.token).get("result"));
+    }
+
+    @Test
+    void anArenaDuelOffersOneBondingMomentOnceItIsOver() {
+        CampaignRun run = runWith();
+        GameState match = new GameState();
+        match.setPlayer(new com.sieglings.model.Player("Bob", true));
+        match.setAdventureArenaResults(new GameState.AdventureArenaResults(Element.FIRE, null,
+                new GameState.AdventureCompanion(run.starterId, run.starterId, null)));
+        run.phase = CampaignRun.Phase.ARENA_BATTLE;
+        run.battleToken = "duel-1";
+        when(gameService.getSoloGame("duel-1")).thenReturn(match);
+        assertTrue(campaign.bondOffer(run.token).isEmpty());
+        assertThrows(IllegalStateException.class, () -> campaign.answerBond(run.token, "TALK"));
+
+        match.setGameOver(true);
+        match.setWinner("Someone else");
+        Map<String, Object> offer = campaign.bondOffer(run.token);
+        assertEquals(offer, campaign.bondOffer(run.token));
+        assertTrue(CampaignBonds.prompt(run.bondOffer.promptId).when().contains(CampaignBonds.When.LOSS));
+        assertEquals(CampaignRun.Phase.ARENA_BATTLE, run.phase);   // the map still settles the duel itself
+
+        // The next duel must not show this one's moment before it ends.
+        run.battleToken = "duel-2";
+        assertTrue(campaign.bondOffer(run.token).isEmpty());
     }
 
     @Test

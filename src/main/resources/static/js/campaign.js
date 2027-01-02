@@ -2769,6 +2769,19 @@
     }).join('') + '</div>';
   }
 
+  /** Bond hearts and, once Bob has bonded with it after a battle, its nature (CampaignBonds). */
+  function bondHtml(c) {
+    var b = c.bond;
+    if (!b) return '';
+    var hearts = '';
+    for (var i = 0; i < b.maxHearts; i++) hearts += '<i' + (i < b.hearts ? ' class="is-on"' : '') + '>\u2665</i>';
+    return '<h3 class="cm-menu-h">Bond</h3><div class="cm-bond"><span class="cm-bond-hearts" role="img" aria-label="' + b.hearts + ' of ' +
+      b.maxHearts + ' hearts">' + hearts + '</span>' + (b.health ? '<span class="cm-chip is-gold">+' + b.health + ' Health</span>' : '') + '</div>' +
+      '<p class="cm-muted">' + (c.nature ? '<b>' + esc(c.nature.label) + '.</b> ' + esc(c.nature.summary)
+        : 'Nature unknown. Bond with it after a battle to find out.') +
+      (b.nextHealthHeart ? ' Heart ' + b.nextHealthHeart + ' gives +1 Health.' : '') + '</p>';
+  }
+
   function siegelingDetail(run, c) {
     if (!c) return '<p class="cm-muted">That Siegeling is not in your roster.</p>';
     var card = c.card || {};
@@ -2785,6 +2798,7 @@
       '<div class="cm-stats-row"><span><b>' + esc(c.health != null ? c.health : '?') + '</b>Health</span>' +
       '<span><b>' + esc(c.speed != null ? c.speed : '?') + '</b>Speed</span>' +
       '<span><b>' + ((card.notches || []).length) + '</b>Notches</span></div>' +
+      bondHtml(c) +
       (moves ? '<h3 class="cm-menu-h">Moves</h3><ul class="cm-moves">' + moves + '</ul>' : '') +
       '<h3 class="cm-menu-h">Held item</h3>' +
       (held ? '<div class="cm-item rarity-' + esc(String(held.rarity || 'common').toLowerCase()) + '"><span class="cm-item-ico">' + esc(held.icon) +

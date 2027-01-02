@@ -1060,6 +1060,10 @@ button.cm-item { cursor: pointer; }
 .cm-fig.is-hero { position: absolute; left: 50%; bottom: 14px; width: 60%; height: 70%; transform: translateX(-50%); }
 .cm-detail-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cm-chip { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--cm-line); color: var(--cm-muted); }
+.cm-bond { display: flex; align-items: center; gap: 10px; }
+.cm-bond-hearts { font-size: 22px; line-height: 1; letter-spacing: 2px; color: var(--cm-line); }
+.cm-bond-hearts i { font-style: normal; }
+.cm-bond-hearts .is-on { color: #ef4d78; }
 .cm-chip.is-gold { color: #1a1206; background: var(--cm-gold); border-color: transparent; font-weight: 700; }
 .cm-stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .cm-stats-row.is-4 { grid-template-columns: repeat(4, 1fr); margin-top: 10px; }

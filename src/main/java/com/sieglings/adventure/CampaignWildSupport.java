@@ -178,6 +178,14 @@ public class CampaignWildSupport {
         byCampaignToken.put(campaignToken, siege);
     }
 
+    /** Bonded allies open with more HP. {@code healthByCard} is in card Health, which is worth 4 HP here (toPartyCombatant). */
+    public void addBondHealth(String campaignToken, Map<String, Integer> healthByCard) {
+        for (Combatant ally : require(campaignToken).getParty()) {
+            int health = healthByCard.getOrDefault(ally.getSourceCardId(), 0);
+            if (health > 0 && ally.isAlive()) ally.addBattleMaxHp(health * 4);
+        }
+    }
+
     /** Element → shipped sprite sheets (see siege-sprites.js). */
     private static final Map<Element, String[]> SPRITE_BY_ELEMENT = Map.ofEntries(
             Map.entry(Element.FIRE, new String[] { "sundile", "raydile", "solgator" }),

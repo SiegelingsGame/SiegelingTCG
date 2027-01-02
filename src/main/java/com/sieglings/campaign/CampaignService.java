@@ -652,6 +652,7 @@ public class CampaignService {
         Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
         CampaignWildSupport.StartResult started = wildSupport.start(run.token, squire, partyIds, land, rng,
                 leadCardId == null || leadCardId.isBlank() ? null : leadCardId);
+        wildSupport.addBondHealth(run.token, bondHealth(run));
         run.pendingCaptureCardId = started.captureCardId();
         run.pendingCaptureName = started.captureName();
         run.pendingArenaArea = fightArea;
@@ -797,10 +798,12 @@ public class CampaignService {
                 boolean newRecruit = wildSupport.won(run.token) && captureId != null && !run.roster.contains(captureId);
                 String encounter = run.pendingCaptureName;
                 boolean fledNow = wildSupport.fled(run.token);
+                boolean wonNow = wildSupport.won(run.token);
                 finishWildIfOver(run);
                 String companionId = newRecruit && run.roster.contains(captureId) ? captureId : null;
                 if (companionId == null) {
-                    companionId = run.squadInOrder().stream().findFirst().orElse(run.followerId);
+                    List<String> squad = run.squadInOrder();
+                    companionId = squad.isEmpty() ? run.followerId : squad.get(new Random().nextInt(squad.size()));
                 }
 
                 Map<String, Object> results = new LinkedHashMap<>();
@@ -813,6 +816,8 @@ public class CampaignService {
                     cardDefs.findCardCopy(companionId).ifPresent(card -> results.put("companion", adventureCompanion(card)));
                 }
                 if (fledNow) results.put("fled", true);
+                run.bondOffer = fledNow ? null : newBondOffer(run, null, companionId, CampaignBonds.When.SIEGE,
+                        companionId != null && companionId.equals(captureId) && newRecruit, wonNow, !wonNow);
                 result = new LinkedHashMap<>(result);
                 result.put("campaignResults", results);
             }
@@ -1067,7 +1072,7 @@ public class CampaignService {
                     kind == ArenaKind.AKHAR ? run.ralliedLandIds.size() : 0);
             if (handle != null && handle.state() != null) {
                 GameState match = handle.state();
-                applyHeldItems(run, match);
+                applyHeldItemsAndBonds(run, match);
                 if (sigilFight) applyLegendaryWard(match, n);
                 if (iternityFight) applyIternityWard(match);
                 if (cosmosisFight) applyNamedWard(match, CampaignContent.COSMOSIS_NAME, CampaignContent.COSMOSIS_EXTRA_WARD,
@@ -1077,8 +1082,9 @@ public class CampaignService {
                         : kind == ArenaKind.AKHAR ? Element.SHADOW
                         : challenger != null ? challenger.members().get(0).element()
                         : enemy.board().stream().findFirst().map(p -> p.card().getElement()).orElse(Element.NEUTRAL);
-                GameState.AdventureCompanion companion = playerBoard.stream().findFirst()
-                        .map(p -> adventureCompanion(p.card())).orElse(null);
+                List<GameState.AdventureCompanion> fielded = playerBoard.stream()
+                        .filter(p -> run.roster.contains(p.card().getId())).map(p -> adventureCompanion(p.card())).toList();
+                GameState.AdventureCompanion companion = fielded.isEmpty() ? null : fielded.get(new Random().nextInt(fielded.size()));
                 match.setAdventureArenaResults(new GameState.AdventureArenaResults(arenaElement,
                         arenaLand == null ? null : arenaLand.name(), companion));
             }
@@ -1146,9 +1152,14 @@ public class CampaignService {
         return board;
     }
 
-    private void applyHeldItems(CampaignRun run, GameState state) {
+    private void applyHeldItemsAndBonds(CampaignRun run, GameState state) {
         for (CardInstance unit : state.getBoardSieglings(true)) {
             if (unit == null || unit.getCard() == null) continue;
+            int bond = CampaignBonds.healthBonus(run.bonds.getOrDefault(unit.getCard().getId(), 0));
+            if (bond > 0) {
+                unit.addMaxHealthBoost(bond);
+                state.log(unit.getCard().getName() + "'s bond with Bob: +" + bond + " max Health in battle.");
+            }
             CampaignItems.Item item = CampaignItems.byId(run.equipped.get(unit.getCard().getId()));
             if (item == null) continue;
             switch (item.kind()) {
@@ -1438,6 +1449,7 @@ public class CampaignService {
             int step = templeStep(run, land.id());
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
             wildSupport.startTrial(run.token, squire, partyIds, land, rng, CampaignContent.TEMPLE_SIEGE_FLOOR + step, Math.min(2, step));
+            wildSupport.addBondHealth(run.token, bondHealth(run));
             String temple = CampaignContent.templeName(land.id(), land.name());
             run.pendingCaptureCardId = null;
             run.pendingCaptureName = temple + " guardians";
@@ -1507,6 +1519,7 @@ public class CampaignService {
             SiegeLand land = SiegeLand.byId(foilRoad(run));
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
             wildSupport.startSpar(run.token, squire, partyIds, land, rng);
+            wildSupport.addBondHealth(run.token, bondHealth(run));
             String foil = foilName(run);
             run.pendingCaptureCardId = null;
             run.pendingCaptureName = foil + "’s team";
@@ -1567,6 +1580,7 @@ public class CampaignService {
             }
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
             wildSupport.startRaider(run.token, squire, partyIds, land, rng);
+            wildSupport.addBondHealth(run.token, bondHealth(run));
             run.pendingCaptureCardId = null;
             run.pendingCaptureName = "the raider’s team";
             run.pendingTempleLandId = null;
@@ -1748,6 +1762,7 @@ public class CampaignService {
             }
             Random rng = new Random(run.token.hashCode() ^ System.nanoTime());
             wildSupport.startOuterTrial(run.token, squire, partyIds, land, rng, CampaignContent.OUTER_SIEGE_FLOOR + run.outerTrials);
+            wildSupport.addBondHealth(run.token, bondHealth(run));
             String knight = trialKnightName(landId);
             run.pendingCaptureCardId = null;
             run.pendingCaptureName = knight + "’s trial pack";
@@ -2385,6 +2400,121 @@ public class CampaignService {
         if (run.level >= CampaignRun.MAX_LEVEL) run.xp = 0;
     }
 
+    // ---- Bonding (CampaignBonds) -------------------------------------------
+
+    private CampaignRun.BondOffer newBondOffer(CampaignRun run, String battleToken, String cardId, CampaignBonds.When mode,
+                                               boolean recruit, boolean won, boolean lost) {
+        if (cardId == null || !run.roster.contains(cardId) || cardDefs.findCardCopy(cardId).isEmpty()) return null;
+        CampaignRun.BondOffer offer = new CampaignRun.BondOffer();
+        offer.battleToken = battleToken;
+        offer.cardId = cardId;
+        offer.promptId = CampaignBonds.pick(mode, recruit, won, lost,
+                run.bondOffer == null ? null : run.bondOffer.promptId, new Random()).id();
+        return offer;
+    }
+
+    /**
+     * An Arena duel is only settled once the player is back on the map, and its results card opens before that. So its
+     * offer is made the first time the card asks, from the finished match.
+     */
+    private void openArenaBond(CampaignRun run) {
+        if (run.phase != Phase.ARENA_BATTLE || run.battleToken == null) return;
+        if (run.bondOffer != null && run.battleToken.equals(run.bondOffer.battleToken)) return;
+        GameState match = gameService.getSoloGame(run.battleToken);
+        GameState.AdventureCompanion companion = match == null || !match.isGameOver() || match.getAdventureArenaResults() == null
+                ? null : match.getAdventureArenaResults().companion();
+        if (companion == null) {
+            run.bondOffer = null;   // never show the last battle's moment on this one
+            return;
+        }
+        boolean won = match.getWinner() != null && match.getWinner().equals(match.getPlayer().getName());
+        run.bondOffer = newBondOffer(run, run.battleToken, companion.id(), CampaignBonds.When.ARENA, false, won,
+                !won && !"Draw".equals(match.getWinner()));
+    }
+
+    public Map<String, Object> bondOffer(String token) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            CampaignRun.BondOffer before = run.bondOffer;
+            openArenaBond(run);
+            if (run.bondOffer != before) persist(run);
+            return bondOfferView(run);
+        }
+    }
+
+    private Map<String, Object> bondOfferView(CampaignRun run) {
+        CampaignRun.BondOffer offer = run.bondOffer;
+        CampaignBonds.Prompt prompt = offer == null ? null : CampaignBonds.prompt(offer.promptId);
+        Card card = prompt == null ? null : cardDefs.findCardCopy(offer.cardId).orElse(null);
+        if (card == null) return Map.of();
+        CampaignBonds.Nature nature = CampaignBonds.natureOf(card.getId(), card.getElement());
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("companion", cardRow(card));
+        m.put("prompt", named(prompt.text(), card));
+        m.put("tell", named(nature.tell, card));
+        m.put("options", prompt.options().stream()
+                .map(o -> Map.of("id", o.approach().name(), "label", named(o.label(), card))).toList());
+        m.put("bond", CampaignBonds.view(run.bonds.getOrDefault(card.getId(), 0)));
+        if (run.bonds.containsKey(card.getId())) m.put("nature", CampaignBonds.natureView(nature));
+        if (offer.result != null) m.put("result", offer.result);
+        return m;
+    }
+
+    /** One answer per battle. Asking again returns what was already decided, so a retried request is safe. */
+    public Map<String, Object> answerBond(String token, String choice) {
+        CampaignRun run = require(token);
+        synchronized (run) {
+            openArenaBond(run);
+            CampaignRun.BondOffer offer = run.bondOffer;
+            if (offer == null) throw new IllegalStateException("There is no one waiting to bond right now.");
+            if (offer.result != null) return offer.result;
+            CampaignBonds.Option picked = CampaignBonds.prompt(offer.promptId).options().stream()
+                    .filter(o -> o.approach().name().equals(choice)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("That is not one of the choices."));
+            Card card = cardDefs.findCardCopy(offer.cardId)
+                    .orElseThrow(() -> new IllegalStateException("That Siegeling is not here."));
+
+            CampaignBonds.Nature nature = CampaignBonds.natureOf(card.getId(), card.getElement());
+            CampaignBonds.Reaction reaction = nature.to(picked.approach());
+            int before = run.bonds.getOrDefault(card.getId(), 0);
+            int after = CampaignBonds.apply(before, reaction);
+            boolean firstTime = !run.bonds.containsKey(card.getId());
+            run.bonds.put(card.getId(), after);
+
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("choice", picked.approach().name());
+            result.put("reaction", reaction.name());
+            result.put("headline", named(CampaignBonds.headline(reaction), card));
+            result.put("text", named(CampaignBonds.reactionText(nature, picked.approach()), card));
+            result.put("change", after - before);
+            result.put("bond", CampaignBonds.view(after));
+            result.put("nature", CampaignBonds.natureView(nature));
+            result.put("natureLearned", firstTime);
+            result.put("newHeart", CampaignBonds.hearts(after) > CampaignBonds.hearts(before));
+            result.put("healthGained", CampaignBonds.healthBonus(after) - CampaignBonds.healthBonus(before));
+            offer.result = result;
+            if (CampaignBonds.hearts(after) > CampaignBonds.hearts(before)) {
+                journal(run, "bond", "Your bond with " + card.getName() + " grew to " + CampaignBonds.hearts(after)
+                        + " of " + CampaignBonds.HEARTS.length + " hearts.");
+            }
+            persist(run);
+            return result;
+        }
+    }
+
+    private static String named(String text, Card card) {
+        return text.replace("{name}", card.getName());
+    }
+
+    private static Map<String, Integer> bondHealth(CampaignRun run) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        run.bonds.forEach((id, points) -> {
+            int bonus = CampaignBonds.healthBonus(points);
+            if (bonus > 0) out.put(id, bonus);
+        });
+        return out;
+    }
+
     private static void journal(CampaignRun run, String kind, String text) {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("at", System.currentTimeMillis());
@@ -2820,6 +2950,10 @@ public class CampaignService {
                     row.put("health", sc.getHealth());
                     row.put("speed", sc.getSpeed());
                     row.put("evolvesFromId", sc.getEvolvesFromId());
+                }
+                row.put("bond", CampaignBonds.view(run.bonds.getOrDefault(id, 0)));
+                if (run.bonds.containsKey(id)) {
+                    row.put("nature", CampaignBonds.natureView(CampaignBonds.natureOf(id, card.getElement())));
                 }
                 if (clientCardJson != null) row.put("card", clientCardJson.apply(card));
                 rosterCards.add(row);

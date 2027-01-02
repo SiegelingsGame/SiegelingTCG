@@ -102,6 +102,20 @@ public class CampaignRun {
     /** Item held by each roster Siegeling. */
     public Map<String, String> equipped = new LinkedHashMap<>();
 
+    /** Bond points per roster Siegeling ({@link CampaignBonds}). An entry, even 0, means Bob has answered it once and knows its nature. */
+    public Map<String, Integer> bonds = new LinkedHashMap<>();
+    /** The bonding moment of the latest battle. It stays after it is answered, so one battle can never pay twice. */
+    public BondOffer bondOffer;
+
+    public static class BondOffer {
+        /** The Arena match it belongs to; null for a Siege. */
+        public String battleToken;
+        public String cardId;
+        public String promptId;
+        /** What the player was told, once answered. */
+        public Map<String, Object> result;
+    }
+
     /** Element ids whose Legendary has been defeated (one Sigil each). */
     public Set<String> sigils = new LinkedHashSet<>();
     /** Card ids met in battle; caught ones live in {@link #roster}. Drives the CoDex. */

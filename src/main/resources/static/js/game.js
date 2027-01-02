@@ -9330,7 +9330,6 @@ function renderGameOverOverlay() {
             location: theme.landName,
             encounter: campaign.encounter,
             outcome: result,
-            companion: theme.companion,
             stats: [
                 ['Turns', endScreen.turns ?? gameState.turnNumber],
                 ['Foes defeated', stats.siegelingsDefeated],

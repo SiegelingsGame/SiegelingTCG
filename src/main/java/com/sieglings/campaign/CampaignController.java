@@ -87,6 +87,18 @@ public class CampaignController {
         return handle(() -> campaign.runView(campaign.equip(token, str(req, "cardId"), str(req, "itemId"))));
     }
 
+    /** The bonding moment of the battle that just ended; empty when there is none. */
+    @GetMapping("/api/campaign/bond")
+    public Map<String, Object> bond(@RequestHeader(value = "X-Campaign-Token", required = false) String token) {
+        return handle(() -> campaign.bondOffer(token));
+    }
+
+    @PostMapping("/api/campaign/bond")
+    public Map<String, Object> answerBond(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
+                                          @RequestBody Map<String, Object> req) {
+        return handle(() -> campaign.answerBond(token, str(req, "choice")));
+    }
+
     @PostMapping("/api/campaign/area")
     public Map<String, Object> area(@RequestHeader(value = "X-Campaign-Token", required = false) String token,
                                     @RequestBody Map<String, Object> req) {
