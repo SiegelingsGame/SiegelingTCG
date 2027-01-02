@@ -92,10 +92,41 @@ const OUTCOMES = {
     console.log('ok', tag);
   }
 
+  /** Sizes are the story's: against Bob's own body, not the picture around it. */
+  async function scale(id, name, rarity, times, size) {
+    const page = await browser.newPage({ viewport: size });
+    await page.addInitScript(() => localStorage.setItem('sieglingsCampaignToken', 't'));
+    await page.route('**/api/campaign/bond', (route) => route.fulfill({ json: route.request().method() === 'GET'
+      ? { ...offer, companion: { id, name, rarity } } : OUTCOMES.LOVED }));
+    await page.goto(origin);
+    await page.evaluate(() => AdventureBattleResults.show({ mode: 'siege', theme: 'fire', outcome: 'WIN', stats: [], onContinue() {} }));
+    await page.waitForSelector('.abr-answers button');
+    await page.waitForTimeout(500);
+    const stage = page.locator('.abr-stage');
+    const tag = `scale-${id}-${size.width}`;
+    if (SHOTS) await stage.screenshot({ path: path.join(SHOTS, tag + '.png') });
+    const m = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const s = box('.abr-stage'), mon = box('.abr-mon'), bob = box('.abr-bob');
+      return { ratio: mon.height / (bob.height * 0.64), top: mon.top - s.top, bobTop: bob.top + bob.height * 0.33 - s.top };
+    });
+    assert(Math.abs(m.ratio - times) < 0.03, `${name} is ${m.ratio.toFixed(2)} of Bob, not ${times}`);
+    assert(m.top > 0 && m.bobTop > 0, tag + ' leaves the stage');
+    await page.click('[data-choice="COMFORT"]');
+    await page.waitForSelector('.abr-headline');
+    await page.waitForTimeout(700);
+    if (SHOTS) await stage.screenshot({ path: path.join(SHOTS, tag + '-loved.png') });
+    await page.close();
+    console.log('ok', tag);
+  }
+
   const phone = { width: 390, height: 844 }, desktop = { width: 1920, height: 1080 }, small = { width: 320, height: 568 };
   await Promise.all([
     run('LOVED', phone, 'siege'), run('UNMOVED', phone, 'siege'), run('DISLIKED', phone, 'siege'),
     run('LOVED', desktop, 'arena', { failFirst: true }), run('DISLIKED', small, 'arena'),
+    ...[phone, desktop].flatMap((size) => [
+      scale('sundile', 'Sundile', 'COMMON', 0.46, size), scale('raydile', 'Raydile', 'UNCOMMON', 1, size),
+      scale('solgator', 'Solgator', 'EPIC', 1.5, size), scale('iternity', 'Iternity', 'LEGENDARY', 3.2, size)]),
     run('LOVED', small, 'siege', { mon: { id: 'no-sheet', name: 'Spoutyl', artUrl: '/img/siegelings/iternity.webp' } })
   ]);
   assert.deepEqual(problems, []);

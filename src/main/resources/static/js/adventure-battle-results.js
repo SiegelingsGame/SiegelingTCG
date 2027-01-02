@@ -26,6 +26,10 @@
     UNMOVED: { pose: 'idle', bubble: '…', sound: ['flip', 0.5] },
     DISLIKED: { pose: 'hurt', bubble: '💢', sound: ['hit', 0.5] }
   };
+  // How tall each rarity stands next to Bob, in the story's world: a Sundile reaches his thigh, a Raydile is his
+  // height, a Solgator is a car and Iternity is a house. Battles squash this range (SiegeSprites.heightVsSquire) so
+  // both sides fit on one field; here there is one Siegeling, so the camera pulls back instead.
+  const TIMES_BOB = { COMMON: 0.46, UNCOMMON: 1, RARE: 1.25, EPIC: 1.5, LEGENDARY: 3.2, MYTHIC: 3.2 };
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = (ms) => new Promise((done) => setTimeout(done, calm() ? 0 : ms));
 
@@ -56,6 +60,12 @@
       art.src = companion.artUrl ? sprites?.cutoutSrc(companion.artUrl, 320) || companion.artUrl
         : '/img/siegelings/' + companion.id + '.webp';
       art.addEventListener('error', () => art.remove());
+      // Its size is the body's, not the empty margin's around it.
+      if (companion.artUrl) sprites?.measureCutout(companion.artUrl, 320, (body) => {
+        const tall = body.bottom - body.top || 1;
+        art.style.height = 100 / tall + '%';
+        art.style.bottom = (body.bottom - 1) * 100 / tall + '%';
+      });
       host.replaceChildren(art);
       return () => {};
     }
@@ -117,6 +127,9 @@
     find('.abr-prompt').textContent = offer.prompt;
     paintNature(find('.abr-nature'), offer.nature);
     paintMeter(section, offer.bond);
+    const size = TIMES_BOB[String(companion.rarity).toUpperCase()] || TIMES_BOB.COMMON;
+    stage.style.setProperty('--times-bob', size);
+    stage.dataset.size = size < 1 ? 'small' : size > 2 ? 'house' : size > 1 ? 'big' : 'even';
     const setPose = paintCompanion(find('.abr-mon'), companion);
 
     function floaters(count) {

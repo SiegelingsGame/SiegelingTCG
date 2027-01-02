@@ -138,8 +138,14 @@
 
 /* The stage: the Siegeling on the left, Bob on the right, and what he chose to do between them. */
 .abr-stage {
+  --stage: 148px;
+  /* Bob is the yardstick: as large as he can be while whichever of the two is taller still fits. */
+  --bob: calc(var(--stage) * .74 / max(1, var(--times-bob, 1)));
+  --mon: calc(var(--bob) * var(--times-bob, 1));
+  --near: 30%;
+  --step: 7%;
   position: relative;
-  height: 148px;
+  height: var(--stage);
   overflow: hidden;
   border: 1px solid var(--abr-rule);
   border-radius: 6px;
@@ -160,13 +166,16 @@
 .abr-stage[data-reaction="DISLIKED"]::after { opacity: 1; background: #10182b73; }
 
 .abr-mon-spot, .abr-prop, .abr-bob { position: absolute; bottom: 12px; }
-.abr-mon-spot { left: 30%; width: 0; height: 88px; transition: left .5s ease-out; }
+.abr-stage[data-size="small"] { --near: 37%; }
+.abr-stage[data-size="big"] { --near: 31%; --step: 4%; }
+.abr-stage[data-size="house"] { --stage: 184px; --near: 34%; --step: 3%; }
+.abr-mon-spot { left: var(--near); width: 0; height: var(--mon); transition: left .5s ease-out; }
 .abr-mon-spot::before {
   content: '';
   position: absolute;
   bottom: -5px;
-  left: -36px;
-  width: 72px;
+  left: calc(var(--mon) * -.42);
+  width: calc(var(--mon) * .84);
   height: 11px;
   border-radius: 50%;
   background: #0006;
@@ -182,34 +191,37 @@
   animation: abr-frames 1s steps(var(--n, 1), jump-none) infinite;
 }
 @keyframes abr-frames { to { transform: translateX(calc(-100% + 100% / var(--n, 1))); } }
-.abr-bob { right: 13%; height: 128px; margin-bottom: -5px; transition: right .5s ease-out; }
+/* The picture is taller than Bob: his body fills 64% of it, just above the bottom edge. */
+.abr-bob { right: 13%; height: calc(var(--bob) / .64); margin-bottom: calc(var(--bob) * -.04); transition: right .5s ease-out; }
 
-.abr-prop { left: 54%; width: 46px; height: 46px; margin-left: -23px; }
+.abr-prop { --prop: max(24px, calc(var(--bob) * .42)); left: 60%; width: var(--prop); height: var(--prop); margin-left: calc(var(--prop) / -2); }
 .abr-prop svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 3px #0008); animation: abr-pop .45s cubic-bezier(.3, 1.7, .5, 1) both; }
 .abr-stage[data-prop="PLAY"] .abr-prop { animation: abr-bounce .55s .4s ease-in-out infinite alternate; }
 .abr-stage[data-prop="SPAR"] .abr-prop { animation: abr-clash .32s .4s ease-in-out 3 alternate; }
 .abr-flame { transform-origin: 50% 80%; transform-box: fill-box; animation: abr-flicker .5s ease-in-out infinite alternate; }
 .abr-flame + .abr-flame { animation-delay: -.25s; }
 @keyframes abr-pop { from { transform: scale(0); } }
-@keyframes abr-bounce { to { transform: translateY(-34px); } }
+@keyframes abr-bounce { to { transform: translateY(-75%); } }
 @keyframes abr-clash { to { transform: rotate(-16deg) scale(1.14); } }
 @keyframes abr-flicker { to { transform: scale(.92, 1.1); } }
 
 /* How it went, read from the body first: it comes closer and hops, or turns its back and walks off. */
-.abr-stage[data-reaction="LOVED"] .abr-mon-spot { left: 38%; }
-.abr-stage[data-reaction="LOVED"] .abr-bob { right: 10%; }
+.abr-stage[data-reaction="LOVED"] .abr-mon-spot { left: calc(var(--near) + var(--step)); }
+.abr-stage[data-reaction="LOVED"] .abr-bob { right: 16%; }
+.abr-stage[data-reaction="LOVED"] .abr-mon-spot { z-index: 1; }
 .abr-stage[data-reaction="LOVED"] .abr-mon { animation: abr-hop .36s ease-out 6 alternate; }
-.abr-stage[data-reaction="LIKED"] .abr-mon-spot { left: 34%; }
+.abr-stage[data-reaction="LIKED"] .abr-mon-spot { left: calc(var(--near) + var(--step) / 2); }
 .abr-stage[data-reaction="LIKED"] .abr-mon { animation: abr-hop .36s ease-out 2 alternate; }
-.abr-stage[data-reaction="DISLIKED"] .abr-mon-spot { left: 17%; }
+.abr-stage[data-reaction="DISLIKED"] .abr-mon-spot { left: calc(var(--near) - var(--step) * 2); }
 .abr-stage[data-reaction="DISLIKED"] .abr-mon { transform: scaleX(-1); }
 .abr-stage[data-reaction="DISLIKED"] .abr-prop, .abr-stage[data-reaction="UNMOVED"] .abr-prop { opacity: .5; animation: none; transition: opacity .4s; }
-@keyframes abr-hop { to { transform: translateY(-15px); } }
+@keyframes abr-hop { to { transform: translateY(-9%); } }
 
 .abr-bubble {
   position: absolute;
-  bottom: 96%;
-  left: 18px;
+  /* Above a small head, beside a tall one: it must not leave the top of the stage. */
+  bottom: min(96%, var(--stage) - 50px);
+  left: calc(var(--mon) * .3);
   padding: 1px 10px 3px;
   border-radius: 12px 12px 12px 2px;
   color: #2b2233;
@@ -221,7 +233,7 @@
 .abr-bubble:empty { display: none; }
 .abr-float {
   position: absolute;
-  bottom: 62%;
+  bottom: min(62%, var(--stage) * .4);
   left: -9px;
   width: 18px;
   fill: #ff5d86;
@@ -382,9 +394,8 @@
 @media (max-height: 860px) {
   .abr-paper { padding-bottom: 0; }
   .abr-header { min-height: 104px; }
-  .abr-stage { height: 124px; }
-  .abr-mon-spot { height: 74px; }
-  .abr-bob { height: 108px; }
+  .abr-stage { --stage: 128px; }
+  .abr-stage[data-size="house"] { --stage: 160px; }
   .abr-bond { margin-top: 12px; }
   .abr-footer {
     position: sticky;
