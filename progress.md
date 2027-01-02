@@ -9481,6 +9481,12 @@ Original prompt: I completed a run, I found spoutyl and Generoot on that run, si
 
 
 
+## January 2, 2027 — Eleven more Siege sheets (shadow, poison, psychic, undead)
+
+Eleven more painted 8x6 sheets cut and registered in `siege-sprites.js` (103 sheets now): Gos, Slandy, Slandcastle, Sland King-Dom, Dreadmeow, Echo, Echowing, Echolustrious, Skulldugger, Golork and Voiboy. Card ids that are not plain lowercase words are quoted in the card map: `'Skulldugger'`, `'sland-king-dom'` (sheet `slandkingdom`) and `'Voiboy'`. Gos and the three Slands arrived on a blue ground (they are green or purple themselves) and were keyed on blue; Voiboy arrived as a transparent 1024x768 PNG and was doubled before cutting. The Echowing sheet was uploaded twice; the files are identical. `siege-sprites.js?v=23` on its eight pages.
+
+Verified: `node --check`; all 103 sheets have six strips on disk and a `bulk`; every cut frame looked over in a contact sheet. Local app, real Classic Siege battle at 390x844 and 1920x1080, each of the eleven shown through `?spriteTest=`: eight cells wide, 0 page errors, no failed sprite requests. Not checked: the eleven fielded as their own cards (so their real size bands), attack and fainted in play, hub and campaign.
+
 ## January 2, 2027 — Eight shadow and metal Siege sheets
 
 Eight more painted 8x6 sheets cut and registered in `siege-sprites.js` (92 sheets now): Voib, Voidmaw, Siegebot, Blastro, Tortank (Bulwark), Drillbo, Constructo and Steamy. Two card ids are not plain words, so the card map quotes them: `'Voib'` points at sheet `voib` and `'new-siegling-2'` at `tortankbulwark`. Siegebot and Drillbo arrived on magenta, not green, because they are green themselves; those were keyed on magenta directly. Voib's attack rings were painted see-through over the green ground, so they were redrawn as solid yellow, and the attack/cheer row cut was moved so neither row clips. `siege-sprites.js?v=22` on its eight pages.
