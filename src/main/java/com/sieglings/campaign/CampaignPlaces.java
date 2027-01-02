@@ -303,7 +303,23 @@ final class CampaignPlaces {
     }
 
     static Chest chest(String id) {
-        return CHESTS.stream().filter(chest -> chest.id().equals(id)).findFirst().orElse(null);
+        Chest find = homeFind(id);
+        return find != null ? find : CHESTS.stream().filter(chest -> chest.id().equals(id)).findFirst().orElse(null);
+    }
+
+    private static final List<String> HOME_GIFTS = List.of("vital-seed", "oak-charm", "swift-feather");
+
+    /**
+     * Every home on a town's blocks or in a hamlet hides one small thing, once per run: "<room>-find".
+     * Worked out from the room id, so no table has to list several hundred houses. Kept well under a
+     * cave chest (12 gold and up) because there are so many doors: mostly 2 to 6 gold, a common item in one home of six.
+     */
+    static Chest homeFind(String id) {
+        if (id == null || !id.endsWith("-find")) return null;
+        String home = id.substring(0, id.length() - "-find".length());
+        if (!home.matches("[a-z]+-house-\\d+") || room(home) == null) return null;
+        int h = Math.floorMod(home.hashCode(), 600);
+        return h % 6 == 0 ? new Chest(id, home, 0, HOME_GIFTS.get(h / 6 % HOME_GIFTS.size())) : new Chest(id, home, 2 + h % 5, null);
     }
 
     private static final List<Quest> QUESTS = Stream.concat(Stream.of(

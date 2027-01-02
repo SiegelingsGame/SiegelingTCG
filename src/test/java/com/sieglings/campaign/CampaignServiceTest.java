@@ -1818,4 +1818,28 @@ class CampaignServiceTest {
         assertEquals("ice", ab.get("element"));
         assertEquals("Shade of Frostfly", ab.get("encounter"));
     }
+
+    @Test
+    void everyHomeHidesOneSmallFindOncePerRun() {
+        CampaignRun run = campaign.start(null, "sundile", "Bob");
+        campaign.visitRoom(run.token, "sanctuary-house-1");
+        // not from outside the house, and not a house that does not exist
+        assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "sanctuary-house-2-find"));
+        assertNull(CampaignPlaces.chest("fire-house-0-find"));
+        assertNull(CampaignPlaces.chest("nowhere-house-1-find"));
+        int gold = run.gold, items = run.items.size();
+        campaign.lootChest(run.token, "sanctuary-house-1-find");
+        assertTrue(run.gold > gold || run.items.size() > items);
+        assertTrue(run.gold - gold <= 6, "a home pays less than a cave chest");
+        assertTrue(run.lastMessage.startsWith("You looked around the house"), run.lastMessage);
+        assertThrows(IllegalArgumentException.class, () -> campaign.lootChest(run.token, "sanctuary-house-1-find"));
+        // across a town the finds are mostly coins, with a few common items
+        int coins = 0, gifts = 0;
+        for (int n = 1; n <= 12; n++) {
+            CampaignPlaces.Chest find = CampaignPlaces.chest("fire-house-" + n + "-find");
+            assertNotNull(find);
+            if (find.itemId() != null) { gifts++; assertEquals(0, find.gold()); } else { coins++; assertTrue(find.gold() >= 2 && find.gold() <= 6); }
+        }
+        assertTrue(coins > gifts, coins + " coin finds, " + gifts + " gifts");
+    }
 }
