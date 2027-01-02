@@ -81,7 +81,7 @@ async function openSheet(page, id) {
         const s = document.querySelector('.sg-sheet.open .sg-anim-strip');
         if (s) {
           const cs = getComputedStyle(s);
-          const m = /\/(\w+)-(\w+)\.webp/.exec(cs.backgroundImage);
+          const m = /\/(\w+?)-(?:v\d+-)?(\w+)\.webp/.exec(cs.backgroundImage);
           const pose = m ? m[2] : '?';
           if (order[order.length - 1] !== pose) order.push(pose);
           const cell = s.parentNode.getBoundingClientRect().width;
@@ -131,7 +131,7 @@ async function openSheet(page, id) {
       await page.click('.sg-sheet.open [data-sheet-tab="siege"]');
       const sheet = await page.waitForSelector('.sg-sheet.open .sg-anim-strip', { timeout: 5000 }).catch(() => null);
       const img = sheet && await page.evaluate(() => getComputedStyle(document.querySelector('.sg-sheet.open .sg-anim-strip')).backgroundImage);
-      check(img && img.indexOf('/' + id + '-idle.webp') >= 0, `${id} opens on its idle strip`);
+      check(img && new RegExp('/' + id + '-(v\\d+-)?idle\\.webp').test(img), `${id} opens on its idle strip`);
     }
     await page.screenshot({ path: path.join(OUT, vp.name + '-solgator-siege.png') });
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
