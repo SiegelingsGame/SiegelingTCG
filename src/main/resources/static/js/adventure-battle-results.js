@@ -126,15 +126,21 @@
     <g fill="none" stroke="#dc9c6c" stroke-width="13"><path d="M41 74 34 38M54 70 52 22M69 70 72 24M82 74 90 42M44 98 19 78"/></g>
     <path d="M47 76v7M60 74v7M73 76v7" stroke="#b87a4e" stroke-width="3"/></g></svg>`;
 
+  function openScene() {
+    scene = document.createElement('dialog');
+    scene.className = 'abr-scene';
+    scene.setAttribute('aria-label', 'Your Siegeling comes up to you');
+    document.body.append(scene);
+    scene.showModal();
+  }
+
   /**
    * The approach, through Bob's eyes: his lids open, the Siegeling comes down the path to him, and he looks down at a
-   * small one or up at a giant. Resolves when it ends or the player taps past it. Nobody waits on it: without an offer
+   * small one or up at a giant. Only for a moment worth it: a new recruit, or a heart just filled. Resolves when it ends or the player taps past it. Nobody waits on it: without an offer
    * it never starts, and a player who asked for less motion goes straight to the card.
    */
-  function playArrival(offer, results) {
-    const { companion } = offer;
+  function playArrival(companion, results, newHeart) {
     const size = timesBob(companion);
-    const lost = results.outcome === 'LOSS';
     const land = [results.theme, companion.element].map((name) => String(name || '').toLowerCase()).find((name) => biomes.has(name));
     scene.classList.add('is-playing');
     scene.innerHTML = `
@@ -148,8 +154,8 @@
       <button type="button" class="abr-skip">Skip</button>`;
     const find = (selector) => scene.querySelector(selector);
     if (land) scene.style.setProperty('--abr-scene', 'url(/img/lands/' + land + '.webp)');
-    find('.abr-caption').textContent = companion.name + (size > 2 ? ' comes to you, and the ground shakes.'
-      : lost ? ' limps over to you.' : size < 1 ? ' scampers up to you.' : ' comes up to you.');
+    find('.abr-caption').textContent = companion.name + (newHeart ? ' comes closer. Your bond has grown!' : size > 2 ? ' comes to you, and the ground shakes.'
+      : size < 1 ? ' scampers up to you.' : ' comes up to you.');
     const walker = find('.abr-walker');
     const aspect = 1.05;   // a typical body; the sheets' cells are wider, to hold attack effects
     // How much of the screen it fills on arrival: by height, or by width on a narrow phone.
@@ -157,7 +163,7 @@
     const setPose = paintCompanion(find('.abr-mon'), companion);
     setPose('walk');
 
-    const WALK = lost ? 2700 : 2200;
+    const WALK = 2200;
     const HOLD = 1250;
     const STRIDES = size > 2 ? 4 : size < 1 ? 8 : 6;
     return new Promise((done) => {
@@ -201,8 +207,9 @@
         }
         if (t === 1 && !arrived) {
           arrived = true;
-          setPose(lost ? 'idle' : 'cheer');
+          setPose('cheer');
           scene.classList.add('has-arrived');
+          if (newHeart) floatHearts(mon, 9);
           setTimeout(finish, HOLD);
         }
         requestAnimationFrame(frame);
@@ -211,7 +218,18 @@
     });
   }
 
-  function setUpBond(section, offer) {
+  function floatHearts(host, count) {
+    for (let i = 0; i < count; i++) {
+      const bit = document.createElement('span');
+      bit.className = 'abr-float';
+      bit.innerHTML = heart();
+      bit.style.cssText = `--x:${Math.round(Math.random() * 110 - 55)}px;--d:${i * 90}ms;--s:${(0.7 + Math.random() * 0.7).toFixed(2)}`;
+      host.append(bit);
+      bit.addEventListener('animationend', () => bit.remove());
+    }
+  }
+
+  function setUpBond(section, offer, results) {
     const find = (selector) => section.querySelector(selector);
     const { companion } = offer;
     const stage = find('.abr-stage');
@@ -227,17 +245,6 @@
     stage.dataset.size = size < 1 ? 'small' : size > 2 ? 'house' : size > 1 ? 'big' : 'even';
     const setPose = paintCompanion(find('.abr-mon'), companion);
 
-    function floaters(count) {
-      for (let i = 0; i < count; i++) {
-        const bit = document.createElement('span');
-        bit.className = 'abr-float';
-        bit.innerHTML = heart();
-        bit.style.cssText = `--x:${Math.round(Math.random() * 110 - 55)}px;--d:${i * 90}ms;--s:${(0.7 + Math.random() * 0.7).toFixed(2)}`;
-        find('.abr-mon').append(bit);
-        bit.addEventListener('animationend', () => bit.remove());
-      }
-    }
-
     function reveal(result, label, quiet) {
       const reaction = REACTIONS[result.reaction];
       stage.dataset.reaction = result.reaction;
@@ -245,7 +252,7 @@
       setPose(reaction.pose);
       find('.abr-bubble').textContent = reaction.bubble || '';
       if (!quiet) {
-        if (reaction.floaters && !calm()) floaters(reaction.floaters);
+        if (reaction.floaters && !calm()) floatHearts(find('.abr-mon'), reaction.floaters);
         window.SieglingsSounds?.play(...reaction.sound);
       }
       paintMeter(section, result.bond);
@@ -292,6 +299,12 @@
           find('.abr-prop').innerHTML = svg(48, PROPS[counted.id]);
           stage.dataset.prop = counted.id;
           await wait(950);
+          if (result.newHeart && !calm() && dialog) {
+            openScene();
+            await playArrival(companion, results, true);
+            closeScene();
+          }
+          if (!dialog) return;
           reveal(result, counted.label);
         } catch (error) {
           all.forEach((other) => { other.disabled = false; });
@@ -404,20 +417,16 @@
     const asked = bondApi().catch(() => ({}));
     let offer;
     if (!calm()) {
-      scene = document.createElement('dialog');
-      scene.className = 'abr-scene';
-      scene.setAttribute('aria-label', 'Your Siegeling comes up to you');
-      document.body.append(scene);
-      scene.showModal();
+      openScene();
       offer = await Promise.race([asked, new Promise((done) => setTimeout(done, 1500))]);
       if (dialog !== card) return;
-      if (offer?.companion && !offer.result) await playArrival(offer, results);
+      if (offer?.recruit && !offer.result) await playArrival(offer.companion, results);
       if (dialog !== card) return;
       closeScene();
     }
     card.showModal();
     offer = await asked;
-    if (dialog === card && offer.companion) setUpBond(section, offer);
+    if (dialog === card && offer.companion) setUpBond(section, offer, results);
   }
 
   function closeScene() {

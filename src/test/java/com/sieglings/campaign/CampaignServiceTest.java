@@ -981,6 +981,18 @@ class CampaignServiceTest {
         assertTrue(CampaignBonds.prompt(run.bondOffer.promptId).when().contains(CampaignBonds.When.LOSS));
         assertEquals(CampaignRun.Phase.ARENA_BATTLE, run.phase);   // the map still settles the duel itself
 
+        assertEquals(false, offer.get("recruit"));
+
+        // Beating a wild one makes it the recruit to bond with, before the map adds it to the roster.
+        run.battleToken = "duel-wild";
+        run.pendingArenaKind = CampaignRun.ArenaKind.WILD;
+        run.pendingWildCardId = "fawny";
+        match.setWinner("Bob");
+        when(gameService.getSoloGame("duel-wild")).thenReturn(match);
+        Map<String, Object> caught = campaign.bondOffer(run.token);
+        assertEquals(true, caught.get("recruit"));
+        assertEquals("fawny", ((Map<?, ?>) caught.get("companion")).get("id"));
+
         // The next duel must not show this one's moment before it ends.
         run.battleToken = "duel-2";
         assertTrue(campaign.bondOffer(run.token).isEmpty());

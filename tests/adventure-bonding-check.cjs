@@ -59,8 +59,8 @@ const OUTCOMES = {
     await page.evaluate((m) => AdventureBattleResults.show({ mode: m, theme: 'fire', location: 'Emberfall', encounter: 'Shade of Sundile', outcome: 'WIN',
       summary: 'Victory in the wilds.', stats: [['Rounds', 4], ['Foes defeated', 3], ['Gold earned', 5]], onContinue() {} }), mode);
     const tag = `${name.toLowerCase()}-${mode}-${size.width}x${size.height}`;
-    await page.click('.abr-skip');
     await page.waitForSelector('.abr-answers button');
+    assert.equal(await page.locator('.abr-walker').count(), 0, 'no scene for a Siegeling he already has');
     await page.waitForTimeout(400);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, tag + '-ask.png') });
     const spot = () => page.$eval('.abr-mon-spot', (e) => parseFloat(getComputedStyle(e).left));
@@ -72,8 +72,16 @@ const OUTCOMES = {
       assert(await button.isEnabled(), 'a failed answer can be tried again');
       await button.click();
     }
+    if (result.newHeart) {
+      await page.waitForSelector('.abr-scene.has-arrived');
+      await page.waitForTimeout(600);
+      assert.match(await page.textContent('.abr-caption'), /bond has grown/);
+      assert(!(await page.$('.abr-headline')), 'the result waits for the scene');
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, tag + '-heart.png') });
+    }
     await page.waitForSelector('.abr-headline');
     await page.waitForTimeout(700);
+    assert.equal(await page.locator('.abr-scene').count(), 0);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, tag + '-after.png') });
     const s = await page.evaluate(() => AdventureBattleResults.snapshot());
     assert.equal(s.reaction, name);
@@ -101,7 +109,6 @@ const OUTCOMES = {
       ? { ...offer, companion: { id, name, rarity } } : OUTCOMES.LOVED }));
     await page.goto(origin);
     await page.evaluate(() => AdventureBattleResults.show({ mode: 'siege', theme: 'fire', outcome: 'WIN', stats: [], onContinue() {} }));
-    await page.click('.abr-skip');
     await page.waitForSelector('.abr-answers button');
     await page.waitForTimeout(500);
     const stage = page.locator('.abr-stage');
@@ -115,6 +122,7 @@ const OUTCOMES = {
     assert(Math.abs(m.ratio - times) < 0.03, `${name} is ${m.ratio.toFixed(2)} of Bob, not ${times}`);
     assert(m.top > 0 && m.bobTop > 0, tag + ' leaves the stage');
     await page.click('[data-choice="COMFORT"]');
+    await page.click('.abr-skip');
     await page.waitForSelector('.abr-headline');
     await page.waitForTimeout(700);
     if (SHOTS) await stage.screenshot({ path: path.join(SHOTS, tag + '-loved.png') });
@@ -127,7 +135,7 @@ const OUTCOMES = {
     const page = await browser.newPage({ viewport: size });
     page.on('pageerror', (e) => problems.push('arrival: ' + e.message));
     await page.addInitScript(() => localStorage.setItem('sieglingsCampaignToken', 't'));
-    await page.route('**/api/campaign/bond', (route) => route.fulfill({ json: { ...offer, companion: { id, name, rarity, element: 'FIRE' } } }));
+    await page.route('**/api/campaign/bond', (route) => route.fulfill({ json: { ...offer, recruit: true, companion: { id, name, rarity, element: 'FIRE' } } }));
     await page.goto(origin);
     await page.evaluate((o) => AdventureBattleResults.show({ mode: 'siege', theme: 'fire', outcome: o, stats: [], onContinue() {} }), outcome);
     const tag = `arrival-${id}-${size.width}`;
@@ -157,7 +165,7 @@ const OUTCOMES = {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: why === 'calm' ? 'reduce' : 'no-preference' });
     page.on('pageerror', (e) => problems.push(why + ': ' + e.message));
     await page.addInitScript(() => localStorage.setItem('sieglingsCampaignToken', 't'));
-    await page.route('**/api/campaign/bond', (route) => (why === 'hangs' ? null : route.fulfill({ json: why === 'none' ? {} : offer })));
+    await page.route('**/api/campaign/bond', (route) => (why === 'hangs' ? null : route.fulfill({ json: why === 'none' ? {} : { ...offer, recruit: true } })));
     await page.goto(origin);
     await page.evaluate(() => AdventureBattleResults.show({ mode: 'arena', theme: 'fire', outcome: 'LOSS', stats: [], onContinue() {} }));
     await page.waitForSelector('.adventure-battle-results[open]', { timeout: 2500 });
@@ -171,7 +179,7 @@ const OUTCOMES = {
   // Timed, so they run before the rest load the machine.
   await Promise.all([
     arrival('sundile', 'Sundile', 'COMMON', phone, 'WIN'), arrival('iternity', 'Iternity', 'LEGENDARY', phone, 'WIN'),
-    arrival('solgator', 'Solgator', 'EPIC', desktop, 'WIN'), arrival('raydile', 'Raydile', 'UNCOMMON', phone, 'LOSS')
+    arrival('solgator', 'Solgator', 'EPIC', desktop, 'WIN'), arrival('raydile', 'Raydile', 'UNCOMMON', phone, 'WIN')
   ]);
   await Promise.all(['none', 'hangs', 'calm'].map(noArrival));
   await Promise.all([

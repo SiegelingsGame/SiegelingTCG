@@ -2491,10 +2491,10 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
     :root:has(body.gameplay-active:not(.mulligan-active)) {
         /* Two lines of guidance sit under the flanks. On a phone with a home
            bar they use most of its inset, so the board gives up no height. */
-        --adh-h: 36px;
-        --adh-bottom: max(2px, calc(var(--device-safe-bottom) - 20px));
-        /* 12px clears the action badge, which hangs 10px below the FAB. */
-        --sn-fab-bottom: calc(var(--adh-bottom) + var(--adh-h) + 12px);
+        --adh-h: 33px;
+        --adh-bottom: max(2px, calc(var(--device-safe-bottom) - 22px));
+        /* 10px clears the action badge, which hangs 10px below the FAB. */
+        --sn-fab-bottom: calc(var(--adh-bottom) + var(--adh-h) + 10px);
     }
 
     /* The player sheet predates the docked FAB: pinned to the screen's foot, it
@@ -2519,7 +2519,7 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
         bottom: var(--adh-bottom);
         margin: 0;
         color: #eef3ff;
-        font: 600 clamp(13px, 3.7vw, 15px)/1.15 system-ui, sans-serif;
+        font: 600 clamp(13px, 3.7vw, 14px)/1.15 system-ui, sans-serif;
         text-align: center;
         text-wrap: balance;
         text-shadow: 0 1px 3px #000;
@@ -2567,12 +2567,15 @@ body.mulligan-active .tut-layer { z-index: calc(var(--sn-z, 75) + 6); }
 #trainerAbilityModal .trainer-ability-actions .btn { min-height: 44px; }
 
 @media (max-width: 767px) {
-    /* The name row starts right under the blur-and-darken band an installed
-       iOS 26 web app draws ~40pt below the status bar (--sn-sat); inside it the
-       names and HP bars smeared and no CSS reaches the band. The thin split HP
-       strip stays up in the inset, where a soft read is fine. */
+    /* An installed iOS 26 web app draws a blur-and-darken band that fades out
+       ~40pt below the status bar (--sn-sat); high in it the names and HP bars
+       smear and no CSS reaches the band. The name row sits in its faint tail,
+       55% of the way down, which gives the board the other 18px. The thin split
+       HP strip stays up in the inset, where a soft read is fine. */
     .safe-hp-strip { top: max(0px, calc(var(--device-safe-top) / 2 - 2px)); }
-    body.gameplay-active .mobile-hud { padding-top: calc(var(--sn-sat) + 2px); }
+    body.gameplay-active .mobile-hud {
+        padding-top: calc(var(--device-safe-top) + (var(--sn-sat) - var(--device-safe-top)) * .55 + 2px);
+    }
 }
 
 @media (max-width: 767px) and (max-height: 650px) {

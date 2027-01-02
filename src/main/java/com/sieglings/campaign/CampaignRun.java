@@ -112,6 +112,8 @@ public class CampaignRun {
         public String battleToken;
         public String cardId;
         public String promptId;
+        /** It joined in this very battle. */
+        public boolean recruit;
         /** What the player was told, once answered. */
         public Map<String, Object> result;
     }

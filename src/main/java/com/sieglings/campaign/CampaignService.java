@@ -2404,10 +2404,11 @@ public class CampaignService {
 
     private CampaignRun.BondOffer newBondOffer(CampaignRun run, String battleToken, String cardId, CampaignBonds.When mode,
                                                boolean recruit, boolean won, boolean lost) {
-        if (cardId == null || !run.roster.contains(cardId) || cardDefs.findCardCopy(cardId).isEmpty()) return null;
+        if (cardId == null || (!recruit && !run.roster.contains(cardId)) || cardDefs.findCardCopy(cardId).isEmpty()) return null;
         CampaignRun.BondOffer offer = new CampaignRun.BondOffer();
         offer.battleToken = battleToken;
         offer.cardId = cardId;
+        offer.recruit = recruit;
         offer.promptId = CampaignBonds.pick(mode, recruit, won, lost,
                 run.bondOffer == null ? null : run.bondOffer.promptId, new Random()).id();
         return offer;
@@ -2428,7 +2429,11 @@ public class CampaignService {
             return;
         }
         boolean won = match.getWinner() != null && match.getWinner().equals(match.getPlayer().getName());
-        run.bondOffer = newBondOffer(run, run.battleToken, companion.id(), CampaignBonds.When.ARENA, false, won,
+        // A wild Siegeling beaten here joins when the duel is settled, moments from now (settleArenaIfNeeded).
+        boolean recruit = won && run.pendingArenaKind == ArenaKind.WILD && run.pendingWildCardId != null
+                && !run.roster.contains(run.pendingWildCardId) && cardDefs.findCardCopy(run.pendingWildCardId).isPresent();
+        run.bondOffer = newBondOffer(run, run.battleToken, recruit ? run.pendingWildCardId : companion.id(),
+                CampaignBonds.When.ARENA, recruit, won,
                 !won && !"Draw".equals(match.getWinner()));
     }
 
@@ -2450,6 +2455,7 @@ public class CampaignService {
         CampaignBonds.Nature nature = CampaignBonds.natureOf(card.getId(), card.getElement());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("companion", cardRow(card));
+        m.put("recruit", offer.recruit);
         m.put("prompt", named(prompt.text(), card));
         m.put("tell", named(nature.tell, card));
         m.put("options", prompt.options().stream()

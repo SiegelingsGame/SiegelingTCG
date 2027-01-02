@@ -16964,6 +16964,22 @@ body.gameplay-active.arena-fab-docked.mulligan-active .sn-root {
     aspect-ratio: var(--portrait-cell-aspect);
 }
 
+/* The back row's energy sockets hang below its cells (getExternalSocketPoint in
+   game.js: 12px down, up to 8px of dot), so the grid's foot has to hold them
+   clear of the arena's clipped edge. The fit measures this padding. */
+.battlefield.portrait-fitted #playerGrid.board-grid {
+    padding-bottom: 26px;
+}
+.battlefield.portrait-fitted #enemyGrid.board-grid {
+    padding-top: 10px;
+}
+
+/* That foot makes the player's half the taller one. Equal halves would centre
+   it in too little room and spill the sockets past the edge again. */
+.battlefield.portrait-fitted > .bf-half {
+    flex: 1 1 auto;
+}
+
 .play-hub-menu-flyout {
     position: relative;
     display: none;
